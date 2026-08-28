@@ -358,6 +358,9 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/apotek-online/rj', 'pages::transaksi.rj.apotek-online-rj.apotek-online-rj')
         ->name('apotek-online.rj');
 
+    Route::livewire('/apotek-online/referensi', 'pages::transaksi.rj.apotek-online-referensi.apotek-online-referensi')
+        ->name('apotek-online.referensi');
+
     // ===========================================
     // TRANSAKSI RJ - PASIEN ITER (resep iter & riwayat pengambilannya; juga tab di /apotek)
     // ===========================================
