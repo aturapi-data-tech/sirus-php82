@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\BPJS\SisruteTrait;
 use App\Support\RujukanKelompokLayanan;
+use App\Support\RujukanKompetensiStatus;
 use App\Support\RujukanKompetensiTampil;
 use App\Http\Traits\SATUSEHAT\EncounterTrait;
 
@@ -43,6 +44,55 @@ new class extends Component {
         $this->kdPoliBpjs = (string) ($data['kdpolibpjs'] ?? '');
         $this->encounterId = (string) ($data['satusehat']['encounterId'] ?? '');
         $this->noKartuSep = preg_replace('/\D/', '', (string) ($data['sep']['reqSep']['request']['t_sep']['noKartu'] ?? ''));
+        $this->catatStatusRujukan(
+            RujukanKompetensiStatus::rujukanPoliSudahAda($data['rujukanKompetensi'] ?? []),
+            RujukanKompetensiStatus::rujukanIgdRanapSudahAda($data['rujukanKompetensiFhir'] ?? []),
+        );
+    }
+
+    /* ═══════════════════════════════════════
+     | SATU JALUR PER KUNJUNGAN — selama rujukan IGD/Ranap (FHIR) sudah ada di
+     | SATUSEHAT, kartu ini disembunyikan & pengiriman ditolak; lihat
+     | App\Support\RujukanKompetensiStatus.
+    ═══════════════════════════════════════ */
+    public bool $rujukanIniSudahAda = false;
+    public bool $rujukanLainSudahAda = false;
+    public bool $statusRujukanSudahDibaca = false;
+
+    private function catatStatusRujukan(bool $iniAktif, bool $lainAktif): void
+    {
+        // Status jalur ini berubah (terkirim / dibatalkan) → panel jalur lain di
+        // halaman yang sama ikut menyesuaikan tanpa reload.
+        if ($this->statusRujukanSudahDibaca && $iniAktif !== $this->rujukanIniSudahAda) {
+            $this->dispatch('rujukan-kompetensi.status-berubah', no: (string) $this->rjNo);
+        }
+        $this->rujukanIniSudahAda = $iniAktif;
+        $this->rujukanLainSudahAda = $lainAktif;
+        $this->statusRujukanSudahDibaca = true;
+    }
+
+    #[On('rujukan-kompetensi.status-berubah')]
+    public function onStatusRujukanBerubah(string $no = ''): void
+    {
+        if ($no === '' || $no !== (string) $this->rjNo) {
+            return;
+        }
+        $data = $this->findDataRJ($this->rjNo);
+        if (!empty($data)) {
+            $this->muatDariDokumen($data);
+        }
+    }
+
+    /** Guard server sebelum mengirim — dibaca ulang dari DB, bukan dari state layar. */
+    private function tolakBilaAdaRujukanLain(): bool
+    {
+        $data = $this->findDataRJ($this->rjNo) ?? [];
+        if (!RujukanKompetensiStatus::rujukanIgdRanapSudahAda($data['rujukanKompetensiFhir'] ?? [])) {
+            return false;
+        }
+        $this->rujukanLainSudahAda = true;
+        $this->dispatch('toast', type: 'error', message: 'Rujukan IGD/Rawat Inap lewat SATUSEHAT sudah dibuat untuk kunjungan ini — batalkan dulu di panel itu sebelum merujuk lewat BPJS.');
+        return true;
     }
 
     // State rujukan kompetensi — dipersist ke node rujukanKompetensi di JSON RJ
@@ -824,6 +874,9 @@ new class extends Component {
     #[Authorize('rj.emr.kirimRujukanKompetensi')]
     public function kirimRujukan(): void
     {
+        if ($this->tolakBilaAdaRujukanLain()) {
+            return;
+        }
         $this->infoKirim = '';
 
         if ($this->isFormLocked) {
@@ -1042,6 +1095,14 @@ new class extends Component {
     {{-- ══ KARTU RINGKAS (inline di tab Tindak Lanjut) ══ --}}
     @php $sudahTerkirim = !empty($formRujukan['hasil']['noRujukanSatuSehat']); @endphp
 
+    @if ($rujukanLainSudahAda && !$rujukanIniSudahAda)
+        {{-- Satu jalur per kunjungan: rujukan IGD/Ranap (FHIR) sudah ada di SATUSEHAT. --}}
+        <p class="px-4 py-3 text-sm border text-muted border-hairline rounded-xl bg-canvas dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400">
+            Rujukan ke <b>poli RS lain lewat BPJS</b> tidak ditampilkan: rujukan IGD/Rawat Inap lewat SATUSEHAT sudah dibuat
+            untuk kunjungan ini. Batalkan dulu di panel itu bila ingin merujuk lewat BPJS.
+        </p>
+    @else
+
     <div class="p-5 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700">
         <div class="flex flex-col gap-3">
             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -1088,6 +1149,7 @@ new class extends Component {
             @endif
         </div>
     </div>
+    @endif
 
     {{-- ══ MODAL FORMULIR ══ --}}
     <x-modal name="rujukan-kompetensi-rj-{{ $rjNo }}" size="full" height="full" focusable>
