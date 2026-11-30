@@ -607,6 +607,9 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/database-monitor/log-bpjs', 'pages::database-monitor.log-bpjs.log-bpjs')
         ->name('database-monitor.log-bpjs');
 
+    Route::livewire('/database-monitor/log-cetak', 'pages::database-monitor.log-cetak.log-cetak')
+        ->name('database-monitor.log-cetak');
+
     Route::livewire('/database-monitor/monitor-server', 'pages::database-monitor.monitor-server.monitor-server')
         ->name('database-monitor.monitor-server');
 
