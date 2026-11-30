@@ -1050,7 +1050,7 @@ new class extends Component {
                                                                     <x-warning-button type="button"
                                                                         wire:click="$dispatch('task-id-poli-proses', { rjNo: {{ $row->rj_no }}, aksi: '5' })"
                                                                         class="!px-4 !py-2 text-sm {{ $row->task_id5 ? '!opacity-60' : '' }}"
-                                                                        title="{{ $row->task_id5 ? 'Sudah dijalankan, klik untuk update' : 'Klik untuk mencatat TaskId5 (Panggil Antrian)' }}">
+                                                                        title="{{ $row->task_id5 ? 'Sudah dijalankan, klik untuk update' : 'Klik untuk mencatat TaskId5 (Keluar Poli)' }}">
                                                                         <x-ikon nama="kirim" />
                                                                         TaskId5
                                                                     </x-warning-button>

@@ -4,6 +4,7 @@
 // Coder Casemix bisa edit array $idrg['coderDiagnosa'] tanpa mengubah EMR (hak RM).
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
@@ -92,6 +93,7 @@ new class extends Component {
      =============================== */
 
     #[On('lov.selected.ugdFormDiagnosaIdrgCoder')]
+    #[Authorize('idrg.kirim')]
     public function onLov(string $target, array $payload): void
     {
         if (empty($this->rjNo)) {
@@ -116,6 +118,7 @@ new class extends Component {
      *
      * Setelah insert, list disort: Primary di atas.
      */
+    #[Authorize('idrg.kirim')]
     public function add(string $code, string $desc, ?string $kategori = null): void
     {
         if (empty($this->rjNo) || empty($code)) {
@@ -158,6 +161,7 @@ new class extends Component {
         return $diagList;
     }
 
+    #[Authorize('idrg.kirim')]
     public function remove(int $index): void
     {
         if (empty($this->rjNo)) {
@@ -179,6 +183,7 @@ new class extends Component {
      *  2. Single-Primary invariant: Primary lain di-demote ke Secondary.
      *  3. List disort ulang: Primary di atas.
      */
+    #[Authorize('idrg.kirim')]
     public function setKategori(int $index, string $kategori): void
     {
         if (empty($this->rjNo)) {
@@ -220,6 +225,7 @@ new class extends Component {
         });
     }
 
+    #[Authorize('idrg.kirim')]
     public function syncFromEmr(): void
     {
         if (empty($this->rjNo)) {
@@ -250,6 +256,7 @@ new class extends Component {
      =============================== */
 
     #[On('idrg-diagnosa-ugd.set')]
+    #[Authorize('idrg.kirim')]
     public function set(string $rjNo, ?string $diagnosa = null): void
     {
         try {
@@ -307,6 +314,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function setForCurrent(): void
     {
         if (empty($this->rjNo)) {

@@ -39,10 +39,16 @@ class TrackUserActivity
             $cacheKey = "user_activity:{$userId}";
             if (!Cache::has($cacheKey)) {
                 $routeName = $this->resolveCurrentRouteName($request);
-                DB::table('users')->where('id', $userId)->update([
-                    'last_seen_at' => Carbon::now(),
-                    'last_seen_route' => $routeName,
-                ]);
+                // Guard (pola siklik-php82): kolom ini ditambah lewat SQL manual, bukan migration — di DB yang
+                // belum punya kolomnya (mis. DB uji SQLite) jangan tumbangkan request; fitur User Online saja yang diam.
+                try {
+                    DB::table('users')->where('id', $userId)->update([
+                        'last_seen_at' => Carbon::now(),
+                        'last_seen_route' => $routeName,
+                    ]);
+                } catch (\Throwable $e) {
+                    // kolom belum ada — lewati
+                }
                 // Livewire mengirim beberapa request paralel; saat cache kedaluwarsa,
                 // dua request bisa lolos Cache::has() bersamaan lalu sama-sama MERGE
                 // ke tabel CACHE → yang kalah kena ORA-00001 (CACHE_KEY_PK). Key-nya

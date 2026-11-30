@@ -53,6 +53,9 @@ new class extends Component {
     public ?string $notaDipilih = null;
     /** Pembayaran yang sudah masuk untuk nota dipilih (hanya tampil), terbaru di atas. */
     public array   $riwayatBayar = [];
+    /** Jendela Riwayat Bayar per supplier (termasuk nota yang sudah Lunas) — hanya tampilan. */
+    public array   $riwayatKas = [];
+    public bool    $modeRiwayat = false;
 
     public ?string $tanggal     = null;
     /** Shift cashout — otomatis dari jam Tanggal Pembayaran, tetap bisa dipilih manual. */
@@ -104,6 +107,67 @@ new class extends Component {
         $this->incrementVersion('modal');
         $this->dispatch('open-modal', name: 'pembayaran-hutang-non-medis-actions');
         $this->dispatch('focus-bayar-tanggal');
+    }
+
+    /* ── Riwayat Bayar per supplier — jalan ke Hapus salah bayar untuk nota yang sudah LUNAS ──
+     | Jendela Proses Pembayaran hanya memuat nota berstatus Hutang yang dicentang, jadi pembayaran yang
+     | melunasi semua notanya tak terjangkau dari sana. Di sini: semua kas keluar supplier tahun berjalan. */
+    #[On('hutang-non-medis.openRiwayat')]
+    public function bukaRiwayat(string $suppId, string $suppName): void
+    {
+        $this->resetFormFields();
+        $this->suppId = $suppId;
+        $this->suppName = $suppName;
+        $this->modeRiwayat = true;
+        $this->riwayatKas = $this->ambilRiwayatKas();
+        $this->dispatch('open-modal', name: 'riwayat-hutang-non-medis');
+    }
+
+    public function tutupRiwayat(): void
+    {
+        $this->resetFormFields();
+        $this->dispatch('close-modal', name: 'riwayat-hutang-non-medis');
+    }
+
+    /** Kas keluar pembayaran hutang supplier ini, tahun berjalan, terbaru di atas. */
+    protected function ambilRiwayatKas(): array
+    {
+        $kas = DB::table('imtxn_cashouthdrsnon as h')
+            ->leftJoin('acmst_accounts as a', 'a.acc_id', '=', 'h.acc_id')
+            ->leftJoin('immst_employers as e', 'e.emp_id', '=', 'h.emp_id')
+            ->select([
+                'h.cashout_no', 'h.shift', 'h.acc_id', 'a.acc_name', 'h.cashout_desc', 'e.emp_name',
+                DB::raw("to_char(h.cashout_date,'dd/mm/yyyy hh24:mi:ss') as tgl"),
+                DB::raw('NVL(h.cashout_value,0) + NVL(h.cashout_value_topup,0) as nilai'),
+                DB::raw('NVL(h.cashout_value_topup,0) as nilai_dp'),
+            ])
+            ->where('h.supp_id', $this->suppId)
+            ->whereRaw("h.cashout_date >= TRUNC(SYSDATE,'YYYY')")
+            ->orderByDesc('h.cashout_date')
+            ->orderByDesc('h.cashout_no')
+            ->get();
+
+        $nota = DB::table('imtxn_cashoutdtlsnon as d')
+            ->join('imtxn_receivehdrsnon as r', 'r.rcv_no', '=', 'd.rcv_no')
+            ->whereIn('d.cashout_no', $kas->pluck('cashout_no')->all() ?: [-1])
+            ->get(['d.cashout_no', 'd.rcv_no', 'r.rcv_status'])
+            ->groupBy('cashout_no');
+
+        return $kas->map(function ($row) use ($nota) {
+            $daftar = ($nota[$row->cashout_no] ?? collect())->unique('rcv_no');
+
+            return [
+                'cashoutNo' => (int) $row->cashout_no,
+                'tgl' => (string) $row->tgl,
+                'shift' => (string) ($row->shift ?? ''),
+                'accName' => (float) $row->nilai_dp > 0 ? 'Saldo DP' : (string) ($row->acc_name ?? $row->acc_id ?? ''),
+                'petugas' => (string) ($row->emp_name ?? ''),
+                'nominal' => (int) round((float) $row->nilai),
+                'nota' => $daftar->map(fn ($n) => $n->rcv_no . ($n->rcv_status === 'L' ? ' (Lunas)' : ''))->values()->all(),
+                'angsuranAwal' => str_starts_with((string) ($row->cashout_desc ?? ''), 'Angsuran Awal'),
+                'bolehHapus' => $daftar->isNotEmpty() && $this->bolehHapusPembayaran((string) $row->tgl, (string) ($row->cashout_desc ?? '')),
+            ];
+        })->all();
     }
 
     /* ── Riwayat per nota (klik baris nota) ── */
@@ -413,7 +477,7 @@ new class extends Component {
 
     protected function resetFormFields(): void
     {
-        $this->reset(['suppId', 'suppName', 'sisaChecked', 'jumlah', 'baris', 'notaDipilih', 'riwayatBayar',
+        $this->reset(['suppId', 'suppName', 'sisaChecked', 'jumlah', 'baris', 'notaDipilih', 'riwayatBayar', 'riwayatKas', 'modeRiwayat',
             'tanggal', 'shift', 'accId', 'keterangan', 'bayar', 'pratinjau', 'sumberDana', 'saldoDp']);
         $this->resetValidation();
     }
@@ -658,6 +722,9 @@ new class extends Component {
         $this->bayar = $this->nominalDefault();
         $this->resetErrorBag('bayar');
         $this->riwayatBayar = $this->notaDipilih ? $this->ambilRiwayatBayar($this->notaDipilih) : [];
+        if ($this->modeRiwayat) {
+            $this->riwayatKas = $this->ambilRiwayatKas();
+        }
         $this->dispatch('hutang-non-medis.refresh');
         $this->dispatch('toast', type: 'success', message: 'Pembayaran Rp ' . number_format($hasil['nilai'])
             . ' (' . count($hasil['nota']) . ' nota) dihapus. '
@@ -1080,6 +1147,69 @@ new class extends Component {
                     </div>
                 </div>
             @endif
+        </div>
+    </x-modal>
+
+    {{-- RIWAYAT BAYAR per supplier — termasuk nota yang sudah Lunas (jalan ke Hapus salah bayar) --}}
+    <x-modal name="riwayat-hutang-non-medis" size="full" focusable>
+        <div class="flex flex-col">
+            <x-modul-dokumen.header judul="Riwayat Pembayaran Hutang Non-Medis" tutup="tutupRiwayat"
+                ikon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z">
+                Semua kas keluar pembayaran hutang supplier ini tahun berjalan — termasuk yang notanya sudah Lunas.
+                <x-slot:badge>
+                    @if (filled($suppName))
+                        <x-badge variant="info">{{ $suppName }}</x-badge>
+                    @endif
+                    <x-badge variant="gray">{{ count($riwayatKas) }} pembayaran</x-badge>
+                </x-slot:badge>
+            </x-modul-dokumen.header>
+
+            <div class="p-5 overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="text-left text-muted bg-surface-soft dark:bg-gray-800 dark:text-gray-300">
+                        <tr>
+                            <th class="px-4 py-2 font-semibold">Tanggal</th>
+                            <th class="px-4 py-2 font-semibold">Nota</th>
+                            <th class="px-4 py-2 font-semibold">Akun Kas</th>
+                            <th class="px-4 py-2 font-semibold">Petugas</th>
+                            <th class="px-4 py-2 font-semibold text-right">Nominal</th>
+                            <th class="w-16 px-4 py-2 font-semibold text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-hairline dark:divide-gray-700">
+                        @forelse ($riwayatKas as $row)
+                            <tr wire:key="riwayat-kas-nonmedis-{{ $row['cashoutNo'] }}">
+                                <td class="px-4 py-2 whitespace-nowrap">
+                                    <div class="text-muted dark:text-gray-400">{{ $row['tgl'] }}</div>
+                                    <div class="text-xs text-muted dark:text-gray-400">Shift {{ $row['shift'] ?: '-' }} · Kas keluar {{ $row['cashoutNo'] }}</div>
+                                </td>
+                                <td class="px-4 py-2 font-mono text-xs text-body dark:text-gray-300">{{ implode(', ', $row['nota']) ?: '-' }}</td>
+                                <td class="px-4 py-2 text-ink dark:text-gray-200">{{ $row['accName'] ?: '-' }}</td>
+                                <td class="px-4 py-2 text-muted dark:text-gray-400">{{ $row['petugas'] ?: '-' }}</td>
+                                <td class="px-4 py-2 font-mono text-right text-ink dark:text-gray-200 whitespace-nowrap">Rp {{ number_format($row['nominal']) }}</td>
+                                <td class="px-4 py-2 text-center">
+                                    @if ($row['bolehHapus'])
+                                        <x-hapus-button action="hapusPembayaran({{ $row['cashoutNo'] }})"
+                                            title="Hapus Pembayaran (salah bayar)"
+                                            :message="'Hapus pembayaran No ' . $row['cashoutNo'] . ' tanggal ' . $row['tgl'] . ' (Rp ' . number_format($row['nominal']) . ')? Nota ' . implode(', ', $row['nota']) . ' kembali menjadi hutang.' . ($row['accName'] === 'Saldo DP' ? ' Saldo DP supplier kembali sebesar nilainya.' : ' PERHATIAN: saldo kas pada tanggal & shift tersebut ikut BERUBAH MUNDUR. Pastikan uangnya memang tidak jadi dibayarkan ke supplier.')"
+                                            confirmText="Ya, hapus pembayaran" />
+                                    @elseif ($row['angsuranAwal'])
+                                        <span class="text-xs text-muted dark:text-gray-400" title="Batalkan lewat menu penerimaan">awal</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" class="px-4 py-6 text-center text-muted-soft dark:text-gray-500">Belum ada pembayaran tahun ini.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+                <p class="mt-3 text-xs text-muted dark:text-gray-400">
+                    Hapus hanya untuk pembayaran tahun berjalan, bukan angsuran awal, dan butuh hak hapus pembayaran hutang (Role Control).
+                    Satu kas keluar dihapus utuh beserta semua nota yang dilunasinya.
+                </p>
+            </div>
         </div>
     </x-modal>
 </div>

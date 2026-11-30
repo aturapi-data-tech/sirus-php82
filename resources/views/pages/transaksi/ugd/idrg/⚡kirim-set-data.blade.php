@@ -4,6 +4,7 @@
 // Coder Casemix bisa adjust tarif kalau breakdown auto dari kasir tidak sesuai.
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -147,6 +148,7 @@ new class extends Component {
     /* ===============================
      | AUTO-BUILD dari Kasir RJ
      =============================== */
+    #[Authorize('idrg.kirim')]
     public function syncFromKasir(): void
     {
         if (empty($this->rjNo)) {
@@ -315,6 +317,7 @@ new class extends Component {
         $this->saveResult($this->rjNo, $idrg);
     }
 
+    #[Authorize('idrg.kirim')]
     public function validateSitbAction(): void
     {
         if (empty($this->rjNo)) {
@@ -350,6 +353,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function invalidateSitbAction(): void
     {
         if (empty($this->rjNo)) {
@@ -387,6 +391,7 @@ new class extends Component {
      | LOV DOKTER — override DPJP (hanya nama yang dikirim ke E-Klaim)
      =============================== */
     #[On('lov.selected.dokter-dpjp-idrg-ugd')]
+    #[Authorize('idrg.kirim')]
     public function onDpjpSelected(?array $payload): void
     {
         if ($this->idrgFinal || empty($payload)) {
@@ -397,6 +402,7 @@ new class extends Component {
     }
 
     #[On('lov.cleared.dokter-dpjp-idrg-ugd')]
+    #[Authorize('idrg.kirim')]
     public function onDpjpCleared(): void
     {
         if ($this->idrgFinal) {
@@ -413,6 +419,7 @@ new class extends Component {
      =============================== */
 
     #[On('idrg-set-data-ugd.set')]
+    #[Authorize('idrg.kirim')]
     public function set(string $rjNo): void
     {
         try {
@@ -533,6 +540,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function setForCurrent(): void
     {
         if (empty($this->rjNo)) {

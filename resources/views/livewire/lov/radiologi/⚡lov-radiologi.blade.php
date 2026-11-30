@@ -75,7 +75,7 @@ new class extends Component {
 
         // Exact match by rad_id
         if (ctype_alnum($keyword)) {
-            $exact = DB::table('rsmst_radiologis')->select('rad_id', 'rad_desc', 'rad_price')->where('rad_id', $keyword)->first();
+            $exact = DB::table('rsmst_radiologis')->select('rad_id', 'rad_desc', 'rad_price')->where('rad_id', $keyword)->whereRaw("NVL(active_status,'1') = '1'")->first();
 
             if ($exact) {
                 $this->dispatchSelected([
@@ -92,6 +92,7 @@ new class extends Component {
 
         $rows = DB::table('rsmst_radiologis')
             ->select('rad_id', 'rad_desc', 'rad_price')
+            ->whereRaw("NVL(active_status,'1') = '1'")
             ->where(function ($q) use ($upper) {
                 $q->where(DB::raw('upper(rad_desc)'), 'like', "%{$upper}%")->orWhere(DB::raw('upper(rad_id)'), 'like', "%{$upper}%");
             })

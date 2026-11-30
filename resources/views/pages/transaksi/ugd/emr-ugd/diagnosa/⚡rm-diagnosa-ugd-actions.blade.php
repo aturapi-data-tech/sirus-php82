@@ -261,7 +261,7 @@ new class extends Component {
                 $ket = trim(($row['icdX'] ?? ($row['diagId'] ?? '-')) . ' ' . ($row['diagDesc'] ?? ''));
 
                 // 2. Hapus dari tabel
-                DB::table('rstxn_ugddtls')->where('rjdtl_dtl', $ugdDtlDtl)->delete();
+                DB::table('rstxn_ugddtls')->where('rjdtl_dtl', $ugdDtlDtl)->where('rj_no', $this->rjNo)->delete();
 
                 // 3. Hapus dari array lokal
                 $this->diagnosis = collect($this->diagnosis ?? [])

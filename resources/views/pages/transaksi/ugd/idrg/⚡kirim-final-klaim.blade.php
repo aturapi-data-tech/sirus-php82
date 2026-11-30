@@ -3,6 +3,7 @@
 // Step 14: Final Klaim + Edit Ulang Klaim.
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
@@ -40,6 +41,7 @@ new class extends Component {
         $this->coderNik = $idrg['coderNik'] ?? null;
     }
 
+    #[Authorize('idrg.kirim')]
     public function final(): void
     {
         if (empty($this->rjNo)) {
@@ -81,6 +83,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function reedit(): void
     {
         if (empty($this->rjNo)) {

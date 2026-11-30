@@ -230,17 +230,17 @@ new class extends Component {
             $row->status_text = $statusMap[strtoupper($row->status ?? 'A')] ?? '-';
             $row->status_variant = $statusVariant[strtoupper($row->status ?? 'A')] ?? 'gray';
 
-            // RI status
+            // RI status — kode rstxn_rihdrs.ri_status: I Dirawat · P Pulang · F Batal
             $row->ri_status_text = match (strtoupper($row->ri_status ?? '')) {
-                'A' => 'Dirawat',
+                'I' => 'Dirawat',
                 'P' => 'Sudah Pulang',
-                'B' => 'Batal',
+                'F' => 'Batal',
                 default => $row->ri_status ?? '-',
             };
             $row->ri_status_variant = match (strtoupper($row->ri_status ?? '')) {
-                'A' => 'brand',
+                'I' => 'brand',
                 'P' => 'gray',
-                'B' => 'danger',
+                'F' => 'danger',
                 default => 'alternative',
             };
 
@@ -353,7 +353,7 @@ new class extends Component {
                     <div class="w-full sm:w-28">
                         <x-input-label value="Auto Refresh" />
                         <x-select-input wire:model.live="autoRefresh" class="w-full mt-1">
-                            <option value="Ya">Ya (20s)</option>
+                            <option value="Ya">Ya (30s)</option>
                             <option value="Tidak">Tidak</option>
                         </x-select-input>
                     </div>

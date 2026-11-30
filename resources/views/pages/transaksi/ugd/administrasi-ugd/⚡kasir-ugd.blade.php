@@ -385,6 +385,14 @@ new class extends Component {
             return;
         }
 
+        // Guard MUNDUR: bayaran dari menu piutang (rjc_desc 'PIUT …') ikut terhapus kalau batal di sini —
+        // uang yang sudah diterima hilang dari kas tanpa jejak. Harus dihapus dulu di menu piutang.
+        $jumlahBayarPiutang = DB::table('rstxn_ugdcashins')->where('rj_no', $this->rjNo)->where('rjc_desc', 'like', 'PIUT%')->count();
+        if ($jumlahBayarPiutang > 0) {
+            $this->dispatch('toast', type: 'error', message: "Sudah ada {$jumlahBayarPiutang} pembayaran piutang untuk kunjungan ini. Hapus dulu lewat Keuangan → Pembayaran Piutang Per Pasien (mulai yang terbaru), lalu ulangi Batal Transaksi.");
+            return;
+        }
+
         try {
             DB::transaction(function () use ($hdr) {
                 DB::table('rstxn_ugdcashins')->where('rj_no', $this->rjNo)->delete();
@@ -491,6 +499,13 @@ new class extends Component {
 
                 if ($adaTransaksi) {
                     throw new \RuntimeException('Sudah ada transaksi layanan / pembayaran — batal tidak bisa dilakukan.');
+                }
+
+                // Guard MUNDUR: UGD hasil transfer dari RJ menampung biaya RJ (tempadm_flag 'RJ'). Dibatalkan dari
+                // sini → biaya RJ tertinggal di UGD Batal dan RJ tak bisa Batal Transfer lagi. Harus mundur dari RJ.
+                $asalRj = DB::table('rstxn_ugdtempadmins')->where('rj_no', $this->rjNo)->where('tempadm_flag', 'RJ')->pluck('tempadm_ref')->filter()->unique()->implode(', #');
+                if ($asalRj !== '') {
+                    throw new \RuntimeException("Kunjungan ini hasil transfer dari Rawat Jalan #{$asalRj}. Batalkan lewat Kasir RJ → Batal Transfer UGD (biaya RJ ikut kembali), bukan dari sini.");
                 }
 
                 // Set Batal (soft). Task ID 99 (BPJS) TIDAK disentuh.
@@ -904,7 +919,6 @@ new class extends Component {
                             <p class="mt-1">Biaya UGD (termasuk biaya RJ jika ada) telah dipindahkan ke RI. Jika perlu membatalkan transfer:</p>
                             <ol class="mt-1 ml-4 space-y-0.5 list-decimal">
                                 <li>Pastikan di RI <strong>belum ada transaksi</strong> apapun (visit, konsul, lab, radiologi, OK, obat, lain-lain, pembayaran).</li>
-                                <li>Pastikan <strong>hasil lab UGD sudah selesai</strong> (tidak ada lab pending).</li>
                                 <li>Klik tombol <strong>"Batal Transfer RI"</strong> di atas, lalu konfirmasi.</li>
                                 <li>Status UGD akan kembali aktif, data RI dihapus, dan biaya cascade (dari RJ) dikembalikan ke UGD.</li>
                             </ol>

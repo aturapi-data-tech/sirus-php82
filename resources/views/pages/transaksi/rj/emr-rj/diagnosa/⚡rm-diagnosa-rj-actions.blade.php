@@ -276,7 +276,7 @@ new class extends Component {
                 $removedLabel = $removed ? trim(($removed['icdX'] ?? $removed['diagId'] ?? '') . ' ' . ($removed['diagDesc'] ?? '')) : ('rjDtlDtl ' . $rjDtlDtl);
 
                 // 2. Hapus dari tabel transaksi
-                DB::table('rstxn_rjdtls')->where('rjdtl_dtl', $rjDtlDtl)->delete();
+                DB::table('rstxn_rjdtls')->where('rjdtl_dtl', $rjDtlDtl)->where('rj_no', $this->rjNo)->delete();
 
                 // 3. Hapus dari array lokal
                 $this->diagnosis = collect($this->diagnosis ?? [])

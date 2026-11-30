@@ -462,6 +462,8 @@ new class extends Component {
                         'end_date' => DB::raw("TO_DATE('" . $this->exitDate . "','dd/mm/yyyy hh24:mi:ss')"),
                         'day'      => $hariPulang,
                     ]);
+
+                $this->appendAdminLogRI($this->riHdrNo, "Proses Tgl Pulang — kamar #{$maxTrfrNo} ditutup (Selesai: {$this->exitDate}, Hari: {$hariPulang})");
             });
 
             $this->tglPulangSudahDiproses = true;
@@ -739,6 +741,11 @@ new class extends Component {
                         'shift'       => $shiftNow,
                     ]);
                 }
+
+                $this->appendAdminLogRI($this->riHdrNo, 'Proses Pulang — ' . ($newStatusPulang === 'L' ? 'Lunas' : 'Bon/Hutang')
+                    . ', bayar Rp ' . number_format($bayar, 0, ',', '.') . ' dari total Rp ' . number_format((int) $totalSetelahDiskon, 0, ',', '.')
+                    . ' (diskon Rp ' . number_format((int) $this->riDiskon, 0, ',', '.') . ', akun ' . ($this->accId ?: '-')
+                    . ", shift {$shiftNow}, tgl pulang {$this->exitDate})");
             });
 
             $this->statusPulang = $newStatusPulang;
@@ -793,6 +800,24 @@ new class extends Component {
                     ->where('rihdr_no', $this->riHdrNo)
                     ->first();
 
+                // Guard MUNDUR: bayaran lewat menu piutang = baris bertanggal SESUDAH tanggal pulang (bayar kasir
+                // pulang bertanggal = exit_date; kriteria sama dengan menu piutang). Ikut terhapus kalau batal di sini.
+                $jumlahBayarPiutang = DB::table('rstxn_ripaymentpdtls as p')
+                    ->join('rstxn_rihdrs as h', 'h.rihdr_no', '=', 'p.rihdr_no')
+                    ->where('p.rihdr_no', $this->riHdrNo)
+                    ->whereColumn('p.ripay_date', '>', 'h.exit_date')
+                    ->count();
+                if ($jumlahBayarPiutang > 0) {
+                    throw new \RuntimeException("Sudah ada {$jumlahBayarPiutang} pembayaran piutang sesudah pulang. Hapus dulu lewat Keuangan → Pembayaran Piutang Per Pasien (mulai yang terbaru), lalu ulangi Batal Transaksi.");
+                }
+
+                // Untuk log: apa yang dibatalkan (dibaca sebelum dihapus/di-reset).
+                $sebelum = DB::table('rstxn_rihdrs')
+                    ->select('status_pulang', 'ri_bayar', 'acc_id', DB::raw("to_char(exit_date,'dd/mm/yyyy hh24:mi:ss') as tgl_pulang"))
+                    ->where('rihdr_no', $this->riHdrNo)
+                    ->first();
+                $bayarDihapus = (int) DB::table('rstxn_ripaymentpdtls')->where('rihdr_no', $this->riHdrNo)->sum('ripay_bayar');
+
                 // Hapus payment final
                 DB::table('rstxn_ripaymentpdtls')
                     ->where('rihdr_no', $this->riHdrNo)
@@ -828,6 +853,11 @@ new class extends Component {
                         ->where('reg_no', $hdr->reg_no)
                         ->update(['lockstatus' => '1']);
                 }
+
+                $this->appendAdminLogRI($this->riHdrNo, 'Batal Transaksi Pulang — status '
+                    . (($sebelum->status_pulang ?? '') === 'L' ? 'Lunas' : (($sebelum->status_pulang ?? '') === 'H' ? 'Bon/Hutang' : ($sebelum->status_pulang ?? '-')))
+                    . ' → kembali Dirawat; pembayaran Rp ' . number_format($bayarDihapus, 0, ',', '.') . ' dihapus (akun ' . ($sebelum->acc_id ?? '-')
+                    . ', tgl pulang ' . ($sebelum->tgl_pulang ?? '-') . ')');
             });
 
             $this->riStatus              = 'I';

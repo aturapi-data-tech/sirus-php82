@@ -1622,8 +1622,8 @@ new class extends Component {
                         @if ($activeTab === 'spri')
                             SPRI: Push langsung ke BPJS. Nomor SPRI otomatis mengisi No. SPRI & SKDP di form SEP.
                         @else
-                            SEP: Disimpan ke form pendaftaran. Dikirim ke BPJS saat klik <strong>Simpan</strong>
-                            pendaftaran.
+                            SEP: Langsung dikirim ke BPJS saat klik <strong>Buat SEP</strong>; nomornya
+                            tersimpan di pendaftaran.
                         @endif
                     </p>
                     <div class="flex gap-2 shrink-0">

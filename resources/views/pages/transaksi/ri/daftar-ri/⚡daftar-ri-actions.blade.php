@@ -397,7 +397,7 @@ new class extends Component {
                 'formDaftar.roomId' => 'required|exists:rsmst_rooms,room_id',
                 'formDaftar.bedNo' => 'required',
                 'formDaftar.shift' => 'required|in:1,2,3',
-                'formDaftar.riStatus' => 'required|in:I,L,P',
+                'formDaftar.riStatus' => 'required|in:I,P,F',
                 'formDaftar.klaimId' => 'required|exists:rsmst_klaimtypes,klaim_id',
                 // bangsalId: tidak ada kolom BANGSAL_ID di RSTXN_RIHDRS → tidak divalidasi DB-level
                 // noBooking, noAntrian, noReferensi, slCodeFrom: disimpan di JSON saja
@@ -971,9 +971,10 @@ new class extends Component {
                             <x-input-label value="Status RI" />
                             <x-select-input wire:model.live="formDaftar.riStatus" class="w-full mt-1"
                                 :disabled="$isFormLocked">
-                                <option value="I">Rawat Inap (Aktif)</option>
-                                <option value="L">Pulang / Selesai</option>
-                                <option value="P">Pindah Kamar</option>
+                                {{-- Kode = rstxn_rihdrs.ri_status yang dipakai daftar & kasir RI --}}
+                                <option value="I">Dirawat</option>
+                                <option value="P">Pulang</option>
+                                <option value="F">Batal</option>
                             </x-select-input>
                             <x-input-error :messages="$errors->get('formDaftar.riStatus')" class="mt-1" />
                         </div>

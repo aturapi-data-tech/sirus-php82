@@ -5,6 +5,7 @@
 // coder harus jalankan Stage 2 dulu sebelum Final iDRG.
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
@@ -55,6 +56,7 @@ new class extends Component {
         $this->jenisRawat = (string) data_get($idrg, 'claimData.jenis_rawat', '');
     }
 
+    #[Authorize('idrg.kirim')]
     public function group(): void
     {
         if (empty($this->riHdrNo)) {

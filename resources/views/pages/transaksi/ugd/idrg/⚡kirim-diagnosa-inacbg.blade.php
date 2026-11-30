@@ -4,6 +4,7 @@
 // Override koder casemix kalau ada kode iDRG yang IM-only tidak berlaku di INACBG.
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
@@ -168,6 +169,7 @@ new class extends Component {
      =============================== */
 
     #[On('lov.selected.ugdFormDiagnosaInacbgCoder')]
+    #[Authorize('idrg.kirim')]
     public function onLov(string $target, array $payload): void
     {
         if (empty($this->rjNo)) {
@@ -190,6 +192,7 @@ new class extends Component {
      *  - Auto: pertama yg boleh primer → Primary, sisanya Secondary.
      *  - Kode dgn accpdx='N' di master diags TIDAK boleh primer → otomatis Secondary.
      */
+    #[Authorize('idrg.kirim')]
     public function add(string $code, string $desc, ?string $kategori = null): void
     {
         if (empty($this->rjNo) || empty($code)) {
@@ -232,6 +235,7 @@ new class extends Component {
         return $diagList;
     }
 
+    #[Authorize('idrg.kirim')]
     public function remove(int $index): void
     {
         if (empty($this->rjNo)) {
@@ -253,6 +257,7 @@ new class extends Component {
      *  2. Single-Primary invariant: Primary lain di-demote.
      *  3. List disort: Primary di atas.
      */
+    #[Authorize('idrg.kirim')]
     public function setKategori(int $index, string $kategori): void
     {
         if (empty($this->rjNo)) {
@@ -299,6 +304,7 @@ new class extends Component {
      * Coder lalu identify kode IM-only (validcode=0) dan ganti ke kode non-IM.
      * Fallback ke EMR diagnosis[] kalau iDRG coder belum diisi.
      */
+    #[Authorize('idrg.kirim')]
     public function syncFromIdrg(): void
     {
         if (empty($this->rjNo)) {
@@ -329,6 +335,7 @@ new class extends Component {
      =============================== */
 
     #[On('idrg-diagnosa-inacbg-ugd.set')]
+    #[Authorize('idrg.kirim')]
     public function set(string $rjNo, ?string $diagnosa = null): void
     {
         try {
@@ -388,6 +395,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function setForCurrent(): void
     {
         if (empty($this->rjNo)) {

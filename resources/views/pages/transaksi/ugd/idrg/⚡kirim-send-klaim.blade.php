@@ -3,6 +3,7 @@
 // Step 15: Kirim Klaim ke Data Center (send_claim_individual).
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
@@ -38,6 +39,7 @@ new class extends Component {
         $this->sendResult = $idrg['sendResult'] ?? [];
     }
 
+    #[Authorize('idrg.kirim')]
     public function send(): void
     {
         if (empty($this->rjNo)) {

@@ -3,6 +3,7 @@
 // Step 8: Import koding iDRG → INACBG (sekaligus).
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
@@ -36,6 +37,7 @@ new class extends Component {
         $this->inacbgImportedAt = $idrg['inacbgImportedAt'] ?? null;
     }
 
+    #[Authorize('idrg.kirim')]
     public function importInacbg(): void
     {
         if (empty($this->rjNo)) {

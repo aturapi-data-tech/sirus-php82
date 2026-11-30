@@ -4,6 +4,7 @@
 // Manual 5.10.x: kalau stage 1 punya topup_options, stage 2 wajib dijalankan dulu.
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
@@ -58,6 +59,7 @@ new class extends Component {
         $this->sitbValidated = !empty($sitb['validated']);
     }
 
+    #[Authorize('idrg.kirim')]
     public function final(): void
     {
         if (empty($this->riHdrNo)) {
@@ -103,6 +105,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function reedit(): void
     {
         if (empty($this->riHdrNo)) {

@@ -59,8 +59,10 @@ new class extends Component {
         $this->riHdrNo  = (int) $riHdrNo;
         $this->isOpen   = true;
 
-        // Lock kalau ri_status != 'I' (pasien sudah pulang/P)
-        $this->isFormLocked = $this->checkEmrRIStatus($this->riHdrNo);
+        // Lock kalau ri_status != 'I' (pasien sudah pulang/P). Kamar = BIAYA → pakai status transaksi
+        // (checkRIStatus, sama dgn e-resep & Room RI), BUKAN checkEmrRIStatus yang sengaja dilonggarkan
+        // (erm_status RI belum pernah diselesaikan sampai 'selesai').
+        $this->isFormLocked = $this->checkRIStatus($this->riHdrNo);
 
         $this->resetFormEntry();
         $this->loadActiveRoom();
@@ -171,7 +173,7 @@ new class extends Component {
     public function simpanPindahKamar(): void
     {
         // Re-check status (siapa tahu user buka modal lama lalu status berubah jadi 'P')
-        if ($this->checkEmrRIStatus($this->riHdrNo)) {
+        if ($this->checkRIStatus($this->riHdrNo)) {
             $this->isFormLocked = true;
             $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang. Form Pindah Kamar terkunci.');
             return;

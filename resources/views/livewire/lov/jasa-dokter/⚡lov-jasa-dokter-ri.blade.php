@@ -169,7 +169,7 @@ new class extends Component {
 
         // ── Exact match by accdoc_id ──
         if (ctype_alnum($keyword)) {
-            $exact = $this->baseQuery()->where('d.accdoc_id', $keyword)->first();
+            $exact = $this->baseQuery()->where('d.accdoc_id', $keyword)->whereRaw("NVL(d.active_status,'1') = '1'")->first();
 
             if ($exact) {
                 $this->dispatchSelected($this->buildPayload($exact));
@@ -181,6 +181,7 @@ new class extends Component {
         $upper = mb_strtoupper($keyword);
 
         $rows = $this->baseQuery()
+            ->whereRaw("NVL(d.active_status,'1') = '1'")
             ->where(function ($q) use ($upper) {
                 $q->where(DB::raw('upper(d.accdoc_desc)'), 'like', "%{$upper}%")->orWhere(DB::raw('upper(d.accdoc_id)'), 'like', "%{$upper}%");
             })

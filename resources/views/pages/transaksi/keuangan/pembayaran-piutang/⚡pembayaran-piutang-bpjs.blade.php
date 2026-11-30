@@ -240,9 +240,9 @@ new class extends Component {
                             selesaikan lewat layar per pasien yang nominalnya bebas.
                         </li>
                         <li>
-                            <strong>Pembatalan / koreksi pembayaran belum ada.</strong> Kalau salah proses,
-                            belum tersedia tombol batal khusus untuk pembayaran piutang; membatalkan lewat
-                            Batal Transaksi di kasir bersifat merusak karena menghapus seluruh riwayat cicilan.
+                            <strong>Koreksi salah bayar.</strong> Pembayaran yang salah dihapus lewat riwayat
+                            pembayaran (ikon tempat sampah, tahun berjalan, butuh hak hapus). Batal Transaksi di
+                            kasir menolak selama masih ada pembayaran piutang — hapus dulu dari sini, mulai yang terbaru.
                         </li>
                         <li>
                             <strong>Pencatatan RI berbeda dengan RJ/UGD.</strong> Di rawat inap, satu pembayaran

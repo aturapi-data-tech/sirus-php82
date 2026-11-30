@@ -278,3 +278,31 @@
 .t-overline { font-family:var(--sans); font-size:12px;   font-weight:600; line-height:1.4;  letter-spacing:1px; text-transform:uppercase; color:var(--muted); }
 .t-code     { font-family:var(--mono); font-size:13px; }
 .t-num      { font-variant-numeric:tabular-nums; }
+
+/* Tutorial pengguna (Bantuan → Tutorial, docs/tutorial/*.md via Str::markdown) — port siklik-php82, tanpa plugin typography. */
+.md-doc { @apply text-sm text-gray-700 dark:text-gray-200; }
+.md-doc h1 { @apply mt-2 mb-3 text-xl font-bold text-gray-900 dark:text-white; }
+.md-doc h2 { @apply mt-8 mb-2 text-lg font-semibold text-gray-900 dark:text-white; }
+.md-doc h3 { @apply mt-5 mb-2 text-base font-semibold text-gray-900 dark:text-white; }
+.md-doc p, .md-doc ul, .md-doc ol { @apply my-2 leading-relaxed; }
+.md-doc ul { @apply pl-5 list-disc; }
+.md-doc ol { @apply pl-5 list-decimal; }
+.md-doc code { @apply px-1 py-0.5 text-xs font-mono rounded bg-gray-100 dark:bg-gray-800; }
+.md-doc pre { @apply p-3 my-3 overflow-x-auto text-xs text-gray-100 bg-gray-900 rounded-lg; }
+.md-doc pre code { @apply p-0 bg-transparent; }
+.md-doc table { @apply w-full my-3 text-xs border border-gray-200 dark:border-gray-700; border-collapse: collapse; }
+.md-doc th { @apply px-3 py-2 font-semibold text-left bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700; }
+.md-doc td { @apply px-3 py-2 align-top border-b border-gray-100 dark:border-gray-800; }
+.md-doc em { @apply text-gray-500 dark:text-gray-400; }
+
+.md-tutorial { @apply max-w-4xl text-[15px]; }
+.md-tutorial h2 { @apply pb-1 border-b border-gray-200 dark:border-gray-700 scroll-mt-24; }
+.md-tutorial img { @apply w-full my-4 border border-gray-200 rounded-xl shadow-sm dark:border-gray-700; }
+.md-tutorial a { @apply font-medium text-brand-green underline dark:text-brand-lime; }
+.md-tutorial blockquote { @apply px-4 py-2 my-4 border-l-4 rounded-r-lg border-amber-400 bg-amber-50 text-gray-700 dark:bg-amber-900/20 dark:text-gray-200; }
+.md-tutorial blockquote p { @apply my-1; }
+.md-tutorial hr { @apply my-8 border-gray-200 dark:border-gray-700; }
+.md-tutorial li > input[type=checkbox] { @apply mr-2 align-middle rounded; }
+.md-tutorial ul:has(> li > input[type=checkbox]) { @apply pl-1 list-none; }
+.md-tutorial strong { @apply font-semibold text-gray-900 dark:text-white; }
+.md-tutorial table { @apply text-sm; }

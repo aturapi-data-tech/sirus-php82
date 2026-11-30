@@ -252,7 +252,7 @@ new class extends Component {
                 $this->removepaketLainLainJasaDokter($rjaccdocDtl);
                 $this->removepaketObatJasaDokter($rjaccdocDtl);
 
-                DB::table('rstxn_rjaccdocs')->where('rjhn_dtl', $rjaccdocDtl)->delete();
+                DB::table('rstxn_rjaccdocs')->where('rjhn_dtl', $rjaccdocDtl)->where('rj_no', $this->rjNo)->delete();
 
                 $this->appendAdminLogRJ($this->rjNo, 'Hapus Jasa Dokter: ' . $itemDesc . ' #' . $rjaccdocDtl);
             });
@@ -314,7 +314,7 @@ new class extends Component {
 
     private function removepaketLainLainJasaDokter(int $rjaccdocDtl): void
     {
-        DB::table('rstxn_rjothers')->where('rjhn_dtl', $rjaccdocDtl)->delete();
+        DB::table('rstxn_rjothers')->where('rjhn_dtl', $rjaccdocDtl)->where('rj_no', $this->rjNo)->delete();
     }
 
     /* ===============================
@@ -377,7 +377,7 @@ new class extends Component {
 
     private function removepaketObatJasaDokter(int $rjaccdocDtl): void
     {
-        DB::table('rstxn_rjobats')->where('rjhn_dtl', $rjaccdocDtl)->delete();
+        DB::table('rstxn_rjobats')->where('rjhn_dtl', $rjaccdocDtl)->where('rj_no', $this->rjNo)->delete();
     }
 
     /* ===============================

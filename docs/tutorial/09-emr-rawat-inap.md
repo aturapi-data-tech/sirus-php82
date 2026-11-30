@@ -1,0 +1,304 @@
+# Tutorial SIRUS — Bagian 9: EMR Rawat Inap
+
+> Untuk **perawat ruangan**, **DPJP & dokter jaga**, **apoteker**, **gizi**, dan petugas penunjang yang menulis
+> di rekam medis pasien rawat inap. Bagian ini membahas pengkajian awal, CPPT & SBAR harian, observasi dengan
+> skor peringatan dini (EWS), e-resep, order penunjang, modul dokumen & tanda tangan.
+>
+> Sebelumnya: [Bagian 8 — Admisi Rawat Inap](08-admisi-rawat-inap.md). Sesudahnya:
+> [Bagian 10 — Pulang Rawat Inap](10-pulang-rawat-inap.md).
+
+EMR rawat inap adalah **dokumen hidup**: diisi banyak profesi setiap shift selama pasien dirawat. Karena banyak
+tangan menulis di berkas yang sama, aturannya jelas — siapa boleh mengubah apa, dan semua aksi penting tercatat
+di **Log Aktivitas**.
+
+---
+
+## 1. Membuka EMR rawat inap
+
+**Rawat Inap → Daftar Rawat Inap → ••• → Rekam Medis RI**. Terbuka layar **Rekam Medis Rawat Inap**; bagian
+atasnya menampilkan identitas pasien, kamar, DPJP, dan penanda klinis terakhir (mis. skor EWS).
+
+![Layar Rekam Medis Rawat Inap dengan deretan tab](img/ri-10-emr-tab.jpg)
+
+| Tab | Isi | Terutama diisi |
+|---|---|---|
+| **Pengkajian Perawat** | Pengkajian awal keperawatan + **Leveling Dokter (DPJP)** | Perawat |
+| **Pengkajian Dokter** | Pengkajian awal medis, rekonsiliasi obat awal | Dokter |
+| **Pemeriksaan** | Order laboratorium, radiologi, kamar operasi; upload hasil penunjang | Dokter / perawat |
+| **Penilaian** | Nyeri, risiko jatuh, risiko bunuh diri, dekubitus, gizi | Perawat |
+| **Observasi** | Pemberian obat & cairan, pengeluaran cairan, oksigen, alat invasif, **Observasi Lanjutan (TTV + EWS)** | Perawat |
+| **Automatic Stop Order** | Pengingat obat yang harus dikaji ulang (baca saja) | Dokter / apoteker |
+| **Asuhan Kep.** | Diagnosis, luaran, intervensi keperawatan | Perawat |
+| **CPPT** | Catatan harian semua profesi (SOAP) | Semua PPA |
+| **SBAR** | Komunikasi/laporan antar petugas | Semua PPA |
+| **Diagnosis (ICD)** | Diagnosis ICD-10 & prosedur ICD-9 | Dokter |
+| **Perencanaan** | Tindak lanjut & rencana pulang — [Bagian 10](10-pulang-rawat-inap.md) | Dokter / perawat |
+| **Surat Kontrol** | Hanya pasien BPJS — [Bagian 10](10-pulang-rawat-inap.md) | Dokter / perawat |
+| **Riwayat Kunjungan** | Rekam medis kunjungan sebelumnya | (baca) |
+
+Tab yang tampil **menyesuaikan profesi**: akun Dokter tidak melihat *Penilaian* dan *Asuhan Kep.*; akun
+laboratorium/radiologi dan gizi hanya melihat tab yang berhubungan dengan pekerjaannya.
+
+Tombol di bagian bawah layar: **Pindah Kamar**, **Modul Dokumen**, **Administrasi**, **Log Aktivitas**,
+**E-Resep**, **Resume Medis**, **Ringkasan Pulang**, **Rekam Medis Nasional** (muncul sesuai hak akses), lalu
+**Tutup** dan **Simpan …** di kanan.
+
+> 💡 Tombol **Simpan** di kanan bawah **berganti nama mengikuti tab** (mis. *Simpan Pengkajian Perawat*,
+> *Simpan CPPT*). Tab yang sudah diubah tapi belum disimpan diberi **titik oranye**; menutup layar saat masih ada
+> titik oranye memunculkan peringatan.
+
+---
+
+## 2. Pengkajian awal perawat
+
+Tab **Pengkajian Perawat** — dilakukan sekali di awal perawatan (kebijakan umum: paling lambat 24 jam). Hanya
+**Perawat/Admin** yang bisa mengisi; profesi lain membuka dalam *mode lihat*.
+
+| Bagian | Isi |
+|---|---|
+| **Bagian 1 — Data Umum** | Kondisi saat masuk, diagnosis masuk, asal pasien, barang berharga, alat bantu |
+| **Bagian 2 — Riwayat Pasien** | Riwayat penyakit/operasi/cedera, merokok, alkohol, vaksinasi, riwayat keluarga |
+| **Bagian 3 — Psikososial & Ekonomi** | Agama, status pernikahan, tempat tinggal, emosi, hambatan komunikasi/edukasi, kontak keluarga |
+| **Bagian 4 — Tanda Vital & Pemeriksaan Fisik** | Tensi, nadi, nafas, suhu, SpO2, GDA, BB/TB, keluhan utama, kesadaran, GCS |
+| **Leveling Dokter (DPJP)** | Daftar dokter yang merawat pasien |
+| **Bagian 5 — Catatan & Tanda Tangan** | Catatan, rumusan masalah, diagnosa keperawatan, **TTD Saya** |
+
+### Leveling Dokter (DPJP)
+
+Di sinilah **DPJP** pasien ditetapkan — bukan di pendaftaran.
+
+| Langkah | Isi | Maksudnya |
+|---|---|---|
+| **Cari Dokter** | Pilih dokter | Poli dokter ikut tampil |
+| **Level Dokter** | **Utama** atau **Rawat Gabung** | Boleh lebih dari satu dokter (rawat bersama) |
+| **Tambah Dokter** | Masuk ke tabel | Level bisa diganti dengan tombol **Utama** / **Rawat Gabung** di baris |
+
+> ⚠️ **DPJP Utama wajib diisi.** Tanpa DPJP Utama, dokter tidak bisa **me-review CPPT** (*"DPJP Utama belum
+> ditentukan di leveling Pengkajian Awal."*) dan **Resume Medis tidak bisa ditandatangani**. Daftar DPJP ini
+> juga yang tampil di kolom *DPJP* Daftar Rawat Inap.
+
+### Tanda tangan pengkaji
+
+Klik **TTD Saya** di Bagian 5: nama, kode, dan jam Anda menjadi stempel *Petugas Pengkaji*, lalu pengkajian
+tersimpan. Bila salah orang menandatangani, petugas berwenang (bawaan: Admin, Manager) memakai **Buka Kunci TTD**
+— tanda tangan dicabut dan harus ditandatangani ulang; pencabutan tercatat di log.
+
+> 💡 Pasien pindahan UGD: buka tab **Riwayat Kunjungan**, cari kunjungan UGD-nya, lalu **Copy Asesmen Perawat**
+> (keluhan utama, tanda vital, BB/TB) atau **Copy Asesmen Dokter** — tidak perlu mengetik ulang.
+
+---
+
+## 3. Pengkajian awal dokter
+
+Tab **Pengkajian Dokter** — hanya **Dokter/Admin** yang bisa menyimpan.
+
+| Bagian | Isi |
+|---|---|
+| **Bagian 1 — Anamnesa** | **Keluhan Utama** (wajib), keluhan tambahan, riwayat penyakit sekarang/dahulu/keluarga, **Ada Alergi?** |
+| **Rekonsiliasi Obat** | Obat yang dibawa/diminum pasien sebelum masuk: nama, dosis, rute, *Dibawa Saat Ranap*, *Digunakan Saat Ranap*, *Lanjut Saat Pulang* |
+| **Bagian 2.1 / 2.2** | Pemeriksaan fisik & anatomi (tandai kelainan) |
+| **Bagian 3 — Status Lokalis** | Temuan setempat |
+| **Bagian 4 — Hasil Pemeriksaan Penunjang** | Laboratorium, radiologi, penunjang lain |
+| **Bagian 5 — Diagnosis & Rencana Terapi** | Diagnosis awal dan rencana |
+| **Bagian 6 — Tanda Tangan Dokter Pengkaji** | **TTD Saya** |
+| **Bagian 7 — Ringkasan Pasien Pulang** | Kondisi saat pulang, instruksi, kontrol ke |
+
+> 💡 Kode SNOMED keluhan & alergi untuk SATUSEHAT boleh diisi belakangan lewat **Coding SATUSEHAT**; tidak
+> menghambat pelayanan.
+
+---
+
+## 4. CPPT & SBAR harian
+
+### CPPT
+
+Tab **CPPT** — catatan perkembangan terintegrasi, diisi semua profesi setiap kali menilai pasien.
+
+| Langkah | Isi | Maksudnya |
+|---|---|---|
+| **Tanggal CPPT** | Tombol jam = sekarang | Waktu catatan |
+| **S — Subjective** | Keluhan pasien/keluarga | Wajib |
+| **O — Objective** | Hasil pemeriksaan | Wajib |
+| **A — Assessment** | Penilaian/masalah | Wajib |
+| **P — Plan** | Rencana | Wajib |
+| **Instruksi**, **Review** | Instruksi untuk PPA lain | Opsional |
+| **Simpan CPPT** | Kanan bawah | Tersimpan atas nama & profesi akun Anda |
+
+![Form CPPT — tanggal, S-O-A-P, instruksi](img/ri-11-cppt.jpg)
+
+**Riwayat CPPT** dikelompokkan per profesi (Dokter, Perawat, Apoteker, Gizi, Penunjang). Tombol di tiap entri
+(sebagian berupa ikon — arahkan kursor untuk melihat namanya):
+
+| Tombol | Siapa | Keterangan |
+|---|---|---|
+| Ikon **Edit CPPT** | Penulis entri (atau Admin) | Isi kembali ke form, tombol berganti **Perbarui CPPT** |
+| **Review DPJP** / **Batal Review** | **DPJP Utama** pasien | Tanda DPJP sudah membaca & menyetujui |
+| Ikon **Copy ke form** | Profesi yang sama | Menyalin isi ke form sebagai entri baru |
+| Ikon **Cetak CPPT** | Sesuai hak | PDF satu entri |
+| Ikon **Hapus CPPT** | Bawaan: Admin, Manager | — |
+
+> ⚠️ *"Hanya pemilik entri atau Admin yang dapat mengedit CPPT."* — catatan klinis adalah tanggung jawab
+> penulisnya; orang lain menambah catatan baru, bukan menimpa catatan rekannya.
+
+> 💡 CPPT yang dibuat dari **Asuhan Kep.** hanya bisa diubah dari tab Asuhan Kep. Resep yang sudah ditandatangani
+> bisa disalin ke kolom *P* lewat tombol **Kirim ke Plan CPPT** di E-Resep.
+
+### SBAR
+
+Tab **SBAR** untuk komunikasi antar petugas (lapor dokter by phone, serah terima shift). Isiannya empat kotak
+bertanda **S / O / A / P** dengan contoh di tiap kotak, lalu **Simpan SBAR**. Aturan edit, review DPJP, dan cetak
+sama dengan CPPT.
+
+---
+
+## 5. Penilaian, asuhan keperawatan & observasi
+
+### Penilaian
+
+Tab **Penilaian** berisi sub-tab **Penilaian Nyeri**, **Risiko Jatuh**, **Risiko Bunuh Diri**, **Dekubitus**, dan
+**Gizi**. Setiap penilaian tersimpan sebagai riwayat — boleh diulang kapan saja (mis. tiap shift atau setelah
+intervensi). Hasil **Risiko Jatuh Sedang/Tinggi** dan **Risiko Bunuh Diri** terakhir muncul sebagai penanda di
+Daftar Rawat Inap supaya petugas lain ikut waspada.
+
+### Asuhan keperawatan
+
+Tab **Asuhan Kep.** → **Pilih Diagnosis Keperawatan** → pilih luaran & intervensi → **Simpan Asuhan Keperawatan**. Pelaksanaan harian
+dicatat di bagian **Implementasi & Evaluasi**; semuanya terlihat di **Riwayat Asuhan Keperawatan**.
+
+### Observasi & EWS
+
+Tab **Observasi** punya sub-tab **Pemberian Obat & Cairan**, **Pengeluaran Cairan**, **Pemakaian Oksigen**,
+**Alat Invasif & Tirah Baring**, dan **Observasi Lanjutan**.
+
+Di **Observasi Lanjutan** perawat mencatat tanda vital berkala, dan SIRUS memberi **skor peringatan dini (EWS)**.
+
+| Langkah | Isi | Maksudnya |
+|---|---|---|
+| **Waktu Pemeriksaan** | Jam pengukuran | — |
+| Cairan, tetesan, tensi, nadi, nafas, suhu, SpO2, GDA, GCS | Hasil ukur | — |
+| Baris **Skor EWS** | Varian dipilih otomatis sesuai umur (dewasa / anak / neonatus); **MEOWS** untuk ibu hamil/nifas dipilih manual | Mengisi parameter tambahan (kesadaran, oksigen, dll.) |
+| **Pratinjau skor** | Muncul selagi mengisi | Skor per parameter |
+| **Simpan** | Kanan bawah | Skor total, kategori, frekuensi pantau ulang & respon klinis dihitung |
+
+![Observasi Lanjutan — skor EWS dipilih otomatis sesuai umur](img/ri-12-ews.jpg)
+
+Pesan sesudah simpan menyebut skor & frekuensi pantau, mis. *"Skor EWS 6 — …, minimal tiap 1 jam."* Pesan
+berwarna **kuning** bila ada parameter merah atau skor ≥ 5 — tanda untuk segera menghubungi PJ shift / dokter
+sesuai **respon klinis** di tabel riwayat. Kolom **Pantau Ulang** menunjukkan jam pengukuran berikutnya.
+
+> 💡 Skor disimpan saat itu juga. Bila ambang EWS di master diubah kemudian, catatan lama tidak ikut berubah —
+> rekam medis tetap sesuai keadaan saat diukur.
+
+> 💡 Tombol simpan di tab Observasi menyimpan **sub-tab yang sedang Anda ubah**, walaupun labelnya tertulis
+> *Simpan Pemberian Obat & Cairan*.
+
+---
+
+## 6. Order penunjang
+
+Tab **Pemeriksaan**:
+
+| Tombol | Layar | Dibahas di |
+|---|---|---|
+| **Order Laboratorium** | Pilih item, pilih dokter pengirim, **CITO** bila perlu → **Kirim Order** | [Bagian 4 — Laboratorium](04-laboratorium.md) |
+| Laboratorium Luar | Order ke laboratorium rujukan | [Bagian 4](04-laboratorium.md) |
+| **Order Radiologi** | Sama; bila item sudah pernah diorder di kunjungan ini muncul peringatan dan tombol **Tetap Kirim** | [Bagian 5 — Radiologi](05-radiologi.md) |
+| **Kirim ke Kamar Operasi** | Dokter operator, dokter anestesi, tindakan | [Bagian 11 — Kamar Operasi](11-kamar-operasi.md) |
+| **Upload Hasil Penunjang** | File PDF/JPG hasil dari luar | Perawat / Admin |
+
+> ⚠️ Order baru ditolak bila pasien sudah pulang (*"Pasien sudah pulang, tidak dapat menambah pemeriksaan."*),
+> karena biaya order masuk ke tagihan perawatan yang sudah ditutup.
+
+---
+
+## 7. E-Resep, rekonsiliasi & Automatic Stop Order
+
+### E-Resep rawat inap
+
+Tombol **E-Resep** di bawah EMR. Beda dengan rawat jalan: satu perawatan punya **banyak lembar resep** (hari ke-1,
+ke-2, resep pulang, …), dan tiap lembar berjalan sendiri di apotek.
+
+| Langkah | Isi | Maksudnya |
+|---|---|---|
+| **Tgl Resep** + tombol **+** | Membuat lembar resep baru (Resep #…) | Nyalakan **CITO — didahulukan apotek** bila mendesak |
+| Tab **Non Racikan** / **Racikan** | Isi obat | — |
+| **TTD & Kirim ke Apotek** | Dokter menandatangani | Lembar masuk antrian apotek |
+| **Edit Resep** | Membatalkan TTD untuk koreksi | Tidak bisa bila apotek sudah selesai memproses |
+| **Salin ke Resep Baru** | Lembar baru berisi obat yang sama | Untuk resep harian yang berulang |
+| **Cetak e-Resep** | PDF | Setelah terkirim |
+
+> ⚠️ Hanya **Dokter/Admin** yang bisa menulis dan menandatangani resep. Lembar yang sudah ditandatangani tidak
+> bisa dihapus, dan lembar yang sudah **Selesai Diproses Apotek** tidak bisa diubah — obatnya sudah keluar dari
+> stok. Pelayanan di apotek dibahas di tutorial berikutnya.
+
+### Rekonsiliasi obat (apoteker)
+
+**••• → Rekonsiliasi Obat** (Obat Bawaan Pasien): daftar obat yang dibawa pasien, apakah dipakai selama dirawat
+dan dilanjutkan saat pulang. Setelah semua dikaji, nyalakan **Sudah direkonsiliasi** — juga bila pasien tidak
+membawa obat apa pun, supaya terbedakan dari "belum dikaji".
+
+### Automatic Stop Order
+
+Tab **Automatic Stop Order** membaca resep yang sudah ditandatangani dan menampilkan obat golongan tertentu
+(mis. antibiotik, ketorolak, antikoagulan) beserta **Batas Minimal** dan **Batas Stop**. Bila batas stop lewat,
+DPJP mengkaji ulang: lanjutkan dengan order baru, atau hentikan. Tab ini **hanya informasi**, tidak menghentikan
+resep secara otomatis.
+
+---
+
+## 8. Diagnosis
+
+Tab **Diagnosis (ICD)**: **Cari Diagnosis** (ICD-10) dan **Cari Prosedur** (ICD-9). Diagnosis ini tampil di Daftar
+Rawat Inap dan dipakai untuk resume, klaim, dan pelaporan.
+
+---
+
+## 9. Modul Dokumen
+
+Tombol **Modul Dokumen** (di bawah EMR, atau ••• di Daftar Rawat Inap). Tab yang tersedia antara lain:
+**General Consent**, **Inform Consent**, **Penundaan Pelayanan**, **Penolakan Obat**, **Penolakan Resusitasi
+(DNR)**, **Pulang APS**, **Second Opinion**, **Kerohanian**, **Akhir Hayat**, **Pelaporan ESO**, **Permintaan
+Darah**, **Case Manager (MPP)**, **Edukasi Terintegrasi**, **Pindah Antar Ruang**, **Pelayanan Bedah**,
+**VK / Kebidanan**, **Surveilans HAIs**, **Berkas Scan Luar**. Tab **Surat Kematian** hanya muncul untuk pasien
+yang tindak lanjutnya *Meninggal* ([Bagian 10](10-pulang-rawat-inap.md)).
+
+![Modul Dokumen rawat inap — deretan tab formulir](img/ri-13-modul-dokumen.jpg)
+
+Semua dokumen memakai siklus yang sama:
+
+| Tahap | Yang terjadi |
+|---|---|
+| **Tambah Entri** → isi → **Simpan Draft** | Boleh berkali-kali, belum dicek kelengkapan |
+| TTD **pasien/keluarga** (dan **saksi** bila ada) | Pada kotak tanda tangan di layar |
+| TTD **petugas** | Aksi terakhir: isian dicek lengkap, nama-kode-jam petugas distempel, **entri terkunci** |
+| Sesudah terkunci | Hanya **Lihat** / **Cetak** |
+| **Buka Kunci** (bawaan: Admin, Manager) | TTD petugas dicabut, kembali ke draft. TTD pasien/keluarga **tetap** |
+
+> ⚠️ TTD pasien/keluarga tidak bisa dihapus petugas — tanda tangan itu milik pasien. Koreksi dilakukan dengan
+> Buka Kunci, perbaiki isi, lalu petugas menandatangani ulang.
+
+> 💡 Tanda tangan petugas memakai **gambar TTD akun** Anda. Pastikan akun sudah punya gambar TTD agar hasil
+> cetak lengkap.
+
+---
+
+## 10. Kunci & jejak
+
+- **EMR klinis tetap bisa dilengkapi setelah pasien pulang** (kebijakan rumah sakit: tidak dikunci, cukup
+  tercatat). Setiap simpan, TTD, dan buka kunci tercatat di **Log Aktivitas** (bawaan untuk manager ke atas).
+- Yang **terkunci** setelah pasien pulang adalah hal yang menyangkut biaya: order penunjang, e-resep, dan
+  pendaftaran.
+- Dokumen bertanda tangan (modul dokumen, Resume Medis, Ringkasan Pulang) terkunci oleh **TTD petugas** masing-
+  masing, terlepas dari status pasien.
+
+---
+
+## 11. Ringkas
+
+1. **••• → Rekam Medis RI**
+2. Perawat: **Pengkajian Perawat** + **Leveling Dokter (DPJP Utama)** + **TTD Saya**
+3. Dokter: **Pengkajian Dokter** + **TTD Saya**
+4. Tiap shift: **CPPT** (SOAP), **Observasi Lanjutan** (TTV + EWS), penilaian bila perlu
+5. DPJP Utama: **Review DPJP** pada CPPT
+6. Order lab/radiologi/OK di **Pemeriksaan**; resep per lembar di **E-Resep**
+7. Consent & surat di **Modul Dokumen** — TTD petugas = kunci

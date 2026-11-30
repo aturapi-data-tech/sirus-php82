@@ -190,7 +190,7 @@ new class extends Component {
         try {
             DB::transaction(function () use ($riobatNo) {
                 $this->lockRIRow($this->riHdrNo);
-                DB::table('rstxn_riobats')->where('riobat_no', $riobatNo)->delete();
+                DB::table('rstxn_riobats')->where('riobat_no', $riobatNo)->where('rihdr_no', $this->riHdrNo)->delete();
                 $this->appendAdminLogRI($this->riHdrNo, 'Hapus Obat Pinjam #' . $riobatNo);
             });
 

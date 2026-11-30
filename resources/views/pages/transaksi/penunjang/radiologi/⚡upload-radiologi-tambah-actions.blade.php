@@ -306,6 +306,7 @@ new class extends Component {
         return DB::table('rsmst_radiologis')
             ->select('rad_id', 'rad_desc', 'rad_price')
             ->whereNotNull('rad_desc')
+            ->whereRaw("NVL(active_status,'1') = '1'")
             ->when($search, function ($q) use ($search) {
                 $upper = '%' . mb_strtoupper($search) . '%';
                 $q->where(fn($w) => $w->whereRaw('UPPER(rad_desc) LIKE ?', [$upper])->orWhereRaw('UPPER(rad_id) LIKE ?', [$upper]));
