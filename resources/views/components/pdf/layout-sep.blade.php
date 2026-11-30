@@ -39,11 +39,29 @@
             padding: 2mm 3mm;
         }
 
+        /* ── JEJAK PENCETAK (kanan bawah, di margin halaman 4mm sehingga tak menimpa TTD) ── */
+        .dicetak-oleh {
+            position: fixed;
+            bottom: -3mm;
+            right: 3mm;
+            font-size: 6px;
+            color: #6b7280;
+            text-align: right;
+        }
+
         {!! $pdfCss ? file_get_contents(public_path('build/' . $pdfCss)) : '' !!}
     </style>
 </head>
 
 <body>
+    {{-- JEJAK PENCETAK — SETIAP halaman (keputusan user 2026-11-30, mencegah & menelusuri
+         kebocoran data). --}}
+    <div class="dicetak-oleh">
+        Dicetak: {{ \Carbon\Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s') }}
+        @if (filled(auth()->user()?->myuser_name))
+            oleh {{ auth()->user()->myuser_name }}
+        @endif
+    </div>
     <div class="sep-wrapper">
 
         {{-- KOP: Logo BPJS + Judul + Nama RS (satu baris, gepeng) --}}

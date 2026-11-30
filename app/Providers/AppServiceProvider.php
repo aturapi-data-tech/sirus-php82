@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Services\AppMenu;
 use App\Support\AksesHalaman;
 use App\Support\AksiRole;
+use App\Support\LogCetak;
+use App\Support\PdfTercatat;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
@@ -22,7 +24,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // JEJAK CETAK — semua Pdf::loadView() dicatat ke RSTXN_LOG_CETAKS (App\Support\LogCetak).
+        // Menggantikan binding bawaan barryvdh/laravel-dompdf (provider paket didaftarkan
+        // lebih dulu daripada provider aplikasi, jadi binding ini yang berlaku).
+        $this->app->bind('dompdf.wrapper', function ($app) {
+            return new PdfTercatat($app['dompdf'], $app['config'], $app['files'], $app['view']);
+        });
     }
 
     /**
@@ -98,6 +105,15 @@ class AppServiceProvider extends ServiceProvider
         // Tidak query DB di guest pages — guard via auth check.
         View::composer('layouts.app-sidebar', function ($view) {
             $view->with('sidebarMenus', AppMenu::grouped(auth()->user()));
+        });
+
+        // JEJAK CETAK — judul & kode formulir RM dari prop layout PDF, untuk LogCetak.
+        View::composer('components.pdf.layout-*', function ($view) {
+            $dataLayout = $view->getData();
+            LogCetak::tandaiLayout(
+                is_string($dataLayout['title'] ?? null) ? $dataLayout['title'] : null,
+                is_string($dataLayout['kode'] ?? null) ? $dataLayout['kode'] : null,
+            );
         });
     }
 }
