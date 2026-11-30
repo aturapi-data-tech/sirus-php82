@@ -22,8 +22,16 @@ use Livewire\Livewire;
  */
 class LogCetak
 {
-    /** Kunci nomor transaksi yang dicari di data cetak, urut prioritas. */
-    private const KUNCI_REFERENSI = ['riHdrNo', 'rjNo'];
+    /**
+     * Nama kunci yang dikenali di data cetak: camelCase (JSON EMR) DAN snake_case (baris DB
+     * mentah, mis. $header cetak Laboratorium = stdClass reg_no/reg_name).
+     */
+    private const KUNCI_NO_RM = ['regNo', 'reg_no'];
+
+    private const KUNCI_NAMA_PASIEN = ['regName', 'reg_name'];
+
+    /** Kunci nomor transaksi, urut prioritas => label yang disimpan di REF_KEY. */
+    private const KUNCI_REFERENSI = ['riHdrNo' => 'riHdrNo', 'rihdr_no' => 'riHdrNo', 'rjNo' => 'rjNo', 'rj_no' => 'rjNo'];
 
     private static ?string $judulLayout = null;
 
@@ -134,23 +142,23 @@ class LogCetak
 
         while ($antrean !== []) {
             [$simpul, $kedalaman] = array_shift($antrean);
-            if (is_object($simpul)) {
+            if ($simpul instanceof \Illuminate\Contracts\Support\Arrayable) {
+                $simpul = $simpul->toArray();   // model Eloquent / koleksi
+            } elseif (is_object($simpul)) {
                 $simpul = get_object_vars($simpul);
             }
             if (!is_array($simpul) || array_is_list($simpul)) {
                 continue;
             }
 
-            foreach (['regNo', 'regName'] as $kunci) {
-                if ($hasil[$kunci] === null && isset($simpul[$kunci]) && is_scalar($simpul[$kunci]) && filled($simpul[$kunci])) {
-                    $hasil[$kunci] = (string) $simpul[$kunci];
-                }
-            }
+            $hasil['regNo'] ??= self::nilaiPertama($simpul, self::KUNCI_NO_RM);
+            $hasil['regName'] ??= self::nilaiPertama($simpul, self::KUNCI_NAMA_PASIEN);
             if ($hasil['refKey'] === null) {
-                foreach (self::KUNCI_REFERENSI as $kunci) {
-                    if (isset($simpul[$kunci]) && is_scalar($simpul[$kunci]) && filled($simpul[$kunci])) {
-                        $hasil['refKey'] = $kunci;
-                        $hasil['refNo'] = (string) $simpul[$kunci];
+                foreach (self::KUNCI_REFERENSI as $kunci => $label) {
+                    $nomor = self::nilaiPertama($simpul, [$kunci]);
+                    if ($nomor !== null) {
+                        $hasil['refKey'] = $label;
+                        $hasil['refNo'] = $nomor;
                         break;
                     }
                 }
@@ -160,13 +168,25 @@ class LogCetak
                 continue;
             }
             foreach ($simpul as $nilai) {
-                if (is_array($nilai) || $nilai instanceof \stdClass) {
+                if (is_array($nilai) || $nilai instanceof \stdClass || $nilai instanceof \Illuminate\Database\Eloquent\Model) {
                     $antrean[] = [$nilai, $kedalaman + 1];
                 }
             }
         }
 
         return $hasil;
+    }
+
+    /** Nilai skalar terisi pertama dari daftar kunci, atau null. */
+    private static function nilaiPertama(array $simpul, array $daftarKunci): ?string
+    {
+        foreach ($daftarKunci as $kunci) {
+            if (isset($simpul[$kunci]) && is_scalar($simpul[$kunci]) && filled($simpul[$kunci])) {
+                return (string) $simpul[$kunci];
+            }
+        }
+
+        return null;
     }
 
     /** Potong ke panjang kolom; em/en dash diganti '-' (charset DB Latin-1). */
