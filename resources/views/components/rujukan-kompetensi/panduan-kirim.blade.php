@@ -178,8 +178,9 @@
                     <tbody class="align-top">
                         <tr>
                             <td class="py-0.5 pr-3 font-semibold whitespace-nowrap">Kelompok Layanan</td>
-                            <td class="py-0.5">Opsional. Mempersempit kandidat ke RS yang melayani kelompok itu.
-                                Biarkan kosong kalau ragu &mdash; salah pilih justru menyaring kandidat secara keliru.</td>
+                            <td class="py-0.5">Wajib untuk tujuan Rawat Inap; tidak dipakai untuk Gawat Darurat (isiannya disembunyikan).
+                                Terpilih otomatis dari diagnosa menurut BPJS &mdash; bila lebih dari satu atau tidak ada saran, pilih yang sesuai.
+                                Mempersempit kandidat ke RS yang melayani kelompok itu.</td>
                         </tr>
                         <tr>
                             <td class="py-0.5 pr-3 font-semibold whitespace-nowrap">Kode Layanan</td>

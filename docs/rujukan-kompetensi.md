@@ -653,7 +653,17 @@ Tujuan: membuka RS strata di atasnya bila kapasitas RS sesuai kebutuhan sudah me
 | `Rujukan/Insert` → `satuSehatRujukan.idKriteriaRujukan` + `idFaskesRujukan` | dikirim bila ada; `idFaskesRujukan` = puncak response GetFaskes, `idKriteriaRujukan` dicari di puncak response GetKriteria (letak resmi BELUM didokumentasikan) |
 | 8 endpoint `GET /Referensi/...` (strata, kelompoklayanan, kelompoklayanan/diagnosa/{icd}, prosedur/kelompoklayanan/{id}, strata/diagnosa/..., strata/prosedur/..., spesialis/..., subspesialis/...) — method ID 21010–21017 | baru `kelompoklayanan/diagnosa/{icd}` (`SisruteTrait::sisrute_get_kelompok_layanan_diagnosa`) |
 
-- **Masih OPSIONAL**; nanti cutoff wajib bersama SATUSEHAT → struktur lama tak bisa dipakai. Kosong = JANGAN dikirim.
+- **WAJIB sejak info checkpoint 30/11/26** (slide "24 kelompok layanan kompetensi wajib") untuk rujukan
+  **Rawat Jalan & Rawat Inap**: panel BPJS RJ/UGD/RI (`IdKelompokLayanan`) dan panel FHIR RJ/UGD/RI bila tujuan
+  `ranap` (`Task.input` TK000562). Cari Faskes/Kandidat ditolak bila belum dipilih. **Rujukan Gawat Darurat
+  (jalur `igd`) TIDAK memakainya** — keputusan user 30/11/26: field disembunyikan & tidak dikirim, walau contoh
+  Postman V30062026 Rawat Darurat masih memuat TK000562. Daftar & saran diambil dari API lewat `App\Support\RujukanKelompokLayanan` (per diagnosa;
+  tak terpetakan → 400 "Data tidak ditemukan" → daftar lengkap `/Referensi/kelompoklayanan`, pilih manual).
+- **Dev 30/11/26: `/Referensi/*` sudah 200** dengan header standar VClaim. Bentuk: `response.list[{id, nama}]`.
+- **Nomor BPJS ≠ kode/urutan SATUSEHAT** (BPJS 2 = Kulit, Playbook 2 = Paru; BPJS 12 = Paru, 24 = Mata).
+  Panel FHIR menerjemahkan lewat `RujukanKompetensiOptions::KODE_SATUSEHAT_DARI_ID_BPJS` (dipasangkan via nama,
+  30/11/26) — jangan kirim ID BPJS sebagai kode TK. Kelompok BPJS baru di luar jembatan = tak disarankan, bukan ditebak.
+- Riwayat: 16/11 masih OPSIONAL; 401 di bawah ini sudah tak terjadi per 30/11.
 - **Dev 16/11/26: `/Referensi/*` membalas 401 "Missing authentication headers"** — terbukti karena header `X-Authorization` (gaya PCare) wajib: dikirim kosong → "Authorization tidak valid.". Header yang sama
   sukses di `/Rujukan/GetSpesialistik`. Postman memakai header `X-Authorization` (gaya PCare) — perlu dikonfirmasi
   ke BPJS apakah RS butuh header itu / method ID belum aktif untuk cons-id kita. Panel tetap jalan tanpa kelompok.

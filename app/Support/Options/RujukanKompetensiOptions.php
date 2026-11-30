@@ -66,6 +66,41 @@ final class RujukanKompetensiOptions
         'TK000586' => 'Rehabilitasi',
     ];
 
+    /**
+     * Jembatan ID kelompok layanan BPJS (/Referensi/kelompoklayanan, 1–24) → kode
+     * SATUSEHAT Lampiran 4. Penomoran BPJS BERBEDA dari urutan Playbook/slide
+     * checkpoint 30/11/26 (BPJS 2 = Kulit, Playbook 2 = Paru) — ID BPJS tak boleh
+     * dipakai langsung sebagai kode TK. Dipasangkan lewat nama, dari response dev
+     * 30/11/26. Kelompok BPJS baru yang tak ada di sini = tidak disarankan (petugas
+     * memilih manual), bukan ditebak.
+     */
+    public const KODE_SATUSEHAT_DARI_ID_BPJS = [
+        1 => 'TK000563',  // Jantung & Pembuluh darah
+        2 => 'TK000572',  // Kulit dan Kelamin
+        3 => 'TK000573',  // Saraf-Neurosain
+        4 => 'TK000574',  // Infeksi dan Parasit
+        5 => 'TK000575',  // Pencernaan dan Hepatobiliar
+        6 => 'TK000576',  // Hematologi
+        7 => 'TK000577',  // Alergi dan Rhematologi
+        8 => 'TK000578',  // Rekontruksi
+        9 => 'TK000579',  // Keracunan
+        10 => 'TK000580', // Endocrine, Nutrition & Metabolik
+        11 => 'TK000581', // Luka Bakar-Burn
+        12 => 'TK000564', // Paru-Pernafasan
+        13 => 'TK000582', // Trauma
+        14 => 'TK000583', // Jiwa
+        15 => 'TK000584', // Gigi dan Mulut
+        16 => 'TK000585', // Forensik
+        17 => 'TK000586', // Rehabilitasi
+        18 => 'TK000565', // Uronefro-Ginjal
+        19 => 'TK000566', // Neonatus
+        20 => 'TK000567', // Neoplasma
+        21 => 'TK000568', // Ibu dan Ginekologi
+        22 => 'TK000569', // Muskuloskeletal & Jaringan Lunak
+        23 => 'TK000570', // THT
+        24 => 'TK000571', // Mata
+    ];
+
     /** Label lengkap seperti tertulis di playbook (dipakai sebagai display FHIR). */
     public static function kelompokLayananDisplay(string $kodeKelompok): string
     {

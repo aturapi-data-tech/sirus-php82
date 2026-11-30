@@ -8,6 +8,7 @@ use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\SATUSEHAT\SatuSehatRujukanTrait;
 use App\Support\RujukanKompetensiTampil;
 use App\Support\Options\RujukanKompetensiOptions;
+use App\Support\RujukanKelompokLayanan;
 
 new class extends Component {
     private const SPECIALITY_MANUAL = '__manual__';
@@ -44,6 +45,7 @@ new class extends Component {
     public array $formRujukan = [];
 
     public string $infoKandidat = '';
+    public string $infoKelompokLayanan = '';
 
     /* ═══════════════════════════════════════
      | MOUNT & DEFAULT
@@ -100,6 +102,12 @@ new class extends Component {
 
         $this->isFormLocked = $this->checkEmrUGDStatus($this->rjNo);
 
+        // Kelompok Layanan wajib: saran dari BPJS dimuat sekali saat belum ada pilihan
+        // (diagnosa awal diisi saat mount tanpa melewati setDiagnosaRujukan).
+        if (!$this->isFormLocked && empty($this->formRujukan['hasil']['noRujukanSatuSehat']) && blank($this->formRujukan['kelompokLayananKode'] ?? '') && empty($this->formRujukan['kelompokLayananSaran'])) {
+            $this->muatSaranKelompokLayanan();
+        }
+
         // Rujukan yang terbit sebelum alamat tujuan ikut disimpan: lengkapi dari
         // Organization SATUSEHAT (di-cache) supaya ringkasan & surat tidak berlubang.
         if (!empty($this->formRujukan['hasil']['noRujukanSatuSehat']) && blank($this->formRujukan['hasil']['tujuanAlamat'] ?? '')) {
@@ -153,8 +161,10 @@ new class extends Component {
             'specialityCode' => 'L03',
             'specialityDisplay' => 'Pelayanan Gawat Darurat',
             // Kelompok Layanan & Jenis Tenaga Kesehatan Pelaksana — variabel
-            // playbook v6.0; keduanya OPSIONAL, lihat App\Support\Options\RujukanKompetensiOptions.
+            // playbook v6.0, lihat App\Support\Options\RujukanKompetensiOptions. Kelompok
+            // Layanan WAJIB sejak 30/11/26 (saran dari BPJS per diagnosa); performerType opsional.
             'kelompokLayananKode' => '',
+            'kelompokLayananSaran' => [],
             'performerTypeKode' => '',
             // Rencana kunjungan di faskes tujuan → ServiceRequest.occurrenceDateTime
             'tglRencanaKunjungan' => now(config('app.timezone'))->format('d/m/Y'),
@@ -457,6 +467,64 @@ new class extends Component {
         $this->formRujukan['kandidatIdx'] = null;
         $this->infoKandidat = '';
         $this->kosongkanKriteria();
+        $this->muatSaranKelompokLayanan();
+    }
+
+    /**
+     * Kelompok Layanan WAJIB sejak info checkpoint 30/11/26. Saran diambil dari API
+     * Referensi BPJS per diagnosa — ID BPJS diterjemahkan ke kode TK lewat
+     * RujukanKompetensiOptions::KODE_SATUSEHAT_DARI_ID_BPJS (penomorannya beda).
+     * Satu saran → langsung dipilih; lebih → ditandai di daftar; gagal/kosong →
+     * petugas memilih manual dari 24 kelompok Lampiran 4. Pilihan lama yang tak
+     * termasuk saran diagnosa baru dilepas, bukan dibiarkan menempel.
+     */
+    private function muatSaranKelompokLayanan(): void
+    {
+        $this->formRujukan['kelompokLayananSaran'] = [];
+        $this->infoKelompokLayanan = '';
+
+        // Rujukan Gawat Darurat tidak memakai Kelompok Layanan (keputusan user 30/11/26):
+        // disembunyikan dan tidak dikirim. Wajib hanya untuk Rawat Jalan & Rawat Inap.
+        if (($this->formRujukan['jalur'] ?? '') === 'igd') {
+            $this->formRujukan['kelompokLayananKode'] = '';
+            return;
+        }
+
+        $kodeDiagnosa = trim($this->formRujukan['kodeDiagnosa'] ?? '');
+        if (!preg_match('/^[A-Z][0-9]{2}(\.[0-9]{1,2})?$/', $kodeDiagnosa)) {
+            $this->formRujukan['kelompokLayananKode'] = '';
+            return;
+        }
+
+        $saran = RujukanKelompokLayanan::saranKodeSatuSehat($kodeDiagnosa);
+        $this->formRujukan['kelompokLayananSaran'] = $saran['kodeList'];
+        $this->infoKelompokLayanan = $saran['pesan'];
+
+        if (count($saran['kodeList']) === 1) {
+            $this->formRujukan['kelompokLayananKode'] = $saran['kodeList'][0];
+        } elseif (!in_array($this->formRujukan['kelompokLayananKode'] ?? '', $saran['kodeList'], true)) {
+            $this->formRujukan['kelompokLayananKode'] = '';
+        }
+    }
+
+    public function muatUlangSaranKelompokLayanan(): void
+    {
+        if ($this->isFormLocked) {
+            return;
+        }
+        $kodeSebelumnya = $this->formRujukan['kelompokLayananKode'] ?? '';
+        $this->muatSaranKelompokLayanan();
+        if (($this->formRujukan['kelompokLayananKode'] ?? '') !== $kodeSebelumnya) {
+            $this->updatedFormRujukanKelompokLayananKode();
+        }
+    }
+
+    // Kelompok ganti = kandidat lama dihitung dari kelompok lama (pola sama seperti ganti wilayah).
+    public function updatedFormRujukanKelompokLayananKode(): void
+    {
+        $this->formRujukan['kandidatList'] = [];
+        $this->formRujukan['kandidatIdx'] = null;
+        $this->infoKandidat = '';
     }
 
     // Ganti tujuan IGD↔Ranap → kriteria & kandidat lama tidak berlaku
@@ -474,6 +542,8 @@ new class extends Component {
             $this->formRujukan['specialityCode'] = '';
             $this->formRujukan['specialityDisplay'] = '';
         }
+        // Kelompok Layanan hanya untuk rujukan Rawat Inap — ganti jalur = muat/kosongkan.
+        $this->muatSaranKelompokLayanan();
     }
 
 
@@ -618,8 +688,14 @@ new class extends Component {
             return;
         }
 
+        if ($keRanap && !array_key_exists($this->formRujukan['kelompokLayananKode'] ?? '', RujukanKompetensiOptions::KELOMPOK_LAYANAN)) {
+            $this->dispatch('toast', type: 'error', message: 'Kelompok Layanan wajib dipilih untuk rujukan Rawat Inap.');
+            return;
+        }
+
         $kandidat = $this->rujukanTaskPencarianKandidat([
-            'kelompokLayananKode' => $this->formRujukan['kelompokLayananKode'],
+            // Gawat Darurat tanpa Kelompok Layanan — kosong = tidak dikirim (lihat trait).
+            'kelompokLayananKode' => $keRanap ? $this->formRujukan['kelompokLayananKode'] : '',
             'jalur' => $keRanap ? 'ranap' : 'igd',
             'identifier' => (string) Str::uuid(),
             'encounterId' => $this->encounterUuid(),
@@ -1457,18 +1533,33 @@ new class extends Component {
                     @endif
                 </div>
 
-                {{-- Kelompok Layanan — menyaring kandidat ke faskes yang melayani
-                     kelompok ini. Opsional: kosong = tidak dikirim, biar tidak
-                     menyaring kandidat diam-diam dengan kelompok yang keliru. --}}
+                {{-- Kelompok Layanan — WAJIB sejak info checkpoint 30/11/26. Menyaring kandidat
+                     ke faskes yang melayani kelompok ini. Saran dari API Referensi BPJS per
+                     diagnosa; pilihan tetap 24 kelompok Lampiran 4. Rujukan Gawat Darurat
+                     tidak memakainya (keputusan user 30/11/26) → disembunyikan. --}}
+                @if (($formRujukan['jalur'] ?? '') !== 'igd')
                 <div>
-                    <x-input-label value="Kelompok Layanan (opsional)" class="mb-1" />
+                    <x-input-label value="Kelompok Layanan" :required="true" class="mb-1" />
                     <x-select-input wire:model.live="formRujukan.kelompokLayananKode" :disabled="$isFormLocked" class="w-full">
-                        <option value="">— tidak dikirim —</option>
+                        <option value="">— pilih kelompok layanan —</option>
                         @foreach ($this->kelompokLayananOptions() as $kodeKelompok => $namaKelompok)
-                            <option value="{{ $kodeKelompok }}">{{ $namaKelompok }}</option>
+                            <option value="{{ $kodeKelompok }}">{{ $namaKelompok }}{{ in_array($kodeKelompok, $formRujukan['kelompokLayananSaran'] ?? [], true) ? ' — sesuai diagnosa' : '' }}</option>
                         @endforeach
                     </x-select-input>
+                    @if (!empty($formRujukan['kelompokLayananSaran']))
+                        <p class="mt-1 text-xs text-muted-soft">"Sesuai diagnosa" = pemetaan BPJS untuk {{ $formRujukan['kodeDiagnosa'] }}.</p>
+                    @endif
+                    @if ($infoKelompokLayanan !== '')
+                        <p class="mt-1 text-xs text-amber-700 dark:text-amber-400">{{ $infoKelompokLayanan }}</p>
+                    @endif
+                    @if (!$isFormLocked && filled($formRujukan['kodeDiagnosa'] ?? ''))
+                        <x-secondary-button type="button" wire:click="muatUlangSaranKelompokLayanan" wire:loading.attr="disabled"
+                            wire:target="muatUlangSaranKelompokLayanan" class="mt-1">
+                            <x-ikon nama="muat-ulang" /> Muat Ulang Saran dari BPJS
+                        </x-secondary-button>
+                    @endif
                 </div>
+                @endif
 
                 {{-- Wilayah dipilih sekali lewat LOV kabupaten — propinsinya ikut
                      terisi, jadi pasangan kode tak bisa lagi tidak sinkron. --}}
@@ -1703,18 +1794,12 @@ new class extends Component {
                                      tiap tekan melahirkan tugas kembar di kotak masuk faskes
                                      tujuan. Jadi ia berganti nama & pekerjaan — membatalkan
                                      yang lama dulu, baru mengirim yang baru. --}}
-                                <x-outline-button type="button" wire:click="kirimUlangTugasRujukan"
-                                    wire:confirm="Kirim ulang tugas rujukan? Tugas yang sekarang DIBATALKAN dulu supaya tidak menumpuk di faskes tujuan."
-                                    wire:loading.attr="disabled" wire:target="kirimUlangTugasRujukan"
-                                    title="Batalkan tugas yang ada, lalu kirim tugas baru ke kandidat terpilih">
-                                    <span wire:loading.remove wire:target="kirimUlangTugasRujukan" class="inline-flex items-center gap-2">
-                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992V4.356m0 4.992-3.181-3.183a8.25 8.25 0 0 0-13.803 3.7M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7" />
-                                    </svg>
-                                        Kirim Ulang Tugas
-                                    </span>
-                                    <span wire:loading wire:target="kirimUlangTugasRujukan" class="inline-flex items-center gap-1"><x-loading /> Membatalkan & mengirim...</span>
-                                </x-outline-button>
+                                <x-confirm-button variant="outline" action="kirimUlangTugasRujukan()"
+                                    title="Kirim Ulang Tugas Rujukan"
+                                    message="Tugas yang sekarang DIBATALKAN dulu supaya tidak menumpuk di faskes tujuan, lalu tugas baru dikirim ke kandidat terpilih. Lanjutkan?"
+                                    confirmText="Ya, Kirim Ulang">
+                                    <x-ikon nama="kirim" /> Kirim Ulang Tugas
+                                </x-confirm-button>
                             @endif
                         @endif
 
@@ -1738,20 +1823,13 @@ new class extends Component {
                             @if (!$isFormLocked)
                                 {{-- Merah tipis, bukan tombol merah penuh: ia bersebelahan
                                      dengan tombol kirim, jadi bobotnya sengaja diturunkan
-                                     supaya tak mudah terklik. wire:confirm tetap ada. --}}
-                                <x-outline-button type="button" wire:click="batalkanTugas"
-                                    wire:confirm="Batalkan tugas rujukan ini?"
-                                    wire:loading.attr="disabled" wire:target="batalkanTugas"
-                                    class="!text-red-600 !bg-red-50 !border-red-200 hover:!bg-red-100 hover:!text-red-700 hover:!border-red-300 dark:!text-red-400 dark:!bg-red-900/20 dark:!border-red-800/30 dark:hover:!bg-red-900/30"
-                                    title="Tarik kembali tugas rujukan yang sudah dikirim">
-                                    <span wire:loading.remove wire:target="batalkanTugas" class="inline-flex items-center gap-2">
-                                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                                        </svg>
-                                        Batalkan Tugas
-                                    </span>
-                                    <span wire:loading wire:target="batalkanTugas" class="inline-flex items-center gap-1"><x-loading /> Membatalkan...</span>
-                                </x-outline-button>
+                                     supaya tak mudah terklik. Konfirmasi lewat modal (bukan dialog browser). --}}
+                                <x-confirm-button variant="danger-soft" action="batalkanTugas()"
+                                    title="Batalkan Tugas Rujukan"
+                                    message="Tugas rujukan yang sudah dikirim ditarik kembali dari faskes tujuan. Lanjutkan?"
+                                    confirmText="Ya, Batalkan">
+                                    <x-ikon nama="batalkan" /> Batalkan Tugas
+                                </x-confirm-button>
                             @endif
                         @endif
 

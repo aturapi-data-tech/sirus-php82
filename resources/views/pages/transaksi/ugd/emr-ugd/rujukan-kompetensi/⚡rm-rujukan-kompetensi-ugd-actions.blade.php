@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\BPJS\SisruteTrait;
+use App\Support\RujukanKelompokLayanan;
 use App\Support\RujukanKompetensiTampil;
 use App\Http\Traits\SATUSEHAT\EncounterTrait;
 
@@ -505,48 +506,41 @@ new class extends Component {
     }
 
     /**
-     * Pilihan Kelompok Layanan untuk diagnosa ini (/Referensi/kelompoklayanan/diagnosa, baru
-     * 16/11/26). Satu pilihan → langsung dipakai; lebih → petugas memilih. Gagal/kosong →
-     * daftar kosong dan GetFaskes jalan tanpa IdKelompokLayanan (masih opsional) — bentuk
-     * response belum dicontohkan BPJS, jadi beberapa nama kunci diterima.
+     * Pilihan Kelompok Layanan untuk diagnosa ini — WAJIB sejak info checkpoint 30/11/26.
+     * Pemetaan per diagnosa dulu; satu pilihan → langsung dipakai, lebih → petugas memilih.
+     * Diagnosa tak terpetakan/gagal → daftar lengkap 24 kelompok (dipilih manual). Keduanya
+     * gagal → daftar kosong, Cari Faskes terkunci sampai Muat Ulang berhasil.
      */
     private function muatKelompokLayanan(string $kodeDiagnosa): void
     {
-        $this->formRujukan['kelompokLayananList'] = [];
         $this->formRujukan['idKelompokLayanan'] = '';
-        $this->infoKelompokLayanan = '';
 
-        $respon = SisruteTrait::sisrute_get_kelompok_layanan_diagnosa($kodeDiagnosa)->getOriginalContent();
-        $code = $respon['metadata']['code'] ?? 0;
-        if ($code != 200) {
-            // Kuning, bukan merah: kelompok layanan masih opsional, pencarian faskes tetap jalan.
-            $pesan = "[{$code}] " . ($respon['metadata']['message'] ?? 'tanpa pesan');
-            $this->infoKelompokLayanan = "Gagal dimuat dari BPJS {$pesan} — pencarian faskes tetap jalan tanpa kelompok layanan.";
-            $this->dispatch('toast', type: 'warning', message: "Kelompok Layanan {$kodeDiagnosa} tidak dimuat: {$pesan} — pencarian faskes tetap jalan tanpa kelompok layanan.");
+        $hasil = RujukanKelompokLayanan::dariBpjs($kodeDiagnosa);
+        $this->formRujukan['kelompokLayananList'] = $hasil['kelompokList'];
+        $this->infoKelompokLayanan = $hasil['pesan'];
+
+        if ($hasil['sumber'] === '') {
+            $this->dispatch('toast', type: 'error', message: "Kelompok Layanan {$kodeDiagnosa} tidak dimuat: {$hasil['pesan']}");
             return;
         }
 
-        $data = $respon['response'] ?? [];
-        $mentah = collect([$data['list'] ?? null, $data['kelompokLayanan'] ?? null, $data['data'] ?? null, is_array($data) && array_is_list($data) ? $data : null])
-            ->first(fn($daftar) => is_array($daftar) && $daftar !== []);
-
-        $this->formRujukan['kelompokLayananList'] = collect($mentah ?? [])
-            ->map(fn($kelompok) => [
-                'id' => (string) ($kelompok['idKelompokLayanan'] ?? ($kelompok['IdKelompokLayanan'] ?? ($kelompok['id'] ?? ''))),
-                'nama' => (string) ($kelompok['namaKelompokLayanan'] ?? ($kelompok['nmKelompokLayanan'] ?? ($kelompok['nama'] ?? ($kelompok['display'] ?? '')))),
-            ])
-            ->filter(fn($kelompok) => $kelompok['id'] !== '' && ctype_digit($kelompok['id']))
-            ->unique('id')
-            ->values()
-            ->all();
-
-        if ($this->formRujukan['kelompokLayananList'] === []) {
-            $this->infoKelompokLayanan = "BPJS tidak memberi kelompok layanan untuk diagnosa {$kodeDiagnosa} — pencarian faskes tetap jalan tanpa kelompok layanan.";
+        if ($hasil['sumber'] === 'diagnosa' && count($hasil['kelompokList']) === 1) {
+            $this->formRujukan['idKelompokLayanan'] = $hasil['kelompokList'][0]['id'];
         }
+    }
 
-        if (count($this->formRujukan['kelompokLayananList']) === 1) {
-            $this->formRujukan['idKelompokLayanan'] = $this->formRujukan['kelompokLayananList'][0]['id'];
+    public function muatUlangKelompokLayanan(): void
+    {
+        if ($this->isFormLocked) {
+            return;
         }
+        $kodeDiagnosa = trim($this->formRujukan['kodeDiagnosa'] ?? '');
+        if (!preg_match('/^[A-Z][0-9]{2}(\.[0-9]{1,2})?$/', $kodeDiagnosa)) {
+            $this->dispatch('toast', type: 'error', message: 'Pilih diagnosa ICD-10 dulu lewat LOV.');
+            return;
+        }
+        $this->muatKelompokLayanan($kodeDiagnosa);
+        $this->updatedFormRujukanIdKelompokLayanan();
     }
 
     // Kelompok layanan ganti = kandidat lama dihitung dari kelompok lama.
@@ -675,6 +669,12 @@ new class extends Component {
             return;
         }
 
+        $idKelompokLayanan = (string) ($this->formRujukan['idKelompokLayanan'] ?? '');
+        if (!ctype_digit($idKelompokLayanan) || !collect($this->formRujukan['kelompokLayananList'] ?? [])->contains('id', $idKelompokLayanan)) {
+            $this->dispatch('toast', type: 'error', message: 'Kelompok Layanan wajib dipilih (di bawah Diagnosa) — bila daftarnya kosong, tekan Muat Ulang Kelompok Layanan.');
+            return;
+        }
+
         $payload = [
             'kodeFaskesSatuSehat' => (string) env('SATUSEHAT_ORGANIZATION_ID'),
             'kodeSpesialis' => (string) ($this->formRujukan['kodeSpesialis'] ?? ''),
@@ -692,10 +692,8 @@ new class extends Component {
             ],
             'encounter' => ['reference' => 'Encounter/' . $this->encounterUuid()],
         ];
-        // Update 16/11/26: IdKelompokLayanan (integer) — opsional sampai cutoff; kosong = tidak dikirim.
-        if (ctype_digit((string) ($this->formRujukan['idKelompokLayanan'] ?? ''))) {
-            $payload['IdKelompokLayanan'] = (int) $this->formRujukan['idKelompokLayanan'];
-        }
+        // IdKelompokLayanan (integer) — WAJIB sejak info checkpoint 30/11/26 (dijaga di atas).
+        $payload['IdKelompokLayanan'] = (int) $this->formRujukan['idKelompokLayanan'];
 
         $respon = SisruteTrait::sisrute_get_faskes_rujukan($payload)->getOriginalContent();
         $code = $respon['metadata']['code'] ?? 0;
@@ -1152,7 +1150,8 @@ new class extends Component {
                 <div class="flex flex-wrap items-center gap-2">
                     <x-cetak-button wire:click="cetakSuratRujukan" label="Cetak Surat Rujukan" />
                     @if (!$isFormLocked)
-                        <x-hapus-button wire:click="hapusRujukan" confirm="Batalkan/hapus rujukan ini di BPJS & SATUSEHAT?" label="Batalkan Rujukan" />
+                        <x-hapus-button action="hapusRujukan()" title="Batalkan Rujukan" label="Batalkan Rujukan"
+                            message="Rujukan ini dibatalkan/dihapus di BPJS & SATUSEHAT. Lanjutkan?" confirmText="Ya, Batalkan" />
                     @endif
                 </div>
             </div>
@@ -1238,22 +1237,31 @@ new class extends Component {
                     <p class="mt-1 text-xs text-muted-soft">Pilih kode paling spesifik; kode induk 3-karakter (mis. N40) juga diterima. @if (filled($formRujukan['kodeDiagnosa'] ?? ''))<span class="font-mono font-semibold text-ink dark:text-gray-200">Kode terkirim: {{ $formRujukan['kodeDiagnosa'] }}</span>@endif</p>
                 </div>
 
-                {{-- Kelompok Layanan (update BPJS 16/11/26) — urutan form BPJS: tepat di bawah Diagnosa; opsional sampai cutoff --}}
+                {{-- Kelompok Layanan — WAJIB (info checkpoint SATUSEHAT Rujukan 30/11/26); urutan form BPJS: tepat di bawah Diagnosa --}}
                 <div>
-                    <x-input-label value="Kelompok Layanan" class="mb-1" />
+                    <x-input-label value="Kelompok Layanan" :required="true" class="mb-1" />
                     @if (!empty($formRujukan['kelompokLayananList']))
                         <x-select-input wire:model.live="formRujukan.idKelompokLayanan" :disabled="$isFormLocked" class="w-full">
-                            <option value="">— tanpa kelompok layanan —</option>
+                            <option value="">— pilih kelompok layanan —</option>
                             @foreach ($formRujukan['kelompokLayananList'] as $kelompok)
                                 <option value="{{ $kelompok['id'] }}">{{ $kelompok['nama'] ?: 'Kelompok ' . $kelompok['id'] }} ({{ $kelompok['id'] }})</option>
                             @endforeach
                         </x-select-input>
                         <p class="mt-1 text-xs text-muted-soft">Dikirim sebagai IdKelompokLayanan saat mencari faskes — membuka RS strata di atasnya bila kapasitas penuh.</p>
+                        @if ($infoKelompokLayanan !== '')
+                            <p class="mt-1 text-xs text-amber-700 dark:text-amber-400">{{ $infoKelompokLayanan }}</p>
+                        @endif
                     @else
                         @if ($infoKelompokLayanan !== '')
-                            <p class="text-xs text-amber-700 dark:text-amber-400">{{ $infoKelompokLayanan }}</p>
+                            <p class="text-xs text-red-700 dark:text-red-400">{{ $infoKelompokLayanan }}</p>
                         @else
-                            <p class="text-xs text-muted-soft">Dimuat dari BPJS setelah diagnosa dipilih (masih opsional).</p>
+                            <p class="text-xs text-muted-soft">Dimuat dari BPJS setelah diagnosa dipilih.</p>
+                        @endif
+                        @if (!$isFormLocked && filled($formRujukan['kodeDiagnosa'] ?? ''))
+                            <x-secondary-button type="button" wire:click="muatUlangKelompokLayanan" wire:loading.attr="disabled"
+                                wire:target="muatUlangKelompokLayanan" class="mt-1">
+                                <x-ikon nama="muat-ulang" /> Muat Ulang Kelompok Layanan
+                            </x-secondary-button>
                         @endif
                     @endif
                 </div>
@@ -1337,7 +1345,8 @@ new class extends Component {
                         :initialPoliId="$this->poliIdSpesialis" :disabled="$isFormLocked"
                         wire:key="lov-poli-spesialis-rajal-ugd-{{ $rjNo }}" />
                     <p class="mt-1 text-xs text-muted-soft">
-                        Terisi otomatis dari poli kunjungan; ganti bila poli tujuan berbeda.
+                        Dipakai untuk <b>mencari RS</b> yang punya spesialis ini. Terisi otomatis dari poli kunjungan;
+                        ganti bila spesialis yang dicari berbeda.
                         @if (filled($formRujukan['kodeSpesialis']))
                             <span class="font-mono font-semibold text-ink dark:text-gray-200">Kode terkirim: {{ $formRujukan['kodeSpesialis'] }}</span>
                         @endif
@@ -1385,15 +1394,18 @@ new class extends Component {
             <x-rujukan-kompetensi.identitas-kiriman :noSep="$this->nomorSep()" :encounterId="$this->encounterUuid()" />
             <div class="grid grid-cols-1 gap-3">
                 <div>
-                    <livewire:lov.poli.lov-poli label="Poli Rujukan (kode BPJS 3 huruf)"
-                        placeholder="kosongkan = ikut kode spesialis"
+                    <livewire:lov.poli.lov-poli label="Poli Rujukan (opsional)"
+                        placeholder="kosongkan = sama dengan Kode Spesialis"
                         target="rujukanRajalPoliUGD"
                         :initialPoliId="$this->poliIdPoliRujukan" :disabled="$isFormLocked"
                         wire:key="lov-poli-poli-rujukan-kompetensi-ugd-{{ $rjNo }}" />
                     <p class="mt-1 text-xs text-muted-soft">
-                        Dibiarkan kosong = memakai Kode Spesialis di Langkah 1.
+                        Poli tujuan yang <b>tercatat di rujukan</b>. Umumnya sama dengan Kode Spesialis di Langkah 1 —
+                        biarkan kosong, nanti otomatis ikut. Isi hanya bila pasien dituju ke poli lain di RS itu (mis. subspesialis).
                         @if (filled($formRujukan['poliRujukan']))
                             <span class="font-mono font-semibold text-ink dark:text-gray-200">Kode terkirim: {{ $formRujukan['poliRujukan'] }}</span>
+                        @elseif (filled($formRujukan['kodeSpesialis']))
+                            <span class="font-mono font-semibold text-ink dark:text-gray-200">Kode terkirim: {{ $formRujukan['kodeSpesialis'] }}</span> (ikut Kode Spesialis)
                         @endif
                     </p>
                 </div>
