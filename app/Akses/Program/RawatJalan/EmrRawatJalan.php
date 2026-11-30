@@ -26,6 +26,8 @@ return [
         'rj.emr.bukaModulDokumen' => ['label' => 'EMR: buka Modul Dokumen', 'roles' => ['Admin', 'Casemix', 'Dokter', 'Mr', 'Perawat']],
         'rj.emr.bukaRekamMedisNasional' => ['label' => 'EMR: rekam Medis Nasional (SSRME)', 'roles' => ['Admin', 'Dokter', 'Perawat']],
         'rj.emr.logAktivitas' => ['label' => 'Lihat log aktivitas EMR', 'roles' => AksiRole::EMR_LOG_AKTIVITAS, 'menggantikan' => 'emr.logAktivitas'],
+        'rj.emr.kirimRujukanKompetensi' => ['label' => 'Rujukan Kompetensi: kirim rujukan / tugas rujukan ke RS lain', 'roles' => AksiRole::RUJUKAN_KOMPETENSI_KIRIM],
+        'rj.emr.batalkanRujukanKompetensi' => ['label' => 'Rujukan Kompetensi: batalkan rujukan / tugas rujukan terkirim', 'roles' => AksiRole::RUJUKAN_KOMPETENSI_BATALKAN],
         'rj.emr.codingFhir' => ['label' => 'Coding SATUSEHAT', 'roles' => AksiRole::EMR_CODING_FHIR, 'menggantikan' => 'emr.codingFhir'],
         'rj.emr.cetakEresep' => ['label' => 'Cetak e-resep dari EMR', 'roles' => AksiRole::EMR_CETAK_ERESEP, 'menggantikan' => 'emr.cetakEresep'],
     ],

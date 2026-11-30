@@ -2,6 +2,7 @@
 
 use Livewire\Component;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Authorize;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
@@ -820,6 +821,7 @@ new class extends Component {
     /* ═══════════════════════════════════════
      | LANGKAH 3 — KIRIM RUJUKAN
     ═══════════════════════════════════════ */
+    #[Authorize('rj.emr.kirimRujukanKompetensi')]
     public function kirimRujukan(): void
     {
         $this->infoKirim = '';
@@ -931,6 +933,7 @@ new class extends Component {
     /* ═══════════════════════════════════════
      | HAPUS RUJUKAN (method DELETE di gateway)
     ═══════════════════════════════════════ */
+    #[Authorize('rj.emr.batalkanRujukanKompetensi')]
     public function hapusRujukan(): void
     {
         $noRujukan = $this->formRujukan['hasil']['noRujukan'] ?? '';
@@ -1146,7 +1149,7 @@ new class extends Component {
                 <p class="flex items-center gap-2 ds-form-title"><x-badge variant="success">Terkirim</x-badge>Rujukan sudah terkirim</p>
                 <div class="flex flex-wrap items-center gap-2">
                     <x-cetak-button wire:click="cetakSuratRujukan" label="Cetak Surat Rujukan" />
-                    @if (!$isFormLocked)
+                    @if (!$isFormLocked && auth()->user()?->can('rj.emr.batalkanRujukanKompetensi'))
                         <x-hapus-button action="hapusRujukan()" title="Batalkan Rujukan" label="Batalkan Rujukan"
                             message="Rujukan ini dibatalkan/dihapus di BPJS & SATUSEHAT. Lanjutkan?" confirmText="Ya, Batalkan" />
                     @endif
@@ -1432,7 +1435,7 @@ new class extends Component {
                     {{-- Tombol kirim dipindah ke footer yang selalu menempel, seperti
                          panel UGD/Ranap. Angkanya mengikuti penanda langkah di atas. --}}
                     <div class="flex flex-wrap items-center justify-end gap-2 ml-auto">
-                        @if (empty($formRujukan['hasil']['noRujukanSatuSehat']) && !$isFormLocked)
+                        @if (empty($formRujukan['hasil']['noRujukanSatuSehat']) && !$isFormLocked && auth()->user()?->can('rj.emr.kirimRujukanKompetensi'))
                             <x-primary-button type="button" wire:click="kirimRujukan"
                                 wire:loading.attr="disabled" wire:target="kirimRujukan"
                                 title="Langkah 3 — kirim ke BPJS, diteruskan ke SATUSEHAT">

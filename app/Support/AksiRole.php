@@ -131,6 +131,19 @@ class AksiRole
      */
     public const EMR_CODING_FHIR = ['Dokter', 'Perawat', 'Mr', 'Manager Medis', 'Manager Umum', 'Admin'];
 
+    /**
+     * Rujukan Berbasis Kompetensi di EMR (panel BPJS SISRUTE & FHIR SATUSEHAT, RJ/UGD/RI):
+     * menerbitkan rujukan / tugas rujukan ke RS lain. Keputusan user 2026-11-30.
+     */
+    public const RUJUKAN_KOMPETENSI_KIRIM = ['Admin', 'Dokter', 'Perawat'];
+
+    /**
+     * Membatalkan rujukan BPJS / tugas rujukan SATUSEHAT yang sudah terkirim (juga
+     * "Kirim Ulang Tugas", yang membatalkan tugas lama dulu). Dipisah dari KIRIM: aksi
+     * yang menghapus di BPJS & SATUSEHAT bisa diperketat sendiri.
+     */
+    public const RUJUKAN_KOMPETENSI_BATALKAN = ['Admin', 'Dokter', 'Perawat'];
+
     /* ────────────────────────────── TRANSAKSI ────────────────────────────── */
 
     /** Membatalkan penerimaan barang dari PBF yang sedang dibuka (medis & non-medis). */

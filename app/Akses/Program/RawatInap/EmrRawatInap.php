@@ -39,6 +39,8 @@ return [
         'ri.sbar.cetak' => ['label' => 'SBAR: cetak entri', 'roles' => AksiRole::RI_SBAR_CETAK],
         'ri.emr.logAktivitas' => ['label' => 'Lihat log aktivitas EMR', 'roles' => AksiRole::EMR_LOG_AKTIVITAS, 'menggantikan' => 'emr.logAktivitas'],
         'ri.emr.codingFhir' => ['label' => 'Coding SATUSEHAT', 'roles' => AksiRole::EMR_CODING_FHIR, 'menggantikan' => 'emr.codingFhir'],
+        'ri.emr.kirimRujukanKompetensi' => ['label' => 'Rujukan Kompetensi: kirim rujukan / tugas rujukan ke RS lain', 'roles' => AksiRole::RUJUKAN_KOMPETENSI_KIRIM],
+        'ri.emr.batalkanRujukanKompetensi' => ['label' => 'Rujukan Kompetensi: batalkan rujukan / tugas rujukan terkirim', 'roles' => AksiRole::RUJUKAN_KOMPETENSI_BATALKAN],
         'ri.emr.rekonsiliasiObat' => ['label' => 'Rekonsiliasi obat (titik-3)', 'roles' => AksiRole::REKONSILIASI_OBAT, 'menggantikan' => 'rekonsiliasi.obat'],
     ],
     'pintu' => [

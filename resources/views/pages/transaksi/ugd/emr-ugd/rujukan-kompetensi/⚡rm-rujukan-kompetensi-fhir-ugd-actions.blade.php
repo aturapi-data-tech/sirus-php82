@@ -2,6 +2,7 @@
 
 use Livewire\Component;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Authorize;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
@@ -784,6 +785,7 @@ new class extends Component {
     /* ═══════════════════════════════════════
      | LANGKAH 2 — KIRIM TUGAS RUJUKAN (Bundle Task+CarePlan)
     ═══════════════════════════════════════ */
+    #[Authorize('ugd.emr.kirimRujukanKompetensi')]
     public function kirimTugasRujukan(): void
     {
         if ($this->isFormLocked) {
@@ -1054,8 +1056,11 @@ new class extends Component {
      * pengiriman TIDAK dilanjutkan — lebih baik petugas mencoba lagi daripada
      * meninggalkan dua tugas hidup untuk satu kunjungan.
      */
+    #[Authorize('ugd.emr.kirimRujukanKompetensi')]
     public function kirimUlangTugasRujukan(): void
     {
+        // Membatalkan tugas lama dulu → butuh hak batalkan juga.
+        abort_unless((bool) auth()->user()?->can('ugd.emr.batalkanRujukanKompetensi'), 403);
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
@@ -1085,6 +1090,7 @@ new class extends Component {
         $this->kirimTugasRujukan();
     }
 
+    #[Authorize('ugd.emr.kirimRujukanKompetensi')]
     public function kirimRujukan(): void
     {
         if ($this->isFormLocked) {
@@ -1190,6 +1196,7 @@ new class extends Component {
     /* ═══════════════════════════════════════
      | BATAL TUGAS RUJUKAN
     ═══════════════════════════════════════ */
+    #[Authorize('ugd.emr.batalkanRujukanKompetensi')]
     public function batalkanTugas(): void
     {
         if (empty($this->formRujukan['taskApprovalId']) || $this->isFormLocked) {
@@ -1776,7 +1783,7 @@ new class extends Component {
                     {{-- Dua tombol kirim ditaruh di footer yang selalu menempel: dulu
                          terkubur di kolom kanan dan harus digulir. --}}
                     <div class="flex flex-wrap items-center justify-end gap-2 ml-auto">
-                        @if (empty($formRujukan['hasil']['noRujukanSatuSehat']) && !$isFormLocked)
+                        @if (empty($formRujukan['hasil']['noRujukanSatuSehat']) && !$isFormLocked && auth()->user()?->can('ugd.emr.kirimRujukanKompetensi'))
                             @if (empty($formRujukan['taskApprovalId']))
                                 <x-outline-button type="button" wire:click="kirimTugasRujukan"
                                     wire:loading.attr="disabled" wire:target="kirimTugasRujukan"
@@ -1820,7 +1827,7 @@ new class extends Component {
                                 <span wire:loading wire:target="cekStatusApproval" class="inline-flex items-center gap-1"><x-loading /> Mengecek...</span>
                             </x-secondary-button>
 
-                            @if (!$isFormLocked)
+                            @if (!$isFormLocked && auth()->user()?->can('ugd.emr.batalkanRujukanKompetensi'))
                                 {{-- Merah tipis, bukan tombol merah penuh: ia bersebelahan
                                      dengan tombol kirim, jadi bobotnya sengaja diturunkan
                                      supaya tak mudah terklik. Konfirmasi lewat modal (bukan dialog browser). --}}
@@ -1833,7 +1840,7 @@ new class extends Component {
                             @endif
                         @endif
 
-                        @if (empty($formRujukan['hasil']['noRujukanSatuSehat']) && !$isFormLocked)
+                        @if (empty($formRujukan['hasil']['noRujukanSatuSehat']) && !$isFormLocked && auth()->user()?->can('ugd.emr.kirimRujukanKompetensi'))
                             <svg class="w-4 h-4 text-muted-soft shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                             </svg>

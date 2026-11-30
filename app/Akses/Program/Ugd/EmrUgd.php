@@ -36,6 +36,8 @@ return [
         'ugd.emr.logAktivitas' => ['label' => 'Lihat log aktivitas EMR', 'roles' => AksiRole::EMR_LOG_AKTIVITAS, 'menggantikan' => 'emr.logAktivitas'],
         'ugd.emr.codingFhir' => ['label' => 'Coding SATUSEHAT', 'roles' => AksiRole::EMR_CODING_FHIR, 'menggantikan' => 'emr.codingFhir'],
         'ugd.emr.cetakEresep' => ['label' => 'Cetak e-resep dari EMR', 'roles' => AksiRole::EMR_CETAK_ERESEP, 'menggantikan' => 'emr.cetakEresep'],
+        'ugd.emr.kirimRujukanKompetensi' => ['label' => 'Rujukan Kompetensi: kirim rujukan / tugas rujukan ke RS lain', 'roles' => AksiRole::RUJUKAN_KOMPETENSI_KIRIM],
+        'ugd.emr.batalkanRujukanKompetensi' => ['label' => 'Rujukan Kompetensi: batalkan rujukan / tugas rujukan terkirim', 'roles' => AksiRole::RUJUKAN_KOMPETENSI_BATALKAN],
         'ugd.emr.rekonsiliasiObat' => ['label' => 'Rekonsiliasi obat (titik-3)', 'roles' => AksiRole::REKONSILIASI_OBAT, 'menggantikan' => 'rekonsiliasi.obat'],
     ],
     'pintu' => [
