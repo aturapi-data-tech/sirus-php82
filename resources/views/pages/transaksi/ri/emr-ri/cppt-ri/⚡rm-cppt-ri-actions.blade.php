@@ -1087,7 +1087,12 @@ new class extends Component {
                                             </x-outline-button>
                                             @endif
                                             @if ($canDelete)
-                                            <x-hapus-button wire:click="removeCPPT('{{ $cppt['cpptId'] ?? '' }}')" confirm="Yakin hapus CPPT ini?" />
+                                            {{-- Hapus dijauhkan dari Cetak/Edit/Copy (garis pemisah) supaya tak tersalah klik;
+                                                 konfirmasi modal menyebut entri yang akan dihapus. --}}
+                                            <span class="pl-4 ml-4 border-l border-hairline dark:border-gray-700">
+                                                <x-hapus-button action="removeCPPT('{{ $cppt['cpptId'] ?? '' }}')" title="Hapus CPPT"
+                                                    message="CPPT {{ $cppt['profession'] ?? '' }} oleh {{ $cppt['petugasCPPT'] ?? '-' }} ({{ $cppt['tglCPPT'] ?? '-' }}) akan dihapus. Lanjutkan?" />
+                                            </span>
                                             @endif
                                         </div>
                                     @endif
