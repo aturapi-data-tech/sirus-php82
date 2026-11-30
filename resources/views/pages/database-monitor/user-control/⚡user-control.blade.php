@@ -333,10 +333,10 @@ new class extends Component {
                         <thead
                             class="sticky top-0 z-10 text-muted bg-surface-card dark:bg-gray-800 dark:text-gray-200 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                             <tr class="text-left text-xs font-semibold tracking-wide uppercase">
-                                <th class="px-5 py-3 w-[30%]">User</th>
-                                <th class="px-5 py-3 w-[30%]">Setup</th>
+                                <th class="px-5 py-3 w-[26%]">User</th>
+                                <th class="px-5 py-3 w-[26%]">Setup</th>
                                 <th class="px-5 py-3 w-[14%]">Role</th>
-                                <th class="px-5 py-3 w-[26%]">Aksi & Status</th>
+                                <th class="px-5 py-3 w-[34%]">Aksi & Status</th>
                             </tr>
                         </thead>
                         <tbody class="text-body dark:text-gray-200">
@@ -471,18 +471,25 @@ new class extends Component {
 
                                     {{-- Aksi + Status (digabung 1 kolom) --}}
                                     <td class="px-5 py-4 align-top rounded-r-2xl">
-                                        <div class="space-y-2.5">
-                                            <div class="flex flex-wrap gap-2">
-                                            {{-- ✅ Edit: x-outline-button (sama seperti master-poli) --}}
-                                            <x-secondary-button type="button"
+                                        {{-- Satu baris: status → aksi → Hapus di ujung kanan (dijauhkan
+                                             supaya tak tersalah klik). Tombol diringkas (!px-3) khusus di sel ini. --}}
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            {{-- Status akun — toggle Aktif/Nonaktif --}}
+                                            <x-toggle wire:key="toggle-active-{{ $row->id }}-{{ (string) ($row->active_status ?? '1') }}"
+                                                :current="(string) ($row->active_status ?? '1')" trueValue="1" falseValue="0"
+                                                wireClick="toggleActive({{ $row->id }})">
+                                                {{ (string) ($row->active_status ?? '1') === '1' ? 'Aktif' : 'Nonaktif' }}
+                                            </x-toggle>
+
+                                            <x-secondary-button type="button" class="!px-3"
                                                 wire:click="openEdit({{ $row->id }})">
                                                 <x-ikon nama="ubah" />
                                                 Edit User
                                             </x-secondary-button>
 
-                                            {{-- ✅ Kelola Kas: x-secondary-button (aksi sekunder/manajemen).
-                                                 Mati bila EMP ID kosong & belum punya kas; yang sudah punya kas tetap bisa dibuka untuk mencabut. --}}
-                                            <x-secondary-button type="button"
+                                            {{-- Kelola Kas: mati bila EMP ID kosong & belum punya kas; yang sudah
+                                                 punya kas tetap bisa dibuka untuk mencabut. --}}
+                                            <x-secondary-button type="button" class="!px-3"
                                                 :disabled="!$row->emp_id && $row->kas_count == 0"
                                                 :title="!$row->emp_id && $row->kas_count == 0 ? 'Isi EMP ID dulu lewat Edit User' : null"
                                                 wire:click="openKasManage({{ $row->id }})">
@@ -496,21 +503,14 @@ new class extends Component {
                                                 @endif
                                             </x-secondary-button>
 
-                                            {{-- ✅ Hapus: x-confirm-button variant="danger" (sama seperti master-poli) --}}
-                                            <x-confirm-button variant="danger" :action="'requestDelete(' . $row->id . ')'" title="Hapus User"
-                                                message="Yakin hapus user {{ $row->myuser_name }}? Semua data terkait termasuk akses kas akan dihapus."
-                                                confirmText="Ya, hapus" cancelText="Batal">
-                                                <x-ikon nama="hapus" />
-                                                Hapus
-                                            </x-confirm-button>
+                                            <div class="pl-3 ml-auto border-l border-hairline dark:border-gray-700">
+                                                <x-confirm-button variant="danger" class="!px-3" :action="'requestDelete(' . $row->id . ')'" title="Hapus User"
+                                                    message="Yakin hapus user {{ $row->myuser_name }}? Semua data terkait termasuk akses kas akan dihapus."
+                                                    confirmText="Ya, hapus" cancelText="Batal">
+                                                    <x-ikon nama="hapus" />
+                                                    Hapus
+                                                </x-confirm-button>
                                             </div>
-
-                                            {{-- Status akun — toggle Aktif/Nonaktif, di bawah tombol Edit User --}}
-                                            <x-toggle wire:key="toggle-active-{{ $row->id }}-{{ (string) ($row->active_status ?? '1') }}"
-                                                :current="(string) ($row->active_status ?? '1')" trueValue="1" falseValue="0"
-                                                wireClick="toggleActive({{ $row->id }})">
-                                                {{ (string) ($row->active_status ?? '1') === '1' ? 'Aktif' : 'Nonaktif' }}
-                                            </x-toggle>
                                         </div>
                                     </td>
                                 </tr>
