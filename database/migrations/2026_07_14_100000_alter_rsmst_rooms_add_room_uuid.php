@@ -11,7 +11,8 @@ return new class extends Migration {
         // Dipakai sebagai lokasi Encounter Rawat Inap (analog poli_uuid di RJ/UGD).
         // Tiap kamar didaftarkan sebagai Location via LocationTrait::createLocation
         // di master kamar, hasil UUID-nya disimpan di sini.
-        if (Schema::hasColumn('rsmst_rooms', 'room_uuid')) {
+        // Guard hasTable: tabel Oracle lama tidak ada di DB uji SQLite (php artisan test).
+        if (! Schema::hasTable('rsmst_rooms') || Schema::hasColumn('rsmst_rooms', 'room_uuid')) {
             return;
         }
         Schema::table('rsmst_rooms', function (Blueprint $table) {
@@ -21,7 +22,7 @@ return new class extends Migration {
 
     public function down(): void
     {
-        if (!Schema::hasColumn('rsmst_rooms', 'room_uuid')) {
+        if (! Schema::hasTable('rsmst_rooms') || ! Schema::hasColumn('rsmst_rooms', 'room_uuid')) {
             return;
         }
         Schema::table('rsmst_rooms', function (Blueprint $table) {
