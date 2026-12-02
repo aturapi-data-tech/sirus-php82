@@ -184,10 +184,10 @@
                         <div class="ds-card-outline" style="padding:16px 20px">
                             <span class="ds-spike" style="vertical-align:middle"></span>
                             <span class="ds-body-sm" style="color:var(--body-strong)">
-                                Bedanya dari RJ: obat &amp; cairan yang dipakai <em>selama tindakan</em> sudah
-                                dicatat perawat/dokter di tab <strong>Obat &amp; Cairan</strong> EMR dan ikut
-                                tertagih sebagai obat UGD — antrian apotek terutama melayani
-                                <strong>resep pulang</strong> pasien.
+                                Bedanya dari RJ: obat &amp; cairan yang <em>diberikan</em> ke pasien selama tindakan
+                                dicatat perawat/dokter di tab <strong>Obat &amp; Cairan</strong> EMR — ini catatan
+                                pemberian (siapa, kapan, dosis, rute), <strong>bukan tagihan</strong>. Obat yang ditagih
+                                tetap lewat Administrasi → Obat atau antrian apotek (terutama <strong>resep pulang</strong>).
                             </span>
                         </div>
                     </section>
