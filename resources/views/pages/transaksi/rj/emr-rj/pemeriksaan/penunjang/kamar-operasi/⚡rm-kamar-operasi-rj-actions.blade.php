@@ -364,7 +364,7 @@ new class extends Component {
                         <div class="p-3 text-xs border rounded-xl lg:col-span-1 h-full border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
                         Order ini membuat transaksi berstatus <span class="font-semibold">Proses Transaksi</span> di modul Kamar Operasi.
                         Biaya <span class="font-semibold">belum</span> masuk tagihan pasien — baru masuk setelah petugas OK menekan
-                        Trf Biaya-RJ.
+                        Kirim ke Tagihan RJ.
                         </div>
 
                     </div>

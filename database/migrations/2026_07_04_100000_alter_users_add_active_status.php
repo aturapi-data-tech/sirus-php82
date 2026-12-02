@@ -1,7 +1,9 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
     /**
@@ -13,6 +15,15 @@ return new class extends Migration {
      */
     public function up(): void
     {
+        // DB uji (SQLite): tidak punya user_tab_columns & sintaks ALTER Oracle.
+        if (DB::getDriverName() !== 'oracle') {
+            if (! Schema::hasColumn('users', 'active_status')) {
+                Schema::table('users', fn (Blueprint $table) => $table->string('active_status', 1)->default('1'));
+            }
+
+            return;
+        }
+
         $exists = DB::selectOne(
             "SELECT COUNT(*) AS c FROM user_tab_columns WHERE table_name = 'USERS' AND column_name = 'ACTIVE_STATUS'",
         );
@@ -27,6 +38,14 @@ return new class extends Migration {
 
     public function down(): void
     {
+        if (DB::getDriverName() !== 'oracle') {
+            if (Schema::hasColumn('users', 'active_status')) {
+                Schema::table('users', fn (Blueprint $table) => $table->dropColumn('active_status'));
+            }
+
+            return;
+        }
+
         $exists = DB::selectOne(
             "SELECT COUNT(*) AS c FROM user_tab_columns WHERE table_name = 'USERS' AND column_name = 'ACTIVE_STATUS'",
         );
