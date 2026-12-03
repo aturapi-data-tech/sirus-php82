@@ -151,7 +151,8 @@ new class extends Component {
             $tglLahirFmt = '-';
             if (!empty($tglLahirRaw)) {
                 try {
-                    $tglLahirFmt = \Carbon\Carbon::parse($tglLahirRaw)->format('d/m/Y');
+                    // tglLahir tersimpan dd/mm/yyyy — parse() membacanya m/d/Y (12/09 jadi 9 Des)
+                    $tglLahirFmt = \Carbon\Carbon::createFromFormat('d/m/Y', $tglLahirRaw)->format('d/m/Y');
                 } catch (\Exception) {
                     $tglLahirFmt = $tglLahirRaw;
                 }
