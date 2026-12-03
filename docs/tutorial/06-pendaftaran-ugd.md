@@ -63,7 +63,7 @@ Nomor antrian dibuat otomatis.
 
 Bila Jenis Klaim = **BPJS**, di form muncul tombol **Kelola SEP BPJS**.
 
-> 📷 *Gambar menyusul:* tombol Kelola SEP BPJS dan modal Buat SEP UGD (img/ugd-02-sep.jpg)
+![Tombol Kelola SEP BPJS (atas) dan jendela SEP UGD (bawah)](img/ugd-02-sep.jpg)
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|

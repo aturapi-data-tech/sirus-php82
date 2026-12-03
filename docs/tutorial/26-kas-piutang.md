@@ -146,7 +146,7 @@ induk (ubah di sana, bukan di jendela ini).
 
 ![Jendela Riwayat Transaksi dengan kartu Rekap per Jenis terbuka](img/kas-04-riwayat-kas.jpg)
 
-> 📷 *Gambar menyusul:* cetakan laporan operan shift dengan kolom tanda tangan (img/kas-05-operan-shift.jpg)
+![Cetakan laporan operan shift dengan kolom tanda tangan](img/kas-05-operan-shift.jpg)
 
 > 💡 **Serah terima kas antar shift**: buka Saldo Kas **Per Shift**, pilih shift yang selesai → **Riwayat** →
 > **Cetak Rekapan**. Hitung uang fisik, cocokkan dengan saldo akhir, lalu kedua petugas menandatangani kertasnya.
