@@ -69,7 +69,7 @@ Begitu hafal pola ini, semua layar SIRUS terasa mirip:
 
 | Pola | Cara pakai |
 |---|---|
-| **Daftar / antrean** | Saat dibuka langsung menyaring **hari ini** dan pasien yang **masih harus dikerjakan**. Tombol **Refresh** memuat ulang tanpa mengubah saringan; **Reset** mengembalikan saringan bawaan. Antrean apotek & kasir menyegarkan sendiri tiap ±20 detik. |
+| **Daftar / antrean** | Saat dibuka langsung menyaring **hari ini** dan pasien yang **masih harus dikerjakan**. Tombol **Refresh** memuat ulang tanpa mengubah saringan; **Reset** mengembalikan saringan bawaan. Antrean apotek & kasir menyegarkan sendiri tiap ±30 detik. |
 | **Menu titik tiga (⋯) per baris** | Semua aksi untuk satu pasien ada di sini, urutannya selalu: ubah pendaftaran → rekam medis/EMR → modul dokumen → administrasi → aksi BPJS → batal. Yang tidak boleh untuk peran Anda tidak tampil. |
 | **Modal EMR** | Terbuka dari tombol rekam medis. Identitas pasien (nama, No RM, umur, jenis kelamin) selalu di atas; isian dibagi per **tab**. |
 | **Cari-pilih (LOV)** | Ketik minimal 2 huruf, lalu klik baris yang benar. Cari pasien bisa memakai nama, No RM, NIK, No BPJS, atau alamat. |

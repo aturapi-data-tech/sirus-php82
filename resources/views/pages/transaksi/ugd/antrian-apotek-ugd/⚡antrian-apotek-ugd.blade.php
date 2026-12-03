@@ -354,7 +354,7 @@ new class extends Component {
                     <div class="w-full sm:w-auto">
                         <x-input-label value="Auto Refresh" />
                         <x-select-input wire:model.live="autoRefresh" class="w-full mt-1 sm:w-28">
-                            <option value="Ya">Ya (20s)</option>
+                            <option value="Ya">Ya (30s)</option>
                             <option value="Tidak">Tidak</option>
                         </x-select-input>
                     </div>

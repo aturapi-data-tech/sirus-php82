@@ -86,7 +86,7 @@ new class extends Component {
 
             // 3. Validasi prerequisite: taskId5 harus sudah ada
             if (empty($data['taskIdPelayanan']['taskId5'] ?? null)) {
-                $this->dispatch('toast', type: 'error', message: 'TaskId5 (Panggil Antrian) harus dilakukan terlebih dahulu', title: 'Gagal');
+                $this->dispatch('toast', type: 'error', message: 'TaskId5 (Keluar Poli) harus dilakukan terlebih dahulu', title: 'Gagal');
                 return;
             }
 

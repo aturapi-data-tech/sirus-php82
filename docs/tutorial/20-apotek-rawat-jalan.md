@@ -95,7 +95,7 @@ Pesan penolakan:
 
 | Pesan | Sebab | Yang dilakukan |
 |---|---|---|
-| *"TaskId5 (Panggil Antrian) harus dilakukan terlebih dahulu"* | Pasien belum di-TaskId5 (keluar poli) | Minta perawat poli menekan **TaskId5** ([Bagian 3 §9](03-emr-rj-dokter.md)) |
+| *"TaskId5 (Keluar Poli) harus dilakukan terlebih dahulu"* | Pasien belum di-TaskId5 (keluar poli) | Minta perawat poli menekan **TaskId5** ([Bagian 3 §9](03-emr-rj-dokter.md)) |
 | *"No Booking tidak ditemukan"* | Data pendaftaran tidak punya nomor booking | Laporkan ke pendaftaran |
 
 > 💡 Tombol yang sudah dijalankan tampil redup (*"Sudah dijalankan, klik untuk update"*). Klik ulang aman: nomor

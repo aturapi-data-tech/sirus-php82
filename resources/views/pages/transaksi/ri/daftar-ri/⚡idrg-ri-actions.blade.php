@@ -103,7 +103,7 @@ new class extends Component {
         }
         $data = $this->findDataRI($this->riHdrNo);
         if (!$data) {
-            $this->dispatch('toast', type: 'error', message: 'Data Rawat Jalan tidak ditemukan.');
+            $this->dispatch('toast', type: 'error', message: 'Data Rawat Inap tidak ditemukan.');
             return false;
         }
         // Dokumen dibaca sebagai variabel LOKAL; hanya cabang idrg + skalar yang ditahan.
@@ -132,7 +132,7 @@ new class extends Component {
                 ['key' => 'A', 'title' => 'A. Setup Klaim', 'items' => [
                     ['n' => 1, 'head' => 'Generate Nomor Klaim', 'body' => 'Hanya untuk pasien khusus (COVID-19, KIPI, Bayi Baru Lahir, Co-Insidense). Pasien BPJS biasa pakai SEP yang sudah ada.'],
                     ['n' => 2, 'head' => 'Buat Klaim Baru', 'body' => 'Registrasi SEP ke E-Klaim.'],
-                    ['n' => 3, 'head' => 'Simpan Data Klaim', 'body' => 'tarif_rs + tanggal masuk/pulang auto dari rincian kasir RJ.'],
+                    ['n' => 3, 'head' => 'Simpan Data Klaim', 'body' => 'tarif_rs + tanggal masuk/pulang auto dari rincian kasir Rawat Inap.'],
                 ]],
                 ['key' => 'B', 'title' => 'B. Coding iDRG', 'items' => [
                     ['n' => 4, 'head' => 'Set Diagnosa iDRG', 'body' => 'Auto dari EMR (Primary di depan). Coder casemix bisa edit tanpa ubah EMR.'],
