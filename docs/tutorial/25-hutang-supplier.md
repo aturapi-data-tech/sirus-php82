@@ -49,7 +49,7 @@ Menu **Keuangan → Pembayaran Hutang PBF**.
    saklar. Saklar **Centang semua nota** memilih semua, urut tanggal beli.
 4. Klik **Proses Pembayaran**.
 
-> 📷 *Gambar menyusul:* halaman Pembayaran Hutang PBF — ringkasan supplier kiri, daftar nota dengan saklar Pilih dan angka urutan (img/htg-01-daftar-nota.jpg)
+![Halaman Pembayaran Hutang PBF — ringkasan supplier kiri, daftar nota dengan saklar Pilih dan angka urutan](img/htg-01-daftar-nota.jpg)
 
 > 💡 Pilihan nota tersimpan di server. Kalau ditinggal lalu dibuka lagi (oleh siapa pun), centangnya masih ada —
 > periksa ulang sebelum memproses.
@@ -73,7 +73,7 @@ Kiri **Data Pembayaran**, kanan daftar nota terpilih (klik baris = riwayat pemba
 Nominal di atas sisa langsung merah *"Melebihi total sisa hutang Rp …"*; dengan Saldo DP, di atas saldo *"Melebihi
 saldo DP Rp …"*.
 
-> 📷 *Gambar menyusul:* jendela Proses Pembayaran Hutang PBF — Sumber Dana Kas/Saldo DP, akun kas, nominal (img/htg-02-proses-bayar.jpg)
+![Jendela Proses Pembayaran Hutang PBF — Sumber Dana Kas/Saldo DP, akun kas, nominal](img/htg-02-proses-bayar.jpg)
 
 Klik **Proses Pembayaran** (di jendela) → dialog **Konfirmasi Pembayaran Hutang** menampilkan alokasi per nota sesuai urutan klik: nominal
 per nota dan **LUNAS** atau *"sisa Rp …"*. Bila semua tertutup: *"Seluruh nota terpilih akan LUNAS dan hilang dari
@@ -82,7 +82,7 @@ daftar hutang. Pastikan nominalnya benar."* → **Ya, proses**.
 Berhasil: *"Pembayaran Rp … berhasil. 2 nota lunas, 1 nota cicilan."* Halaman kembali kosong; cari supplier lagi bila
 masih ada cicilan.
 
-> 📷 *Gambar menyusul:* dialog Konfirmasi Pembayaran Hutang dengan alokasi per nota (img/htg-03-konfirmasi-bayar.jpg)
+![Dialog Konfirmasi Pembayaran Hutang dengan alokasi per nota](img/htg-03-konfirmasi-bayar.jpg)
 
 ### 2.3 Bagaimana nominal dibagi
 
@@ -112,7 +112,7 @@ Sebelum supplier dipilih, kanan menampilkan **Rekap Saldo DP per tahun**: **Supp
 {tahun} · Disetor · Terpakai · Opname · Saldo Akhir**. Saklar **Tampilkan saldo 0** memperlihatkan supplier yang
 saldonya sudah habis. Klik baris untuk membuka supplier.
 
-> 📷 *Gambar menyusul:* Rekap Saldo DP per tahun sebelum supplier dipilih (img/htg-04-rekap-dp.jpg)
+![Rekap Saldo DP per tahun sebelum supplier dipilih](img/htg-04-rekap-dp.jpg)
 
 Menyetor DP:
 
@@ -125,7 +125,7 @@ Menyetor DP:
 Kanan berganti menjadi riwayat supplier itu: **Tanggal · Jenis · Keterangan · Akun · Nominal · Aksi** dengan jenis
 **Setor**, **Dipakai**, **Opname**, dan **Saldo Awal**.
 
-> 📷 *Gambar menyusul:* form Setor DP dan riwayat DP satu supplier (img/htg-05-setor-dp.jpg)
+![Form Setor DP dan riwayat DP satu supplier](img/htg-05-setor-dp.jpg)
 
 | Efek | Keterangan |
 |---|---|
@@ -163,7 +163,7 @@ Konfirmasi menyebut nomor, tanggal, shift, akun, dan nota lain yang ikut dibayar
 Berhasil: *"Pembayaran Rp … (… nota) dihapus. …"*. Data lama yang pasangannya tidak bisa dipastikan ditolak:
 *"Pasangan pembayaran per nota tidak bisa dipastikan (data lama) — tidak dihapus. Hubungi admin."*
 
-> 📷 *Gambar menyusul:* riwayat pembayaran satu nota dengan tombol hapus dan dialog konfirmasinya (img/htg-06-hapus-bayar.jpg)
+![Jendela Riwayat Bayar & Hapus Salah Bayar — semua kas keluar supplier tahun ini, nota bertanda (Lunas), tombol hapus](img/htg-06-hapus-bayar.jpg)
 
 **Pembayaran yang notanya sudah Lunas** tidak muncul di jendela Proses Pembayaran (jendela itu hanya memuat nota
 Hutang yang dicentang). Untuk itu pilih supplier, lalu klik **Riwayat Bayar & Hapus Salah Bayar** di bawah tombol
@@ -201,7 +201,7 @@ Menu **Keuangan → Kartu DP Supplier** (khusus admin).
 3. Kanan: kartu saldo awal 1 Jan + mutasi **Tanggal · Status · Keterangan · Masuk · Keluar · Saldo** (**Setor DP** masuk,
    **Dipakai** keluar, **Opname** masuk/keluar).
 
-> 📷 *Gambar menyusul:* Kartu DP Supplier — daftar supplier dan kartu mutasi saldo berjalan (img/htg-07-kartu-dp.jpg)
+![Kartu DP Supplier — daftar supplier dan kartu mutasi saldo berjalan](img/htg-07-kartu-dp.jpg)
 
 **Opname Saldo DP** (tahun berjalan): isi **Saldo DP Sebenarnya (Rp)** dari kartu/rekening koran supplier dan
 **Alasan** (min. 5 karakter) → **Hitung Selisih & Opname** → dialog **Konfirmasi Opname Saldo DP** → **Ya, catat
@@ -223,7 +223,7 @@ Menu **Keuangan → Tutup Buku Tahunan** → tab **Hutang & DP Supplier** (khusu
 4. **Proses Tutup Buku {tahun}** → konfirmasi jumlah baris baru / diperbarui / dilewati → **Ya, proses**:
    *"Saldo awal … tersimpan: … dibuat, … diperbarui, … sudah sesuai."*
 
-> 📷 *Gambar menyusul:* tab Hutang & DP Supplier di Tutup Buku Tahunan dengan status Sama/Beda/Baru (img/htg-08-tutup-buku-supplier.jpg)
+![Tab Hutang & DP Supplier di Tutup Buku Tahunan dengan status Sama/Beda/Baru](img/htg-08-tutup-buku-supplier.jpg)
 
 Rumus: **Hutang awal baru = hutang awal + pembelian (nota Hutang/Lunas) − pembayaran (kas + DP)**; **DP awal baru =
 DP awal + setor − terpakai**. Opname DP tidak ikut — tetap dihitung terpisah.

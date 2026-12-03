@@ -113,7 +113,6 @@ new class extends Component {
         $this->rcvDate = $hdr->rcv_date ? Carbon::parse($hdr->rcv_date)->format('d/m/Y H:i:s') : null;
         $this->suppId = $hdr->supp_id;
         $this->rcvDesc = $hdr->rcv_desc;
-        $this->spNo = $hdr->sp_no ? (int) $hdr->sp_no : null;
         $this->rcvDiskon = (int) ($hdr->rcv_diskon ?? 0);
         $this->rcvPpn = (float) ($hdr->rcv_ppn ?? 0);
         $this->rcvPpnStatus = (string) ($hdr->rcv_ppn_status ?? '1');
@@ -171,8 +170,8 @@ new class extends Component {
             'entryCostPrice' => 'required|integer|min:0',
             'entryDiscount1' => 'nullable|string',
             'entryDiscount2' => 'nullable|string',
-            'entryRcvBath' => 'required|string|max:25',
-            'entryRcvEd' => 'required|date_format:d/m/Y',
+            'entryRcvBath' => 'nullable|string|max:25',
+            'entryRcvEd' => 'nullable|date_format:d/m/Y',
         ];
     }
 
@@ -336,7 +335,8 @@ new class extends Component {
         $rows = DB::table('imtxn_receivedtlsnon as a')
             ->leftJoin('immst_productsnon as b', 'a.product_id', '=', 'b.product_id')
             ->where('a.rcv_no', $this->rcvNo)
-            ->select(['a.rcv_dtl', 'a.product_id', 'b.product_name', 'a.qty', 'a.cost_price', 'a.dtl_persen', 'a.dtl_diskon', 'a.dtl_persen1', 'a.dtl_diskon1', 'a.rcv_bath', 'a.rcv_ed'])
+            // Non-medis: ED di kolom exp_date (DATE); tak ada kolom batch.
+            ->select(['a.rcv_dtl', 'a.product_id', 'b.product_name', 'a.qty', 'a.cost_price', 'a.dtl_persen', 'a.dtl_diskon', 'a.dtl_persen1', 'a.dtl_diskon1', DB::raw("to_char(a.exp_date,'dd/mm/yyyy') as rcv_ed")])
             ->orderBy('a.rcv_dtl')
             ->get();
 
@@ -367,7 +367,7 @@ new class extends Component {
                 'dtl_diskon1' => $row->dtl_diskon1,
                 'dsp_discount' => $dspDiscount,
                 'dsp_discount1' => $dspDiscount1,
-                'rcv_bath' => $row->rcv_bath,
+                'rcv_bath' => null,
                 'rcv_ed' => $row->rcv_ed,
                 'vtotal' => $afterDisc1 - $disc2,
             ];
@@ -632,7 +632,6 @@ new class extends Component {
                         'emp_id' => $empId,
                         'shift' => $shift,
                         'rcv_desc' => $this->rcvDesc,
-                        'sp_no' => $this->spNo,
                         'rcv_diskon' => $this->rcvDiskon ?? 0,
                         'rcv_ppn' => $this->rcvPpn ?? 0,
                         'rcv_ppn_status' => $this->rcvPpnStatus,
@@ -655,8 +654,7 @@ new class extends Component {
                             'dtl_diskon' => $dtl['dtl_diskon'] ?? 0,
                             'dtl_persen1' => $dtl['dtl_persen1'] ?? 0,
                             'dtl_diskon1' => $dtl['dtl_diskon1'] ?? 0,
-                            'rcv_bath' => $dtl['rcv_bath'],
-                            'rcv_ed' => $dtl['rcv_ed'],
+                            'exp_date' => !empty($dtl['rcv_ed']) ? DB::raw("to_date('" . $dtl['rcv_ed'] . "','dd/mm/yyyy')") : null,
                         ]);
                     }
                 } else {
@@ -669,7 +667,6 @@ new class extends Component {
                             'emp_id' => $empId,
                             'shift' => $shift,
                             'rcv_desc' => $this->rcvDesc,
-                            'sp_no' => $this->spNo,
                             'rcv_diskon' => $this->rcvDiskon ?? 0,
                             'rcv_ppn' => $this->rcvPpn ?? 0,
                             'rcv_ppn_status' => $this->rcvPpnStatus,
@@ -694,8 +691,7 @@ new class extends Component {
                             'dtl_diskon' => $dtl['dtl_diskon'] ?? 0,
                             'dtl_persen1' => $dtl['dtl_persen1'] ?? 0,
                             'dtl_diskon1' => $dtl['dtl_diskon1'] ?? 0,
-                            'rcv_bath' => $dtl['rcv_bath'],
-                            'rcv_ed' => $dtl['rcv_ed'],
+                            'exp_date' => !empty($dtl['rcv_ed']) ? DB::raw("to_date('" . $dtl['rcv_ed'] . "','dd/mm/yyyy')") : null,
                         ]);
                     }
 
@@ -1048,7 +1044,7 @@ new class extends Component {
             {{-- HEADER --}}
             @php
                 [$modalTitle, $modalSubtitle, $modeBadgeLabel, $modeBadgeVariant] = match (true) {
-                    $formMode === 'create' => ['Tambah Barang Non-Medis dari Supplier', 'Catat penerimaan obat baru dari PBF / Supplier.', 'Tambah Baru', 'success'],
+                    $formMode === 'create' => ['Tambah Barang Non-Medis dari Supplier', 'Catat penerimaan barang non-medis baru dari supplier.', 'Tambah Baru', 'success'],
                     in_array($rcvStatus, ['H', 'L'], true) => ["Lihat Barang Non-Medis dari Supplier #{$rcvNo}", 'Transaksi sudah diposting — data hanya bisa dilihat. Gunakan "Batalkan Transaksi" kalau perlu revisi.', 'Lihat (Final)', 'alternative'],
                     $rcvStatus === 'F' => ["Lihat Barang Non-Medis dari Supplier #{$rcvNo}", 'Transaksi sudah dibatalkan — hanya untuk riwayat.', 'Batal', 'danger'],
                     default => ["Edit Barang Non-Medis dari Supplier #{$rcvNo}", 'Ubah data penerimaan obat (Daftar Tunggu).', 'Edit', 'warning'],
@@ -1080,7 +1076,7 @@ new class extends Component {
                             <div>
                                 <x-input-label value="Tanggal" :required="true" />
                                 <x-text-input type="text" wire:model="rcvDate" placeholder="dd/mm/yyyy hh:mm:ss"
-                                    class="w-full mt-1" x-ref="inputRcvDate" @disabled($isReadOnly)
+                                    class="w-full mt-1" x-ref="inputRcvDate" :disabled="$isReadOnly"
                                     x-on:keydown.enter.prevent="$refs.lovSupplierWrapper?.querySelector('input:not([disabled])')?.focus()" />
                             </div>
                             <div x-ref="lovSupplierWrapper">
@@ -1091,7 +1087,7 @@ new class extends Component {
                             <div>
                                 <x-input-label value="Keterangan" />
                                 <x-text-input type="text" wire:model="rcvDesc" placeholder="Keterangan penerimaan"
-                                    class="w-full mt-1" x-ref="inputRcvDesc" @disabled($isReadOnly)
+                                    class="w-full mt-1" x-ref="inputRcvDesc" :disabled="$isReadOnly"
                                     x-on:keydown.enter.prevent="$refs.entryProductWrapper?.querySelector('input:not([disabled])')?.focus()" />
                             </div>
                         </div>
@@ -1171,28 +1167,17 @@ new class extends Component {
                                         <x-input-label value="Disc 2" />
                                         <x-text-input type="text" wire:model="entryDiscount2" class="w-full mt-1"
                                             placeholder="5% / 1000" :error="$errors->has('entryDiscount2')" x-ref="inputEntryDisc2"
-                                            x-on:keydown.enter.prevent="$refs.inputEntryBatch?.focus()" />
+                                            x-on:keydown.enter.prevent="$refs.inputEntryEd?.focus()" />
                                     </div>
                                     <div class="mt-1 min-h-[1.25rem]">
                                         <x-input-error :messages="$errors->get('entryDiscount2')" />
                                     </div>
                                 </div>
-                                {{-- Batch --}}
+                                {{-- Batch: tabel imtxn_receivedtlsnon tidak punya kolom batch — isian ditiadakan --}}
+                                {{-- ED → kolom exp_date (DATE), opsional: banyak barang non-medis tak ber-ED --}}
                                 <div>
                                     <div>
-                                        <x-input-label value="Batch" />
-                                        <x-text-input type="text" wire:model="entryRcvBath" class="w-full mt-1"
-                                            placeholder="Batch" :error="$errors->has('entryRcvBath')" x-ref="inputEntryBatch"
-                                            x-on:keydown.enter.prevent="$refs.inputEntryEd?.focus()" />
-                                    </div>
-                                    <div class="mt-1 min-h-[1.25rem]">
-                                        <x-input-error :messages="$errors->get('entryRcvBath')" />
-                                    </div>
-                                </div>
-                                {{-- ED --}}
-                                <div>
-                                    <div>
-                                        <x-input-label value="ED" />
+                                        <x-input-label value="ED (opsional)" />
                                         <x-text-input type="text" wire:model="entryRcvEd" class="w-full mt-1"
                                             placeholder="dd/mm/yyyy" :error="$errors->has('entryRcvEd')" x-ref="inputEntryEd"
                                             x-on:keydown.enter.prevent="$wire.tambahBarang()" />
@@ -1248,7 +1233,6 @@ new class extends Component {
                                         <th class="px-3 py-2 font-semibold text-right">Harga</th>
                                         <th class="px-3 py-2 font-semibold text-right">Diskon</th>
                                         <th class="px-3 py-2 font-semibold text-right">Total</th>
-                                        <th class="px-3 py-2 font-semibold">Batch</th>
                                         <th class="px-3 py-2 font-semibold">ED</th>
                                         @if (!$isReadOnly)
                                             <th class="px-3 py-2 font-semibold"></th>
@@ -1279,8 +1263,7 @@ new class extends Component {
                                             <td
                                                 class="px-3 py-1.5 font-mono font-semibold text-right text-brand dark:text-brand-lime">
                                                 Rp {{ number_format($dtl['vtotal'] ?? 0) }}</td>
-                                            <td class="px-3 py-1.5">{{ $dtl['rcv_bath'] ?? '-' }}</td>
-                                            <td class="px-3 py-1.5">{{ $dtl['rcv_ed'] ?? '-' }}</td>
+                                            <td class="px-3 py-1.5">{{ $dtl['rcv_ed'] ?: '-' }}</td>
                                             @if (!$isReadOnly)
                                                 <td class="px-3 py-1.5">
                                                     <x-hapus-button wire:click.prevent="hapusBarang({{ $dtl['_key'] }})" confirm="Hapus {{ $dtl['product_name'] ?? 'barang ini' }} dari keranjang?" title="Hapus dari keranjang" />
