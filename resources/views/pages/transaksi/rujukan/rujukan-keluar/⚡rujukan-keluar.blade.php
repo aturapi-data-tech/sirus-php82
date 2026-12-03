@@ -240,10 +240,11 @@ new class extends Component {
         }
     }
 
-    public function bukaDetail(int $indeks): void
+    /** Dikunci pada taskId: indeks $this->rows bergeser saat difilter, jadi tak boleh dipakai ke daftarRujukan. */
+    public function bukaDetail(string $taskId): void
     {
-        $baris = $this->daftarRujukan[$indeks] ?? null;
-        if (!$baris) {
+        $baris = collect($this->daftarRujukan)->firstWhere('taskId', $taskId);
+        if ($taskId === '' || !$baris) {
             return;
         }
 
@@ -737,7 +738,7 @@ new class extends Component {
 
                                         <td class="px-6 py-4 text-center rounded-r-2xl">
                                             <div class="flex flex-col items-center gap-2">
-                                                <x-lihat-button wire:click="bukaDetail({{ $indeks }})" title="Lihat Detail" />
+                                                <x-lihat-button wire:click="bukaDetail('{{ $baris['taskId'] }}')" title="Lihat Detail" />
                                                 <x-outline-button type="button"
                                                     wire:click="cekDiSatusehat('{{ $baris['taskId'] }}')"
                                                     wire:loading.attr="disabled"

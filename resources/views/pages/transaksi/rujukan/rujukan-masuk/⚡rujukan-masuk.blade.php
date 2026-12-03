@@ -169,10 +169,11 @@ new class extends Component {
         $this->muatPermintaan();
     }
 
-    public function bukaDetail(int $indeks): void
+    /** Dikunci pada taskId: indeks $this->rows bergeser saat difilter — salah baris = menjawab rujukan pasien lain. */
+    public function bukaDetail(string $taskId): void
     {
-        $baris = $this->daftarPermintaan[$indeks] ?? null;
-        if (!$baris) {
+        $baris = collect($this->daftarPermintaan)->firstWhere('taskId', $taskId);
+        if ($taskId === '' || !$baris) {
             return;
         }
 
@@ -518,9 +519,9 @@ new class extends Component {
 
                                     <td class="px-6 py-4 text-center rounded-r-2xl">
                                         @if ($this->menunggu($baris))
-                                            <x-lihat-button wire:click="bukaDetail({{ $indeks }})" label="Tinjau & Jawab" />
+                                            <x-lihat-button wire:click="bukaDetail('{{ $baris['taskId'] }}')" label="Tinjau & Jawab" />
                                         @else
-                                            <x-lihat-button wire:click="bukaDetail({{ $indeks }})" title="Lihat Detail" />
+                                            <x-lihat-button wire:click="bukaDetail('{{ $baris['taskId'] }}')" title="Lihat Detail" />
                                         @endif
                                     </td>
                                 </tr>
