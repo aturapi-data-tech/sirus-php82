@@ -160,6 +160,17 @@ Tab **Penilaian** berisi sub-tab **Penilaian Nyeri**, **Risiko Jatuh**, **Risiko
 intervensi). Hasil **Risiko Jatuh Sedang/Tinggi** dan **Risiko Bunuh Diri** terakhir muncul sebagai penanda di
 Daftar Rawat Inap supaya petugas lain ikut waspada.
 
+Cara mengisi, pilihan skala, dan arti skornya **sama dengan UGD** — lihat
+[Bagian 7 §5 — Penilaian](07-emr-ugd.md#5-penilaian-perawat). Ringkasnya:
+
+| Sub-tab | Skala | Kategori |
+|---|---|---|
+| Penilaian Nyeri | NRS / VAS / Wong-Baker / FLACC / NIPS / BPS / CPOT / PAINAD (saran otomatis dari umur) | ringan · sedang · berat (skala 0–10: 1–3 · 4–6 · 7–10) |
+| Risiko Jatuh | Morse (dewasa) / Humpty Dumpty (anak) | Morse ≥ 45, Humpty Dumpty ≥ 16 = **Tinggi** |
+| Risiko Bunuh Diri | C-SSRS | Rendah · Sedang · Tinggi (pernah mencoba = Tinggi) |
+| Dekubitus | Braden | ≤ 12 Sangat Tinggi · 13–14 Tinggi · 15–18 Sedang · ≥ 19 Rendah |
+| Gizi | Skrining gizi awal + IMT otomatis | skor ≥ 2 = Berisiko Malnutrisi |
+
 ### Asuhan keperawatan
 
 Tab **Asuhan Kep.** → **Pilih Diagnosis Keperawatan** → pilih luaran & intervensi → **Simpan Asuhan Keperawatan**. Pelaksanaan harian
