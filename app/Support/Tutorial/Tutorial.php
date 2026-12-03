@@ -46,6 +46,7 @@ final class Tutorial
      */
     public const SESI = [
         ['judul' => 'Mulai di Sini', 'untuk' => 'Semua petugas', 'bagian' => ['00']],
+        ['judul' => 'Sesi 0 · Persiapan Data (Master)', 'untuk' => 'Admin, IT, kepala unit (sekali di awal)', 'bagian' => ['13', '14', '15', '16', '17', '18', '19']],
         ['judul' => 'Sesi 1 · Rawat Jalan', 'untuk' => 'Pendaftaran, perawat & dokter poli', 'bagian' => ['01', '02', '03']],
         ['judul' => 'Sesi 2 · Penunjang', 'untuk' => 'Laboratorium, radiologi, dokter', 'bagian' => ['04', '05']],
         ['judul' => 'Sesi 3 · UGD', 'untuk' => 'Pendaftaran, perawat & dokter UGD', 'bagian' => ['06', '07']],

@@ -47,7 +47,7 @@ baris punya **Edit** dan hapus.
 > ⚠️ Jadwal **tidak** membuat transaksi OK dan tidak menimbulkan biaya. Setelah operasi benar-benar dilakukan, ubah
 > statusnya ke **Selesai**, dan pastikan pasien dikirim ke kamar operasi (§2) atau ditambahkan petugas OK (§3.2).
 
-> 📷 *Gambar menyusul:* daftar Jadwal Operasi (img/ok-01-jadwal.jpg)
+![Form Tambah Jadwal Operasi](img/ok-01-jadwal.jpg)
 
 ---
 
@@ -68,7 +68,7 @@ Jendela **Kirim Pasien ke Kamar Operasi**:
 Klik **Kirim ke Kamar Operasi**. Muncul *"Pasien dikirim ke Kamar Operasi — No. Txn …"* dan daftar di bawah tombol
 menampilkan **Tgl Operasi · Tindakan / Dokter · Status** (**Proses Transaksi / Transaksi Selesai / Dibatalkan**).
 
-> 📷 *Gambar menyusul:* jendela Kirim Pasien ke Kamar Operasi (img/ok-02-kirim.jpg)
+![Jendela Kirim Pasien ke Kamar Operasi](img/ok-02-kirim.jpg)
 
 > ⚠️ *"Kunjungan sudah ditutup di kasir, tidak dapat mengirim ke kamar operasi."* — biaya operasi tidak bisa lagi masuk
 > ke kunjungan yang sudah dibayar/ditutup.
@@ -93,7 +93,7 @@ Menu **Penunjang → Transaksi Tindakan Operasi** (juga ada di grup **Operasi**)
 Kolom **Transaksi** memuat jalur, status kunjungan induk, dan tanggal. Bila kunjungannya sudah tidak aktif padahal
 biaya belum dikirim, tampil peringatan **Belum ditransfer — …** beserta sebabnya.
 
-> 📷 *Gambar menyusul:* daftar Transaksi Tindakan Operasi (img/ok-03-daftar.jpg)
+![Daftar Transaksi Tindakan Operasi](img/ok-03-daftar.jpg)
 
 ### 3.1 Menu titik-3 di kolom Aksi
 
@@ -127,7 +127,7 @@ Jendela **Transaksi Tindakan Operasi**: identitas pasien di atas, dengan dua ang
 Bagian bawah dibagi dua: **Crew & Jasa Operasi** (kiri) dan tab **Tindakan Operasi / Bahan dan Alat** (kanan). Semua
 angka **tersimpan saat kursor berpindah**; **Enter** memindahkan kursor ke isian berikutnya.
 
-> 📷 *Gambar menyusul:* jendela Transaksi Tindakan Operasi (img/ok-04-transaksi.jpg)
+![Jendela Transaksi Tindakan Operasi](img/ok-04-transaksi.jpg)
 
 ### 4.1 Tab Tindakan Operasi — isi ini dulu
 
@@ -219,7 +219,7 @@ anestesi, Diagnosis Pra-operasi & Pasca-operasi, Jenis Tindakan Operasi, Golonga
 Jam Mulai/Selesai, **Uraian Tindakan & Temuan Operasi**, Komplikasi, Jumlah Perdarahan, transfusi, pemeriksaan PA
 (spesimen), pemasangan implan (jenis, merk, nomor serial/lot), dan Instruksi Pasca-bedah.
 
-> 📷 *Gambar menyusul:* tab Pelayanan Bedah dengan Laporan Operasi (img/ok-05-laporan-operasi.jpg)
+![Tab Pelayanan Bedah — delapan dokumen per fase, termasuk Laporan Operasi (DPJP)](img/ok-05-laporan-operasi.jpg)
 
 > ⚠️ Bila EMR pasien sudah **terkunci** (Read Only), formulir hanya bisa dilihat & dicetak.
 

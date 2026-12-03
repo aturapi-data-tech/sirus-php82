@@ -24,9 +24,10 @@ pelayanan tidak boleh menunggu administrasi lengkap.
 Pendaftaran UGD selalu memilih pasien dari **Master Pasien**. Kalau pasien belum pernah berobat, buat
 dulu datanya lewat tombol **Master Pasien** di kiri bawah form pendaftaran.
 
-> ⚠️ SIRUS **tidak punya** tombol khusus "pasien tanpa identitas". Untuk pasien tidak sadar atau tanpa
-> identitas, ikuti kebijakan rumah sakit untuk pengisian identitas sementara di Master Pasien, lalu
-> lengkapi datanya setelah keluarga datang. Jangan menunda pertolongan karena data belum lengkap.
+> ⚠️ Untuk pasien tidak sadar atau tanpa identitas, buat data di **Master Pasien** dengan identitas sementara
+> (sesuai kebijakan rumah sakit) dan nyalakan tombol **Pasien Tidak Dikenal** di bagian Data Pasien. Tombol itu
+> hanya **menandai** datanya — tidak ada alur khusus lain — jadi lengkapi identitas aslinya setelah keluarga
+> datang. Jangan menunda pertolongan karena data belum lengkap.
 
 ---
 
@@ -35,7 +36,7 @@ dulu datanya lewat tombol **Master Pasien** di kiri bawah form pendaftaran.
 Menu: **Unit Gawat Darurat → Daftar UGD**. Layar terbuka dengan tanggal hari ini dan status **Antrian**.
 Klik **+ Pendaftaran UGD** (tombol hanya tampil untuk petugas yang berhak mendaftarkan).
 
-> 📷 *Gambar menyusul:* form pendaftaran UGD (img/ugd-01-form-daftar.jpg)
+![Form pendaftaran UGD](img/ugd-01-form-daftar.jpg)
 
 Form berjudul **Tambah Data UGD**:
 
@@ -84,7 +85,7 @@ SEP yang sudah terbentuk bisa dicetak dari tombol cetak di samping nomornya.
 
 ## 4. Membaca Daftar UGD
 
-> 📷 *Gambar menyusul:* daftar pasien UGD dengan warna triase (img/ugd-03-daftar.jpg)
+![Daftar pasien UGD dengan warna triase](img/ugd-03-daftar.jpg)
 
 **Filter di atas**: kolom cari (No RJ / No RM / nama), **Tanggal**, **Status**, **Dokter**, lalu tombol
 refresh/reset dan jumlah baris per halaman.
@@ -140,7 +141,7 @@ Ada dua tempat yang berkaitan:
 
 ## 6. Menu titik-3 (•••) di Daftar UGD
 
-> 📷 *Gambar menyusul:* menu titik-3 Daftar UGD (img/ugd-04-menu-titik3.jpg)
+![Menu titik-3 Daftar UGD](img/ugd-04-menu-titik3.jpg)
 
 | Tombol | Fungsinya |
 |---|---|

@@ -37,7 +37,7 @@ Jendela **Order Pemeriksaan Radiologi**:
 | 3 | **Diagnosis/Keterangan Klinis** (wajib) | Dibaca dokter radiologi sebagai dasar bacaan |
 | 4 | **Kirim Order** | Order tercatat dan biayanya masuk tagihan |
 
-> 📷 *Gambar menyusul:* jendela Order Pemeriksaan Radiologi (img/rad-01-order.jpg)
+![Jendela Order Pemeriksaan Radiologi](img/rad-01-order.jpg)
 
 ### 1.1 Peringatan order ganda
 
@@ -59,7 +59,7 @@ Order tampil di bawah tombol dengan kolom **Tgl Rad · Pemeriksaan Rad · Dokter
 
 Menu **Penunjang → Upload Hasil Radiologi**.
 
-> 📷 *Gambar menyusul:* daftar order radiologi hari ini (img/rad-02-daftar.jpg)
+![Daftar order radiologi hari ini](img/rad-02-daftar.jpg)
 
 | Bagian | Isi |
 |---|---|
@@ -105,7 +105,7 @@ Di kolom **Foto & Hasil Bacaan**, bagian **Foto**:
 | **Lihat** | Foto sudah ada | Membuka foto di penampil |
 | **Replace** | Foto sudah ada | Mengganti berkas foto |
 
-> 📷 *Gambar menyusul:* jendela Upload Foto Radiologi (img/rad-03-upload-foto.jpg)
+![Jendela Upload Foto Radiologi](img/rad-03-upload-foto.jpg)
 
 > 💡 Foto diambil dari alat lalu disimpan sebagai PDF/JPG dan diunggah di sini. SIRUS belum menarik gambar langsung dari
 > alat rontgen.
@@ -129,7 +129,7 @@ Klik **Generate** (atau **Edit** bila bacaan sudah pernah ditulis) → jendela *
 Kotak bacaan **kosong** setiap kali dibuka pertama kali — tidak ada template bawaan, isi sesuai temuan. Kesimpulan
 ditulis di dalam narasi yang sama (tidak ada kotak kesimpulan terpisah).
 
-> 📷 *Gambar menyusul:* jendela Tulis Hasil Bacaan Radiologi (img/rad-04-tulis-bacaan.jpg)
+![Jendela Tulis Hasil Bacaan Radiologi](img/rad-04-tulis-bacaan.jpg)
 
 ### 4.2 Upload (bacaan dari luar)
 
@@ -177,7 +177,7 @@ Tampil **Riwayat Pemeriksaan Radiologi** pasien dari semua kunjungan. Per pemeri
 Keduanya membuka penampil (**Buka di Tab Baru** untuk layar penuh/cetak). Bila tombol belum muncul, berarti radiologi
 belum mengunggah — cek dengan unit radiologi.
 
-> 📷 *Gambar menyusul:* riwayat radiologi di tab Hasil Penunjang (img/rad-06-hasil-di-emr.jpg)
+![Riwayat radiologi di tab Hasil Penunjang](img/rad-06-hasil-di-emr.jpg)
 
 > 💡 Untuk mencatat kesan radiologi di rekam medis kunjungan, ketik ringkasannya di kotak **Pemeriksaan Penunjang**
 > (tab Umum EMR). Berbeda dengan lab, radiologi belum punya tombol *Kirim ke Penunjang*.

@@ -76,7 +76,7 @@ Begitu hafal pola ini, semua layar SIRUS terasa mirip:
 | **Modul Dokumen** | Formulir bertanda tangan (persetujuan, edukasi, surat). Alurnya: isi draft → tanda tangan di layar → **kunci** → lihat/cetak PDF. |
 | **Persen kelengkapan EMR** | Angka persen di samping pasien. Arahkan ke tanda ⓘ untuk melihat bagian yang belum diisi. |
 
-> 📷 *Gambar menyusul:* contoh daftar pasien dengan menu titik tiga terbuka (img/umum-01-menu-titik-tiga.jpg)
+![Contoh daftar pasien dengan menu titik tiga terbuka](img/umum-01-menu-titik-tiga.jpg)
 
 ---
 

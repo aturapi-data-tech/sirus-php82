@@ -30,7 +30,7 @@ layar Administrasi hanya menampilkan (tidak bisa diubah). Penagihan dibahas di t
 **Laboratorium** → **Order Laboratorium**.
 **Rawat Inap**: EMR → **Pemeriksaan** → tab **Order Penunjang** → kartu **Laboratorium**.
 
-> 📷 *Gambar menyusul:* tab Pelayanan Penunjang di EMR RJ (img/lab-01-tab-pelayanan-penunjang.jpg)
+![Tab Pelayanan Penunjang di EMR RJ](img/lab-01-tab-pelayanan-penunjang.jpg)
 
 Terbuka jendela **Order Pemeriksaan Laboratorium**:
 
@@ -41,7 +41,7 @@ Terbuka jendela **Order Pemeriksaan Laboratorium**:
 | 3 | **Diagnosis/Keterangan Klinis** (wajib) | Alasan pemeriksaan — dibaca petugas lab dan ikut tercetak |
 | 4 | **Kirim Order** | Order masuk antrian lab dengan status **Terdaftar** |
 
-> 📷 *Gambar menyusul:* jendela Order Pemeriksaan Laboratorium dengan CITO (img/lab-02-order.jpg)
+![Jendela Order Pemeriksaan Laboratorium dengan CITO](img/lab-02-order.jpg)
 
 Order langsung tampil di bawah tombol, berkolom **Tgl Lab · Pemeriksaan Lab · Status** (Terdaftar / Proses / Selesai,
 plus tanda **CITO**).
@@ -64,7 +64,7 @@ Statusnya di EMR: **Terdaftar → Menunggu Hasil → Selesai**. Kelanjutannya di
 
 Menu **Penunjang → Transaksi Laboratorium**.
 
-> 📷 *Gambar menyusul:* daftar order laboratorium hari ini (img/lab-03-daftar.jpg)
+![Daftar order laboratorium hari ini](img/lab-03-daftar.jpg)
 
 | Bagian | Isi |
 |---|---|
@@ -127,7 +127,7 @@ Bila sudah benar, klik **Proses Administrasi** (kanan bawah). Yang terjadi:
 > ⚠️ *"EMP ID belum diisi di profil user Anda…"* — akun petugas lab harus punya EMP ID (diisi admin di data user).
 > Tanpa itu kolom pemeriksa kosong dan **Simpan Hasil** nanti ditolak.
 
-> 📷 *Gambar menyusul:* jendela Transaksi Laboratorium status Terdaftar (img/lab-04-terdaftar.jpg)
+![Jendela Transaksi Laboratorium status Terdaftar](img/lab-04-terdaftar.jpg)
 
 ---
 
@@ -137,7 +137,7 @@ Status **Proses**. Tabel hasil berkolom **No · Item Pemeriksaan · Hasil · Nil
 **Enter** untuk pindah ke item berikutnya — hasil langsung tersimpan dan **Status** langsung dinilai sesuai jenis
 kelamin pasien.
 
-> 📷 *Gambar menyusul:* mengisi hasil dengan penanda Tinggi/Rendah/KRITIS (img/lab-05-isi-hasil.jpg)
+![Mengisi hasil dengan penanda Tinggi/Rendah/KRITIS](img/lab-05-isi-hasil.jpg)
 
 ### 4.1 Tiga jenis nilai rujukan
 
@@ -197,6 +197,8 @@ membaca hasilnya di EMR.
   atau **Tetap Simpan Hasil** (item paket yang memang tidak dikerjakan, mis. LED, boleh dibiarkan kosong — tercetak
   tanpa nilai).
 
+![Konfirmasi saat sebagian hasil masih kosong](img/lab-05b-konfirmasi-simpan.jpg)
+
 **Cetak Hasil Laboratorium** (muncul setelah Selesai, di samping lencana **Sudah Selesai**) — hasil per kategori,
 penanda Tinggi/Rendah/KRITIS, kesimpulan, **Petugas Laboratorium**, dan **Dokter Penanggung Jawab** laboratorium.
 
@@ -246,7 +248,7 @@ Pada order berstatus Selesai klik **Hasil Laboratorium**: nilai, nilai normal, s
 kesimpulan, dokter pengirim, pemeriksa, dan dokter penanggung jawab. **Cetak Hasil** mencetak lembar yang sama dengan
 cetakan lab.
 
-> 📷 *Gambar menyusul:* riwayat hasil lab di tab Hasil Penunjang (img/lab-08-hasil-di-emr.jpg)
+![Riwayat hasil lab di tab Hasil Penunjang](img/lab-08-hasil-di-emr.jpg)
 
 ### 7.1 Menyalin hasil ke rekam medis
 

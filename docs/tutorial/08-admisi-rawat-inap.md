@@ -11,7 +11,12 @@ Rawat inap berbeda dengan rawat jalan: satu kunjungan berlangsung **berhari-hari
 (dokter, perawat, apoteker, gizi), dan pasien bisa **berpindah kamar**. Semuanya berpusat di satu layar:
 **Daftar Rawat Inap**.
 
-> 📷 *Gambar menyusul:* alur singkat rawat inap — masuk → kamar → EMR harian → pulang (img/ri-00-alur.jpg)
+```
+ Masuk (admisi langsung / transfer RJ-UGD)
+   └─► Kamar & bed  ──► EMR harian (pengkajian, CPPT, observasi, resep, order penunjang)
+                          ├─► Pindah kamar (bila perlu)
+                          └─► Pulang (perencanaan → resume → kasir)
+```
 
 ---
 
@@ -34,7 +39,7 @@ Rawat inap berbeda dengan rawat jalan: satu kunjungan berlangsung **berhari-hari
 
 Menu: **Rawat Inap → Daftar Rawat Inap**.
 
-> 📷 *Gambar menyusul:* daftar pasien rawat inap per ruangan (img/ri-01-daftar.jpg)
+![Daftar pasien rawat inap per ruangan](img/ri-01-daftar.jpg)
 
 Saringan di atas daftar:
 
@@ -69,7 +74,7 @@ Pendaftaran*. Ini mencegah petugas tidak sengaja mengisi EMR atau biaya pada pen
 Tombol **Pendaftaran Rawat Inap** (kanan atas). Hanya akun yang berhak menambah pendaftaran (bawaan: MR, Admin,
 Supervisor TU) yang melihat tombol ini. Terbuka layar **Tambah Data Rawat Inap** dengan tiga kolom.
 
-> 📷 *Gambar menyusul:* form Tambah Data Rawat Inap — tiga kolom pasien, kamar, klaim (img/ri-02-form-daftar.jpg)
+![Form Tambah Data Rawat Inap — tiga kolom pasien, kamar, klaim](img/ri-02-form-daftar.jpg)
 
 ### Kolom 1 — Data Pasien & Dokter
 
@@ -164,7 +169,7 @@ Kepala menu menampilkan nama pasien yang dituju, supaya tidak salah pasien. Isi 
 Dipakai saat pasien pindah ruangan/bed (mis. dari ruang intensif ke bangsal biasa).
 Buka dari **••• → Pindah Kamar** atau tombol **Pindah Kamar** di bawah layar EMR.
 
-> 📷 *Gambar menyusul:* layar Pindah Kamar — kamar sekarang, kamar baru, pilihan bed (img/ri-04-pindah-kamar.jpg)
+![Layar Pindah Kamar — kamar sekarang, kamar baru, pilihan bed](img/ri-04-pindah-kamar.jpg)
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|

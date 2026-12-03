@@ -39,7 +39,7 @@ Pendaftaran tetap bisa disimpan walau data di bawah belum lengkap, tetapi kirima
 
 Menu: **Rawat Jalan → Daftar Rawat Jalan**. Layar dibuka dengan **tanggal hari ini**.
 
-> 📷 *Gambar menyusul:* layar Daftar Rawat Jalan dengan toolbar filter (img/rj-01-daftar-list.jpg)
+![Layar Daftar Rawat Jalan dengan toolbar filter](img/rj-01-daftar-list.jpg)
 
 | Filter | Pilihan |
 |---|---|
@@ -80,7 +80,7 @@ Arti **Status Layanan** (berurutan sesuai perjalanan pasien):
 
 Klik **Pendaftaran Rawat Jalan** (kanan atas). Terbuka jendela **Tambah Data Rawat Jalan**.
 
-> 📷 *Gambar menyusul:* form pendaftaran kosong (img/rj-02-form-daftar.jpg)
+![Form pendaftaran kosong](img/rj-02-form-daftar.jpg)
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|
@@ -95,7 +95,7 @@ diperbaiki di Master Pasien, bukan di sini.
 
 Untuk pasien **UMUM**, klik **Simpan** → *"Data Rawat Jalan berhasil disimpan."* Pasien masuk antrean poli.
 
-> 📷 *Gambar menyusul:* form pendaftaran terisi, klaim UMUM (img/rj-03-form-umum.jpg)
+![Form pendaftaran terisi, klaim UMUM](img/rj-03-form-umum.jpg)
 
 ### Pasien BPJS — Jenis Kunjungan & SEP
 
@@ -180,7 +180,7 @@ buka **⋯ → Pendaftaran Ubah** (bagian 5), periksa Jenis Kunjungan & No Refer
 
 Klik tombol **⋯** di kolom Action. Bagian atas menu menyebut nama pasien yang dituju — periksa dulu sebelum klik.
 
-> 📷 *Gambar menyusul:* menu titik-3 Daftar Rawat Jalan (img/rj-06-menu-titik3.jpg)
+![Menu titik-3 Daftar Rawat Jalan](img/rj-06-menu-titik3.jpg)
 
 | Menu | Fungsinya |
 |---|---|
