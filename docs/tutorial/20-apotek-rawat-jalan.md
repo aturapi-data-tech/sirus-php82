@@ -32,7 +32,7 @@ Isinya sama. Halaman **Antrian Apotek** menggabungkan tab **Rawat Jalan**, **UGD
 layar — tab yang tampil hanya yang boleh Anda buka. Tombol **Cek Saldo Kas** di kanan atas muncul bila Anda punya
 hak melihat Saldo Kas.
 
-> 📷 *Gambar menyusul:* halaman Antrian Apotek dengan tab Rawat Jalan · UGD · Rawat Inap (img/apt-01-antrian-gabungan.jpg)
+![Halaman Antrian Apotek dengan tab Rawat Jalan · UGD · Rawat Inap](img/apt-01-antrian-gabungan.jpg)
 
 | Isian | Isi | Keterangan |
 |---|---|---|
@@ -53,7 +53,7 @@ ke hari ini + Belum Diserahkan.
 
 ## 2. Membaca baris antrian
 
-> 📷 *Gambar menyusul:* satu baris antrian — kotak nomor apotek, badge E-Resep/Racikan, titik Telaah, kolom Waktu Apotek (img/apt-02-baris-antrian.jpg)
+![Satu baris antrian — kotak nomor apotek, badge E-Resep/Racikan, titik Telaah, kolom Waktu Apotek](img/apt-02-baris-antrian.jpg)
 
 | Kolom | Isi |
 |---|---|
@@ -101,7 +101,7 @@ Pesan penolakan:
 > 💡 Tombol yang sudah dijalankan tampil redup (*"Sudah dijalankan, klik untuk update"*). Klik ulang aman: nomor
 > antrian dan jam Masuk Apotek di daftar tidak berubah. Kiriman ke BPJS diulang hanya bila sebelumnya gagal.
 
-> 📷 *Gambar menyusul:* toast "Berhasil masuk apotek" dan nomor antrian yang langsung muncul (img/apt-03-taskid6.jpg)
+![Toast "Berhasil masuk apotek" dan nomor antrian yang langsung muncul](img/apt-03-taskid6.jpg)
 
 ---
 
@@ -112,7 +112,7 @@ Klik **Telaah Resep & Obat** (tombol hijau tosca). Tidak ada resep → *"E-Resep
 Jendela telaah berkepala identitas pasien dan punya dua tab: **Telaah** dan **Resume Rekam Medis** (riwayat
 kunjungan pasien, hanya baca — tidak ada tombol salin resep di sini).
 
-> 📷 *Gambar menyusul:* jendela Telaah — kiri Telaah Resep, kanan Telaah Obat, kotak biru Daftar Obat dalam Resep (img/apt-04-telaah.jpg)
+![Jendela Telaah — kiri Telaah Resep, kanan Telaah Obat, kotak biru Daftar Obat dalam Resep](img/apt-04-telaah.jpg)
 
 Di atas tiap kolom ada kotak **Daftar Obat dalam Resep**: obat non-racikan (*No.* jumlah — *S* signa) dan racikan
 per nomor (*R1/ nama — dosis*, *Jml Racikan*). Ini resep **asli dokter**.
@@ -156,7 +156,7 @@ Hasil telaah juga dipakai sebagai kiriman telaah resep ke SATUSEHAT.
 Klik **Administrasi** (ungu). Tombol ini tampil bagi role yang dicentang **Buka Administrasi** (awalnya Admin,
 Apoteker, Casemix, Perawat). Jendela yang terbuka sama dengan Administrasi di kasir; pindah ke tab **Obat**.
 
-> 📷 *Gambar menyusul:* Administrasi tab Obat — form entri di kiri, tabel obat + Total di kanan (img/apt-05-administrasi-obat.jpg)
+![Administrasi tab Obat — form entri di kiri, tabel obat + Total di kanan](img/apt-05-administrasi-obat.jpg)
 
 Obat **non-racikan** dari E-Resep dokter **sudah ada** di tabel ini (otomatis saat dokter menyimpan resep), lengkap
 dengan harga jual. Kolom tabel: **Obat · Qty · Harga · Total · Signa · Etiket · Aksi**.
@@ -212,7 +212,7 @@ memunculkan **Cetak Resep Iter** — semuanya setelah kasir memposting.
 
 Tombol **Etiket** di setiap baris mencetak etiket obat itu (nama pasien, umur, nama obat, aturan pakai, Exp. Date).
 
-> 📷 *Gambar menyusul:* contoh cetakan etiket obat RJ (img/apt-06-etiket.jpg)
+![Contoh cetakan etiket obat RJ](img/apt-06-etiket.jpg)
 
 ---
 
@@ -237,7 +237,7 @@ Tombol **Cetak E-Resep** (muncul bila ada resep) menghasilkan PDF A4: identitas 
 daftar obat di kiri, hasil **Telaah Resep** dan **Telaah Obat** di kanan, lalu kolom tanda tangan **Dokter
 Pemeriksa**, **Pengkajian Resep**, **Pengkajian Obat** (gambar TTD diambil dari akun yang menandatangani), dan pasien.
 
-> 📷 *Gambar menyusul:* PDF E-Resep RJ dengan kolom telaah & tanda tangan apoteker (img/apt-07-cetak-eresep.jpg)
+![PDF E-Resep RJ dengan kolom telaah & tanda tangan apoteker](img/apt-07-cetak-eresep.jpg)
 
 ---
 
@@ -272,7 +272,7 @@ Ada pengumuman berkedip bahwa racikan butuh waktu tambahan ±15–30 menit. Daft
 > ⚠️ Pasien pindah ke kolom *Sudah Selesai* karena **pembayaran kasir**, bukan karena TaskId7. Halaman tidak memuat
 > data baru sendiri — muat ulang (F5) browser TV secara berkala.
 
-> 📷 *Gambar menyusul:* layar TV Antrian Resep Rawat Jalan dua kolom (img/apt-08-display.jpg)
+![Layar TV Antrian Resep Rawat Jalan dua kolom](img/apt-08-display.jpg)
 
 ---
 

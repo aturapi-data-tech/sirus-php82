@@ -22,7 +22,7 @@ Perbedaan utama ketiga jalur:
 Menu: **Apotek → Antrian Apotek** (tab **UGD** / **Rawat Inap**), atau langsung **Apotek → Antrian Apotek UGD** /
 **Apotek → Antrian Apotek RI**.
 
-> 📷 *Gambar menyusul:* halaman Antrian Apotek tab UGD dengan baris CITO merah di atas (img/aptri-01-antrian-ugd.jpg)
+![Halaman Antrian Apotek tab UGD dengan baris CITO merah di atas](img/aptri-01-antrian-ugd.jpg)
 
 ---
 
@@ -54,7 +54,7 @@ Urutan baris: CITO aktif → punya nomor antrian apotek (nomor terbesar dulu) �
 | Cetak | **Cetak E-Resep** | PDF E-Resep UGD beserta hasil telaah |
 | Obat diserahkan | **TaskId7** | *"Berhasil keluar apotek pada …."* Syarat TaskId6: *"TaskId6 (Masuk Apotek) harus dilakukan terlebih dahulu."* |
 
-> 📷 *Gambar menyusul:* jendela Telaah Resep & Obat pasien UGD (img/aptri-02-telaah-ugd.jpg)
+![Jendela Telaah Resep & Obat pasien UGD](img/aptri-02-telaah-ugd.jpg)
 
 > ⚠️ Sama seperti RJ: racikan dan obat pengganti hanya tertagih dan memotong stok bila dimasukkan ke tab **Obat**.
 > E-Resep dokter tidak ikut berubah. Setelah kasir UGD memposting, tab Obat terkunci
@@ -87,7 +87,7 @@ Medis. Selain itu: *"Hanya Apoteker / Admin yang dapat mengisi Rekonsiliasi Obat
 Daftar ini sama dengan tab **Rekonsiliasi Obat** di Anamnesa EMR UGD — perawat dan apoteker mengisi data yang sama,
 dan isian keduanya digabung (tidak saling menimpa).
 
-> 📷 *Gambar menyusul:* jendela Rekonsiliasi Obat dengan form entri dan sakelar Sudah direkonsiliasi (img/aptri-03-rekonsiliasi.jpg)
+![Jendela Rekonsiliasi Obat dengan form entri dan sakelar Sudah direkonsiliasi](img/aptri-03-rekonsiliasi.jpg)
 
 | Isian | Isi | Keterangan |
 |---|---|---|
@@ -114,7 +114,7 @@ Dokter RI membuat **lembar resep** dan menekan **TTD & Kirim ke Apotek** ([Bagia
 Saat itu juga SIRUS membuat transaksi apotek (nomor **SLS**), menyalin obat **non-racikan** beserta harga jual ke
 daftar obatnya, dan mencatat jam **Masuk Apotek**.
 
-> 📷 *Gambar menyusul:* daftar Antrian Apotek RI — kolom SLS #, Resep #, CITO, status rawat (img/aptri-04-antrian-ri.jpg)
+![Daftar Antrian Apotek RI — kolom SLS #, Resep #, CITO, status rawat](img/aptri-04-antrian-ri.jpg)
 
 Filter: pencarian *Cari No SLS / No RM / Nama Pasien / Dokter...*, **Tanggal** (tanggal resep), **Dokter**,
 **Klaim**, **Auto Refresh**, **Per Halaman**. Tidak ada filter *Obat Diserahkan* — semua lembar resep tanggal itu
@@ -142,7 +142,7 @@ Klik ulang: *"Masuk apotek sudah tercatat."* Klaim Kronis (KR) mendapat nomor 99
 di RI: kotak **Daftar Obat dalam Resep (Dokter)** menampilkan **Stok: …** apotek per obat, merah **(kurang)** bila
 stok lebih kecil dari jumlah resep. Tab **Resume Rekam Medis** juga tersedia.
 
-> 📷 *Gambar menyusul:* telaah resep RI dengan badge Stok (kurang) di daftar obat dokter (img/aptri-05-telaah-ri.jpg)
+![Telaah resep RI dengan badge Stok (kurang) di daftar obat dokter](img/aptri-05-telaah-ri.jpg)
 
 **TaskId7** saat obat diserahkan / diantar ke bangsal: *"Berhasil keluar apotek pada …."* Syarat:
 *"Masuk apotek (TaskId6) harus dilakukan terlebih dahulu."* Sudah ada: *"Keluar apotek sudah tercatat."*
@@ -158,7 +158,7 @@ Klik **Administrasi** (hak **Buka Administrasi**, awalnya Admin, Apoteker, TU). 
 Inap** berisi ringkasan **Subtotal Obat · Jasa Karyawan · Total Tagihan · Dibayar** dan dua tab: **Obat** dan
 **Kasir**. Lembar yang sudah Selesai langsung terbuka di tab Kasir.
 
-> 📷 *Gambar menyusul:* Administrasi Resep Rawat Inap tab Obat (img/aptri-06-administrasi-ri.jpg)
+![Administrasi Resep Rawat Inap tab Obat](img/aptri-06-administrasi-ri.jpg)
 
 Tab **Obat** bekerja seperti tab Obat RJ: **Cari Obat** → **Qty**, **Harga**, **x/Hari**, **Per Minum**, **Takar**,
 **Keterangan**, **Exp. Date** (terisi +12 bulan), **Etiket** → **Enter** untuk menyimpan
@@ -184,7 +184,7 @@ Tab Obat terkunci (*"Transaksi terkunci, tidak dapat ditambah."*) bila lembar su
 Pembayaran resep rawat inap dilakukan **per lembar** di tab **Kasir**, oleh role ber-hak **Apotek Resep: posting**
 (awalnya Apoteker, Admin, TU). TU juga bisa memprosesnya dari **Kasir → Resep Inap**.
 
-> 📷 *Gambar menyusul:* tab Kasir — Subtotal, Jasa Karyawan, Bayar, Akun Kas, Post Transaksi (img/aptri-07-kasir-ri.jpg)
+![Tab Kasir — Subtotal, Jasa Karyawan, Bayar, Akun Kas, Post Transaksi](img/aptri-07-kasir-ri.jpg)
 
 | Isian | Isi | Keterangan |
 |---|---|---|
@@ -225,7 +225,7 @@ membatalkan transaksi ini? Bon Inap (jika ada) akan dihapus."* → *"Transaksi b
 Tautannya ada di halaman depan SIRUS (bagian *Display Publik*). Sama seperti display RJ, halaman perlu dimuat ulang
 berkala agar datanya baru.
 
-> 📷 *Gambar menyusul:* layar TV Antrian Resep Rawat Inap (img/aptri-08-display-ri.jpg)
+![Layar TV Antrian Resep Rawat Inap](img/aptri-08-display-ri.jpg)
 
 ---
 
