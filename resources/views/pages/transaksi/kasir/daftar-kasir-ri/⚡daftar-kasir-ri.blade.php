@@ -155,8 +155,8 @@ new class extends Component {
             $row->admin_user = isset($json['AdministrasiRI']) ? $json['AdministrasiRI']['userLog'] ?? '✔' : '-';
             $row->leveling_dokter_list = $json['pengkajianAwalPasienRawatInap']['levelingDokter'] ?? [];
 
-            $statusMap = ['I' => 'Dirawat', 'P' => 'Pulang'];
-            $statusVariant = ['I' => 'brand', 'P' => 'success'];
+            $statusMap = ['I' => 'Dirawat', 'P' => 'Pulang', 'F' => 'Batal'];
+            $statusVariant = ['I' => 'brand', 'P' => 'success', 'F' => 'danger'];
             $row->status_text = $statusMap[$row->ri_status] ?? 'RI';
             $row->status_variant = $statusVariant[$row->ri_status] ?? 'gray';
 

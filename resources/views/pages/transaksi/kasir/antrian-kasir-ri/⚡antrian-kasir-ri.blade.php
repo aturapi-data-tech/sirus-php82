@@ -230,17 +230,17 @@ new class extends Component {
             $row->status_text = $statusMap[strtoupper($row->status ?? 'A')] ?? '-';
             $row->status_variant = $statusVariant[strtoupper($row->status ?? 'A')] ?? 'gray';
 
-            // RI status
+            // RI status — kode rstxn_rihdrs.ri_status: I Dirawat · P Pulang · F Batal
             $row->ri_status_text = match (strtoupper($row->ri_status ?? '')) {
-                'A' => 'Dirawat',
+                'I' => 'Dirawat',
                 'P' => 'Sudah Pulang',
-                'B' => 'Batal',
+                'F' => 'Batal',
                 default => $row->ri_status ?? '-',
             };
             $row->ri_status_variant = match (strtoupper($row->ri_status ?? '')) {
-                'A' => 'brand',
+                'I' => 'brand',
                 'P' => 'gray',
-                'B' => 'danger',
+                'F' => 'danger',
                 default => 'alternative',
             };
 
