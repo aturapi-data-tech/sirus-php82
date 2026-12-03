@@ -360,13 +360,17 @@ new class extends Component {
                                     // selama pemeriksaan belum selesai/batal (status P/C).
                                     $isCito = ($row->cito_status ?? null) === '1';
                                     $citoAktif = $isCito && in_array($row->checkup_status, ['P', 'C'], true);
+                                    // Batal (lab sendiri F / kunjungan induk F): baris & aksi mengikuti pola Pelayanan RJ.
+                                    $isBatal = $statusCode === 'F' || $statusInduk === 'F';
                                 @endphp
 
                                 <tr wire:key="daftar-laborat-{{ $row->checkup_no ?? $index }}"
                                     class="transition rounded-2xl shadow-sm ring-1 ring-hairline dark:ring-gray-700 hover:shadow-lg
-                                        {{ $citoAktif
-                                            ? 'bg-red-50 dark:bg-red-900/10 border-l-4 border-red-500 hover:bg-red-100 dark:hover:bg-red-900/20'
-                                            : 'bg-canvas dark:bg-gray-900 hover:bg-surface-soft dark:hover:bg-gray-800' }}">
+                                        {{ $isBatal
+                                            ? 'bg-error/5 dark:bg-red-900/10 hover:shadow-md hover:bg-error/10 dark:hover:bg-red-900/20 border-l-4 border-error'
+                                            : ($citoAktif
+                                                ? 'bg-red-50 dark:bg-red-900/10 border-l-4 border-red-500 hover:bg-red-100 dark:hover:bg-red-900/20'
+                                                : 'bg-canvas dark:bg-gray-900 hover:bg-surface-soft dark:hover:bg-gray-800') }}">
 
                                     {{-- NO --}}
                                     <td class="px-6 py-4 align-top">
@@ -437,20 +441,27 @@ new class extends Component {
 
                                     {{-- AKSI --}}
                                     <td class="px-6 py-4 text-center align-top">
-                                        @if ($statusCode === 'F' || $statusInduk === 'F')
-                                            {{-- Batal (lab sendiri / kunjungan induk): aksi dikunci, pola sama Pelayanan RJ --}}
+                                        @if ($isBatal)
+                                            {{-- Batal: aksi tidak diakses — ikon & teks sama dengan Pelayanan RJ --}}
                                             <div class="flex flex-col items-center gap-2 text-center">
-                                                <span class="text-red-500 dark:text-red-400">
-                                                    <x-ikon nama="batalkan" ukuran="w-8 h-8" />
+                                                <div class="text-red-500 dark:text-red-400">
+                                                    <svg class="w-8 h-8 mx-auto" fill="none" stroke="currentColor"
+                                                        viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                                            stroke-width="1.5"
+                                                            d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                    </svg>
+                                                </div>
+                                                <span class="text-xs text-red-600 dark:text-red-400 font-semibold">
+                                                    {{ $statusCode === 'F' ? 'Pemeriksaan Batal' : 'Pasien Batal' }}
                                                 </span>
-                                                <span class="text-xs font-semibold text-red-600 dark:text-red-400">
-                                                    {{ $statusCode === 'F' ? 'Pemeriksaan Batal' : 'Kunjungan Batal' }}
-                                                </span>
-                                                @if ($statusCode !== 'F')
-                                                    <span class="text-xs text-muted dark:text-gray-400">
+                                                <span class="text-xs text-muted dark:text-gray-400">
+                                                    @if ($statusCode === 'F')
+                                                        Tidak ada<br>proses lanjutan
+                                                    @else
                                                         Konfirmasi ke<br>Pendaftaran
-                                                    </span>
-                                                @endif
+                                                    @endif
+                                                </span>
                                             </div>
                                         @else
                                         <x-primary-button type="button"
