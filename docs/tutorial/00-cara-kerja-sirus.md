@@ -3,8 +3,9 @@
 > Untuk **semua petugas** yang baru memakai SIRUS. Baca bagian ini sekali sebelum bagian lain. Isinya hal-hal yang
 > berlaku di semua layar: jalur pasien, kunjungan, rekam medis elektronik (EMR), kunci, dan cara membaca pesan.
 >
-> Tutorial tahap ini membahas **pelayanan & EMR** (rawat jalan, UGD, rawat inap, penunjang, kamar operasi,
-> transfer). Apotek, kasir, gudang, keuangan, dan casemix dibahas di tutorial berikutnya.
+> Daftar tutorial di sebelah kiri **disesuaikan dengan peran (role) akun Anda**: yang tampil hanya bagian untuk
+> pekerjaan Anda, ditambah bagian untuk semua petugas. Admin dan manager melihat semua bagian. Tautan ke bagian
+> lain di dalam teks tetap bisa dibuka.
 
 ---
 
@@ -126,7 +127,11 @@ karena semua isian tercatat atas nama akun yang login.
 | **Rekam medis / pendaftaran** | Daftar RJ, UGD, RI; booking; jadwal kontrol |
 | **Perawat & dokter** | Pelayanan RJ/UGD (EMR), daftar rawat inap (EMR RI), jadwal & kamar operasi |
 | **Laboratorium / radiologi** | Transaksi laboratorium, hasil radiologi |
-| **Apoteker, kasir, casemix, keuangan** | Dibahas di tutorial berikutnya |
+| **Apoteker** | Apotek RJ/UGD/RI, telaah resep, PTO |
+| **Kasir / TU** | Kasir RJ/UGD/RI, kas & piutang, hutang supplier |
+| **Casemix** | Klaim iDRG/INA-CBG, kirim DINKESTA |
+| **Gizi** | Gizi rawat inap |
+| **Gudang** | Stok gudang obat / non-medis |
 
 ---
 
