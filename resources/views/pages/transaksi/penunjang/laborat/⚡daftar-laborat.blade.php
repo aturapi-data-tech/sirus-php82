@@ -235,6 +235,7 @@ new class extends Component {
                             <option value="P">Terdaftar</option>
                             <option value="C">Proses</option>
                             <option value="H">Selesai</option>
+                            <option value="F">Batal</option>
                         </x-select-input>
                     </div>
 
@@ -303,22 +304,19 @@ new class extends Component {
                             @forelse($this->rows as $index => $row)
                                 @php
                                     $statusCode = $row->checkup_status ?? '';
-                                    $isSelesai = $statusCode === 'H';
-                                    $isProses = $statusCode === 'C';
-                                    $isTerdaftar = $statusCode === 'P';
-
-                                    $statusText = $isSelesai
-                                        ? 'Selesai'
-                                        : ($isProses
-                                            ? 'Proses'
-                                            : ($isTerdaftar
-                                                ? 'Terdaftar'
-                                                : '-'));
-                                    $statusVariant = $isSelesai
-                                        ? 'success'
-                                        : ($isProses
-                                            ? 'warning'
-                                            : 'gray');
+                                    $statusText = match ($statusCode) {
+                                        'H' => 'Selesai',
+                                        'C' => 'Proses',
+                                        'P' => 'Terdaftar',
+                                        'F' => 'Batal',
+                                        default => '-',
+                                    };
+                                    $statusVariant = match ($statusCode) {
+                                        'H' => 'success',
+                                        'C' => 'warning',
+                                        'F' => 'danger',
+                                        default => 'gray',
+                                    };
 
                                     $layanan = strtoupper($row->checkup_rjri ?? '');
                                     // Warna layanan — samakan dengan display rekam medis (display-pasien): +border.
