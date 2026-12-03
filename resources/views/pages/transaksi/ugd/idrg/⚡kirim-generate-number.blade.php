@@ -3,6 +3,7 @@
 // Step 1: Generate Nomor Klaim — opsional (pasien khusus COVID/KIPI/Bayi/Co-Insidense).
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
@@ -40,6 +41,7 @@ new class extends Component {
         $this->idrgFinal = !empty($idrg['idrgFinal']);
     }
 
+    #[Authorize('idrg.kirim')]
     public function generate(): void
     {
         if (empty($this->rjNo)) {

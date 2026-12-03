@@ -4,6 +4,7 @@
 // (komentar dihindari pakai kata `n e w` standalone supaya Volt parser tidak salah wrap)
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +52,7 @@ new class extends Component {
         $this->idrgFinal = !empty($idrg['idrgFinal']);
     }
 
+    #[Authorize('idrg.kirim')]
     public function newClaimAction(): void
     {
         if (empty($this->riHdrNo)) {
@@ -97,6 +99,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function deleteClaimAction(): void
     {
         if (empty($this->riHdrNo) || empty($this->nomorSep)) {

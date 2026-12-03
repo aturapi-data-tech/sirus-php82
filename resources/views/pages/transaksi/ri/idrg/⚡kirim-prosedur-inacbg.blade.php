@@ -4,6 +4,7 @@
 // Override koder casemix kalau ada kode iDRG yang IM-only tidak berlaku di INACBG.
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
@@ -157,6 +158,7 @@ new class extends Component {
      =============================== */
 
     #[On('lov.selected.riFormProsedurInacbgCoder')]
+    #[Authorize('idrg.kirim')]
     public function onLov(string $target, array $payload): void
     {
         if (empty($this->riHdrNo)) {
@@ -171,6 +173,7 @@ new class extends Component {
         $this->add($code, $desc);
     }
 
+    #[Authorize('idrg.kirim')]
     public function add(string $code, string $desc, int $multiplicity = 1, int $settingGroup = 1): void
     {
         if (empty($this->riHdrNo) || empty($code)) {
@@ -190,6 +193,7 @@ new class extends Component {
         });
     }
 
+    #[Authorize('idrg.kirim')]
     public function remove(int $index): void
     {
         if (empty($this->riHdrNo)) {
@@ -203,6 +207,7 @@ new class extends Component {
         });
     }
 
+    #[Authorize('idrg.kirim')]
     public function setMultiplicity(int $index, int $value): void
     {
         if (empty($this->riHdrNo)) {
@@ -217,6 +222,7 @@ new class extends Component {
         });
     }
 
+    #[Authorize('idrg.kirim')]
     public function setSettingGroup(int $index, int $value): void
     {
         if (empty($this->riHdrNo)) {
@@ -235,6 +241,7 @@ new class extends Component {
      * Sync dari iDRG coder editor (idrg.coderProsedur) sebagai starting point.
      * Fallback ke EMR procedure[] kalau iDRG coder belum diisi.
      */
+    #[Authorize('idrg.kirim')]
     public function syncFromIdrg(): void
     {
         if (empty($this->riHdrNo)) {
@@ -265,6 +272,7 @@ new class extends Component {
      =============================== */
 
     #[On('idrg-prosedur-inacbg-ri.set')]
+    #[Authorize('idrg.kirim')]
     public function set(string $riHdrNo, ?string $procedure = null): void
     {
         try {
@@ -319,6 +327,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function setForCurrent(): void
     {
         if (empty($this->riHdrNo)) {

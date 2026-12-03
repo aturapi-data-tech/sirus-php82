@@ -3,6 +3,7 @@
 // Kontrol Klaim RI — disalin dari Daftar Rawat Inap, khusus pasien yang SEDANG DIRAWAT (ri_status 'I').
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\WithPagination;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -65,6 +66,7 @@ new class extends Component {
         $this->resetPage();
     }
 
+    #[Authorize('idrg.kirim')]
     public function openIdrg(string $riHdrNo): void
     {
         $this->dispatch('daftar-ri.idrg.open', riHdrNo: $riHdrNo);

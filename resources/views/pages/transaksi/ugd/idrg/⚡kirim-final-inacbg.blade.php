@@ -3,6 +3,7 @@
 // Step 13: Final INACBG + Edit Ulang INACBG.
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
@@ -44,6 +45,7 @@ new class extends Component {
         $this->klaimFinal = !empty($idrg['klaimFinal']);
     }
 
+    #[Authorize('idrg.kirim')]
     public function final(): void
     {
         if (empty($this->rjNo)) {
@@ -77,6 +79,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function reedit(): void
     {
         if (empty($this->rjNo)) {
