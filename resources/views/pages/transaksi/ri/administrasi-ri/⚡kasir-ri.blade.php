@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Support\PesanOkPending;
+use App\Support\PesanLabPending;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
@@ -604,7 +605,7 @@ new class extends Component {
         // Guard MAJU: lab RI harus selesai sebelum proses pulang (konsisten dgn RJ/UGD).
         // Operasi MUNDUR (batal) tetap TIDAK diblok lab pending.
         if ($this->checkLabPendingRI($this->riHdrNo)) {
-            $this->dispatch('toast', type: 'error', message: 'Hasil Laborat RI belum selesai, proses pulang tidak bisa dilakukan.');
+            $this->dispatch('toast', type: 'error', message: PesanLabPending::rangkai('RI', $this->riHdrNo, 'Proses pulang tidak bisa dilakukan.'), opts: PesanLabPending::OPSI_TOAST);
             return;
         }
 

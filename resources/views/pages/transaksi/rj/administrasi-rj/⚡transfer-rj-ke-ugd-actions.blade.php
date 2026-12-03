@@ -17,6 +17,7 @@ use Illuminate\Database\QueryException;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Support\PesanOkPending;
+use App\Support\PesanLabPending;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
@@ -79,7 +80,7 @@ new class extends Component {
 
         // Guard: lab belum selesai
         if ($this->checkLabPendingRJ($rjNo)) {
-            $this->dispatch('toast', type: 'error', message: 'Hasil Laborat belum selesai, transfer tidak bisa dilakukan.');
+            $this->dispatch('toast', type: 'error', message: PesanLabPending::rangkai('RJ', $rjNo, 'Transfer RJ ke UGD tidak bisa dilakukan.'), opts: PesanLabPending::OPSI_TOAST);
             return;
         }
 
@@ -262,7 +263,7 @@ new class extends Component {
 
         // Cek lab pending
         if ($this->checkLabPendingRJ($this->rjNo)) {
-            $this->dispatch('toast', type: 'error', message: 'Hasil Laborat belum selesai, transfer tidak bisa dilakukan.');
+            $this->dispatch('toast', type: 'error', message: PesanLabPending::rangkai('RJ', $this->rjNo, 'Transfer RJ ke UGD tidak bisa dilakukan.'), opts: PesanLabPending::OPSI_TOAST);
             return;
         }
 
