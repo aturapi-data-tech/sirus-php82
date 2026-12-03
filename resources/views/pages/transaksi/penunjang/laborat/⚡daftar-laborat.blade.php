@@ -437,6 +437,22 @@ new class extends Component {
 
                                     {{-- AKSI --}}
                                     <td class="px-6 py-4 text-center align-top">
+                                        @if ($statusCode === 'F' || $statusInduk === 'F')
+                                            {{-- Batal (lab sendiri / kunjungan induk): aksi dikunci, pola sama Pelayanan RJ --}}
+                                            <div class="flex flex-col items-center gap-2 text-center">
+                                                <span class="text-red-500 dark:text-red-400">
+                                                    <x-ikon nama="batalkan" ukuran="w-8 h-8" />
+                                                </span>
+                                                <span class="text-xs font-semibold text-red-600 dark:text-red-400">
+                                                    {{ $statusCode === 'F' ? 'Pemeriksaan Batal' : 'Kunjungan Batal' }}
+                                                </span>
+                                                @if ($statusCode !== 'F')
+                                                    <span class="text-xs text-muted dark:text-gray-400">
+                                                        Konfirmasi ke<br>Pendaftaran
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        @else
                                         <x-primary-button type="button"
                                             wire:click="openDetail('{{ $row->checkup_no }}')"
                                             wire:loading.attr="disabled"
@@ -453,6 +469,7 @@ new class extends Component {
                                                 <x-loading /> Memuat...
                                             </span>
                                         </x-primary-button>
+                                        @endif
                                     </td>
 
                                 </tr>
