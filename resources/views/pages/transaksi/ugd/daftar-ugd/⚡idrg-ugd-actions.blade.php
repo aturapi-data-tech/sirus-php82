@@ -103,7 +103,7 @@ new class extends Component {
         }
         $data = $this->findDataUGD($this->rjNo);
         if (!$data) {
-            $this->dispatch('toast', type: 'error', message: 'Data Rawat Jalan tidak ditemukan.');
+            $this->dispatch('toast', type: 'error', message: 'Data UGD tidak ditemukan.');
             return false;
         }
         // Dokumen dibaca sebagai variabel LOKAL; hanya cabang idrg + skalar yang ditahan.

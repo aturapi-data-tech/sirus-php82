@@ -72,7 +72,7 @@ new class extends Component {
 
             // 4. Guard: tidak bisa batal jika taskId5 sudah ada
             if (!empty($data['taskIdPelayanan']['taskId5'] ?? null)) {
-                $this->dispatch('toast', type: 'error', message: 'Tidak dapat membatalkan antrian karena TaskId5 (Panggil Antrian) sudah tercatat', title: 'Gagal');
+                $this->dispatch('toast', type: 'error', message: 'Tidak dapat membatalkan antrian karena TaskId5 (Keluar Poli) sudah tercatat', title: 'Gagal');
                 return;
             }
 

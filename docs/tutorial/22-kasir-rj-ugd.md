@@ -60,7 +60,7 @@ Semua menu ada di kelompok **Kasir** pada sidebar:
 | **Status** | **Antrian** · **Selesai** · **Batal** · **Transfer UGD** (UGD: **Transfer Inap**) | Default *Antrian* = belum dibayar |
 | **Klaim** | Semua · BPJS · **BPJS ada bayar** · UMUM | *BPJS ada bayar* = pasien BPJS yang ternyata punya uang masuk kas |
 | **Shift**, **Dokter** | — | Jumlah pasien tampil di samping nama dokter |
-| **Auto Refresh** | Ya (20 detik) / Tidak | Matikan saat sedang membaca daftar panjang |
+| **Auto Refresh** | Ya (30 detik) / Tidak | Matikan saat sedang membaca daftar panjang |
 
 Urutan baris diatur supaya yang siap bayar ada di atas: pasien yang **Administrasi**-nya sudah ditandai selesai
 dulu, lalu (RJ) yang sudah **Keluar Poli**, lalu nomor antrean.
