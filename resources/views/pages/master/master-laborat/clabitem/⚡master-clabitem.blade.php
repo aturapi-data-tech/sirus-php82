@@ -112,6 +112,35 @@ new class extends Component {
         return $q->paginate($this->itemsPerPage, ['*'], 'pageItem');
     }
 
+    /**
+     * Rekap dihitung dari SEMUA item pada cakupan & pencarian aktif (bukan halaman yang tampil saja).
+     * Nonaktif = status 'N'. Nilai lama '0'/'1' di kolom status adalah bawaan data lama — dipakai ratusan
+     * ribu baris hasil — jadi tetap dihitung aktif. Hidden = hidden_status 'Y' (atau '1' data lama).
+     */
+    #[Computed]
+    public function rekapItem(): array
+    {
+        if (!$this->selectedClabId && $this->filterLoinc !== 'belum') {
+            return ['total' => 0, 'nonaktif' => 0, 'hidden' => 0];
+        }
+
+        $q = DB::table('lbmst_clabitems');
+        $this->terapkanCakupan($q);
+        if (trim($this->searchItem) !== '') {
+            $kw = mb_strtoupper(trim($this->searchItem));
+            $q->where(function ($sub) use ($kw) {
+                $sub->whereRaw('UPPER(clabitem_desc) LIKE ?', ["%{$kw}%"])
+                    ->orWhereRaw('UPPER(clabitem_id) LIKE ?', ["%{$kw}%"])
+                    ->orWhereRaw('UPPER(item_code) LIKE ?', ["%{$kw}%"]);
+            });
+        }
+
+        // Cakupan menambah ORDER BY & kolom jumlah_pakai — dibuang supaya hitungan agregat sah di Oracle.
+        $row = $q->reorder()->select([])->selectRaw("COUNT(*) AS total, SUM(CASE WHEN status = 'N' THEN 1 ELSE 0 END) AS nonaktif, SUM(CASE WHEN hidden_status IN ('Y', '1') THEN 1 ELSE 0 END) AS hidden")->first();
+
+        return ['total' => (int) ($row->total ?? 0), 'nonaktif' => (int) ($row->nonaktif ?? 0), 'hidden' => (int) ($row->hidden ?? 0)];
+    }
+
     /** Mode biasa = item satu kategori; mode "belum LOINC" = lintas kategori, terbanyak dipakai dulu. */
     protected function terapkanCakupan($q): void
     {
@@ -173,12 +202,10 @@ new class extends Component {
 
             {{-- Rekap --}}
             @php
-                $rekapItems = $this->clabitems;
-                $totalItem = $rekapItems->total();
-                $aktifItem = collect($rekapItems->items())
-                    ->whereNotIn('status', ['0'])
-                    ->count();
-                $hiddenItem = collect($rekapItems->items())->where('hidden_status', '1')->count();
+                $rekapItem = $this->rekapItem;
+                $totalItem = $rekapItem['total'];
+                $aktifItem = $totalItem - $rekapItem['nonaktif'];
+                $hiddenItem = $rekapItem['hidden'];
             @endphp
             <div
                 class="flex items-center gap-3 px-5 py-2 border-b border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-800/40 text-xs flex-wrap">
@@ -223,7 +250,8 @@ new class extends Component {
                             @forelse ($this->clabitems as $item)
                                 @php
                                     $isGroup = $item->is_group === '1' || $item->is_group === 'Y';
-                                    $isHidden = $item->hidden_status === '1';
+                                    $isHidden = in_array($item->hidden_status, ['Y', '1'], true);
+                                    $isNonaktif = $item->status === 'N';
                                 @endphp
 
                                 @php
@@ -249,6 +277,9 @@ new class extends Component {
                                                 class="{{ $isGroup ? 'text-emerald-700 dark:text-emerald-300' : 'font-medium text-ink dark:text-white' }}">
                                                 {{ $item->clabitem_desc }}
                                             </span>
+                                            @if ($isNonaktif)
+                                                <x-badge variant="danger">Nonaktif</x-badge>
+                                            @endif
                                         </div>
                                         <div class="flex items-center gap-3 text-xs dark:text-gray-400" style="color:var(--muted)">
                                             <span class="font-mono">{{ $item->clabitem_id }}</span>

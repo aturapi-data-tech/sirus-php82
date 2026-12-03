@@ -154,7 +154,7 @@ Kepala menu menampilkan nama pasien yang dituju, supaya tidak salah pasien. Isi 
 | **Pendaftaran Ubah** | Admisi | Mengubah data pendaftaran, SPRI/SEP. Pasien yang sudah pulang terbuka **baca saja** (*"Data RI ini sudah selesai dan tidak bisa diubah."*) |
 | **Rekam Medis RI** | Dokter, perawat, penunjang, gizi | EMR rawat inap — [Bagian 9](09-emr-rawat-inap.md) |
 | **Modul Dokumen** | PPA | Consent, edukasi, surat-surat — [Bagian 9 §9](09-emr-rawat-inap.md#9-modul-dokumen) |
-| **Rekonsiliasi Obat** | Apoteker | Obat bawaan pasien — [Bagian 9 §7](09-emr-rawat-inap.md#7-e-resep-rekonsiliasi--automatic-stop-order) |
+| **Rekonsiliasi Obat** | Apoteker | Obat bawaan pasien — [Bagian 9 §7](09-emr-rawat-inap.md#7-e-resep-rekonsiliasi-automatic-stop-order) |
 | **Administrasi** | Perawat, TU | Tarif & biaya pasien — dibahas di tutorial berikutnya |
 | **Pindah Kamar** | Perawat, MR, TU | Langkah 6 di bawah |
 | **Berkas BPJS** | Casemix, MR | SEP / klaim / RM / SKDP |

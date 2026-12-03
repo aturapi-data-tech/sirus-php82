@@ -200,7 +200,7 @@ Sesudah pasien berstatus **Pulang**:
 - Bed kosong kembali dan bisa dipakai pasien lain.
 - **Pendaftaran Ubah** terbuka baca saja; order penunjang dan e-resep baru ditolak.
 - EMR klinis, resume, dan dokumen masih bisa **dilengkapi** — semua perubahan tercatat di Log Aktivitas
-  ([Bagian 9 §10](09-emr-rawat-inap.md#10-kunci--jejak)).
+  ([Bagian 9 §10](09-emr-rawat-inap.md#10-kunci-jejak)).
 - Bila ternyata salah pulang, kasir yang berwenang memakai **Batal Transaksi** — pasien kembali berstatus
   Dirawat.
 

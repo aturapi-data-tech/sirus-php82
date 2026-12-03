@@ -184,7 +184,7 @@ new class extends Component {
         try {
             DB::transaction(function () use ($otherNo) {
                 $this->lockRIRow($this->riHdrNo);
-                DB::table('rstxn_riothers')->where('other_no', $otherNo)->delete();
+                DB::table('rstxn_riothers')->where('other_no', $otherNo)->where('rihdr_no', $this->riHdrNo)->delete();
                 $this->appendAdminLogRI($this->riHdrNo, 'Hapus Lain-Lain #' . $otherNo);
             });
 

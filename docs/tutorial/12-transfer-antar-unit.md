@@ -189,4 +189,5 @@ Yang terjadi pada **Batal Transfer**:
  Syarat mundur: tujuan masih aktif · belum ada transaksi di tujuan
 ```
 
-Pembayaran di kasir dan apotek dibahas di tutorial berikutnya.
+Pelayanan obat di apotek dan pembayaran di kasir: [Bagian 20 — Apotek Rawat Jalan](20-apotek-rawat-jalan.md) dan
+[Bagian 22 — Kasir Rawat Jalan & UGD](22-kasir-rj-ugd.md).

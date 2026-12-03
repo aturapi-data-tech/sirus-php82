@@ -271,6 +271,7 @@ new class extends Component {
                 // 2. Update tabel racikan
                 DB::table('rstxn_ugdobatracikans')
                     ->where('rjobat_dtl', $rjobatDtl)
+                    ->where('rj_no', $this->rjNo)
                     ->update([
                         'qty' => $qty ?: null,
                         'dosis' => $dosis,
@@ -327,7 +328,7 @@ new class extends Component {
                 }
 
                 // 3. Hapus dari tabel
-                DB::table('rstxn_ugdobatracikans')->where('rjobat_dtl', $rjObatDtl)->delete();
+                DB::table('rstxn_ugdobatracikans')->where('rjobat_dtl', $rjObatDtl)->where('rj_no', $this->rjNo)->delete();
 
                 // 4. Hapus dari array lokal
                 $this->eresepRacikan = collect($this->eresepRacikan ?? [])

@@ -42,7 +42,7 @@ final class Tutorial
      * SESI BELAJAR — bagian dikelompokkan per peserta/topik supaya mudah dipelajari bertahap (pola siklik-php82).
      * Kunci = nomor depan berkas; urutan di dalam sesi = urutan belajar (boleh beda dari nomor).
      * Nama berkas TIDAK diubah (tautan & gambar tetap). Bagian baru yang belum dipetakan masuk sesi "Lainnya".
-     * Tahap 1 (Des 2026): pelayanan & EMR. Apotek, kasir, gudang, keuangan, casemix menyusul.
+     * Tahap 1 (Des 2026): pelayanan & EMR + persiapan master. Tahap 2: apotek, kasir, gudang, keuangan, casemix.
      */
     public const SESI = [
         ['judul' => 'Mulai di Sini', 'untuk' => 'Semua petugas', 'bagian' => ['00']],
@@ -52,6 +52,11 @@ final class Tutorial
         ['judul' => 'Sesi 3 · UGD', 'untuk' => 'Pendaftaran, perawat & dokter UGD', 'bagian' => ['06', '07']],
         ['judul' => 'Sesi 4 · Rawat Inap', 'untuk' => 'Admisi, perawat ruangan, DPJP', 'bagian' => ['08', '09', '10']],
         ['judul' => 'Sesi 5 · Kamar Operasi & Transfer', 'untuk' => 'Tim OK, petugas RJ/UGD/RI', 'bagian' => ['11', '12']],
+        ['judul' => 'Sesi 6 · Apotek', 'untuk' => 'Apoteker & asisten apoteker', 'bagian' => ['20', '21']],
+        ['judul' => 'Sesi 7 · Kasir', 'untuk' => 'Kasir RJ, UGD & rawat inap', 'bagian' => ['22', '23']],
+        ['judul' => 'Sesi 8 · Gudang & Hutang Supplier', 'untuk' => 'Gudang farmasi/umum, keuangan', 'bagian' => ['24', '25']],
+        ['judul' => 'Sesi 9 · Keuangan', 'untuk' => 'Tata usaha & akuntansi', 'bagian' => ['26', '27']],
+        ['judul' => 'Sesi 10 · Casemix', 'untuk' => 'Petugas casemix / klaim', 'bagian' => ['28']],
     ];
 
     /**

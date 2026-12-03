@@ -206,7 +206,7 @@ new class extends Component {
         try {
             DB::transaction(function () use ($visitNo) {
                 $this->lockRIRow($this->riHdrNo);
-                DB::table('rstxn_rivisits')->where('visit_no', $visitNo)->delete();
+                DB::table('rstxn_rivisits')->where('visit_no', $visitNo)->where('rihdr_no', $this->riHdrNo)->delete();
                 $this->appendAdminLogRI($this->riHdrNo, "Hapus Visit #{$visitNo}");
             });
 
