@@ -213,7 +213,7 @@ new class extends Component {
                 $this->lockUGDRow($this->rjNo);
                 $this->removepaketLainLainJasaDokter($rjaccdocDtl);
                 $this->removepaketObatJasaDokter($rjaccdocDtl);
-                DB::table('rstxn_ugdaccdocs')->where('rjhn_dtl', $rjaccdocDtl)->delete();
+                DB::table('rstxn_ugdaccdocs')->where('rjhn_dtl', $rjaccdocDtl)->where('rj_no', $this->rjNo)->delete();
                 $this->appendAdminLogUGD($this->rjNo, 'Hapus Jasa Dokter: ' . $itemDesc . ' #' . $rjaccdocDtl);
             });
 
@@ -257,7 +257,7 @@ new class extends Component {
 
     private function removepaketLainLainJasaDokter(int $rjaccdocDtl): void
     {
-        DB::table('rstxn_ugdothers')->where('rjhn_dtl', $rjaccdocDtl)->delete();
+        DB::table('rstxn_ugdothers')->where('rjhn_dtl', $rjaccdocDtl)->where('rj_no', $this->rjNo)->delete();
     }
 
     private function paketObatJasaDokter(string $accdocId, int $rjNo, int $accdocDtl): void
@@ -301,7 +301,7 @@ new class extends Component {
 
     private function removepaketObatJasaDokter(int $rjaccdocDtl): void
     {
-        DB::table('rstxn_ugdobats')->where('rjhn_dtl', $rjaccdocDtl)->delete();
+        DB::table('rstxn_ugdobats')->where('rjhn_dtl', $rjaccdocDtl)->where('rj_no', $this->rjNo)->delete();
     }
 
     public function resetFormEntry(): void

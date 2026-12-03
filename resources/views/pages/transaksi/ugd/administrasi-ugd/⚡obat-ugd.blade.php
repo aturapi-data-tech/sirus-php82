@@ -300,6 +300,7 @@ new class extends Component {
                 $expDateFormatted = Carbon::createFromFormat('d/m/Y', $this->editRow['expDate'])->startOfDay()->format('Y-m-d H:i:s');
                 DB::table('rstxn_ugdobats')
                     ->where('rjobat_dtl', $this->editingDtl)
+                    ->where('rj_no', $this->rjNo)
                     ->update([
                         'qty' => $this->editRow['qty'],
                         'ugd_carapakai' => $this->editRow['carapakai'],
@@ -352,7 +353,7 @@ new class extends Component {
         try {
             DB::transaction(function () use ($rjobatDtl) {
                 $this->lockUGDRow($this->rjNo);
-                DB::table('rstxn_ugdobats')->where('rjobat_dtl', $rjobatDtl)->delete();
+                DB::table('rstxn_ugdobats')->where('rjobat_dtl', $rjobatDtl)->where('rj_no', $this->rjNo)->delete();
                 $this->rjObat = collect($this->rjObat)->where('rjobatDtl', '!=', $rjobatDtl)->values()->toArray();
                 $this->appendAdminLogUGD($this->rjNo, 'Hapus Obat #' . $rjobatDtl);
             });

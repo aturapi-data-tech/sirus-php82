@@ -202,7 +202,7 @@ new class extends Component {
         try {
             DB::transaction(function () use ($konsulNo) {
                 $this->lockRIRow($this->riHdrNo);
-                DB::table('rstxn_rikonsuls')->where('konsul_no', $konsulNo)->delete();
+                DB::table('rstxn_rikonsuls')->where('konsul_no', $konsulNo)->where('rihdr_no', $this->riHdrNo)->delete();
                 $this->appendAdminLogRI($this->riHdrNo, 'Hapus Konsul #' . $konsulNo);
             });
 

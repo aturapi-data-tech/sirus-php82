@@ -499,6 +499,7 @@ new class extends Component {
 
                 DB::table('rstxn_rjobats')
                     ->where('rjobat_dtl', $this->editingDtl)
+                    ->where('rj_no', $this->rjNo)
                     ->update([
                         'qty' => $this->editRow['qty'],
                         'rj_carapakai' => $this->editRow['carapakai'],
@@ -573,7 +574,7 @@ new class extends Component {
                 // Lock row RJ dulu
                 $this->lockRJRow($this->rjNo);
 
-                DB::table('rstxn_rjobats')->where('rjobat_dtl', $rjobatDtl)->delete();
+                DB::table('rstxn_rjobats')->where('rjobat_dtl', $rjobatDtl)->where('rj_no', $this->rjNo)->delete();
 
                 $this->rjObat = collect($this->rjObat)->where('rjobatDtl', '!=', $rjobatDtl)->values()->toArray();
 

@@ -284,7 +284,7 @@ new class extends Component {
                     $this->removePaketObatJasaDokter($row->accdoc_id, $this->riHdrNo, $row->actd_date_str, $qty);
                 }
 
-                DB::table('rstxn_riactdocs')->where('actd_no', $actdNo)->delete();
+                DB::table('rstxn_riactdocs')->where('actd_no', $actdNo)->where('rihdr_no', $this->riHdrNo)->delete();
                 $this->appendAdminLogRI($this->riHdrNo, 'Hapus Jasa Dokter #' . $actdNo);
             });
 

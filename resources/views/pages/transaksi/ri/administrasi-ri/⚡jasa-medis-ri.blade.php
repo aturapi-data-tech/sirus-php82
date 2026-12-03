@@ -253,7 +253,7 @@ new class extends Component {
                     $this->removePaketObatJasaMedis($row->pact_id, $this->riHdrNo, $row->actp_date_str, $qty);
                 }
 
-                DB::table('rstxn_riactparams')->where('actp_no', $actpNo)->delete();
+                DB::table('rstxn_riactparams')->where('actp_no', $actpNo)->where('rihdr_no', $this->riHdrNo)->delete();
                 $this->appendAdminLogRI($this->riHdrNo, 'Hapus Jasa Medis #' . $actpNo);
             });
 

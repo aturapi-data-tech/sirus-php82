@@ -213,6 +213,7 @@ new class extends Component {
 
                 DB::table('rstxn_ugdothers')
                     ->where('rjo_dtl', $this->editingDtl)
+                    ->where('rj_no', $this->rjNo)
                     ->update(['other_price' => $this->editRow['lainLainPrice']]);
 
                 $this->rjLainLain = collect($this->rjLainLain)->map(fn($item) => $item['rjotherDtl'] !== $this->editingDtl ? $item : array_merge($item, ['lainLainPrice' => $this->editRow['lainLainPrice']]))->toArray();
@@ -246,7 +247,7 @@ new class extends Component {
                 // Lock header row
                 $this->lockUGDRow($this->rjNo);
 
-                DB::table('rstxn_ugdothers')->where('rjo_dtl', $rjotherDtl)->delete();
+                DB::table('rstxn_ugdothers')->where('rjo_dtl', $rjotherDtl)->where('rj_no', $this->rjNo)->delete();
 
                 $this->rjLainLain = collect($this->rjLainLain)->where('rjotherDtl', '!=', $rjotherDtl)->values()->toArray();
 
