@@ -169,7 +169,10 @@ Cara mengisi, pilihan skala, dan arti skornya **sama dengan UGD** — lihat
 | Risiko Jatuh | Morse (dewasa) / Humpty Dumpty (anak) | Morse ≥ 45, Humpty Dumpty ≥ 16 = **Tinggi** |
 | Risiko Bunuh Diri | C-SSRS | Rendah · Sedang · Tinggi (pernah mencoba = Tinggi) |
 | Dekubitus | Braden | ≤ 12 Sangat Tinggi · 13–14 Tinggi · 15–18 Sedang · ≥ 19 Rendah |
-| Gizi | Skrining gizi awal + IMT otomatis | skor ≥ 2 = Berisiko Malnutrisi |
+| Gizi | Skrining gizi awal + IMT otomatis + **Program Diet** | skor ≥ 2 = Berisiko Malnutrisi |
+
+> 💡 Entri gizi yang sama juga diisi dan dibaca petugas gizi dari menu **Gizi Rawat Inap** (program diet, rekap
+> porsi dapur, etiket diet) — lihat [Bagian 30](30-gizi-rawat-inap.md).
 
 ### Asuhan keperawatan
 

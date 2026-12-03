@@ -86,6 +86,54 @@ melihat rincian per pos.
 Rincian di tab Kasir Pulang juga menampilkan **Admin RI** dan **Admin Usia 14+** — biaya admin rawat inap yang
 ditetapkan saat admisi/transfer.
 
+### Mengisi Visit, Konsul, Jasa Medis, Jasa Dokter & Lain-Lain
+
+Pola isinya sama dengan rawat jalan (form kiri, daftar kanan, **Enter** di kolom terakhir untuk menyimpan,
+🗑 untuk hapus — [Bagian 22 §4](22-kasir-rj-ugd.md#4-administrasi-membaca-tagihan)). Bedanya di rawat inap:
+
+| Tab | Isian | Tarif otomatis |
+|---|---|---|
+| **Visit** | **Dokter** → **Tanggal Kunjungan** (terisi jam sekarang; tombol ↻ untuk memperbarui) → **Tarif Kunjungan** | Dari master tarif visit dokter **per kelas kamar** pasien, kolom BPJS/umum sesuai klaim |
+| **Konsul** | **Dokter** → **Tanggal Konsul** → **Tarif** | Sama, dari tarif konsul dokter per kelas |
+| **Jasa Medis** | **Tanggal** → jasa → **Tarif** → **Qty** (1–100) | Tarif per kelas kamar (lencana di atas form, mis. *KELAS SATU • BPJS*) |
+| **Jasa Dokter** | **Tanggal** → **Dokter** → jasa → **Tarif** → **Qty** (1–100) | Tarif per kelas kamar sesuai klaim |
+| **Lain-Lain** | **Tanggal** → item → **Keterangan** → **Tarif** | Dari master lain-lain |
+
+![Visit — dokter dipilih, tarif kunjungan terisi dari kelas kamar](img/adm-05-visit-ri.jpg)
+
+![Jasa Medis rawat inap — kelas & klaim tampil di atas form, daftar dengan Qty](img/adm-06-jasa-medis-ri.jpg)
+
+- Tarif bila kamar pindah kelas: tarif mengikuti **kelas kamar saat baris ditambahkan**. Baris lama tidak dihitung ulang.
+- Jasa Medis / Jasa Dokter berpaket: setiap 1 qty menambah **satu set paket** obat/lain-lain — karena itu Qty dibatasi 100.
+- **Tanggal** tiap baris = tanggal tindakan sebenarnya; isi sesuai waktu tindakan, bukan waktu input.
+
+### Obat Pinjam & Return Obat
+
+| Tab | Gunanya | Efek ke tagihan |
+|---|---|---|
+| **Obat Pinjam** | Obat/alkes yang dipakai pasien tetapi **tidak** lewat resep apotek (mis. dipinjam dari stok ruangan saat darurat). Isian: **Tanggal** → **Produk** → **Harga** (dari harga jual master) → **Qty** | **Menambah** tagihan |
+| **Return Obat** | Obat dari resep yang **tidak terpakai** dan dikembalikan. Isian sama: tanggal, produk, harga, qty | **Mengurangi** tagihan (subtotal merah, minus) |
+
+![Obat Pinjam rawat inap](img/adm-07-obat-pinjam-ri.jpg)
+
+**Mengirim return ke Apotek** — stok obat return baru benar-benar kembali setelah dikirim:
+
+1. Hanya bisa **setelah pasien pulang** (Kasir Pulang selesai). Sebelum itu: *"Transaksi RI belum selesai — return
+   baru bisa dikirim ke Apotek setelah pasien pulang."* — supaya tidak ada return susulan sesudah dikirim.
+2. Tab **Return Obat** → **Kirim Return ke Apotek**.
+3. Pilih **Ruangan asal stok** (filter Semua / Medis / Non-Medis, lalu ketik kode/nama ruangan) — ruangan tempat
+   obat itu disimpan. Gudang Medis dan Apotek tidak boleh dipilih.
+4. Periksa daftar produk & qty → **Kirim ke Apotek** → *"Return obat dikirim ke Apotek."*
+
+![Daftar return obat pasien pulang dengan tombol Kirim Return ke Apotek](img/adm-08-return-obat-ri.jpg)
+
+![Jendela Kirim Return ke Apotek — pilih ruangan asal stok](img/adm-09-kirim-return-ri.jpg)
+
+SIRUS membuat dua transfer stok sekaligus: **ruangan asal → Gudang Medis → Apotek**. Kolom **Transfer** di daftar
+return menampilkan nomornya. Salah kirim: **Batal Kirim** → **Ya, batalkan** membatalkan kedua transfer (*"Kirim return dibatalkan —
+transfer stok dibatalkan."*). Baris return yang sudah dikirim tidak bisa dihapus: *"Return ini sudah dikirim ke
+Apotek — tekan Batal Kirim dulu."*
+
 ---
 
 ## 3. Tab Kamar: hari & tarif per kelas
