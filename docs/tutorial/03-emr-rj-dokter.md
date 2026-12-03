@@ -26,7 +26,7 @@ Tugas dokter di EMR:
 **Rawat Jalan → Pelayanan Rawat Jalan → ⋯ → Rekam Medis** (sama seperti perawat, [Bagian 2](02-emr-rj-perawat.md)).
 Pilih nama Anda di filter **Dokter** supaya daftar hanya berisi pasien Anda.
 
-> 📷 *Gambar menyusul:* EMR rawat jalan tampilan dokter (img/rj-20-emr-dokter.jpg)
+![EMR rawat jalan tampilan dokter](img/rj-20-emr-dokter.jpg)
 
 Yang tampil berbeda untuk akun dokter:
 
@@ -53,7 +53,7 @@ Tab **Hasil Penunjang** menampilkan hasil lab, radiologi, dan unggahan pasien da
 
 Kolom **O → tab Pelayanan Penunjang**. Ada empat kotak:
 
-> 📷 *Gambar menyusul:* tab Pelayanan Penunjang dengan tombol Order Laboratorium & Order Radiologi (img/rj-21-pelayanan-penunjang.jpg)
+![Tab Pelayanan Penunjang dengan tombol Order Laboratorium & Order Radiologi](img/rj-21-pelayanan-penunjang.jpg)
 
 | Kotak | Tombol | Untuk |
 |---|---|---|
@@ -88,7 +88,7 @@ dan [Bagian 5 — Radiologi](05-radiologi.md).
 
 Kolom **A**. Ketik kode atau nama penyakit di **Cari Diagnosis**, lalu klik hasilnya. Diagnosa langsung tersimpan.
 
-> 📷 *Gambar menyusul:* mencari diagnosa ICD-10 dan hasilnya masuk sebagai Primary (img/rj-22-diagnosa.jpg)
+![Mencari diagnosa ICD-10 dan hasilnya masuk sebagai Primary](img/rj-22-diagnosa.jpg)
 
 | Hal | Penjelasan |
 |---|---|
@@ -105,7 +105,7 @@ Kolom **A**. Ketik kode atau nama penyakit di **Cari Diagnosis**, lalu klik hasi
 Kolom **P**, kotak **Terapi**. Klik **E-Resep** (di bawah kotak Terapi atau di deretan tombol bawah EMR). SIRUS
 menyimpan isian EMR lebih dulu (*"Menyimpan & memuat…"*), lalu membuka jendela **E-Resep Rawat Jalan**.
 
-> 📷 *Gambar menyusul:* E-Resep tab Non Racikan dengan riwayat resep di kanan (img/rj-23-eresep-nonracikan.jpg)
+![E-Resep tab Non Racikan dengan riwayat resep di kanan](img/rj-23-eresep-nonracikan.jpg)
 
 ### Non Racikan
 
@@ -129,7 +129,7 @@ Pindah ke tab **Racikan**.
 
 Ulangi untuk komponen berikutnya dengan **No Racikan** yang sama; racikan kedua memakai *R2*, dan seterusnya.
 
-> 📷 *Gambar menyusul:* E-Resep tab Racikan dengan dua komponen R1 (img/rj-24-eresep-racikan.jpg)
+![E-Resep tab Racikan dengan dua komponen R1](img/rj-24-eresep-racikan.jpg)
 
 Di atas jendela ada dua sakelar:
 
@@ -154,7 +154,7 @@ Tombol **Cetak E-Resep** muncul di bawah EMR begitu resep sudah ada.
 
 Masih di kolom **P**, kotak **Tindak Lanjut**:
 
-> 📷 *Gambar menyusul:* kotak Tindak Lanjut dengan Kondisi Pulang & Prognosis (img/rj-25-tindak-lanjut.jpg)
+![Kotak Tindak Lanjut dengan Kondisi Pulang & Prognosis](img/rj-25-tindak-lanjut.jpg)
 
 | Isian | Pilihan |
 |---|---|
@@ -199,7 +199,7 @@ Klik **Modul Dokumen** di bawah EMR (atau **⋯ → Modul Dokumen** di layar Pel
 
 Tab yang sudah berisi diberi tanda ✓ atau jumlah entrinya.
 
-> 📷 *Gambar menyusul:* Modul Dokumen tab General Consent (img/rj-26-modul-dokumen.jpg)
+![Modul Dokumen tab General Consent](img/rj-26-modul-dokumen.jpg)
 
 Siklus setiap dokumen sama:
 
@@ -218,7 +218,7 @@ Siklus setiap dokumen sama:
 
 Kolom **P**, kotak **Dokter Pemeriksa** → klik **TTD Dokter**.
 
-> 📷 *Gambar menyusul:* kotak Dokter Pemeriksa sebelum dan sesudah TTD (img/rj-27-ttd-dokter.jpg)
+![Kotak Dokter Pemeriksa sebelum TTD — tombol **TTD Dokter**](img/rj-27-ttd-dokter.jpg)
 
 Sebelum TTD, SIRUS memeriksa isian wajib dari perawat: **nadi, nafas, suhu, berat & tinggi badan (IMT), dan waktu
 datang**. Belum lengkap → *"Anda tidak dapat melakukan TTD-E karena data pemeriksaan belum lengkap."*

@@ -13,7 +13,12 @@ Pulang rawat inap terdiri dari dua sisi:
    pemulangan, surat kontrol.
 2. **Sisi administrasi** (kasir): tanggal pulang, hitung hari kamar, pelunasan → status pasien menjadi **Pulang**.
 
-> 📷 *Gambar menyusul:* urutan pulang — Perencanaan → Resume & Ringkasan → Surat Kontrol → Kasir (img/ri-20-alur-pulang.jpg)
+```
+ Perencanaan (tindak lanjut + tanggal pulang)
+   └─► Resume Medis & Ringkasan Pulang (TTD)
+         └─► Surat Kontrol / rujukan (bila perlu)
+               └─► Kasir RI — proses pulang & pelunasan  ──►  status Pulang
+```
 
 ---
 
@@ -21,7 +26,7 @@ Pulang rawat inap terdiri dari dua sisi:
 
 **Rekam Medis RI → tab Perencanaan → Tindak Lanjut / Rencana Pulang**.
 
-> 📷 *Gambar menyusul:* tab Perencanaan — kartu pilihan tindak lanjut dan tanggal pulang (img/ri-21-perencanaan.jpg)
+![Tab Perencanaan — kartu pilihan tindak lanjut dan tanggal pulang](img/ri-21-perencanaan.jpg)
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|
@@ -74,7 +79,7 @@ Masih di tab **Perencanaan**:
 
 Tombol **Resume Medis** di bawah layar EMR.
 
-> 📷 *Gambar menyusul:* Resume Medis — editor isi dan kotak TTD DPJP (img/ri-22-resume-medis.jpg)
+![Resume Medis — editor isi (templat tabel), tombol Simpan Draft](img/ri-22-resume-medis.jpg)
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|

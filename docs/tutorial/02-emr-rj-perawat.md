@@ -25,7 +25,7 @@ Urutan kerja perawat:
 
 Menu: **Rawat Jalan → Pelayanan Rawat Jalan**. Ini daftar kerja perawat & dokter.
 
-> 📷 *Gambar menyusul:* layar Pelayanan Rawat Jalan, filter Status Belum Dilayani (img/rj-10-pelayanan-list.jpg)
+![Layar Pelayanan Rawat Jalan, filter Status Belum Dilayani](img/rj-10-pelayanan-list.jpg)
 
 | Filter | Pilihan |
 |---|---|
@@ -48,7 +48,7 @@ Kolomnya sama dengan Daftar Rawat Jalan: **Pasien**, **Poli**, **Status Layanan*
 
 Klik **⋯** di kolom Action. Baris paling atas menu berisi tiga tombol:
 
-> 📷 *Gambar menyusul:* menu titik-3 Pelayanan dengan TaskId4 / TaskId5 / TaskId Antrean (img/rj-11-pelayanan-menu.jpg)
+![Menu titik-3 Pelayanan dengan TaskId4 / TaskId5 / TaskId Antrean](img/rj-11-pelayanan-menu.jpg)
 
 | Tombol | Kapan ditekan |
 |---|---|
@@ -75,7 +75,7 @@ belum ada (*"TaskId4 (Masuk Poli) harus dilakukan terlebih dahulu"*). Tombol yan
 | **N** | Penilaian — Nyeri / Risiko Jatuh / Dekubitus / Gizi | Perawat |
 | **R** | Rekam Medis — riwayat kunjungan pasien | Baca saja |
 
-> 📷 *Gambar menyusul:* EMR rawat jalan tampilan perawat (img/rj-12-emr-perawat.jpg)
+![EMR rawat jalan tampilan perawat](img/rj-12-emr-perawat.jpg)
 
 Di bagian bawah ada deretan tombol: **Screening**, **Administrasi**, **Modul Dokumen**, **E-Resep**,
 **Rekam Medis Nasional**, lalu **Tutup** dan **Simpan** di kanan. Di atas jendela ada tab kedua,
@@ -121,7 +121,7 @@ Pasien yang harus dipindah ke IGD: lihat [Bagian 12 — Transfer Antar Unit](12-
 
 Kolom **S** memiliki tiga tab: **Pengkajian**, **Status Psikologis**, dan **Screening Batuk**.
 
-> 📷 *Gambar menyusul:* tab Pengkajian dengan tombol Ttd Perawat (img/rj-13-pengkajian.jpg)
+![Tab Pengkajian dengan tombol Ttd Perawat](img/rj-13-pengkajian.jpg)
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|
@@ -145,7 +145,7 @@ baik, ada masalah perilaku, …). Tab **Screening Batuk** berisi gejala & riwaya
 
 Kolom **O**, tab **Umum**. Untuk akun perawat tampil kotak isian **Tanda Vital** dan **Nutrisi**:
 
-> 📷 *Gambar menyusul:* isian Tanda Vital & Nutrisi tampilan perawat (img/rj-14-tanda-vital.jpg)
+![Isian Tanda Vital & Nutrisi tampilan perawat](img/rj-14-tanda-vital.jpg)
 
 | Kelompok | Isian | Wajib? |
 |---|---|---|
@@ -177,7 +177,7 @@ Setiap penilaian adalah **entri bertanggal** — bisa diisi berkali-kali, dan te
 **Simpan Penilaian …** di tab itu diklik (tidak menunggu tombol Simpan EMR). Riwayatnya tampil di tabel bawah beserta
 nama petugas.
 
-> 📷 *Gambar menyusul:* tab Penilaian Nyeri dengan metode yang disarankan sesuai umur (img/rj-15-penilaian-nyeri.jpg)
+![Tab Penilaian Nyeri dengan metode yang disarankan sesuai umur](img/rj-15-penilaian-nyeri.jpg)
 
 | Tab | Cara isi |
 |---|---|
@@ -212,7 +212,7 @@ Kembali ke layar Pelayanan, lihat **EMR %** di kolom Status Layanan. Klik **ⓘ*
 
 Setelah bagian perawat lengkap, EMR biasanya sekitar 45–50%; sisanya dilengkapi dokter.
 
-> 📷 *Gambar menyusul:* jendela Kelengkapan EMR dengan butir yang belum terisi (img/rj-16-kelengkapan-emr.jpg)
+![Jendela Kelengkapan EMR dengan butir yang belum terisi](img/rj-16-kelengkapan-emr.jpg)
 
 ---
 

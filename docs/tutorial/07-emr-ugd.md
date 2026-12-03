@@ -28,7 +28,7 @@ Pada baris pasien klik **•••**:
 
 Di toolbar atas ada juga tombol **Cek Peserta BPJS** untuk memastikan kartu pasien aktif.
 
-> 📷 *Gambar menyusul:* layar EMR UGD utuh (img/ugd-10-emr-utuh.jpg)
+![Layar EMR UGD utuh](img/ugd-10-emr-utuh.jpg)
 
 Susunan layar EMR UGD (format SOAP):
 
@@ -74,7 +74,7 @@ Salah isi setelah TTD? Petugas berhak klik **Buka Kunci Screening**, koreksi, la
 Tab di bagian Anamnesa: **Pengkajian** · **Keluhan & Riwayat** · **Rekonsiliasi Obat** ·
 **Psikologis & Mental** · **Screening Batuk**.
 
-> 📷 *Gambar menyusul:* tab Pengkajian dengan Tingkat Kegawatan (img/ugd-11-pengkajian-triase.jpg)
+![Tab Pengkajian dengan Tingkat Kegawatan](img/ugd-11-pengkajian-triase.jpg)
 
 | Isian (tab **Pengkajian**) | Isi | Maksudnya |
 |---|---|---|
@@ -121,7 +121,7 @@ Diagnosa Keperawatan.
 
 Tab **Observasi Lanjutan** dipakai untuk **tanda vital berkala** selama pasien di UGD.
 
-> 📷 *Gambar menyusul:* Observasi Lanjutan dengan skor EWS (img/ugd-12-observasi-ews.jpg)
+![Observasi Lanjutan — skor EWS dipilih otomatis sesuai umur](img/ugd-12-observasi-ews.jpg)
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|

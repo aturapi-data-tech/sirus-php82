@@ -18,7 +18,7 @@ di **Log Aktivitas**.
 **Rawat Inap → Daftar Rawat Inap → ••• → Rekam Medis RI**. Terbuka layar **Rekam Medis Rawat Inap**; bagian
 atasnya menampilkan identitas pasien, kamar, DPJP, dan penanda klinis terakhir (mis. skor EWS).
 
-> 📷 *Gambar menyusul:* layar Rekam Medis Rawat Inap dengan deretan tab (img/ri-10-emr-tab.jpg)
+![Layar Rekam Medis Rawat Inap dengan deretan tab](img/ri-10-emr-tab.jpg)
 
 | Tab | Isi | Terutama diisi |
 |---|---|---|
@@ -124,7 +124,7 @@ Tab **CPPT** — catatan perkembangan terintegrasi, diisi semua profesi setiap k
 | **Instruksi**, **Review** | Instruksi untuk PPA lain | Opsional |
 | **Simpan CPPT** | Kanan bawah | Tersimpan atas nama & profesi akun Anda |
 
-> 📷 *Gambar menyusul:* form CPPT dan riwayat CPPT per profesi (img/ri-11-cppt.jpg)
+![Form CPPT — tanggal, S-O-A-P, instruksi](img/ri-11-cppt.jpg)
 
 **Riwayat CPPT** dikelompokkan per profesi (Dokter, Perawat, Apoteker, Gizi, Penunjang). Tombol di tiap entri
 (sebagian berupa ikon — arahkan kursor untuk melihat namanya):
@@ -180,7 +180,7 @@ Di **Observasi Lanjutan** perawat mencatat tanda vital berkala, dan SIRUS member
 | **Pratinjau skor** | Muncul selagi mengisi | Skor per parameter |
 | **Simpan** | Kanan bawah | Skor total, kategori, frekuensi pantau ulang & respon klinis dihitung |
 
-> 📷 *Gambar menyusul:* Observasi Lanjutan dengan baris Skor EWS dan riwayat berwarna (img/ri-12-ews.jpg)
+![Observasi Lanjutan — skor EWS dipilih otomatis sesuai umur](img/ri-12-ews.jpg)
 
 Pesan sesudah simpan menyebut skor & frekuensi pantau, mis. *"Skor EWS 6 — …, minimal tiap 1 jam."* Pesan
 berwarna **kuning** bila ada parameter merah atau skor ≥ 5 — tanda untuk segera menghubungi PJ shift / dokter
@@ -262,7 +262,7 @@ Darah**, **Case Manager (MPP)**, **Edukasi Terintegrasi**, **Pindah Antar Ruang*
 **VK / Kebidanan**, **Surveilans HAIs**, **Berkas Scan Luar**. Tab **Surat Kematian** hanya muncul untuk pasien
 yang tindak lanjutnya *Meninggal* ([Bagian 10](10-pulang-rawat-inap.md)).
 
-> 📷 *Gambar menyusul:* Modul Dokumen — daftar entri dan siklus TTD (img/ri-13-modul-dokumen.jpg)
+![Modul Dokumen rawat inap — deretan tab formulir](img/ri-13-modul-dokumen.jpg)
 
 Semua dokumen memakai siklus yang sama:
 

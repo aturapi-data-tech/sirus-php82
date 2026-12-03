@@ -46,7 +46,7 @@ Pasien di poli memburuk dan perlu penanganan gawat darurat.
 | **Siapa** | Perawat, TU, Supervisor TU, Manager Umum, Admin |
 | **Kapan bisa** | Kunjungan RJ masih **Antrian** (belum dibayar). Di luar itu tombolnya abu-abu: *"Hanya bisa saat status Antrian"* |
 
-> 📷 *Gambar menyusul:* modal Transfer ke UGD (img/trf-01-rj-ke-ugd.jpg)
+![Modal Transfer ke UGD](img/trf-01-rj-ke-ugd.jpg)
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|
@@ -78,7 +78,7 @@ pasien dengan sendirinya — ada tiga pekerjaan yang dilakukan:
 
 ### 3a. Modal **Transfer ke Rawat Inap**
 
-> 📷 *Gambar menyusul:* modal Transfer ke Rawat Inap — pilih ruangan & bed (img/trf-02-ugd-ke-ri.jpg)
+![Modal Transfer ke Rawat Inap — pilih ruangan & bed](img/trf-02-ugd-ke-ri.jpg)
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|
