@@ -20,7 +20,7 @@ Pada baris pasien klik **•••**:
 | Tombol | Fungsinya |
 |---|---|
 | **Rekam Medis** | Membuka EMR UGD (dan tab Coding SATUSEHAT) |
-| **Modul Dokumen** | Surat & formulir bertanda tangan (bagian 9) |
+| **Modul Dokumen** | Surat & formulir bertanda tangan (§11) |
 | **Rekonsiliasi Obat** | Daftar obat yang dibawa/dipakai pasien sebelum datang |
 | **Administrasi** | Tarif & biaya pasien |
 | **Transfer ke RI** | Memindahkan pasien ke Rawat Inap — hanya saat status **Antrian** ([Bagian 12](12-transfer-antar-unit.md)) |
@@ -152,7 +152,89 @@ Tombol salin (**Salin ke form**) memudahkan mencatat pemberian ulang.
 
 ---
 
-## 8. Diagnosa, terapi & e-resep (dokter)
+## 8. CPPT & SBAR
+
+Dua tab di baris bawah EMR untuk catatan **sesudah** pengkajian awal. Keduanya memakai kotak **S · O · A · P**
+dan tombol simpan **di dalam tab** (**Tambah CPPT** / **Tambah SBAR**) — tombol **Simpan** di kaki EMR **tidak**
+menyimpan CPPT/SBAR.
+
+| Tab | Kapan dipakai |
+|---|---|
+| **CPPT** | Catatan perkembangan terintegrasi — ditulis setiap PPA (dokter, perawat, apoteker, gizi, penunjang) tiap kali menilai ulang pasien selama di UGD |
+| **SBAR** | Komunikasi antar petugas: **lapor dokter lewat telepon**, minta visit/advis, atau serah terima pasien antar shift |
+
+### CPPT
+
+1. Klik tab **CPPT**.
+2. **Tanggal CPPT** * — klik tombol jam (🕒) untuk mengisi waktu sekarang.
+3. Isi **S — Subjective**, **O — Objective**, **A — Assessment**, **P — Plan** (keempatnya wajib, maks. 2.000
+   karakter). Untuk akun **dokter**, kotak *A* terisi otomatis dari diagnosa awal bila masih kosong.
+4. **Instruksi** (opsional) — perintah untuk PPA lain, mis. *"Perawat: pantau SpO2 tiap 30 menit"*.
+   **Review** (opsional) — catatan telaah.
+5. Klik **Tambah CPPT** → *"CPPT berhasil ditambahkan."*
+
+![Form CPPT UGD — tanggal, S-O-A-P, instruksi, Tambah CPPT](img/ugd-14-cppt-form.jpg)
+
+Entri tersimpan atas **nama & profesi akun** yang login. Menyimpan dua kali dengan isi & jam yang sama
+ditolak dengan *"CPPT yang sama sudah tersimpan."*
+
+**Riwayat CPPT** di bawah form punya tab **Semua · Dokter · Perawat · Apoteker · Gizi · Penunjang** (angka =
+jumlah entri). Tiap entri punya tombol:
+
+![Riwayat CPPT — tombol Cetak, Edit, Review DPJP, Copy, Hapus](img/ugd-15-cppt-riwayat.jpg)
+
+| Tombol | Siapa | Keterangan |
+|---|---|---|
+| 🖨 **Cetak** | Admin, perawat, apoteker, gizi, lab, radiologi, casemix, MR, TU, supervisor, manager | PDF satu entri |
+| ✏️ **Edit** | **Penulis entri** (atau Admin) | Isi kembali ke form, muncul pita *"Mengedit CPPT milik …"*; tombol berganti **Perbarui CPPT**, **Batal** untuk keluar |
+| **Review DPJP** / **Batal Review** | **Dokter UGD** kunjungan ini (atau Admin) | Tanda dokter sudah membaca & menyetujui catatan |
+| ⧉ **Copy** | **Profesi yang sama** (Admin: semua) | Menyalin isi ke form sebagai entri baru — praktis untuk catatan berkala |
+| 🗑 **Hapus** | Admin, Manager Umum, Manager Medis | Fungsional & supervisor tidak bisa, walau pemilik entri |
+
+![Cetakan CPPT satu entri](img/ugd-18-cetak-cppt.jpg)
+
+### SBAR
+
+Pakai SBAR saat **melapor** ke dokter (terutama lewat telepon) atau saat **serah terima**. Isiannya sama
+empat kotak, masing-masing dengan contoh pengisian di dalam kotak:
+
+| Kotak | Isi untuk laporan | Contoh |
+|---|---|---|
+| **S — Subjective** * | Situasi: keluhan / yang disampaikan pasien atau keluarga | *Pasien kembali mengeluh sesak sejak 15 menit* |
+| **O — Objective** * | Latar & data: TTV, fisik, penunjang | *RR 28, SpO2 91% dengan O2 3 lpm* |
+| **A — Assessment** * | Penilaian Anda: masalah / kondisi | *Asma eksaserbasi, perburukan* |
+| **P — Plan** * | Rekomendasi / permintaan | *Mohon visit dokter jaga cito* |
+
+Isi **Tanggal SBAR** (tombol 🕒) → keempat kotak → **Tambah SBAR**.
+
+![Form SBAR UGD dengan contoh di tiap kotak](img/ugd-16-sbar-form.jpg)
+
+![Riwayat SBAR](img/ugd-17-sbar-riwayat.jpg)
+
+Tombol di **Riwayat SBAR** sama dengan CPPT (Cetak, Review DPJP, Edit, Copy, Hapus). Bedanya, hak **hapus**
+SBAR bawaannya lebih luas: Admin, Manager Umum, Manager Medis, Supervisor Penunjang, Supervisor TU, MR, Casemix.
+
+> 💡 Advis dokter yang diterima lewat telepon dicatat petugas di **P** SBAR; dokter lalu memberi **Review DPJP**
+> sebagai tanda konfirmasi.
+
+![Cetakan SBAR satu entri](img/ugd-19-cetak-sbar.jpg)
+
+### Pesan yang sering muncul
+
+| Pesan | Artinya |
+|---|---|
+| *"Hanya pemilik entri atau Admin yang dapat mengedit CPPT."* (juga SBAR) | Catatan klinis tanggung jawab penulisnya — tambahkan entri baru, jangan menimpa catatan rekan |
+| *"Hanya bisa copy CPPT dari profesi yang sama."* | Perawat tidak bisa menyalin CPPT dokter, dsb. |
+| *"Hanya DPJP UGD / Admin yang dapat me-review CPPT."* | Review hanya oleh dokter yang tercatat di kunjungan UGD ini |
+| *"Dokter UGD belum ditentukan pada kunjungan ini."* | Isi dokter di pendaftaran UGD dulu ([Bagian 6](06-pendaftaran-ugd.md)) |
+| *"Anda tidak berhak menghapus CPPT."* | Minta manager menghapus; atur di **Role Control** bila perlu |
+| *"EMR terkunci — data tidak dapat diubah."* | Form dalam mode read-only |
+
+Hak edit/copy/review/hapus/cetak bisa diatur ulang per role di **Role Control** (kelompok EMR UGD).
+
+---
+
+## 9. Diagnosa, terapi & e-resep (dokter)
 
 | Bagian | Isi |
 |---|---|
@@ -164,7 +246,7 @@ Resep diteruskan ke Apotek UGD — dibahas di tutorial berikutnya.
 
 ---
 
-## 9. ★ Tindak lanjut
+## 10. ★ Tindak lanjut
 
 Di bagian **Plan — Perencanaan**, kotak **Tindak Lanjut**:
 
@@ -188,7 +270,7 @@ isi tanggal rencana kunjungan → kirim ke BPJS. Salah kirim: **Hapus Rujukan BP
 
 ---
 
-## 10. Modul Dokumen & tanda tangan
+## 11. Modul Dokumen & tanda tangan
 
 Tombol **Modul Dokumen** membuka kumpulan formulir UGD, antara lain: **Surat Keterangan**,
 **Permintaan Rawat Inap**, **Form Transfer UGD → RI**, **General Consent**, **Inform Consent**,
@@ -207,7 +289,7 @@ dicetak. Membuka kunci hanya oleh petugas yang diberi hak **Buka Kunci**, dan te
 
 ---
 
-## 11. TTD-E dokter & penguncian
+## 12. TTD-E dokter & penguncian
 
 Di bagian Perencanaan, kotak **Dokter Pemeriksa** → tombol **TTD Dokter**. Begitu ditandatangani, kolom
 **Selesai Pemeriksaan** terisi dan pasien pindah ke status **Selesai** di Pelayanan UGD.
@@ -229,7 +311,7 @@ rekaman (*"Buka kunci TTD-E Dokter Pemeriksa lebih dulu …"*).
 
 ---
 
-## 12. Ringkas — urutan kerja di UGD
+## 13. Ringkas — urutan kerja di UGD
 
 ```
  Perawat                                   Dokter
@@ -240,7 +322,8 @@ rekaman (*"Buka kunci TTD-E Dokter Pemeriksa lebih dulu …"*).
  3. Tanda vital (Pemeriksaan › Umum)       4. Pemeriksaan fisik, order lab/rad
  5. Observasi Lanjutan berkala (EWS)       6. Diagnosa ICD-10, E-Resep
  7. Pemberian Obat & Cairan                8. Tindak Lanjut + Kondisi Saat Keluar
-                                           9. TTD Dokter  → status Selesai
+    CPPT / SBAR (lapor dokter)              9. TTD Dokter  → status Selesai
+                                              Review DPJP CPPT/SBAR
                          │
           MRS ───────────┴──► Transfer ke RI + Form Transfer UGD → RI (Bagian 12)
 ```
