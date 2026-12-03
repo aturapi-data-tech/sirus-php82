@@ -7,6 +7,7 @@
 > Sebelumnya: [Bagian 20 — Apotek Rawat Jalan](20-apotek-rawat-jalan.md). Bagian ini banyak memakai cara kerja
 > yang sama (Telaah, TaskId, Administrasi Obat) — baca Bagian 20 dulu. Resep ditulis dokter di
 > [Bagian 7 — EMR UGD](07-emr-ugd.md) dan [Bagian 9 — EMR Rawat Inap](09-emr-rawat-inap.md).
+> Pemantauan seluruh terapi obat pasien rawat inap dalam satu layar: [Bagian 31 — PTO Rawat Inap](31-pto-rawat-inap.md).
 
 Perbedaan utama ketiga jalur:
 

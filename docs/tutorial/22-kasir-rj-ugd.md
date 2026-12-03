@@ -120,9 +120,46 @@ kotak **Total Tagihan**; klik **Lihat Rincian** untuk membuka rincian per pos.
 | **Transfer** (UGD saja) | Biaya RJ yang ikut saat pasien ditransfer dari poli | Tidak — tab **Transfer** hanya menampilkan asal & rinciannya |
 
 Tab-tab di bawahnya: **Jasa Karyawan · Jasa Dokter · Jasa Medis · Obat · Laboratorium · Radiologi · Tindakan Operasi ·
-Lain-Lain · (Transfer) · Kasir**. Cara menambah baris di tab jasa dan lain-lain sama: cari item → isi → simpan;
-hapus lewat ikon hapus di barisnya. Semua perubahan tercatat di **Log Aktivitas** (tombol kiri bawah, untuk
+Lain-Lain · (Transfer) · Kasir**. Semua perubahan tercatat di **Log Aktivitas** (tombol kiri bawah, untuk
 manager ke atas).
+
+### Mengisi tab Jasa Karyawan, Jasa Dokter, Jasa Medis & Lain-Lain
+
+Keempat tab memakai pola yang sama: **form di kiri, daftar yang sudah tertagih di kanan** (dengan Total).
+
+| Tab | Isinya | Langkah |
+|---|---|---|
+| **Jasa Karyawan** | Jasa petugas non-dokter (mis. *JK Pasien Umum*, *JK Puyer*, *JK GDA*) | Cari jasa → tarif terisi → **Enter** |
+| **Jasa Dokter** | Tindakan yang dikerjakan dokter / terapis (mis. *Fisioterapi Aktif*) | Cari **Dokter** dulu → cari **Jasa Dokter** → tarif terisi → **Enter** |
+| **Jasa Medis** | Tindakan paramedis (mis. *JM Anamnase*, *Injeksi*, *Nebulizer*) | Cari jasa → tarif terisi → **Enter** |
+| **Lain-Lain** | Biaya lain: sewa alat, materai, bahan habis pakai, dll. | Cari item → tarif terisi → **Enter** |
+
+1. Ketik **kode atau nama** di kotak pencarian, pilih dari daftar (tiap baris menampilkan kode & tarif).
+2. Form berganti menjadi **Kode · Nama · Tarif**. **Tarif terisi otomatis dari master** — memakai tarif **BPJS** bila
+   klaim kunjungan BPJS, selain itu tarif **umum**. Tarif boleh diubah sebelum disimpan (mis. diskon yang disetujui).
+3. Tekan **Enter** di kolom tarif (kolom terakhir) untuk menyimpan → *"Jasa … berhasil ditambahkan."* Baris muncul
+   di daftar kanan dan **Total Tagihan** di atas ikut berubah. Tombol **×** di samping tarif membatalkan isian
+   tanpa menyimpan.
+
+![Jasa Karyawan — item dipilih, tarif terisi, tekan Enter untuk menyimpan](img/adm-01-jasa-karyawan.jpg)
+
+![Jasa Dokter — pilih dokter, lalu jasanya](img/adm-02-jasa-dokter.jpg)
+
+![Jasa Medis — daftar yang sudah tertagih](img/adm-03-jasa-medis.jpg)
+
+- **Paket**: Jasa Karyawan dan Jasa Medis (di UGD juga Jasa Dokter) yang di master diberi paket ([Bagian 18](18-master-jasa-tindakan.md)) ikut
+  menambah baris **Obat** dan/atau **Lain-Lain** secara otomatis. Menghapus jasanya **ikut menghapus** baris paketnya.
+- **Hapus** baris: ikon 🗑 di kolom Hapus.
+- **Lain-Lain** satu-satunya tab yang tarifnya bisa **diubah setelah tersimpan**: tombol **Edit** → ubah tarif →
+  **Simpan** (atau **Batal**) → *"Lain-lain berhasil diperbarui."*
+
+![Lain-Lain — Edit tarif baris yang sudah tersimpan](img/adm-04-lain-lain-edit.jpg)
+
+> 🛑 *"Pasien sudah pulang, transaksi terkunci."* — kunjungan yang sudah dibayar/selesai tidak bisa ditambah atau
+> dihapus. Batalkan transaksinya dulu bila memang harus dikoreksi (§8).
+
+> 💡 Tarif di daftar ternyata salah untuk semua pasien? Perbaiki di **master** (Bagian 18), bukan satu per satu di
+> sini — perubahan master hanya berlaku untuk baris yang ditambahkan sesudahnya.
 
 **Tab Obat** — penting untuk kasir:
 
