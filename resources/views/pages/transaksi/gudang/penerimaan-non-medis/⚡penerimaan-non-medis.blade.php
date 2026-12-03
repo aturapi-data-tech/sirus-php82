@@ -85,7 +85,6 @@ new class extends Component {
                 'a.emp_id',
                 'c.emp_name',
                 'a.rcv_status',
-                'a.sp_no',
                 DB::raw("(SELECT SUM(
                     (NVL(d.qty,0)*NVL(d.cost_price,0))
                     - ((NVL(d.qty,0)*NVL(d.cost_price,0)) * NVL(d.dtl_persen,0)/100)
@@ -135,7 +134,7 @@ new class extends Component {
 <div>
     <x-page-title
         title="Barang Non-Medis dari Supplier"
-        subtitle="Pencatatan penerimaan obat dari PBF / Supplier" />
+        subtitle="Pencatatan penerimaan barang non-medis dari supplier" />
 
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-800">
         <div class="flex flex-col flex-1 min-h-0 px-6 pt-2 pb-6">

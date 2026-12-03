@@ -14,6 +14,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Support\PesanOkPending;
+use App\Support\PesanLabPending;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
@@ -414,7 +415,7 @@ new class extends Component {
 
         // Cek lab pending
         if ($this->checkLabPendingUGD($this->rjNo)) {
-            $this->dispatch('toast', type: 'error', message: 'Hasil Laborat belum selesai, transfer tidak bisa dilakukan.');
+            $this->dispatch('toast', type: 'error', message: PesanLabPending::rangkai('UGD', $this->rjNo, 'Transfer UGD ke Rawat Inap tidak bisa dilakukan.'), opts: PesanLabPending::OPSI_TOAST);
             return;
         }
 

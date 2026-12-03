@@ -50,7 +50,7 @@ Tab di halaman **Casemix** hanya tampil bila Anda boleh melihat halaman asalnya;
 Menu **Casemix → Casemix**, tab **Rawat Jalan** (judul *Daftar Pasien RJ — Casemix*). Tab UGD dan Rawat Inap
 sama polanya.
 
-> 📷 *Gambar menyusul:* tab Rawat Jalan — toolbar Mode/Bulan/Status/Klaim/Dokter dan daftar pasien (img/cmx-01-daftar-bulanan.jpg)
+![Tab Rawat Jalan — toolbar Mode/Bulan/Status/Klaim/Dokter dan daftar pasien](img/cmx-01-daftar-bulanan.jpg)
 
 | Isian | Pilihan | Keterangan |
 |---|---|---|
@@ -94,7 +94,7 @@ setiap hasil penunjang:
 | **HASIL LAB #n** | **Generate** per nomor pemeriksaan lab |
 | **HASIL RADIOLOGI #n** | **Lihat Hasil** / **Lihat Foto**, lalu **Salin ke Berkas** (menyalin PDF hasil radiolog; klik lagi = **Salin ulang**, menimpa) |
 
-> 📷 *Gambar menyusul:* jendela Berkas BPJS — tabel slot dengan tombol Generate/Upload/Lihat (img/cmx-02-berkas-bpjs.jpg)
+![Jendela Berkas BPJS — tabel slot dengan tombol Generate/Upload/Lihat](img/cmx-02-berkas-bpjs.jpg)
 
 | Tombol | Hasil |
 |---|---|
@@ -251,7 +251,7 @@ Menu **Casemix → Kontrol Klaim Rawat Inap** memantau pasien **yang masih diraw
 masuk, dan perbandingan **Tarif RS vs INA-CBG** (diambil dari hasil grouping INA-CBG terakhir bila sudah ada).
 Gunanya memberi tanda dini bila biaya perawatan mulai melampaui tarif paket, sebelum pasien pulang.
 
-> 📷 *Gambar menyusul:* Kontrol Klaim Rawat Inap — kolom Tarif RS vs INA-CBG (img/cmx-09-kontrol-klaim-ri.jpg)
+![Kontrol Klaim Rawat Inap — kolom Tarif RS vs INA-CBG](img/cmx-09-kontrol-klaim-ri.jpg)
 
 ---
 

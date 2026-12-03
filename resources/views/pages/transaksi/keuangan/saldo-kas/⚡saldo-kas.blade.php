@@ -172,7 +172,7 @@ new class extends Component {
         @endphp
         <x-page-title
             title="Saldo Kas Per Tanggal"
-            subtitle="{{ $saldoKasSubtitle }}" />
+            :subtitle="$saldoKasSubtitle" />
     @endunless
 
     <div class="w-full flex flex-col bg-surface-soft dark:bg-gray-800 {{ $embedded ? 'h-full' : 'h-[calc(100vh-5rem)]' }}">

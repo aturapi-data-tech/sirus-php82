@@ -235,6 +235,7 @@ new class extends Component {
                             <option value="P">Terdaftar</option>
                             <option value="C">Proses</option>
                             <option value="H">Selesai</option>
+                            <option value="F">Batal</option>
                         </x-select-input>
                     </div>
 
@@ -303,22 +304,19 @@ new class extends Component {
                             @forelse($this->rows as $index => $row)
                                 @php
                                     $statusCode = $row->checkup_status ?? '';
-                                    $isSelesai = $statusCode === 'H';
-                                    $isProses = $statusCode === 'C';
-                                    $isTerdaftar = $statusCode === 'P';
-
-                                    $statusText = $isSelesai
-                                        ? 'Selesai'
-                                        : ($isProses
-                                            ? 'Proses'
-                                            : ($isTerdaftar
-                                                ? 'Terdaftar'
-                                                : '-'));
-                                    $statusVariant = $isSelesai
-                                        ? 'success'
-                                        : ($isProses
-                                            ? 'warning'
-                                            : 'gray');
+                                    $statusText = match ($statusCode) {
+                                        'H' => 'Selesai',
+                                        'C' => 'Proses',
+                                        'P' => 'Terdaftar',
+                                        'F' => 'Batal',
+                                        default => '-',
+                                    };
+                                    $statusVariant = match ($statusCode) {
+                                        'H' => 'success',
+                                        'C' => 'warning',
+                                        'F' => 'danger',
+                                        default => 'gray',
+                                    };
 
                                     $layanan = strtoupper($row->checkup_rjri ?? '');
                                     // Warna layanan — samakan dengan display rekam medis (display-pasien): +border.
@@ -362,13 +360,17 @@ new class extends Component {
                                     // selama pemeriksaan belum selesai/batal (status P/C).
                                     $isCito = ($row->cito_status ?? null) === '1';
                                     $citoAktif = $isCito && in_array($row->checkup_status, ['P', 'C'], true);
+                                    // Batal (lab sendiri F / kunjungan induk F): baris & aksi mengikuti pola Pelayanan RJ.
+                                    $isBatal = $statusCode === 'F' || $statusInduk === 'F';
                                 @endphp
 
                                 <tr wire:key="daftar-laborat-{{ $row->checkup_no ?? $index }}"
                                     class="transition rounded-2xl shadow-sm ring-1 ring-hairline dark:ring-gray-700 hover:shadow-lg
-                                        {{ $citoAktif
-                                            ? 'bg-red-50 dark:bg-red-900/10 border-l-4 border-red-500 hover:bg-red-100 dark:hover:bg-red-900/20'
-                                            : 'bg-canvas dark:bg-gray-900 hover:bg-surface-soft dark:hover:bg-gray-800' }}">
+                                        {{ $isBatal
+                                            ? 'bg-error/5 dark:bg-red-900/10 hover:shadow-md hover:bg-error/10 dark:hover:bg-red-900/20 border-l-4 border-error'
+                                            : ($citoAktif
+                                                ? 'bg-red-50 dark:bg-red-900/10 border-l-4 border-red-500 hover:bg-red-100 dark:hover:bg-red-900/20'
+                                                : 'bg-canvas dark:bg-gray-900 hover:bg-surface-soft dark:hover:bg-gray-800') }}">
 
                                     {{-- NO --}}
                                     <td class="px-6 py-4 align-top">
@@ -439,6 +441,29 @@ new class extends Component {
 
                                     {{-- AKSI --}}
                                     <td class="px-6 py-4 text-center align-top">
+                                        @if ($isBatal)
+                                            {{-- Batal: aksi tidak diakses — ikon & teks sama dengan Pelayanan RJ --}}
+                                            <div class="flex flex-col items-center gap-2 text-center">
+                                                <div class="text-red-500 dark:text-red-400">
+                                                    <svg class="w-8 h-8 mx-auto" fill="none" stroke="currentColor"
+                                                        viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                                            stroke-width="1.5"
+                                                            d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                    </svg>
+                                                </div>
+                                                <span class="text-xs text-red-600 dark:text-red-400 font-semibold">
+                                                    {{ $statusCode === 'F' ? 'Pemeriksaan Batal' : 'Pasien Batal' }}
+                                                </span>
+                                                <span class="text-xs text-muted dark:text-gray-400">
+                                                    @if ($statusCode === 'F')
+                                                        Tidak ada<br>proses lanjutan
+                                                    @else
+                                                        Konfirmasi ke<br>Pendaftaran
+                                                    @endif
+                                                </span>
+                                            </div>
+                                        @else
                                         <x-primary-button type="button"
                                             wire:click="openDetail('{{ $row->checkup_no }}')"
                                             wire:loading.attr="disabled"
@@ -455,6 +480,7 @@ new class extends Component {
                                                 <x-loading /> Memuat...
                                             </span>
                                         </x-primary-button>
+                                        @endif
                                     </td>
 
                                 </tr>

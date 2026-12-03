@@ -54,7 +54,7 @@ Laporan pendukung: **Laporan Keuangan → Piutang Pasien (Cicilan / Bon)**.
 Menu **Keuangan → Penerimaan Kas TU**. Halaman menampilkan transaksi satu bulan (isian **Bulan**, format
 mm/yyyy) dengan kotak **Total Periode** di kanan atas.
 
-> 📷 *Gambar menyusul:* daftar Penerimaan Kas TU dengan filter Bulan dan Total Periode (img/kas-01-daftar-ci.jpg)
+![Daftar Penerimaan Kas TU dengan filter Bulan dan Total Periode](img/kas-01-daftar-ci.jpg)
 
 Klik **Tambah Penerimaan Kas** → jendela **Entri Penerimaan Kas**:
 
@@ -69,7 +69,7 @@ Klik **Tambah Penerimaan Kas** → jendela **Entri Penerimaan Kas**:
 
 Tekan **Simpan & Posting**. Transaksi langsung berstatus **Posted**.
 
-> 📷 *Gambar menyusul:* jendela Entri Penerimaan Kas, urutan Enter dari Tanggal sampai Simpan (img/kas-02-entri-ci.jpg)
+![Jendela Entri Penerimaan Kas, urutan Enter dari Tanggal sampai Simpan](img/kas-02-entri-ci.jpg)
 
 > 💡 Form bisa diisi tanpa mouse: **Enter** berpindah Tanggal → Shift → Akun Penerimaan → Keterangan → Nominal →
 > Akun Kas → tombol Simpan. Setelah tersimpan, jendela **tetap terbuka** dan kedua akun dipertahankan — tinggal
@@ -118,7 +118,7 @@ menambah.
 Menu **Keuangan → Saldo Kas** (judul halaman **Saldo Kas Per Tanggal**). Layar yang sama juga terbuka dari
 tombol **Cek Saldo Kas** di layar kasir. Isinya: setiap akun kas milik Anda dengan saldonya.
 
-> 📷 *Gambar menyusul:* Saldo Kas tampilan Per Shift — daftar akun kas, kolom Saldo Per tanggal / Akhir Shift (img/kas-03-saldo-kas.jpg)
+![Saldo Kas tampilan Per Shift — daftar akun kas, kolom Saldo Per tanggal / Akhir Shift](img/kas-03-saldo-kas.jpg)
 
 | Isian | Pilihan | Maksudnya |
 |---|---|---|
@@ -144,9 +144,9 @@ induk (ubah di sana, bukan di jendela ini).
 | **Unduh Data Excel** | Rincian transaksi + saldo awal/akhir, untuk dicocokkan di Excel |
 | **Cetak Rekapan** | Per Shift: **laporan operan** satu shift (saldo awal, masuk, keluar, saldo akhir, kolom tanda tangan serah terima). Harian: rekap total per jenis transaksi sehari |
 
-> 📷 *Gambar menyusul:* jendela Riwayat Transaksi dengan kartu Rekap per Jenis terbuka (img/kas-04-riwayat-kas.jpg)
+![Jendela Riwayat Transaksi dengan kartu Rekap per Jenis terbuka](img/kas-04-riwayat-kas.jpg)
 
-> 📷 *Gambar menyusul:* cetakan laporan operan shift dengan kolom tanda tangan (img/kas-05-operan-shift.jpg)
+![Cetakan laporan operan shift dengan kolom tanda tangan](img/kas-05-operan-shift.jpg)
 
 > 💡 **Serah terima kas antar shift**: buka Saldo Kas **Per Shift**, pilih shift yang selesai → **Riwayat** →
 > **Cetak Rekapan**. Hitung uang fisik, cocokkan dengan saldo akhir, lalu kedua petugas menandatangani kertasnya.
@@ -177,7 +177,7 @@ pelunasan dan di laporan Piutang Pasien, jadi angkanya selalu cocok.
 
 Menu **Keuangan → Pembayaran Piutang Per Pasien**.
 
-> 📷 *Gambar menyusul:* layar Pembayaran Piutang Per Pasien — kolom kiri pasien & ringkasan, kanan daftar nota (img/kas-06-piutang-pasien.jpg)
+![Layar Pembayaran Piutang Per Pasien — kolom kiri pasien & ringkasan, kanan daftar nota](img/kas-06-piutang-pasien.jpg)
 
 | Langkah | Isi | Keterangan |
 |---|---|---|
@@ -205,7 +205,7 @@ Klik baris nota di tabel untuk melihat **riwayat pembayarannya** (Tanggal, Akun 
 dibagi **FIFO**: nota terlama dilunasi dulu, sisanya menjadi cicilan pada nota berikutnya. Periksa di sini bila
 salah ketik (mis. 30.000 tertulis 300.000) sebelum menyetujui.
 
-> 📷 *Gambar menyusul:* dialog Konfirmasi Pembayaran Piutang — nota yang LUNAS dan yang masih bersisa (img/kas-07-konfirmasi-piutang.jpg)
+![Dialog Konfirmasi Pembayaran Piutang — nota yang LUNAS dan yang masih bersisa](img/kas-07-konfirmasi-piutang.jpg)
 
 Setelah disetujui: *"Pembayaran Rp … berhasil — N nota lunas, M nota cicilan."* dan kwitansi siap dicetak.
 
@@ -235,7 +235,7 @@ tampil bila:
 
 Menu **Keuangan → Pelunasan Klaim BPJS & Kronis**. Dipakai saat dana klaim BPJS bulan tertentu sudah masuk.
 
-> 📷 *Gambar menyusul:* tab BPJS Rawat Jalan, Bulan Klaim, tombol Centang semua di halaman ini dan Proses & Lunaskan (img/kas-08-pelunasan-bpjs.jpg)
+![Tab BPJS Rawat Jalan, Bulan Klaim, tombol Centang semua di halaman ini dan Proses & Lunaskan](img/kas-08-pelunasan-bpjs.jpg)
 
 | Langkah | Isi |
 |---|---|
@@ -273,7 +273,7 @@ Menu **Laporan Keuangan → Piutang Pasien (Cicilan / Bon)** — hanya baca.
 Tombol pada baris membuka rincian **Administrasi** pasien dalam mode baca saja — berguna untuk menjelaskan
 rincian tagihan saat pasien datang melunasi.
 
-> 📷 *Gambar menyusul:* laporan Piutang Pasien dengan filter Klaim UMUM dan tombol Unduh Excel (img/kas-09-laporan-piutang.jpg)
+![Laporan Piutang Pasien dengan filter Klaim UMUM dan tombol Unduh Excel](img/kas-09-laporan-piutang.jpg)
 
 ---
 

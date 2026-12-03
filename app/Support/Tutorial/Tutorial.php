@@ -46,28 +46,98 @@ final class Tutorial
      */
     public const SESI = [
         ['judul' => 'Mulai di Sini', 'untuk' => 'Semua petugas', 'bagian' => ['00']],
-        ['judul' => 'Sesi 0 · Persiapan Data (Master)', 'untuk' => 'Admin, IT, kepala unit (sekali di awal)', 'bagian' => ['13', '14', '15', '16', '17', '18', '19']],
+        ['judul' => 'Sesi 0 · Persiapan Data (Master)', 'untuk' => 'Admin, IT, kepala unit (sekali di awal) · Down Time: semua unit · Bagian 35: Admin/IT', 'bagian' => ['13', '14', '15', '16', '17', '18', '19', '33', '35']],
         ['judul' => 'Sesi 1 · Rawat Jalan', 'untuk' => 'Pendaftaran, perawat & dokter poli', 'bagian' => ['01', '02', '03']],
         ['judul' => 'Sesi 2 · Penunjang', 'untuk' => 'Laboratorium, radiologi, dokter', 'bagian' => ['04', '05']],
         ['judul' => 'Sesi 3 · UGD', 'untuk' => 'Pendaftaran, perawat & dokter UGD', 'bagian' => ['06', '07']],
-        ['judul' => 'Sesi 4 · Rawat Inap', 'untuk' => 'Admisi, perawat ruangan, DPJP', 'bagian' => ['08', '09', '10']],
+        ['judul' => 'Sesi 4 · Rawat Inap', 'untuk' => 'Admisi, perawat ruangan, DPJP, gizi', 'bagian' => ['08', '09', '10', '30']],
         ['judul' => 'Sesi 5 · Kamar Operasi & Transfer', 'untuk' => 'Tim OK, petugas RJ/UGD/RI', 'bagian' => ['11', '12']],
-        ['judul' => 'Sesi 6 · Apotek', 'untuk' => 'Apoteker & asisten apoteker', 'bagian' => ['20', '21']],
+        ['judul' => 'Sesi 6 · Apotek', 'untuk' => 'Apoteker & asisten apoteker', 'bagian' => ['20', '21', '31']],
         ['judul' => 'Sesi 7 · Kasir', 'untuk' => 'Kasir RJ, UGD & rawat inap', 'bagian' => ['22', '23']],
         ['judul' => 'Sesi 8 · Gudang & Hutang Supplier', 'untuk' => 'Gudang farmasi/umum, keuangan', 'bagian' => ['24', '25']],
         ['judul' => 'Sesi 9 · Keuangan', 'untuk' => 'Tata usaha & akuntansi', 'bagian' => ['26', '27']],
-        ['judul' => 'Sesi 10 · Casemix', 'untuk' => 'Petugas casemix / klaim', 'bagian' => ['28']],
+        ['judul' => 'Sesi 10 · Casemix & Pelaporan', 'untuk' => 'Petugas casemix / klaim, MR (SATUSEHAT), TU, manajemen', 'bagian' => ['28', '32', '34', '36']],
         ['judul' => 'Sesi 11 · Rujukan Antar RS', 'untuk' => 'Dokter & perawat RJ/UGD/RI, admisi IGD & ranap', 'bagian' => ['29']],
     ];
 
+    /** Role yang melihat SEMUA bagian (pengawas lintas unit). Huruf kecil, dibandingkan setelah trim. */
+    public const ROLE_SEMUA_BAGIAN = ['admin', 'manager medis', 'manager umum'];
+
     /**
-     * Daftar bagian dikelompokkan per sesi (urutan belajar).
+     * PERAN PEMBACA per bagian — daftar isi & tombol sebelum/berikutnya hanya memuat bagian untuk role user
+     * (permintaan user Des 2026: "biar nggak semua role keluar"). Kunci = nomor depan berkas; nilai = role
+     * (huruf kecil) SELAIN ROLE_SEMUA_BAGIAN. '*' = semua petugas. Bagian yang belum dipetakan = semua petugas,
+     * supaya bagian baru tidak hilang diam-diam. Ini penyaring tampilan, BUKAN hak akses: tautan langsung antar
+     * bagian tetap terbuka (lihat halaman tutorial).
+     */
+    public const PERAN = [
+        '00' => ['*'],
+        '01' => ['mr', 'tu', 'supervisor tu'],
+        '02' => ['perawat'],
+        '03' => ['dokter'],
+        '04' => ['dokter', 'perawat', 'laboratorium', 'supervisor penunjang'],
+        '05' => ['dokter', 'perawat', 'radiologi', 'supervisor penunjang'],
+        '06' => ['mr', 'tu', 'supervisor tu', 'perawat'],
+        '07' => ['perawat', 'dokter'],
+        '08' => ['mr', 'tu', 'supervisor tu', 'perawat'],
+        '09' => ['perawat', 'dokter', 'apoteker', 'gizi', 'laboratorium', 'radiologi'],
+        '10' => ['dokter', 'perawat', 'mr', 'tu', 'supervisor tu'],
+        '11' => ['dokter', 'perawat'],
+        '12' => ['perawat', 'mr', 'tu', 'supervisor tu'],
+        '13' => ['supervisor tu', 'supervisor penunjang'],
+        '14' => [],
+        '15' => [],
+        '16' => ['laboratorium', 'supervisor penunjang'],
+        '17' => ['apoteker', 'gudang obat'],
+        '18' => [],
+        '19' => ['supervisor tu', 'supervisor penunjang'],
+        '20' => ['apoteker'],
+        '21' => ['apoteker', 'tu', 'supervisor tu'],
+        '22' => ['tu', 'supervisor tu'],
+        '23' => ['tu', 'supervisor tu'],
+        '24' => ['gudang obat', 'gudang non medis', 'apoteker', 'tu', 'supervisor tu'],
+        '25' => ['tu', 'supervisor tu'],
+        '26' => ['tu', 'supervisor tu'],
+        '27' => ['tu', 'supervisor tu'],
+        '28' => ['casemix', 'tu', 'supervisor tu'],
+        '29' => ['mr', 'dokter', 'perawat'],
+        '30' => ['gizi'],
+        '31' => ['apoteker'],
+        '32' => ['casemix', 'tu', 'supervisor tu'],
+        '33' => ['*'],
+        '34' => ['supervisor penunjang', 'tu', 'supervisor tu'],
+        '35' => [],
+        '36' => ['mr', 'dokter', 'perawat'],
+    ];
+
+    /** @return list<string> role user yang login (huruf kecil, trim — ada nama role bertrailing spasi) */
+    public static function peranUser(): array
+    {
+        $user = auth()->user();
+
+        return $user ? $user->getRoleNames()->map(fn ($r) => trim(strtolower((string) $r)))->all() : [];
+    }
+
+    /** @param list<string>|null $peran null = tanpa saringan (semua bagian) */
+    public static function untukPeran(string $slug, ?array $peran): bool
+    {
+        if ($peran === null || array_intersect($peran, self::ROLE_SEMUA_BAGIAN) !== []) {
+            return true;
+        }
+        $boleh = self::PERAN[substr($slug, 0, 2)] ?? ['*'];
+
+        return in_array('*', $boleh, true) || array_intersect($peran, $boleh) !== [];
+    }
+
+    /**
+     * Daftar bagian dikelompokkan per sesi (urutan belajar), disaring ke peran pembaca bila $peran diberikan.
      *
+     * @param  list<string>|null  $peran  hasil peranUser(); null = semua bagian
      * @return list<array{judul: string, untuk: string, bagian: array<string, string>}>  bagian = slug => judul
      */
-    public static function sesi(): array
+    public static function sesi(?array $peran = null): array
     {
-        $semua = self::daftar();
+        $semua = array_filter(self::daftar(), fn ($slug) => self::untukPeran($slug, $peran), ARRAY_FILTER_USE_KEY);
         $perNomor = [];
         foreach (array_keys($semua) as $slug) {
             $perNomor[substr($slug, 0, 2)] = $slug;
@@ -97,11 +167,11 @@ final class Tutorial
         return $hasil;
     }
 
-    /** @return array<string, string> slug => judul, urut sesi belajar (untuk tombol sebelum/berikutnya) */
-    public static function daftarUrutBelajar(): array
+    /** @return array<string, string> slug => judul, urut sesi belajar (untuk tombol sebelum/berikutnya); $peran seperti sesi() */
+    public static function daftarUrutBelajar(?array $peran = null): array
     {
         $hasil = [];
-        foreach (self::sesi() as $s) {
+        foreach (self::sesi($peran) as $s) {
             $hasil += $s['bagian'];
         }
 

@@ -59,7 +59,7 @@ Menu **Keuangan → Buku Besar**.
 Kotak ringkasan: **Saldo Awal** (saldo akhir hari sebelum tanggal 1), **Debit**, **Kredit**; saldo akhir bulan ada di baris paling bawah tabel.
 Tabel: **Tanggal · Deskripsi · Lawan Akun · Debit · Kredit · Saldo** berjalan.
 
-> 📷 *Gambar menyusul:* Buku Besar satu akun kas — ringkasan Saldo Awal/Debit/Kredit dan tabel mutasi (img/lap-01-buku-besar.jpg)
+![Buku Besar satu akun kas — ringkasan Saldo Awal/Debit/Kredit dan tabel mutasi](img/lap-01-buku-besar.jpg)
 
 Arah saldo mengikuti sifat akun: akun bersaldo **D** (aset, beban) bertambah oleh debit; akun bersaldo **K**
 (hutang, modal, pendapatan) bertambah oleh kredit.
@@ -73,7 +73,7 @@ Arah saldo mengikuti sifat akun: akun bersaldo **D** (aset, beban) bertambah ole
 
 Menu **Keuangan → Laporan Laba Rugi**.
 
-> 📷 *Gambar menyusul:* Laporan Laba Rugi — template L1, kotak Laba Bersih Bulan & YTD (img/lap-02-laba-rugi.jpg)
+![Laporan Laba Rugi — template L1, kotak Laba Bersih Bulan & YTD](img/lap-02-laba-rugi.jpg)
 
 | Isian | Isi | Keterangan |
 |---|---|---|
@@ -98,7 +98,7 @@ Hal yang perlu dicek sebelum laporan diserahkan:
 
 Menu **Keuangan → Laporan Neraca**.
 
-> 📷 *Gambar menyusul:* Laporan Neraca — Total Aktiva, Total Pasiva dan badge Seimbang (img/lap-03-neraca.jpg)
+![Laporan Neraca — Total Aktiva, Total Pasiva dan Selisih; merah = belum seimbang (mis. saldo awal belum lengkap)](img/lap-03-neraca.jpg)
 
 | Isian | Isi |
 |---|---|
@@ -137,7 +137,7 @@ berakhir. Satu menu, tiga tab — urutannya bebas:
 
 Buka **Cara Pakai — Tutup Buku Tahunan** di layar untuk ringkasan rumusnya.
 
-> 📷 *Gambar menyusul:* tab Saldo Akun setelah Hitung — ringkasan Akun, Σ Kas & Bank, Sama/Beda/Baru (img/lap-04-tutup-buku-akun.jpg)
+![Tab Saldo Akun setelah Hitung — ringkasan Akun, Σ Kas & Bank, Sama/Beda/Baru](img/lap-04-tutup-buku-akun.jpg)
 
 ### Langkah (sama di ketiga tab)
 
@@ -188,7 +188,7 @@ Catatan per tab:
 Menu **Keuangan → Analisa Perputaran Obat**. Menyorot obat yang laku rutin (**Fast**), jarang (**Slow**), dan
 tidak bergerak sama sekali (**Dead**) supaya modal stok yang mengendap terlihat.
 
-> 📷 *Gambar menyusul:* Analisa Perputaran Obat — kartu Fast/Slow/Dead/Total Item Aktif dan tabel (img/lap-06-perputaran-obat.jpg)
+![Analisa Perputaran Obat — kartu Fast/Slow/Dead/Total Item Aktif dan tabel](img/lap-06-perputaran-obat.jpg)
 
 | Isian | Pilihan |
 |---|---|
@@ -216,7 +216,7 @@ Jual** (target cakupan 1–3 bulan, dibulatkan ke isi box; usulan harga jual = h
 master, juga versi bila PPN ditanggung RS), **Riwayat Pembelian**, **Distribusi ke Apotek & Ruangan**, dan
 **Pergerakan per Bulan**.
 
-> 📷 *Gambar menyusul:* jendela Evaluasi satu obat — Usulan Order & Harga Jual (img/lap-07-evaluasi-obat.jpg)
+![Jendela Evaluasi satu obat — Usulan Order & Harga Jual](img/lap-07-evaluasi-obat.jpg)
 
 > ⚠️ Klasifikasi dihitung **per lokasi** — obat yang mati di gudang bisa aktif di apotek; periksa keduanya.
 > **Tanggal kedaluwarsa belum diperhitungkan**: stok yang hampir ED tetap dihitung tersedia, jadi anggap angka

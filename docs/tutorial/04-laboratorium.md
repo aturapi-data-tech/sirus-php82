@@ -202,7 +202,7 @@ membaca hasilnya di EMR.
 **Cetak Hasil Laboratorium** (muncul setelah Selesai, di samping lencana **Sudah Selesai**) — hasil per kategori,
 penanda Tinggi/Rendah/KRITIS, kesimpulan, **Petugas Laboratorium**, dan **Dokter Penanggung Jawab** laboratorium.
 
-> 📷 *Gambar menyusul:* cetakan hasil laboratorium (img/lab-06-cetak.jpg)
+![Cetakan hasil laboratorium](img/lab-06-cetak.jpg)
 
 ### 5.1 Batal
 
@@ -232,7 +232,7 @@ Penunjang). Petugas lab yang salah input minta atasan.
 3. Klik **Upload Hasil** → pilih **File** (PDF atau JPG, maks 5 MB) + **Keterangan (opsional)** → **Upload**. Yang sudah
    ada bisa **Lihat PDF** atau **Replace**.
 
-> 📷 *Gambar menyusul:* daftar Upload Hasil Lab Luar (img/lab-07-lab-luar.jpg)
+![Daftar Upload Hasil Lab Luar](img/lab-07-lab-luar.jpg)
 
 ---
 

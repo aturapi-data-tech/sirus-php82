@@ -1080,7 +1080,7 @@ new class extends Component {
                             <div>
                                 <x-input-label value="Tanggal" :required="true" />
                                 <x-text-input type="text" wire:model="rcvDate" placeholder="dd/mm/yyyy hh:mm:ss"
-                                    class="w-full mt-1" x-ref="inputRcvDate" @disabled($isReadOnly)
+                                    class="w-full mt-1" x-ref="inputRcvDate" :disabled="$isReadOnly"
                                     x-on:keydown.enter.prevent="$refs.lovSupplierWrapper?.querySelector('input:not([disabled])')?.focus()" />
                             </div>
                             <div x-ref="lovSupplierWrapper">
@@ -1091,7 +1091,7 @@ new class extends Component {
                             <div>
                                 <x-input-label value="Keterangan" />
                                 <x-text-input type="text" wire:model="rcvDesc" placeholder="Keterangan penerimaan"
-                                    class="w-full mt-1" x-ref="inputRcvDesc" @disabled($isReadOnly)
+                                    class="w-full mt-1" x-ref="inputRcvDesc" :disabled="$isReadOnly"
                                     x-on:keydown.enter.prevent="$refs.entryProductWrapper?.querySelector('input:not([disabled])')?.focus()" />
                             </div>
                         </div>

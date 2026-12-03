@@ -731,11 +731,13 @@ new class extends Component {
                                 'H' => 'Selesai',
                                 'C' => 'Proses',
                                 'P' => 'Terdaftar',
+                                'F' => 'Batal',
                                 default => '-',
                             };
                             $stVariant = match ($st) {
                                 'H' => 'success',
                                 'C' => 'warning',
+                                'F' => 'danger',
                                 default => 'gray',
                             };
                         @endphp
@@ -892,6 +894,13 @@ new class extends Component {
                                     </x-confirm-button>
                                 </span>
                             @endcan
+                        @endif
+
+                        @if ($st === 'F')
+                            <span class="inline-flex items-center gap-1.5 text-sm font-medium text-error dark:text-red-400">
+                                <x-ikon nama="batalkan" ukuran="w-4 h-4" />
+                                Pemeriksaan ini sudah dibatalkan — tidak ada proses lanjutan.
+                            </span>
                         @endif
 
                         {{-- Keterangan kenapa batal di-disable (status transaksi induk) --}}

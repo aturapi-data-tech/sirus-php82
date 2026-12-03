@@ -49,7 +49,7 @@ default bulan berjalan (filter **Bulan** `mm/yyyy`) dan bisa difilter **Status**
 | **Daftar Tunggu** | Posting dibatalkan, menunggu perbaikan | **Belum** masuk | Tidak ada |
 | **Batal** | Dibatalkan permanen | Tidak masuk | Tidak ada |
 
-> 📷 *Gambar menyusul:* daftar Obat dari PBF dengan filter Bulan & Status (img/gdg-01-daftar-penerimaan.jpg)
+![Daftar Obat dari PBF dengan filter Bulan & Status](img/gdg-01-daftar-penerimaan.jpg)
 
 ### 2.1 Data Penerimaan & keranjang
 
@@ -76,7 +76,7 @@ Lalu isi barang di **Tambah Barang / Keranjang** satu per satu:
 Tekan **Enter** di kolom **ED** untuk memasukkan barang ke keranjang (*"Barang ditambahkan ke keranjang."*). Obat yang
 sama dimasukkan dua kali **menimpa** baris lama, tidak menambah baris baru.
 
-> 📷 *Gambar menyusul:* form Tambah Obat dari PBF — Data Penerimaan dan baris entri Barang/Qty/Harga/Disc/Batch/ED (img/gdg-02-form-penerimaan.jpg)
+![Form Tambah Obat dari PBF — Data Penerimaan dan baris entri Barang/Qty/Harga/Disc/Batch/ED](img/gdg-02-form-penerimaan.jpg)
 
 **Harga beli berubah?** Setelah Enter di kolom Harga, SIRUS membandingkan dengan harga master: muncul *"Harga … NAIK,
 dari Rp … menjadi Rp …"* (atau TURUN) dan kotak kuning *"Update harga di master barang?"* → **Ya, Update** / **Tidak**.
@@ -110,9 +110,9 @@ Klik **Simpan & Posting** → dialog **Konfirmasi Posting** menampilkan Supplier
 sekarang, akun kas · shift, dan status **LUNAS** atau **HUTANG Rp …**. Periksa, lalu **Ya, posting**:
 *"Obat dari PBF — status Hutang, disimpan & diposting."* (atau *"— lunas, …"*).
 
-> 📷 *Gambar menyusul:* jendela Pembayaran — Diskon, PPN, Materai, Bayar, Akun Kas, Shift (img/gdg-03-pembayaran-penerimaan.jpg)
+![Jendela Pembayaran — Diskon, PPN, Materai, Bayar, Akun Kas, Shift](img/gdg-03-pembayaran-penerimaan.jpg)
 
-> 📷 *Gambar menyusul:* dialog Konfirmasi Posting dengan badge HUTANG (img/gdg-04-konfirmasi-posting.jpg)
+![Dialog Konfirmasi Posting dengan badge HUTANG](img/gdg-04-konfirmasi-posting.jpg)
 
 ### 2.3 Efek posting
 
@@ -167,7 +167,7 @@ dan hutang supplier bertambah (beserta diskon, materai, dan PPN-nya). Pembayaran
 > ⚠️ Untuk barang tanpa batch/ED (mis. ATK), kolom **Batch** dan **ED** tetap wajib. Sepakati isian baku, mis. Batch
 > `-` dan ED akhir tahun, supaya seragam.
 
-> 📷 *Gambar menyusul:* daftar Barang Non-Medis dari Supplier (img/gdg-05-penerimaan-non-medis.jpg)
+![Daftar Barang Non-Medis dari Supplier](img/gdg-05-penerimaan-non-medis.jpg)
 
 ---
 
@@ -195,9 +195,9 @@ Klik **Buat Transfer Baru**:
 
 Berhasil: *"Transfer #… berhasil diproses — stok sudah tercatat."* Status menjadi **Sudah Diproses**.
 
-> 📷 *Gambar menyusul:* daftar Transfer Stok dengan tab Dari Gudang Medis / Dari Apotek / Masuk dari Ruangan (img/gdg-06-transfer-daftar.jpg)
+![Daftar Transfer Stok dengan tab Dari Gudang Medis / Dari Apotek / Masuk dari Ruangan](img/gdg-06-transfer-daftar.jpg)
 
-> 📷 *Gambar menyusul:* form transfer — Dari (terkunci), Ke, Obat + badge saldo, Qty, ED (img/gdg-07-transfer-form.jpg)
+![Form transfer — Dari (terkunci), Ke, Obat + badge saldo, Qty, ED](img/gdg-07-transfer-form.jpg)
 
 | Efek | Keterangan |
 |---|---|
@@ -234,7 +234,7 @@ Tiga menu dengan tampilan sama: **Kartu Stock — Gudang Medis**, **Kartu Stock 
 3. Kanan: **Data Obat**, ringkasan **Saldo Awal · Total Masuk · Total Keluar · Saldo Akhir**, dan **History Mutasi**
    berkolom **Tanggal · Status · Keterangan · Masuk · Keluar · Saldo** (terbaru di atas, baris **SA** = saldo awal).
 
-> 📷 *Gambar menyusul:* Kartu Stock Gudang — daftar obat kiri, ringkasan saldo & history mutasi kanan (img/gdg-08-kartu-stock.jpg)
+![Kartu Stock Gudang — daftar obat kiri, ringkasan saldo & history mutasi kanan](img/gdg-08-kartu-stock.jpg)
 
 Kode status yang muncul:
 
@@ -257,7 +257,7 @@ Non-Medis: **Admin, Tu**) dan hanya **tahun berjalan**.
 Selisih dicatat sebagai baris **SO+** (fisik lebih) atau **SO−** (fisik kurang) bertanggal hari ini; saldo awal tidak
 diubah. Bila sama: *"Stock fisik sama dengan catatan — tidak ada selisih untuk dicatat."*
 
-> 📷 *Gambar menyusul:* kotak Stock Opname dengan saklar Edit Aktif dan pratinjau selisih (img/gdg-09-stock-opname.jpg)
+![Kotak Stock Opname dengan saklar Edit Aktif dan pratinjau selisih](img/gdg-09-stock-opname.jpg)
 
 > ⚠️ Baris opname tidak bisa dihapus. Salah ketik dibetulkan dengan opname berikutnya. Opname tahun lalu ditolak:
 > *"Data terkunci. Opname hanya boleh dilakukan untuk tahun berjalan (…)."*

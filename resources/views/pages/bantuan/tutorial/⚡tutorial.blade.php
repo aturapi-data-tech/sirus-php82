@@ -11,21 +11,23 @@ new class extends Component {
 
     public function mount(?string $bagian = null): void
     {
-        $daftar = Tutorial::daftarUrutBelajar();
-        $this->bagian = Tutorial::ada($bagian) ? $bagian : (string) array_key_first($daftar);
+        // Tanpa slug → bagian pertama UNTUK PERAN user. Slug di luar peran tetap dibuka (tautan antar-bagian
+        // seperti "lihat Master Dokter" tidak boleh mati) — hanya tidak tampil di daftar isi (Tutorial::PERAN).
+        $daftar = $this->daftar;
+        $this->bagian = Tutorial::ada($bagian) ? $bagian : (string) (array_key_first($daftar) ?? array_key_first(Tutorial::daftarUrutBelajar()));
     }
 
-    /** slug => judul, urut sesi belajar (tombol sebelum/berikutnya ikut urutan ini). */
+    /** slug => judul untuk peran user, urut sesi belajar (tombol sebelum/berikutnya ikut urutan ini). */
     #[Computed]
     public function daftar(): array
     {
-        return Tutorial::daftarUrutBelajar();
+        return Tutorial::daftarUrutBelajar(Tutorial::peranUser());
     }
 
     #[Computed]
     public function sesi(): array
     {
-        return Tutorial::sesi();
+        return Tutorial::sesi(Tutorial::peranUser());
     }
 
     #[Computed]
@@ -97,6 +99,11 @@ new class extends Component {
                     <article class="min-w-0">
                         @if ($isi)
                             <h1 class="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{{ $isi['judul'] }}</h1>
+                            @if ($posisi === false)
+                                <p class="px-3 py-2 mb-4 text-sm border rounded-lg text-body bg-surface-soft border-hairline dark:bg-gray-900 dark:border-gray-700 dark:text-gray-300">
+                                    Bagian ini tidak ada di daftar tutorial untuk peran Anda; dibuka karena ditautkan dari bagian lain.
+                                </p>
+                            @endif
                             <div class="md-doc md-tutorial">{!! $isi['html'] !!}</div>
 
                             <div class="flex items-center justify-between gap-4 pt-6 mt-10 border-t border-gray-200 dark:border-gray-700">

@@ -1151,8 +1151,8 @@ new class extends Component {
     </x-modal>
 
     {{-- RIWAYAT BAYAR per supplier — termasuk nota yang sudah Lunas (jalan ke Hapus salah bayar) --}}
-    <x-modal name="riwayat-hutang-pbf" size="full" focusable>
-        <div class="flex flex-col">
+    <x-modal name="riwayat-hutang-pbf" size="full" height="full" focusable>
+        <div class="flex flex-col h-full">
             <x-modul-dokumen.header judul="Riwayat Pembayaran Hutang PBF" tutup="tutupRiwayat"
                 ikon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z">
                 Semua kas keluar pembayaran hutang supplier ini tahun berjalan — termasuk yang notanya sudah Lunas.
@@ -1164,9 +1164,9 @@ new class extends Component {
                 </x-slot:badge>
             </x-modul-dokumen.header>
 
-            <div class="p-5 overflow-x-auto">
+            <div class="flex-1 min-h-0 p-5 overflow-auto">
                 <table class="w-full text-sm">
-                    <thead class="text-left text-muted bg-surface-soft dark:bg-gray-800 dark:text-gray-300">
+                    <thead class="sticky top-0 z-10 text-left text-muted bg-surface-soft dark:bg-gray-800 dark:text-gray-300">
                         <tr>
                             <th class="px-4 py-2 font-semibold">Tanggal</th>
                             <th class="px-4 py-2 font-semibold">Nota</th>

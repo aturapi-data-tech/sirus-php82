@@ -35,7 +35,7 @@ Keduanya juga ada sebagai tab di **Kasir → Antrian Kasir** ([Bagian 22 §10](2
 
 **Kasir → Pasien Rawat Inap** (judul layar *Pasien Rawat Inap — Kasir*).
 
-> 📷 *Gambar menyusul:* daftar Pasien Rawat Inap — kasir dengan filter status, klaim, bangsal (img/ksrri-01-daftar-pasien-ri.jpg)
+![Daftar Pasien Rawat Inap — kasir dengan filter status, klaim, bangsal](img/ksrri-01-daftar-pasien-ri.jpg)
 
 | Filter | Pilihan |
 |---|---|
@@ -66,7 +66,7 @@ SEP tidak dibuat dari sini — bila klaim diganti ke BPJS, buat SEP lewat Pendaf
 **••• → Administrasi** membuka **Administrasi Rawat Inap**. Kotak **Total Tagihan** di kanan atas bisa diklik untuk
 melihat rincian per pos.
 
-> 📷 *Gambar menyusul:* Administrasi Rawat Inap — Total Tagihan dibuka dan deretan 15 tab (img/ksrri-02-administrasi-ri.jpg)
+![Administrasi Rawat Inap — Total Tagihan dibuka dan deretan 15 tab](img/ksrri-02-administrasi-ri.jpg)
 
 | Tab | Isi | Catatan |
 |---|---|---|
@@ -86,6 +86,54 @@ melihat rincian per pos.
 Rincian di tab Kasir Pulang juga menampilkan **Admin RI** dan **Admin Usia 14+** — biaya admin rawat inap yang
 ditetapkan saat admisi/transfer.
 
+### Mengisi Visit, Konsul, Jasa Medis, Jasa Dokter & Lain-Lain
+
+Pola isinya sama dengan rawat jalan (form kiri, daftar kanan, **Enter** di kolom terakhir untuk menyimpan,
+🗑 untuk hapus — [Bagian 22 §4](22-kasir-rj-ugd.md#4-administrasi-membaca-tagihan)). Bedanya di rawat inap:
+
+| Tab | Isian | Tarif otomatis |
+|---|---|---|
+| **Visit** | **Dokter** → **Tanggal Kunjungan** (terisi jam sekarang; tombol ↻ untuk memperbarui) → **Tarif Kunjungan** | Dari master tarif visit dokter **per kelas kamar** pasien, kolom BPJS/umum sesuai klaim |
+| **Konsul** | **Dokter** → **Tanggal Konsul** → **Tarif** | Sama, dari tarif konsul dokter per kelas |
+| **Jasa Medis** | **Tanggal** → jasa → **Tarif** → **Qty** (1–100) | Tarif per kelas kamar (lencana di atas form, mis. *KELAS SATU • BPJS*) |
+| **Jasa Dokter** | **Tanggal** → **Dokter** → jasa → **Tarif** → **Qty** (1–100) | Tarif per kelas kamar sesuai klaim |
+| **Lain-Lain** | **Tanggal** → item → **Keterangan** → **Tarif** | Dari master lain-lain |
+
+![Visit — dokter dipilih, tarif kunjungan terisi dari kelas kamar](img/adm-05-visit-ri.jpg)
+
+![Jasa Medis rawat inap — kelas & klaim tampil di atas form, daftar dengan Qty](img/adm-06-jasa-medis-ri.jpg)
+
+- Tarif bila kamar pindah kelas: tarif mengikuti **kelas kamar saat baris ditambahkan**. Baris lama tidak dihitung ulang.
+- Jasa Medis / Jasa Dokter berpaket: setiap 1 qty menambah **satu set paket** obat/lain-lain — karena itu Qty dibatasi 100.
+- **Tanggal** tiap baris = tanggal tindakan sebenarnya; isi sesuai waktu tindakan, bukan waktu input.
+
+### Obat Pinjam & Return Obat
+
+| Tab | Gunanya | Efek ke tagihan |
+|---|---|---|
+| **Obat Pinjam** | Obat/alkes yang dipakai pasien tetapi **tidak** lewat resep apotek (mis. dipinjam dari stok ruangan saat darurat). Isian: **Tanggal** → **Produk** → **Harga** (dari harga jual master) → **Qty** | **Menambah** tagihan |
+| **Return Obat** | Obat dari resep yang **tidak terpakai** dan dikembalikan. Isian sama: tanggal, produk, harga, qty | **Mengurangi** tagihan (subtotal merah, minus) |
+
+![Obat Pinjam rawat inap](img/adm-07-obat-pinjam-ri.jpg)
+
+**Mengirim return ke Apotek** — stok obat return baru benar-benar kembali setelah dikirim:
+
+1. Hanya bisa **setelah pasien pulang** (Kasir Pulang selesai). Sebelum itu: *"Transaksi RI belum selesai — return
+   baru bisa dikirim ke Apotek setelah pasien pulang."* — supaya tidak ada return susulan sesudah dikirim.
+2. Tab **Return Obat** → **Kirim Return ke Apotek**.
+3. Pilih **Ruangan asal stok** (filter Semua / Medis / Non-Medis, lalu ketik kode/nama ruangan) — ruangan tempat
+   obat itu disimpan. Gudang Medis dan Apotek tidak boleh dipilih.
+4. Periksa daftar produk & qty → **Kirim ke Apotek** → *"Return obat dikirim ke Apotek."*
+
+![Daftar return obat pasien pulang dengan tombol Kirim Return ke Apotek](img/adm-08-return-obat-ri.jpg)
+
+![Jendela Kirim Return ke Apotek — pilih ruangan asal stok](img/adm-09-kirim-return-ri.jpg)
+
+SIRUS membuat dua transfer stok sekaligus: **ruangan asal → Gudang Medis → Apotek**. Kolom **Transfer** di daftar
+return menampilkan nomornya. Salah kirim: **Batal Kirim** → **Ya, batalkan** membatalkan kedua transfer (*"Kirim return dibatalkan —
+transfer stok dibatalkan."*). Baris return yang sudah dikirim tidak bisa dihapus: *"Return ini sudah dikirim ke
+Apotek — tekan Batal Kirim dulu."*
+
 ---
 
 ## 3. Tab Kamar: hari & tarif per kelas
@@ -94,7 +142,7 @@ Setiap kali pasien masuk atau **pindah kamar**, satu baris kamar ditambahkan dan
 baris itu ([Bagian 15 §3](15-master-kamar.md#3-kamar)). Karena tarif ikut kamar dan kamar ikut kelas, pasien yang
 pindah kelas ditagih sesuai kelas di masing-masing baris.
 
-> 📷 *Gambar menyusul:* tab Kamar — kolom Mulai, Selesai, Hari, Kamar/Hr, Prwtn/Hr, CS/Hr, Subtotal (img/ksrri-03-tab-kamar.jpg)
+![Tab Kamar — kolom Mulai, Selesai, Hari, Kamar/Hr, Prwtn/Hr, CS/Hr, Subtotal](img/ksrri-03-tab-kamar.jpg)
 
 | Kolom | Bisa diubah | Keterangan |
 |---|---|---|
@@ -120,7 +168,7 @@ tercatat di Log Aktivitas.
 
 Uang yang dibayar pasien **selama dirawat**, sebelum pulang. Tab **Angsuran Awal**:
 
-> 📷 *Gambar menyusul:* tab Angsuran Awal — form Tanggal Terima, Shift, Akun Kas, Nominal dan daftar titipan (img/ksrri-04-angsuran-awal.jpg)
+![Tab Angsuran Awal — form Tanggal Terima, Shift, Akun Kas, Nominal dan daftar titipan](img/ksrri-04-angsuran-awal.jpg)
 
 | Isian | Keterangan |
 |---|---|
@@ -146,7 +194,7 @@ barisnya.
 
 **Kasir → Resep Inap** (judul layar *Resep Inap*) menampilkan resep apotek pasien rawat inap per tanggal.
 
-> 📷 *Gambar menyusul:* daftar Resep Inap — No SLS, dokter, klaim, status Antrian/Selesai (img/ksrri-05-resep-inap.jpg)
+![Daftar Resep Inap — No SLS, dokter, klaim, status Antrian/Selesai](img/ksrri-05-resep-inap.jpg)
 
 Filter: pencarian, **Tanggal**, **Status** (**Antrian** / **Selesai**), **Shift**, **Dokter**, Auto Refresh.
 Menu •••: **Administrasi** dan **Ubah Data Resep** (*Tanggal & shift*, hanya saat Antrian dan pasien belum pulang).
@@ -172,7 +220,7 @@ mengembalikan resep ke Antrian dan menghapus Bon Inap-nya — *"Yakin ingin memb
 
 Tab **Kasir Pulang**. Langkah dikerjakan berurutan; isian pembayaran baru aktif setelah langkah 1 & 2 selesai.
 
-> 📷 *Gambar menyusul:* tab Kasir Pulang — langkah 1 dan 2 selesai (hijau), langkah 3 Tagihan Akhir (img/ksrri-06-kasir-pulang-langkah.jpg)
+![Tab Kasir Pulang — langkah 1 dan 2 selesai (hijau), langkah 3 Tagihan Akhir](img/ksrri-06-kasir-pulang-langkah.jpg)
 
 ### Langkah 1 — Proses Tanggal Pulang & Perhitungan Kamar
 
@@ -201,7 +249,7 @@ lalu kembali dan klik **Hari kamar sudah benar — lanjut**.
 
 ### Langkah 4 — Pembayaran Pasien Pulang
 
-> 📷 *Gambar menyusul:* langkah 4 — Keterangan Keluar, Akun Kas, Nominal Bayar dengan tombol Isi total (img/ksrri-07-pembayaran-pulang.jpg)
+![Langkah 4 — Keterangan Keluar, Akun Kas, Nominal Bayar dengan tombol Isi total](img/ksrri-07-pembayaran-pulang.jpg)
 
 | Isian | Keterangan |
 |---|---|
@@ -252,7 +300,7 @@ Tombol cetak di kanan bawah **hanya muncul setelah pulang**:
 | **Cetak Kwitansi (Ringkas)** | Per pos biaya |
 | **Cetak Rincian Obat** | Obat pinjam + resep selama dirawat |
 
-> 📷 *Gambar menyusul:* footer Administrasi RI setelah pulang — tiga tombol cetak (img/ksrri-08-cetak-kwitansi.jpg)
+![Footer Administrasi RI setelah pulang — tiga tombol cetak](img/ksrri-08-cetak-kwitansi.jpg)
 
 Riwayat pelunasan tampil di tabel **Riwayat Pembayaran Pulang**.
 
@@ -278,7 +326,7 @@ dikurangkan lagi karena sudah termasuk di Nominal Bayar.
 | **Batal Inap** | Kasir Pulang, bagian bawah | **Pendaftaran rawat inap** — status **Batal** | Sama |
 | **Batal Transaksi** | Resep Inap → Administrasi → Kasir | Pembayaran satu resep | Sama |
 
-> 📷 *Gambar menyusul:* spanduk pasien sudah pulang dengan tombol Batal Transaksi (img/ksrri-09-batal-pulang.jpg)
+![Spanduk pasien sudah pulang dengan tombol Batal Transaksi](img/ksrri-09-batal-pulang.jpg)
 
 ### Batal Transaksi Pulang
 

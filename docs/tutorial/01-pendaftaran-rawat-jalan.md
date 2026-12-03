@@ -114,7 +114,7 @@ Lalu klik **Kelola SEP BPJS**. Terbuka jendela **Buat SEP Baru**:
    **No. Surat Kontrol/SKDP** (untuk kontrol), dan isian kecelakaan lalu lintas bila relevan.
 3. Klik **Simpan SEP** → *"Data SEP berhasil disimpan."*
 
-> 📷 *Gambar menyusul:* jendela Buat SEP Baru setelah Cari Rujukan BPJS (img/rj-04-sep-vclaim.jpg)
+![Jendela SEP BPJS — Informasi Pasien di kiri, Form SEP terisi dari rujukan di kanan](img/rj-04-sep-vclaim.jpg)
 
 > 💡 **Simpan SEP belum menerbitkan SEP.** Tombol itu hanya menyiapkan draft. SEP benar-benar diterbitkan ke BPJS
 > ketika pendaftaran di-**Simpan**. Urutan ini sengaja: data kunjungan dicatat dulu, baru SEP dibuat, supaya tidak
@@ -148,7 +148,7 @@ dan untuk pasien BPJS yang punya No. Kartu: **Scan Wajah** (membuka aplikasi FRI
 
 Menu: **Rawat Jalan → Booking Rawat Jalan**. Di sini tampil booking yang dibuat pasien dari aplikasi Mobile JKN.
 
-> 📷 *Gambar menyusul:* daftar booking Mobile JKN dengan tombol Checkin (img/rj-05-booking-list.jpg)
+![Daftar booking Mobile JKN dengan tombol Checkin](img/rj-05-booking-list.jpg)
 
 Filter: kotak cari (No Booking / No MR / NIK / Nama / No Kartu), **Filter** (Semua · Per Tanggal · Per Bulan),
 **Status** (Semua · Belum · Checkin · Batal), dan **Filter Dokter**.

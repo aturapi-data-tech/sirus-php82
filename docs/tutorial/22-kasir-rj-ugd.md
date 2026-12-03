@@ -49,7 +49,7 @@ Semua menu ada di kelompok **Kasir** pada sidebar:
 | **Kasir → Antrian Kasir UGD** | Pasien UGD hari terpilih |
 | **Kasir → Antrian Kasir** | Halaman gabungan bertab (lihat bagian 10) |
 
-> 📷 *Gambar menyusul:* layar Antrian Kasir RJ dengan toolbar filter dan daftar pasien (img/ksr-01-antrian-kasir-rj.jpg)
+![Layar Antrian Kasir RJ dengan toolbar filter dan daftar pasien](img/ksr-01-antrian-kasir-rj.jpg)
 
 **Toolbar** (pilihan tersimpan selama sesi login):
 
@@ -89,7 +89,7 @@ Tiap baris menampilkan klaim, SEP, badge **Laborat**/**Radiologi**, **E-Resep**/
 Untuk membetulkan **tanggal & jam**, **shift**, atau **jenis klaim** sebelum pasien dibayar. Pasien tidak bisa
 diganti — salah pasien: batalkan kunjungan lalu daftar ulang.
 
-> 📷 *Gambar menyusul:* modal Ubah Data Kunjungan RJ — waktu kunjungan dan pilihan klaim (img/ksr-02-ubah-data-kunjungan.jpg)
+![Modal Ubah Data Kunjungan RJ — waktu kunjungan dan pilihan klaim](img/ksr-02-ubah-data-kunjungan.jpg)
 
 | Pesan | Arti |
 |---|---|
@@ -107,7 +107,7 @@ diganti — salah pasien: batalkan kunjungan lalu daftar ulang.
 **••• → Administrasi** membuka layar penuh **Administrasi Rawat Jalan** / **Administrasi UGD**. Di kanan atas tampil
 kotak **Total Tagihan**; klik **Lihat Rincian** untuk membuka rincian per pos.
 
-> 📷 *Gambar menyusul:* Administrasi RJ — kotak Total Tagihan dibuka, rincian 11 pos biaya (img/ksr-03-administrasi-rincian.jpg)
+![Administrasi RJ — kotak Total Tagihan dibuka, rincian 11 pos biaya](img/ksr-03-administrasi-rincian.jpg)
 
 | Pos | Asal | Bisa diubah kasir? |
 |---|---|---|
@@ -120,9 +120,46 @@ kotak **Total Tagihan**; klik **Lihat Rincian** untuk membuka rincian per pos.
 | **Transfer** (UGD saja) | Biaya RJ yang ikut saat pasien ditransfer dari poli | Tidak — tab **Transfer** hanya menampilkan asal & rinciannya |
 
 Tab-tab di bawahnya: **Jasa Karyawan · Jasa Dokter · Jasa Medis · Obat · Laboratorium · Radiologi · Tindakan Operasi ·
-Lain-Lain · (Transfer) · Kasir**. Cara menambah baris di tab jasa dan lain-lain sama: cari item → isi → simpan;
-hapus lewat ikon hapus di barisnya. Semua perubahan tercatat di **Log Aktivitas** (tombol kiri bawah, untuk
+Lain-Lain · (Transfer) · Kasir**. Semua perubahan tercatat di **Log Aktivitas** (tombol kiri bawah, untuk
 manager ke atas).
+
+### Mengisi tab Jasa Karyawan, Jasa Dokter, Jasa Medis & Lain-Lain
+
+Keempat tab memakai pola yang sama: **form di kiri, daftar yang sudah tertagih di kanan** (dengan Total).
+
+| Tab | Isinya | Langkah |
+|---|---|---|
+| **Jasa Karyawan** | Jasa petugas non-dokter (mis. *JK Pasien Umum*, *JK Puyer*, *JK GDA*) | Cari jasa → tarif terisi → **Enter** |
+| **Jasa Dokter** | Tindakan yang dikerjakan dokter / terapis (mis. *Fisioterapi Aktif*) | Cari **Dokter** dulu → cari **Jasa Dokter** → tarif terisi → **Enter** |
+| **Jasa Medis** | Tindakan paramedis (mis. *JM Anamnase*, *Injeksi*, *Nebulizer*) | Cari jasa → tarif terisi → **Enter** |
+| **Lain-Lain** | Biaya lain: sewa alat, materai, bahan habis pakai, dll. | Cari item → tarif terisi → **Enter** |
+
+1. Ketik **kode atau nama** di kotak pencarian, pilih dari daftar (tiap baris menampilkan kode & tarif).
+2. Form berganti menjadi **Kode · Nama · Tarif**. **Tarif terisi otomatis dari master** — memakai tarif **BPJS** bila
+   klaim kunjungan BPJS, selain itu tarif **umum**. Tarif boleh diubah sebelum disimpan (mis. diskon yang disetujui).
+3. Tekan **Enter** di kolom tarif (kolom terakhir) untuk menyimpan → *"Jasa … berhasil ditambahkan."* Baris muncul
+   di daftar kanan dan **Total Tagihan** di atas ikut berubah. Tombol **×** di samping tarif membatalkan isian
+   tanpa menyimpan.
+
+![Jasa Karyawan — item dipilih, tarif terisi, tekan Enter untuk menyimpan](img/adm-01-jasa-karyawan.jpg)
+
+![Jasa Dokter — pilih dokter, lalu jasanya](img/adm-02-jasa-dokter.jpg)
+
+![Jasa Medis — daftar yang sudah tertagih](img/adm-03-jasa-medis.jpg)
+
+- **Paket**: Jasa Karyawan dan Jasa Medis (di UGD juga Jasa Dokter) yang di master diberi paket ([Bagian 18](18-master-jasa-tindakan.md)) ikut
+  menambah baris **Obat** dan/atau **Lain-Lain** secara otomatis. Menghapus jasanya **ikut menghapus** baris paketnya.
+- **Hapus** baris: ikon 🗑 di kolom Hapus.
+- **Lain-Lain** satu-satunya tab yang tarifnya bisa **diubah setelah tersimpan**: tombol **Edit** → ubah tarif →
+  **Simpan** (atau **Batal**) → *"Lain-lain berhasil diperbarui."*
+
+![Lain-Lain — Edit tarif baris yang sudah tersimpan](img/adm-04-lain-lain-edit.jpg)
+
+> 🛑 *"Pasien sudah pulang, transaksi terkunci."* — kunjungan yang sudah dibayar/selesai tidak bisa ditambah atau
+> dihapus. Batalkan transaksinya dulu bila memang harus dikoreksi (§8).
+
+> 💡 Tarif di daftar ternyata salah untuk semua pasien? Perbaiki di **master** (Bagian 18), bukan satu per satu di
+> sini — perubahan master hanya berlaku untuk baris yang ditambahkan sesudahnya.
 
 **Tab Obat** — penting untuk kasir:
 
@@ -144,7 +181,7 @@ memindahkan pasien ke urutan atas antrian kasir.
 
 Urutan kerja kasir: **Diskon → Bayar → Akun Kas → Post Transaksi**. Tekan Enter untuk pindah ke isian berikutnya.
 
-> 📷 *Gambar menyusul:* tab Kasir — ringkasan Subtotal, Diskon, Total, Sisa, isian Bayar dan Akun Kas (img/ksr-04-tab-kasir.jpg)
+![Tab Kasir — ringkasan Subtotal, Diskon, Total, Sisa, isian Bayar dan Akun Kas](img/ksr-04-tab-kasir.jpg)
 
 | Baris | Arti |
 |---|---|
@@ -199,7 +236,7 @@ Setelah cicilan pertama, tab Kasir sudah terkunci — sisa tagihan **tidak** dib
 Uang dari menu piutang tercatat di tabel kas kunjungan yang sama dengan keterangan berawalan **PIUT**, dan di jurnal
 berlabel **BAYAR_RJ (PIUT …)** / **BAYAR_UGD (PIUT …)**. Daftar semua yang belum lunas: tab **List Piutang Pasien**.
 
-> 📷 *Gambar menyusul:* tab Pembayaran Piutang Pasien — nota RJ/UGD belum lunas tercentang (img/ksr-05-piutang-pasien.jpg)
+![Tab Pembayaran Piutang Pasien — nota belum lunas tercentang](img/ksr-05-piutang-pasien.jpg)
 
 ---
 
@@ -216,7 +253,7 @@ atau Batal).
 | **Cetak Obat Kronis** (RJ) | Obat porsi kronis saja | Sama |
 | **Cetak Resep Iter** (RJ) | Resep yang boleh ditebus ulang | Ada obat iter |
 
-> 📷 *Gambar menyusul:* footer Administrasi RJ dengan deretan tombol cetak (img/ksr-06-tombol-cetak.jpg)
+![Footer Administrasi RJ dengan deretan tombol cetak](img/ksr-06-tombol-cetak.jpg)
 
 ---
 
@@ -228,7 +265,7 @@ atau Batal).
 | **Batal Transaksi** (kotak kuning *"Batalkan transaksi RJ/UGD (status jadi Batal/F)"*) | **Kunjungan** — status menjadi **Batal** | Status Antrian | Sama |
 | **Batal Transfer UGD** (RJ) / **Batal Transfer RI** (UGD) | **Pemindahan** pasien | Status Transfer | Sama |
 
-> 📷 *Gambar menyusul:* tab Kasir status Lunas — tombol Batal Transaksi dan keterangan status (img/ksr-07-batal-transaksi.jpg)
+![Tab Kasir status Lunas — tombol Batal Transaksi dan keterangan status](img/ksr-07-batal-transaksi.jpg)
 
 ### Batal Transaksi (pembayaran)
 
@@ -277,7 +314,7 @@ sana. Caranya dibahas di [Bagian 12](12-transfer-antar-unit.md).
 | **RJ → UGD** | Status **Transfer UGD**, tab Kasir terkunci | Pos **Transfer** di Administrasi UGD (tab **Transfer**: sumber *RJ #No*) |
 | **UGD → RI** | Status **Transfer Inap** | Pos **Trf UGD/RJ** di Administrasi RI — termasuk biaya RJ bila pasien berasal dari poli |
 
-> 📷 *Gambar menyusul:* tab Transfer di Administrasi UGD berisi biaya bawaan dari RJ (img/ksr-08-tab-transfer-ugd.jpg)
+![Tab Transfer di Administrasi UGD berisi biaya bawaan dari RJ](img/ksr-08-tab-transfer-ugd.jpg)
 
 Kunjungan UGD hasil transfer dari poli tidak bisa dibatalkan dari kotak kuning *Batal Transaksi* (status Batal):
 *"Kunjungan ini hasil transfer dari Rawat Jalan #…. Batalkan lewat Kasir RJ → Batal Transfer UGD (biaya RJ ikut
@@ -303,7 +340,7 @@ halaman ini."*
 Tombol **Cek Saldo Kas** (kanan atas) membuka saldo kas/bank per tanggal untuk akun yang menjadi hak Anda —
 hanya bagi yang boleh membuka halaman Saldo Kas.
 
-> 📷 *Gambar menyusul:* halaman Antrian Kasir gabungan — deretan tab dan tombol Cek Saldo Kas (img/ksr-09-kasir-gabungan.jpg)
+![Halaman Antrian Kasir gabungan — deretan tab dan tombol Cek Saldo Kas](img/ksr-09-kasir-gabungan.jpg)
 
 ---
 
