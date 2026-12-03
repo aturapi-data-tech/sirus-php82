@@ -172,7 +172,7 @@ Di bagian **Plan — Perencanaan**, kotak **Tindak Lanjut**:
 |---|---|
 | **MRS** | Pasien dirawat inap. Pemindahannya **tidak otomatis** — lakukan **Transfer ke RI** ([Bagian 12](12-transfer-antar-unit.md)) dan isi dokumen **Permintaan Rawat Inap** & **Form Transfer UGD → RI** |
 | **Kontrol** | Pasien pulang dengan jadwal kontrol |
-| **Rujuk** | Muncul panel **Rujukan Antar RS** (lihat di bawah) |
+| **Rujuk** | Muncul dua kartu **Rujukan Berbasis Kompetensi** (lihat di bawah) |
 | **Perawatan Selesai** | Pasien pulang |
 | **Meninggal** | Badge **Meninggal di IGD** tampil di daftar; dipakai laporan kematian IGD |
 | **Lain-lain** | Isi keterangannya |
@@ -180,11 +180,12 @@ Di bagian **Plan — Perencanaan**, kotak **Tindak Lanjut**:
 Lengkapi juga **Keterangan Tindak Lanjut**, **Kondisi Saat Keluar**, dan **Discharge Planning**
 (pelayanan berkelanjutan & alat bantu).
 
-**Rujukan Antar RS** (pasien BPJS): cari faskes tujuan (minimal 3 huruf) → pilih → muat spesialistik →
-isi tanggal rencana kunjungan → kirim ke BPJS. Salah kirim: **Hapus Rujukan BPJS**.
+**Rujukan Berbasis Kompetensi**: dua kartu — ke **poli** RS lain lewat BPJS, atau ke **IGD / rawat inap** RS lain
+lewat SATUSEHAT. Sistem mencarikan RS yang mampu menangani pasien dari diagnosa & kriteria; langkah lengkapnya di
+[Bagian 29 — Rujukan Berbasis Kompetensi](29-rujukan-kompetensi.md).
 
-> 🛑 *"No. SEP belum terisi. Buat SEP terlebih dahulu."* — rujukan BPJS selalu menempel pada SEP
-> kunjungan ini. Minta pendaftaran membuat SEP dulu ([Bagian 6](06-pendaftaran-ugd.md#3-pasien-bpjs-sep-ugd)).
+> 🛑 Rujukan ke poli lewat BPJS menempel pada **SEP** kunjungan ini. Minta pendaftaran membuat SEP dulu
+> ([Bagian 6](06-pendaftaran-ugd.md#3-pasien-bpjs-sep-ugd)).
 
 ---
 

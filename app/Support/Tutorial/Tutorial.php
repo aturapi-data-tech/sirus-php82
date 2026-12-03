@@ -57,6 +57,7 @@ final class Tutorial
         ['judul' => 'Sesi 8 · Gudang & Hutang Supplier', 'untuk' => 'Gudang farmasi/umum, keuangan', 'bagian' => ['24', '25']],
         ['judul' => 'Sesi 9 · Keuangan', 'untuk' => 'Tata usaha & akuntansi', 'bagian' => ['26', '27']],
         ['judul' => 'Sesi 10 · Casemix', 'untuk' => 'Petugas casemix / klaim', 'bagian' => ['28']],
+        ['judul' => 'Sesi 11 · Rujukan Antar RS', 'untuk' => 'Dokter & perawat RJ/UGD/RI, admisi IGD & ranap', 'bagian' => ['29']],
     ];
 
     /**

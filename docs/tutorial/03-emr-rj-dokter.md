@@ -180,6 +180,10 @@ Masih di kolom **P**, kotak **Tindak Lanjut**:
 pasien ke UGD / rawat inap dilakukan lewat **⋯ → Transfer ke UGD** di layar Pelayanan, dibahas di
 [Bagian 12 — Transfer Antar Unit](12-transfer-antar-unit.md) dan [Bagian 8 — Admisi Rawat Inap](08-admisi-rawat-inap.md).
 
+**Rujuk** ke rumah sakit lain memunculkan dua kartu **Rujukan Berbasis Kompetensi**: ke **poli** RS lain lewat BPJS,
+atau ke **IGD / rawat inap** RS lain lewat SATUSEHAT. Langkahnya di
+[Bagian 29 — Rujukan Berbasis Kompetensi](29-rujukan-kompetensi.md).
+
 Klik **Simpan** di kanan bawah EMR.
 
 ---

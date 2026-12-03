@@ -154,8 +154,9 @@ kontrol BPJS dibatasi untuk Admin & manager.
 
 - Rencana kontrol pasien umum/asuransi ditulis di **Pengkajian Dokter → Bagian 7 — Ringkasan Pasien Pulang**
   (*Kontrol Ke*) dan di **Discharge Planning**; keduanya ikut tersusun di Resume Medis.
-- Pasien dirujuk ke rumah sakit lain: pilih tindak lanjut **Pulang Pindah / Rujuk**, tulis RS tujuan di
-  **Keterangan Tindak Lanjut**, dan catat pelayanan lanjutan di Discharge Planning.
+- Pasien dirujuk ke rumah sakit lain: pilih tindak lanjut **Pulang Pindah / Rujuk** → muncul dua kartu
+  **Rujukan Berbasis Kompetensi** (ke IGD/rawat inap RS lain lewat SATUSEHAT, atau ke poli RS lain lewat BPJS);
+  langkahnya di [Bagian 29](29-rujukan-kompetensi.md). Catat juga pelayanan lanjutan di Discharge Planning.
 
 ---
 
