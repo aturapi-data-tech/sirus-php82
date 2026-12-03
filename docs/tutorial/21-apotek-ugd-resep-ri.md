@@ -67,7 +67,7 @@ rawat inap, dibahas di [Bagian 12 — Transfer Antar Unit](12-transfer-antar-uni
 
 ## 3. E-Resep UGD dari sisi apotek
 
-E-Resep UGD ditulis dokter dari EMR ([Bagian 7 §8](07-emr-ugd.md)). Yang perlu diketahui apotek:
+E-Resep UGD ditulis dokter dari EMR ([Bagian 7 §9](07-emr-ugd.md)). Yang perlu diketahui apotek:
 
 - Sakelar **CITO — didahulukan apotek** di kepala jendela E-Resep langsung tersimpan (badge **CITO** merah). Di
   antrian apotek, resep CITO naik ke paling atas.
