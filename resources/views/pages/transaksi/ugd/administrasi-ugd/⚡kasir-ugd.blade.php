@@ -501,6 +501,13 @@ new class extends Component {
                     throw new \RuntimeException('Sudah ada transaksi layanan / pembayaran — batal tidak bisa dilakukan.');
                 }
 
+                // Guard MUNDUR: UGD hasil transfer dari RJ menampung biaya RJ (tempadm_flag 'RJ'). Dibatalkan dari
+                // sini → biaya RJ tertinggal di UGD Batal dan RJ tak bisa Batal Transfer lagi. Harus mundur dari RJ.
+                $asalRj = DB::table('rstxn_ugdtempadmins')->where('rj_no', $this->rjNo)->where('tempadm_flag', 'RJ')->pluck('tempadm_ref')->filter()->unique()->implode(', #');
+                if ($asalRj !== '') {
+                    throw new \RuntimeException("Kunjungan ini hasil transfer dari Rawat Jalan #{$asalRj}. Batalkan lewat Kasir RJ → Batal Transfer UGD (biaya RJ ikut kembali), bukan dari sini.");
+                }
+
                 // Set Batal (soft). Task ID 99 (BPJS) TIDAK disentuh.
                 DB::table('rstxn_ugdhdrs')
                     ->where('rj_no', $this->rjNo)

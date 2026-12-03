@@ -81,8 +81,12 @@ sama dimasukkan dua kali **menimpa** baris lama, tidak menambah baris baru.
 **Harga beli berubah?** Setelah Enter di kolom Harga, SIRUS membandingkan dengan harga master: muncul *"Harga … NAIK,
 dari Rp … menjadi Rp …"* (atau TURUN) dan kotak kuning *"Update harga di master barang?"* → **Ya, Update** / **Tidak**.
 
-> ⚠️ **Ya, Update** langsung mengubah harga beli di Master Obat saat itu juga — walaupun penerimaan ini akhirnya tidak
-> jadi disimpan. Harga **jual** tidak ikut berubah; tinjau harga jual di [Bagian 17](17-master-obat.md).
+Bila setelan **Update harga beli** di **Master Identitas** = *Otomatis* (nilai bawaan data produksi), kotak tanya tidak
+muncul dan harga baru langsung dicatat: *"Harga master … akan diperbarui saat penerimaan disimpan."*
+
+**Ya, Update** (atau setelan otomatis) baru mengubah harga beli di Master Obat **saat penerimaan
+disimpan** — bila penerimaan tidak jadi disimpan atau barangnya dihapus dari keranjang, harga master tetap. Harga
+**jual** tidak ikut berubah; tinjau harga jual di [Bagian 17](17-master-obat.md).
 
 ### 2.2 Proses Pembayaran & posting
 
@@ -157,9 +161,8 @@ wajib, pembayaran, posting, dan Batalkan Transaksi **sama persis** dengan §2–
 - barang dipilih dari master barang non-medis, stok masuk **Gudang Non-Medis**;
 - pelunasan sisanya di menu **Pembayaran Hutang Non-Medis**.
 
-> ⚠️ Saat ini penerimaan non-medis **belum dijurnal** (persediaan non-medis & hutangnya tidak masuk jurnal), sedangkan
-> pembayarannya — termasuk angsuran awal — sudah mengurangi kas dan hutang supplier. Akibatnya hutang supplier di Neraca
-> tidak mencerminkan hutang non-medis. Untuk sisa hutang per supplier, pakai layar pembayaran hutang, bukan Neraca.
+Penerimaan non-medis berstatus Hutang/Lunas dijurnal seperti penerimaan obat: persediaan barang non-medis bertambah
+dan hutang supplier bertambah (beserta diskon, materai, dan PPN-nya). Pembayarannya mengurangi kas dan hutang yang sama.
 
 > ⚠️ Untuk barang tanpa batch/ED (mis. ATK), kolom **Batch** dan **ED** tetap wajib. Sepakati isian baku, mis. Batch
 > `-` dan ED akhir tahun, supaya seragam.
@@ -210,8 +213,9 @@ Berhasil: *"Transfer #… berhasil diproses — stok sudah tercatat."* Status me
 dihapus."*). Transfer **Sudah Diproses** dibuka → **Batal Transaksi** → *"Transfer #… dibatalkan — mutasi stok
 dikembalikan."* (status **Dibatalkan**). Hak bawaan: Admin, Manager Umum, Supervisor Tu, Gudang Obat, Apoteker.
 
-> ⚠️ Batal Transaksi transfer tidak memeriksa apakah obatnya sudah terpakai di lokasi tujuan. Bila apotek sudah
-> mengeluarkan obat itu ke pasien, membatalkan transfer membuat stok apotek minus — cek Kartu Stock Apotek dulu.
+> ⚠️ Bila obatnya sudah terpakai di lokasi tujuan, pembatalan **tetap dijalankan** (kebijakan stok longgar) tetapi
+> muncul pesan merah *"Perhatian — stok di lokasi tujuan sekarang MINUS: … (sisa …). Barang kemungkinan sudah terpakai;
+> periksa Kartu Stock."* Cek Kartu Stock Apotek dan selesaikan selisihnya.
 
 ### 5.2 Transfer Stok Non-Medis
 

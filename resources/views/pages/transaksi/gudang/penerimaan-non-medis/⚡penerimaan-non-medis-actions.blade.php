@@ -47,6 +47,9 @@ new class extends Component {
     private int $detailCounter = 0;
     #[Locked] // diisi server (cekHargaBeli); kalau tak dikunci, klien bisa ubah harga pokok produk lain
     public array $pendingPriceUpdate = [];
+    /** product_id => harga beli baru yang disetujui/otomatis; ditulis ke master saat penerimaan DISIMPAN. */
+    #[Locked]
+    public array $hargaMasterBaru = [];
 
     // ── Summary ──
     public int $totalBarang = 0;
@@ -284,12 +287,11 @@ new class extends Component {
         // Cek setting auto update
         $autoUpdate = DB::table('rsmst_identitases')->value('rcvupdate_cost_price') ?? '0';
 
-        if ($autoUpdate === '1') {
-            // Auto update harga di master
-            DB::table('immst_productsnon')
-                ->where('product_id', $productId)
-                ->update(['cost_price' => $newPrice]);
-            $this->dispatch('toast', type: 'success', message: "Harga master {$productName} otomatis diupdate.");
+        // Ikut nilai DB produksi: 'Y' = otomatis (konvensi 6i); '1' dari versi lama Master Identitas juga nyala.
+        if (in_array($autoUpdate, ['Y', '1'], true)) {
+            // Dicatat dulu; master baru diubah saat penerimaan DISIMPAN (simpan()), bukan saat barang diketik.
+            $this->hargaMasterBaru[$productId] = $newPrice;
+            $this->dispatch('toast', type: 'info', message: "Harga master {$productName} akan diperbarui saat penerimaan disimpan.");
         } else {
             // Simpan pending untuk konfirmasi manual
             $this->pendingPriceUpdate = [
@@ -309,11 +311,9 @@ new class extends Component {
             return;
         }
 
-        DB::table('immst_productsnon')
-            ->where('product_id', $this->pendingPriceUpdate['product_id'])
-            ->update(['cost_price' => $this->pendingPriceUpdate['new_price']]);
+        $this->hargaMasterBaru[$this->pendingPriceUpdate['product_id']] = $this->pendingPriceUpdate['new_price'];
 
-        $this->dispatch('toast', type: 'success', message: "Harga master {$this->pendingPriceUpdate['product_name']} berhasil diupdate.");
+        $this->dispatch('toast', type: 'success', message: "Harga master {$this->pendingPriceUpdate['product_name']} akan diperbarui saat penerimaan disimpan.");
         $this->pendingPriceUpdate = [];
     }
 
@@ -738,7 +738,16 @@ new class extends Component {
                         'emp_id' => $empId,
                     ]);
                 }
+
+                // Harga pokok master: hanya produk yang benar-benar ikut tersimpan di penerimaan ini.
+                $produkDisimpan = array_map('strval', array_column($this->details, 'product_id'));
+                foreach ($this->hargaMasterBaru as $produkId => $hargaBaru) {
+                    if (in_array((string) $produkId, $produkDisimpan, true)) {
+                        DB::table('immst_productsnon')->where('product_id', (string) $produkId)->update(['cost_price' => (int) $hargaBaru]);
+                    }
+                }
             });
+            $this->hargaMasterBaru = [];
 
             $msg = $rcvStatus === 'L'
                 ? 'Barang Non-Medis dari Supplier — lunas, disimpan & diposting.'
@@ -1019,7 +1028,7 @@ new class extends Component {
 
     protected function resetFormFields(): void
     {
-        $this->reset(['rcvNo', 'rcvDate', 'suppId', 'suppName', 'rcvDesc', 'spNo', 'rcvStatus', 'entryProductId', 'entryProductName', 'entryQty', 'entryCostPrice', 'entryDiscount1', 'entryDiscount2', 'entryRcvBath', 'entryRcvEd', 'details', 'totalBarang', 'totalQty', 'rcvDiskon', 'totalSetelahDiskon', 'rcvPpn', 'rcvPpnStatus', 'ppnNominal', 'rcvMaterai', 'grandTotal', 'bayar', 'sisa', 'pendingPriceUpdate', 'accId', 'accName', 'shift', 'pratinjau']);
+        $this->reset(['rcvNo', 'rcvDate', 'suppId', 'suppName', 'rcvDesc', 'spNo', 'rcvStatus', 'entryProductId', 'entryProductName', 'entryQty', 'entryCostPrice', 'entryDiscount1', 'entryDiscount2', 'entryRcvBath', 'entryRcvEd', 'details', 'totalBarang', 'totalQty', 'rcvDiskon', 'totalSetelahDiskon', 'rcvPpn', 'rcvPpnStatus', 'ppnNominal', 'rcvMaterai', 'grandTotal', 'bayar', 'sisa', 'pendingPriceUpdate', 'hargaMasterBaru', 'accId', 'accName', 'shift', 'pratinjau']);
         $this->detailCounter = 0;
         $this->resetValidation();
     }

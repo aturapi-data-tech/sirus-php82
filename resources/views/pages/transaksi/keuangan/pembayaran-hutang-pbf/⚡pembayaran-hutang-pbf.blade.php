@@ -270,6 +270,15 @@ new class extends Component {
     }
 
     /* ── Trigger ke modal ── */
+    public function openRiwayat(): void
+    {
+        if (!$this->suppId) {
+            $this->dispatch('toast', type: 'error', message: 'Pilih supplier terlebih dahulu.');
+            return;
+        }
+        $this->dispatch('hutang-pbf.openRiwayat', suppId: $this->suppId, suppName: $this->supplier['supp_name'] ?? '');
+    }
+
     public function openProsesBayar(): void
     {
         if (!$this->suppId) {
@@ -381,6 +390,13 @@ new class extends Component {
                             <x-ikon nama="proses" />
                             Proses Pembayaran
                         </x-primary-button>
+
+                        @if ($suppId)
+                            <x-secondary-button type="button" wire:click="openRiwayat" class="justify-center w-full"
+                                title="Riwayat pembayaran tahun ini, termasuk nota yang sudah Lunas — untuk hapus salah bayar">
+                                Riwayat Bayar &amp; Hapus Salah Bayar
+                            </x-secondary-button>
+                        @endif
 
                         {{-- PANDUAN (biru-info, collapsible, default tertutup) --}}
                         <div x-data="{ open: false }"

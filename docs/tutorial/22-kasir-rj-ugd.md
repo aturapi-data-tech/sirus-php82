@@ -279,10 +279,10 @@ sana. Caranya dibahas di [Bagian 12](12-transfer-antar-unit.md).
 
 > 📷 *Gambar menyusul:* tab Transfer di Administrasi UGD berisi biaya bawaan dari RJ (img/ksr-08-tab-transfer-ugd.jpg)
 
-> ⚠️ Kunjungan UGD hasil transfer dari poli jangan dibatalkan lewat kotak kuning *Batal Transaksi* (status Batal) —
-> pakai **Batal Transfer UGD** dari Administrasi RJ. Batal kunjungan UGD tidak memeriksa biaya bawaan RJ, sehingga
-> biaya RJ ikut tertinggal di kunjungan yang batal dan Batal Transfer di RJ kemudian ditolak (*"UGD #… sudah
-> diproses (status: F)"*).
+Kunjungan UGD hasil transfer dari poli tidak bisa dibatalkan dari kotak kuning *Batal Transaksi* (status Batal):
+*"Kunjungan ini hasil transfer dari Rawat Jalan #…. Batalkan lewat Kasir RJ → Batal Transfer UGD (biaya RJ ikut
+kembali), bukan dari sini."* Pembatalan selalu mundur dari asalnya — sama seperti UGD → Rawat Inap yang dibatalkan
+dari UGD.
 
 ---
 
