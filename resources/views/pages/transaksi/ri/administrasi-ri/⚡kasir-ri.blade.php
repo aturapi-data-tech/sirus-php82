@@ -793,6 +793,17 @@ new class extends Component {
                     ->where('rihdr_no', $this->riHdrNo)
                     ->first();
 
+                // Guard MUNDUR: bayaran lewat menu piutang = baris bertanggal SESUDAH tanggal pulang (bayar kasir
+                // pulang bertanggal = exit_date; kriteria sama dengan menu piutang). Ikut terhapus kalau batal di sini.
+                $jumlahBayarPiutang = DB::table('rstxn_ripaymentpdtls as p')
+                    ->join('rstxn_rihdrs as h', 'h.rihdr_no', '=', 'p.rihdr_no')
+                    ->where('p.rihdr_no', $this->riHdrNo)
+                    ->whereColumn('p.ripay_date', '>', 'h.exit_date')
+                    ->count();
+                if ($jumlahBayarPiutang > 0) {
+                    throw new \RuntimeException("Sudah ada {$jumlahBayarPiutang} pembayaran piutang sesudah pulang. Hapus dulu lewat Keuangan → Pembayaran Piutang Per Pasien (mulai yang terbaru), lalu ulangi Batal Transaksi.");
+                }
+
                 // Hapus payment final
                 DB::table('rstxn_ripaymentpdtls')
                     ->where('rihdr_no', $this->riHdrNo)

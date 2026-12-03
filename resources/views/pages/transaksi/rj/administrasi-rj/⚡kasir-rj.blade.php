@@ -369,6 +369,13 @@ new class extends Component {
                     throw new \RuntimeException('Data transaksi tidak ditemukan.');
                 }
 
+                // Guard MUNDUR: bayaran dari menu piutang (rjc_desc 'PIUT …') ikut terhapus kalau batal di sini —
+                // uang yang sudah diterima hilang dari kas tanpa jejak. Harus dihapus dulu di menu piutang.
+                $jumlahBayarPiutang = DB::table('rstxn_rjcashins')->where('rj_no', $this->rjNo)->where('rjc_desc', 'like', 'PIUT%')->count();
+                if ($jumlahBayarPiutang > 0) {
+                    throw new \RuntimeException("Sudah ada {$jumlahBayarPiutang} pembayaran piutang untuk kunjungan ini. Hapus dulu lewat Keuangan → Pembayaran Piutang Per Pasien (mulai yang terbaru), lalu ulangi Batal Transaksi.");
+                }
+
                 DB::table('rstxn_rjcashins')->where('rj_no', $this->rjNo)->delete();
 
                 DB::table('rstxn_rjhdrs')

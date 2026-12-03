@@ -236,8 +236,9 @@ Konfirmasi *"Yakin ingin membatalkan transaksi? Semua data pembayaran akan dihap
 dibatalkan."* Diskon dan akun kas dikosongkan, tab kembali bisa diedit. Hasil lab yang belum selesai **tidak**
 menghalangi pembatalan.
 
-> 🛑 **Semua** uang masuk kunjungan itu ikut terhapus — termasuk cicilan yang dibayar lewat menu Piutang. Bila
-> pasien sudah mencicil di menu Piutang, catat dulu nominal & tanggalnya sebelum membatalkan, lalu posting ulang.
+- Ditolak bila pasien sudah mencicil lewat menu Piutang: *"Sudah ada N pembayaran piutang untuk kunjungan ini. Hapus
+  dulu lewat Keuangan → Pembayaran Piutang Per Pasien (mulai yang terbaru), lalu ulangi Batal Transaksi."* Urutannya
+  selalu mundur: bayaran piutang terbaru dihapus dulu, baru transaksi kasirnya.
 
 ### Batal kunjungan (status Batal)
 

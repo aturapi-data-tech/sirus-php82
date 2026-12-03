@@ -291,7 +291,9 @@ Konfirmasi *"Yakin ingin membatalkan? Status pasien akan dikembalikan ke Rawat I
 - Ditolak bila return obat sudah dikirim ke apotek: *"Return obat sudah dikirim ke Apotek (Transfer #…). Tekan Batal
   Kirim di tab Return Obat dulu."*
 
-> 🛑 Pelunasan bon yang sudah dibayar lewat menu Piutang **ikut terhapus**. Catat dulu nominal & tanggalnya.
+- Ditolak bila bon sudah dilunasi/dicicil lewat menu Piutang (bayaran bertanggal sesudah tanggal pulang): *"Sudah ada
+  N pembayaran piutang sesudah pulang. Hapus dulu lewat Keuangan → Pembayaran Piutang Per Pasien (mulai yang terbaru),
+  lalu ulangi Batal Transaksi."*
 
 > ⚠️ Proses Pulang dan Batal Transaksi Pulang **tidak** tercatat di Log Aktivitas. Catat alasan pembatalan di buku
 > serah-terima kasir.
