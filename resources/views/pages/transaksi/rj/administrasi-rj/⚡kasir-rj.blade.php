@@ -7,6 +7,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Support\PesanOkPending;
+use App\Support\PesanLabPending;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
@@ -235,7 +236,7 @@ new class extends Component {
 
         // 5. Cek lab pending
         if ($this->checkLabPendingRJ($this->rjNo)) {
-            $this->dispatch('toast', type: 'error', message: 'Hasil Laborat belum selesai, pembayaran tidak bisa diproses.');
+            $this->dispatch('toast', type: 'error', message: PesanLabPending::rangkai('RJ', $this->rjNo, 'Pembayaran rawat jalan tidak bisa diproses.'), opts: PesanLabPending::OPSI_TOAST);
             return;
         }
 

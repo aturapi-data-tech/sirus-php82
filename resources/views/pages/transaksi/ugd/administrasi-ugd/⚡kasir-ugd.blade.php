@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Support\PesanOkPending;
+use App\Support\PesanLabPending;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
@@ -256,7 +257,7 @@ new class extends Component {
 
         // 6. Cek lab pending
         if ($this->checkLabPendingUGD($this->rjNo)) {
-            $this->dispatch('toast', type: 'error', message: 'Hasil Laborat belum selesai, pembayaran tidak bisa diproses.');
+            $this->dispatch('toast', type: 'error', message: PesanLabPending::rangkai('UGD', $this->rjNo, 'Pembayaran UGD tidak bisa diproses.'), opts: PesanLabPending::OPSI_TOAST);
             return;
         }
 
