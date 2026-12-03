@@ -4,6 +4,7 @@
 // Manual hal. 26-27: format "86.22+3#86.22+2" = debridement 3x di operasi 1, 2x di operasi 2.
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
@@ -92,6 +93,7 @@ new class extends Component {
      =============================== */
 
     #[On('lov.selected.rjFormProsedurIdrgCoder')]
+    #[Authorize('idrg.kirim')]
     public function onLov(string $target, array $payload): void
     {
         if (empty($this->rjNo)) {
@@ -106,6 +108,7 @@ new class extends Component {
         $this->add($code, $desc);
     }
 
+    #[Authorize('idrg.kirim')]
     public function add(string $code, string $desc, int $multiplicity = 1, int $settingGroup = 1): void
     {
         if (empty($this->rjNo) || empty($code)) {
@@ -125,6 +128,7 @@ new class extends Component {
         });
     }
 
+    #[Authorize('idrg.kirim')]
     public function remove(int $index): void
     {
         if (empty($this->rjNo)) {
@@ -170,6 +174,7 @@ new class extends Component {
         $this->coderProsedur = $this->findDataRJ($this->rjNo)['idrg']['coderProsedur'] ?? [];
     }
 
+    #[Authorize('idrg.kirim')]
     public function syncFromEmr(): void
     {
         if (empty($this->rjNo)) {
@@ -200,6 +205,7 @@ new class extends Component {
      =============================== */
 
     #[On('idrg-prosedur-rj.set')]
+    #[Authorize('idrg.kirim')]
     public function set(string $rjNo, ?string $procedure = null): void
     {
         try {
@@ -262,6 +268,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function setForCurrent(): void
     {
         if (empty($this->rjNo)) {

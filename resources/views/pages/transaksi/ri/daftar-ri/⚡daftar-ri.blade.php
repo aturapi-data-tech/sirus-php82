@@ -102,6 +102,7 @@ new class extends Component {
     {
         $this->dispatch('toast', type: 'warning', message: 'Modul RI - Fitur Hapus dalam Pengembangan');
     }
+    #[Authorize('idrg.kirim')]
     public function openIdrg(string $riHdrNo): void
     {
         $this->dispatch('daftar-ri.idrg.open', riHdrNo: $riHdrNo);

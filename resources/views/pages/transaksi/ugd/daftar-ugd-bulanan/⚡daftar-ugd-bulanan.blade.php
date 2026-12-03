@@ -135,6 +135,7 @@ new class extends Component {
         $this->dispatch('daftar-ugd.create.open');
     }
 
+    #[Authorize('idrg.kirim')]
     public function openIdrg(string $rjNo): void
     {
         $this->dispatch('daftar-ugd.idrg.open', rjNo: $rjNo);

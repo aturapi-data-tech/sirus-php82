@@ -4,6 +4,7 @@
 // Coder Casemix bisa adjust tarif kalau breakdown auto dari kasir tidak sesuai.
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -174,6 +175,7 @@ new class extends Component {
     /* ===============================
      | AUTO-BUILD dari Kasir RI (mapping konfirmasi user 2026-04-21)
      =============================== */
+    #[Authorize('idrg.kirim')]
     public function syncFromKasir(): void
     {
         if (empty($this->riHdrNo)) {
@@ -193,6 +195,7 @@ new class extends Component {
      * (mis. SEP dibuat manual / kelas masih fallback). Panggilan statik
      * VclaimTrait::peserta_nomorkartu — sama dgn modal SEP RI.
      */
+    #[Authorize('idrg.kirim')]
     public function cekHakKelasBpjs(): void
     {
         $kartu = trim((string) ($this->claimData['nomor_kartu'] ?? ''));
@@ -395,6 +398,7 @@ new class extends Component {
         return false;
     }
 
+    #[Authorize('idrg.kirim')]
     public function addDelivery(): void
     {
         if ($this->idrgFinal) {
@@ -415,6 +419,7 @@ new class extends Component {
         ];
     }
 
+    #[Authorize('idrg.kirim')]
     public function removeDelivery(int $index): void
     {
         if ($this->idrgFinal) {
@@ -518,6 +523,7 @@ new class extends Component {
         $this->saveResult($this->riHdrNo, $idrg);
     }
 
+    #[Authorize('idrg.kirim')]
     public function validateSitbAction(): void
     {
         if (empty($this->riHdrNo)) {
@@ -553,6 +559,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function invalidateSitbAction(): void
     {
         if (empty($this->riHdrNo)) {
@@ -590,6 +597,7 @@ new class extends Component {
      | LOV DOKTER — override DPJP (hanya nama yang dikirim ke E-Klaim)
      =============================== */
     #[On('lov.selected.dokter-dpjp-idrg-ri')]
+    #[Authorize('idrg.kirim')]
     public function onDpjpSelected(?array $payload): void
     {
         if ($this->idrgFinal || empty($payload)) {
@@ -600,6 +608,7 @@ new class extends Component {
     }
 
     #[On('lov.cleared.dokter-dpjp-idrg-ri')]
+    #[Authorize('idrg.kirim')]
     public function onDpjpCleared(): void
     {
         if ($this->idrgFinal) {
@@ -616,6 +625,7 @@ new class extends Component {
      =============================== */
 
     #[On('idrg-set-data-ri.set')]
+    #[Authorize('idrg.kirim')]
     public function set(string $riHdrNo): void
     {
         try {
@@ -745,6 +755,7 @@ new class extends Component {
         }
     }
 
+    #[Authorize('idrg.kirim')]
     public function setForCurrent(): void
     {
         if (empty($this->riHdrNo)) {

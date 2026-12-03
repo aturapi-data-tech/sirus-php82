@@ -4,6 +4,7 @@
 // Tampil hanya kalau stage 1 punya special_cmg_option.
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
@@ -68,6 +69,7 @@ new class extends Component {
         return trim($s, '_') ?: 'default';
     }
 
+    #[Authorize('idrg.kirim')]
     public function group(): void
     {
         if (empty($this->rjNo)) {

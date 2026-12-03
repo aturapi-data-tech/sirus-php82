@@ -3,6 +3,7 @@
 // Step 11: Grouping INACBG Stage 1.
 
 use Livewire\Component;
+use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
@@ -40,6 +41,7 @@ new class extends Component {
         $this->inacbgStage1 = $idrg['inacbgStage1'] ?? [];
     }
 
+    #[Authorize('idrg.kirim')]
     public function group(): void
     {
         if (empty($this->riHdrNo)) {

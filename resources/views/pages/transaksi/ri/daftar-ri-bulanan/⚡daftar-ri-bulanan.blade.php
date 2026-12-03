@@ -76,6 +76,7 @@ new class extends Component {
         $this->resetPage();
     }
 
+    #[Authorize('idrg.kirim')]
     public function openIdrg(string $rihdrNo): void
     {
         $this->dispatch('daftar-ri.idrg.open', riHdrNo: $rihdrNo);
