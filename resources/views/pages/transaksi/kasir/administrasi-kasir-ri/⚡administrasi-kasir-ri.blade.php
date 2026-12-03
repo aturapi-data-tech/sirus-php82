@@ -743,8 +743,10 @@ new class extends Component {
                         </x-badge>
                         @if (strtoupper($riStatus ?? '') === 'P')
                             <x-badge variant="gray">Sudah Pulang</x-badge>
-                        @elseif (strtoupper($riStatus ?? '') === 'A')
+                        @elseif (strtoupper($riStatus ?? '') === 'I')
                             <x-badge variant="brand">Dirawat</x-badge>
+                        @elseif (strtoupper($riStatus ?? '') === 'F')
+                            <x-badge variant="danger">Batal Inap</x-badge>
                         @endif
                         @if ($status === 'L')
                             <x-badge variant="success">Sudah Diproses Kasir</x-badge>
