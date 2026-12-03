@@ -168,6 +168,7 @@ new class extends Component {
      * supaya info card — termasuk penanda risiko jatuh — langsung ter-update.
      */
     #[On('refresh-after-ri.saved')]
+    #[On('administrasi-ri.updated')] // Kasir RI: proses/batal pulang mengubah status → badge ikut berganti
     public function refreshDisplay(): void
     {
         // Reload cukup sekali per request meski event tiba berkali-kali (lihat $sudahRefreshRequestIni).
@@ -201,16 +202,16 @@ new class extends Component {
                 default => 'red',
             };
 
-            /* ── Status RI ── */
+            /* ── Status RI ── nilai rstxn_rihdrs.ri_status: I Dirawat · P Pulang · F Batal */
             $statusLabel = [
                 'I' => 'Dirawat',
-                'L' => 'Pulang',
-                'P' => 'Pindah Kamar',
+                'P' => 'Pulang',
+                'F' => 'Batal',
             ];
             $statusColor = [
                 'I' => 'bg-brand/10 text-brand border-brand/30',
-                'L' => 'bg-surface-soft text-muted border-hairline',
-                'P' => 'bg-amber-100 text-amber-700 border-amber-200',
+                'P' => 'bg-surface-soft text-muted border-hairline',
+                'F' => 'bg-rose-100 text-rose-700 border-rose-200',
             ];
             $riStatus = $ri['riStatus'] ?? 'I';
             $statusText = $statusLabel[$riStatus] ?? $riStatus;
