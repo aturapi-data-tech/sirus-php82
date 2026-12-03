@@ -165,9 +165,10 @@ Berhasil: *"Pembayaran Rp … (… nota) dihapus. …"*. Data lama yang pasangan
 
 > 📷 *Gambar menyusul:* riwayat pembayaran satu nota dengan tombol hapus dan dialog konfirmasinya (img/htg-06-hapus-bayar.jpg)
 
-> ⚠️ Riwayat hanya bisa dibuka dari nota yang **masih Hutang** dan dicentang. Pembayaran yang membuat **semua** notanya
-> Lunas tidak lagi bisa dijangkau dari layar ini — karena itu periksa dialog konfirmasi sebelum **Ya, proses**. Bila
-> sudah terlanjur, hubungi admin.
+**Pembayaran yang notanya sudah Lunas** tidak muncul di jendela Proses Pembayaran (jendela itu hanya memuat nota
+Hutang yang dicentang). Untuk itu pilih supplier, lalu klik **Riwayat Bayar & Hapus Salah Bayar** di bawah tombol
+Proses Pembayaran: tampil semua kas keluar supplier itu tahun berjalan, berikut notanya (bertanda *(Lunas)*), dengan
+tombol hapus dan aturan yang sama seperti di atas.
 
 > ⚠️ Menghapus pembayaran kas yang sudah masuk laporan kas harian mengubah saldo kas mundur. Lakukan hanya bila uangnya
 > memang tidak jadi dibayarkan ke supplier, dan beri tahu kasir/TU yang menutup kas hari itu.

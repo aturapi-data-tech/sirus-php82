@@ -1700,9 +1700,7 @@ final class JurnalCabang
             //   BAYAR NON MEDIS        : kas K ↔ hutang supplier (RCVNON1) D
             //   BAYAR NON MEDIS TOPUP  : uang muka (RCV6, dipakai bersama PBF) K ↔ hutang D
             //   BAYAR DIMUKA NON MEDIS : kas K ↔ uang muka (RCV6) D
-            // Penerimaan barang non-medis (RCV NON: persediaan RCVNON2 / hutang) BELUM dijurnal —
-            // lihat docs/jurnal-keuangan.md (hutang supplier di Neraca berkurang oleh bayar non-medis
-            // tanpa pasangan kreditnya sampai cabang RCV NON ditambahkan).
+            // Penerimaan barang non-medis: cabang RCV NON (di bawah cabang RCV PBF) — sejak 2026-12-03.
             [
                 'sumber'     => 'WEB',
                 'label'      => '\'BAYAR NON MEDIS / \'||(select supp_name from immst_suppliers x where x.supp_id=a.supp_id)',
@@ -1904,6 +1902,140 @@ final class JurnalCabang
                 'kredit'     => '0',
                 'from'       => 'TKVIEW_RCVHDRS a',
                 'where'      => 'RCV_status in (\'H\',\'L\') and nvl(totalppn,0)>0',
+            ],
+
+            // ── RCV NON (WEB) — penerimaan barang non-medis. Ditambahkan 2026-12-03 atas keputusan user: pasangan
+            // dari cabang BAYAR NON MEDIS di atas (sebelumnya hutang supplier di Neraca berkurang tanpa kreditnya).
+            // Pola = cabang RCV PBF: persediaan non-medis (RCVNON2) D ↔ hutang (RCVNON1) K; diskon (RCV3), materai
+            // (RCV5) & PPN (RCV4, dihitung seperti TKVIEW_RCVHDRS) memakai akun yang sama dengan PBF.
+            // ── RCV TRANSAKSI (WEB — barang non-medis)
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'RCV NON TRANSAKSI\'||(select supp_name from immst_suppliers x where x.supp_id=a.supp_id)||\' \'||a.rcv_no',
+                'akun'       => 'conf:RCVNON2',
+                'akunLawan'  => 'conf:RCVNON1',
+                'shift'      => 'nvl(shift,\'1\')',
+                'tanggal'    => 'RCV_date',
+                'debit'      => '(select nvl(sum(nvl(qty,0)*nvl(cost_price,0)),0) from imtxn_receivedtlsnon where RCV_no=a.RCV_no)',
+                'kredit'     => '0',
+                'from'       => 'imtxn_receivehdrsnon a',
+                'where'      => 'RCV_status in (\'H\',\'L\')',
+            ],
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'RCV NON TRANSAKSI\'||(select supp_name from immst_suppliers x where x.supp_id=a.supp_id)||\' \'||a.rcv_no',
+                'akun'       => 'conf:RCVNON1',
+                'akunLawan'  => 'conf:RCVNON2',
+                'shift'      => 'nvl(shift,\'1\')',
+                'tanggal'    => 'RCV_date',
+                'debit'      => '0',
+                'kredit'     => '(select nvl(sum(nvl(qty,0)*nvl(cost_price,0)),0) from imtxn_receivedtlsnon where RCV_no=a.RCV_no)',
+                'from'       => 'imtxn_receivehdrsnon a',
+                'where'      => 'RCV_status in (\'H\',\'L\')',
+            ],
+
+            // ── RCV DISKON ITEM TRANSAKSI (WEB — barang non-medis)
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'RCV NON DISKON ITEM TRANSAKSI\'||(select supp_name from immst_suppliers x where x.supp_id=a.supp_id)||\' \'||a.rcv_no',
+                'akun'       => 'conf:RCV3',
+                'akunLawan'  => 'conf:RCVNON1',
+                'shift'      => 'nvl(shift,\'1\')',
+                'tanggal'    => 'RCV_date',
+                'debit'      => '0',
+                'kredit'     => '(select sum(nvl(qty,0)*nvl(cost_price,0))- sum( (nvl(qty,0)*nvl(cost_price,0))/**/-/**/((nvl(qty,0)*nvl(cost_price,0))*nvl(dtl_persen,0)/100)/**/-/**/nvl(dtl_diskon,0)- (((nvl(qty,0)*nvl(cost_price,0))/**/-/**/((nvl(qty,0)*nvl(cost_price,0))*nvl(dtl_persen,0)/100)/**/-/**/nvl(dtl_diskon,0))* (nvl(dtl_persen1,0)/100))-/**/nvl(dtl_diskon1,0)) from imtxn_receivedtlsnon where RCV_no=a.RCV_no)',
+                'from'       => 'imtxn_receivehdrsnon a',
+                'where'      => 'RCV_status in (\'H\',\'L\')',
+            ],
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'RCV NON DISKON ITEM TRANSAKSI\'||(select supp_name from immst_suppliers x where x.supp_id=a.supp_id)||\' \'||a.rcv_no',
+                'akun'       => 'conf:RCVNON1',
+                'akunLawan'  => 'conf:RCV3',
+                'shift'      => 'nvl(shift,\'1\')',
+                'tanggal'    => 'RCV_date',
+                'debit'      => '(select sum(nvl(qty,0)*nvl(cost_price,0))- sum( (nvl(qty,0)*nvl(cost_price,0))/**/-/**/((nvl(qty,0)*nvl(cost_price,0))*nvl(dtl_persen,0)/100)/**/-/**/nvl(dtl_diskon,0)- (((nvl(qty,0)*nvl(cost_price,0))/**/-/**/((nvl(qty,0)*nvl(cost_price,0))*nvl(dtl_persen,0)/100)/**/-/**/nvl(dtl_diskon,0))* (nvl(dtl_persen1,0)/100))-/**/nvl(dtl_diskon1,0)) from imtxn_receivedtlsnon where RCV_no=a.RCV_no)',
+                'kredit'     => '0',
+                'from'       => 'imtxn_receivehdrsnon a',
+                'where'      => 'RCV_status in (\'H\',\'L\')',
+            ],
+
+            // ── RCV DISKON TOTAL TRANSAKSI (WEB — barang non-medis)
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'RCV NON DISKON TOTAL TRANSAKSI\'||(select supp_name from immst_suppliers x where x.supp_id=a.supp_id)||\' \'||a.rcv_no',
+                'akun'       => 'conf:RCV3',
+                'akunLawan'  => 'conf:RCVNON1',
+                'shift'      => 'nvl(shift,\'1\')',
+                'tanggal'    => 'RCV_date',
+                'debit'      => '0',
+                'kredit'     => 'nvl(RCV_diskon,0)',
+                'from'       => 'imtxn_receivehdrsnon a',
+                'where'      => 'RCV_status in (\'H\',\'L\')',
+            ],
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'RCV NON DISKON TOTAL TRANSAKSI\'||(select supp_name from immst_suppliers x where x.supp_id=a.supp_id)||\' \'||a.rcv_no',
+                'akun'       => 'conf:RCVNON1',
+                'akunLawan'  => 'conf:RCV3',
+                'shift'      => 'nvl(shift,\'1\')',
+                'tanggal'    => 'RCV_date',
+                'debit'      => 'nvl(RCV_diskon,0)',
+                'kredit'     => '0',
+                'from'       => 'imtxn_receivehdrsnon a',
+                'where'      => 'RCV_status in (\'H\',\'L\') and nvl(RCV_diskon,0)>0',
+            ],
+
+            // ── RCV MATERAI TRANSAKSI (WEB — barang non-medis)
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'RCV NON MATERAI TRANSAKSI\'||(select supp_name from immst_suppliers x where x.supp_id=a.supp_id)||\' \'||a.rcv_no',
+                'akun'       => 'conf:RCVNON1',
+                'akunLawan'  => 'conf:RCV5',
+                'shift'      => 'nvl(shift,\'1\')',
+                'tanggal'    => 'RCV_date',
+                'debit'      => '0',
+                'kredit'     => 'nvl(RCV_materai,0)',
+                'from'       => 'imtxn_receivehdrsnon a',
+                'where'      => 'RCV_status in (\'H\',\'L\')',
+            ],
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'RCV NON MATERAI TRANSAKSI\'||(select supp_name from immst_suppliers x where x.supp_id=a.supp_id)||\' \'||a.rcv_no',
+                'akun'       => 'conf:RCV5',
+                'akunLawan'  => 'conf:RCVNON1',
+                'shift'      => 'nvl(shift,\'1\')',
+                'tanggal'    => 'RCV_date',
+                'debit'      => 'nvl(RCV_materai,0)',
+                'kredit'     => '0',
+                'from'       => 'imtxn_receivehdrsnon a',
+                'where'      => 'RCV_status in (\'H\',\'L\') and nvl(RCV_materai,0)>0',
+            ],
+
+            // ── RCV PPN TRANSAKSI (WEB — barang non-medis)
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'RCV NON PPN TRANSAKSI\'||(select supp_name from immst_suppliers x where x.supp_id=a.supp_id)||\' \'||a.rcv_no',
+                'akun'       => 'conf:RCVNON1',
+                'akunLawan'  => 'conf:RCV4',
+                'shift'      => 'nvl(shift,\'1\')',
+                'tanggal'    => 'RCV_date',
+                'debit'      => '0',
+                'kredit'     => '(((select nvl(sum((nvl(qty,0)*nvl(cost_price,0))/**/-/**/((nvl(qty,0)*nvl(cost_price,0))*nvl(dtl_persen,0)/100)/**/-/**/nvl(dtl_diskon,0)-(((nvl(qty,0)*nvl(cost_price,0))/**/-/**/((nvl(qty,0)*nvl(cost_price,0))*nvl(dtl_persen,0)/100)/**/-/**/nvl(dtl_diskon,0))*(nvl(dtl_persen1,0)/100))-/**/nvl(dtl_diskon1,0)),0) from imtxn_receivedtlsnon z where z.rcv_no=a.rcv_no)-nvl(a.rcv_diskon,0))*nvl(a.rcv_ppn,0)/100)',
+                'from'       => 'imtxn_receivehdrsnon a',
+                'where'      => 'RCV_status in (\'H\',\'L\')',
+            ],
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'RCV NON PPN TRANSAKSI\'||(select supp_name from immst_suppliers x where x.supp_id=a.supp_id)||\' \'||a.rcv_no',
+                'akun'       => 'conf:RCV4',
+                'akunLawan'  => 'conf:RCVNON1',
+                'shift'      => 'nvl(shift,\'1\')',
+                'tanggal'    => 'RCV_date',
+                'debit'      => '(((select nvl(sum((nvl(qty,0)*nvl(cost_price,0))/**/-/**/((nvl(qty,0)*nvl(cost_price,0))*nvl(dtl_persen,0)/100)/**/-/**/nvl(dtl_diskon,0)-(((nvl(qty,0)*nvl(cost_price,0))/**/-/**/((nvl(qty,0)*nvl(cost_price,0))*nvl(dtl_persen,0)/100)/**/-/**/nvl(dtl_diskon,0))*(nvl(dtl_persen1,0)/100))-/**/nvl(dtl_diskon1,0)),0) from imtxn_receivedtlsnon z where z.rcv_no=a.rcv_no)-nvl(a.rcv_diskon,0))*nvl(a.rcv_ppn,0)/100)',
+                'kredit'     => '0',
+                'from'       => 'imtxn_receivehdrsnon a',
+                'where'      => 'RCV_status in (\'H\',\'L\') and (((select nvl(sum((nvl(qty,0)*nvl(cost_price,0))/**/-/**/((nvl(qty,0)*nvl(cost_price,0))*nvl(dtl_persen,0)/100)/**/-/**/nvl(dtl_diskon,0)-(((nvl(qty,0)*nvl(cost_price,0))/**/-/**/((nvl(qty,0)*nvl(cost_price,0))*nvl(dtl_persen,0)/100)/**/-/**/nvl(dtl_diskon,0))*(nvl(dtl_persen1,0)/100))-/**/nvl(dtl_diskon1,0)),0) from imtxn_receivedtlsnon z where z.rcv_no=a.rcv_no)-nvl(a.rcv_diskon,0))*nvl(a.rcv_ppn,0)/100)>0',
             ],
 
             // ── RTN RJ (ACCOUNTS)

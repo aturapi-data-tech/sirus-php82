@@ -133,8 +133,9 @@ new class extends Component {
             return;
         }
 
+        $stokMinus = [];
         try {
-            DB::transaction(function () use ($trfNo) {
+            DB::transaction(function () use ($trfNo, &$stokMinus) {
                 $hdr = DB::table('imtxn_trfhdrs')->where('trf_no', $trfNo)->lockForUpdate()->first();
                 if (!$hdr) {
                     throw new \DomainException('Transfer tidak ditemukan.');
@@ -142,10 +143,17 @@ new class extends Component {
                 if ($hdr->trf_status !== self::STATUS_POSTED) {
                     throw new \DomainException('Hanya transfer yang Sudah Diproses yang bisa dibatalkan.');
                 }
+
+                // Kebijakan longgar: batal TETAP jalan walau stok tujuan jadi minus — tapi petugas diberi tahu.
+                $stokMinus = $this->stokTujuanMinusSetelahBatal('imtxn_trfdtls', 'immst_products', $trfNo, (string) $hdr->sl_codeto);
+
                 DB::table('imtxn_trfhdrs')->where('trf_no', $trfNo)->update(['trf_status' => self::STATUS_BATAL]);
             });
 
             $this->dispatch('toast', type: 'success', message: "Transfer #{$trfNo} dibatalkan — mutasi stok dikembalikan.");
+            if ($stokMinus !== []) {
+                $this->dispatch('toast', type: 'error', message: 'Perhatian — stok di lokasi tujuan sekarang MINUS: ' . implode('; ', $stokMinus) . '. Barang kemungkinan sudah terpakai; periksa Kartu Stock.');
+            }
             $this->dispatch('transfer-stock.saved');
 
             if ($this->trfNo === $trfNo) {

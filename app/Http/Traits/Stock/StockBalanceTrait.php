@@ -105,6 +105,36 @@ trait StockBalanceTrait
         return isset(self::LEDGER_CONFIG[$kategori][$slCode]);
     }
 
+    /**
+     * Barang yang stoknya di lokasi TUJUAN akan minus bila transfer $trfNo dibatalkan (saldo kini − qty transfer < 0).
+     * Dipanggil SEBELUM status diubah ke Batal. Lokasi tak terlacak → tidak dicek.
+     *
+     * @return list<string>  "NAMA BARANG (sisa −3)"
+     */
+    public function stokTujuanMinusSetelahBatal(string $tabelDtl, string $tabelProduk, int $trfNo, string $slCodeTo, string $kategori = self::DEFAULT_KATEGORI): array
+    {
+        if (!$this->lokasiTerlacak($slCodeTo, $kategori)) {
+            return [];
+        }
+
+        $baris = DB::table($tabelDtl . ' as d')
+            ->leftJoin($tabelProduk . ' as p', 'p.product_id', '=', 'd.product_id')
+            ->where('d.trf_no', $trfNo)
+            ->groupBy('d.product_id', 'p.product_name')
+            ->selectRaw('d.product_id, p.product_name, SUM(d.qty) AS qty')
+            ->get();
+
+        $minus = [];
+        foreach ($baris as $b) {
+            $sisa = $this->saldoStok($slCodeTo, (string) $b->product_id, null, $kategori) - (float) $b->qty;
+            if ($sisa < 0) {
+                $minus[] = ($b->product_name ?: $b->product_id) . ' (sisa ' . rtrim(rtrim(number_format($sisa, 2, ',', '.'), '0'), ',') . ')';
+            }
+        }
+
+        return $minus;
+    }
+
     /** Label deskriptif lokasi (mis. 'Gudang Medis'), atau null kalau belum terdaftar. */
     public function namaLokasi(string $slCode, string $kategori = self::DEFAULT_KATEGORI): ?string
     {

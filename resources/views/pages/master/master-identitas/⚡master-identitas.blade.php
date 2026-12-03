@@ -34,7 +34,7 @@ new class extends Component {
         'app_desc' => '',
         'auto_ppn_status' => '0',
         'ppn_value' => 0,
-        'rcvupdate_cost_price' => '0',
+        'rcvupdate_cost_price' => 'N',
     ];
 
     /** Nilai mentah rcvupdate_cost_price sebelum dinormalkan — untuk peringatan di layar. */
@@ -68,10 +68,9 @@ new class extends Component {
             'app_desc' => (string) ($baris->app_desc ?? ''),
             'auto_ppn_status' => (string) ($baris->auto_ppn_status ?? '0'),
             'ppn_value' => (float) ($baris->ppn_value ?? 0),
-            // Konvensi resmi aplikasi ini '1'/'0' (keputusan user). Nilai warisan
-            // Oracle Dev 6i seperti 'Y' TIDAK diterjemahkan diam-diam jadi '1' —
-            // itu akan menyalakan auto-update harga tanpa ada yang memutuskan.
-            'rcvupdate_cost_price' => ((string) ($baris->rcvupdate_cost_price ?? '')) === '1' ? '1' : '0',
+            // Mengikuti nilai yang tersimpan di DB produksi: 'Y'/'N' (konvensi Oracle Dev 6i) — keputusan user
+            // 2026-12-03, supaya tidak perlu menyesuaikan data produksi. '1' (sempat ditulis versi lama layar ini) = nyala.
+            'rcvupdate_cost_price' => in_array((string) ($baris->rcvupdate_cost_price ?? ''), ['Y', '1'], true) ? 'Y' : 'N',
         ];
 
         $this->nilaiLamaUpdateHpp = (string) ($baris->rcvupdate_cost_price ?? '');
@@ -118,7 +117,7 @@ new class extends Component {
                 'form.app_desc' => 'nullable|string|max:100',
                 'form.auto_ppn_status' => 'required|in:0,1',
                 'form.ppn_value' => 'nullable|numeric|min:0|max:100',
-                'form.rcvupdate_cost_price' => 'required|in:0,1',
+                'form.rcvupdate_cost_price' => 'required|in:Y,N',
             ],
             [
                 'form.int_name.required' => 'Nama rumah sakit wajib diisi.',
@@ -272,23 +271,20 @@ new class extends Component {
                         <div class="flex-1 min-w-[16rem]">
                             <div class="text-sm font-semibold text-ink dark:text-gray-100">Harga pokok master ikut diperbarui</div>
                             <p class="text-xs text-muted dark:text-gray-400">
-                                Nyala → harga beli baru dari faktur langsung menimpa <span class="font-mono">cost_price</span>
-                                master obat. Mati → perubahan harga ditawarkan dulu ke petugas lewat kotak konfirmasi
-                                di layar penerimaan.
+                                Nyala → harga beli baru dari faktur menimpa <span class="font-mono">cost_price</span>
+                                master obat saat penerimaan disimpan. Mati → perubahan harga ditawarkan dulu ke petugas
+                                lewat kotak konfirmasi di layar penerimaan.
                             </p>
                         </div>
-                        <x-toggle wire:model.live="form.rcvupdate_cost_price" trueValue="1" falseValue="0"
-                            :label="$form['rcvupdate_cost_price'] === '1' ? 'Otomatis' : 'Konfirmasi dulu'" />
+                        <x-toggle wire:model.live="form.rcvupdate_cost_price" trueValue="Y" falseValue="N"
+                            :label="$form['rcvupdate_cost_price'] === 'Y' ? 'Otomatis' : 'Konfirmasi dulu'" />
                     </div>
 
-                    @if (filled($nilaiLamaUpdateHpp) && !in_array($nilaiLamaUpdateHpp, ['0', '1'], true))
+                    @if (filled($nilaiLamaUpdateHpp) && !in_array($nilaiLamaUpdateHpp, ['Y', 'N'], true))
                         <div class="px-3 py-2 text-xs border rounded-lg text-amber-800 bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-300">
-                            Nilai tersimpan saat ini <span class="font-mono">{{ $nilaiLamaUpdateHpp }}</span> —
-                            warisan Oracle Dev 6i. Aplikasi ini memakai konvensi <span class="font-mono">1</span>/<span class="font-mono">0</span>,
-                            jadi nilai itu dibaca sebagai <strong>mati</strong> dan saklar di atas ditampilkan mati.
-                            Begitu Anda menyimpan, kolomnya dinormalkan ke <span class="font-mono">1</span>/<span class="font-mono">0</span>
-                            sesuai posisi saklar. Pastikan Oracle Dev 6i tidak lagi bergantung pada
-                            <span class="font-mono">{{ $nilaiLamaUpdateHpp }}</span> sebelum menyimpan.
+                            Nilai tersimpan saat ini <span class="font-mono">{{ $nilaiLamaUpdateHpp }}</span> — di luar konvensi
+                            <span class="font-mono">Y</span>/<span class="font-mono">N</span> (nilai produksi). Begitu Anda menyimpan,
+                            kolomnya diganti ke <span class="font-mono">Y</span>/<span class="font-mono">N</span> sesuai posisi saklar.
                         </div>
                     @endif
                 </div>
