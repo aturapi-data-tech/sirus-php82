@@ -121,7 +121,7 @@ Eligibilitas Peserta). Keduanya dibuat **sesudah** pendaftaran tersimpan.
 
 **••• → Pendaftaran Ubah** → kolom *Klaim & BPJS* → tombol **SPRI / SEP**.
 
-> 📷 *Gambar menyusul:* layar SPRI / SEP dengan panel status di kiri (img/ri-03-spri-sep.jpg)
+![Layar SPRI / SEP dengan panel status di kiri](img/ri-03-spri-sep.jpg)
 
 Panel kiri menunjukkan status **SPRI Aktif / Belum Ada** dan **SEP Aktif / Belum Ada**, beserta urutan kerjanya:
 

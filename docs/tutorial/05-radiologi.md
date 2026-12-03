@@ -148,7 +148,7 @@ dan keterangannya, sapaan *"Teman sejawat Yth."*, narasi bacaan, serta tanda tan
 Untuk mencetak: **Lihat** pada Hasil Bacaan → di penampil, cetak lewat browser. Dari EMR, penampil punya tombol
 **Buka di Tab Baru**.
 
-> 📷 *Gambar menyusul:* contoh PDF hasil bacaan radiologi (img/rad-05-cetak.jpg)
+![Contoh PDF hasil bacaan radiologi](img/rad-05-cetak.jpg)
 
 ---
 
