@@ -391,6 +391,7 @@ class TarifDowntime
                 ->whereNull('i.clabitem_group')
                 ->whereNotNull('i.clabitem_desc')
                 ->whereRaw("NVL(i.hidden_status,'N') <> 'Y'")
+                ->whereRaw("NVL(i.status,'-') <> 'N'")
                 ->when($kataKunci !== '', fn($subQuery) => $subQuery->whereRaw("UPPER(i.clabitem_desc || ' ' || i.clabitem_id || ' ' || NVL(g.clab_desc,' ')) LIKE ?", [$polaPencarian]))
                 ->orderBy('g.clab_desc')
                 ->orderBy('i.item_seq')

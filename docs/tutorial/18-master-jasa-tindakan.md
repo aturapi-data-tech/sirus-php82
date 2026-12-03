@@ -50,7 +50,7 @@ Klik **Tambah Jasa Medis**:
 |---|---|---|
 | **Kode** (wajib, maks. 10) | Kode unik tindakan | Kunci tindakan; tidak bisa diubah |
 | **Nama Jasa Medis** (wajib, maks. 100) | Mis. PASANG INFUS | Tampil di Administrasi & kwitansi |
-| **Status Aktif** | Aktif / Tidak Aktif | Penanda tindakan yang masih dipakai |
+| **Status Aktif** | Aktif / Tidak Aktif | Tidak Aktif = **hilang dari pilihan** di Administrasi RJ/UGD/RI |
 | **Tarif Umum** (wajib) | Rupiah | Pasien selain BPJS, dan tarif dasar per kelas |
 | **Tarif BPJS** | Rupiah | Pasien BPJS |
 
@@ -100,9 +100,8 @@ Jasa dokter = tindakan yang dikerjakan **dokter** di luar uang periksa/visit: ti
 Bedanya di transaksi: di tab **Jasa Dokter**, petugas memilih **Dokter** lalu **Jasa Dokter**. Nama dokter ikut
 tercatat, sehingga tindakan masuk **pendapatan dokter** tersebut di laporan jasa dokter.
 
-> ⚠️ Daftar pilihan Jasa Medis dan Jasa Dokter di Administrasi saat ini menampilkan **semua** tindakan, termasuk yang
-> berstatus Tidak Aktif. Tindakan yang sudah tidak berlaku sebaiknya juga diberi nama yang jelas (mis. diawali
-> "JANGAN DIPAKAI") sampai penyaringan status tersedia.
+> 💡 Tindakan berstatus **Tidak Aktif** tidak muncul lagi di pilihan Jasa Medis, Jasa Dokter, dan Jasa Karyawan
+> (RJ, UGD, RI). Tindakan yang sudah tercatat di kunjungan tetap tampil apa adanya.
 
 ---
 
@@ -139,7 +138,7 @@ Menu **Master Pelayanan → Master Radiologi** → **Tambah Data Radiologis Baru
 | Kolom | Isi | Dipakai untuk |
 |---|---|---|
 | **ID Radiologis** (wajib, angka) | Nomor unik | Kunci tindakan |
-| **Status Aktif** | Aktif / Tidak Aktif | Penanda tindakan yang masih dikerjakan |
+| **Status Aktif** | Aktif / Tidak Aktif | Tidak Aktif = **hilang dari daftar order** radiologi |
 | **Nama Tindakan** (wajib) | Mis. FOTO THORAX PA, USG ABDOMEN | Daftar order dokter, hasil, cetakan |
 | **Harga** (wajib) | Rupiah | Biaya radiologi — **langsung masuk tagihan saat order** dikirim |
 | **Jasa Dokter (RAD JD)**, **Jasa Medis (RAD JM)** | Catatan pembagian jasa | Hanya informasi; tidak ditagihkan terpisah |
@@ -149,7 +148,7 @@ Harga radiologi satu untuk semua jenis klaim dan jalur. Petugas radiologi masih 
 pemeriksaan selama pasien belum pulang ([Bagian 5](05-radiologi.md)). Filter **Aktif belum LOINC** menampilkan
 tindakan yang kodenya belum diisi.
 
-> ⚠️ Daftar order radiologi di EMR saat ini menampilkan semua tindakan yang bernama, termasuk yang Tidak Aktif.
+> 💡 Tindakan radiologi berstatus **Tidak Aktif** tidak muncul di daftar order EMR maupun di layar Radiologi.
 
 ---
 

@@ -70,7 +70,7 @@ new class extends Component {
 
         // ── Exact match by accdoc_id ──
         if (ctype_alnum($keyword)) {
-            $exact = DB::table('rsmst_accdocs')->select('accdoc_id', 'accdoc_desc', 'accdoc_price', 'accdoc_price_bpjs')->where('accdoc_id', $keyword)->first();
+            $exact = DB::table('rsmst_accdocs')->select('accdoc_id', 'accdoc_desc', 'accdoc_price', 'accdoc_price_bpjs')->where('accdoc_id', $keyword)->whereRaw("NVL(active_status,'1') = '1'")->first();
 
             if ($exact) {
                 $this->dispatchSelected([
@@ -88,6 +88,7 @@ new class extends Component {
 
         $rows = DB::table('rsmst_accdocs')
             ->select('accdoc_id', 'accdoc_desc', 'accdoc_price', 'accdoc_price_bpjs')
+            ->whereRaw("NVL(active_status,'1') = '1'")
             ->where(function ($q) use ($upper) {
                 $q->where(DB::raw('upper(accdoc_desc)'), 'like', "%{$upper}%")->orWhere(DB::raw('upper(accdoc_id)'), 'like', "%{$upper}%");
             })

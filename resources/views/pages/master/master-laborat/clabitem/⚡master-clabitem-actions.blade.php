@@ -44,6 +44,10 @@ new class extends Component {
 
     /** Jenis tersimpan saat form dibuka — untuk peringatan "baris kategori akan dihapus" saat jenis diganti. */
     public string $jenisAwal = '';
+
+    /** Nilai kolom status saat form dibuka — dikembalikan apa adanya bila item tetap Aktif (lihat simpan). */
+    #[Locked]
+    public string $statusAsli = '';
     public array $renderVersions = [];
     protected array $renderAreas = ['modal'];
 
@@ -164,8 +168,10 @@ new class extends Component {
             'loinc_code' => (string) ($row->loinc_code ?? ''),
             'loinc_display' => (string) ($row->loinc_display ?? ''),
             'nilai_kritis' => (string) ($row->nilai_kritis ?? 'N'),
-            'status' => (string) ($row->status ?? ''),
+            // Nonaktif = 'N'. Nilai lama '0'/'1' (bawaan data lama, masih dipakai order) = Aktif.
+            'status' => (string) ($row->status ?? '') === 'N' ? 'N' : '',
         ];
+        $this->statusAsli = (string) ($row->status ?? '');
 
         $this->bagianPanel = trim((string) ($row->clabitem_group ?? '')) !== '';
         $this->jenisAwal = $this->formClabitem['lowhigh_status'];
@@ -539,7 +545,8 @@ new class extends Component {
             'loinc_code' => $this->formClabitem['loinc_code'] ?: null,
             'loinc_display' => $this->formClabitem['loinc_display'] ?: null,
             'nilai_kritis' => ($this->formClabitem['nilai_kritis'] ?? 'N') === 'Y' ? 'Y' : 'N',
-            'status' => $this->formClabitem['status'] ?: null,
+            // Aktif → nilai lama dikembalikan apa adanya (tidak menimpa '0'/'1' data lama); Nonaktif → 'N'.
+            'status' => $this->formClabitem['status'] === 'N' ? 'N' : ($this->statusAsli !== '' && $this->statusAsli !== 'N' ? $this->statusAsli : null),
         ];
 
         if ($jenisKategori) {
@@ -729,6 +736,7 @@ new class extends Component {
             'nilai_kritis' => 'N',
             'status' => '',
         ];
+        $this->statusAsli = '';
         $this->oldClabitemId = '';
         $this->oldClabId = '';
         $this->oldProductId = '';
@@ -1200,7 +1208,7 @@ new class extends Component {
                             <x-select-input wire:model.live="formClabitem.status" x-ref="inputStatus"
                                 class="w-full mt-1" x-on:keydown.enter.prevent="$refs.inputDosage?.focus()">
                                 <option value="">Aktif</option>
-                                <option value="0">Nonaktif</option>
+                                <option value="N">Nonaktif</option>
                             </x-select-input>
                             <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">Nonaktif = tidak bisa dipilih saat order</p>
                         </div>

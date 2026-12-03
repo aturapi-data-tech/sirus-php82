@@ -309,6 +309,22 @@ new class extends Component {
         }
     }
 
+    /** Rekap Aktif dari SEMUA baris pada pencarian aktif (bukan halaman yang tampil). NULL = aktif, sama dengan LOV & tarif downtime. */
+    #[Computed]
+    public function jumlahAktif(): int
+    {
+        $query = DB::table('rsmst_accdocs')->whereRaw("NVL(active_status,'1') = '1'");
+        $keyword = trim($this->searchKeyword);
+        if ($keyword !== '') {
+            $upper = mb_strtoupper($keyword);
+            $query->where(function ($q) use ($upper) {
+                $q->whereRaw('UPPER(accdoc_id) LIKE ?', ["%{$upper}%"])->orWhereRaw('UPPER(accdoc_desc) LIKE ?', ["%{$upper}%"]);
+            });
+        }
+
+        return $query->count();
+    }
+
     #[Computed]
     public function rows()
     {
@@ -379,8 +395,7 @@ new class extends Component {
             @php
                 $rekap = $this->rows;
                 $totalRows = $rekap->total();
-                $items = collect($rekap->items());
-                $aktif = $items->filter(fn($r) => (string) ($r->active_status ?? '0') === '1')->count();
+                $aktif = $this->jumlahAktif;
                 $nonAktif = $totalRows - $aktif;
             @endphp
 
@@ -492,13 +507,13 @@ new class extends Component {
                                     <td class="px-6 py-4" wire:click.stop>
                                         <div class="flex flex-col items-center gap-2">
                                             @can('master.jasa-dokter.ubah')
-                                            <x-toggle :current="(string) ($row->active_status ?? '0')" trueValue="1" falseValue="0"
+                                            <x-toggle :current="(string) ($row->active_status ?? '1')" trueValue="1" falseValue="0"
                                                 wireClick="toggleActive('{{ $row->accdoc_id }}')">
-                                                {{ (string) ($row->active_status ?? '0') === '1' ? 'Aktif' : 'Tidak Aktif' }}
+                                                {{ (string) ($row->active_status ?? '1') === '1' ? 'Aktif' : 'Tidak Aktif' }}
                                             </x-toggle>
                                             @else
-                                            <x-badge :variant="(string) ($row->active_status ?? '0') === '1' ? 'success' : 'danger'">
-                                                {{ (string) ($row->active_status ?? '0') === '1' ? 'Aktif' : 'Tidak Aktif' }}
+                                            <x-badge :variant="(string) ($row->active_status ?? '1') === '1' ? 'success' : 'danger'">
+                                                {{ (string) ($row->active_status ?? '1') === '1' ? 'Aktif' : 'Tidak Aktif' }}
                                             </x-badge>
                                             @endcan
                                             <div class="flex justify-center gap-2">

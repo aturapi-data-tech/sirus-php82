@@ -168,7 +168,7 @@ new class extends Component {
     {
         $search = trim($this->searchItem);
 
-        return DB::table('rsmst_radiologis')->select('rad_id', 'rad_desc', 'rad_price')->whereNotNull('rad_desc')->when($search, fn($q) => $q->whereRaw('UPPER(rad_desc) LIKE ?', ['%' . mb_strtoupper($search) . '%']))->orderBy('rad_desc')->paginate(15);
+        return DB::table('rsmst_radiologis')->select('rad_id', 'rad_desc', 'rad_price')->whereNotNull('rad_desc')->whereRaw("NVL(active_status,'1') = '1'")->when($search, fn($q) => $q->whereRaw('UPPER(rad_desc) LIKE ?', ['%' . mb_strtoupper($search) . '%']))->orderBy('rad_desc')->paginate(15);
     }
 
     /* ═══════════════════════════════════════

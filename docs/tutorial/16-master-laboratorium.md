@@ -133,7 +133,7 @@ membuatnya otomatis, mis. `0-2 NEGATIF ; 3 BORDERLINE ; >= 4 POSITIF`.
 | Kolom | Isi | Dipakai untuk |
 |---|---|---|
 | **Tarif Pemeriksaan** | Rupiah | **Biaya tagihan pasien**. Disalin saat order; masuk tagihan kunjungan saat petugas lab menekan **Proses Administrasi** |
-| **Status Pemeriksaan** | **Aktif** / **Nonaktif** | Penanda item yang tidak dikerjakan lagi |
+| **Status Pemeriksaan** | **Aktif** / **Nonaktif** | Nonaktif = **hilang dari daftar order** lab (EMR & layar lab); badge merah di daftar master |
 | **Reagen / BHP (opsional)** | Cari produk di master obat & barang | Reagen yang terpakai; **Kosongkan** bila tidak ada |
 | **Kebutuhan Reagen per Tes** | Angka, dalam satuan reagen | Perhitungan stok reagen |
 

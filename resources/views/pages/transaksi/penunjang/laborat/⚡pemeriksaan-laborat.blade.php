@@ -257,6 +257,7 @@ new class extends Component {
             ->select('clabitem_id', 'clabitem_desc', 'price', 'item_code')
             ->whereNull('clabitem_group')
             ->whereNotNull('clabitem_desc')
+            ->whereRaw("NVL(status,'-') <> 'N'")
             ->when($search, fn($q) => $q->whereRaw('UPPER(clabitem_desc) LIKE ?', ['%' . mb_strtoupper($search) . '%']))
             ->orderBy('clabitem_desc', 'asc')
             ->paginate(15);

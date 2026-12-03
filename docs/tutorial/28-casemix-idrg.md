@@ -1,0 +1,284 @@
+# Tutorial SIRUS — Bagian 28: Casemix & iDRG
+
+> Untuk **petugas casemix / koder** (role *Casemix*), **TU**, dan **Admin** yang menyiapkan klaim BPJS:
+> memeriksa kunjungan bulanan, melengkapi **berkas BPJS**, lalu mengerjakan **grouping iDRG → INA-CBG** di
+> E-Klaim Kemenkes sampai klaim terkirim.
+>
+> Sebelumnya: [Bagian 27 — Laporan Keuangan & Tutup Buku](27-laporan-keuangan-tutup-buku.md). Diagnosa & prosedur
+> yang ditarik ke klaim berasal dari EMR dokter ([Bagian 3](03-emr-rj-dokter.md), [Bagian 9](09-emr-rawat-inap.md));
+> tanggal & status pulang RI dari [Bagian 10](10-pulang-rawat-inap.md).
+
+Semua layar ada di kelompok menu **Casemix**:
+
+| Menu | Isi |
+|---|---|
+| **Casemix** | Satu halaman bertab: **Rawat Jalan · UGD · Rawat Inap · Rekap iDRG Rawat Jalan · Rekap iDRG Rawat Inap** |
+| **Daftar Pasien Bulanan RJ / UGD / RI** | Isi yang sama dengan tab di atas, sebagai halaman sendiri |
+| **Rekap iDRG Rawat Jalan / Rawat Inap** | Langsung membuka tab rekap di halaman Casemix |
+| **Arsip Modul Dokumen** | Kunjungan per bulan → buka Rekam Medis untuk melihat & mencetak dokumen |
+| **Kontrol Klaim Rawat Inap** | Pantau tarif RS vs INA-CBG pasien yang **masih dirawat** |
+
+```
+ Pelayanan selesai (RJ/UGD: Selesai · RI: Pulang)
+   └─► Daftar Pasien Bulanan ── cek tagihan (Lihat Tagihan) & lengkapi Berkas BPJS
+         └─► Kirim iDRG / INACBG
+               A. Setup Klaim ──► B. Coding iDRG ──► C. Coding INA-CBG ──► D. Final & Kirim Klaim
+         └─► Rekap iDRG (tarik hasil dari E-Klaim) ──► dana BPJS masuk ──► Pelunasan Klaim (Bagian 26)
+```
+
+---
+
+## 1. Hak akses
+
+| Kemampuan | Bawaan role |
+|---|---|
+| Membuka menu Casemix & rekap | Admin, Manager Umum, Casemix, Tu |
+| **Lihat Tagihan (Read-only)** dan **Berkas BPJS** | Admin, Casemix, Tu |
+| **Kirim iDRG / INACBG** | Admin, Casemix, Tu |
+
+Tab di halaman **Casemix** hanya tampil bila Anda boleh melihat halaman asalnya; tanpa satu pun muncul
+*"Anda belum memiliki hak akses ke tab mana pun di halaman ini."*
+
+> ⚠️ **Final Klaim** memakai NIK koder dari data **Karyawan** akun Anda. Pastikan akun Anda terhubung ke karyawan
+> (**Sistem → User Control**) dan NIK-nya terisi di **Master Pelayanan → Master Karyawan**. Tanpa itu muncul
+> *"User aktif tidak punya emp_id. Hubungi admin untuk set Karyawan di profil user."*
+
+---
+
+## 2. Daftar Pasien Bulanan
+
+Menu **Casemix → Casemix**, tab **Rawat Jalan** (judul *Daftar Pasien RJ — Casemix*). Tab UGD dan Rawat Inap
+sama polanya.
+
+> 📷 *Gambar menyusul:* tab Rawat Jalan — toolbar Mode/Bulan/Status/Klaim/Dokter dan daftar pasien (img/cmx-01-daftar-bulanan.jpg)
+
+| Isian | Pilihan | Keterangan |
+|---|---|---|
+| **Pencarian** | No RJ / No RM / Nama / No SEP | — |
+| **Mode** | Bulanan (mm/yyyy) · Harian (dd/mm/yyyy) | RJ/UGD: tanggal kunjungan · RI: **tanggal pulang** |
+| **Status** | RJ/UGD: Antrian · Selesai · Batal · Transfer UGD | RI: Dirawat · Pulang · Batal (bawaan **Pulang**) |
+| **Klaim** | BPJS · UMUM | — |
+| **Dokter** | — | — |
+
+Di kolom pasien tampil siapa yang mengerjakan administrasi dan kapan, serta lencana hijau jenis **berkas BPJS
+yang sudah di-upload** (SEP, GROUPING, REKAM MEDIS, SKDP, LAIN-LAIN). Menu aksi tiap baris:
+
+| Aksi | Untuk | Muncul bila |
+|---|---|---|
+| **Etiket** | Cetak etiket pasien | Selalu |
+| **Lihat Tagihan (Read-only)** | Membuka Administrasi pasien tanpa bisa mengubah — mencocokkan tagihan dengan klaim | Punya hak |
+| **Berkas BPJS** | §3 | Punya hak |
+| **Kirim iDRG / INACBG** | §4 | Pasien **BPJS** dan kunjungan **Selesai** (RJ/UGD) atau **Pulang** (RI) |
+
+> 💡 Layar bulanan sengaja **tidak** bisa mengubah pendaftaran, EMR, atau tagihan. Bila tagihan salah, minta
+> kasir/unit terkait memperbaikinya dulu, baru lanjut klaim.
+
+> 💡 **Kirim iDRG / INACBG** pasien RI juga ada di **Daftar Rawat Inap** (pasien yang sudah pulang) dan di
+> **Kontrol Klaim Rawat Inap**. Dari Kontrol Klaim tombolnya muncul walau pasien masih dirawat, tetapi
+> **Simpan Data Klaim** tetap butuh tanggal pulang.
+
+---
+
+## 3. Berkas BPJS
+
+Aksi **Berkas BPJS** → jendela **Berkas BPJS**. Satu kunjungan punya slot tetap ditambah slot otomatis untuk
+setiap hasil penunjang:
+
+| Slot | Cara mengisi |
+|---|---|
+| **1 SEP** | **Generate** (PDF dibuat dari data SEP) atau **Upload** |
+| **2 GROUPING** | **Upload** (mis. hasil Cetak Klaim E-Klaim, §4 langkah 16) |
+| **3 REKAM MEDIS** | **Generate** (khusus RJ & UGD; RI belum tersedia — upload) |
+| **4 SKDP** | **Generate** dari surat kontrol, atau upload |
+| **5 LAIN-LAIN** | Upload |
+| **HASIL LAB #n** | **Generate** per nomor pemeriksaan lab |
+| **HASIL RADIOLOGI #n** | **Lihat Hasil** / **Lihat Foto**, lalu **Salin ke Berkas** (menyalin PDF hasil radiolog; klik lagi = **Salin ulang**, menimpa) |
+
+> 📷 *Gambar menyusul:* jendela Berkas BPJS — tabel slot dengan tombol Generate/Upload/Lihat (img/cmx-02-berkas-bpjs.jpg)
+
+| Tombol | Hasil |
+|---|---|
+| **Upload** / **Replace** | Pilih file **PDF atau JPG, maksimal 5 MB**; langsung tersimpan (*"Berkas berhasil di-upload: …"*) |
+| **Lihat** | Membuka berkas di jendela pratinjau |
+| Hapus | Konfirmasi *"Yakin hapus berkas …?"* |
+| **Gabung jadi 1 PDF** | Semua slot berisi digabung urut slot menjadi satu PDF yang diunduh dengan nama **No. SEP**; JPG diubah ke halaman PDF. Slot kosong dilewati |
+
+| Pesan | Sebab |
+|---|---|
+| *"Data SEP tidak ditemukan untuk RJ ini."* | SEP belum terbit di pendaftaran |
+| *"Data surat kontrol (SKDP) belum tersedia."* | Surat kontrol belum dibuat |
+| *"Hasil radiologi belum tersedia (radiografer belum upload)."* | Tunggu radiologi ([Bagian 5](05-radiologi.md)) |
+| *"Belum ada berkas untuk digabung."* | Semua slot kosong |
+
+---
+
+## 4. Kirim iDRG / INACBG
+
+Aksi **Kirim iDRG / INACBG** → jendela **Kirim iDRG / INACBG (E-Klaim Kemenkes)**. Bagian atas menampilkan
+identitas pasien; buka **Cara Pakai — Alur iDRG / INACBG** untuk ringkasan 16 langkah. Pasien non-BPJS ditolak:
+*"Kirim iDRG hanya untuk pasien BPJS."*
+
+> 📷 *Gambar menyusul:* jendela Kirim iDRG / INACBG — panduan terbuka, kartu A. Setup Klaim (img/cmx-03-idrg-setup.jpg)
+
+Kartu langkah **muncul bertahap**: B tampil setelah klaim dibuat, C setelah iDRG final, D setelah INA-CBG final.
+Setiap tombol berbicara langsung dengan server E-Klaim; hasilnya tersimpan di kunjungan pasien sehingga jendela
+bisa ditutup dan dilanjutkan kapan saja.
+
+### A. Setup Klaim
+
+| No | Langkah | Isi / catatan |
+|---|---|---|
+| 1 | **Generate Nomor Klaim** | **Hanya** untuk pasien khusus tanpa SEP (COVID-19, KIPI, bayi baru lahir, co-insidens). Nonaktif bila SEP sudah ada |
+| 2 | **Buat Klaim Baru** | Mendaftarkan No. SEP ke E-Klaim. Tampil **Nomor SEP** dan **Hospital Admission ID**. *"Nomor SEP / claim_number kosong. Pasang SEP VClaim dulu atau generate_claim_number."* bila SEP belum ada |
+| 3 | **Simpan Data Klaim** | Form data klaim — lihat tabel berikut |
+
+Form **Simpan Data Klaim** terisi otomatis; **↻ Sync dari Kasir** mengisi ulang dari rincian tagihan terbaru:
+
+| Isian | Asal otomatis |
+|---|---|
+| **Nomor SEP**, **Nomor Kartu BPJS**, **Jenis Kartu** | SEP & master pasien |
+| **Tgl Masuk / Tgl Pulang** | RJ/UGD: tanggal kunjungan (keduanya sama) · RI: tanggal masuk & tanggal keluar |
+| **Cara Masuk**, **Jenis Rawat** | GP · RJ/UGD = *2 — Rawat Jalan*, RI = *1 — Rawat Inap* |
+| **Kelas Rawat**, **Hak Kelas BPJS** | Hak kelas peserta dari SEP (RI: tombol **↻ Cek BPJS** menanyakan ulang ke BPJS) |
+| **Umur (Tahun / Hari sisa)** | Tanggal lahir vs tanggal masuk |
+| **Discharge Status** | *1 — Atas Persetujuan Dokter* (ubah bila Dirujuk / APS / Meninggal / Lain-lain) |
+| **DPJP** | RJ/UGD: dokter kunjungan · RI: **DPJP Utama** dari Leveling Dokter |
+| **Tarif RS** per kelompok | Dari tagihan kasir (konsultasi, tenaga ahli, penunjang, radiologi, laboratorium, obat, kamar, dst.) dan **Total Tarif** |
+| **Berat Lahir**, **APGAR** | Hanya untuk bayi usia 0–28 hari |
+| **Persalinan** (RI) | Muncul untuk diagnosa persalinan: gravida, partus, usia kehamilan, data kelahiran |
+| **Pasien TB** | Centang → isi **No. Registrasi SITB** → **Validasi SITB** (wajib sebelum Final iDRG) |
+
+Lalu **Simpan Data Klaim** (berikutnya **Simpan Ulang Data Klaim**) → *"Data klaim tersimpan di E-Klaim."*
+
+| Pesan | Yang dilakukan |
+|---|---|
+| *"DPJP kosong di Daftar RJ. …"* / *"DPJP Utama kosong di Pengkajian Awal RI (levelingDokter). …"* | Lengkapi dokter di pendaftaran / Leveling Dokter EMR RI, atau ketik manual |
+| *"Tgl lahir pasien kosong. …"* | Lengkapi Master Pasien atau isi umur manual |
+| *"Tanggal Keluar kosong — pasien belum check-out …"* | Selesaikan proses pulang di kasir ([Bagian 10 §7](10-pulang-rawat-inap.md#7-pasien-resmi-pulang-kasir-apa-yang-menahannya)) |
+
+> ⚠️ Tarif RS dihitung dari tagihan **saat Sync/Simpan**. Bila kasir mengubah tagihan sesudahnya, klik
+> **↻ Sync dari Kasir** lalu **Simpan Ulang Data Klaim** sebelum grouping.
+
+> 📷 *Gambar menyusul:* form Simpan Data Klaim — tarif RS per kelompok dan Total Tarif (img/cmx-04-set-data-klaim.jpg)
+
+### B. Coding iDRG
+
+| No | Langkah | Isi / catatan |
+|---|---|---|
+| 4 | Diagnosa iDRG | Terisi dari EMR (primer di depan). Ubah lewat **Cari Diagnosa (untuk klaim iDRG)**, hapus per baris, atau **↻ Sync dari EMR**. *Coder edit di sini, EMR tidak terganggu.* |
+| 5 | Prosedur iDRG | Sama, dari EMR. Mendukung jumlah pengulangan (+N) untuk tindakan berulang |
+| 4+5 | **Set Diagnosa & Prosedur iDRG** | Mengirim keduanya sekaligus (berikutnya **Set Ulang …**) |
+| 6 | **Grouping iDRG Stage 1** | Hasil: **DRG**, MDC, cost weight, NBR, **Total Klaim** |
+| 6b | **Grouping iDRG Stage 2 — Topup** | Hanya bila Stage 1 menampilkan *Perlu Stage 2 (n opsi)* — pilih topup yang dipakai |
+| 7 | **Final iDRG** | Mengunci hasil iDRG. **↶ Edit Ulang iDRG** membuka lagi (hasil grouping dihapus, grouping ulang) |
+| 8 | **Import Coding iDRG → INACBG** | Menyalin seluruh kode iDRG menjadi koding INA-CBG |
+
+> 📷 *Gambar menyusul:* kartu Grouping iDRG Stage 1 — DRG, cost weight, Total Klaim (img/cmx-05-grouping-idrg.jpg)
+
+| Pesan | Artinya |
+|---|---|
+| *"Kode … tidak boleh sebagai diagnosa primer (accpdx='N')."* | Kode itu hanya boleh sebagai diagnosa sekunder — pilih primer lain |
+| *"Tidak ada diagnosa untuk dikirim. Tambah via LOV atau Sync dari EMR."* | Daftar kosong |
+| Hasil *Ungroupable (MDC 36)* | Kombinasi kode tidak bisa dikelompokkan; **Final iDRG** nonaktif — perbaiki koding lalu grouping ulang |
+| *"Stage 1 menghasilkan topup_options — Stage 2 wajib dijalankan dulu."* | Jalankan langkah 6b |
+| *"Pasien TB: validasi No. Registrasi SITB dulu sebelum Final iDRG (cegah error E2066)."* | Kembali ke Simpan Data Klaim |
+
+### C. Coding INA-CBG
+
+| No | Langkah | Isi / catatan |
+|---|---|---|
+| 9–10 | Diagnosa & Prosedur INA-CBG | Hasil import; **↻ Sync dari iDRG** mengulang import. Kode bertanda *IM tidak berlaku* diganti kode non-IM. Kirim dengan **Set Diagnosa & Prosedur INACBG** |
+| 11 | **Grouping INACBG Stage 1** | Hasil: **CBG**, base rate, **Tarif Total** |
+| 12 | **Grouping INACBG Stage 2 — Special CMG** | Hanya bila muncul pilihan special CMG (implan/prostesis, dsb.) |
+| 13 | **Final INACBG** | Nonaktif bila kode CBG diawali **X** (*Ungroupable (X)*). **↶ Edit Ulang INACBG** untuk revisi |
+
+> 📷 *Gambar menyusul:* kartu Grouping INACBG Stage 1 — kode CBG dan Tarif Total (img/cmx-06-grouping-inacbg.jpg)
+
+### D. Finalisasi Klaim
+
+| No | Langkah | Isi / catatan |
+|---|---|---|
+| 14 | **Final Klaim** | NIK koder diambil dari akun Anda. **↶ Edit Ulang Klaim** membuka lagi |
+| 15 | **Kirim Klaim ke Data Center** | Aktif setelah klaim final → *"Klaim terkirim ke data center."* |
+| 16 | **Cetak Klaim & Cek Status** | **Cetak Klaim** menampilkan PDF klaim (bisa diunduh — simpan ke slot **GROUPING** di Berkas BPJS); **Cek Status** menampilkan status SEP di BPJS |
+
+> 📷 *Gambar menyusul:* kartu D — Final Klaim, Kirim Klaim, Cetak Klaim (img/cmx-07-final-kirim.jpg)
+
+> ⚠️ **Hapus Klaim** (di kartu Buat Klaim Baru, selama iDRG belum final) menghapus klaim di E-Klaim beserta
+> **seluruh** progres iDRG/INA-CBG: *"Yakin hapus klaim …? Semua progress iDRG/INACBG ikut hilang."* Pakai hanya
+> bila SEP salah.
+
+> 💡 Urutan membuka kunci kebalikan dari urutan final: **Edit Ulang Klaim** → **Edit Ulang INACBG** →
+> **Edit Ulang iDRG**. Setiap kali dibuka, grouping tahap itu harus diulang dan difinalkan lagi.
+
+Di bagian paling bawah jendela, **Riwayat Grouping iDRG (BPJS)** memperlihatkan seluruh kunjungan BPJS pasien
+ini (RJ & RI): tanggal masuk/pulang, jenis jaminan, No. SEP, tipe, CBG, status, dan petugas — berguna untuk
+melihat koding kunjungan sebelumnya.
+
+---
+
+## 5. Rekap iDRG Rawat Jalan & Rawat Inap
+
+Menu **Casemix → Rekap iDRG Rawat Jalan** / **Rekap iDRG Rawat Inap** (tab di halaman Casemix).
+
+| Isian | RJ | RI |
+|---|---|---|
+| **Mode** | Bulan / Tanggal (Tgl Kunjungan) | Bulan / Tanggal (Tgl Pulang) |
+| **Status** | Bawaan **Selesai** | Bawaan **Pulang** |
+| **Klaim** | Bawaan **BPJS** | Bawaan **BPJS** |
+| **Dokter (DPJP)** | — | DPJP Utama |
+
+Kolom **Tarif (RS vs Klaim)** langsung menampilkan **Tarif RS** dan tarif **iDRG** yang tersimpan di SIRUS. Data
+dari E-Klaim (CBG, diagnosa, cara keluar, tarif INA-CBG; RI ditambah ALOS) baru muncul setelah ditarik:
+
+- **⬇ Tarik dari E-Klaim (n)** — menarik semua SEP di **halaman ini** satu per satu (tombol menampilkan *Menarik x/y…* selama proses);
+- **↻** pada baris — menarik satu SEP.
+
+Baris yang belum ditarik bertanda *belum ditarik*; yang gagal menampilkan pesan galat saat kursor diarahkan.
+Ringkasan atas: **Tertarik**, **Total Tarif INA**, **Total Tarif RS**, **Total Tarif iDRG (hal. ini)**.
+
+> 📷 *Gambar menyusul:* Rekap iDRG Rawat Inap setelah Tarik dari E-Klaim — ringkasan total dan kolom CBG/tarif (img/cmx-08-rekap-idrg.jpg)
+
+> ⚠️ Hasil tarikan **tidak disimpan** — mengganti bulan, tanggal, atau mode mengosongkannya. Tarik ulang setiap
+> kali membuka rekap, dan ingat bahwa totalnya hanya mencakup baris di halaman yang tampil (atur jumlah baris
+> per halaman bila perlu satu bulan penuh).
+
+---
+
+## 6. Kontrol Klaim Rawat Inap
+
+Menu **Casemix → Kontrol Klaim Rawat Inap** memantau pasien **yang masih dirawat**: kamar/DPJP, klaim/SEP, tanggal
+masuk, dan perbandingan **Tarif RS vs INA-CBG** (diambil dari hasil grouping INA-CBG terakhir bila sudah ada).
+Gunanya memberi tanda dini bila biaya perawatan mulai melampaui tarif paket, sebelum pasien pulang.
+
+> 📷 *Gambar menyusul:* Kontrol Klaim Rawat Inap — kolom Tarif RS vs INA-CBG (img/cmx-09-kontrol-klaim-ri.jpg)
+
+---
+
+## 7. Alur kerja bulanan yang disarankan
+
+| No | Tugas | Di mana |
+|---|---|---|
+| 1 | Saring bulan klaim, Klaim **BPJS**, Status **Selesai/Pulang** | Daftar Pasien Bulanan |
+| 2 | Cocokkan tagihan (Lihat Tagihan) — minta koreksi ke kasir bila perlu | Daftar Pasien Bulanan |
+| 3 | Lengkapi Berkas BPJS: SEP, Rekam Medis, SKDP, hasil lab/radiologi | Berkas BPJS |
+| 4 | Kirim iDRG / INACBG langkah 2 → 16 per pasien | Kirim iDRG / INACBG |
+| 5 | Upload PDF Cetak Klaim ke slot GROUPING, lalu **Gabung jadi 1 PDF** | Berkas BPJS |
+| 6 | Tarik rekap, cocokkan total dengan pengajuan | Rekap iDRG |
+| 7 | Saat dana klaim masuk: lunasi per bulan per jalur | [Bagian 26 §8](26-kas-piutang.md#8-pelunasan-klaim-bpjs-kronis) |
+
+---
+
+## Ceklis
+
+- [ ] Akun koder terhubung ke karyawan dan NIK karyawan terisi (syarat Final Klaim)
+- [ ] Role koder punya hak **Kirim iDRG / INACBG**, **Lihat Tagihan**, dan **Berkas BPJS**
+- [ ] Semua kunjungan BPJS bulan klaim berstatus Selesai (RJ/UGD) atau Pulang (RI)
+- [ ] Tagihan sudah final sebelum **Simpan Data Klaim** (atau sudah **Sync dari Kasir** ulang)
+- [ ] Tidak ada klaim yang tertahan di *Ungroupable* atau di Stage 2 yang belum dijalankan
+- [ ] Pasien TB sudah tervalidasi SITB
+- [ ] Setiap klaim sampai langkah **Kirim Klaim ke Data Center**
+- [ ] Berkas BPJS lengkap dan digabung per SEP
+- [ ] Rekap iDRG ditarik dan totalnya dicocokkan sebelum pengajuan
+
+Kembali ke awal: [Bagian 0 — Cara Kerja SIRUS](00-cara-kerja-sirus.md).

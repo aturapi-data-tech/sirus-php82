@@ -367,7 +367,8 @@ new class extends Component {
     public function toggleActive(string $pactId): void
     {
         $cur = (string) DB::table('rsmst_actparamedics')->where('pact_id', $pactId)->value('active_status');
-        $next = $cur === '1' ? '0' : '1';
+        // NULL = aktif (lihat LOV) — tanpa ini toggle baris NULL menulis '1' dan tak berubah apa-apa.
+        $next = ($cur === '' || $cur === '1') ? '0' : '1';
         DB::table('rsmst_actparamedics')->where('pact_id', $pactId)->update(['active_status' => $next]);
         $this->dispatch('toast', type: 'success', message: 'Status → ' . ($next === '1' ? 'Aktif' : 'Tidak Aktif'));
         $this->dispatch('master.jasa-medis.saved');
