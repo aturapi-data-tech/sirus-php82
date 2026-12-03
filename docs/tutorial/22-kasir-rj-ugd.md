@@ -49,7 +49,7 @@ Semua menu ada di kelompok **Kasir** pada sidebar:
 | **Kasir → Antrian Kasir UGD** | Pasien UGD hari terpilih |
 | **Kasir → Antrian Kasir** | Halaman gabungan bertab (lihat bagian 10) |
 
-> 📷 *Gambar menyusul:* layar Antrian Kasir RJ dengan toolbar filter dan daftar pasien (img/ksr-01-antrian-kasir-rj.jpg)
+![Layar Antrian Kasir RJ dengan toolbar filter dan daftar pasien](img/ksr-01-antrian-kasir-rj.jpg)
 
 **Toolbar** (pilihan tersimpan selama sesi login):
 
@@ -89,7 +89,7 @@ Tiap baris menampilkan klaim, SEP, badge **Laborat**/**Radiologi**, **E-Resep**/
 Untuk membetulkan **tanggal & jam**, **shift**, atau **jenis klaim** sebelum pasien dibayar. Pasien tidak bisa
 diganti — salah pasien: batalkan kunjungan lalu daftar ulang.
 
-> 📷 *Gambar menyusul:* modal Ubah Data Kunjungan RJ — waktu kunjungan dan pilihan klaim (img/ksr-02-ubah-data-kunjungan.jpg)
+![Modal Ubah Data Kunjungan RJ — waktu kunjungan dan pilihan klaim](img/ksr-02-ubah-data-kunjungan.jpg)
 
 | Pesan | Arti |
 |---|---|
@@ -107,7 +107,7 @@ diganti — salah pasien: batalkan kunjungan lalu daftar ulang.
 **••• → Administrasi** membuka layar penuh **Administrasi Rawat Jalan** / **Administrasi UGD**. Di kanan atas tampil
 kotak **Total Tagihan**; klik **Lihat Rincian** untuk membuka rincian per pos.
 
-> 📷 *Gambar menyusul:* Administrasi RJ — kotak Total Tagihan dibuka, rincian 11 pos biaya (img/ksr-03-administrasi-rincian.jpg)
+![Administrasi RJ — kotak Total Tagihan dibuka, rincian 11 pos biaya](img/ksr-03-administrasi-rincian.jpg)
 
 | Pos | Asal | Bisa diubah kasir? |
 |---|---|---|
@@ -144,7 +144,7 @@ memindahkan pasien ke urutan atas antrian kasir.
 
 Urutan kerja kasir: **Diskon → Bayar → Akun Kas → Post Transaksi**. Tekan Enter untuk pindah ke isian berikutnya.
 
-> 📷 *Gambar menyusul:* tab Kasir — ringkasan Subtotal, Diskon, Total, Sisa, isian Bayar dan Akun Kas (img/ksr-04-tab-kasir.jpg)
+![Tab Kasir — ringkasan Subtotal, Diskon, Total, Sisa, isian Bayar dan Akun Kas](img/ksr-04-tab-kasir.jpg)
 
 | Baris | Arti |
 |---|---|
@@ -199,7 +199,7 @@ Setelah cicilan pertama, tab Kasir sudah terkunci — sisa tagihan **tidak** dib
 Uang dari menu piutang tercatat di tabel kas kunjungan yang sama dengan keterangan berawalan **PIUT**, dan di jurnal
 berlabel **BAYAR_RJ (PIUT …)** / **BAYAR_UGD (PIUT …)**. Daftar semua yang belum lunas: tab **List Piutang Pasien**.
 
-> 📷 *Gambar menyusul:* tab Pembayaran Piutang Pasien — nota RJ/UGD belum lunas tercentang (img/ksr-05-piutang-pasien.jpg)
+![Tab Pembayaran Piutang Pasien — nota belum lunas tercentang](img/ksr-05-piutang-pasien.jpg)
 
 ---
 
@@ -216,7 +216,7 @@ atau Batal).
 | **Cetak Obat Kronis** (RJ) | Obat porsi kronis saja | Sama |
 | **Cetak Resep Iter** (RJ) | Resep yang boleh ditebus ulang | Ada obat iter |
 
-> 📷 *Gambar menyusul:* footer Administrasi RJ dengan deretan tombol cetak (img/ksr-06-tombol-cetak.jpg)
+![Footer Administrasi RJ dengan deretan tombol cetak](img/ksr-06-tombol-cetak.jpg)
 
 ---
 
@@ -228,7 +228,7 @@ atau Batal).
 | **Batal Transaksi** (kotak kuning *"Batalkan transaksi RJ/UGD (status jadi Batal/F)"*) | **Kunjungan** — status menjadi **Batal** | Status Antrian | Sama |
 | **Batal Transfer UGD** (RJ) / **Batal Transfer RI** (UGD) | **Pemindahan** pasien | Status Transfer | Sama |
 
-> 📷 *Gambar menyusul:* tab Kasir status Lunas — tombol Batal Transaksi dan keterangan status (img/ksr-07-batal-transaksi.jpg)
+![Tab Kasir status Lunas — tombol Batal Transaksi dan keterangan status](img/ksr-07-batal-transaksi.jpg)
 
 ### Batal Transaksi (pembayaran)
 
@@ -277,7 +277,7 @@ sana. Caranya dibahas di [Bagian 12](12-transfer-antar-unit.md).
 | **RJ → UGD** | Status **Transfer UGD**, tab Kasir terkunci | Pos **Transfer** di Administrasi UGD (tab **Transfer**: sumber *RJ #No*) |
 | **UGD → RI** | Status **Transfer Inap** | Pos **Trf UGD/RJ** di Administrasi RI — termasuk biaya RJ bila pasien berasal dari poli |
 
-> 📷 *Gambar menyusul:* tab Transfer di Administrasi UGD berisi biaya bawaan dari RJ (img/ksr-08-tab-transfer-ugd.jpg)
+![Tab Transfer di Administrasi UGD berisi biaya bawaan dari RJ](img/ksr-08-tab-transfer-ugd.jpg)
 
 Kunjungan UGD hasil transfer dari poli tidak bisa dibatalkan dari kotak kuning *Batal Transaksi* (status Batal):
 *"Kunjungan ini hasil transfer dari Rawat Jalan #…. Batalkan lewat Kasir RJ → Batal Transfer UGD (biaya RJ ikut
@@ -303,7 +303,7 @@ halaman ini."*
 Tombol **Cek Saldo Kas** (kanan atas) membuka saldo kas/bank per tanggal untuk akun yang menjadi hak Anda —
 hanya bagi yang boleh membuka halaman Saldo Kas.
 
-> 📷 *Gambar menyusul:* halaman Antrian Kasir gabungan — deretan tab dan tombol Cek Saldo Kas (img/ksr-09-kasir-gabungan.jpg)
+![Halaman Antrian Kasir gabungan — deretan tab dan tombol Cek Saldo Kas](img/ksr-09-kasir-gabungan.jpg)
 
 ---
 
