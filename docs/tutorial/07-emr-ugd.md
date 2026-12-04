@@ -454,7 +454,12 @@ Polanya sama dengan rawat jalan: isi → TTD pasien/keluarga → TTD petugas →
 dicetak. Membuka kunci hanya oleh petugas yang diberi hak **Buka Kunci**, dan tercatat di log.
 
 Rincian tiap formulir (kode RM, penanda tangan, isian wajib) ada di
-[Bagian 9 §9](09-emr-rawat-inap.md#9-modul-dokumen). Yang khusus UGD:
+[Bagian 9 §9](09-emr-rawat-inap.md#9-modul-dokumen).
+
+> 📝 Selama panduan legalitas TTD elektronik pasien belum ada, Inform Consent **tetap ditandatangani basah**: cetak,
+> TTD basah, scan, lalu upload ke Berkas Scan Luar. Langkahnya di [Bagian 37](37-inform-consent-ttd-basah.md).
+
+Yang khusus UGD:
 
 | Tab | Kode | Catatan |
 |---|---|---|
