@@ -917,6 +917,10 @@ new class extends Component {
                         <livewire:pages::components.rekam-medis.rj.dokumen-view.inform-consent-view-rj :rjNo="$rjNo"
                             :entries="$dataDaftarTxn['informConsentPasienRJ'] ?? []" wire:key="rm-view-ic-rj-{{ $rjNo }}" />
 
+                        {{-- ── Surat Permintaan Rawat Inap — viewer (Lihat + Cetak dalam modal) ── --}}
+                        <livewire:pages::components.rekam-medis.rj.dokumen-view.permintaan-rawat-inap-view-rj :rjNo="$rjNo"
+                            :entries="$dataDaftarTxn['permintaanRawatInapRJ'] ?? []" wire:key="rm-view-permintaan-rawat-inap-rj-{{ $rjNo }}" />
+
                         {{-- ── Pengkajian Pre Operasi (Site Marking) — viewer (Lihat + Cetak dalam modal) ── --}}
                         <livewire:pages::components.rekam-medis.rj.dokumen-view.pengkajian-pre-op-view-rj
                             :rjNo="$rjNo" :entries="$dataDaftarTxn['pengkajianPreOpRJ'] ?? []"

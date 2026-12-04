@@ -26,6 +26,7 @@ new class extends Component {
     public bool $adaGeneralConsent = false;
     public int $jumlahInformConsent = 0;
     public int $jumlahPenundaan = 0;
+    public int $jumlahPermintaanRawatInap = 0;
     public bool $adaBedah = false;
     public int $jumlahBerkasLuar = 0;
 
@@ -44,7 +45,7 @@ new class extends Component {
     public string $tabAwal = 'suket';
 
     /** Tab yang boleh diminta pemanggil lewat event open. */
-    private const TAB_BOLEH = ['suket', 'general-consent', 'inform-consent', 'penundaan-pelayanan', 'pelayanan-bedah', 'berkas-luar'];
+    private const TAB_BOLEH = ['suket', 'permintaan-rawat-inap', 'general-consent', 'inform-consent', 'penundaan-pelayanan', 'pelayanan-bedah', 'berkas-luar'];
 
     #[On('emr-rj.modul-dokumen.open')]
     #[Authorize('pintu.emr-rj.modul-dokumen.open')]
@@ -111,6 +112,7 @@ new class extends Component {
         $this->adaGeneralConsent = !empty($data['generalConsentPasienRJ']['signature']);
         $this->jumlahInformConsent = count($data['informConsentPasienRJ'] ?? []);
         $this->jumlahPenundaan = count($data['penundaanPelayananRJ'] ?? []);
+        $this->jumlahPermintaanRawatInap = count($data['permintaanRawatInapRJ'] ?? []);
         $this->adaBedah = collect([
             'pengkajianPreOpRJ', 'praAnestesiRJ', 'praInduksiRJ', 'surgicalSafetyChecklistRJ',
             'laporanOperasiRJ', 'laporanAnestesiRJ', 'pascaAnestesiRJ', 'instruksiPascaBedahRJ',
@@ -121,7 +123,7 @@ new class extends Component {
     protected function resetForm(): void
     {
         $this->tabAwal = 'suket';
-        $this->reset(['rjNo', 'adaSuket', 'adaGeneralConsent', 'jumlahInformConsent', 'jumlahPenundaan', 'adaBedah', 'jumlahBerkasLuar']);
+        $this->reset(['rjNo', 'adaSuket', 'adaGeneralConsent', 'jumlahInformConsent', 'jumlahPenundaan', 'jumlahPermintaanRawatInap', 'adaBedah', 'jumlahBerkasLuar']);
         $this->resetVersion();
         $this->isFormLocked = false;
     }
@@ -177,6 +179,21 @@ new class extends Component {
                                         Surat Keterangan
                                         @if ($adaSuket)
                                             <x-badge variant="success" class="text-[10px] px-1.5 py-0">&#10003;</x-badge>
+                                        @endif
+                                    </x-tab>
+
+                                    {{-- Surat Permintaan Rawat Inap --}}
+                                    <x-tab variant="underline" active-expr="activeTab === 'permintaan-rawat-inap'"
+                                        x-on:click="activeTab = 'permintaan-rawat-inap'" class="inline-flex items-center gap-2">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor"
+                                            viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                        </svg>
+                                        Permintaan Rawat Inap
+                                        @if ($jumlahPermintaanRawatInap > 0)
+                                            <x-badge variant="success"
+                                                class="text-[10px] px-1.5 py-0">{{ $jumlahPermintaanRawatInap }}</x-badge>
                                         @endif
                                     </x-tab>
 
@@ -260,6 +277,13 @@ new class extends Component {
                             <div x-show="activeTab === 'suket'" x-transition.opacity.duration.300ms>
                                 <livewire:pages::transaksi.rj.emr-rj.modul-dokumen.suket-rj.rm-suket-rj-actions
                                     :rjNo="$rjNo" wire:key="suket-rj-{{ $rjNo }}" />
+                            </div>
+
+                            {{-- Panel: Surat Permintaan Rawat Inap --}}
+                            <div x-show="activeTab === 'permintaan-rawat-inap'" x-transition.opacity.duration.300ms>
+                                <livewire:pages::transaksi.rj.emr-rj.modul-dokumen.permintaan-rawat-inap-rj.rm-permintaan-rawat-inap-rj-actions
+                                    :rjNo="$rjNo" :disabled="$isFormLocked"
+                                    wire:key="permintaan-rawat-inap-rj-{{ $rjNo ?? 'init' }}" />
                             </div>
 
                             {{-- Panel: General Consent --}}
