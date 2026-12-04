@@ -49,6 +49,8 @@ Item Laboratorium (LOINC), Tindakan Radiologi (LOINC), Dokter (IHS), Poli (Locat
 dan Pasien Berkunjung (IHS). Tiap baris punya tautan ke master terkait yang sudah tersaring ke data yang **belum**
 dipetakan, jadi petugas bisa langsung melengkapinya.
 
+![Halaman Mapping SATUSEHAT: cakupan master dan pemakaian](img/ss-01-mapping.jpg)
+
 Tiap baris hanya tampil bagi role yang berhak, misalnya baris Obat untuk Admin dan apoteker, baris Item Laboratorium
 untuk Admin dan petugas laboratorium. Aturannya diatur di Role Control ([Bagian 35](35-admin-it.md)).
 
@@ -83,6 +85,8 @@ keluhan, riwayat, alergi; KFA untuk alergi obat; dan sebagainya) diisi **sesudah
 pelayanan*). Di Pelayanan RJ, layar ini juga tersedia sebagai tab **Coding SATUSEHAT** di samping EMR.
 
 Yang boleh membuka: **Dokter, Perawat, MR, Manager Medis, Manager Umum,** dan **Admin**.
+
+![Layar Coding SATUSEHAT: teks EMR dibaca, kode diisi di kotak hijau](img/ss-02-coding.jpg)
 
 Isinya disusun mengikuti **SOAP**, sama seperti EMR:
 
@@ -122,6 +126,8 @@ Di Daftar RJ, di sebelah kanan tombol **⋯**, ada deretan chip kecil berlabel *
 Observation, Procedure, Medication Request, Chief Complaint, Allergy Intolerance, Medication Dispense, Penunjang Lab,
 Penunjang Radiologi, Clinical Impression.
 
+![Chip Satu Sehat di Daftar RJ (semua masih abu-abu)](img/ss-03-chip.jpg)
+
 | Warna chip | Arti |
 |---|---|
 | Abu-abu | Belum dikirim |
@@ -138,6 +144,8 @@ Chip hanya tampil bagi role yang berhak mengirim (MR dan Admin).
 
 Judul jendela menampilkan nama pasien, No. RM, dan nomor kunjungan. Isinya berupa **kartu bernomor**, satu kartu per
 langkah kirim.
+
+![Jendela Kirim Satu Sehat: kartu bernomor per langkah](img/ss-04-kirim.jpg)
 
 ### Membaca satu kartu
 
@@ -223,6 +231,8 @@ cairan, pemakaian oksigen, serta pengeluaran cairan.
 **Laporan Pelayanan → Monitoring Pengiriman SATUSEHAT** menunjukkan kunjungan mana yang sudah dan belum terkirim,
 plus perkiraan capaian bulanan.
 
+![Kartu capaian dan tabel konsistensi 6 resource wajib](img/ss-05-monitoring-skor.jpg)
+
 ### Kartu capaian (atas)
 
 Menilai kiriman **bulan sebelumnya**, sesuai alur Kemenkes (penilaian bulan berjalan memakai data bulan lalu):
@@ -248,6 +258,8 @@ Radiologi: jumlah dua bulan berurutan dan growth-nya (hijau bila ≥ 100%).
 | **Cari** | Nama, No. RM, atau nomor kunjungan |
 | **Belum terkirim saja** | Hanya kunjungan yang masih punya resource belum terkirim |
 | **Reset** | Kembalikan filter |
+
+![Filter, kartu per resource, dan daftar kunjungan](img/ss-06-monitoring-daftar.jpg)
 
 Ringkasan per resource menampilkan *terkirim / total* kunjungan bulan itu (RJ, IGD, dan RI digabung) dan
 persentasenya. **Radiologi (ImagingStudy)** tertulis

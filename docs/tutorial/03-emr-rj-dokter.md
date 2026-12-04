@@ -37,6 +37,27 @@ Yang tampil berbeda untuk akun dokter:
 - Tombol bawah **i-Care** (hanya bila pasien punya SEP) membuka riwayat pelayanan JKN pasien dari BPJS.
   **Rekam Medis Nasional** menampilkan riwayat pasien dari faskes lain melalui SATUSEHAT.
 
+### Tombol i-Care dan Log Aktivitas
+
+| Tombol | Tampil untuk | Isinya |
+|---|---|---|
+| **i-Care** (hijau) | Admin dan Dokter, **hanya bila kunjungan sudah ber-SEP** | Jendela penuh *i-Care BPJS*: riwayat pelayanan JKN pasien di semua faskes, langsung dari BPJS |
+| **Log Aktivitas** (abu-abu gelap, paling kiri) | Admin, Manager Umum, Manager Medis (bisa diubah di Role Control) | Semua perubahan pada kunjungan ini: tanggal, kategori, user, keterangan. Baca-saja |
+
+i-Care memakai **nomor kartu BPJS pasien** (Master Pasien) dan **kode BPJS dokter** (Master Dokter). Pesan yang
+mungkin muncul:
+
+| Pesan | Artinya |
+|---|---|
+| *Belum Terbit SEP.* | Kunjungan belum punya SEP |
+| *Nomor kartu BPJS tidak ditemukan.* | No. kartu di Master Pasien kosong |
+| *Dokter tidak memiliki hak akses untuk I-Care.* | Kode BPJS dokter di Master Dokter belum diisi |
+
+Di **Log Aktivitas**, tombol **Semua / Administrasi / Rekam Medis** menyaring jenis catatan; jumlahnya tertulis
+di kanan (*n entri*). Urutannya terbaru di atas. Gunakan untuk menjawab "siapa mengubah apa, kapan".
+
+![Log Aktivitas kunjungan rawat jalan](img/rj-log-aktivitas.jpg)
+
 Dari menu **⋯** di layar Pelayanan juga tersedia **Pengkajian Medis** (meninjau & memakai ulang pengkajian medis yang
 umurnya ≤ 30 hari) dan **Profil Ringkas Medis** (formulir PRMRJ yang terisi otomatis dari EMR).
 
@@ -138,6 +159,19 @@ Di atas jendela ada dua sakelar:
 | **Status PRB** | Pasien program rujuk balik (obat kronis BPJS) |
 | **Status Iter** | Resep boleh diulang (iter) |
 
+![Sakelar Status PRB dan Status Iter di atas E-Resep](img/rj-prb-status.jpg)
+
+**Status PRB** lebih dari sekadar tanda:
+
+- Saat dinyalakan, **Tindak Lanjut** di Perencanaan otomatis menjadi **PRB**. Saat dimatikan, Tindak Lanjut
+  dikosongkan lagi (hanya bila isinya masih PRB).
+- Di samping sakelar tertulis siapa yang menyalakan dan kapan.
+- Cetakan e-resep diberi tanda merah **PRB**, dan rekam medis pasien menampilkan badge **PRB**.
+- Sakelar terkunci bila kunjungan sudah tidak aktif.
+
+> 💡 Status PRB **tidak** sama dengan obat kronis. Pemisahan obat kronis BPJS (badge **KRONIS** di antrean apotek)
+> diatur dari master obat ([Bagian 17](17-master-obat.md)), bukan dari sakelar ini.
+
 Panel kanan berisi riwayat kunjungan & resep pasien; **Copy Resep** menyalin resep lama ke kunjungan ini.
 
 Klik **Simpan** di kanan bawah: daftar obat disalin menjadi teks di kotak **Terapi** EMR. Resep langsung masuk
@@ -192,14 +226,17 @@ Klik **Simpan** di kanan bawah EMR.
 
 Klik **Modul Dokumen** di bawah EMR (atau **⋯ → Modul Dokumen** di layar Pelayanan). Jendelanya berisi tab:
 
-| Tab | Isinya |
-|---|---|
-| **Surat Keterangan** | Surat keterangan sehat / istirahat |
-| **General Consent** | Persetujuan umum pasien |
-| **Inform Consent** | Persetujuan tindakan (bisa lebih dari satu) |
-| **Penundaan Pelayanan** | Pemberitahuan keterlambatan / penundaan layanan |
-| **Pelayanan Bedah** | Formulir operasi (pra-anestesi, ceklis keselamatan, laporan operasi, dll.) |
-| **Berkas Scan Luar** | Unggah berkas dari luar SIRUS |
+| Tab | Kode | Isinya |
+|---|---|---|
+| **Surat Keterangan** | RM-10.01 / RM-10.02 | Sub-tab **Suket Sehat** dan **Suket Istirahat**. Disimpan biasa, tanpa kunci; dicetak dengan TTD dokter pemeriksa |
+| **General Consent** | RM-02.01 | Persetujuan umum pasien (satu per kunjungan) |
+| **Inform Consent** | RM-02.02 | Persetujuan/penolakan tindakan: umum, operasi, anestesi, transfusi. Bisa lebih dari satu |
+| **Penundaan Pelayanan** | RM-02.05 | Pemberitahuan keterlambatan / penundaan layanan |
+| **Pelayanan Bedah** | RM-05.01 – 05.08 | 8 formulir operasi (pra-anestesi, ceklis keselamatan, laporan operasi, dll.) |
+| **Berkas Scan Luar** | — | Unggah PDF/JPG/PNG dari luar SIRUS (maks. 10 MB, keterangan wajib) |
+
+Rincian tiap formulir (siapa yang tanda tangan, isian wajib, kapan terkunci) ada di
+[Bagian 9 §9](09-emr-rawat-inap.md#9-modul-dokumen); formulir yang sama dipakai di RJ, UGD, dan RI.
 
 Tab yang sudah berisi diberi tanda ✓ atau jumlah entrinya.
 
