@@ -222,6 +222,151 @@ final class Tutorial
         return ['judul' => self::judul($md, $slug), 'html' => $html, 'isi' => $isi];
     }
 
+    /**
+     * PENCARIAN CEPAT — cari kata di judul bab, subjudul (h2–h4), dan isi teks bagian yang boleh dibaca $peran.
+     * Hasil per subjudul h2 (hanya h2 yang punya id/anchor), urut skor: kata di subjudul > judul bab > isi.
+     * Semua kata kunci wajib ada (AND), dicocokkan di AWAL kata ("sep" kena "SEP", tidak kena "resep"),
+     * tak peka huruf besar/kecil.
+     *
+     * @param  list<string>|null  $peran  seperti sesi()
+     * @return list<array{slug: string, judulBab: string, anchor: string, judulSeksi: string, cuplikan: string}>
+     */
+    public static function cari(string $keyword, ?array $peran = null, int $batas = 30): array
+    {
+        $kataList = self::kataKunci($keyword);
+        if ($kataList === []) {
+            return [];
+        }
+
+        $temuanList = [];
+        foreach (self::daftarUrutBelajar($peran) as $slug => $judulBab) {
+            foreach (self::seksiCari($slug) as $seksi) {
+                $judulBabKecil = mb_strtolower($judulBab);
+                $judulSeksiKecil = mb_strtolower($seksi['judulSeksi'] . ' ' . $seksi['subjudul']);
+                $teksKecil = mb_strtolower($seksi['teks']);
+                $skor = 0;
+                foreach ($kataList as $kata) {
+                    $pola = self::polaAwalKata($kata);
+                    $diSeksi = preg_match($pola, $judulSeksiKecil) === 1;
+                    $diBab = preg_match($pola, $judulBabKecil) === 1;
+                    $jumlahDiTeks = (int) preg_match_all($pola, $teksKecil);
+                    if (!$diSeksi && !$diBab && $jumlahDiTeks === 0) {
+                        continue 2;
+                    }
+                    $skor += ($diSeksi ? 20 : 0) + ($diBab ? 8 : 0) + min($jumlahDiTeks, 10);
+                }
+                $temuanList[] = [
+                    'slug' => $slug,
+                    'judulBab' => $judulBab,
+                    'anchor' => $seksi['anchor'],
+                    'judulSeksi' => $seksi['judulSeksi'],
+                    'cuplikan' => self::cuplikan($seksi['teks'], $keyword, $kataList),
+                    'skor' => $skor,
+                ];
+            }
+        }
+
+        usort($temuanList, fn ($temuanA, $temuanB) => $temuanB['skor'] <=> $temuanA['skor']);
+
+        return array_map(fn ($temuan) => array_diff_key($temuan, ['skor' => true]), array_slice($temuanList, 0, $batas));
+    }
+
+    /** @return list<string> kata kunci huruf kecil, minimal 2 huruf, tanpa duplikat */
+    public static function kataKunci(string $keyword): array
+    {
+        $kataList = preg_split('/\s+/u', mb_strtolower(trim($keyword)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_values(array_unique(array_filter($kataList, fn ($kata) => mb_strlen($kata) >= 2)));
+    }
+
+    /**
+     * Pecah satu berkas bagian per subjudul h2. Anchor dihitung SAMA dengan bagian() (Str::slug teks h2, '-2' bila kembar).
+     * Teks sebelum h2 pertama ikut sebagai seksi "pembuka" (anchor kosong = awal halaman).
+     *
+     * @return list<array{anchor: string, judulSeksi: string, subjudul: string, teks: string}>
+     */
+    private static function seksiCari(string $slug): array
+    {
+        static $memo = [];
+        if (isset($memo[$slug])) {
+            return $memo[$slug];
+        }
+
+        $md = (string) File::get(base_path(self::FOLDER . "/{$slug}.md"));
+        $md = (string) preg_replace('/^#\s+.*$/m', '', $md, 1);
+
+        $seksiList = [];
+        $anchorTerpakai = [];
+        $seksi = ['anchor' => '', 'judulSeksi' => '', 'subjudul' => '', 'baris' => []];
+        $dalamKode = false;
+        foreach (preg_split('/\R/u', $md) ?: [] as $baris) {
+            if (str_starts_with(ltrim($baris), '```')) {
+                $dalamKode = !$dalamKode;
+            }
+            if (!$dalamKode && preg_match('/^##\s+(.+)$/u', $baris, $cocok)) {
+                $seksiList[] = $seksi;
+                $judulSeksi = trim(html_entity_decode(strip_tags(Str::inlineMarkdown(trim($cocok[1])))));
+                $anchor = Str::slug($judulSeksi) ?: 'bagian-' . (count($anchorTerpakai) + 1);
+                while (isset($anchorTerpakai[$anchor])) {
+                    $anchor .= '-2';
+                }
+                $anchorTerpakai[$anchor] = true;
+                $seksi = ['anchor' => $anchor, 'judulSeksi' => $judulSeksi, 'subjudul' => '', 'baris' => []];
+                continue;
+            }
+            if (!$dalamKode && preg_match('/^#{3,4}\s+(.+)$/u', $baris, $cocok)) {
+                $seksi['subjudul'] .= ' ' . $cocok[1];
+            }
+            $seksi['baris'][] = $baris;
+        }
+        $seksiList[] = $seksi;
+
+        return $memo[$slug] = array_values(array_filter(array_map(fn ($seksi) => [
+            'anchor' => $seksi['anchor'],
+            'judulSeksi' => $seksi['judulSeksi'],
+            'subjudul' => self::teksPolos($seksi['subjudul']),
+            'teks' => self::teksPolos(implode("\n", $seksi['baris'])),
+        ], $seksiList), fn ($seksi) => $seksi['judulSeksi'] !== '' || $seksi['teks'] !== ''));
+    }
+
+    /** Markdown → teks polos satu baris (gambar dibuang, teks tautan dipertahankan, tanda format dihapus). */
+    private static function teksPolos(string $md): string
+    {
+        $teks = (string) preg_replace('/!\[[^\]]*\]\([^)]*\)/u', ' ', $md);
+        $teks = (string) preg_replace('/\[([^\]]*)\]\([^)]*\)/u', '$1', $teks);
+        $teks = (string) preg_replace('/^\s*(#{1,6}|>|[-*]|\d+\.)\s+/mu', '', $teks);
+        $teks = str_replace(['**', '`', '|', '---', '\\*'], ['', '', ' ', ' ', '*'], $teks);
+        $teks = (string) preg_replace('/(?<![\w*])\*(?!\s)|(?<!\s)\*(?![\w*])/u', '', $teks);
+
+        return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode($teks)));
+    }
+
+    /** Pola regex: kata kunci di awal kata (tidak didahului huruf/angka). */
+    private static function polaAwalKata(string $kata): string
+    {
+        return '/(?<![\\p{L}\\p{N}])' . preg_quote($kata, '/') . '/u';
+    }
+
+    /** Potongan ±160 huruf di sekitar frasa lengkap; bila tak ada, di sekitar kata kunci pertama yang ditemukan. */
+    private static function cuplikan(string $teks, string $keyword, array $kataList): string
+    {
+        $teksKecil = mb_strtolower($teks);
+        $posisi = null;
+        $frasa = (string) preg_replace('/\\s+/u', ' ', mb_strtolower(trim($keyword)));
+        foreach (array_merge(count($kataList) > 1 ? [$frasa] : [], $kataList) as $kata) {
+            if (preg_match(self::polaAwalKata($kata), $teksKecil, $cocok, PREG_OFFSET_CAPTURE) === 1) {
+                $posisi = mb_strlen(substr($teksKecil, 0, $cocok[0][1]));
+                break;
+            }
+        }
+        if ($posisi === null) {
+            return mb_strimwidth($teks, 0, 160, '…');
+        }
+        $mulai = max(0, $posisi - 60);
+
+        return ($mulai > 0 ? '…' : '') . mb_strimwidth(mb_substr($teks, $mulai), 0, 160, '…');
+    }
+
     private static function judul(string $md, string $slug): string
     {
         if (preg_match('/^#\s+(.+)$/m', $md, $m)) {
