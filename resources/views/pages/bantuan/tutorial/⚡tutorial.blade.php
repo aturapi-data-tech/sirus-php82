@@ -4,10 +4,15 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 use App\Support\Tutorial\Tutorial;
 
 new class extends Component {
     public string $bagian = '';
+
+    /** Kata kunci pencarian cepat — ikut di URL (?cari=) agar daftar hasil tetap tampil setelah membuka satu hasil. */
+    #[Url(as: 'cari', except: '')]
+    public string $cari = '';
 
     public function mount(?string $bagian = null): void
     {
@@ -28,6 +33,32 @@ new class extends Component {
     public function sesi(): array
     {
         return Tutorial::sesi(Tutorial::peranUser());
+    }
+
+    /**
+     * Hasil pencarian cepat (bagian sesuai peran user). cuplikanHtml = cuplikan yang SETIAP potongannya sudah
+     * di-escape e(), lalu kata kunci dibungkus <mark> — aman dicetak dengan {!! !!}.
+     */
+    #[Computed]
+    public function hasilCari(): array
+    {
+        $kataList = Tutorial::kataKunci($this->cari);
+        if ($kataList === []) {
+            return [];
+        }
+        $pola = '/(?<![\\p{L}\\p{N}])(' . implode('|', array_map(fn ($kata) => preg_quote($kata, '/'), $kataList)) . ')/iu';
+
+        return array_map(function ($temuan) use ($pola) {
+            $cuplikanHtml = '';
+            foreach (preg_split($pola, $temuan['cuplikan'], -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $urutan => $potongan) {
+                $cuplikanHtml .= $urutan % 2 === 1
+                    ? '<mark class="px-0.5 rounded bg-brand-lime/40 text-ink dark:bg-brand-lime/30 dark:text-white">' . e($potongan) . '</mark>'
+                    : e($potongan);
+            }
+            $temuan['cuplikanHtml'] = $cuplikanHtml;
+
+            return $temuan;
+        }, Tutorial::cari($this->cari, Tutorial::peranUser()));
     }
 
     #[Computed]
@@ -60,6 +91,39 @@ new class extends Component {
 
                     {{-- Daftar bagian per SESI BELAJAR (Tutorial::SESI) — sesi yang memuat bagian aktif terbuka --}}
                     <aside class="self-start space-y-2 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+                        {{-- Pencarian cepat: tekan "/" dari mana saja untuk fokus, Esc untuk mengosongkan --}}
+                        <div class="relative" x-data
+                            x-on:keydown.window.slash="if (!['INPUT','TEXTAREA','SELECT'].includes($event.target.tagName) && !$event.target.isContentEditable) { $event.preventDefault(); $refs.kotakCari.focus() }">
+                            <x-text-input x-ref="kotakCari" type="search" wire:model.live.debounce.300ms="cari"
+                                x-on:keydown.escape="$wire.set('cari', '')"
+                                placeholder="Cari tutorial… (tekan /)" class="w-full text-sm" />
+                        </div>
+
+                        @if (trim($cari) !== '')
+                            @php $hasilCari = $this->hasilCari; @endphp
+                            <div class="space-y-1" wire:loading.class="opacity-60" wire:target="cari">
+                                @if (Tutorial::kataKunci($cari) === [])
+                                    <p class="px-2 py-3 text-sm text-muted">Ketik minimal 2 huruf.</p>
+                                @elseif ($hasilCari === [])
+                                    <p class="px-2 py-3 text-sm text-muted">Tidak ada hasil untuk <span class="font-semibold text-ink dark:text-gray-200">{{ $cari }}</span>.</p>
+                                @else
+                                    <p class="px-2 text-xs text-muted">{{ count($hasilCari) }}{{ count($hasilCari) >= 30 ? '+' : '' }} hasil</p>
+                                    @foreach ($hasilCari as $temuan)
+                                        <a wire:key="hasil-cari-{{ $temuan['slug'] }}-{{ $temuan['anchor'] }}"
+                                            href="{{ route('bantuan.tutorial', ['bagian' => $temuan['slug'], 'cari' => $cari]) }}{{ $temuan['anchor'] !== '' ? '#' . $temuan['anchor'] : '' }}"
+                                            class="block px-2.5 py-2 rounded-lg border transition-colors
+                                                {{ $temuan['slug'] === $bagian ? 'border-brand-green/40 bg-surface-soft dark:bg-gray-900' : 'border-transparent hover:bg-surface-soft dark:hover:bg-gray-700/50' }}">
+                                            <span class="block text-[11px] text-muted dark:text-gray-400">
+                                                <span class="font-mono">{{ (int) substr($temuan['slug'], 0, 2) }}.</span>
+                                                {{ preg_replace('/^(Bagian\s+\d+:\s*|Mulai di Sini:\s*)/u', '', $temuan['judulBab']) }}
+                                            </span>
+                                            <span class="block text-sm font-semibold text-ink dark:text-gray-100">{{ $temuan['judulSeksi'] !== '' ? $temuan['judulSeksi'] : 'Pembuka' }}</span>
+                                            <span class="mt-0.5 text-xs leading-snug text-body dark:text-gray-300 line-clamp-3">{!! $temuan['cuplikanHtml'] !!}</span>
+                                        </a>
+                                    @endforeach
+                                @endif
+                            </div>
+                        @else
                         @foreach ($this->sesi as $s)
                             @php $sesiAktif = array_key_exists($bagian, $s['bagian']); @endphp
                             <div x-data="{ open: @js($sesiAktif) }" wire:key="tutorial-sesi-{{ $loop->index }}"
@@ -93,6 +157,7 @@ new class extends Component {
                                 </nav>
                             </div>
                         @endforeach
+                        @endif
                     </aside>
 
                     {{-- Isi bagian --}}
