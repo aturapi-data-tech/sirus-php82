@@ -89,6 +89,21 @@ Tab di bagian Anamnesa: **Pengkajian** (termasuk keluhan utama & riwayat) · **R
 > 💡 **Waktu Datang** penting: dipakai untuk menghitung waktu tanggap UGD dan dikirim ke SATUSEHAT. Jangan
 > dibiarkan kosong. Dokter juga tidak bisa TTD-E sebelum waktu ini terisi (§12).
 
+### Psikologis & Mental
+
+![Tab Psikologis & Mental di Anamnesa UGD](img/ugd-psikologis-mental.jpg)
+
+| Bagian | Isian |
+|---|---|
+| **Status Psikologis** | Sakelar, boleh lebih dari satu: **Tidak Ada Kelainan**, **Marah**, **Cemas**, **Takut**, **Sedih**, **Risiko Bunuh Diri**; plus **Lainnya** (teks) |
+| **Status Mental** | Pilih satu: **Sadar dan Orientasi Baik**, **Ada Masalah Perilaku**, **Perilaku Kekerasan yang dialami sebelumnya**; plus **Lainnya** (teks) |
+
+Tersimpan bersama tombol **Simpan** Anamnesa (*Anamnesa berhasil disimpan.*). Status psikologis yang dicentang
+ikut terkirim ke SATUSEHAT ([Bagian 36](36-kirim-satusehat.md)).
+
+> ⚠️ Menyalakan **Risiko Bunuh Diri** di sini **tidak** otomatis membuka penilaian risiko. Lanjutkan dengan
+> penilaian **C-SSRS** di tab **Penilaian** (§5).
+
 ### Rekonsiliasi Obat (obat yang dibawa / diminum sebelum datang)
 
 Tab **Rekonsiliasi Obat** mencatat obat yang **sedang atau terakhir dipakai pasien sebelum masuk UGD** — supaya
@@ -436,6 +451,16 @@ Tab yang sudah berisi diberi tanda ✓ atau jumlah entri.
 
 Polanya sama dengan rawat jalan: isi → TTD pasien/keluarga → TTD petugas → dokumen **terkunci** dan bisa
 dicetak. Membuka kunci hanya oleh petugas yang diberi hak **Buka Kunci**, dan tercatat di log.
+
+Rincian tiap formulir (kode RM, penanda tangan, isian wajib) ada di
+[Bagian 9 §9](09-emr-rawat-inap.md#9-modul-dokumen). Yang khusus UGD:
+
+| Tab | Kode | Catatan |
+|---|---|---|
+| **Permintaan Rawat Inap** | RM-08.03 | TTD pasien/keluarga dan **dokter IGD** (Dokter/Admin), urutan bebas; terkunci saat keduanya lengkap. Diagnosis wajib |
+| **Form Transfer UGD → RI** | RM-08.01 | Satu per kunjungan, dua tahap Pengirim → Penerima (lihat catatan di bawah). Tidak ada Buka Kunci |
+| **Form Penjaminan & Orientasi Kamar** | RM-01.02 | Pembuat pernyataan + saksi keluarga, lalu TTD petugas mengunci |
+| **Surat Kematian** | RM-09.04 | Tab hanya muncul bila triase **P0**. Ditandatangani dokter; setelah itu terkunci permanen |
 
 > 💡 **Form Transfer UGD → RI** diisi **dua tahap**: perawat UGD (pengirim) mengisi ringkasan, leveling
 > dokter, tujuan ruang, kondisi saat dikirim, alat terpasang, lalu **TTD Pengirim**. Setelah pasien sampai,
