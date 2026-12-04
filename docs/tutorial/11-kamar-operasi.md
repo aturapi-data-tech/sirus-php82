@@ -152,10 +152,33 @@ membentuk pos **Bahan & Alat** (ditagihkan). Menambah/menghapus bahan tidak meng
 
 ### 4.3 Crew & Jasa Operasi
 
-Kelompok **Ditagihkan ke pasien** memasangkan tiap petugas dengan jasanya: **Operator**, **Anestesi**, **Asisten
-Operator**, **Asisten Anestesi**, **Instrument**, **ON LOOP** — pilih nama petugas, lalu cek angkanya. Di bawahnya **Pos
-Tarif Lainnya** (Sewa OK, Jasa Perawat / RR, Bahan & Alat, Sewa Alat, Jasa Pengganti Anestesi). **Diagnosa Pra-Op** dari
-ruangan ikut tampil.
+Panel kiri, kelompok **Ditagihkan ke pasien**, memasangkan tiap petugas dengan jasanya. Isi **setelah** tab Tindakan
+Operasi (dan Bahan dan Alat) terisi, karena angka usulan baru muncul setelah ada tindakan. **Diagnosa Pra-Op** dari
+ruangan tampil di atasnya.
+
+Urutan kerja admin OK:
+
+1. **Operator & Anestesi** — sudah terisi dari ruangan saat **Kirim ke Kamar Operasi**. Bila dokternya berbeda, klik
+   **Ubah** lalu pilih dokter pengganti. Jasa Operator **otomatis** (jumlah tindakan); Jasa Anestesi usulan 50%.
+2. **Asisten Operator, Asisten Anestesi, Instrument, ON LOOP** — di kotak **Ketik NIK/nama karyawan…** ketik NIK atau
+   nama petugas, pilih dari daftar. Lalu cek angka di bawahnya: usulan 10% (ON LOOP tarif baku 50 rb). Ubah bila perlu,
+   lalu **Tab/Enter** — angka tersimpan saat kursor berpindah.
+
+   ![Crew: Asisten Operator, Asisten Anestesi, Instrument, ON LOOP](img/ok-06-crew.jpg)
+
+3. **Pos Tarif Lainnya** — fasilitas, bahan, dan jasa kelompok yang tidak melekat pada orang:
+
+   | Pos | Isi |
+   |---|---|
+   | **Sewa OK** · **Jasa Perawat / RR** · **Sewa Alat** | Terisi tarif baku (400 rb · 100 rb · 350 rb); ubah bila perlu |
+   | **Jasa Pengganti Anestesi** | Diisi hanya bila ada jasa pengganti anestesi; biarkan *belum diisi* bila tidak ada |
+   | **Bahan & Alat** | **otomatis** dari tab Bahan dan Alat — tidak bisa diketik |
+
+   ![Pos Tarif Lainnya](img/ok-07-pos-tarif.jpg)
+
+4. **Cek total** di kanan atas: **Tagihan Pasien** = jumlah semua pos di atas. **Jasa On Call** tampil terpisah dan
+   **tidak** ditagihkan.
+5. Lanjut ke [§5 Kirim ke tagihan](#5-kirim-ke-tagihan).
 
 Penanda di samping tarif (buka panel **Arti penanda pada tarif** untuk penjelasan lengkap):
 
@@ -245,7 +268,8 @@ Tombol batal ada di kiri bawah jendela transaksi dan **hanya untuk atasan** yang
 1. (Opsional) **Jadwal Operasi** → **Tambah Jadwal Operasi Baru**
 2. Ruangan: EMR → Pelayanan Penunjang → **Kirim ke Kamar Operasi** → operator + anestesi (+diagnosa, rencana tindakan)
 3. OK: **Transaksi Tindakan Operasi** → titik-3 **Transaksi Operasi** → **Tindakan Operasi** → **Bahan dan Alat** →
-   cek **Crew & Jasa Operasi**
+   **Crew & Jasa Operasi**: cek operator/anestesi, isi nama Asisten Operator, Asisten Anestesi, Instrument, ON LOOP,
+   cek **Pos Tarif Lainnya** dan total **Tagihan Pasien**
 4. OK: **Kirim ke Tagihan …** → status **Transaksi Selesai** — wajib sebelum pasien dibayar/dipulangkan
 5. Tim bedah: **Dokumen Pelayanan Bedah** → Laporan Operasi (DPJP) dan formulir lain → TTD → **Simpan** / **Cetak**
 6. Salah? Atasan: **Batalkan Pendaftaran** / **Batal Transaksi** — selama kunjungan masih aktif
