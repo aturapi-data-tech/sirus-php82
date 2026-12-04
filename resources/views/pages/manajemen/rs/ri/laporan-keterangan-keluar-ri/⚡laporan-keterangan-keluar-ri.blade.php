@@ -299,64 +299,93 @@ new class extends Component {
         subtitle="Pasien Rawat Inap yang pulang menurut keterangan keluar (Sembuh, Pulang Paksa, Rujuk, Meninggal, dan lainnya) — rekap per bulan atau per tahun beserta daftar pasiennya." />
 
     <div class="w-full min-h-[calc(100vh-5rem)] bg-surface-soft dark:bg-gray-800">
-        <div class="px-6 pt-0 pb-6">
+        <div class="px-6 pt-2 pb-6">
 
-            {{-- FILTER (sticky) --}}
-            <div class="sticky z-30 py-2 border-b bg-surface-soft border-hairline top-16 dark:bg-gray-900 dark:border-gray-700">
-                <div class="flex flex-wrap items-end gap-2.5">
-                    {{-- MODE: Bulanan / Tahunan (pola casemix) --}}
-                    <div>
+            {{-- TOOLBAR (pola casemix) --}}
+            <div class="sticky z-30 px-4 py-3 border-b bg-surface-soft border-hairline top-20 dark:bg-gray-900 dark:border-gray-700">
+                <div class="flex flex-wrap items-end gap-3">
+
+                    {{-- SEARCH --}}
+                    <div class="w-full sm:flex-1">
+                        <x-input-label value="Pencarian" class="sr-only" />
+                        <div class="relative mt-1">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                </svg>
+                            </div>
+                            <x-text-input wire:model.live.debounce.400ms="keyword" class="block w-full pl-10"
+                                placeholder="Cari No RM / Nama Pasien..." />
+                        </div>
+                    </div>
+
+                    {{-- MODE FILTER: Bulanan / Tahunan --}}
+                    <div class="w-full sm:w-auto">
                         <x-input-label value="Mode" />
                         <div class="inline-flex mt-1 overflow-hidden border border-gray-300 rounded-lg dark:border-gray-600">
                             <button type="button" wire:click="$set('filterMode', 'bulanan')"
-                                class="px-3 py-2 text-xs font-medium transition-colors {{ $filterMode === 'bulanan' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
+                                class="px-3 py-1.5 text-xs font-medium transition-colors
+                                    {{ $filterMode === 'bulanan' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
                                 Bulanan
                             </button>
                             <button type="button" wire:click="$set('filterMode', 'tahunan')"
-                                class="px-3 py-2 text-xs font-medium transition-colors border-l border-gray-300 dark:border-gray-600 {{ $filterMode === 'tahunan' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
+                                class="px-3 py-1.5 text-xs font-medium transition-colors border-l border-gray-300 dark:border-gray-600
+                                    {{ $filterMode === 'tahunan' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
                                 Tahunan
                             </button>
                         </div>
                     </div>
 
-                    {{-- Isian Bulan / Tahun --}}
+                    {{-- FILTER BULAN / TAHUN (Tgl Pulang) --}}
                     @if ($filterMode === 'bulanan')
-                        <div>
-                            <x-input-label value="Bulan" />
-                            <div class="relative w-32 mt-1">
-                            ''' + ikon_kalender + '''
-                                <x-text-input type="text" wire:model.live.debounce.500ms="filterBulan" class="pl-10" placeholder="mm/yyyy" maxlength="7" />
+                        <div class="w-full sm:w-auto">
+                            <x-input-label value="Bulan (Tgl Pulang)" />
+                            <div class="relative mt-1">
+                                <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                    <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                </div>
+                                <x-text-input type="text" wire:model.live.debounce.500ms="filterBulan"
+                                    class="block w-full pl-10 sm:w-40" placeholder="mm/yyyy" maxlength="7" />
                             </div>
                         </div>
                     @else
-                        <div>
-                            <x-input-label value="Tahun" />
-                            <div class="relative mt-1 w-28">
-                            ''' + ikon_kalender + '''
-                                <x-text-input type="text" wire:model.live.debounce.500ms="filterTahun" class="pl-10" placeholder="yyyy" maxlength="4" />
+                        <div class="w-full sm:w-auto">
+                            <x-input-label value="Tahun (Tgl Pulang)" />
+                            <div class="relative mt-1">
+                                <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                    <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                </div>
+                                <x-text-input type="text" wire:model.live.debounce.500ms="filterTahun"
+                                    class="block w-full pl-10 sm:w-32" placeholder="yyyy" maxlength="4" />
                             </div>
                         </div>
                     @endif
-                    <div class="w-64">
+
+                    {{-- FILTER KETERANGAN KELUAR --}}
+                    <div class="w-full sm:w-auto">
                         <x-input-label value="Keterangan Keluar" />
-                        <x-select-input wire:model.live="filterKetKeluar" class="mt-1">
+                        <x-select-input wire:model.live="filterKetKeluar" class="w-full mt-1 sm:w-60">
                             <option value="">Semua</option>
                             @foreach ($kolom as $kode => $label)
                                 <option value="{{ $kode }}">{{ $kode === '-' ? '' : $kode . ' · ' }}{{ $label }}</option>
                             @endforeach
                         </x-select-input>
                     </div>
-                    <div class="w-64">
-                        <x-input-label value="Cari Pasien" />
-                        <x-text-input type="text" wire:model.live.debounce.400ms="keyword" class="mt-1" placeholder="Nama / No. RM" />
-                    </div>
-                    <x-toolbar-refresh-reset :label="null" />
-                    <div class="w-20">
-                        <x-select-input wire:model.live="perPage" class="text-sm" title="Per halaman">
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                        </x-select-input>
+
+                    {{-- RIGHT ACTIONS --}}
+                    <div class="flex items-end gap-2 ml-auto">
+                        <x-toolbar-refresh-reset :label="null" />
+                        <div class="w-20">
+                            <x-select-input wire:model.live="perPage" class="text-sm" title="Per halaman">
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </x-select-input>
+                        </div>
                     </div>
                 </div>
             </div>
