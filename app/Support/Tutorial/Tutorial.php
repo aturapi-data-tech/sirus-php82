@@ -51,7 +51,7 @@ final class Tutorial
         ['judul' => 'Sesi 2 · Penunjang', 'untuk' => 'Laboratorium, radiologi, dokter', 'bagian' => ['04', '05']],
         ['judul' => 'Sesi 3 · UGD', 'untuk' => 'Pendaftaran, perawat & dokter UGD', 'bagian' => ['06', '07']],
         ['judul' => 'Sesi 4 · Rawat Inap', 'untuk' => 'Admisi, perawat ruangan, DPJP, gizi', 'bagian' => ['08', '09', '10', '30']],
-        ['judul' => 'Sesi 5 · Kamar Operasi & Transfer', 'untuk' => 'Tim OK, petugas RJ/UGD/RI', 'bagian' => ['11', '12']],
+        ['judul' => 'Sesi 5 · Kamar Operasi, Transfer & Consent', 'untuk' => 'Tim OK, petugas RJ/UGD/RI, MR (arsip consent)', 'bagian' => ['11', '12', '37']],
         ['judul' => 'Sesi 6 · Apotek', 'untuk' => 'Apoteker & asisten apoteker', 'bagian' => ['20', '21', '31']],
         ['judul' => 'Sesi 7 · Kasir', 'untuk' => 'Kasir RJ, UGD & rawat inap', 'bagian' => ['22', '23']],
         ['judul' => 'Sesi 8 · Gudang & Hutang Supplier', 'untuk' => 'Gudang farmasi/umum, keuangan', 'bagian' => ['24', '25']],
@@ -107,6 +107,7 @@ final class Tutorial
         '34' => ['supervisor penunjang', 'tu', 'supervisor tu'],
         '35' => [],
         '36' => ['mr', 'dokter', 'perawat'],
+        '37' => ['dokter', 'perawat', 'mr'],
     ];
 
     /** @return list<string> role user yang login (huruf kecil, trim — ada nama role bertrailing spasi) */
