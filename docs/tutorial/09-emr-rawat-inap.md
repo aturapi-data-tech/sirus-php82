@@ -375,7 +375,7 @@ kunjungan. Angka di tab = jumlah entri (draft ikut dihitung); ✓ = sudah ada is
 | Tab (kode RM) | Unit | Untuk | Ditandatangani (yang terakhir mengunci) | Isian wajib / catatan |
 |---|---|---|---|---|
 | **General Consent** (02.01) | RJ UGD RI | Persetujuan umum pelayanan | Pasien/wali → **petugas** | TTD pasien/wali harus ada sebelum petugas |
-| **Inform Consent** (02.02) | RJ UGD RI | Persetujuan/penolakan tindakan: umum, operasi, anestesi, transfusi. Multi | Wali + saksi → **dokter penjelas** | Tindakan, diagnosa, indikasi, tata cara, risiko, komplikasi, prognosis, alternatif, setuju/tolak |
+| **Inform Consent** (02.02) | RJ UGD RI | Persetujuan/penolakan tindakan: umum, operasi, anestesi, transfusi. Multi | Wali + saksi → **dokter penjelas** | Tindakan, diagnosa, indikasi, tata cara, risiko, komplikasi, prognosis, alternatif, setuju/tolak. **TTD basah:** [Bagian 37](37-inform-consent-ttd-basah.md) |
 | **Penundaan Pelayanan** (02.05) | RJ UGD RI | Pemberitahuan penundaan layanan. Multi | Pasien/keluarga → **petugas** | Alasan |
 | **Penolakan Obat** (02.03) | UGD RI | Pernyataan menolak obat/pengobatan. Multi | Pembuat + saksi → **petugas** | Nama pembuat |
 | **Penolakan Resusitasi (DNR)** (02.04) | UGD RI | Penolakan resusitasi. Multi | Pembuat + saksi → **petugas** | Diagnosis, lingkup penolakan, dokter, mulai berlaku |
@@ -393,6 +393,9 @@ kunjungan. Angka di tab = jumlah entri (draft ikut dihitung); ✓ = sudah ada is
 | **Surveilans HAIs** (11.01–11.05) | RI | 5 formulir surveilans infeksi | **TTD Saya** (IPCLN/perawat) | Lihat di bawah |
 | **Berkas Scan Luar** | RJ UGD RI | Unggah dokumen luar (rujukan, hasil lab luar, resume RS lain, identitas). Multi | Tanpa TTD | PDF/JPG/PNG maks. 10 MB, keterangan wajib |
 | **Surat Kematian** (09.04) | UGD RI | Surat keterangan kematian | **Dokter** saja; terkunci permanen | RI: tab tampil bila status pulang *Meninggal*; No. Surat & tanggal meninggal di Perencanaan diisi dulu |
+
+> 📝 Selama panduan legalitas TTD elektronik pasien belum ada, Inform Consent **tetap ditandatangani basah**: cetak,
+> TTD basah, scan, lalu upload ke Berkas Scan Luar. Langkahnya di [Bagian 37](37-inform-consent-ttd-basah.md).
 
 Formulir yang punya **Cetak hanya setelah terkunci**: Inform Consent, Penundaan, Penolakan Obat, DNR, Pulang APS,
 Second Opinion, Kerohanian, Penjaminan, Permintaan Rawat Inap. Formulir lain bisa dicetak sejak draft.

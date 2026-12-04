@@ -234,6 +234,9 @@ Klik **Modul Dokumen** di bawah EMR (atau **⋯ → Modul Dokumen** di layar Pel
 Rincian tiap formulir (siapa yang tanda tangan, isian wajib, kapan terkunci) ada di
 [Bagian 9 §9](09-emr-rawat-inap.md#9-modul-dokumen); formulir yang sama dipakai di RJ, UGD, dan RI.
 
+> 📝 Selama panduan legalitas TTD elektronik pasien belum ada, Inform Consent **tetap ditandatangani basah**: cetak,
+> TTD basah, scan, lalu upload ke Berkas Scan Luar. Langkahnya di [Bagian 37](37-inform-consent-ttd-basah.md).
+
 Tab yang sudah berisi diberi tanda ✓ atau jumlah entrinya.
 
 ![Modul Dokumen tab General Consent](img/rj-26-modul-dokumen.jpg)
