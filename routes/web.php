@@ -689,6 +689,9 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/manajemen/rs/ri/laporan-hak-kelas-ri', 'pages::manajemen.rs.ri.laporan-hak-kelas-ri.laporan-hak-kelas-ri')
         ->name('manajemen.rs.ri.laporan-hak-kelas-ri');
 
+    Route::livewire('/manajemen/rs/ri/laporan-keterangan-keluar-ri', 'pages::manajemen.rs.ri.laporan-keterangan-keluar-ri.laporan-keterangan-keluar-ri')
+        ->name('manajemen.rs.ri.laporan-keterangan-keluar-ri');
+
     Route::livewire('/manajemen/rs/ugd/laporan-kunjungan-ugd', 'pages::manajemen.rs.ugd.laporan-kunjungan-ugd.laporan-kunjungan-ugd')
         ->name('manajemen.rs.ugd.laporan-kunjungan-ugd');
 
