@@ -165,6 +165,9 @@ class AksiRole
     /** Ubah Data Kunjungan UGD dari Antrian Kasir UGD — sama maksudnya dengan RJ, jalur terpisah. */
     public const UGD_UBAH_DATA_KUNJUNGAN = ['Admin', 'Tu', 'Manager Umum', 'Supervisor Tu'];
 
+    /** Kembalikan kunjungan UGD yang Batal ('F') ke antrian kasir — sama dengan RJ_KEMBALIKAN_BATAL. */
+    public const UGD_KEMBALIKAN_BATAL = ['Admin', 'Manager Umum', 'Manager Medis'];
+
     /**
      * Ubah Data Kunjungan RI (KLAIM saja) dari menu titik-3 Daftar Kasir RI — kasir RI (Tu) tak punya
      * akses "Pendaftaran Ubah" (Mr/Admin/Supervisor Tu), jadi koreksi klaim lewat jalur ini.
