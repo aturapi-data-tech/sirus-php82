@@ -76,8 +76,9 @@ new class extends Component {
 
     /* -------------------------
      | Kembalikan Batal → Dirawat (F → I)
-     | Kebalikan batalInap() di kasir-ri: status F → I, kamar terakhir dibuka lagi (end_date dikosongkan
-     | — batal menutupnya), lockstatus pasien 'RI'. Batal inap hanya boleh tanpa transaksi & bukan hasil
+     | Kebalikan batalInap() di kasir-ri: status F → I, kamar terakhir dibuka lagi (end_date & day
+     | dikosongkan seperti batalTglPulang — batal/Proses Tgl Pulang mengisinya; day 0 = kamar transit
+     | manual tetap 0), lockstatus pasien 'RI'. exit_date header tak perlu: hanya diisi saat bayar pulang. Batal inap hanya boleh tanpa transaksi & bukan hasil
      | transfer, jadi tak ada biaya yang perlu dipulihkan. Ditolak bila bed lama sudah ditempati pasien
      | lain, atau pasien sedang aktif di jalur/admisi lain.
      * ------------------------- */
@@ -115,7 +116,7 @@ new class extends Component {
                 }
 
                 // Kamar terakhir: bed-nya tidak boleh sedang ditempati admisi lain.
-                $kamar = DB::table('rsmst_trfrooms')->where('rihdr_no', $riHdrNo)->orderByDesc('trfr_no')->first(['trfr_no', 'room_id', 'bed_no']);
+                $kamar = DB::table('rsmst_trfrooms')->where('rihdr_no', $riHdrNo)->orderByDesc('trfr_no')->first(['trfr_no', 'room_id', 'bed_no', 'day']);
                 if ($kamar) {
                     // Hanya admisi yang masih Dirawat — batal lama (Forms) tak pernah menutup kamarnya.
                     $penghuni = DB::table('rsmst_trfrooms as t')
@@ -130,13 +131,16 @@ new class extends Component {
                         throw new \RuntimeException("Bed {$kamar->room_id}/{$kamar->bed_no} sudah ditempati pasien lain (No. RI {$penghuni}). Kosongkan / pindahkan dulu.");
                     }
 
-                    DB::table('rsmst_trfrooms')->where('trfr_no', $kamar->trfr_no)->update(['end_date' => null]);
+                    DB::table('rsmst_trfrooms')->where('trfr_no', $kamar->trfr_no)->update([
+                        'end_date' => null,
+                        'day' => ($kamar->day !== null && (int) $kamar->day === 0) ? 0 : null,
+                    ]);
                 }
 
                 DB::table('rstxn_rihdrs')->where('rihdr_no', $riHdrNo)->update(['ri_status' => 'I']);
                 DB::table('rsmst_pasiens')->where('reg_no', $hdr->reg_no)->update(['lockstatus' => 'RI']);
 
-                $this->appendAdminLogRI((int) $riHdrNo, 'Kembalikan ke Dirawat (Batal F -> Dirawat I)' . ($kamar ? ", kamar {$kamar->room_id}/{$kamar->bed_no} dibuka lagi" : ''));
+                $this->appendAdminLogRI((int) $riHdrNo, 'Kembalikan ke Dirawat (Batal F -> Dirawat I)' . ($kamar ? ", kamar {$kamar->room_id}/{$kamar->bed_no} dibuka lagi (hari " . ($kamar->day ?? '-') . ' -> berjalan)' : ''));
             });
 
             $this->dispatch('toast', type: 'success', message: 'Inap dikembalikan ke status Dirawat.');
