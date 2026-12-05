@@ -26,8 +26,12 @@ Laporan pendukung: **Laporan Keuangan → Piutang Pasien (Cicilan / Bon)**.
                                               │
                     ┌─────────────────────────┴──────────────────────────┐
          Pembayaran Piutang Per Pasien                     Pelunasan Klaim BPJS & Kronis
-         (nominal bebas, alokasi FIFO)                     (per bulan, lunas penuh)
-                    └──────────────► kas bertambah pada TANGGAL BAYAR ◄──┘
+         (nominal bebas, alokasi FIFO)                     (per bulan: semua nota ditutup ke akun
+                    │                                       klaim; uang cair BPJS masuk kas,
+                    ▼                                       selisihnya = untung/rugi BPJS)
+         kas bertambah pada TANGGAL BAYAR                            │
+                                                                     ▼
+                                                     kas bertambah sebesar UANG CAIR
 
  Kas TU (CI / CO) ─────────────────────────────────► kas bertambah / berkurang
                                        semua terbaca di ──► Saldo Kas, Buku Besar, Neraca
@@ -199,7 +203,7 @@ Tiap nota menampilkan **Total · Diskon · Dibayar · Sisa Piutang**. Bila pasie
 | **Nominal Bayar (Rp)** * | Terisi total sisa; boleh lebih kecil | Tidak boleh melebihi total sisa: *"Melebihi total sisa piutang Rp …"* |
 | **Untuk Pembayaran** | Opsional | Dicetak di kwitansi |
 
-Klik baris nota di tabel untuk melihat **riwayat pembayarannya** (Tanggal, Akun Kas, Kasir, Nominal).
+Klik baris nota di tabel jendela untuk melihat **riwayat pembayarannya** (Tanggal, Akun Kas, Kasir, Nominal).
 
 **Proses Pembayaran** → muncul **Konfirmasi Pembayaran Piutang** berisi pembagian uang ke tiap nota. Nominal
 dibagi **FIFO**: nota terlama dilunasi dulu, sisanya menjadi cicilan pada nota berikutnya. Periksa di sini bila
@@ -217,8 +221,15 @@ Setelah disetujui: *"Pembayaran Rp … berhasil — N nota lunas, M nota cicilan
 
 ### Cetak ulang & hapus pembayaran salah
 
-Di tabel riwayat tiap baris punya **cetak ulang kwitansi** dan **Hapus Pembayaran (salah bayar)**. Hapus hanya
-tampil bila:
+Halaman punya dua tab di atas daftar nota:
+
+| Tab | Isi |
+|---|---|
+| **Belum Lunas** | Nota yang masih bersisa. Nota yang sudah pernah dicicil punya tombol **Riwayat** |
+| **Lunas lewat Piutang · tahun** | Nota yang menjadi lunas lewat menu piutang **tahun berjalan**, masing-masing dengan tombol **Riwayat** |
+
+Tombol **Riwayat** membuka jendela riwayat nota itu. Tiap baris punya **cetak ulang kwitansi** dan **Hapus
+Pembayaran (salah bayar)**. Hapus hanya tampil bila:
 
 - Anda memegang hak **Piutang: hapus pembayaran salah** (bawaan *Admin*, *Manager Umum*, *Supervisor Tu*);
 - pembayaran itu dibuat **dari menu piutang** (bukan bayar kasir saat pulang, bukan angsuran awal RI);
@@ -233,29 +244,88 @@ tampil bila:
 
 ## 8. Pelunasan Klaim BPJS & Kronis
 
-Menu **Keuangan → Pelunasan Klaim BPJS & Kronis**. Dipakai saat dana klaim BPJS bulan tertentu sudah masuk.
+Menu **Keuangan → Pelunasan Klaim BPJS & Kronis**. Dipakai saat dana klaim BPJS satu bulan sudah cair. Caranya
+sama dengan SIRUS lama: **semua nota satu bulan ditutup sekaligus**, lalu uang yang benar-benar dibayar BPJS dicatat
+masuk kas. Selisih keduanya menjadi untung/rugi layanan BPJS.
 
-![Tab BPJS Rawat Jalan, Bulan Klaim, tombol Centang semua di halaman ini dan Proses & Lunaskan](img/kas-08-pelunasan-bpjs.jpg)
+Tab RJ/UGD/RI dipisah karena klaim BPJS diajukan dan dibayar terpisah per jalur; tab **Obat Kronis** mencakup semua
+jalur. Keempat tab bekerja dengan cara yang sama.
+
+### 8.1 Pilih bulan & nota yang ikut
 
 | Langkah | Isi |
 |---|---|
 | 1 | Pilih tab: **BPJS Rawat Jalan** · **BPJS UGD** · **BPJS Rawat Inap** · **Obat Kronis** |
-| 2 | **Bulan Klaim** (mm/yyyy). Ringkasan *"Piutang … : Rp … · N transaksi"* tampil |
-| 3 | Centang nota satu per satu, atau **Centang semua di halaman ini** (25/50/100 per halaman); **Kosongkan** membatalkan pilihan |
-| 4 | **Proses & Lunaskan** → jendela **Pelunasan Klaim (Bundel)** |
-| 5 | Isi Tanggal, Shift, Akun Kas (rekening penerima dana BPJS) → **Proses Pembayaran** → konfirmasi |
+| 2 | **Bulan Klaim** (mm/yyyy). Semua nota belum lunas bulan itu tampil, saklar **Ikut** semuanya menyala |
+| 3 | **Matikan** saklar nota yang **pending / dispute** (belum dibayar BPJS bulan itu). Nota itu tetap menjadi piutang dan bisa ikut dilunasi bulan berikutnya |
+| 4 | Periksa kotak **Dilunasi N Nota Rp …** dan keterangan *"dikecualikan N nota (Rp …)"*. **Ikutkan semua** menyalakan kembali semua saklar |
+| 5 | **Lunaskan Klaim Bulan mm/yyyy** → jendela **Lunaskan Klaim Bulanan** |
 
-Bedanya dengan per pasien:
+![Tab BPJS Rawat Inap bulan 06/2026 — satu nota dikecualikan (saklar Ikut mati), tombol Riwayat Pelunasan Bulanan, Ikutkan semua, dan Lunaskan Klaim Bulan](img/kas-08-pelunasan-bpjs.jpg)
 
-- **Nominal tidak bisa diketik.** *"Mode bundel: seluruh nota tercentang dilunasi, nominal mengikuti sisa saat
-  diproses."*
-- Tab RJ/UGD/RI dipisah karena klaim BPJS diajukan dan dibayar terpisah per jalur; tab **Obat Kronis**
-  mencakup semua jalur. Pindah tab atau bulan **mengosongkan pilihan**, jadi satu proses tidak pernah
-  mencampur jalur.
+> 💡 Pelunasan menutup **semua nota yang saklarnya menyala di semua halaman**, bukan hanya 25/50/100 nota yang sedang
+> tampil. Nota yang perlu dikecualikan dicari halaman demi halaman.
 
-> ⚠️ Layar ini masih tahap awal (buka **Catatan: fitur ini masih tahap awal** di layar). **Selisih bayar klaim belum bisa dicatat**: bila
-> BPJS membayar kurang dari tagihan RS, **jangan** centang nota itu di sini — selesaikan lewat **Pembayaran
-> Piutang Per Pasien** yang nominalnya bebas. Skema bundel Obat Kronis juga belum final.
+### 8.2 Jendela Lunaskan Klaim Bulanan
+
+| Isian | Isi | Keterangan |
+|---|---|---|
+| **Tanggal Pelunasan** * | dd/mm/yyyy hh:mm:ss | Tanggal dana klaim cair. Tombol jam mengisi jam sekarang |
+| **Shift** * | 1/2/3 | Mengikuti jam pada tanggal yang diketik |
+| **Uang Cair dari BPJS (Rp)** * | Nominal yang benar-benar ditransfer BPJS untuk jalur & bulan ini | Boleh **0** bila uangnya dicatat bersama jalur lain |
+| **Akun Kas Penerima** | Rekening/kas tempat dana masuk | Wajib bila uang cair lebih dari 0. Hanya kas milik Anda |
+| **Keterangan** | No. FPK / Berita Acara | Ikut tertulis di uraian Kas TU |
+
+Begitu uang cair diisi, baris di bawahnya menghitung **Tagihan · Cair · Selisih**: **rugi** (merah) bila BPJS
+membayar kurang dari tagihan RS, **untung** (hijau) bila lebih.
+
+![Jendela Lunaskan Klaim Bulanan — 333 nota dilunasi, 1 dikecualikan, uang cair 1,2 M ke KAS TU, selisih rugi](img/kas-10-lunaskan-klaim.jpg)
+
+**Lunaskan N Nota** → konfirmasi berisi jumlah nota, tanggal, akun penutup, uang cair, dan selisihnya → **Ya,
+lunaskan**. Proses ribuan nota (RJ, Kronis) butuh beberapa puluh detik; tunggu sampai pesan selesai muncul.
+
+### 8.3 Ke mana uangnya tercatat
+
+Nota **tidak** dilunasi ke akun kas, tetapi ke **akun klaim** dari konfigurasi (tidak bisa dipilih di layar), sama
+dengan SIRUS lama:
+
+| Tab | Akun penutup nota |
+|---|---|
+| BPJS Rawat Jalan | **4.1I1 Keuntungan Layanan BPJS** |
+| BPJS UGD, BPJS Rawat Inap, Obat Kronis | **5.1K6 Kerugian Pelayanan BPJS** |
+
+Uang cair otomatis tercatat di **Penerimaan Kas TU** pada detik yang sama, dengan uraian *"PENCAIRAN BPJS (INAP)
+BULAN 06/2026 - FPK …"*, ke akun klaim yang sama. Hasilnya di jurnal:
+
+| | Akun kas | Akun klaim |
+|---|---|---|
+| Pelunasan nota | — | Debit sebesar **tagihan** (piutang berkurang) |
+| Uang cair | Debit sebesar **uang cair** | Kredit sebesar **uang cair** |
+| Bersih | Kas bertambah sebesar uang cair | **Selisih**: saldo debit = rugi, saldo kredit = untung |
+
+> ⚠️ Jangan mencatat uang cair BPJS lagi lewat **Penerimaan Kas TU** biasa — kas akan terhitung dua kali.
+
+### 8.4 Salah proses: Riwayat Pelunasan Bulanan
+
+Tombol **Riwayat Pelunasan Bulanan** membuka semua proses pelunasan tab itu **tahun berjalan**, termasuk yang dibuat
+dari SIRUS lama. Satu baris = satu proses: **Tanggal Proses** (shift · jalur · petugas), **Nota**, **Tagihan**,
+**Cair**, **Selisih**.
+
+![Riwayat Pelunasan Bulanan BPJS Rawat Inap — tagihan, uang cair, dan selisih per proses, tombol batalkan](img/kas-11-riwayat-klaim.jpg)
+
+Tombol hapus membatalkan **satu proses utuh**: semua notanya kembali menjadi piutang dan baris pencairannya di
+Penerimaan Kas TU ikut dihapus. Setelah itu bulan tersebut bisa diproses ulang dengan benar.
+
+| Syarat batal | Bila tidak terpenuhi |
+|---|---|
+| Hak **Piutang: hapus pembayaran salah** (bawaan *Admin*, *Manager Umum*, *Supervisor Tu*) | Tombol tidak tampil |
+| Tanggal proses di **tahun berjalan** | Ditolak |
+| Belum ada nota yang menerima pembayaran lain **sesudah** proses itu | Ditolak — hapus dulu pembayaran yang lebih baru |
+
+Bila hanya **satu nota** yang salah ikut, tidak perlu membatalkan seluruh proses: buka tab **Lunas lewat Piutang**,
+klik **Riwayat** pada nota itu, lalu hapus pembayarannya (§7).
+
+> ⚠️ Batal Transaksi di kasir ditolak selama nota masih punya pembayaran piutang. Batalkan pelunasannya dulu di sini.
 
 ---
 
@@ -285,7 +355,8 @@ rincian tagihan saat pasien datang melunasi.
 - [ ] Setiap pergantian shift: **Saldo Kas → Per Shift → Riwayat → Cetak Rekapan**, dihitung & ditandatangani
 - [ ] Saldo kas tidak ada yang minus tanpa penjelasan
 - [ ] Piutang pasien umum dilunasi lewat **Pembayaran Piutang Per Pasien** (bukan dicatat manual di Kas TU)
-- [ ] Dana klaim BPJS yang masuk dilunasi per bulan dan per jalur; klaim yang dibayar kurang tidak dibundel
+- [ ] Dana klaim BPJS dilunasi per bulan dan per jalur, **uang cair diketik sesuai transfer BPJS**; nota pending dimatikan saklarnya
+- [ ] Uang cair BPJS tidak dicatat dua kali lewat Penerimaan Kas TU biasa
 - [ ] Salah bayar piutang dihapus oleh pengawas keuangan **di tahun yang sama**
 - [ ] Laporan Piutang Pasien diunduh tiap akhir bulan untuk arsip
 

@@ -30,13 +30,14 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Database\QueryException;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Http\Traits\Manajemen\Rs\Tu\PiutangPasienTrait;
+use App\Http\Traits\Manajemen\Rs\Tu\PiutangBayarTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
-    use PiutangPasienTrait, EmrRJTrait, EmrUGDTrait, EmrRITrait, WithRenderVersioningTrait;
+    use PiutangPasienTrait, PiutangBayarTrait, EmrRJTrait, EmrUGDTrait, EmrRITrait, WithRenderVersioningTrait;
 
     public array $renderVersions = [];
 
@@ -408,9 +409,9 @@ new class extends Component {
                         . (filled($this->keterangan) ? ' — ' . $this->keterangan : '');
 
                     match ($row->jalur) {
-                        'RJ' => $this->simpanBayarRj((int) $row->no_transaksi, $nominal, $empId, $tanggalDb, $shift, $lunas, $catatan),
-                        'UGD' => $this->simpanBayarUgd((int) $row->no_transaksi, $nominal, $empId, $tanggalDb, $shift, $lunas, $catatan),
-                        'RI' => $this->simpanBayarRi((int) $row->no_transaksi, $nominal, $empId, $tanggalDb, $shift, $lunas, $catatan),
+                        'RJ' => $this->simpanBayarRj((int) $row->no_transaksi, $nominal, $empId, $tanggalDb, $shift, $lunas, $catatan, (string) $this->accId),
+                        'UGD' => $this->simpanBayarUgd((int) $row->no_transaksi, $nominal, $empId, $tanggalDb, $shift, $lunas, $catatan, (string) $this->accId),
+                        'RI' => $this->simpanBayarRi((int) $row->no_transaksi, $nominal, $empId, $tanggalDb, $shift, $lunas, $catatan, (string) $this->accId),
                         default => null,
                     };
 
@@ -846,87 +847,6 @@ new class extends Component {
     /* ===============================
      | TULIS PER JALUR
      =============================== */
-    protected function simpanBayarRj(int $rjNo, int $nominal, string $empId, string $tanggalDb, string $shift, bool $lunas, string $catatan): void
-    {
-        $hdr = DB::table('rstxn_rjhdrs')->select('reg_no')->where('rj_no', $rjNo)->first();
-
-        DB::table('rstxn_rjcashins')->insert([
-            'acc_id' => $this->accId,
-            'rjc_dtl' => DB::raw('rjcdtl_seq.nextval'),
-            'rjc_date' => DB::raw($tanggalDb),
-            // Format sengaja mengikuti kasir (reg_no / no_transaksi) + penanda PIUT,
-            // panjang kolom rjc_desc di Oracle belum diverifikasi — jangan diperpanjang.
-            'rjc_desc' => 'PIUT ' . ($hdr->reg_no ?? '') . ' / ' . $rjNo,
-            'emp_id' => $empId,
-            'rj_no' => $rjNo,
-            'shift' => $shift,
-            'rjc_nominal' => $nominal,
-        ]);
-
-        if ($lunas) {
-            DB::table('rstxn_rjhdrs')->where('rj_no', $rjNo)->update([
-                'txn_status' => 'L',
-                'pay_date' => DB::raw($tanggalDb),
-            ]);
-
-            DB::table('rsmst_pasiens')->where('reg_no', $hdr->reg_no)->update(['lockstatus' => null]);
-        }
-
-        $this->appendAdminLogRJ($rjNo, $catatan);
-    }
-
-    protected function simpanBayarUgd(int $rjNo, int $nominal, string $empId, string $tanggalDb, string $shift, bool $lunas, string $catatan): void
-    {
-        $hdr = DB::table('rstxn_ugdhdrs')->select('reg_no')->where('rj_no', $rjNo)->first();
-
-        DB::table('rstxn_ugdcashins')->insert([
-            'acc_id' => $this->accId,
-            'rjc_dtl' => DB::raw('rjcdtl_seq.nextval'),
-            'rjc_date' => DB::raw($tanggalDb),
-            'rjc_desc' => 'PIUT ' . ($hdr->reg_no ?? '') . ' / ' . $rjNo,
-            'emp_id' => $empId,
-            'rj_no' => $rjNo,
-            'shift' => $shift,
-            'rjc_nominal' => $nominal,
-        ]);
-
-        if ($lunas) {
-            DB::table('rstxn_ugdhdrs')->where('rj_no', $rjNo)->update([
-                'txn_status' => 'L',
-                'pay_date' => DB::raw($tanggalDb),
-            ]);
-
-            DB::table('rsmst_pasiens')->where('reg_no', $hdr->reg_no)->update(['lockstatus' => null]);
-        }
-
-        $this->appendAdminLogUGD($rjNo, $catatan);
-    }
-
-    protected function simpanBayarRi(int $riHdrNo, int $nominal, string $empId, string $tanggalDb, string $shift, bool $lunas, string $catatan): void
-    {
-        DB::table('rstxn_ripaymentpdtls')->insert([
-            'ripay_no' => DB::raw('ripayp_seq.nextval'),
-            'ripay_date' => DB::raw($tanggalDb),
-            'ripay_bayar' => $nominal,
-            'rihdr_no' => $riHdrNo,
-            'emp_id' => $empId,
-            'acc_id' => $this->accId,
-            'shift' => $shift,
-        ]);
-
-        // ri_titip = akumulasi uang yang sudah diterima (keputusan user).
-        $ubah = ['ri_titip' => DB::raw('NVL(ri_titip,0) + ' . $nominal)];
-
-        if ($lunas) {
-            $ubah['status_pulang'] = 'L';
-            $ubah['payment_date'] = DB::raw($tanggalDb);
-        }
-
-        DB::table('rstxn_rihdrs')->where('rihdr_no', $riHdrNo)->update($ubah);
-
-        $this->appendAdminLogRI($riHdrNo, $catatan);
-    }
-
     /* ===============================
      | GUARD & UTIL
      =============================== */

@@ -231,7 +231,7 @@ Setelah cicilan pertama, tab Kasir sudah terkunci — sisa tagihan **tidak** dib
 | Jenis piutang | Dilunasi di | Cara |
 |---|---|---|
 | Pasien umum (cicilan / bon) | **Kasir → Antrian Kasir** → tab **Pembayaran Piutang Pasien**, atau **Keuangan → Pembayaran Piutang Per Pasien** | Pilih pasien → centang nota RJ/UGD/RI → bayar. Nominal boleh kurang; dilunasi dari nota terlama |
-| Klaim BPJS / Kronis | **Keuangan → Pelunasan Klaim BPJS & Kronis** | Pilih bulan & tab RJ/UGD/RI/Kronis → centang → proses |
+| Klaim BPJS / Kronis | **Keuangan → Pelunasan Klaim BPJS & Kronis** | Pilih tab & bulan → semua nota bulan itu ditutup sekaligus, uang cair BPJS diketik di jendela yang sama ([Bagian 26 §8](26-kas-piutang.md#8-pelunasan-klaim-bpjs-kronis)) |
 
 Uang dari menu piutang tercatat di tabel kas kunjungan yang sama dengan keterangan berawalan **PIUT**, dan di jurnal
 berlabel **BAYAR_RJ (PIUT …)** / **BAYAR_UGD (PIUT …)**. Daftar semua yang belum lunas: tab **List Piutang Pasien**.
