@@ -3,7 +3,6 @@
 // Step 16: Cetak Klaim (PDF) + Cek Status Klaim. Plus PDF viewer inline.
 
 use Livewire\Component;
-use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\IDRG\iDrgTrait;
@@ -142,7 +141,7 @@ new class extends Component {
                 <span wire:loading.remove wire:target="getStatus">Cek Status</span>
                 <span wire:loading wire:target="getStatus"><x-loading />...</span>
             </button>
-            <x-cetak-button wire:click="print" :disabled="!$klaimFinal" class="min-w-[160px] {{ !empty($pdfBase64) ? '!bg-emerald-600' : '' }}" label="{{ !empty($pdfBase64) ? 'Cetak Ulang' : 'Cetak Klaim' }}" />
+            <x-cetak-button wire:click="print" :disabled="!$klaimFinal" class="min-w-[160px] {{ !empty($pdfBase64) ? '!bg-emerald-600 hover:!bg-emerald-700' : '' }}" label="{{ !empty($pdfBase64) ? 'Cetak Ulang ✓' : 'Cetak Klaim' }}" />
         </div>
     </div>
 

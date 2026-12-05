@@ -5,7 +5,6 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Authorize;
-use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\IDRG\iDrgTrait;
@@ -131,8 +130,8 @@ new class extends Component {
         </div>
         <x-primary-button type="button" wire:click="group" wire:loading.attr="disabled"
             :disabled="!$idrgFinal || $inacbgFinal || empty($stage1)"
-            class="!bg-brand hover:!bg-brand/90 min-w-[240px] {{ !empty($stage2) ? '!bg-emerald-600' : '' }}">
-            <span wire:loading.remove wire:target="group" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" /> {{ !empty($stage2) ? 'Grouping Ulang INACBG Stage 2' : 'Grouping INACBG Stage 2' }}</span>
+            class="min-w-[240px] {{ !empty($stage2) ? '!bg-emerald-600 hover:!bg-emerald-700' : '!bg-brand hover:!bg-brand/90' }}">
+            <span wire:loading.remove wire:target="group" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" /> {{ !empty($stage2) ? 'Grouping Ulang INACBG Stage 2 ✓' : 'Grouping INACBG Stage 2' }}</span>
             <span wire:loading wire:target="group"><x-loading />...</span>
         </x-primary-button>
     </div>

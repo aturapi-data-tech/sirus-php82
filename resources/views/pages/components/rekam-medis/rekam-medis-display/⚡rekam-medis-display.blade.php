@@ -256,6 +256,16 @@ new class extends Component {
     }
 
     /* =======================
+     | Master jenis klaim (rsmst_klaimtypes) → badge BPJS/UMUM per kunjungan.
+     | Tabel kecil & statis: diambil sekali, dicocokkan di view lewat klaim_id.
+     * ======================= */
+    #[Computed]
+    public function klaimTypes()
+    {
+        return DB::table('rsmst_klaimtypes')->select('klaim_id', 'klaim_desc', 'klaim_status')->get()->keyBy('klaim_id');
+    }
+
+    /* =======================
      | Base Query - Computed
      * ======================= */
     #[Computed]
@@ -297,6 +307,13 @@ new class extends Component {
                     )
                     ELSE NULL
                 END) AS datadaftar_json"),
+                // klaim_id dari tabel header tiap jalur (bukan JSON: kunjungan lama bisa tak lengkap)
+                DB::raw("(CASE
+                    WHEN layanan_status='RJ' THEN (SELECT klaim_id FROM rstxn_rjhdrs WHERE rj_no = txn_no)
+                    WHEN layanan_status='UGD' THEN (SELECT klaim_id FROM rstxn_ugdhdrs WHERE rj_no = txn_no)
+                    WHEN layanan_status='RI' THEN (SELECT klaim_id FROM rstxn_rihdrs WHERE rihdr_no = txn_no)
+                    ELSE NULL
+                END) AS klaim_id"),
             )
             ->where('reg_no', $this->regNo);
 
@@ -623,6 +640,12 @@ new class extends Component {
                                                                 <span class="text-muted-soft shrink-0">|</span>
                                                                 {{-- <span
                                                                     class="font-medium truncate">{{ $myQData->reg_name }}</span> --}}
+
+                                                                @if (filled($myQData->klaim_id ?? null))
+                                                                    @php $klaimType = $this->klaimTypes->get($myQData->klaim_id); @endphp
+                                                                    <x-list.klaim-badge class="shrink-0" :status="$klaimType->klaim_status ?? null"
+                                                                        :desc="$klaimType->klaim_desc ?? null" :id="$myQData->klaim_id" />
+                                                                @endif
 
                                                                 @if (!empty($datadaftar_json['statusPRB']['penanggungJawab']['statusPRB']))
                                                                     <span
