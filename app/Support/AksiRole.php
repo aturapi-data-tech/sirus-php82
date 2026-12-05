@@ -174,6 +174,9 @@ class AksiRole
      */
     public const RI_UBAH_DATA_KUNJUNGAN = ['Admin', 'Tu', 'Manager Umum', 'Supervisor Tu'];
 
+    /** Kembalikan admisi RI yang Batal ('F') ke Dirawat ('I') dari Kasir Daftar RI — sama dengan RJ_KEMBALIKAN_BATAL. */
+    public const RI_KEMBALIKAN_BATAL = ['Admin', 'Manager Umum', 'Manager Medis'];
+
     /**
      * Ubah tanggal & shift RESEP RI (imtxn_slshdrs) dari Resep Inap (kasir, antrian-kasir-ri) — hanya selama resep
      * masih Antrian (belum diproses kasir). Daftar = role yang membuka Administrasi kasir resep RI.

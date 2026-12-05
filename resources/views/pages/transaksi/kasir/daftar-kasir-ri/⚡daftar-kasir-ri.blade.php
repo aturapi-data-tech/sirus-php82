@@ -8,10 +8,11 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Session;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\JsonKunjunganRITrait;
+use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
-    use WithPagination, WithRenderVersioningTrait, JsonKunjunganRITrait;
+    use WithPagination, WithRenderVersioningTrait, JsonKunjunganRITrait, EmrRITrait;
 
     public array $renderVersions = [];
     protected array $renderAreas = ['daftar-kasir-ri-toolbar'];
@@ -71,6 +72,80 @@ new class extends Component {
     public function openAdministrasiPasien(string $riHdrNo): void
     {
         $this->dispatch('emr-ri.administrasi.open', riHdrNo: $riHdrNo);
+    }
+
+    /* -------------------------
+     | Kembalikan Batal → Dirawat (F → I)
+     | Kebalikan batalInap() di kasir-ri: status F → I, kamar terakhir dibuka lagi (end_date dikosongkan
+     | — batal menutupnya), lockstatus pasien 'RI'. Batal inap hanya boleh tanpa transaksi & bukan hasil
+     | transfer, jadi tak ada biaya yang perlu dipulihkan. Ditolak bila bed lama sudah ditempati pasien
+     | lain, atau pasien sedang aktif di jalur/admisi lain.
+     * ------------------------- */
+    public function kembalikanKeDirawat(string $riHdrNo): void
+    {
+        if (!auth()->user()?->can('ri.kembalikanBatal')) {
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berhak mengembalikan inap batal.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($riHdrNo) {
+                $this->lockRIRow((int) $riHdrNo);
+
+                $hdr = DB::table('rstxn_rihdrs')->select('reg_no', 'ri_status')->where('rihdr_no', $riHdrNo)->first();
+                if (!$hdr) {
+                    throw new \RuntimeException('Data RI tidak ditemukan.');
+                }
+                if ($hdr->ri_status !== 'F') {
+                    throw new \RuntimeException('Inap ini tidak berstatus Batal.');
+                }
+
+                // Pasien sedang aktif di admisi RI lain / jalur lain → jangan timpa.
+                $riLain = DB::table('rstxn_rihdrs')
+                    ->where('reg_no', $hdr->reg_no)
+                    ->where('rihdr_no', '!=', $riHdrNo)
+                    ->whereRaw("NVL(ri_status,'I') = 'I'")
+                    ->value('rihdr_no');
+                if ($riLain) {
+                    throw new \RuntimeException("Pasien sedang dirawat di admisi lain (No. RI {$riLain}).");
+                }
+                $lockstatus = trim((string) DB::table('rsmst_pasiens')->where('reg_no', $hdr->reg_no)->lockForUpdate()->value('lockstatus'));
+                if (in_array($lockstatus, ['RJ', 'UGD'], true)) {
+                    throw new \RuntimeException("Pasien sedang dalam status {$lockstatus} — selesaikan kunjungan itu dulu.");
+                }
+
+                // Kamar terakhir: bed-nya tidak boleh sedang ditempati admisi lain.
+                $kamar = DB::table('rsmst_trfrooms')->where('rihdr_no', $riHdrNo)->orderByDesc('trfr_no')->first(['trfr_no', 'room_id', 'bed_no']);
+                if ($kamar) {
+                    // Hanya admisi yang masih Dirawat — batal lama (Forms) tak pernah menutup kamarnya.
+                    $penghuni = DB::table('rsmst_trfrooms as t')
+                        ->join('rstxn_rihdrs as h', 'h.rihdr_no', '=', 't.rihdr_no')
+                        ->where('t.room_id', $kamar->room_id)
+                        ->where('t.bed_no', $kamar->bed_no)
+                        ->where('t.rihdr_no', '!=', $riHdrNo)
+                        ->whereNull('t.end_date')
+                        ->whereRaw("NVL(h.ri_status,'I') = 'I'")
+                        ->value('t.rihdr_no');
+                    if ($penghuni) {
+                        throw new \RuntimeException("Bed {$kamar->room_id}/{$kamar->bed_no} sudah ditempati pasien lain (No. RI {$penghuni}). Kosongkan / pindahkan dulu.");
+                    }
+
+                    DB::table('rsmst_trfrooms')->where('trfr_no', $kamar->trfr_no)->update(['end_date' => null]);
+                }
+
+                DB::table('rstxn_rihdrs')->where('rihdr_no', $riHdrNo)->update(['ri_status' => 'I']);
+                DB::table('rsmst_pasiens')->where('reg_no', $hdr->reg_no)->update(['lockstatus' => 'RI']);
+
+                $this->appendAdminLogRI((int) $riHdrNo, 'Kembalikan ke Dirawat (Batal F -> Dirawat I)' . ($kamar ? ", kamar {$kamar->room_id}/{$kamar->bed_no} dibuka lagi" : ''));
+            });
+
+            $this->dispatch('toast', type: 'success', message: 'Inap dikembalikan ke status Dirawat.');
+            $this->refreshAfterSaved();
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Exception $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal mengembalikan: ' . $e->getMessage());
+        }
     }
 
     #[On('refresh-after-ri.saved')]
@@ -433,6 +508,21 @@ new class extends Component {
                                                 </div>
                                             </x-slot>
                                         </x-dropdown>
+                                        {{-- Inap Batal → kembalikan ke Dirawat (manager ke atas) — pola Kasir RJ/UGD --}}
+                                        @if (($row->ri_status ?? 'I') === 'F')
+                                            @can('ri.kembalikanBatal')
+                                                <div class="mt-2">
+                                                    <x-confirm-button variant="warning-soft" :action="'kembalikanKeDirawat(\'' . $row->rihdr_no . '\')'"
+                                                        wire:key="kembalikan-batal-ri-{{ $row->rihdr_no }}" class="!px-3 !py-1.5 !text-xs"
+                                                        title="Kembalikan ke Dirawat"
+                                                        message="Kembalikan inap {{ $row->reg_name }} ({{ $row->reg_no }}) dari Batal ke Dirawat? Kamar terakhir dibuka lagi. Tindakan ini dicatat di log admin."
+                                                        confirmText="Ya, kembalikan" cancelText="Batal">
+                                                        <x-ikon nama="kembalikan" ukuran="w-3.5 h-3.5" />
+                                                        Kembalikan ke Dirawat
+                                                    </x-confirm-button>
+                                                </div>
+                                            @endcan
+                                        @endif
                                     </td>
                                 </tr>
                             @empty
