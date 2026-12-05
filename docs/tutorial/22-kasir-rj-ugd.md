@@ -299,6 +299,8 @@ Status kunjungan kembali **Antrian** dan bisa dibayar seperti biasa. Hasil: *"Ku
 Siapa: **Admin, Manager Umum, Supervisor TU**, sama dengan yang boleh membatalkan. Setiap pemakaian dicatat di log
 admin kunjungan.
 
+![Antrian Kasir UGD status Batal dengan tombol Kembalikan ke Antrian](img/ksr-10-kembalikan-antrian.jpg)
+
 | Pesan | Artinya |
 |---|---|
 | *"Pasien sudah punya kunjungan aktif di dokter yang sama pada hari itu (No. RJ …)."* | Pasien sudah didaftarkan ulang; pakai kunjungan baru itu |

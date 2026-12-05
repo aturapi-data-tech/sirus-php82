@@ -360,11 +360,13 @@ Batal)."* — bed dibebaskan, data tidak dihapus.
 
 ### Salah membatalkan: Kembalikan ke Dirawat
 
-Inap yang terlanjur **Batal** dihidupkan lagi dari **Kasir → Daftar Kasir RI**. Pilih status **Batal**, lalu di kolom
-Aksi baris pasien (di bawah menu titik-3) klik **Kembalikan ke Dirawat** → **Ya, kembalikan**. Status kembali **Dirawat** dan kamar
+Inap yang terlanjur **Batal** dihidupkan lagi dari **Kasir → Daftar Kasir RI**. Daftar ini tidak punya filter
+Batal: pilih status **Semua**, cari nama atau No RM pasien, lalu di kolom Aksi baris berlabel **Batal** (di bawah menu titik-3) klik **Kembalikan ke Dirawat** → **Ya, kembalikan**. Status kembali **Dirawat** dan kamar
 terakhir dibuka lagi (hari kamar berjalan kembali). Hasil: *"Inap dikembalikan ke status Dirawat."*
 
 Siapa: **Admin, Manager Umum, Supervisor TU**, sama dengan yang boleh Batal Inap. Setiap pemakaian dicatat di log admin.
+
+![Daftar Kasir RI baris Batal dengan tombol Kembalikan ke Dirawat](img/ksrri-10-kembalikan-dirawat.jpg)
 
 | Pesan | Yang dilakukan |
 |---|---|
