@@ -13,9 +13,10 @@ use App\Support\Shift;
 use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Txn\Ugd\JsonKunjunganUGDTrait;
+use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 
 new class extends Component {
-    use WithPagination, WithRenderVersioningTrait, JsonKunjunganUGDTrait;
+    use WithPagination, WithRenderVersioningTrait, JsonKunjunganUGDTrait, EmrUGDTrait;
 
     public array $renderVersions = [];
     protected array $renderAreas = ['antrian-kasir-toolbar'];
@@ -90,6 +91,85 @@ new class extends Component {
     public function openAdministrasiPasien(string $rjNo): void
     {
         $this->dispatch('emr-ugd.administrasi.open', rjNo: $rjNo);
+    }
+
+    /* -------------------------
+     | Kembalikan Batal → Antrian (F → A)
+     | Kebalikan batalKunjungan() di kasir-ugd: status, txn_status & lockstatus pasien dipulihkan.
+     | Batal UGD hanya boleh saat belum ada transaksi layanan & bukan hasil transfer RJ, dan tidak
+     | menghapus apa pun — jadi tak ada kamar/biaya yang perlu dikembalikan. Task ID 99 yang sudah
+     | terkirim ke BPJS tidak bisa ditarik — hanya dicatat di log & toast.
+     * ------------------------- */
+    public function kembalikanKeAntrian(string $rjNo): void
+    {
+        if (!auth()->user()?->can('ugd.kembalikanBatal')) {
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berhak mengembalikan kunjungan batal.');
+            return;
+        }
+
+        try {
+            $sudahTask99 = false;
+
+            DB::transaction(function () use ($rjNo, &$sudahTask99) {
+                $this->lockUGDRow($rjNo);
+
+                $hdr = DB::table('rstxn_ugdhdrs')
+                    ->select('reg_no', 'rj_status', DB::raw("to_char(rj_date,'dd/mm/yyyy hh24:mi:ss') as rj_tgl"))
+                    ->where('rj_no', $rjNo)
+                    ->first();
+
+                if (!$hdr) {
+                    throw new \RuntimeException('Data UGD tidak ditemukan.');
+                }
+                if ($hdr->rj_status !== 'F') {
+                    throw new \RuntimeException('Kunjungan tidak berstatus Batal.');
+                }
+
+                // Pasien sedang dipegang jalur lain (RJ/RI) → jangan timpa kuncinya.
+                $lockstatus = $hdr->reg_no
+                    ? DB::table('rsmst_pasiens')->where('reg_no', $hdr->reg_no)->lockForUpdate()->value('lockstatus')
+                    : null;
+                if (filled($lockstatus) && trim((string) $lockstatus) !== 'UGD') {
+                    throw new \RuntimeException("Pasien sedang dalam status {$lockstatus} — selesaikan kunjungan itu dulu.");
+                }
+
+                // Guard pendaftaran ganda (semantik daftar-ugd-actions): kunjungan UGD lain yang tidak batal
+                // dalam ±30 menit dari jam kunjungan ini.
+                $rjNoGanda = DB::table('rstxn_ugdhdrs')
+                    ->where('reg_no', $hdr->reg_no)
+                    ->where('rj_no', '!=', $rjNo)
+                    ->whereRaw("NVL(rj_status,'A') != 'F'")
+                    ->whereRaw("ABS(rj_date - to_date(?,'dd/mm/yyyy hh24:mi:ss')) * 1440 < 30", [$hdr->rj_tgl])
+                    ->value('rj_no');
+                if ($rjNoGanda) {
+                    throw new \RuntimeException("Pasien sudah punya kunjungan UGD aktif di jam yang sama (No. UGD {$rjNoGanda}).");
+                }
+
+                DB::table('rstxn_ugdhdrs')
+                    ->where('rj_no', $rjNo)
+                    ->update(['rj_status' => 'A', 'txn_status' => 'A']);
+
+                if ($hdr->reg_no) {
+                    DB::table('rsmst_pasiens')
+                        ->where('reg_no', $hdr->reg_no)
+                        ->update(['lockstatus' => 'UGD']);
+                }
+
+                $sudahTask99 = !empty($this->findDataUGD($rjNo)['taskIdPelayanan']['taskId99'] ?? null);
+
+                $this->appendAdminLogUGD((int) $rjNo, 'Kembalikan ke Antrian Kasir (Batal F → Aktif A)' . ($sudahTask99 ? ' - Task ID 99 BPJS sudah terkirim, antrean BPJS tetap batal' : ''));
+            });
+
+            $this->dispatch('toast', type: 'success', message: 'Kunjungan dikembalikan ke antrian kasir.');
+            if ($sudahTask99) {
+                $this->dispatch('toast', type: 'warning', message: 'Task ID 99 (batal antrean BPJS) sudah terkirim — antrean di BPJS tetap batal.');
+            }
+            $this->refreshAfterSaved();
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Exception $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal mengembalikan: ' . $e->getMessage());
+        }
     }
 
     #[On('refresh-after-kasir.saved')]
@@ -618,6 +698,16 @@ new class extends Component {
                                                 <span class="text-xs text-muted dark:text-gray-400">
                                                     Konfirmasi ke<br>Pendaftaran
                                                 </span>
+                                                @can('ugd.kembalikanBatal')
+                                                    <x-confirm-button variant="warning-soft" :action="'kembalikanKeAntrian(\'' . $row->rj_no . '\')'"
+                                                        wire:key="kembalikan-batal-{{ $row->rj_no }}" class="!px-3 !py-1.5 !text-xs"
+                                                        title="Kembalikan ke Antrian"
+                                                        message="Kembalikan kunjungan {{ $row->reg_name }} ({{ $row->reg_no }}) dari Batal ke antrian kasir (Aktif)? Tindakan ini dicatat di log admin."
+                                                        confirmText="Ya, kembalikan" cancelText="Batal">
+                                                        <x-ikon nama="kembalikan" ukuran="w-3.5 h-3.5" />
+                                                        Kembalikan ke Antrian
+                                                    </x-confirm-button>
+                                                @endcan
                                             </div>
                                         @else
                                             {{-- Aksi kasir — menu titik-3 baku (sama dengan Pelayanan), melayang agar baris terbawah tak terpotong --}}

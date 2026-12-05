@@ -108,7 +108,12 @@ total opname, disengaja. **Menu Keuangan → Kartu DP Supplier `/keuangan/kartu-
 
 ## Pola UI
 
-Mengikuti Pembayaran Piutang Pasien: daftar kiri–kanan, modal dengan shift + dialog konfirmasi
+Mengikuti Pembayaran Piutang Pasien: daftar kiri–kanan dengan tab **Belum Lunas | Lunas · tahun** (Lunas =
+nota L yang punya `receivepayments` tahun ini, computed `lunasList`), tombol **Riwayat** per nota (belum lunas
+bila sudah dicicil, dan semua nota Lunas) → event `hutang-*.openRiwayatNota` → modal `riwayat-hutang-*`
+(`modeRiwayat` + `kepalaNota`). Tabel riwayat per nota = partial bersama
+`keuangan/pembayaran-hutang-riwayat-tabel.blade.php`, dirender hanya di modal yang aktif (`@unless/@if modeRiwayat`,
+cegah wire:key kembar). Riwayat per supplier (kas keluar) sudah dicabut. Lalu modal dengan shift + dialog konfirmasi
 (`pratinjau` array, kosong = tertutup) + riwayat per nota (klik baris) + `x-hapus-button` ber-message
 yang menyebut nota lain dan dampak kas/DP. Panel panduan biru "Cara Pakai —" ada di keenam layar.
 Perbarui panel itu kalau aturannya berubah.
@@ -125,6 +130,5 @@ terpakai (ditolak) / kas bersama (ditolak) / tahun lalu (ditolak) / tanpa bayar 
 
 ## Belum ada
 
-- Riwayat nota yang sudah LUNAS tidak terjangkau dari Pembayaran Hutang (daftar hanya status H).
 - Cetak bukti kas keluar ke supplier.
 - Jurnal non-medis (ditunda, lihat di atas).

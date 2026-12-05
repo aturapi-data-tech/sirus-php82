@@ -231,7 +231,7 @@ Setelah cicilan pertama, tab Kasir sudah terkunci — sisa tagihan **tidak** dib
 | Jenis piutang | Dilunasi di | Cara |
 |---|---|---|
 | Pasien umum (cicilan / bon) | **Kasir → Antrian Kasir** → tab **Pembayaran Piutang Pasien**, atau **Keuangan → Pembayaran Piutang Per Pasien** | Pilih pasien → centang nota RJ/UGD/RI → bayar. Nominal boleh kurang; dilunasi dari nota terlama |
-| Klaim BPJS / Kronis | **Keuangan → Pelunasan Klaim BPJS & Kronis** | Pilih bulan & tab RJ/UGD/RI/Kronis → centang → proses |
+| Klaim BPJS / Kronis | **Keuangan → Pelunasan Klaim BPJS & Kronis** | Pilih tab & bulan → semua nota bulan itu ditutup sekaligus, uang cair BPJS diketik di jendela yang sama ([Bagian 26 §8](26-kas-piutang.md#8-pelunasan-klaim-bpjs-kronis)) |
 
 Uang dari menu piutang tercatat di tabel kas kunjungan yang sama dengan keterangan berawalan **PIUT**, dan di jurnal
 berlabel **BAYAR_RJ (PIUT …)** / **BAYAR_UGD (PIUT …)**. Daftar semua yang belum lunas: tab **List Piutang Pasien**.
@@ -290,8 +290,23 @@ Hanya bila belum ada layanan apa pun (jasa, obat, lab, radiologi, operasi, lain-
 Hasil: *"Transaksi RJ dibatalkan (status Batal)."* Pembatalan ini **tidak** melapor ke antrean BPJS (Task 99 terpisah,
 [Bagian 1 §6](01-pendaftaran-rawat-jalan.md#6-pasien-tidak-jadi-berobat)).
 
-Salah membatalkan di **RJ**: baris *Pasien Batal* di Antrian Kasir RJ punya tombol **Kembalikan ke Antrian** (Admin,
-Manager Umum, Manager Medis). Di Antrian Kasir UGD tombol ini **tidak ada**.
+### Salah membatalkan: Kembalikan ke Antrian
+
+Kunjungan yang terlanjur **Batal** bisa dihidupkan lagi dari **Antrian Kasir RJ** maupun **Antrian Kasir UGD**.
+Pilih filter status **Batal**, lalu di kotak *Pasien Batal* klik **Kembalikan ke Antrian** → **Ya, kembalikan**.
+Status kunjungan kembali **Antrian** dan bisa dibayar seperti biasa. Hasil: *"Kunjungan dikembalikan ke antrian kasir."*
+
+Siapa: **Admin, Manager Umum, Supervisor TU**, sama dengan yang boleh membatalkan. Setiap pemakaian dicatat di log
+admin kunjungan.
+
+![Antrian Kasir UGD status Batal dengan tombol Kembalikan ke Antrian](img/ksr-10-kembalikan-antrian.jpg)
+
+| Pesan | Artinya |
+|---|---|
+| *"Pasien sudah punya kunjungan aktif di dokter yang sama pada hari itu (No. RJ …)."* | Pasien sudah didaftarkan ulang; pakai kunjungan baru itu |
+| *"Pasien sudah punya kunjungan UGD aktif di jam yang sama (No. UGD …)."* | Sama, untuk UGD (selisih kurang dari 30 menit) |
+| *"Pasien sedang dalam status … — selesaikan kunjungan itu dulu."* | Pasien sedang di unit lain (mis. dirawat inap) |
+| *"Task ID 99 (batal antrean BPJS) sudah terkirim — antrean di BPJS tetap batal."* | Peringatan saja: kunjungan tetap kembali, tetapi antrean BPJS-nya tidak hidup lagi |
 
 ### Batal Transfer
 

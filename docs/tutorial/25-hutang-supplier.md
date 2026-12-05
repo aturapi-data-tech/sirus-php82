@@ -145,8 +145,16 @@ Kanan berganti menjadi riwayat supplier itu: **Tanggal · Jenis · Keterangan ·
 
 ### 4.1 Hapus salah bayar hutang
 
-Di jendela **Proses Pembayaran** (§2.2) klik baris nota → riwayat **Tanggal · Akun Kas · Petugas · Nominal · Aksi**.
-Tombol hapus muncul pada pembayaran yang boleh dihapus:
+Daftar nota punya dua tab:
+
+| Tab | Isi |
+|---|---|
+| **Belum Lunas (N)** | Nota Hutang supplier itu. Nota yang sudah pernah dicicil punya tombol **Riwayat** |
+| **Lunas · tahun (N)** | Nota yang lunas oleh pembayaran **tahun berjalan**, masing-masing dengan tombol **Riwayat** |
+
+Tombol **Riwayat** membuka jendela riwayat nota itu: **Tanggal · Akun Kas · Petugas · Nominal · Aksi**. Riwayat yang
+sama juga tampil bila baris nota diklik di jendela **Proses Pembayaran** (§2.2). Tombol hapus muncul pada pembayaran
+yang boleh dihapus:
 
 - hanya pembayaran **tahun berjalan** dan oleh role yang berhak (§1);
 - **bukan** angsuran awal (bertanda *awal*) — itu dibatalkan lewat **Batalkan Transaksi** penerimaan
@@ -163,12 +171,11 @@ Konfirmasi menyebut nomor, tanggal, shift, akun, dan nota lain yang ikut dibayar
 Berhasil: *"Pembayaran Rp … (… nota) dihapus. …"*. Data lama yang pasangannya tidak bisa dipastikan ditolak:
 *"Pasangan pembayaran per nota tidak bisa dipastikan (data lama) — tidak dihapus. Hubungi admin."*
 
-![Jendela Riwayat Bayar & Hapus Salah Bayar — semua kas keluar supplier tahun ini, nota bertanda (Lunas), tombol hapus](img/htg-06-hapus-bayar.jpg)
+![Tab Lunas di Pembayaran Hutang PBF dan jendela Riwayat satu nota dengan tombol hapus salah bayar](img/htg-06-hapus-bayar.jpg)
 
-**Pembayaran yang notanya sudah Lunas** tidak muncul di jendela Proses Pembayaran (jendela itu hanya memuat nota
-Hutang yang dicentang). Untuk itu pilih supplier, lalu klik **Riwayat Bayar & Hapus Salah Bayar** di bawah tombol
-Proses Pembayaran: tampil semua kas keluar supplier itu tahun berjalan, berikut notanya (bertanda *(Lunas)*), dengan
-tombol hapus dan aturan yang sama seperti di atas.
+**Pembayaran yang notanya sudah Lunas** dicari di tab **Lunas**, bukan di jendela Proses Pembayaran (jendela itu
+hanya memuat nota Hutang yang dicentang). Aturannya sama seperti di atas. Menu **Pembayaran Hutang Non-Medis**
+bekerja persis sama.
 
 > ⚠️ Menghapus pembayaran kas yang sudah masuk laporan kas harian mengubah saldo kas mundur. Lakukan hanya bila uangnya
 > memang tidak jadi dibayarkan ke supplier, dan beri tahu kasir/TU yang menutup kas hari itu.

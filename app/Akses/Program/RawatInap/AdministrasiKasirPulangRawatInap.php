@@ -18,6 +18,7 @@ return [
         'kasir.ri.posting' => ['label' => 'Kasir: posting pembayaran pulang', 'roles' => AksiRole::KASIR_RI_POSTING],
         'kasir.ri.batal' => ['label' => 'Kasir: batal transaksi pulang', 'roles' => AksiRole::KASIR_RI_BATAL],
         'kasir.ri.batalInap' => ['label' => 'Kasir: batal inap', 'roles' => AksiRole::KASIR_RI_BATAL_INAP],
+        'ri.kembalikanBatal' => ['label' => 'Kasir: kembalikan inap batal ke Dirawat', 'roles' => AksiRole::RI_KEMBALIKAN_BATAL],
         'ri.angsuranAwal.terima' => ['label' => 'Angsuran Awal (titipan): terima', 'roles' => AksiRole::RI_ANGSURAN_AWAL_TERIMA],
         'ri.angsuranAwal.hapus' => ['label' => 'Angsuran Awal (titipan): hapus', 'roles' => AksiRole::RI_ANGSURAN_AWAL_HAPUS],
     ],

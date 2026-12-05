@@ -391,6 +391,156 @@ trait PiutangPasienTrait
             ->get();
     }
 
+    /* =====================================================================
+     | NOTA LUNAS LEWAT PIUTANG (tahun berjalan) — tab "Lunas lewat Piutang"
+     | Tujuannya membuka lagi riwayat pembayaran nota yang SUDAH lunas lewat
+     | menu piutang, supaya salah bayar bisa dihapus (aturan hapus sama:
+     | tahun berjalan, hanya bayar dari menu piutang). Nota yang lunas di kasir
+     | saat pulang TIDAK ikut — pembatalannya lewat Batal Transaksi kasir.
+     |
+     | Penanda "bayar dari menu piutang" sama dengan bolehHapusRiwayat():
+     |   RJ/UGD : rjc_desc diawali 'PIUT'
+     |   RI     : ripay_date sesudah exit_date
+     | Total/diskon nota TIDAK dihitung ulang (pos biaya mahal & nota sudah
+     | lunas); yang tampil = jumlah dibayar lewat piutang + tanggal lunas.
+     |
+     | Nilai di dalam sub-query join ditulis LITERAL (bukan binding): grammar
+     | Oracle yajra menyusun ulang urutan JOIN sehingga binding bisa tertukar.
+     | Binding hanya di WHERE terluar (reg_no, rentang tanggal, klaim).
+     ===================================================================== */
+
+    private function lunasPiutangRj(?string $regNo, ?Carbon $start, ?Carbon $end, string $klaim): Builder
+    {
+        $bayarPiutang = DB::table('rstxn_rjcashins as c')
+            ->join('rstxn_rjhdrs as hh', 'hh.rj_no', '=', 'c.rj_no')
+            ->whereRaw("hh.txn_status = 'L'")
+            ->whereRaw("c.rjc_desc LIKE 'PIUT%'")
+            ->whereRaw("c.rjc_date >= TRUNC(SYSDATE, 'YYYY')")
+            ->groupBy('c.rj_no')
+            ->select('c.rj_no', DB::raw('NVL(SUM(c.rjc_nominal),0) as v'), DB::raw('COUNT(*) as n'));
+
+        $query = DB::table('rstxn_rjhdrs as h')
+            ->join('rsmst_pasiens as p', 'p.reg_no', '=', 'h.reg_no')
+            ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
+            ->leftJoin('rsmst_polis as po', 'po.poli_id', '=', 'h.poli_id')
+            ->leftJoin('rsmst_doctors as d', 'd.dr_id', '=', 'h.dr_id')
+            ->joinSub($bayarPiutang, 'bp', 'bp.rj_no', '=', 'h.rj_no')
+            ->where('h.txn_status', 'L')
+            ->when($regNo, fn($subQuery) => $subQuery->where('h.reg_no', $regNo))
+            ->when($start && $end, fn($subQuery) => $subQuery->whereBetween('h.rj_date', [$start, $end]));
+
+        return $this->applyPiutangKlaim($query, $klaim)->selectRaw("'RJ' as jalur, h.rj_no as no_transaksi, h.reg_no, p.reg_name, p.sex,
+            to_char(p.birth_date,'dd/mm/yyyy') as birth_date, p.address,
+            to_char(h.rj_date,'dd/mm/yyyy hh24:mi:ss') as tgl,
+            CAST(NULL AS VARCHAR2(30)) as tgl_masuk,
+            po.poli_desc as unit, NVL(d.dr_name,'-') as dokter,
+            k.klaim_status, k.klaim_desc, h.klaim_id,
+            bp.v as dibayar_piutang, bp.n as kali_bayar,
+            to_char(h.pay_date,'dd/mm/yyyy hh24:mi:ss') as tgl_lunas,
+            to_char(h.rj_date,'yyyymmddhh24miss') as urut");
+    }
+
+    private function lunasPiutangUgd(?string $regNo, ?Carbon $start, ?Carbon $end, string $klaim): Builder
+    {
+        $bayarPiutang = DB::table('rstxn_ugdcashins as c')
+            ->join('rstxn_ugdhdrs as hh', 'hh.rj_no', '=', 'c.rj_no')
+            ->whereRaw("hh.txn_status = 'L'")
+            ->whereRaw("c.rjc_desc LIKE 'PIUT%'")
+            ->whereRaw("c.rjc_date >= TRUNC(SYSDATE, 'YYYY')")
+            ->groupBy('c.rj_no')
+            ->select('c.rj_no', DB::raw('NVL(SUM(c.rjc_nominal),0) as v'), DB::raw('COUNT(*) as n'));
+
+        $query = DB::table('rstxn_ugdhdrs as h')
+            ->join('rsmst_pasiens as p', 'p.reg_no', '=', 'h.reg_no')
+            ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
+            ->leftJoin('rsmst_doctors as d', 'd.dr_id', '=', 'h.dr_id')
+            ->joinSub($bayarPiutang, 'bp', 'bp.rj_no', '=', 'h.rj_no')
+            ->where('h.txn_status', 'L')
+            ->when($regNo, fn($subQuery) => $subQuery->where('h.reg_no', $regNo))
+            ->when($start && $end, fn($subQuery) => $subQuery->whereBetween('h.rj_date', [$start, $end]));
+
+        return $this->applyPiutangKlaim($query, $klaim)->selectRaw("'UGD' as jalur, h.rj_no as no_transaksi, h.reg_no, p.reg_name, p.sex,
+            to_char(p.birth_date,'dd/mm/yyyy') as birth_date, p.address,
+            to_char(h.rj_date,'dd/mm/yyyy hh24:mi:ss') as tgl,
+            CAST(NULL AS VARCHAR2(30)) as tgl_masuk,
+            CAST(NULL AS VARCHAR2(200)) as unit, NVL(d.dr_name,'-') as dokter,
+            k.klaim_status, k.klaim_desc, h.klaim_id,
+            bp.v as dibayar_piutang, bp.n as kali_bayar,
+            to_char(h.pay_date,'dd/mm/yyyy hh24:mi:ss') as tgl_lunas,
+            to_char(h.rj_date,'yyyymmddhh24miss') as urut");
+    }
+
+    private function lunasPiutangRi(?string $regNo, ?Carbon $start, ?Carbon $end, string $klaim): Builder
+    {
+        // RI: pembayaran dari menu piutang = baris pelunasan SESUDAH tanggal pulang.
+        $bayarPiutang = DB::table('rstxn_ripaymentpdtls as c')
+            ->join('rstxn_rihdrs as hh', 'hh.rihdr_no', '=', 'c.rihdr_no')
+            ->whereRaw("hh.status_pulang = 'L'")
+            ->whereRaw('c.ripay_date > hh.exit_date')
+            ->whereRaw("c.ripay_date >= TRUNC(SYSDATE, 'YYYY')")
+            ->groupBy('c.rihdr_no')
+            ->select('c.rihdr_no', DB::raw('NVL(SUM(c.ripay_bayar),0) as v'), DB::raw('COUNT(*) as n'));
+
+        $query = DB::table('rstxn_rihdrs as h')
+            ->join('rsmst_pasiens as p', 'p.reg_no', '=', 'h.reg_no')
+            ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
+            ->joinSub($bayarPiutang, 'bp', 'bp.rihdr_no', '=', 'h.rihdr_no')
+            ->where('h.status_pulang', 'L')
+            ->when($regNo, fn($subQuery) => $subQuery->where('h.reg_no', $regNo))
+            ->when($start && $end, fn($subQuery) => $subQuery->whereBetween('h.exit_date', [$start, $end]));
+
+        return $this->applyPiutangKlaim($query, $klaim)->selectRaw("'RI' as jalur, h.rihdr_no as no_transaksi, h.reg_no, p.reg_name, p.sex,
+            to_char(p.birth_date,'dd/mm/yyyy') as birth_date, p.address,
+            to_char(h.exit_date,'dd/mm/yyyy hh24:mi:ss') as tgl,
+            to_char(h.entry_date,'dd/mm/yyyy hh24:mi:ss') as tgl_masuk,
+            CAST(NULL AS VARCHAR2(200)) as unit, '-' as dokter,
+            k.klaim_status, k.klaim_desc, h.klaim_id,
+            bp.v as dibayar_piutang, bp.n as kali_bayar,
+            to_char(h.payment_date,'dd/mm/yyyy hh24:mi:ss') as tgl_lunas,
+            to_char(h.exit_date,'yyyymmddhh24miss') as urut");
+    }
+
+    /** Gabungan RJ+UGD+RI nota lunas lewat piutang (sesuai filter jalur). */
+    protected function lunasPiutangUnionSub(?string $regNo, ?Carbon $start, ?Carbon $end, string $jalur, string $klaim): Builder
+    {
+        $bagianList = [];
+        if ($jalur === '' || $jalur === 'RJ')  $bagianList[] = $this->lunasPiutangRj($regNo, $start, $end, $klaim);
+        if ($jalur === '' || $jalur === 'UGD') $bagianList[] = $this->lunasPiutangUgd($regNo, $start, $end, $klaim);
+        if ($jalur === '' || $jalur === 'RI')  $bagianList[] = $this->lunasPiutangRi($regNo, $start, $end, $klaim);
+
+        $union = array_shift($bagianList);
+        foreach ($bagianList as $bagian) {
+            $union->unionAll($bagian);
+        }
+
+        return DB::query()->fromSub($union, 'u')->select('u.*');
+    }
+
+    /** Nota lunas lewat piutang tahun ini milik SATU pasien — jumlahnya kecil, diambil utuh. */
+    protected function lunasPiutangPerPasien(string $regNo, string $jalur = '', string $klaim = ''): \Illuminate\Support\Collection
+    {
+        return $this->lunasPiutangUnionSub($regNo, null, null, $jalur, $klaim)
+            ->orderByDesc('urut')
+            ->get();
+    }
+
+    /** Nota lunas lewat piutang tahun ini pada rentang tanggal kunjungan — satu halaman. */
+    protected function lunasPiutangPageItems(?Carbon $start, ?Carbon $end, string $jalur, string $klaim, int $perPage, int $page)
+    {
+        return $this->lunasPiutangUnionSub(null, $start, $end, $jalur, $klaim)
+            ->orderByDesc('urut')
+            ->orderByDesc('no_transaksi')
+            ->forPage($page, $perPage)
+            ->get();
+    }
+
+    protected function lunasPiutangJumlah(?Carbon $start, ?Carbon $end, string $jalur, string $klaim): int
+    {
+        return (int) DB::query()
+            ->fromSub($this->lunasPiutangUnionSub(null, $start, $end, $jalur, $klaim), 'l')
+            ->count();
+    }
+
     /** Kunci cache ringkasan — dipisah supaya layar pembayaran bisa membuangnya. */
     protected function piutangSummaryKey(?Carbon $start, ?Carbon $end, string $jalur, string $klaim, string $search): string
     {
