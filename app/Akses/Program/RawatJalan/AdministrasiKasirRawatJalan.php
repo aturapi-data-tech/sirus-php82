@@ -14,7 +14,7 @@ return [
     ],
     'aksiKhusus' => [
         'rj.ubahDataKunjungan' => ['label' => 'Ubah data kunjungan (kasir)', 'roles' => AksiRole::RJ_UBAH_DATA_KUNJUNGAN],
-        'rj.kembalikanBatal' => ['label' => 'Kembalikan kunjungan batal', 'roles' => AksiRole::RJ_KEMBALIKAN_BATAL],
+        'rj.kembalikanBatal' => ['label' => 'Kasir: kembalikan kunjungan batal', 'roles' => AksiRole::RJ_KEMBALIKAN_BATAL],
         'kasir.rj.posting' => ['label' => 'Kasir: posting pembayaran', 'roles' => AksiRole::KASIR_RJ_POSTING],
         'kasir.rj.batal' => ['label' => 'Kasir: batal transaksi', 'roles' => AksiRole::KASIR_RJ_BATAL],
         'kasir.rj.batalTransferUgd' => ['label' => 'Kasir: batal transfer ke UGD', 'roles' => AksiRole::KASIR_RJ_BATAL_TRANSFER_UGD],

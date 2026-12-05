@@ -145,10 +145,10 @@ class AksiRole
 
     /**
      * Kembalikan kunjungan RJ yang Batal (rj_status 'F') ke antrian kasir (Aktif 'A'), dari
-     * Antrian Kasir RJ. Sementara manager ke atas saja (keputusan user 2026-10-31); tiap
-     * pemakaian tercatat di log admin kunjungan.
+     * Antrian Kasir RJ. Sama dengan yang boleh membatalkan (KASIR_RJ_BATAL_KUNJUNGAN) — keputusan
+     * user 2026-12-05 (sebelumnya Admin/Manager Umum/Manager Medis). Tercatat di log admin kunjungan.
      */
-    public const RJ_KEMBALIKAN_BATAL = ['Admin', 'Manager Umum', 'Manager Medis'];
+    public const RJ_KEMBALIKAN_BATAL = ['Admin', 'Manager Umum', 'Supervisor Tu'];
 
     /**
      * Lihat modal Detail Kunjungan di grid Pelayanan RJ (⚡info-kunjungan-rj) — ringkasan Pendaftaran,
@@ -165,8 +165,8 @@ class AksiRole
     /** Ubah Data Kunjungan UGD dari Antrian Kasir UGD — sama maksudnya dengan RJ, jalur terpisah. */
     public const UGD_UBAH_DATA_KUNJUNGAN = ['Admin', 'Tu', 'Manager Umum', 'Supervisor Tu'];
 
-    /** Kembalikan kunjungan UGD yang Batal ('F') ke antrian kasir — sama dengan RJ_KEMBALIKAN_BATAL. */
-    public const UGD_KEMBALIKAN_BATAL = ['Admin', 'Manager Umum', 'Manager Medis'];
+    /** Kembalikan kunjungan UGD yang Batal ('F') ke antrian kasir — sama dengan yang boleh membatalkan (KASIR_UGD_BATAL_KUNJUNGAN). */
+    public const UGD_KEMBALIKAN_BATAL = ['Admin', 'Manager Umum', 'Supervisor Tu'];
 
     /**
      * Ubah Data Kunjungan RI (KLAIM saja) dari menu titik-3 Daftar Kasir RI — kasir RI (Tu) tak punya
@@ -174,8 +174,8 @@ class AksiRole
      */
     public const RI_UBAH_DATA_KUNJUNGAN = ['Admin', 'Tu', 'Manager Umum', 'Supervisor Tu'];
 
-    /** Kembalikan admisi RI yang Batal ('F') ke Dirawat ('I') dari Kasir Daftar RI — sama dengan RJ_KEMBALIKAN_BATAL. */
-    public const RI_KEMBALIKAN_BATAL = ['Admin', 'Manager Umum', 'Manager Medis'];
+    /** Kembalikan admisi RI yang Batal ('F') ke Dirawat ('I') dari Kasir Daftar RI — sama dengan yang boleh membatalkan (KASIR_RI_BATAL_INAP). */
+    public const RI_KEMBALIKAN_BATAL = ['Admin', 'Manager Umum', 'Supervisor Tu'];
 
     /**
      * Ubah tanggal & shift RESEP RI (imtxn_slshdrs) dari Resep Inap (kasir, antrian-kasir-ri) — hanya selama resep
@@ -303,26 +303,26 @@ class AksiRole
     private const PENGAWAS_KEUANGAN = ['Admin', 'Manager Umum', 'Supervisor Tu'];
 
     public const KASIR_RJ_POSTING = ['Admin', 'Tu'];
-    public const KASIR_RJ_BATAL = self::PENGAWAS_KEUANGAN;
-    public const KASIR_RJ_BATAL_TRANSFER_UGD = self::PENGAWAS_KEUANGAN;
-    public const KASIR_RJ_BATAL_KUNJUNGAN = self::PENGAWAS_KEUANGAN;
+    public const KASIR_RJ_BATAL = ['Admin', 'Manager Umum', 'Supervisor Tu'];
+    public const KASIR_RJ_BATAL_TRANSFER_UGD = ['Admin', 'Manager Umum', 'Supervisor Tu'];
+    public const KASIR_RJ_BATAL_KUNJUNGAN = ['Admin', 'Manager Umum', 'Supervisor Tu'];
     public const KASIR_UGD_POSTING = ['Admin', 'Tu'];
-    public const KASIR_UGD_BATAL = self::PENGAWAS_KEUANGAN;
-    public const KASIR_UGD_BATAL_TRANSFER_RI = self::PENGAWAS_KEUANGAN;
-    public const KASIR_UGD_BATAL_KUNJUNGAN = self::PENGAWAS_KEUANGAN;
+    public const KASIR_UGD_BATAL = ['Admin', 'Manager Umum', 'Supervisor Tu'];
+    public const KASIR_UGD_BATAL_TRANSFER_RI = ['Admin', 'Manager Umum', 'Supervisor Tu'];
+    public const KASIR_UGD_BATAL_KUNJUNGAN = ['Admin', 'Manager Umum', 'Supervisor Tu'];
     public const KASIR_RI_POSTING = ['Admin', 'Tu'];
     /**
      * Batal Transaksi Pulang RI. Dulu tombol = Admin|Supervisor Tu, server = Admin|Tu (tidak
      * sama). Kini PENGAWAS_KEUANGAN (2026-11-25).
      */
-    public const KASIR_RI_BATAL = self::PENGAWAS_KEUANGAN;
-    public const KASIR_RI_BATAL_INAP = self::PENGAWAS_KEUANGAN;
+    public const KASIR_RI_BATAL = ['Admin', 'Manager Umum', 'Supervisor Tu'];
+    public const KASIR_RI_BATAL_INAP = ['Admin', 'Manager Umum', 'Supervisor Tu'];
     /** Terima Angsuran Awal (titipan) RI = petugas kasir (sama dengan Proses Pulang) + atasannya. */
     public const RI_ANGSURAN_AWAL_TERIMA = ['Admin', 'Tu', 'Supervisor Tu'];
     /** Hapus Angsuran Awal RI — pengawas keuangan (uang sudah diterima), sama dengan Batal Pulang. */
     public const RI_ANGSURAN_AWAL_HAPUS = self::PENGAWAS_KEUANGAN;
     public const KASIR_RESEP_RI_POSTING = ['Admin', 'Tu', 'Manager Umum', 'Supervisor Tu'];
-    public const KASIR_RESEP_RI_BATAL = self::PENGAWAS_KEUANGAN;
+    public const KASIR_RESEP_RI_BATAL = ['Admin', 'Manager Umum', 'Supervisor Tu'];
     public const KASIR_RESEP_RI_UBAH_JASA = ['Admin', 'Tu', 'Manager Umum', 'Supervisor Tu'];
     public const APOTEK_RESEP_RI_POSTING = ['Apoteker', 'Admin', 'Tu'];
     public const APOTEK_RESEP_RI_BATAL = ['Apoteker', 'Admin', 'Tu'];

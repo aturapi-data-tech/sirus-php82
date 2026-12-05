@@ -290,8 +290,21 @@ Hanya bila belum ada layanan apa pun (jasa, obat, lab, radiologi, operasi, lain-
 Hasil: *"Transaksi RJ dibatalkan (status Batal)."* Pembatalan ini **tidak** melapor ke antrean BPJS (Task 99 terpisah,
 [Bagian 1 §6](01-pendaftaran-rawat-jalan.md#6-pasien-tidak-jadi-berobat)).
 
-Salah membatalkan di **RJ**: baris *Pasien Batal* di Antrian Kasir RJ punya tombol **Kembalikan ke Antrian** (Admin,
-Manager Umum, Manager Medis). Di Antrian Kasir UGD tombol ini **tidak ada**.
+### Salah membatalkan: Kembalikan ke Antrian
+
+Kunjungan yang terlanjur **Batal** bisa dihidupkan lagi dari **Antrian Kasir RJ** maupun **Antrian Kasir UGD**.
+Pilih filter status **Batal**, lalu di kotak *Pasien Batal* klik **Kembalikan ke Antrian** → **Ya, kembalikan**.
+Status kunjungan kembali **Antrian** dan bisa dibayar seperti biasa. Hasil: *"Kunjungan dikembalikan ke antrian kasir."*
+
+Siapa: **Admin, Manager Umum, Supervisor TU**, sama dengan yang boleh membatalkan. Setiap pemakaian dicatat di log
+admin kunjungan.
+
+| Pesan | Artinya |
+|---|---|
+| *"Pasien sudah punya kunjungan aktif di dokter yang sama pada hari itu (No. RJ …)."* | Pasien sudah didaftarkan ulang; pakai kunjungan baru itu |
+| *"Pasien sudah punya kunjungan UGD aktif di jam yang sama (No. UGD …)."* | Sama, untuk UGD (selisih kurang dari 30 menit) |
+| *"Pasien sedang dalam status … — selesaikan kunjungan itu dulu."* | Pasien sedang di unit lain (mis. dirawat inap) |
+| *"Task ID 99 (batal antrean BPJS) sudah terkirim — antrean di BPJS tetap batal."* | Peringatan saja: kunjungan tetap kembali, tetapi antrean BPJS-nya tidak hidup lagi |
 
 ### Batal Transfer
 

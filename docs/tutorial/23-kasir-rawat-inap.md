@@ -358,6 +358,20 @@ Batal)."* — bed dibebaskan, data tidak dihapus.
 | *"RI ini berasal dari transfer UGD/RJ. Gunakan "Batal Transfer" di kasir asal."* | Batal Transfer RI di Administrasi UGD ([Bagian 12 §6](12-transfer-antar-unit.md#6-tiga-model-batal-sering-tertukar)) |
 | *"RI sudah ada transaksi (visit/obat/lab/dll). Batal inap tidak bisa dilakukan."* | Hapus transaksi yang keliru dulu |
 
+### Salah membatalkan: Kembalikan ke Dirawat
+
+Inap yang terlanjur **Batal** dihidupkan lagi dari **Kasir → Daftar Kasir RI**. Pilih status **Batal**, lalu di kolom
+Aksi baris pasien (di bawah menu titik-3) klik **Kembalikan ke Dirawat** → **Ya, kembalikan**. Status kembali **Dirawat** dan kamar
+terakhir dibuka lagi (hari kamar berjalan kembali). Hasil: *"Inap dikembalikan ke status Dirawat."*
+
+Siapa: **Admin, Manager Umum, Supervisor TU**, sama dengan yang boleh Batal Inap. Setiap pemakaian dicatat di log admin.
+
+| Pesan | Yang dilakukan |
+|---|---|
+| *"Pasien sedang dirawat di admisi lain (No. RI …)."* | Pasien sudah didaftarkan ulang; pakai admisi baru itu |
+| *"Pasien sedang dalam status … — selesaikan kunjungan itu dulu."* | Pasien sedang di RJ/UGD; selesaikan dulu |
+| *"Bed …/… sudah ditempati pasien lain (No. RI …). Kosongkan / pindahkan dulu."* | Pindahkan salah satu pasien ke bed lain dulu |
+
 ---
 
 ## 10. Efek ke kas, piutang & jurnal
