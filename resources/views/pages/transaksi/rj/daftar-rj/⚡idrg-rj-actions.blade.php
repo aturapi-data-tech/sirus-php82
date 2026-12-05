@@ -265,9 +265,9 @@ new class extends Component {
                                                 Livewire.dispatch('idrg-diagnosa-rj.set', { rjNo: '{{ $rjNo }}' });
                                                 Livewire.dispatch('idrg-prosedur-rj.set', { rjNo: '{{ $rjNo }}' });
                                             "
-                                            class="!bg-brand hover:!bg-brand/90 min-w-[260px] {{ $idrgBothSaved ? '!bg-emerald-600' : '' }}">
+                                            class="min-w-[260px] {{ $idrgBothSaved ? '!bg-emerald-600 hover:!bg-emerald-700' : '!bg-brand hover:!bg-brand/90' }}">
                                             <x-ikon nama="simpan" class="mr-1" />
-                                            {{ $idrgBothSaved ? 'Set Ulang Diagnosa & Prosedur iDRG' : 'Set Diagnosa & Prosedur iDRG' }}
+                                            {{ $idrgBothSaved ? 'Set Ulang Diagnosa & Prosedur iDRG ✓' : 'Set Diagnosa & Prosedur iDRG' }}
                                         </x-primary-button>
                                     </div>
 
@@ -305,9 +305,9 @@ new class extends Component {
                                                 Livewire.dispatch('idrg-diagnosa-inacbg-rj.set', { rjNo: '{{ $rjNo }}' });
                                                 Livewire.dispatch('idrg-prosedur-inacbg-rj.set', { rjNo: '{{ $rjNo }}' });
                                             "
-                                            class="!bg-brand hover:!bg-brand/90 min-w-[260px] {{ $inacbgBothSaved ? '!bg-emerald-600' : '' }}">
+                                            class="min-w-[260px] {{ $inacbgBothSaved ? '!bg-emerald-600 hover:!bg-emerald-700' : '!bg-brand hover:!bg-brand/90' }}">
                                             <x-ikon nama="simpan" class="mr-1" />
-                                            {{ $inacbgBothSaved ? 'Set Ulang Diagnosa & Prosedur INACBG' : 'Set Diagnosa & Prosedur INACBG' }}
+                                            {{ $inacbgBothSaved ? 'Set Ulang Diagnosa & Prosedur INACBG ✓' : 'Set Diagnosa & Prosedur INACBG' }}
                                         </x-primary-button>
                                     </div>
 

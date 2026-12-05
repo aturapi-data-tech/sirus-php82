@@ -100,8 +100,8 @@ new class extends Component {
     </div>
     <x-primary-button type="button" wire:click="generate" wire:loading.attr="disabled"
         :disabled="$hasClaim || $hasSepRaw || $idrgFinal"
-        class="!bg-brand hover:!bg-brand/90 min-w-[160px] {{ !empty($claimNumber) ? '!bg-emerald-600' : '' }}">
-        <span wire:loading.remove wire:target="generate" class="inline-flex items-center gap-2"><x-ikon nama="setujui" /> {{ !empty($claimNumber) ? 'Selesai' : 'Jalankan' }}</span>
+        class="min-w-[160px] {{ !empty($claimNumber) ? '!bg-emerald-600 hover:!bg-emerald-700' : '!bg-brand hover:!bg-brand/90' }}">
+        <span wire:loading.remove wire:target="generate" class="inline-flex items-center gap-2"><x-ikon nama="setujui" /> {{ !empty($claimNumber) ? 'Selesai ✓' : 'Jalankan' }}</span>
         <span wire:loading wire:target="generate"><x-loading />...</span>
     </x-primary-button>
 </div>

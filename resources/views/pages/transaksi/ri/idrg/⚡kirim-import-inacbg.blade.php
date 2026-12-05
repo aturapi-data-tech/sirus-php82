@@ -117,8 +117,8 @@ new class extends Component {
     </div>
     <x-primary-button type="button" wire:click="importInacbg" wire:loading.attr="disabled"
         :disabled="!$idrgFinal"
-        class="!bg-brand hover:!bg-brand/90 min-w-[160px] {{ !empty($inacbgImportedAt) ? '!bg-emerald-600' : '' }}">
-        <span wire:loading.remove wire:target="importInacbg" class="inline-flex items-center gap-2"><x-ikon nama="unggah" /> {{ !empty($inacbgImportedAt) ? 'Import Ulang' : 'Import' }}</span>
+        class="min-w-[160px] {{ !empty($inacbgImportedAt) ? '!bg-emerald-600 hover:!bg-emerald-700' : '!bg-brand hover:!bg-brand/90' }}">
+        <span wire:loading.remove wire:target="importInacbg" class="inline-flex items-center gap-2"><x-ikon nama="unggah" /> {{ !empty($inacbgImportedAt) ? 'Import Ulang ✓' : 'Import' }}</span>
         <span wire:loading wire:target="importInacbg"><x-loading />...</span>
     </x-primary-button>
 </div>

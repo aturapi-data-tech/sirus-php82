@@ -127,8 +127,8 @@ new class extends Component {
         </div>
         <x-primary-button type="button" wire:click="group" wire:loading.attr="disabled"
             :disabled="!$hasClaim || $idrgFinal"
-            class="!bg-brand hover:!bg-brand/90 min-w-[220px] {{ !empty($idrgGroup) ? '!bg-emerald-600' : '' }}">
-            <span wire:loading.remove wire:target="group" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" /> {{ !empty($idrgGroup) ? 'Grouping Ulang iDRG Stage 1' : 'Grouping iDRG Stage 1' }}</span>
+            class="min-w-[220px] {{ !empty($idrgGroup) ? '!bg-emerald-600 hover:!bg-emerald-700' : '!bg-brand hover:!bg-brand/90' }}">
+            <span wire:loading.remove wire:target="group" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" /> {{ !empty($idrgGroup) ? 'Grouping Ulang iDRG Stage 1 ✓' : 'Grouping iDRG Stage 1' }}</span>
             <span wire:loading wire:target="group"><x-loading />...</span>
         </x-primary-button>
     </div>
