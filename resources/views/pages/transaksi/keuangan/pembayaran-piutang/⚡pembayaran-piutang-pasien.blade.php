@@ -30,6 +30,20 @@ new class extends Component {
     /* Pilihan nota: "JALUR|NO" => sisa */
     public array $terpilih = [];
 
+    /** Tab daftar nota: 'belum' = belum lunas (bisa dibayar) | 'lunas' = lunas lewat piutang tahun ini. */
+    public string $tampil = 'belum';
+
+    public function gantiTampil(string $tampil): void
+    {
+        $this->tampil = $tampil === 'lunas' ? 'lunas' : 'belum';
+    }
+
+    /** Buka jendela Riwayat satu nota (cetak ulang / hapus salah bayar) di komponen pembayaran. */
+    public function bukaRiwayat(string $jalur, string $noTransaksi): void
+    {
+        $this->dispatch('piutang.openRiwayat', jalur: $jalur, no: $noTransaksi);
+    }
+
     /* ── LOV pasien ── */
     #[On('lov.selected.pasien-piutang')]
     public function onPasienSelected(string $target, ?array $payload): void
@@ -41,7 +55,7 @@ new class extends Component {
 
     public function gantiPasien(): void
     {
-        $this->reset(['regNo', 'regName']);
+        $this->reset(['regNo', 'regName', 'tampil']);
         $this->kosongkanPilihan();
     }
 
@@ -57,7 +71,7 @@ new class extends Component {
 
     public function resetFilters(): void
     {
-        $this->reset(['regNo', 'regName', 'filterJalur', 'filterKlaim']);
+        $this->reset(['regNo', 'regName', 'filterJalur', 'filterKlaim', 'tampil']);
         $this->kosongkanPilihan();
     }
 
@@ -145,7 +159,7 @@ new class extends Component {
     public function refreshAfterPaid(): void
     {
         $this->kosongkanPilihan();
-        unset($this->rows, $this->totalTerpilih, $this->semuaTercentang);
+        unset($this->rows, $this->rowsLunas, $this->totalTerpilih, $this->semuaTercentang);
     }
 
     /* ── Data: seluruh piutang pasien terpilih ── */
@@ -162,6 +176,20 @@ new class extends Component {
         return $baris;
     }
 
+    /** Nota pasien yang LUNAS lewat menu piutang tahun ini — hanya untuk buka riwayat / hapus salah bayar. */
+    #[Computed]
+    public function rowsLunas()
+    {
+        if (!$this->regNo) {
+            return collect();
+        }
+
+        $baris = $this->lunasPiutangPerPasien($this->regNo, $this->filterJalur, $this->filterKlaim);
+        $this->isiDokterRiLeveling($baris);
+
+        return $baris;
+    }
+
     #[Computed]
     public function totalSisaPasien(): int
     {
@@ -173,7 +201,7 @@ new class extends Component {
 <div>
     <x-page-title
         title="Pembayaran Piutang Per Pasien"
-        subtitle="Pelunasan / angsuran nota pasien yang belum lunas — RJ, UGD & RI" />
+        subtitle="Pelunasan / angsuran nota pasien yang belum lunas — RJ, UGD & RI · riwayat & koreksi salah bayar" />
 
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-800">
         <div class="flex flex-col flex-1 min-h-0 px-6 pt-2 pb-6">
@@ -267,22 +295,101 @@ new class extends Component {
                 {{-- KOLOM KANAN — daftar nota --}}
                 <div class="flex flex-col flex-1 min-w-0 min-h-0 border shadow-sm bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
                     <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-hairline dark:border-gray-700">
-                        <div class="text-sm font-semibold tracking-wide uppercase text-muted dark:text-gray-300">Nota Belum Lunas</div>
-                        <x-toggle :current="$this->semuaTercentang ? '1' : '0'" trueValue="1" falseValue="0"
-                            wireClick="toggleSemua" label="Centang semua nota"
-                            title="Nyala = centang semua nota pasien, mati = kosongkan pilihan" />
+                        <x-tabs variant="pill">
+                            <x-tab :active="$tampil === 'belum'" wire:click="gantiTampil('belum')">
+                                Belum Lunas ({{ $this->rows->count() }})
+                            </x-tab>
+                            <x-tab :active="$tampil === 'lunas'" wire:click="gantiTampil('lunas')"
+                                title="Nota yang lunas lewat menu piutang tahun ini — buka riwayat untuk cetak ulang / hapus salah bayar">
+                                Lunas lewat Piutang · {{ now()->year }} ({{ $this->rowsLunas->count() }})
+                            </x-tab>
+                        </x-tabs>
+                        @if ($tampil === 'belum')
+                            <x-toggle :current="$this->semuaTercentang ? '1' : '0'" trueValue="1" falseValue="0"
+                                wireClick="toggleSemua" label="Centang semua nota"
+                                title="Nyala = centang semua nota pasien, mati = kosongkan pilihan" />
+                        @endif
                     </div>
 
                     <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto">
                         <table class="w-full min-w-full text-sm border-separate border-spacing-y-2 px-3">
                             <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                                 <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                                    <th class="w-24 px-4 py-3 rounded-l-xl">Pilih</th>
+                                    <th class="w-24 px-4 py-3 rounded-l-xl">{{ $tampil === 'lunas' ? 'Status' : 'Pilih' }}</th>
                                     <th class="px-4 py-3">Kunjungan</th>
                                     <th class="px-4 py-3 rounded-r-xl">Rincian Tagihan</th>
                                 </tr>
                             </thead>
                             <tbody>
+                                @if ($tampil === 'lunas')
+                                    @forelse ($this->rowsLunas as $row)
+                                        @php
+                                            $kunci = $row->jalur . '|' . $row->no_transaksi;
+                                            $jalurLabel = ['RJ' => 'Rawat Jalan', 'UGD' => 'UGD', 'RI' => 'Rawat Inap'][$row->jalur] ?? $row->jalur;
+                                            $jalurVariant = ['RJ' => 'info', 'UGD' => 'danger', 'RI' => 'purple'][$row->jalur] ?? 'gray';
+                                        @endphp
+                                        <tr wire:key="piutang-lunas-{{ $kunci }}"
+                                            class="transition shadow-sm rounded-2xl ring-1 ring-hairline bg-canvas dark:bg-gray-900 dark:ring-gray-700">
+
+                                            <td class="px-4 py-4 align-top rounded-l-2xl">
+                                                <x-badge variant="success">LUNAS</x-badge>
+                                            </td>
+
+                                            <td class="px-4 py-4 space-y-0.5 align-top">
+                                                <x-badge :variant="$jalurVariant" class="whitespace-nowrap">{{ $jalurLabel }}</x-badge>
+
+                                                @if (filled($row->unit))
+                                                    <div class="font-semibold leading-tight text-brand dark:text-emerald-400">{{ $row->unit }}</div>
+                                                @endif
+
+                                                <div class="text-sm leading-tight text-muted dark:text-gray-400">{{ $row->dokter }}</div>
+
+                                                <div class="mt-0.5">
+                                                    <x-list.klaim-badge :status="$row->klaim_status" :desc="$row->klaim_desc" :id="$row->klaim_id" />
+                                                </div>
+
+                                                @if (filled($row->tgl_masuk))
+                                                    <div class="text-xs leading-tight text-muted dark:text-gray-500">Masuk: {{ $row->tgl_masuk }}</div>
+                                                    <div class="text-xs leading-tight text-muted dark:text-gray-500">Keluar: {{ $row->tgl }}</div>
+                                                @else
+                                                    <div class="text-xs leading-tight text-muted dark:text-gray-500">{{ $row->tgl }}</div>
+                                                @endif
+
+                                                <div class="font-mono text-xs leading-tight text-muted-soft">No. {{ $row->no_transaksi }}</div>
+                                            </td>
+
+                                            <td class="px-4 py-4 align-top whitespace-nowrap rounded-r-2xl">
+                                                <div class="space-y-1 text-sm min-w-[12rem]">
+                                                    <div class="flex justify-between gap-4">
+                                                        <span class="text-muted dark:text-gray-400">Dibayar lewat piutang</span>
+                                                        <span class="font-medium text-body dark:text-gray-300">{{ number_format($row->dibayar_piutang, 0, ',', '.') }}</span>
+                                                    </div>
+                                                    <div class="flex justify-between gap-4">
+                                                        <span class="text-muted dark:text-gray-400">Jumlah pembayaran</span>
+                                                        <span class="text-body dark:text-gray-300">{{ $row->kali_bayar }}×</span>
+                                                    </div>
+                                                    <div class="flex justify-between gap-4 pt-1.5 mt-1.5 border-t border-hairline dark:border-gray-700">
+                                                        <span class="font-semibold text-success">Lunas</span>
+                                                        <span class="font-semibold text-success">{{ $row->tgl_lunas ?: '-' }}</span>
+                                                    </div>
+                                                    <div class="flex justify-end pt-1">
+                                                        <x-outline-button type="button" class="!px-3 !py-1 text-xs"
+                                                            wire:click="bukaRiwayat('{{ $row->jalur }}', '{{ $row->no_transaksi }}')"
+                                                            title="Lihat pembayaran nota ini — cetak ulang / hapus salah bayar">
+                                                            <x-ikon nama="riwayat" /> Riwayat
+                                                        </x-outline-button>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="3" class="px-6 py-16 text-center text-muted dark:text-gray-400">
+                                                {{ $regNo ? 'Tidak ada nota pasien ini yang lunas lewat menu piutang pada ' . now()->year . '.' : 'Pilih pasien dulu untuk melihat notanya.' }}
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                @else
                                 @forelse ($this->rows as $row)
                                     @php
                                         $kunci = $row->jalur . '|' . $row->no_transaksi;
@@ -341,6 +448,16 @@ new class extends Component {
                                                     <span class="font-semibold text-rose-700 dark:text-rose-300">Sisa Piutang</span>
                                                     <span class="font-bold text-rose-700 dark:text-rose-300">Rp {{ number_format($row->sisa, 0, ',', '.') }}</span>
                                                 </div>
+                                                {{-- Riwayat hanya bila nota ini sudah pernah dicicil --}}
+                                                @if ((int) $row->bayar > 0)
+                                                    <div class="flex justify-end pt-1">
+                                                        <x-outline-button type="button" class="!px-3 !py-1 text-xs"
+                                                            wire:click="bukaRiwayat('{{ $row->jalur }}', '{{ $row->no_transaksi }}')"
+                                                            title="Lihat pembayaran nota ini — cetak ulang / hapus salah bayar">
+                                                            <x-ikon nama="riwayat" /> Riwayat
+                                                        </x-outline-button>
+                                                    </div>
+                                                @endif
                                             </div>
                                         </td>
                                     </tr>
@@ -358,6 +475,7 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @endforelse
+                                @endif
                             </tbody>
                         </table>
                     </div>

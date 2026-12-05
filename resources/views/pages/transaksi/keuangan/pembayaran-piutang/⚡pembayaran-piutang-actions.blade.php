@@ -49,6 +49,13 @@ new class extends Component {
     public ?string $notaDipilih = null;
     /** Pembayaran yang sudah masuk untuk nota dipilih (hanya tampil), terbaru di atas. */
     public array $riwayatBayar = [];
+    /**
+     * Mode jendela RIWAYAT (tombol "Riwayat" di kartu nota, termasuk nota yang sudah LUNAS
+     * lewat piutang). Hanya lihat / cetak ulang / hapus salah bayar — tanpa form bayar.
+     * kepalaRiwayat = info kepala nota (hanya tampil; penulisan selalu membaca ulang DB).
+     */
+    public bool $modeRiwayat = false;
+    public array $kepalaRiwayat = [];
 
     public ?string $tanggal = null;
     /** Shift baris kas — otomatis dari jam Tanggal Pembayaran, tetap bisa dipilih manual. */
@@ -103,6 +110,74 @@ new class extends Component {
         $this->incrementVersion('modal');
         $this->dispatch('open-modal', name: 'pembayaran-piutang-actions');
         $this->dispatch('focus-piutang-tanggal');
+    }
+
+    /* ── Jendela Riwayat satu nota (dari kartu nota di daftar, belum lunas maupun LUNAS) ── */
+    #[On('piutang.openRiwayat')]
+    public function openRiwayat(string $jalur, string $no): void
+    {
+        $this->resetFormFields();
+
+        if (!in_array($jalur, ['RJ', 'UGD', 'RI'], true) || !ctype_digit($no)) {
+            $this->dispatch('toast', type: 'error', message: 'Nota tidak dikenali.');
+            return;
+        }
+
+        $this->modeRiwayat = true;
+        $this->items = [['jalur' => $jalur, 'no' => $no]];
+        $this->notaDipilih = $jalur . '|' . $no;
+
+        if (!$this->muatNotaRiwayat()) {
+            $this->resetFormFields();
+            $this->dispatch('toast', type: 'error', message: 'Nota tidak ditemukan.');
+            return;
+        }
+
+        $this->incrementVersion('modal');
+        $this->dispatch('open-modal', name: 'pembayaran-piutang-riwayat');
+    }
+
+    /** Isi kepala nota + riwayat untuk jendela Riwayat. False bila nota tak ada. */
+    protected function muatNotaRiwayat(): bool
+    {
+        [$jalur, $no] = explode('|', (string) $this->notaDipilih, 2);
+
+        $header = match ($jalur) {
+            'RJ' => DB::table('rstxn_rjhdrs as h')->join('rsmst_pasiens as p', 'p.reg_no', '=', 'h.reg_no')
+                ->where('h.rj_no', $no)->first(['h.reg_no', 'p.reg_name', 'h.txn_status as status', DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi:ss') as tgl")]),
+            'UGD' => DB::table('rstxn_ugdhdrs as h')->join('rsmst_pasiens as p', 'p.reg_no', '=', 'h.reg_no')
+                ->where('h.rj_no', $no)->first(['h.reg_no', 'p.reg_name', 'h.txn_status as status', DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi:ss') as tgl")]),
+            'RI' => DB::table('rstxn_rihdrs as h')->join('rsmst_pasiens as p', 'p.reg_no', '=', 'h.reg_no')
+                ->where('h.rihdr_no', $no)->first(['h.reg_no', 'p.reg_name', 'h.status_pulang as status', DB::raw("to_char(NVL(h.exit_date,h.entry_date),'dd/mm/yyyy hh24:mi:ss') as tgl")]),
+            default => null,
+        };
+
+        if (!$header) {
+            return false;
+        }
+
+        // Sisa hanya bermakna untuk nota berstatus hutang (H); lunas → 0.
+        $piutang = $header->status === 'H' ? $this->piutangSatuTransaksi($jalur, $no) : null;
+
+        $this->kepalaRiwayat = [
+            'jalur' => $jalur,
+            'no' => $no,
+            'nama' => (string) ($header->reg_name ?? ''),
+            'regNo' => (string) ($header->reg_no ?? ''),
+            'tgl' => (string) ($header->tgl ?? ''),
+            'lunas' => $header->status === 'L',
+            'sisa' => (int) ($piutang->sisa ?? 0),
+        ];
+        $this->riwayatBayar = $this->ambilRiwayatBayar([['jalur' => $jalur, 'no' => $no]]);
+
+        return true;
+    }
+
+    public function closeRiwayat(): void
+    {
+        $this->resetFormFields();
+        $this->dispatch('close-modal', name: 'pembayaran-piutang-riwayat');
+        $this->resetVersion();
     }
 
     /* ── Riwayat per nota (klik baris nota) ── */
@@ -562,6 +637,16 @@ new class extends Component {
             return;
         }
 
+        // Jendela Riwayat: segarkan kepala nota (status kembali belum lunas) + riwayatnya.
+        if ($this->modeRiwayat) {
+            $this->muatNotaRiwayat();
+            $this->incrementVersion('modal');
+            $this->dispatch('piutang.paid');
+            $this->dispatch('toast', type: 'success', message: 'Pembayaran Rp ' . number_format($hasil) . ' dihapus — nota No. '
+                . ($this->kepalaRiwayat['no'] ?? '') . ' kembali belum lunas. Saldo kas pada tanggal bayar tersebut ikut berkurang.');
+            return;
+        }
+
         // Segarkan sisa nota, riwayat, & daftar di halaman.
         $baris = $this->ambilBarisPiutang($this->items);
         $this->baris = $baris->map(fn($row) => [
@@ -882,7 +967,7 @@ new class extends Component {
     protected function resetFormFields(): void
     {
         $this->reset([
-            'mode', 'judulKonteks', 'items', 'baris', 'totalSisa', 'notaDipilih', 'riwayatBayar',
+            'mode', 'judulKonteks', 'items', 'baris', 'totalSisa', 'notaDipilih', 'riwayatBayar', 'modeRiwayat', 'kepalaRiwayat',
             'tanggal', 'shift', 'accId', 'keterangan', 'bayar', 'pratinjau',
         ]);
         $this->resetValidation();
@@ -1060,72 +1145,11 @@ new class extends Component {
                             @endif
                         </div>
                         <div class="overflow-x-auto overflow-y-auto max-h-[30vh]">
-                            <table class="w-full text-sm">
-                                <thead class="sticky top-0 z-10 text-left text-muted bg-surface-soft dark:bg-gray-800 dark:text-gray-300">
-                                    <tr>
-                                        <th class="px-4 py-2 font-semibold">Nota</th>
-                                        <th class="px-4 py-2 font-semibold">Tanggal</th>
-                                        <th class="px-4 py-2 font-semibold">Akun Kas</th>
-                                        <th class="px-4 py-2 font-semibold">Kasir</th>
-                                        <th class="px-4 py-2 font-semibold text-right">Nominal</th>
-                                        <th class="w-24 px-4 py-2 font-semibold text-center">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-hairline dark:divide-gray-700">
-                                    @forelse ($riwayatBayar as $indeks => $row)
-                                        <tr wire:key="riwayat-bayar-{{ $row['sumber'] }}-{{ $row['id'] }}">
-                                            <td class="px-4 py-2 whitespace-nowrap">
-                                                <span class="font-mono">{{ $row['jalur'] }} {{ $row['no'] }}</span>
-                                                @if ($row['label'])
-                                                    <div class="text-xs text-muted dark:text-gray-400">{{ $row['label'] }}</div>
-                                                @endif
-                                            </td>
-                                            <td class="px-4 py-2 whitespace-nowrap">
-                                                <div class="text-muted dark:text-gray-400">{{ $row['tgl'] }}</div>
-                                                <div class="text-xs text-muted dark:text-gray-400">Shift {{ $row['shift'] ?: '-' }}</div>
-                                            </td>
-                                            <td class="px-4 py-2">
-                                                <div class="text-ink dark:text-gray-200">{{ $row['accName'] ?: '-' }}</div>
-                                                <div class="font-mono text-xs text-muted dark:text-gray-400">{{ $row['accId'] ?: '-' }}</div>
-                                            </td>
-                                            <td class="px-4 py-2 text-muted dark:text-gray-400">{{ $row['kasir'] ?: '-' }}</td>
-                                            <td class="px-4 py-2 font-mono text-right text-ink dark:text-gray-200 whitespace-nowrap">
-                                                Rp {{ number_format($row['nominal']) }}
-                                            </td>
-                                            <td class="px-4 py-2">
-                                                <div class="flex items-center justify-center gap-1">
-                                                    <x-cetak-button wire:click="cetakRiwayat('{{ $row['sumber'] }}', {{ $row['id'] }})"
-                                                        title="Cetak ulang kwitansi pembayaran ini" />
-                                                    @if ($row['bolehHapus'] ?? false)
-                                                        {{-- Peringatan dampak arus kas — model hapus baris (bukan koreksi) --}}
-                                                        <x-hapus-button action="hapusRiwayat('{{ $row['sumber'] }}', {{ $row['id'] }})"
-                                                            title="Hapus Pembayaran (salah bayar)"
-                                                            :message="'Hapus pembayaran Rp ' . number_format($row['nominal']) . ' tanggal ' . $row['tgl'] . ' (shift ' . ($row['shift'] ?: '-') . ', ' . ($row['accName'] ?: $row['accId']) . ')? PERHATIAN: baris kas DIHAPUS — saldo kas pada tanggal & shift tersebut (Cek Saldo Kas, operan shift, buku besar) ikut BERUBAH MUNDUR. Pastikan uangnya memang sudah dikembalikan / tidak diterima. Nota kembali menjadi piutang.'"
-                                                            confirmText="Ya, hapus pembayaran" />
-                                                    @endif
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="6" class="px-4 py-6 text-sm text-center text-muted-soft dark:text-gray-500">
-                                                {{ $notaDipilih ? 'Belum ada pembayaran untuk nota ini' : 'Klik salah satu nota di atas untuk melihat riwayat pembayarannya.' }}
-                                            </td>
-                                        </tr>
-                                    @endforelse
-                                </tbody>
-                                @if (!empty($riwayatBayar))
-                                    <tfoot class="border-t border-hairline bg-surface-soft dark:bg-gray-800/50 dark:border-gray-700">
-                                        <tr>
-                                            <td colspan="4" class="px-4 py-2 font-semibold text-muted dark:text-gray-400">Total sudah dibayar</td>
-                                            <td class="px-4 py-2 font-mono font-bold text-right text-brand-green dark:text-brand-lime whitespace-nowrap">
-                                                Rp {{ number_format(collect($riwayatBayar)->sum('nominal')) }}
-                                            </td>
-                                            <td></td>
-                                        </tr>
-                                    </tfoot>
-                                @endif
-                            </table>
+                            {{-- Kedua modal selalu ada di DOM: tabel hanya dirender di modal yang aktif
+                                 supaya wire:key baris riwayat tak kembar. --}}
+                            @unless ($modeRiwayat)
+                                @include('pages.transaksi.keuangan.pembayaran-piutang.pembayaran-piutang-riwayat-tabel')
+                            @endunless
                         </div>
                     </div>
                     </div>
@@ -1223,6 +1247,54 @@ new class extends Component {
                     </div>
                 </div>
             @endif
+        </div>
+    </x-modal>
+
+    {{-- JENDELA RIWAYAT — satu nota, dibuka dari tombol "Riwayat" di kartu nota (belum lunas
+         maupun LUNAS lewat piutang). Hanya lihat / cetak ulang / hapus salah bayar. --}}
+    <x-modal name="pembayaran-piutang-riwayat" size="4xl" focusable>
+        <div class="flex flex-col" wire:key="{{ $this->renderKey('modal', ['riwayat', $notaDipilih ?? 'none']) }}">
+            <x-modul-dokumen.header judul="Riwayat Pembayaran Nota" tutup="closeRiwayat"
+                ikon="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01">
+                Cetak ulang kwitansi atau hapus pembayaran yang salah. Setelah dihapus, nota kembali menjadi piutang.
+                <x-slot:badge>
+                    @if (!empty($kepalaRiwayat))
+                        <x-badge variant="info">{{ $kepalaRiwayat['jalur'] }} {{ $kepalaRiwayat['no'] }}</x-badge>
+                        @if ($kepalaRiwayat['lunas'])
+                            <x-badge variant="success">LUNAS</x-badge>
+                        @else
+                            <x-badge variant="warning">Sisa Rp {{ number_format($kepalaRiwayat['sisa']) }}</x-badge>
+                        @endif
+                    @endif
+                </x-slot:badge>
+            </x-modul-dokumen.header>
+
+            <div class="px-4 py-4 space-y-3 bg-surface-soft/70 dark:bg-gray-950/20">
+                @if (!empty($kepalaRiwayat))
+                    <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+                        <span class="font-semibold text-ink dark:text-gray-100">{{ $kepalaRiwayat['nama'] }}</span>
+                        <span class="font-mono text-muted dark:text-gray-400">{{ $kepalaRiwayat['regNo'] }}</span>
+                        <span class="text-muted dark:text-gray-400">{{ $kepalaRiwayat['tgl'] }}</span>
+                    </div>
+                @endif
+
+                <div class="overflow-hidden border border-hairline rounded-2xl bg-canvas dark:bg-gray-900 dark:border-gray-700">
+                    <div class="overflow-x-auto overflow-y-auto max-h-[55vh]">
+                        @if ($modeRiwayat)
+                            @include('pages.transaksi.keuangan.pembayaran-piutang.pembayaran-piutang-riwayat-tabel')
+                        @endif
+                    </div>
+                </div>
+
+                <p class="text-xs text-muted dark:text-gray-400">
+                    Tombol hapus hanya muncul untuk pembayaran dari menu piutang pada tahun berjalan dan bagi pemegang hak hapus.
+                    Pembayaran di kasir saat pulang dibatalkan lewat Batal Transaksi kasir.
+                </p>
+            </div>
+
+            <div class="flex justify-end px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
+                <x-secondary-button type="button" wire:click="closeRiwayat"><x-ikon nama="batal" /> Tutup</x-secondary-button>
+            </div>
         </div>
     </x-modal>
 </div>
