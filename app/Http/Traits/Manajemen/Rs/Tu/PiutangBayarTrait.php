@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
  * Penulisan SATU pembayaran piutang per nota — dipakai bersama oleh modal Pembayaran Piutang
  * (per pasien, akun kas pilihan kasir) dan Pelunasan Klaim Bulanan BPJS (akun konfigurasi GRR).
  * Format baris sengaja sama dengan kasir/Forms: RJ/UGD rjc_desc 'PIUT reg_no / no', RI baris
- * rstxn_ripaymentpdtls + ri_titip bertambah. Dipanggil di dalam DB::transaction setelah baris
+ * rstxn_ripaymentpdtls (ri_titip TIDAK disentuh: tak dibaca SIRUS, sisa = Σ ripay_bayar). Dipanggil di dalam DB::transaction setelah baris
  * header dikunci. Komponen pemakai wajib memakai EmrRJTrait / EmrUGDTrait / EmrRITrait (log admin).
  */
 trait PiutangBayarTrait
@@ -81,15 +81,12 @@ trait PiutangBayarTrait
             'shift' => $shift,
         ]);
 
-        // ri_titip = akumulasi uang yang sudah diterima (keputusan user).
-        $ubah = ['ri_titip' => DB::raw('NVL(ri_titip,0) + ' . $nominal)];
-
         if ($lunas) {
-            $ubah['status_pulang'] = 'L';
-            $ubah['payment_date'] = DB::raw($tanggalDb);
+            DB::table('rstxn_rihdrs')->where('rihdr_no', $riHdrNo)->update([
+                'status_pulang' => 'L',
+                'payment_date' => DB::raw($tanggalDb),
+            ]);
         }
-
-        DB::table('rstxn_rihdrs')->where('rihdr_no', $riHdrNo)->update($ubah);
 
         $this->appendAdminLogRI($riHdrNo, $catatan);
     }

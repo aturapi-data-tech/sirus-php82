@@ -12,11 +12,11 @@
  * Tulis per jalur:
  *   RJ  : rstxn_rjcashins       + rstxn_rjhdrs.txn_status
  *   UGD : rstxn_ugdcashins      + rstxn_ugdhdrs.txn_status
- *   RI  : rstxn_ripaymentpdtls  + rstxn_rihdrs.status_pulang & ri_titip
+ *   RI  : rstxn_ripaymentpdtls  + rstxn_rihdrs.status_pulang
  *
  * Beda dengan kasir (disengaja, keputusan user):
  *   - Tanggal baris kas = TANGGAL BAYAR SEBENARNYA (kasir memakai tanggal kunjungan).
- *   - RI: ri_titip DIAKUMULASI; kolom ri_bayar sengaja tidak disentuh.
+ *   - RI: ri_titip & ri_bayar tidak disentuh — sisa piutang dihitung dari Σ ripay_bayar.
  *
  * Sisa tiap nota selalu dihitung ulang dari database SETELAH baris header dikunci —
  * angka di layar tidak pernah dipakai menulis.
@@ -612,11 +612,7 @@ new class extends Component {
                 match ($sumber) {
                     'RJ' => DB::table('rstxn_rjhdrs')->where('rj_no', $noTransaksi)->where('txn_status', 'L')->update(['txn_status' => 'H']),
                     'UGD' => DB::table('rstxn_ugdhdrs')->where('rj_no', $noTransaksi)->where('txn_status', 'L')->update(['txn_status' => 'H']),
-                    'RI' => DB::table('rstxn_rihdrs')->where('rihdr_no', $noTransaksi)->update([
-                        'status_pulang' => 'H',
-                        // ri_titip = akumulasi uang diterima (pembayaran piutang menambahnya).
-                        'ri_titip' => DB::raw('GREATEST(0, NVL(ri_titip,0) - ' . $nominal . ')'),
-                    ]),
+                    'RI' => DB::table('rstxn_rihdrs')->where('rihdr_no', $noTransaksi)->update(['status_pulang' => 'H']),
                 };
 
                 $catatan = 'Hapus pembayaran piutang Rp ' . number_format($nominal, 0, ',', '.')

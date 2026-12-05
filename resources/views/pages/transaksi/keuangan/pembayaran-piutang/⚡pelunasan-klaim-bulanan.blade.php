@@ -15,7 +15,7 @@
  * dikenali lagi dari detik itu, persis seperti batch Forms, sehingga batch lama Forms juga bisa
  * dibatalkan. Detik yang sudah dipakai batch lain ditolak supaya dua proses tak pernah tercampur.
  *
- * Batal batch: hapus seluruh baris batch + baris pencairannya, nota L → H, RI ri_titip dikurangi. Ditolak bila ada nota
+ * Batal batch: hapus seluruh baris batch + baris pencairannya, nota L → H. Ditolak bila ada nota
  * yang punya pembayaran lain SESUDAH batch itu (hapus dulu yang lebih baru). Hak piutang.hapusBayar,
  * tahun berjalan — sama dengan hapus per nota di jendela Riwayat.
  */
@@ -352,10 +352,7 @@ new class extends Component {
                         match ($jalur) {
                             'RJ' => DB::table('rstxn_rjhdrs')->where('rj_no', $no)->where('txn_status', 'L')->update(['txn_status' => 'H']),
                             'UGD' => DB::table('rstxn_ugdhdrs')->where('rj_no', $no)->where('txn_status', 'L')->update(['txn_status' => 'H']),
-                            'RI' => DB::table('rstxn_rihdrs')->where('rihdr_no', $no)->update([
-                                'status_pulang' => 'H',
-                                'ri_titip' => DB::raw('GREATEST(0, NVL(ri_titip,0) - ' . $nominal . ')'),
-                            ]),
+                            'RI' => DB::table('rstxn_rihdrs')->where('rihdr_no', $no)->update(['status_pulang' => 'H']),
                         };
 
                         $catatan = 'Batal pelunasan klaim bulanan ' . $tanggal . ': Rp ' . number_format($nominal, 0, ',', '.') . ' (akun ' . $akun . ') — salah proses';
