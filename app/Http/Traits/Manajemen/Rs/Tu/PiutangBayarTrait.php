@@ -22,7 +22,7 @@ trait PiutangBayarTrait
             'rjc_dtl' => DB::raw('rjcdtl_seq.nextval'),
             'rjc_date' => DB::raw($tanggalDb),
             // Format sengaja mengikuti kasir (reg_no / no_transaksi) + penanda PIUT,
-            // panjang kolom rjc_desc di Oracle belum diverifikasi — jangan diperpanjang.
+            // rjc_desc VARCHAR2(100); isi ini ±24 karakter (reg_no ≤10, rj_no ≤6) — aman.
             'rjc_desc' => 'PIUT ' . ($hdr->reg_no ?? '') . ' / ' . $rjNo,
             'emp_id' => $empId,
             'rj_no' => $rjNo,
