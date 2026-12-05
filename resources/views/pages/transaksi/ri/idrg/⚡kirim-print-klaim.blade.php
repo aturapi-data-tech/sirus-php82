@@ -3,7 +3,6 @@
 // Step 16: Cetak Klaim (PDF) + Cek Status Klaim. Plus PDF viewer inline.
 
 use Livewire\Component;
-use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\IDRG\iDrgTrait;
