@@ -78,7 +78,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
     public function with(): array
     {
-        $now = Carbon::now(env('APP_TIMEZONE'));
+        $now = Carbon::now(config('app.timezone'));
         $today = $now->format('Y-m-d');
         $dayId = $now->dayOfWeekIso; // 1=Senin .. 7=Minggu
         $nowTime = $now->format('H:i:s');

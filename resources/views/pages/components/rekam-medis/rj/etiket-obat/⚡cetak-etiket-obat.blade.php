@@ -53,7 +53,7 @@ new class extends Component {
         $umurTahun = null;
         if (!empty($obat->birth_date)) {
             try {
-                $umurTahun = Carbon::createFromFormat('d/m/Y', $obat->birth_date)->diff(Carbon::now(env('APP_TIMEZONE')))->y;
+                $umurTahun = Carbon::createFromFormat('d/m/Y', $obat->birth_date)->diff(Carbon::now(config('app.timezone')))->y;
             } catch (\Throwable) {
             }
         }

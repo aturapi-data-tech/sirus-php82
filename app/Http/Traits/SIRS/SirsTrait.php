@@ -12,7 +12,7 @@ use Exception;
  * SirsTrait
  *
  * Integrasi SIMRS dengan RS Online Kemenkes
- * Base URL  : env('SIRS_URL')  → https://sirs.kemkes.go.id/fo/index.php/
+ * Base URL  : config('sirs.url')  → https://sirs.kemkes.go.id/fo/index.php/
  * Auth      : x-rs-id, x-timestamp, x-pass  (no HMAC)
  *
  * Env yang dibutuhkan:
@@ -33,9 +33,9 @@ trait SirsTrait
         $timestamp = strval(time());
 
         return array_merge([
-            'x-rs-id'      => env('SIRS_RS_ID'),
+            'x-rs-id'      => config('sirs.rs_id'),
             'x-timestamp'  => $timestamp,
-            'x-pass'       => env('SIRS_PASS'),
+            'x-pass'       => config('sirs.pass'),
             'Content-Type' => 'application/json',
             'Accept'       => 'application/json',
         ], $extra);
@@ -50,7 +50,7 @@ trait SirsTrait
 
         DB::table('web_log_status')->insert([
             'code'                => $status,
-            'date_ref'            => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref'            => Carbon::now(config('app.timezone')),
             'response'            => json_encode($body),
             'http_req'            => $url,
             'http_payload'        => $payload,
@@ -66,7 +66,7 @@ trait SirsTrait
 
         DB::table('web_log_status')->insert([
             'code'                => $code,
-            'date_ref'            => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref'            => Carbon::now(config('app.timezone')),
             'response'            => json_encode($body),
             'http_req'            => $url,
             'http_payload'        => null,
@@ -87,7 +87,7 @@ trait SirsTrait
      */
     public function sirsRefTempaTidur()
     {
-        $url = env('SIRS_URL') . 'Referensi/tempat_tidur';
+        $url = config('sirs.url') . 'Referensi/tempat_tidur';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->get($url);
             return self::sirsResponse($response, $url);
@@ -102,7 +102,7 @@ trait SirsTrait
      */
     public function sirsGetTempaTidur()
     {
-        $url = env('SIRS_URL') . 'Fasyankes';
+        $url = config('sirs.url') . 'Fasyankes';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->get($url);
             return self::sirsResponse($response, $url);
@@ -140,7 +140,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Fasyankes';
+        $url = config('sirs.url') . 'Fasyankes';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->post($url, $data);
             return self::sirsResponse($response, $url);
@@ -178,7 +178,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Fasyankes';
+        $url = config('sirs.url') . 'Fasyankes';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->put($url, $data);
             return self::sirsResponse($response, $url);
@@ -204,7 +204,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Fasyankes';
+        $url = config('sirs.url') . 'Fasyankes';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())
                 ->delete($url, ['id_t_tt' => $idTTt]);
@@ -225,7 +225,7 @@ trait SirsTrait
      */
     public function sirsRefSDM()
     {
-        $url = env('SIRS_URL') . 'Referensi/kebutuhan_sdm';
+        $url = config('sirs.url') . 'Referensi/kebutuhan_sdm';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->get($url);
             return self::sirsResponse($response, $url);
@@ -240,7 +240,7 @@ trait SirsTrait
      */
     public function sirsGetSDM()
     {
-        $url = env('SIRS_URL') . 'Fasyankes/sdm';
+        $url = config('sirs.url') . 'Fasyankes/sdm';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->get($url);
             return self::sirsResponse($response, $url);
@@ -269,7 +269,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Fasyankes/sdm';
+        $url = config('sirs.url') . 'Fasyankes/sdm';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->post($url, $data);
             return self::sirsResponse($response, $url);
@@ -298,7 +298,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Fasyankes/sdm';
+        $url = config('sirs.url') . 'Fasyankes/sdm';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->put($url, $data);
             return self::sirsResponse($response, $url);
@@ -324,7 +324,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Fasyankes/sdm';
+        $url = config('sirs.url') . 'Fasyankes/sdm';
         try {
             $response = Http::timeout(10)
                 ->withHeaders(self::sirsHeaders(['Id_kebutuhan' => $idKebutuhan]))
@@ -346,7 +346,7 @@ trait SirsTrait
      */
     public function sirsRefAPD()
     {
-        $url = env('SIRS_URL') . 'Referensi/kebutuhan_apd';
+        $url = config('sirs.url') . 'Referensi/kebutuhan_apd';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->get($url);
             return self::sirsResponse($response, $url);
@@ -361,7 +361,7 @@ trait SirsTrait
      */
     public function sirsGetAPD()
     {
-        $url = env('SIRS_URL') . 'Fasyankes/apd';
+        $url = config('sirs.url') . 'Fasyankes/apd';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->get($url);
             return self::sirsResponse($response, $url);
@@ -390,7 +390,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Fasyankes/apd';
+        $url = config('sirs.url') . 'Fasyankes/apd';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->post($url, $data);
             return self::sirsResponse($response, $url);
@@ -419,7 +419,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Fasyankes/apd';
+        $url = config('sirs.url') . 'Fasyankes/apd';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->put($url, $data);
             return self::sirsResponse($response, $url);
@@ -445,7 +445,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Fasyankes/apd';
+        $url = config('sirs.url') . 'Fasyankes/apd';
         try {
             $response = Http::timeout(10)
                 ->withHeaders(self::sirsHeaders(['Id_kebutuhan' => $idKebutuhan]))
@@ -469,7 +469,7 @@ trait SirsTrait
      */
     public function sirsGetPcrNakes(?string $tanggal = null)
     {
-        $url = env('SIRS_URL') . 'Pasien/pcr_nakes';
+        $url = config('sirs.url') . 'Pasien/pcr_nakes';
         $extra = $tanggal ? ['x-tanggal' => $tanggal] : [];
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders($extra))->get($url);
@@ -503,7 +503,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Pasien/pcr_nakes';
+        $url = config('sirs.url') . 'Pasien/pcr_nakes';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->post($url, $data);
             return self::sirsResponse($response, $url);
@@ -525,7 +525,7 @@ trait SirsTrait
      */
     public function sirsGetHarianNakesTerminfeksi(?string $tanggal = null)
     {
-        $url   = env('SIRS_URL') . 'Pasien/harian_nakes_terinfeksi';
+        $url   = config('sirs.url') . 'Pasien/harian_nakes_terinfeksi';
         $extra = $tanggal ? ['x-tanggal' => $tanggal] : [];
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders($extra))->get($url);
@@ -555,7 +555,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Pasien/harian_nakes_terinfeksi';
+        $url = config('sirs.url') . 'Pasien/harian_nakes_terinfeksi';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->post($url, $data);
             return self::sirsResponse($response, $url);
@@ -577,7 +577,7 @@ trait SirsTrait
      */
     public function sirsGetOksigen(?string $tanggal = null)
     {
-        $url   = env('SIRS_URL') . 'Logistik/oksigen';
+        $url   = config('sirs.url') . 'Logistik/oksigen';
         $extra = $tanggal ? ['x-tanggal' => $tanggal] : [];
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders($extra))->get($url);
@@ -617,7 +617,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Logistik/oksigen';
+        $url = config('sirs.url') . 'Logistik/oksigen';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->post($url, $data);
             return self::sirsResponse($response, $url);
@@ -639,7 +639,7 @@ trait SirsTrait
      */
     public function sirsGetPasienSHK(array $body = [])
     {
-        $url = env('SIRS_URL') . 'Pasien/shk';
+        $url = config('sirs.url') . 'Pasien/shk';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())
                 ->withBody(json_encode($body), 'application/json')
@@ -675,7 +675,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Pasien/shk';
+        $url = config('sirs.url') . 'Pasien/shk';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->post($url, $data);
             return self::sirsResponse($response, $url);
@@ -710,7 +710,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Pasien/shk';
+        $url = config('sirs.url') . 'Pasien/shk';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->put($url, $data);
             return self::sirsResponse($response, $url);
@@ -736,7 +736,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Pasien/shk';
+        $url = config('sirs.url') . 'Pasien/shk';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())
                 ->delete($url, ['id_shk' => $idShk, 'koders' => $koders]);
@@ -768,7 +768,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Pasien/hasilShk';
+        $url = config('sirs.url') . 'Pasien/hasilShk';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())
                 ->withBody(json_encode(['id_shk' => $idShk]), 'application/json')
@@ -806,7 +806,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Pasien/hasilShk';
+        $url = config('sirs.url') . 'Pasien/hasilShk';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->post($url, $data);
             return self::sirsResponse($response, $url);
@@ -841,7 +841,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Pasien/hasilShk';
+        $url = config('sirs.url') . 'Pasien/hasilShk';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->put($url, $data);
             return self::sirsResponse($response, $url);
@@ -867,7 +867,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Pasien/hasilShk';
+        $url = config('sirs.url') . 'Pasien/hasilShk';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())
                 ->delete($url, ['id_hasil' => $idHasil, 'id_shk' => $idShk]);
@@ -890,7 +890,7 @@ trait SirsTrait
      */
     public function sirsGetAntrian(?string $tanggal = null)
     {
-        $url  = env('SIRS_URL') . 'Antrian';
+        $url  = config('sirs.url') . 'Antrian';
         $body = $tanggal ? ['tanggal' => $tanggal] : [];
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())
@@ -940,7 +940,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Antrian';
+        $url = config('sirs.url') . 'Antrian';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->post($url, $data);
             return self::sirsResponse($response, $url);
@@ -980,7 +980,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Antrian';
+        $url = config('sirs.url') . 'Antrian';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->put($url, $data);
             return self::sirsResponse($response, $url);
@@ -1006,7 +1006,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Antrian';
+        $url = config('sirs.url') . 'Antrian';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())
                 ->delete($url, ['kodebooking' => $kodebooking]);
@@ -1057,7 +1057,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Antrian/Task';
+        $url = config('sirs.url') . 'Antrian/Task';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->post($url, [
                 'kodebooking' => $kodebooking,
@@ -1094,7 +1094,7 @@ trait SirsTrait
             return self::sirsError($validator->errors()->first(), 400);
         }
 
-        $url = env('SIRS_URL') . 'Antrian/Task';
+        $url = config('sirs.url') . 'Antrian/Task';
         try {
             $response = Http::timeout(10)->withHeaders(self::sirsHeaders())->put($url, [
                 'kodebooking' => $kodebooking,

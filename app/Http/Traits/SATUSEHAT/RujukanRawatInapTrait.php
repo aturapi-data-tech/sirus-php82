@@ -61,7 +61,7 @@ trait RujukanRawatInapTrait
         }
 
         $respons = $this->postServiceRequest([
-            'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . env('SATUSEHAT_ORGANIZATION_ID'), 'value' => 'UGD-' . $ugdRjNo . '-RAWAT-INAP'],
+            'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . config('satusehat.organization_id'), 'value' => 'UGD-' . $ugdRjNo . '-RAWAT-INAP'],
             'status' => 'active', 'intent' => 'original-order', 'priority' => 'routine',
             'category' => ['system' => 'http://snomed.info/sct', 'code' => '3457005', 'display' => 'Patient referral'],
             'code' => ['system' => 'http://snomed.info/sct', 'code' => '737481003', 'display' => 'Inpatient care management'],

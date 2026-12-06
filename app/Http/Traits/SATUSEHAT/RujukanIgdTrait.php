@@ -63,7 +63,7 @@ trait RujukanIgdTrait
         }
 
         $respons = $this->postServiceRequest([
-            'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . env('SATUSEHAT_ORGANIZATION_ID'), 'value' => 'RJ-' . $rjNo . '-IGD'],
+            'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . config('satusehat.organization_id'), 'value' => 'RJ-' . $rjNo . '-IGD'],
             'status' => 'active', 'intent' => 'original-order', 'priority' => 'urgent',
             'category' => ['system' => 'http://snomed.info/sct', 'code' => '3457005', 'display' => 'Patient referral'],
             'code' => ['system' => 'http://snomed.info/sct', 'code' => '306104004', 'display' => 'Referral to accident and emergency service'],

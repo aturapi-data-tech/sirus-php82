@@ -144,11 +144,10 @@ UI RJ (Livewire, satu tombol per-resource):
                             <span class="ds-body-sm" style="color:var(--body-strong)">
                                 <strong>Switch environment = ganti nilai env</strong> (tak ada toggle di kode).
                                 Sandbox Kemkes umumnya <span class="ds-code">api-satusehat-stg.kemkes.go.id</span>.
-                                <br><strong>Bahaya:</strong> semua kredensial dibaca <span class="ds-code">env()</span> langsung
-                                tanpa wrapper <span class="ds-code">config/*.php</span> — kalau
-                                <span class="ds-code">php artisan config:cache</span> dijalankan di production,
-                                <span class="ds-code">env()</span> runtime → <span class="ds-code">null</span> →
-                                integrasi mati senyap.
+                                <br><strong>Aturan:</strong> kredensial dibaca lewat <span class="ds-code">config('satusehat.*')</span>
+                                (<span class="ds-code">config/satusehat.php</span>), bukan <span class="ds-code">env()</span> —
+                                <span class="ds-code">env()</span> di luar <span class="ds-code">config/</span> bernilai
+                                <span class="ds-code">null</span> bila <span class="ds-code">php artisan config:cache</span> dijalankan.
                             </span>
                         </div>
                     </section>

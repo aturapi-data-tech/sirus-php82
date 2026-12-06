@@ -1,0 +1,43 @@
+<?php
+
+/*
+| Kredensial & alamat layanan BPJS. Kode WAJIB membaca lewat config('bpjs.*'), bukan env():
+| env() di luar config/ bernilai null bila `php artisan config:cache` dijalankan.
+*/
+return [
+
+    // VClaim (SEP, rujukan, surat kontrol, peserta).
+    'vclaim' => [
+        'url' => env('VCLAIM_URL'),
+        'cons_id' => env('VCLAIM_CONS_ID'),
+        'secret_key' => env('VCLAIM_SECRET_KEY'),
+        'user_key' => env('VCLAIM_USER_KEY'),
+    ],
+
+    // Antrean RS (Mobile JKN / taskId).
+    'antrian' => [
+        'url' => env('ANTRIAN_URL'),
+        'cons_id' => env('ANTRIAN_CONS_ID'),
+        'secret_key' => env('ANTRIAN_SECRET_KEY'),
+        'user_key' => env('ANTRIAN_USER_KEY'),
+        'disallow_sameday' => env('ANTRIAN_DISALLOW_SAMEDAY', true),
+    ],
+
+    // Aplicares (ketersediaan tempat tidur).
+    'aplicares' => [
+        'url' => env('APLICARES_URL'),
+        'cons_id' => env('APLICARES_CONS_ID'),
+        'secret_key' => env('APLICARES_SECRET_KEY'),
+        'user_key' => env('APLICARES_USER_KEY'),
+        'ppkrs' => env('APLICARES_PPKRS'),
+    ],
+
+    // i-Care JKN (riwayat pelayanan peserta).
+    'icare' => [
+        'url' => env('ICARE_URL'),
+        'cons_id' => env('ICARE_CONS_ID'),
+        'secret_key' => env('ICARE_SECRET_KEY'),
+        'user_key' => env('ICARE_USER_KEY'),
+    ],
+
+];

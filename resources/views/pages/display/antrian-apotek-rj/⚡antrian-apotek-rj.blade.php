@@ -66,7 +66,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
     public function with(): array
     {
-        $refDate = Carbon::now(env('APP_TIMEZONE'))->format('d/m/Y');
+        $refDate = Carbon::now(config('app.timezone'))->format('d/m/Y');
 
         // Halaman PUBLIK. datadaftarpolirj_json mengandung full EMR (anamnesa, diagnosis,
         // eresep detail, SEP BPJS, asuhan keperawatan, leveling dokter, dll).
@@ -137,7 +137,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         return [
             'rowsAntri' => $rows->filter(fn($r) => $r->rj_status === 'A')->sortBy($sorter)->values(),
             'rowsLunas' => $rows->filter(fn($r) => $r->rj_status === 'L')->sortByDesc($sorter)->values(),
-            'refDateTime' => Carbon::now(env('APP_TIMEZONE'))->format('d-m-Y H:i:s'),
+            'refDateTime' => Carbon::now(config('app.timezone'))->format('d-m-Y H:i:s'),
         ];
     }
 };

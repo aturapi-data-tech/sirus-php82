@@ -278,9 +278,9 @@ new class extends Component {
         $this->claimData['kelas_rawat'] = (string) $kelas;
         $this->claimData['discharge_status'] = $discharge;
         $this->claimData['nomor_kartu_t'] = 'kartu_jkn';
-        $this->claimData['payor_id'] = env('IDRG_PAYOR_ID', '3');
-        $this->claimData['payor_cd'] = env('IDRG_PAYOR_CD', 'JKN');
-        $this->claimData['kode_tarif'] = env('IDRG_KODE_TARIF', 'DS');
+        $this->claimData['payor_id'] = config('idrg.payor_id');
+        $this->claimData['payor_cd'] = config('idrg.payor_cd');
+        $this->claimData['kode_tarif'] = config('idrg.kode_tarif');
         $dpjp = $this->resolveDpjpUtama($dataRI);
         $this->claimData['nama_dokter'] = $dpjp['drName'];
         $this->claimData['dpjp_dr_id'] = $dpjp['drId'];

@@ -24,12 +24,12 @@ trait SatuSehatTrait
 
     public function initializeSatuSehat()
     {
-        $this->authUrl         = env('SATUSEHAT_AUTH_URL');
-        $this->clientId        = env('SATUSEHAT_CLIENT_ID');
-        $this->clientSecret    = env('SATUSEHAT_SECRET_ID');
-        $this->baseUrl         = env('SATUSEHAT_BASE_URL');
-        $this->organizationId  = env('SATUSEHAT_ORGANIZATION_ID');
-        $this->organizationName = env('SATUSEHAT_ORGANIZATION_NAME');
+        $this->authUrl         = config('satusehat.auth_url');
+        $this->clientId        = config('satusehat.client_id');
+        $this->clientSecret    = config('satusehat.secret_id');
+        $this->baseUrl         = config('satusehat.base_url');
+        $this->organizationId  = config('satusehat.organization_id');
+        $this->organizationName = config('satusehat.organization_name');
     }
 
     /**
@@ -39,7 +39,7 @@ trait SatuSehatTrait
     {
         return Cache::remember('satusehat_access_token', 3500, function () {
             $headers = ['Content-Type' => 'application/x-www-form-urlencoded'];
-            $url = env('SATUSEHAT_AUTH_URL') . "accesstoken?grant_type=client_credentials";
+            $url = config('satusehat.auth_url') . "accesstoken?grant_type=client_credentials";
 
             $response = Http::timeout(10)
                 ->withHeaders($headers)
@@ -145,7 +145,7 @@ trait SatuSehatTrait
     {
         DB::table('web_log_status')->insert([
             'code'                => $code,
-            'date_ref'            => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref'            => Carbon::now(config('app.timezone')),
             'response'            => $responseBody,
             'http_req'            => $url,
             'http_payload'        => $payload,

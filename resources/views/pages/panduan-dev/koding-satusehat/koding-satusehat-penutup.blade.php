@@ -132,7 +132,6 @@
 
                         <div class="space-y-3">
                             @foreach ([
-                                ['env() tanpa config wrapper', 'Mati senyap bila config:cache. Rekomendasi: buat config/satusehat.php dan baca via config(\'satusehat.*\').'],
                                 ['5 resource belum di-wire', 'Dispense/ServiceRequest/Specimen/DiagnosticReport/Allergy → kolom dashboard itu akan 0 walau trait tersedia.'],
                                 ['DDL rsmst_rooms.room_uuid', 'Belum jalan di DB yang ditunjuk .env lokal (cek 2026-10-28) → Encounter RI ORA-00904. Jalankan database/sql/alter_rsmst_rooms_add_room_uuid.sql di tiap server.'],
                                 ['Timeout 10s tanpa retry/connectTimeout', 'Samakan pola dgn BPJS timeout(8)->connectTimeout(3) supaya tak membekukan worker.'],

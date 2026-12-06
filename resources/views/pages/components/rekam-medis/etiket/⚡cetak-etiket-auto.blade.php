@@ -47,7 +47,7 @@ new class extends Component {
         // Hitung umur realtime
         if (!empty($dataPasien['tglLahir'])) {
             $dataPasien['thn'] = Carbon::createFromFormat('d/m/Y', $dataPasien['tglLahir'])
-                ->diff(Carbon::now(env('APP_TIMEZONE')))
+                ->diff(Carbon::now(config('app.timezone')))
                 ->format('%y Thn, %m Bln %d Hr');
         }
 

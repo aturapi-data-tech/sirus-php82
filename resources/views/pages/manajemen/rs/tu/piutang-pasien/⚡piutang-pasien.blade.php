@@ -22,7 +22,7 @@ new class extends Component {
 
     public function mount(): void
     {
-        $this->filterBulan = Carbon::now(env('APP_TIMEZONE'))->format('m/Y');
+        $this->filterBulan = Carbon::now(config('app.timezone'))->format('m/Y');
     }
 
     public function updatedSearchKeyword(): void { $this->resetPage(); }
@@ -34,7 +34,7 @@ new class extends Component {
     public function resetFilters(): void
     {
         $this->reset(['searchKeyword', 'filterJalur', 'filterKlaim']);
-        $this->filterBulan = Carbon::now(env('APP_TIMEZONE'))->format('m/Y');
+        $this->filterBulan = Carbon::now(config('app.timezone'))->format('m/Y');
         $this->resetPage();
     }
 
@@ -66,7 +66,7 @@ new class extends Component {
         if (!preg_match('/^(0[1-9]|1[0-2])\/\d{4}$/', $bulan)) {
             return null;
         }
-        $awal = Carbon::createFromFormat('d/m/Y H:i:s', "01/{$bulan} 00:00:00", env('APP_TIMEZONE'));
+        $awal = Carbon::createFromFormat('d/m/Y H:i:s', "01/{$bulan} 00:00:00", config('app.timezone'));
 
         return [$awal, (clone $awal)->endOfMonth()];
     }
@@ -89,7 +89,7 @@ new class extends Component {
             return null;
         }
 
-        $sekarang = Carbon::now(env('APP_TIMEZONE'));
+        $sekarang = Carbon::now(config('app.timezone'));
         $tglExport = $sekarang->format('d/m/Y H:i:s');
         $periode = trim($this->filterBulan) !== '' ? trim($this->filterBulan) : 'Semua bulan';
         $namaBerkas = 'piutang-pasien-' . (trim($this->filterBulan) !== '' ? str_replace('/', '-', trim($this->filterBulan)) : 'semua') . '-export-' . $sekarang->format('Ymd-His') . '.csv';

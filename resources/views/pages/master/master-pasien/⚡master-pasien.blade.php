@@ -148,7 +148,7 @@ new class extends Component {
 
     public function ihsDiStaging(): bool
     {
-        return str_contains((string) env('SATUSEHAT_BASE_URL'), '-stg');
+        return str_contains((string) config('satusehat.base_url'), '-stg');
     }
 
     private function kunciIhs(string $bagian): string

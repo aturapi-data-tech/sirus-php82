@@ -66,9 +66,9 @@ trait AntrianTrait
     // // API FUNCTION
     public static function signature()
     {
-        $cons_id =  env('ANTRIAN_CONS_ID');
-        $secretKey = env('ANTRIAN_SECRET_KEY');
-        $userkey = env('ANTRIAN_USER_KEY');
+        $cons_id =  config('bpjs.antrian.cons_id');
+        $secretKey = config('bpjs.antrian.secret_key');
+        $userkey = config('bpjs.antrian.user_key');
         // time() sudah detik UTC sejak epoch. JANGAN date_default_timezone_set('UTC'):
         // itu menggeser zona waktu sisa request, Carbon::now() di log jadi UTC (mundur 7 jam).
         $tStamp = strval(time());
@@ -187,7 +187,7 @@ trait AntrianTrait
         try {
 
 
-            $url = env('ANTRIAN_URL') . "dashboard/waktutunggu/bulan/{$bulan}/tahun/{$tahun}/waktu/{$rs}";
+            $url = config('bpjs.antrian.url') . "dashboard/waktutunggu/bulan/{$bulan}/tahun/{$tahun}/waktu/{$rs}";
             $signature = self::signature();
             $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
@@ -234,7 +234,7 @@ trait AntrianTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('ANTRIAN_URL') . "antrean/getlisttask";
+            $url = config('bpjs.antrian.url') . "antrean/getlisttask";
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)
@@ -302,7 +302,7 @@ trait AntrianTrait
         try {
 
 
-            $url = env('ANTRIAN_URL') . "antrean/updatewaktu";
+            $url = config('bpjs.antrian.url') . "antrean/updatewaktu";
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)
@@ -371,7 +371,7 @@ trait AntrianTrait
         try {
 
 
-            $url = env('ANTRIAN_URL') . "antrean/farmasi/add";
+            $url = config('bpjs.antrian.url') . "antrean/farmasi/add";
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)
@@ -481,7 +481,7 @@ trait AntrianTrait
 
             $antreanadd = $r;
 
-            $url = env('ANTRIAN_URL') . "antrean/add";
+            $url = config('bpjs.antrian.url') . "antrean/add";
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)
@@ -563,7 +563,7 @@ trait AntrianTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('ANTRIAN_URL') . "jadwaldokter/kodepoli/" . $kodePoli . "/tanggal/" . $tgl;
+            $url = config('bpjs.antrian.url') . "jadwaldokter/kodepoli/" . $kodePoli . "/tanggal/" . $tgl;
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)
@@ -591,7 +591,7 @@ trait AntrianTrait
     public static function ref_poli()
     {
         try {
-            $url       = env('ANTRIAN_URL') . 'ref/poli';
+            $url       = config('bpjs.antrian.url') . 'ref/poli';
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
@@ -608,7 +608,7 @@ trait AntrianTrait
     public static function ref_dokter()
     {
         try {
-            $url       = env('ANTRIAN_URL') . 'ref/dokter';
+            $url       = config('bpjs.antrian.url') . 'ref/dokter';
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
@@ -625,7 +625,7 @@ trait AntrianTrait
     public static function ref_poli_fp()
     {
         try {
-            $url       = env('ANTRIAN_URL') . 'ref/poli/fp';
+            $url       = config('bpjs.antrian.url') . 'ref/poli/fp';
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
@@ -662,7 +662,7 @@ trait AntrianTrait
         }
 
         try {
-            $url       = env('ANTRIAN_URL') . "ref/pasien/fp/identitas/{$jenisIdentitas}/noidentitas/{$noIdentitas}";
+            $url       = config('bpjs.antrian.url') . "ref/pasien/fp/identitas/{$jenisIdentitas}/noidentitas/{$noIdentitas}";
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
@@ -708,7 +708,7 @@ trait AntrianTrait
         }
 
         try {
-            $url       = env('ANTRIAN_URL') . 'jadwaldokter/updatejadwaldokter';
+            $url       = config('bpjs.antrian.url') . 'jadwaldokter/updatejadwaldokter';
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)
@@ -757,7 +757,7 @@ trait AntrianTrait
         }
 
         try {
-            $url       = env('ANTRIAN_URL') . 'antrean/batal';
+            $url       = config('bpjs.antrian.url') . 'antrean/batal';
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)
@@ -794,7 +794,7 @@ trait AntrianTrait
         }
 
         try {
-            $url       = env('ANTRIAN_URL') . "dashboard/waktutunggu/tanggal/{$tgl}/waktu/{$rs}";
+            $url       = config('bpjs.antrian.url') . "dashboard/waktutunggu/tanggal/{$tgl}/waktu/{$rs}";
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
@@ -822,7 +822,7 @@ trait AntrianTrait
         }
 
         try {
-            $url       = env('ANTRIAN_URL') . "antrean/pendaftaran/tanggal/{$tanggal}";
+            $url       = config('bpjs.antrian.url') . "antrean/pendaftaran/tanggal/{$tanggal}";
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
@@ -850,7 +850,7 @@ trait AntrianTrait
         }
 
         try {
-            $url       = env('ANTRIAN_URL') . "antrean/pendaftaran/kodebooking/{$kodebooking}";
+            $url       = config('bpjs.antrian.url') . "antrean/pendaftaran/kodebooking/{$kodebooking}";
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
@@ -868,7 +868,7 @@ trait AntrianTrait
     public static function antrean_aktif()
     {
         try {
-            $url       = env('ANTRIAN_URL') . 'antrean/pendaftaran/aktif';
+            $url       = config('bpjs.antrian.url') . 'antrean/pendaftaran/aktif';
             $signature = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
@@ -915,7 +915,7 @@ trait AntrianTrait
 
         try {
             $jamEncoded = urlencode($jamPraktek);
-            $url        = env('ANTRIAN_URL') . "antrean/pendaftaran/kodepoli/{$kodePoli}/kodedokter/{$kodeDokter}/hari/{$hari}/jampraktek/{$jamEncoded}";
+            $url        = config('bpjs.antrian.url') . "antrean/pendaftaran/kodepoli/{$kodePoli}/kodedokter/{$kodeDokter}/hari/{$hari}/jampraktek/{$jamEncoded}";
             $signature  = self::signature();
 
             $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);

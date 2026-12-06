@@ -156,7 +156,7 @@ new class extends Component {
             $performerId = (string) (DB::table('rsmst_doctors')->where('dr_id', $dataRI['drId'] ?? '')->value('dr_uuid') ?? '');
             if (empty($performerId)) { $this->dispatch('toast', type: 'error', message: 'IHS dokter (dr_uuid) kosong.'); return; }
 
-            $orgId       = env('SATUSEHAT_ORGANIZATION_ID');
+            $orgId       = config('satusehat.organization_id');
             $patientName = $dataRI['regName'] ?? '';
 
             $obatList = $this->obatList($dataRI);

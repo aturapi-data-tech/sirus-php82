@@ -148,7 +148,7 @@ new class extends Component {
             $waktuIso = $this->parseDate($dataUGD['rjDate'] ?? '')->toIso8601String();
 
             $respons = $this->postServiceRequest([
-                'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . env('SATUSEHAT_ORGANIZATION_ID'), 'value' => 'UGD-' . $rjNo . '-KONTROL'],
+                'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . config('satusehat.organization_id'), 'value' => 'UGD-' . $rjNo . '-KONTROL'],
                 'status' => 'active', 'intent' => 'original-order', 'priority' => 'routine',
                 'category' => ['system' => 'http://snomed.info/sct', 'code' => '3457005', 'display' => 'Patient referral'],
                 'code' => ['system' => 'http://snomed.info/sct', 'code' => '185389009', 'display' => 'Follow-up visit'],

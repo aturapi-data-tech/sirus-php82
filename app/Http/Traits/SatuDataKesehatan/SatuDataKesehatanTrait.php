@@ -23,8 +23,8 @@ trait SatuDataKesehatanTrait
     /** Header otentikasi portal (x-username, x-password, x-token) — rumus sama dgn sirus-lite. */
     protected static function headerSatuDataKesehatan(): array
     {
-        $username = env('DINKESTULUNGAGUNG_XUSERNAME');
-        $password = env('DINKESTULUNGAGUNG_XPASSWORD');
+        $username = config('services.dinkes_tulungagung.xusername');
+        $password = config('services.dinkes_tulungagung.xpassword');
 
         $header = json_encode(['user' => $username, 'pass' => $password]);
         $timestamp = strval(time() - strtotime('1970-01-01 00:00:00'));
@@ -62,7 +62,7 @@ trait SatuDataKesehatanTrait
      */
     protected static function kirimSatuDataKesehatan(array $dataDiagnosis): array
     {
-        $url = (string) env('DINKESTULUNGAGUNG_URL');
+        $url = (string) config('services.dinkes_tulungagung.url');
 
         try {
             $response = Http::connectTimeout(3)

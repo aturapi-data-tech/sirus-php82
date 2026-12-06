@@ -53,8 +53,8 @@ trait RekamMedisNasionalTrait
             'patient_name' => (string) ($identitas['patient_name'] ?? ''),
             'practitioner_id' => (string) ($identitas['practitioner_id'] ?? ''),
             'practitioner_name' => (string) ($identitas['practitioner_name'] ?? ''),
-            'organization_id' => (string) env('SATUSEHAT_ORGANIZATION_ID'),
-            'organization_name' => (string) env('SATUSEHAT_ORGANIZATION_NAME'),
+            'organization_id' => (string) config('satusehat.organization_id'),
+            'organization_name' => (string) config('satusehat.organization_name'),
         ];
     }
 
@@ -64,9 +64,9 @@ trait RekamMedisNasionalTrait
      */
     private function rekamMedisNasionalUrl(string $endpoint): string
     {
-        $base = (string) env('SATUSEHAT_SSRME_URL', '');
+        $base = (string) config('satusehat.ssrme_url');
         if ($base === '') {
-            $bagianUrl = parse_url((string) env('SATUSEHAT_BASE_URL'));
+            $bagianUrl = parse_url((string) config('satusehat.base_url'));
             $base = ($bagianUrl['scheme'] ?? 'https') . '://' . ($bagianUrl['host'] ?? '') . '/ssrme/v2/ntl/';
         }
 
@@ -147,7 +147,7 @@ trait RekamMedisNasionalTrait
         try {
             DB::table('web_log_status')->insert([
                 'code' => $code,
-                'date_ref' => Carbon::now(env('APP_TIMEZONE')),
+                'date_ref' => Carbon::now(config('app.timezone')),
                 'response' => $responseBody,
                 'http_req' => $url,
                 'http_payload' => json_encode($body),

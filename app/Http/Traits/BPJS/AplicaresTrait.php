@@ -29,7 +29,7 @@ trait AplicaresTrait
         // Insert webLogStatus
         DB::table('web_log_status')->insert([
             'code' =>  $code,
-            'date_ref' => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref' => Carbon::now(config('app.timezone')),
             'response' => json_encode($response, true),
             'http_req' => $url,
             'http_payload' => $payload,
@@ -55,7 +55,7 @@ trait AplicaresTrait
         // Insert webLogStatus
         DB::table('web_log_status')->insert([
             'code' =>  $code,
-            'date_ref' => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref' => Carbon::now(config('app.timezone')),
             'response' => json_encode($response, true),
             'http_req' => $url,
             'http_payload' => $payload,
@@ -68,9 +68,9 @@ trait AplicaresTrait
     // API APLICARES
     public static function signature()
     {
-        $cons_id =  env('APLICARES_CONS_ID');
-        $secretKey = env('APLICARES_SECRET_KEY');
-        $userkey = env('APLICARES_USER_KEY');
+        $cons_id =  config('bpjs.aplicares.cons_id');
+        $secretKey = config('bpjs.aplicares.secret_key');
+        $userkey = config('bpjs.aplicares.user_key');
 
         // time() sudah detik UTC sejak epoch. JANGAN date_default_timezone_set('UTC'):
         // itu menggeser zona waktu sisa request, Carbon::now() di log jadi UTC (mundur 7 jam).
@@ -138,7 +138,7 @@ trait AplicaresTrait
     public function referensiKamar()
     {
         try {
-            $url      = env('APLICARES_URL') . "rest/ref/kelas";
+            $url      = config('bpjs.aplicares.url') . "rest/ref/kelas";
             $signature = self::signature();
             $response  = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
@@ -173,7 +173,7 @@ trait AplicaresTrait
         }
 
         try {
-            $url      = env('APLICARES_URL') . "rest/bed/read/" . env('APLICARES_PPKRS') . "/{$start}/{$limit}";
+            $url      = config('bpjs.aplicares.url') . "rest/bed/read/" . config('bpjs.aplicares.ppkrs') . "/{$start}/{$limit}";
             $signature = self::signature();
             $response  = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
@@ -245,7 +245,7 @@ trait AplicaresTrait
         }
 
         try {
-            $url      = env('APLICARES_URL') . "rest/bed/create/" . env('APLICARES_PPKRS');
+            $url      = config('bpjs.aplicares.url') . "rest/bed/create/" . config('bpjs.aplicares.ppkrs');
             $signature = self::signature();
             $response  = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
@@ -288,7 +288,7 @@ trait AplicaresTrait
         }
 
         try {
-            $url      = env('APLICARES_URL') . "rest/bed/delete/" . env('APLICARES_PPKRS');
+            $url      = config('bpjs.aplicares.url') . "rest/bed/delete/" . config('bpjs.aplicares.ppkrs');
             $signature = self::signature();
             $response  = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
@@ -362,7 +362,7 @@ trait AplicaresTrait
         }
 
         try {
-            $url      = env('APLICARES_URL') . "rest/bed/update/" . env('APLICARES_PPKRS');
+            $url      = config('bpjs.aplicares.url') . "rest/bed/update/" . config('bpjs.aplicares.ppkrs');
             $signature = self::signature();
             $response  = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)

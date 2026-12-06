@@ -203,10 +203,10 @@ public function getAccessToken(): string
 {
     return Cache::remember('satusehat_access_token', 3500, function () {
         $res = Http::timeout(10)->asForm()->post(
-            env('SATUSEHAT_AUTH_URL') . 'accesstoken?grant_type=client_credentials',
+            config('satusehat.auth_url') . 'accesstoken?grant_type=client_credentials',
             [
-                'client_id'     => env('SATUSEHAT_CLIENT_ID'),
-                'client_secret' => env('SATUSEHAT_SECRET_ID'),   // catat: _SECRET_ID
+                'client_id'     => config('satusehat.client_id'),
+                'client_secret' => config('satusehat.secret_id'),   // catat: _SECRET_ID
             ],
         );
         return $res->json()['access_token'];
@@ -221,8 +221,8 @@ public function getAccessToken(): string
 //
 // Ganti environment = ganti NILAI env (tak ada toggle di kode).
 //   Sandbox Kemkes: host api-satusehat-stg.kemkes.go.id
-// AWAS: semua kredensial dibaca env() langsung TANPA wrapper config/*.php
-//       -> integrasi mati SENYAP bila `php artisan config:cache` dijalankan.
+// Kredensial dibaca lewat config('satusehat.*') (config/satusehat.php) — JANGAN env() di luar
+// config/: env() bernilai null bila `php artisan config:cache` dijalankan.
 TXT,
 
 'dryrun' => <<<'TXT'
@@ -254,8 +254,8 @@ public function makeRequest(string $method, string $endpoint, array $data = [])
 {
     $res = Http::timeout(10)                          // tanpa connectTimeout/retry (backlog)
         ->withToken($this->getAccessToken())
-        ->withHeaders(['Organization-Id' => env('SATUSEHAT_ORGANIZATION_ID')])
-        ->{$method}(env('SATUSEHAT_BASE_URL') . $endpoint, $data);
+        ->withHeaders(['Organization-Id' => config('satusehat.organization_id')])
+        ->{$method}(config('satusehat.base_url') . $endpoint, $data);
 
     $this->logSatuSehat($res, $endpoint, $data);      // insert ke web_log_status
 

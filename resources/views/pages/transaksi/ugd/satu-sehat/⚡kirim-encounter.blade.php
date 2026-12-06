@@ -352,7 +352,7 @@ new class extends Component {
 
     private function resolveUgdLocation(string $rjNo): string
     {
-        return (string) (env('SATUSEHAT_IGD_LOCATION_ID') ?: self::UGD_LOCATION_UUID);
+        return (string) (config('satusehat.igd_location_id') ?: self::UGD_LOCATION_UUID);
     }
 
     private function saveResult(string $rjNo, array $satuSehat): void
