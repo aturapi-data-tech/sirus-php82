@@ -170,7 +170,10 @@ final class PengaturanIntegrasi
         self::setelahUbah($kunci, $oleh, 'diubah');
     }
 
-    /** Kembalikan ke .env: hapus barisnya. */
+    /**
+     * Hapus baris (nilai kembali ke .env / bawaan). SENGAJA tanpa tombol di layar (keputusan 2026-12-06: bila
+     * variabel .env sudah dihapus, ini mengosongkan pengaturan) — hanya untuk perawatan teknis.
+     */
     public static function hapus(string $kunci, string $oleh): void
     {
         if (!KatalogIntegrasi::dikenal($kunci)) {
