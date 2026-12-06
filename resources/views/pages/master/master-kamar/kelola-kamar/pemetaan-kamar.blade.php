@@ -9,7 +9,8 @@
       $labelJumlah — judul kolom jumlah bed di sana (null = kolom disembunyikan)
       $sumber    — 'aplicares' | 'sirs' | 'satusehat' — menentukan tombol Aksi:
                    Aplicares/SIRS: Hapus di sana (metode lama hapusKamarDariAplicares / hapusTempatTidurDariSirs);
-                   SATUSEHAT: Nonaktifkan / Aktifkan Location (tak bisa dihapus);
+                   SATUSEHAT: Nonaktifkan / Aktifkan Location (tak bisa dihapus) + Samakan nama bila nama
+                   Location beda dengan nama kamar SIRUS;
                    status "putus" (SIRS/SATUSEHAT): Kosongkan kode di master kamar.
 
     Saring status lewat Alpine (data kecil, tak perlu round-trip). Partial tak mewarisi `use`
@@ -147,6 +148,15 @@
                                     confirmText="Ya" cancelText="Batal" class="text-xs">
                                     {{ $row['aktifSana'] ? 'Nonaktifkan' : 'Aktifkan' }}
                                 </x-confirm-button>
+                                @if ($row['roomId'] !== '' && trim($row['namaSana']) !== trim($row['kamar']))
+                                    <x-confirm-button variant="secondary"
+                                        :action="'samakanNamaLocation(' . $kutip($row['kunciSana']) . ', ' . $kutip($row['roomId']) . ')'"
+                                        title="Samakan Nama Location"
+                                        :message="'Ganti nama Location di SATUSEHAT dari “' . ($row['namaSana'] ?: '-') . '” menjadi “' . $row['kamar'] . '” (nama kamar di SIRUS)? UUID tetap, kunjungan lama tidak terpengaruh.'"
+                                        confirmText="Ya, samakan" cancelText="Batal" class="text-xs">
+                                        Samakan nama
+                                    </x-confirm-button>
+                                @endif
                             @elseif ($row['status'] === 'putus')
                                 <x-confirm-button variant="secondary"
                                     :action="'kosongkanKodeKamar(' . $kutip($row['roomId']) . ')'"

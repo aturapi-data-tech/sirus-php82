@@ -120,21 +120,50 @@ new class extends Component {
             return;
         }
         try {
-            $this->initializeSatuSehat();
-            $location = $this->makeRequest('get', 'Location/' . rawurlencode($locationId));
-            if (($location['resourceType'] ?? '') !== 'Location') {
-                throw new \RuntimeException('Location ' . $locationId . ' tidak ditemukan.');
-            }
-            $location['status'] = $status;
-            unset($location['meta']);
-            $hasil = $this->makeRequest('put', 'Location/' . rawurlencode($locationId), $location);
-            if (($hasil['resourceType'] ?? '') === 'OperationOutcome') {
-                throw new \RuntimeException((string) ($hasil['issue'][0]['diagnostics'] ?? ($hasil['issue'][0]['details']['text'] ?? 'ditolak SATUSEHAT')));
-            }
+            $this->perbaruiLocation($locationId, fn (array $location) => ['status' => $status] + $location);
             $this->dispatch('toast', type: 'success', message: "Location {$locationId} kini " . ($status === 'active' ? 'aktif' : 'nonaktif') . ' di SATUSEHAT.');
             $this->muatLocationSatuSehat();
         } catch (\Throwable $error) {
             $this->dispatch('toast', type: 'error', message: 'Gagal ubah status Location: ' . $error->getMessage());
+        }
+    }
+
+    /**
+     * Samakan nama Location dengan nama kamar di master SIRUS. Nama diambil dari DB (bukan dari browser);
+     * description ikut pola daftarkanUuidKamar ("Kamar Rawat Inap {nama}"). UUID tetap → Encounter lama aman.
+     */
+    #[Authorize('master.kamar.ubah')]
+    public function samakanNamaLocation(string $locationId, string $roomId): void
+    {
+        $namaKamar = trim((string) DB::table('rsmst_rooms')->where('room_id', $roomId)->value('room_name'));
+        if ($locationId === '' || $namaKamar === '') {
+            $this->dispatch('toast', type: 'warning', message: 'Nama kamar di master kosong — tidak ada yang disamakan.');
+            return;
+        }
+        try {
+            $this->perbaruiLocation($locationId, fn (array $location) => ['name' => $namaKamar, 'description' => 'Kamar Rawat Inap ' . $namaKamar] + $location);
+            $this->dispatch('toast', type: 'success', message: "Nama Location {$locationId} kini \"{$namaKamar}\" di SATUSEHAT.");
+            $this->muatLocationSatuSehat();
+        } catch (\Throwable $error) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal samakan nama Location: ' . $error->getMessage());
+        }
+    }
+
+    /**
+     * GET Location lalu PUT resource UTUH hasil $ubah — PUT sebagian ({id,status} saja) akan menghapus
+     * nama/identifier/physicalType dll. di SATUSEHAT. meta dibuang (versionId diatur server).
+     */
+    private function perbaruiLocation(string $locationId, callable $ubah): void
+    {
+        $this->initializeSatuSehat();
+        $location = $this->makeRequest('get', 'Location/' . rawurlencode($locationId));
+        if (($location['resourceType'] ?? '') !== 'Location') {
+            throw new \RuntimeException('Location ' . $locationId . ' tidak ditemukan.');
+        }
+        unset($location['meta']);
+        $hasil = $this->makeRequest('put', 'Location/' . rawurlencode($locationId), $ubah($location));
+        if (($hasil['resourceType'] ?? '') === 'OperationOutcome') {
+            throw new \RuntimeException((string) ($hasil['issue'][0]['diagnostics'] ?? ($hasil['issue'][0]['details']['text'] ?? 'ditolak SATUSEHAT')));
         }
     }
 
