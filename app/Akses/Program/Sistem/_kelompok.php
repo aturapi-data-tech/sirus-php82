@@ -18,6 +18,7 @@ return [
         'DownTime',
         'MonitoringSistem',
         'UserHakAkses',
+        'PengaturanIntegrasi',
         'RuangServer',
         'PanduanDeveloper',
     ],
