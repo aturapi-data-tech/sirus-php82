@@ -563,11 +563,15 @@ public function openCreateKamar(): void { ... }          // bukan openCreate gen
 public function openCreateBed(string $roomId): void { ... }
 public function requestDeleteBed(string $bedNo, string $roomId): void { ... }
 
-// List anak mendengarkan pilihan induk:
-#[On('bangsal.selected')]
-public function onBangsalSelected(string $bangsalId, string $bangsalName): void
+// Tampilan BERLAPIS, tiap lapis selebar layar: bangsal → kamar → detail (tarif + bed).
+// Induk memegang posisi di URL (#[Url] ?bangsal= &kamar=) dan memasang anak dengan konteksnya:
+//   <livewire:...master-kamar :bangsalId="$selectedBangsalId" :roomId="$selectedRoomId"
+//        wire:key="master-kamar-(id bangsal)" />   ← ganti bangsal = anak dipasang ulang
+// Anak memberi tahu induk tiap pindah lapis (supaya URL ikut):
+#[On('master.kamar.navigasi')]   // di induk
+public function navigasi(?string $bangsalId = null, string $location = '', ?string $roomId = null): void
 {
-    // set konteks bangsal aktif → computed rooms() otomatis terfilter
+    // set posisi → @if di view induk memilih lapis bangsal atau komponen kamar
 }
 
 // Event saved membawa KONTEKS supaya refresh-nya presisi:

@@ -5,24 +5,17 @@ use Livewire\WithPagination;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Authorize;
-use Livewire\Attributes\Url;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use App\Support\CakupanLocationKamar;
-use App\Support\Kamar\TempatTidurKamar;
 
 new class extends Component {
     use WithPagination;
 
-    // Label tipe TT SIRS: App\Support\Kamar\TempatTidurKamar::LABEL_TIPE_SIRS (satu sumber).
-
-    public function sirsTtLabelOf(?string $id): string
-    {
-        return TempatTidurKamar::LABEL_TIPE_SIRS[(string) ($id ?? '')] ?? '';
-    }
-
-    /* --- Bangsal terpilih (dari event) --- */
+    /* --- Lapis 2 & 3 halaman Master Kamar (lapis 1 = daftar bangsal di master-bangsal).
+           Posisi (bangsal / kamar / filter Location) dipegang induk lewat URL; komponen ini dipasang ulang
+           tiap bangsal / filter berganti (wire:key), memberi tahu induk lewat event master.kamar.navigasi. --- */
     public ?string $selectedBangsalId = null;
     public string $selectedBangsalName = '';
 
@@ -31,15 +24,9 @@ new class extends Component {
     public int $itemsPerPageKamar = 10;
 
     /** 'belum' = kamar aktif tanpa Location lintas bangsal, urut dari yang paling sering dipakai. */
-    #[Url(as: 'location')]
     public string $filterLocation = '';
 
-    public function updatedFilterLocation(): void
-    {
-        $this->resetPage('pageKamar');
-    }
-
-    /* --- Kamar terpilih (panel kanan: tarif + bed) --- */
+    /* --- Kamar terpilih (lapis 3: tarif + bed) --- */
     public ?string $selectedRoomId = null;
     public string $selectedRoomName = '';
     public array $beds = [];
@@ -59,21 +46,38 @@ new class extends Component {
 
     public function resetFilters(): void
     {
-        $this->reset(['searchKamar', 'filterLocation']);
+        $this->reset(['searchKamar']);
         $this->itemsPerPageKamar = 10;
         $this->resetPage('pageKamar');
     }
 
-    /* --- Terima bangsal terpilih --- */
-    #[On('bangsal.selected')]
-    public function onBangsalSelected(string $bangsalId, string $bangsalName): void
+    public function mount(?string $bangsalId = null, string $filterLocation = '', ?string $roomId = null): void
     {
-        $this->selectedBangsalId = $bangsalId;
-        $this->selectedBangsalName = $bangsalName;
-        $this->searchKamar = '';
-        $this->filterLocation = '';
+        $this->filterLocation = $filterLocation === 'belum' ? 'belum' : '';
+        if ($this->filterLocation === '' && $bangsalId) {
+            $this->selectedBangsalId = $bangsalId;
+            $this->selectedBangsalName = (string) DB::table('rsmst_bangsals')->where('bangsal_id', $bangsalId)->value('bangsal_name');
+        }
+        if ($roomId) {
+            $this->selectRoom($roomId, false);
+        }
+    }
+
+    /* --- Navigasi antar lapis (posisi disimpan induk di URL) --- */
+    private function beritahuNavigasi(): void
+    {
+        $this->dispatch('master.kamar.navigasi', bangsalId: $this->selectedBangsalId, location: $this->filterLocation, roomId: $this->selectedRoomId);
+    }
+
+    public function kembaliKeKamar(): void
+    {
         $this->resetSelectedRoom();
-        $this->resetPage('pageKamar');
+        $this->beritahuNavigasi();
+    }
+
+    public function kembaliKeBangsal(): void
+    {
+        $this->dispatch('master.kamar.navigasi', bangsalId: null, location: '', roomId: null);
     }
 
     private function resetSelectedRoom(): void
@@ -83,16 +87,31 @@ new class extends Component {
         $this->beds = [];
     }
 
-    /* --- Pilih kamar → muat detail bed di panel kanan --- */
-    public function selectRoom(string $roomId): void
+    /* --- Pilih kamar → lapis 3 (tarif + bed) --- */
+    public function selectRoom(string $roomId, bool $beritahu = true): void
     {
-        $room = DB::table('rsmst_rooms')->select('room_id', 'room_name')->where('room_id', $roomId)->first();
+        $query = DB::table('rsmst_rooms')->select('room_id', 'room_name', 'room_price', 'perawatan_price', 'common_service')->where('room_id', $roomId);
+        if ($this->selectedBangsalId) {
+            $query->where('bangsal_id', $this->selectedBangsalId);
+        }
+        $room = $query->first();
         if (!$room) {
+            $this->resetSelectedRoom();
             return;
         }
         $this->selectedRoomId = $room->room_id;
         $this->selectedRoomName = $room->room_name;
+        // Snapshot tarif utk inline edit (binding x-text-input-number).
+        $this->hargaDasar = [$room->room_id => [
+            'room_price' => (int) ($room->room_price ?? 0),
+            'perawatan_price' => (int) ($room->perawatan_price ?? 0),
+            'common_service' => (int) ($room->common_service ?? 0),
+        ]];
         $this->loadBeds();
+        unset($this->selectedRoom);
+        if ($beritahu) {
+            $this->beritahuNavigasi();
+        }
     }
 
     private function loadBeds(): void
@@ -157,9 +176,13 @@ new class extends Component {
         if ($entity === 'kamar') {
             unset($this->computedPropertyCache);
             $this->resetPage('pageKamar');
-            // Jika kamar terpilih dihapus/berubah, segarkan nama
+            // Kamar terpilih berubah → segarkan; terhapus → kembali ke daftar kamar
             if ($this->selectedRoomId) {
-                $this->selectRoom($this->selectedRoomId);
+                $idSebelumnya = $this->selectedRoomId;
+                $this->selectRoom($idSebelumnya, false);
+                if ($this->selectedRoomId === null) {
+                    $this->beritahuNavigasi();
+                }
             }
         }
         if ($entity === 'bed' && $roomId) {
@@ -190,6 +213,7 @@ new class extends Component {
                 {$kolomRoomUuid} AS room_uuid,
                 r.class_id,
                 c.class_desc,
+                b.bangsal_name,
                 r.aplic_kodekelas,
                 r.sirs_id_tt,
                 r.sirs_id_t_tt,
@@ -201,8 +225,9 @@ new class extends Component {
             ",
             )
             ->leftJoin(DB::raw('rsmst_class c'), 'r.class_id', '=', 'c.class_id')
+            ->leftJoin(DB::raw('rsmst_bangsals b'), 'r.bangsal_id', '=', 'b.bangsal_id')
             ->leftJoin(DB::raw('rsmst_beds bd'), 'r.room_id', '=', 'bd.room_id')
-            ->groupBy('r.room_id', 'r.room_name', 'r.class_id', 'c.class_desc', 'r.aplic_kodekelas', 'r.sirs_id_tt', 'r.sirs_id_t_tt', 'r.room_price', 'r.perawatan_price', 'r.common_service', 'r.active_status')
+            ->groupBy('r.room_id', 'r.room_name', 'r.class_id', 'c.class_desc', 'b.bangsal_name', 'r.aplic_kodekelas', 'r.sirs_id_tt', 'r.sirs_id_t_tt', 'r.room_price', 'r.perawatan_price', 'r.common_service', 'r.active_status')
             ->orderByDesc('r.active_status')
             ->orderBy('r.room_name');
 
@@ -231,28 +256,25 @@ new class extends Component {
             });
         }
 
-        $rows = $q->paginate($this->itemsPerPageKamar, ['*'], 'pageKamar');
-
-        // Snapshot tarif halaman ini utk inline edit (binding x-text-input-number).
-        foreach ($rows->items() as $r) {
-            $this->hargaDasar[$r->room_id] = [
-                'room_price' => (int) ($r->room_price ?? 0),
-                'perawatan_price' => (int) ($r->perawatan_price ?? 0),
-                'common_service' => (int) ($r->common_service ?? 0),
-            ];
-        }
-
-        return $rows;
+        return $q->paginate($this->itemsPerPageKamar, ['*'], 'pageKamar');
     }
 
-    /** Data kamar terpilih (utk panel kanan: tarif & meta). */
+    /** Data kamar terpilih (lapis 3) — langsung dari DB, tidak bergantung halaman daftar kamar. */
     #[Computed]
     public function selectedRoom()
     {
         if (!$this->selectedRoomId) {
             return null;
         }
-        return collect($this->rooms?->items() ?? [])->firstWhere('room_id', $this->selectedRoomId);
+        $kolomRoomUuid = Schema::hasColumn('rsmst_rooms', 'room_uuid') ? 'r.room_uuid' : 'NULL';
+
+        return DB::table(DB::raw('rsmst_rooms r'))
+            ->leftJoin(DB::raw('rsmst_class c'), 'r.class_id', '=', 'c.class_id')
+            ->leftJoin(DB::raw('rsmst_bangsals b'), 'r.bangsal_id', '=', 'b.bangsal_id')
+            ->where('r.room_id', $this->selectedRoomId)
+            ->selectRaw("r.room_id, r.room_name, r.class_id, c.class_desc, b.bangsal_name, r.aplic_kodekelas, r.sirs_id_tt, r.sirs_id_t_tt,
+                r.active_status, {$kolomRoomUuid} AS room_uuid")
+            ->first();
     }
 
     /**
@@ -289,24 +311,137 @@ new class extends Component {
 };
 ?>
 
-<div class="flex flex-col h-full min-h-0">
-    @if ($selectedBangsalId || $filterLocation === 'belum')
-        <div wire:loading.class="opacity-60" wire:target="onBangsalSelected" class="flex flex-col flex-1 min-h-0">
+<div class="flex flex-col flex-1 min-h-0">
+    {{-- ── Breadcrumb lapis ── --}}
+    <div class="flex flex-wrap items-center gap-2 mb-3 text-sm">
+        <x-ghost-button wire:click="kembaliKeBangsal" class="!px-2 !py-1 !text-sm">Master Kamar</x-ghost-button>
+        <span class="text-muted-soft">›</span>
+        @if ($filterLocation === 'belum')
+            @if ($selectedRoomId)
+                <x-ghost-button wire:click="kembaliKeKamar" class="!px-2 !py-1 !text-sm">Kamar belum Location</x-ghost-button>
+            @else
+                <span class="px-2 font-semibold text-ink dark:text-white">Kamar belum Location</span>
+            @endif
+        @elseif ($selectedRoomId)
+            <x-ghost-button wire:click="kembaliKeKamar" class="!px-2 !py-1 !text-sm">{{ $selectedBangsalName }}</x-ghost-button>
+        @else
+            <span class="px-2 font-semibold text-ink dark:text-white">{{ $selectedBangsalName }}</span>
+        @endif
+        @if ($selectedRoomId)
+            <span class="text-muted-soft">›</span>
+            <span class="px-2 font-semibold text-ink dark:text-white">{{ $selectedRoomName }}</span>
+        @endif
+        <div class="ml-auto">
+            <x-secondary-button wire:click="{{ $selectedRoomId ? 'kembaliKeKamar' : 'kembaliKeBangsal' }}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+                {{ $selectedRoomId ? 'Kembali ke Kamar' : 'Kembali ke Bangsal' }}
+            </x-secondary-button>
+        </div>
+    </div>
 
+    @if ($selectedRoomId && $this->selectedRoom)
+        {{-- ══════════ LAPIS 3: DETAIL KAMAR (tarif + tempat tidur) ══════════ --}}
+        @php $kamarTerpilih = $this->selectedRoom; @endphp
+        <div class="flex flex-col flex-1 min-h-0 overflow-y-auto bg-canvas border shadow-sm border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
+            <div class="flex flex-wrap items-start justify-between gap-3 px-6 py-5 border-b border-hairline dark:border-gray-700">
+                <div class="min-w-0">
+                    <div class="text-2xl font-semibold leading-tight text-ink dark:text-white">{{ $kamarTerpilih->room_name }}</div>
+                    <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-muted dark:text-gray-400">
+                        <span class="font-mono">{{ $kamarTerpilih->room_id }}</span>
+                        <span>{{ $kamarTerpilih->bangsal_name }}</span>
+                        <span>{{ $kamarTerpilih->class_desc ?? 'Kelas ' . $kamarTerpilih->class_id }}</span>
+                        @include('pages.master.master-kamar.kamar.kode-integrasi-kamar', ['room' => $kamarTerpilih])
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    @can('master.kamar.ubah')
+                        <x-toggle :current="(string) $kamarTerpilih->active_status" trueValue="1" falseValue="0"
+                            wireClick="toggleActiveRoom('{{ $kamarTerpilih->room_id }}')">
+                            {{ (string) $kamarTerpilih->active_status === '1' ? 'Aktif' : 'Non Aktif' }}
+                        </x-toggle>
+                        <x-action-edit wire:click="openEditKamar('{{ $kamarTerpilih->room_id }}')" />
+                    @else
+                        <x-badge :variant="(string) $kamarTerpilih->active_status === '1' ? 'success' : 'gray'">{{ (string) $kamarTerpilih->active_status === '1' ? 'Aktif' : 'Non Aktif' }}</x-badge>
+                    @endcan
+                    @can('master.kamar.hapus')
+                        <x-action-delete :action="'requestDeleteKamar(\'' . $kamarTerpilih->room_id . '\')'"
+                            title="Hapus Kamar" message="Yakin hapus kamar {{ $kamarTerpilih->room_name }}?" />
+                    @endcan
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-6 p-6 lg:grid-cols-2">
+                {{-- Tarif (inline edit, auto-save blur/Enter) --}}
+                <div class="p-5 border rounded-xl border-hairline dark:border-gray-700">
+                    <div class="mb-4 ds-caption-up">Tarif Kamar</div>
+                    <div class="space-y-4">
+                        @foreach (['room_price' => 'Kamar', 'perawatan_price' => 'Perawatan', 'common_service' => 'Pelayanan Umum'] as $kolomTarif => $labelTarif)
+                            <div class="grid items-center grid-cols-3 gap-3">
+                                <div class="text-sm text-muted dark:text-gray-400">{{ $labelTarif }}</div>
+                                <div class="col-span-2">
+                                    <x-text-input-number wire:model="hargaDasar.{{ $kamarTerpilih->room_id }}.{{ $kolomTarif }}"
+                                        wire:key="hd-{{ $kolomTarif }}-{{ $kamarTerpilih->room_id }}" x-on:keydown.enter.prevent="$el.blur()" class="w-full"
+                                        :disabled="auth()->user()->cannot('master.kamar.ubah')" />
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <p class="mt-3 text-[11px] text-muted-soft dark:text-gray-500">Tersimpan otomatis saat pindah kolom atau Enter.</p>
+                </div>
+
+                {{-- Tempat Tidur --}}
+                <div class="p-5 border rounded-xl border-hairline dark:border-gray-700">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="ds-caption-up">Tempat Tidur ({{ count($beds) }})</div>
+                        @can('master.kamar.tambah')
+                            <x-primary-button type="button" wire:click="openCreateBed('{{ $kamarTerpilih->room_id }}')">
+                                <x-ikon nama="tambah" />
+                                Tambah Bed
+                            </x-primary-button>
+                        @endcan
+                    </div>
+                    @if (empty($beds))
+                        <p class="text-sm italic text-muted">Belum ada tempat tidur di kamar ini.</p>
+                    @else
+                        <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                            @foreach ($beds as $bed)
+                                <div wire:key="bed-{{ $bed['bed_no'] }}" class="flex items-center justify-between gap-3 py-2.5">
+                                    <div class="flex items-center gap-2 text-sm">
+                                        <svg class="w-4 h-4 text-brand-green dark:text-brand-lime shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12c0-2.761 2.686-5 6-5s6 2.239 6 5M5 12c0 2.761 2.686 5 6 5s6-2.239 6-5" />
+                                        </svg>
+                                        <span class="font-mono font-bold text-ink dark:text-gray-200">{{ $bed['bed_no'] }}</span>
+                                        @if (!empty($bed['bed_desc']))
+                                            <span class="text-muted dark:text-gray-400">{{ $bed['bed_desc'] }}</span>
+                                        @endif
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        @can('master.kamar.ubah')
+                                            <x-action-edit wire:click="openEditBed('{{ $bed['bed_no'] }}', '{{ $kamarTerpilih->room_id }}')" />
+                                        @endcan
+                                        @can('master.kamar.hapus')
+                                            <x-action-delete :action="'requestDeleteBed(\'' . $bed['bed_no'] . '\', \'' . $kamarTerpilih->room_id . '\')'"
+                                                title="Hapus Bed" :message="'Hapus bed ' . $bed['bed_no'] . '?'" />
+                                        @endcan
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    @else
+        {{-- ══════════ LAPIS 2: DAFTAR KAMAR (layar penuh) ══════════ --}}
+        <div class="flex flex-col flex-1 min-h-0">
             {{-- Toolbar Kamar --}}
-            <div class="sticky z-30 px-4 py-3 bg-surface-soft border-b border-hairline top-20 dark:bg-gray-900 dark:border-gray-700">
+            <div class="px-4 py-3 border-b bg-surface-soft border-hairline dark:bg-gray-900 dark:border-gray-700">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-                    <div class="flex items-center gap-3 w-full lg:max-w-xs">
+                    <div class="w-full lg:max-w-xs">
                         <x-text-input type="text" wire:model.live.debounce.300ms="searchKamar"
                             placeholder="Cari kamar..." class="block w-full" />
                     </div>
                     <div class="flex items-center justify-end gap-2">
-                        <div class="w-48">
-                            <x-select-input wire:model.live="filterLocation" aria-label="Filter Location">
-                                <option value="">{{ $selectedBangsalId ? 'Bangsal terpilih' : 'Pilih bangsal' }}</option>
-                                <option value="belum">Semua belum Location</option>
-                            </x-select-input>
-                        </div>
                         <div class="w-28">
                             <x-select-input wire:model.live="itemsPerPageKamar">
                                 <option value="5">5</option>
@@ -317,10 +452,10 @@ new class extends Component {
                         </div>
                         @if ($selectedBangsalId)
                             @can('master.kamar.tambah')
-                            <x-primary-button type="button" wire:click="openCreateKamar">
-                                <x-ikon nama="tambah" />
-                                Tambah Data Kamar Baru
-                            </x-primary-button>
+                                <x-primary-button type="button" wire:click="openCreateKamar">
+                                    <x-ikon nama="tambah" />
+                                    Tambah Data Kamar Baru
+                                </x-primary-button>
                             @endcan
                         @endif
                         <x-toolbar-refresh-reset :label="null" />
@@ -331,260 +466,117 @@ new class extends Component {
             {{-- Rekap Kamar --}}
             @php
                 $rekapRooms    = $this->rooms;
-                $totalKamar    = $rekapRooms->total();
                 $itemsAktif    = collect($rekapRooms->items())->where('active_status', '1');
                 $itemsNonAktif = collect($rekapRooms->items())->where('active_status', '0');
-                $aktifKamar    = $itemsAktif->count();
-                $nonAktif      = $itemsNonAktif->count();
-                $bedAktif      = (int) $itemsAktif->sum('jumlah_bed');
-                $bedNonAktif   = (int) $itemsNonAktif->sum('jumlah_bed');
             @endphp
             <div class="flex flex-wrap items-center gap-4 px-5 py-2 text-xs border-b border-hairline bg-surface-soft dark:border-gray-800 dark:bg-gray-800/40">
                 <div class="flex items-center gap-2">
                     <span class="px-1.5 py-0.5 rounded bg-surface-card dark:bg-gray-700/60 font-semibold text-[10px] uppercase tracking-wider text-muted dark:text-gray-300">Kamar</span>
-                    <div class="flex items-center gap-1.5" title="Total kamar di bangsal ini">
-                        <span class="text-muted dark:text-gray-400">Total</span>
-                        <span class="font-bold text-ink dark:text-gray-200">{{ $totalKamar }}</span>
-                    </div>
+                    <span class="text-muted dark:text-gray-400">Total</span>
+                    <span class="font-bold text-ink dark:text-gray-200">{{ $rekapRooms->total() }}</span>
                     <span class="text-hairline dark:text-gray-600">|</span>
-                    <div class="flex items-center gap-1.5" title="Kamar berstatus Aktif">
-                        <span class="inline-block w-2 h-2 rounded-full bg-success"></span>
-                        <span class="text-muted dark:text-gray-400">Aktif</span>
-                        <span class="font-bold text-success dark:text-emerald-400">{{ $aktifKamar }}</span>
-                    </div>
+                    <span class="inline-block w-2 h-2 rounded-full bg-success"></span>
+                    <span class="text-muted dark:text-gray-400">Aktif</span>
+                    <span class="font-bold text-success dark:text-emerald-400">{{ $itemsAktif->count() }}</span>
                     <span class="text-hairline dark:text-gray-600">|</span>
-                    <div class="flex items-center gap-1.5" title="Kamar berstatus Non-Aktif">
-                        <span class="inline-block w-2 h-2 rounded-full bg-error"></span>
-                        <span class="text-muted dark:text-gray-400">Non-Aktif</span>
-                        <span class="font-bold text-error dark:text-red-400">{{ $nonAktif }}</span>
-                    </div>
+                    <span class="inline-block w-2 h-2 rounded-full bg-error"></span>
+                    <span class="text-muted dark:text-gray-400">Non-Aktif</span>
+                    <span class="font-bold text-error dark:text-red-400">{{ $itemsNonAktif->count() }}</span>
                 </div>
-
-                <span class="hidden sm:inline-block h-4 w-px bg-hairline dark:bg-gray-600"></span>
-
+                <span class="hidden w-px h-4 sm:inline-block bg-hairline dark:bg-gray-600"></span>
                 <div class="flex items-center gap-2">
                     <span class="px-1.5 py-0.5 rounded bg-surface-card dark:bg-gray-700/60 font-semibold text-[10px] uppercase tracking-wider text-muted dark:text-gray-300">Tempat Tidur</span>
-                    <div class="flex items-center gap-1.5" title="Jumlah bed di kamar yang Aktif">
-                        <span class="inline-block w-2 h-2 rounded-full bg-success"></span>
-                        <span class="text-muted dark:text-gray-400">Aktif</span>
-                        <span class="font-bold text-success dark:text-emerald-400">{{ $bedAktif }}</span>
-                    </div>
+                    <span class="inline-block w-2 h-2 rounded-full bg-success"></span>
+                    <span class="text-muted dark:text-gray-400">Aktif</span>
+                    <span class="font-bold text-success dark:text-emerald-400">{{ (int) $itemsAktif->sum('jumlah_bed') }}</span>
                     <span class="text-hairline dark:text-gray-600">|</span>
-                    <div class="flex items-center gap-1.5" title="Jumlah bed di kamar yang Non-Aktif">
-                        <span class="inline-block w-2 h-2 rounded-full bg-error"></span>
-                        <span class="text-muted dark:text-gray-400">Non-Aktif</span>
-                        <span class="font-bold text-error dark:text-red-400">{{ $bedNonAktif }}</span>
-                    </div>
+                    <span class="inline-block w-2 h-2 rounded-full bg-error"></span>
+                    <span class="text-muted dark:text-gray-400">Non-Aktif</span>
+                    <span class="font-bold text-error dark:text-red-400">{{ (int) $itemsNonAktif->sum('jumlah_bed') }}</span>
                 </div>
             </div>
 
-            {{-- 1:1 — Kiri daftar Kamar · Kanan detail (tarif + Tempat Tidur) --}}
-            <div class="grid flex-1 min-h-0 grid-cols-1 gap-4 px-1 pt-4 lg:grid-cols-2">
-
-                {{-- ============ KIRI: DAFTAR KAMAR ============ --}}
-                <div class="flex flex-col min-h-0 bg-canvas border shadow-sm border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-                    <div class="flex-1 min-h-0 overflow-y-auto rounded-t-2xl">
-                        <table class="ds-table">
-                            <thead class="sticky top-0 z-10">
-                                <tr>
-                                    <th>Kamar — <span class="font-normal normal-case text-brand-green dark:text-brand-lime">{{ $selectedBangsalName }}</span></th>
-                                    <th class="ds-c">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse ($this->rooms as $room)
-                                    @php
-                                        $isActive = (string) $room->active_status === '1';
-                                        $isSelected = $room->room_id === $selectedRoomId;
-                                    @endphp
-                                    <tr wire:key="room-{{ $room->room_id }}"
-                                        wire:click="selectRoom('{{ $room->room_id }}')"
-                                        class="cursor-pointer transition
-                                           {{ $isSelected ? 'bg-brand-green/10' : (!$isActive ? 'bg-red-50/60 dark:bg-red-900/15 hover:bg-red-100/60 dark:hover:bg-red-900/25' : 'hover:bg-surface-soft dark:hover:bg-gray-800/60') }}">
-                                        {{-- KAMAR --}}
-                                        <td>
-                                            <div class="flex items-center gap-2">
-                                                @if ($isSelected)
-                                                    <span class="inline-block w-1.5 h-5 rounded-full bg-brand-green dark:bg-brand-lime shrink-0"></span>
-                                                @endif
-                                                <div class="min-w-0">
-                                                    <div class="text-base font-semibold text-ink dark:text-white">{{ $room->room_name }}</div>
-                                                    <div class="flex flex-wrap items-center mt-1 gap-x-2 gap-y-1 text-xs text-muted dark:text-gray-400">
-                                                        <span class="font-mono">{{ $room->room_id }}</span>
-                                                        @if ($filterLocation === 'belum')
-                                                            <span>{{ number_format($room->jumlah_pakai ?? 0, 0, ',', '.') }} masuk rawat dalam {{ CakupanLocationKamar::HARI_PEMAKAIAN }} hari</span>
-                                                        @endif
-                                                        <span>{{ $room->class_desc ?? 'Kelas ' . $room->class_id }}</span>
-                                                        @if (trim($room->room_uuid ?? '') !== '')
-                                                            <span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300" title="Location SATUSEHAT">Location {{ $room->room_uuid }}</span>
-                                                        @else
-                                                            <x-badge variant="danger">Location belum</x-badge>
-                                                        @endif
-                                                        @if ($room->aplic_kodekelas)
-                                                            <span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300" title="Kode kelas Aplicares BPJS">BPJS {{ $room->aplic_kodekelas }}</span>
-                                                        @endif
-                                                        @if ($room->sirs_id_tt || $room->sirs_id_t_tt)
-                                                            @php $ttLabel = $room->sirs_id_tt ? $this->sirsTtLabelOf($room->sirs_id_tt) : ''; @endphp
-                                                            <span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300" title="SIRS Kemenkes">SIRS @if ($room->sirs_id_tt){{ $room->sirs_id_tt }}{{ $ttLabel ? ' — ' . $ttLabel : '' }}@endif</span>
-                                                        @endif
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        {{-- STATUS --}}
-                                        <td class="ds-c" wire:click.stop>
-                                            <div class="flex flex-col items-center gap-1.5">
-                                                @can('master.kamar.ubah')
-                                                <x-toggle :current="(string) $room->active_status" trueValue="1" falseValue="0"
-                                                    wireClick="toggleActiveRoom('{{ $room->room_id }}')">
-                                                    {{ $isActive ? 'Aktif' : 'Non Aktif' }}
-                                                </x-toggle>
-                                                @else
-                                                    <x-badge :variant="$isActive ? 'success' : 'gray'">{{ $isActive ? 'Aktif' : 'Non Aktif' }}</x-badge>
-                                                @endcan
-                                                <x-badge variant="info">{{ $room->jumlah_bed }} Bed</x-badge>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="2" class="px-6 py-10">
-                                        <div class="flex flex-col items-center justify-center gap-3">
-                                            <svg class="w-12 h-12 text-muted-soft" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" /></svg>
-                                            <p class="text-base font-medium text-muted dark:text-gray-400">Tidak ada kamar untuk bangsal ini.</p>
+            <div class="flex flex-col flex-1 min-h-0 mt-3 bg-canvas border shadow-sm border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
+                <div class="flex-1 min-h-0 overflow-auto rounded-t-2xl">
+                    <table class="ds-table">
+                        <thead class="sticky top-0 z-10">
+                            <tr class="text-left">
+                                <th>Kamar</th>
+                                @if ($filterLocation === 'belum')
+                                    <th>Bangsal</th>
+                                @endif
+                                <th>Kelas</th>
+                                <th>Kode BPJS · SIRS · Location</th>
+                                <th class="ds-c">Bed</th>
+                                <th class="ds-c">Status</th>
+                                <th class="ds-c">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($this->rooms as $room)
+                                @php $isActive = (string) $room->active_status === '1'; @endphp
+                                <tr wire:key="room-{{ $room->room_id }}" wire:click="selectRoom('{{ $room->room_id }}')"
+                                    class="cursor-pointer transition {{ $isActive ? 'hover:bg-surface-soft dark:hover:bg-gray-800/60' : 'bg-red-50/60 dark:bg-red-900/15 hover:bg-red-100/60 dark:hover:bg-red-900/25' }}">
+                                    <td>
+                                        <div class="text-base font-semibold text-ink dark:text-white">{{ $room->room_name }}</div>
+                                        <div class="mt-0.5 text-xs text-muted dark:text-gray-400">
+                                            <span class="font-mono">{{ $room->room_id }}</span>
+                                            @if ($filterLocation === 'belum')
+                                                · {{ number_format($room->jumlah_pakai ?? 0, 0, ',', '.') }} masuk rawat dalam {{ CakupanLocationKamar::HARI_PEMAKAIAN }} hari
+                                            @endif
                                         </div>
                                     </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="sticky bottom-0 z-10 px-4 py-3 border-t bg-canvas border-hairline rounded-b-2xl dark:bg-gray-900 dark:border-gray-700">
-                        {{ $this->rooms->links() }}
-                    </div>
-                </div>
-
-                {{-- ============ KANAN: DETAIL KAMAR (tarif + bed) ============ --}}
-                <div class="flex flex-col min-h-0 overflow-y-auto bg-canvas border shadow-sm border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-                    @if ($this->selectedRoom)
-                        @php $sr = $this->selectedRoom; @endphp
-                        {{-- Header detail --}}
-                        <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-hairline dark:border-gray-700">
-                            <div class="min-w-0">
-                                <div class="font-semibold text-2xl leading-tight text-ink dark:text-white">{{ $sr->room_name }}</div>
-                                <div class="mt-0.5 text-xs text-muted dark:text-gray-400">
-                                    <span class="font-mono">{{ $sr->room_id }}</span> ·
-                                    {{ $sr->class_desc ?? 'Kelas ' . $sr->class_id }}
-                                </div>
-                            </div>
-                            <div class="flex gap-2 shrink-0">
-                                @can('master.kamar.ubah')
-                                <x-action-edit wire:click="openEditKamar('{{ $sr->room_id }}')" />
-                                @endcan
-                                @can('master.kamar.hapus')
-                                <x-action-delete :action="'requestDeleteKamar(\'' . $sr->room_id . '\')'"
-                                    title="Hapus Kamar" message="Yakin hapus kamar {{ $sr->room_name }}?" />
-                                @endcan
-                            </div>
-                        </div>
-
-                        {{-- Tarif (inline edit, auto-save blur/Enter) --}}
-                        <div class="px-5 py-4 border-b border-hairline dark:border-gray-700">
-                            <div class="ds-caption-up mb-2.5">Tarif Kamar</div>
-                            <div class="grid grid-cols-3 gap-3">
-                                <div>
-                                    <div class="text-xs text-muted dark:text-gray-500 mb-0.5">Kamar</div>
-                                    <x-text-input-number wire:model="hargaDasar.{{ $sr->room_id }}.room_price"
-                                        wire:key="hd-kamar-{{ $sr->room_id }}" x-on:keydown.enter.prevent="$el.blur()" class="w-full"
-                                        :disabled="auth()->user()->cannot('master.kamar.ubah')" />
-                                </div>
-                                <div>
-                                    <div class="text-xs text-muted dark:text-gray-500 mb-0.5">Perawatan</div>
-                                    <x-text-input-number wire:model="hargaDasar.{{ $sr->room_id }}.perawatan_price"
-                                        wire:key="hd-perawatan-{{ $sr->room_id }}" x-on:keydown.enter.prevent="$el.blur()" class="w-full"
-                                        :disabled="auth()->user()->cannot('master.kamar.ubah')" />
-                                </div>
-                                <div>
-                                    <div class="text-xs text-muted dark:text-gray-500 mb-0.5">Pelayanan Umum</div>
-                                    <x-text-input-number wire:model="hargaDasar.{{ $sr->room_id }}.common_service"
-                                        wire:key="hd-pelumum-{{ $sr->room_id }}" x-on:keydown.enter.prevent="$el.blur()" class="w-full"
-                                        :disabled="auth()->user()->cannot('master.kamar.ubah')" />
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- Tempat Tidur --}}
-                        <div class="flex-1 px-5 py-4">
-                            <div class="flex items-center justify-between mb-3">
-                                <div class="ds-caption-up">Tempat Tidur ({{ count($beds) }})</div>
-                                @can('master.kamar.tambah')
-                                <x-ghost-button wire:click="openCreateBed('{{ $sr->room_id }}')"
-                                    class="!text-brand-green dark:!text-brand-lime !px-3 !py-1.5 !text-xs border border-dashed border-brand-green/40 dark:border-brand-lime/40">
-                                    <x-ikon nama="tambah" ukuran="w-3.5 h-3.5" />
-                                    Tambah Bed
-                                </x-ghost-button>
-                                @endcan
-                            </div>
-
-                            @if (empty($beds))
-                                <p class="text-sm italic text-muted">Belum ada tempat tidur di kamar ini.</p>
-                            @else
-                                <div class="flex flex-wrap gap-2">
-                                    @foreach ($beds as $bed)
-                                        <div class="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-hairline bg-surface-soft dark:border-gray-700 dark:bg-gray-800 shadow-sm text-sm">
-                                            <svg class="w-4 h-4 text-brand-green dark:text-brand-lime shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12c0-2.761 2.686-5 6-5s6 2.239 6 5M5 12c0 2.761 2.686 5 6 5s6-2.239 6-5" />
-                                            </svg>
-                                            <span class="font-mono font-bold text-ink dark:text-gray-200">{{ $bed['bed_no'] }}</span>
-                                            @if (!empty($bed['bed_desc']))
-                                                <span class="text-muted dark:text-gray-500">{{ $bed['bed_desc'] }}</span>
-                                            @endif
-                                            <span class="items-center hidden gap-1 ml-1 group-hover:inline-flex">
-                                                @can('master.kamar.ubah')
-                                                <x-ghost-button wire:click="openEditBed('{{ $bed['bed_no'] }}', '{{ $sr->room_id }}')"
-                                                    class="!text-brand-green dark:!text-brand-lime !p-1 !rounded">
-                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 112.828 2.828L11.828 15.828A2 2 0 019 16H7v-2a2 2 0 01.586-1.414z" />
-                                                    </svg>
-                                                </x-ghost-button>
-                                                @endcan
-                                                @can('master.kamar.hapus')
-                                                <x-confirm-button variant="danger"
-                                                    :action="'requestDeleteBed(\'' . $bed['bed_no'] . '\', \'' . $sr->room_id . '\')'"
-                                                    title="Hapus Bed" :message="'Hapus bed ' . $bed['bed_no'] . '?'"
-                                                    confirmText="Ya, hapus" cancelText="Batal" class="px-2 py-1 text-sm">
-                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                                                    </svg>
-                                                </x-confirm-button>
-                                                @endcan
-                                            </span>
+                                    @if ($filterLocation === 'belum')
+                                        <td class="text-sm">{{ $room->bangsal_name }}</td>
+                                    @endif
+                                    <td class="text-sm">{{ $room->class_desc ?? 'Kelas ' . $room->class_id }}</td>
+                                    <td>
+                                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                            @include('pages.master.master-kamar.kamar.kode-integrasi-kamar', ['room' => $room])
                                         </div>
-                                    @endforeach
-                                </div>
-                            @endif
-                        </div>
-                    @else
-                        {{-- Belum pilih kamar --}}
-                        <div class="flex flex-col items-center justify-center flex-1 px-6 py-12 text-center text-muted dark:text-gray-500">
-                            <svg class="w-10 h-10 mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 12h14M5 12c0-2.761 2.686-5 6-5s6 2.239 6 5M5 12c0 2.761 2.686 5 6 5s6-2.239 6-5" />
-                            </svg>
-                            <p class="text-sm">Pilih kamar di kiri untuk melihat tarif & tempat tidur.</p>
-                        </div>
-                    @endif
+                                    </td>
+                                    <td class="ds-c"><x-badge variant="info">{{ $room->jumlah_bed }} Bed</x-badge></td>
+                                    <td class="ds-c" wire:click.stop>
+                                        @can('master.kamar.ubah')
+                                            <x-toggle :current="(string) $room->active_status" trueValue="1" falseValue="0"
+                                                wireClick="toggleActiveRoom('{{ $room->room_id }}')">
+                                                {{ $isActive ? 'Aktif' : 'Non Aktif' }}
+                                            </x-toggle>
+                                        @else
+                                            <x-badge :variant="$isActive ? 'success' : 'gray'">{{ $isActive ? 'Aktif' : 'Non Aktif' }}</x-badge>
+                                        @endcan
+                                    </td>
+                                    <td class="ds-c" wire:click.stop>
+                                        <div class="flex justify-center gap-2">
+                                            @can('master.kamar.ubah')
+                                                <x-action-edit wire:click="openEditKamar('{{ $room->room_id }}')" />
+                                            @endcan
+                                            @can('master.kamar.hapus')
+                                                <x-action-delete :action="'requestDeleteKamar(\'' . $room->room_id . '\')'"
+                                                    title="Hapus Kamar" message="Yakin hapus kamar {{ $room->room_name }}?" />
+                                            @endcan
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="7" class="px-6 py-10">
+                                        <div class="flex flex-col items-center justify-center gap-3">
+                                            <svg class="w-12 h-12 text-muted-soft" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" /></svg>
+                                            <p class="text-base font-medium text-muted dark:text-gray-400">
+                                                {{ $filterLocation === 'belum' ? 'Semua kamar aktif sudah punya Location.' : 'Tidak ada kamar untuk bangsal ini.' }}
+                                            </p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
                 </div>
-
+                <div class="sticky bottom-0 z-10 px-4 py-3 border-t bg-canvas border-hairline rounded-b-2xl dark:bg-gray-900 dark:border-gray-700">
+                    {{ $this->rooms->links() }}
+                </div>
             </div>
-
-        </div>
-    @else
-        <div class="flex flex-col items-center justify-center py-12 text-muted dark:text-gray-500">
-            <svg class="w-10 h-10 mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                    d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-            </svg>
-            <p class="text-sm">Pilih bangsal di sebelah kiri untuk melihat daftar kamar & bed.</p>
         </div>
     @endif
 </div>
