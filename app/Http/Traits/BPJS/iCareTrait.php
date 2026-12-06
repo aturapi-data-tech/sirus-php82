@@ -26,7 +26,7 @@ trait iCareTrait
         // Insert webLogStatus
         DB::table('web_log_status')->insert([
             'code' =>  $code,
-            'date_ref' => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref' => Carbon::now(config('app.timezone')),
             'response' => json_encode($response, true),
             'http_req' => $url,
             'http_payload' => $payload,
@@ -50,7 +50,7 @@ trait iCareTrait
         // Insert webLogStatus
         DB::table('web_log_status')->insert([
             'code' =>  $code,
-            'date_ref' => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref' => Carbon::now(config('app.timezone')),
             'response' => json_encode($response, true),
             'http_req' => $url,
             'http_payload' => $payload,
@@ -64,9 +64,9 @@ trait iCareTrait
     // API VCLAIM
     public static function signature()
     {
-        $cons_id =  env('ICARE_CONS_ID');
-        $secretKey = env('ICARE_SECRET_KEY');
-        $userkey = env('ICARE_USER_KEY');
+        $cons_id =  config('bpjs.icare.cons_id');
+        $secretKey = config('bpjs.icare.secret_key');
+        $userkey = config('bpjs.icare.user_key');
 
         // time() sudah detik UTC sejak epoch. JANGAN date_default_timezone_set('UTC'):
         // itu menggeser zona waktu sisa request, Carbon::now() di log jadi UTC (mundur 7 jam).
@@ -166,7 +166,7 @@ trait iCareTrait
 
         // handler when time out and off line mode
         try {
-            $url = env('ICARE_URL') . "api/rs/validate";
+            $url = config('bpjs.icare.url') . "api/rs/validate";
             $signature = self::signature();
             $data = $r;
 

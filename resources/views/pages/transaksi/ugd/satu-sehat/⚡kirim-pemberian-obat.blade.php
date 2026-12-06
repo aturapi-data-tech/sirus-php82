@@ -200,7 +200,7 @@ new class extends Component {
             $patientId = $this->getPatientIHS($dataUGD['regNo'] ?? '');
             if (empty($patientId)) { $this->dispatch('toast', type: 'error', message: 'Patient IHS Number kosong.'); return; }
 
-            $orgId = (string) env('SATUSEHAT_ORGANIZATION_ID', '');
+            $orgId = (string) (config('satusehat.organization_id') ?? '');
             $practitionerId = (string) (DB::table('rsmst_doctors')->where('dr_id', $dataUGD['drId'] ?? '')->value('dr_uuid') ?? '');
             $patientName = (string) ($dataUGD['regName'] ?? '');
             // Resep non-racikan terkirim, berkunci productId → id MedicationRequest.

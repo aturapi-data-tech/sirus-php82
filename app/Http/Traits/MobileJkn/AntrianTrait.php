@@ -28,7 +28,7 @@ trait AntrianTrait
         // Insert webLogStatus
         DB::table('web_log_status')->insert([
             'code' =>  $code,
-            'date_ref' => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref' => Carbon::now(config('app.timezone')),
             'response' => json_encode($response, true),
             'http_req' => $url,
             'http_payload' => $payload,
@@ -52,7 +52,7 @@ trait AntrianTrait
         // Insert webLogStatus
         DB::table('web_log_status')->insert([
             'code' =>  $code,
-            'date_ref' => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref' => Carbon::now(config('app.timezone')),
             'response' => json_encode($response, true),
             'http_req' => $url,
             'http_payload' => $payload,
@@ -67,9 +67,9 @@ trait AntrianTrait
     // API FUNCTION
     public function signature()
     {
-        $cons_id =  env('ANTRIAN_CONS_ID');
-        $secretKey = env('ANTRIAN_SECRET_KEY');
-        $userkey = env('ANTRIAN_USER_KEY');
+        $cons_id =  config('bpjs.antrian.cons_id');
+        $secretKey = config('bpjs.antrian.secret_key');
+        $userkey = config('bpjs.antrian.user_key');
         // time() sudah detik UTC sejak epoch. JANGAN date_default_timezone_set('UTC'):
         // itu menggeser zona waktu sisa request, Carbon::now() di log jadi UTC (mundur 7 jam).
         $tStamp = strval(time());
@@ -199,7 +199,7 @@ trait AntrianTrait
 
             $antreanadd = $r;
 
-            $url = env('ANTRIAN_URL') . "antrean/add";
+            $url = config('bpjs.antrian.url') . "antrean/add";
             $signature = $this->signature();
 
             $response = BpjsHttp::mulai()
@@ -281,7 +281,7 @@ trait AntrianTrait
         try {
 
 
-            $url = env('ANTRIAN_URL') . "antrean/updatewaktu";
+            $url = config('bpjs.antrian.url') . "antrean/updatewaktu";
             $signature = $this->signature();
 
             $response = BpjsHttp::mulai()

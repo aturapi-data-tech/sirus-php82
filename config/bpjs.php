@@ -14,6 +14,9 @@
 | SATUSEHAT dan layanan lain TIDAK lewat sini.
 |
 | Semua nilai dari .env agar tiap lingkungan (dev/prod) mengatur sendiri.
+|
+| Kredensial (per layanan di bawah) & alamat layanan BPJS. Kode WAJIB membaca lewat config('bpjs.*'), bukan env():
+| env() di luar config/ bernilai null bila `php artisan config:cache` dijalankan.
 */
 return [
     // SAKLAR: true = panggilan BPJS keluar lewat proxy_url; false (bawaan) = langsung seperti sebelum
@@ -35,4 +38,49 @@ return [
 
     // Layanan penunjuk IP publik untuk bpjs:cek-proxy.
     'ip_echo_url' => env('BPJS_IP_ECHO_URL', 'https://api.ipify.org?format=json'),
+
+
+    // VClaim (SEP, rujukan, surat kontrol, peserta).
+    'vclaim' => [
+        'url' => env('VCLAIM_URL'),
+        'cons_id' => env('VCLAIM_CONS_ID'),
+        'secret_key' => env('VCLAIM_SECRET_KEY'),
+        'user_key' => env('VCLAIM_USER_KEY'),
+    ],
+
+    // Antrean RS (Mobile JKN / taskId).
+    'antrian' => [
+        'url' => env('ANTRIAN_URL'),
+        'cons_id' => env('ANTRIAN_CONS_ID'),
+        'secret_key' => env('ANTRIAN_SECRET_KEY'),
+        'user_key' => env('ANTRIAN_USER_KEY'),
+        'disallow_sameday' => env('ANTRIAN_DISALLOW_SAMEDAY', true),
+    ],
+
+    // Aplicares (ketersediaan tempat tidur).
+    'aplicares' => [
+        'url' => env('APLICARES_URL'),
+        'cons_id' => env('APLICARES_CONS_ID'),
+        'secret_key' => env('APLICARES_SECRET_KEY'),
+        'user_key' => env('APLICARES_USER_KEY'),
+        'ppkrs' => env('APLICARES_PPKRS'),
+    ],
+
+    // SISRUTE BPJS (vclaim-sisrute-rest) — rujukan kompetensi RJ ke poli RS lain.
+    'sisrute' => [
+        'url' => env('SISRUTE_URL'),
+        'cons_id' => env('SISRUTE_CONS_ID'),
+        'secret_key' => env('SISRUTE_SECRET_KEY'),
+        'user_key' => env('SISRUTE_USER_KEY'),
+        'kdppk' => env('SISRUTE_KDPPK'),
+    ],
+
+    // i-Care JKN (riwayat pelayanan peserta).
+    'icare' => [
+        'url' => env('ICARE_URL'),
+        'cons_id' => env('ICARE_CONS_ID'),
+        'secret_key' => env('ICARE_SECRET_KEY'),
+        'user_key' => env('ICARE_USER_KEY'),
+    ],
+
 ];

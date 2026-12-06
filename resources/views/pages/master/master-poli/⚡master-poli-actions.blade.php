@@ -201,7 +201,7 @@ new class extends Component {
 
         try {
             $this->initializeSatuSehat();
-            $orgId = $this->organizationId ?: env('SATUSEHAT_ORGANIZATION_ID');
+            $orgId = $this->organizationId ?: config('satusehat.organization_id');
 
             // 1. Cari Location existing (idempoten) by identifier bisnis = poli_id.
             $search = $this->searchLocation(['identifier' => "http://sys-ids.kemkes.go.id/location/{$orgId}|{$poliId}"]);

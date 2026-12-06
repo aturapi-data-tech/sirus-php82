@@ -28,6 +28,20 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Portal DINKES Tulungagung (kirim kunjungan RJ).
+    'dinkes_tulungagung' => [
+        'url' => env('DINKESTULUNGAGUNG_URL'),
+        'xusername' => env('DINKESTULUNGAGUNG_XUSERNAME'),
+        'xpassword' => env('DINKESTULUNGAGUNG_XPASSWORD'),
+    ],
+
+    // PACS Orthanc (ImagingStudy radiologi).
+    'orthanc' => [
+        'url' => env('ORTHANC_URL', 'http://localhost:8042'),
+        'user' => env('ORTHANC_USER', 'sirus'),
+        'password' => env('ORTHANC_PASSWORD', ''),
+    ],
+
     // Host API Mobile JKN (tanpa http:// dan port), mis. apijkn.rsimadinah.id.
     // Kosong = route API Mobile JKN tidak dimuat.
     'mobile_jkn' => [

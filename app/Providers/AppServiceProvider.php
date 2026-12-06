@@ -37,6 +37,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Pengaturan aplikasi luar dari tabel RSMST_INTEGRASIS menimpa .env (Sistem → Pengaturan Integrasi).
+        // Paling awal: kode di bawah & semua request sesudahnya membaca config() yang sudah ditimpa.
+        \App\Support\Integrasi\PengaturanIntegrasi::terapkan();
+
         if ($this->app->environment('production', 'staging')
             || request()->server('HTTP_X_FORWARDED_PROTO') === 'https'
             || request()->isSecure()) {

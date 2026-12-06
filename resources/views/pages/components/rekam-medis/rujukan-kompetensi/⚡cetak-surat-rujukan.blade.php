@@ -222,7 +222,7 @@ new class extends Component {
 
     private function kodeRegisterPerujuk(): string
     {
-        return collect([env('SISRUTE_KDPPK'), env('SATUSEHAT_ORGANIZATION_ID')])
+        return collect([config('bpjs.sisrute.kdppk'), config('satusehat.organization_id')])
             ->map(fn($kode) => trim((string) $kode))
             ->filter()
             ->implode(' / ');

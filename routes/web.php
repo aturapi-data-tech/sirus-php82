@@ -617,6 +617,12 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
         ->name('database-monitor.role-control');
 
     // ===========================================
+    // DATABASE MONITOR - PENGATURAN INTEGRASI (BPJS, SATUSEHAT, iDRG, SIRS, ... — tabel RSMST_INTEGRASIS menimpa .env)
+    // ===========================================
+    Route::livewire('/database-monitor/integrasi', 'pages::database-monitor.integrasi.integrasi')
+        ->name('database-monitor.integrasi');
+
+    // ===========================================
     // DASHBOARD MANAJEMEN
     // ===========================================
     Route::livewire('/manajemen/rs/satu-sehat/monitoring-satu-sehat', 'pages::manajemen.rs.satu-sehat.monitoring-satu-sehat.monitoring-satu-sehat')

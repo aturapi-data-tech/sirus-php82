@@ -57,7 +57,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
     public function with(): array
     {
-        $refDate = Carbon::now(env('APP_TIMEZONE'))->format('d/m/Y');
+        $refDate = Carbon::now(config('app.timezone'))->format('d/m/Y');
 
         // Halaman PUBLIK. datadaftarugd_json mengandung full EMR. Ekstrak field minimal
         // di server, buang JSON sebelum return ke view.
@@ -112,7 +112,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         return [
             'rowsAntri' => $rows->filter(fn($row) => $row->rj_status === 'A')->sortBy($sorter)->values(),
             'rowsLunas' => $rows->filter(fn($row) => $row->rj_status === 'L')->sortByDesc($sorter)->values(),
-            'refDateTime' => Carbon::now(env('APP_TIMEZONE'))->format('d-m-Y H:i:s'),
+            'refDateTime' => Carbon::now(config('app.timezone'))->format('d-m-Y H:i:s'),
         ];
     }
 };

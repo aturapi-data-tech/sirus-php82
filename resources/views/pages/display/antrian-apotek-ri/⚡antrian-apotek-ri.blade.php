@@ -70,8 +70,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
     public function with(): array
     {
-        $start = Carbon::now(env('APP_TIMEZONE'))->startOfDay();
-        $end = Carbon::now(env('APP_TIMEZONE'))->endOfDay();
+        $start = Carbon::now(config('app.timezone'))->startOfDay();
+        $end = Carbon::now(config('app.timezone'))->endOfDay();
 
         // Halaman PUBLIK. datadaftarri_json mengandung full EMR RI (asesmen masuk,
         // asuhan keperawatan, eresep harian, dll). Decode di server hanya untuk match
@@ -142,7 +142,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         return [
             'rowsAntri' => $rows->filter(fn($row) => $row->status === 'A')->sortBy($sorter)->values(),
             'rowsLunas' => $rows->filter(fn($row) => $row->status === 'L')->sortByDesc($sorter)->values(),
-            'refDateTime' => Carbon::now(env('APP_TIMEZONE'))->format('d-m-Y H:i:s'),
+            'refDateTime' => Carbon::now(config('app.timezone'))->format('d-m-Y H:i:s'),
         ];
     }
 };

@@ -357,7 +357,7 @@ new class extends Component {
     {
         $poliUuid = (string) (DB::table('rsmst_polis')->whereRaw('UPPER(poli_desc) = ?', ['UGD'])->value('poli_uuid') ?? '');
 
-        return (string) (env('SATUSEHAT_IGD_LOCATION_ID') ?: $poliUuid);
+        return (string) (config('satusehat.igd_location_id') ?: $poliUuid);
     }
 
     /**

@@ -153,7 +153,7 @@ new class extends Component {
             $practitionerId = (string) (DB::table('rsmst_doctors')->where('dr_id', $dataUGD['drId'] ?? '')->value('dr_uuid') ?? '');
             if (empty($practitionerId)) { $this->dispatch('toast', type: 'error', message: 'IHS dokter (dr_uuid) kosong.'); return; }
 
-            $orgId       = env('SATUSEHAT_ORGANIZATION_ID');
+            $orgId       = config('satusehat.organization_id');
             $encounterId = $satuSehat['encounterId'];
             $drDesc      = $dataUGD['drDesc'] ?? '';
 

@@ -114,7 +114,7 @@ new class extends Component {
         }
 
         try {
-            return Carbon::parse($iso)->timezone(env('APP_TIMEZONE'))->format('d/m/Y H:i');
+            return Carbon::parse($iso)->timezone(config('app.timezone'))->format('d/m/Y H:i');
         } catch (\Throwable $e) {
             return $iso;
         }

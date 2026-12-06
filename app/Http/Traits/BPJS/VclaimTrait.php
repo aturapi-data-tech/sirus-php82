@@ -63,9 +63,9 @@ trait VclaimTrait
     // API VCLAIM
     public static function signature()
     {
-        $cons_id =  env('VCLAIM_CONS_ID');
-        $secretKey = env('VCLAIM_SECRET_KEY');
-        $userkey = env('VCLAIM_USER_KEY');
+        $cons_id =  config('bpjs.vclaim.cons_id');
+        $secretKey = config('bpjs.vclaim.secret_key');
+        $userkey = config('bpjs.vclaim.user_key');
 
 
         // time() sudah detik UTC sejak epoch. JANGAN date_default_timezone_set('UTC'):
@@ -163,7 +163,7 @@ trait VclaimTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('VCLAIM_URL') . "Peserta/nokartu/" . $nomorKartu . "/tglSEP/" . $tanggal;
+            $url = config('bpjs.vclaim.url') . "Peserta/nokartu/" . $nomorKartu . "/tglSEP/" . $tanggal;
 
             $signature = self::signature();
             $response = BpjsHttp::mulai()
@@ -220,7 +220,7 @@ trait VclaimTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('VCLAIM_URL') . "Peserta/nik/" . $nik . "/tglSEP/" . $tanggal;
+            $url = config('bpjs.vclaim.url') . "Peserta/nik/" . $nik . "/tglSEP/" . $tanggal;
             $signature = self::signature();
             $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
@@ -274,7 +274,7 @@ trait VclaimTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('VCLAIM_URL') . "referensi/poli/" . $poliklinik;
+            $url = config('bpjs.vclaim.url') . "referensi/poli/" . $poliklinik;
             $signature = self::signature();
             $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
@@ -317,7 +317,7 @@ trait VclaimTrait
         }
 
         try {
-            $url = env('VCLAIM_URL') . "referensi/faskes/{$keyword}/{$jenisFaskes}";
+            $url = config('bpjs.vclaim.url') . "referensi/faskes/{$keyword}/{$jenisFaskes}";
             $signature = self::signature();
 
             $response = BpjsHttp::mulai()
@@ -381,7 +381,7 @@ trait VclaimTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('VCLAIM_URL') . "RencanaKontrol/insert";
+            $url = config('bpjs.vclaim.url') . "RencanaKontrol/insert";
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $r;
@@ -452,7 +452,7 @@ trait VclaimTrait
 
         // handler when time out and off line mode
         try {
-            $url = env('VCLAIM_URL') . "RencanaKontrol/Update";
+            $url = config('bpjs.vclaim.url') . "RencanaKontrol/Update";
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $r;
@@ -524,7 +524,7 @@ trait VclaimTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('VCLAIM_URL') . "RencanaKontrol/InsertSPRI";
+            $url = config('bpjs.vclaim.url') . "RencanaKontrol/InsertSPRI";
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $r;
@@ -595,7 +595,7 @@ trait VclaimTrait
 
         // handler when time out and off line mode
         try {
-            $url = env('VCLAIM_URL') . "RencanaKontrol/UpdateSPRI";
+            $url = config('bpjs.vclaim.url') . "RencanaKontrol/UpdateSPRI";
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $r;
@@ -646,7 +646,7 @@ trait VclaimTrait
 
         try {
 
-            $url = env('VCLAIM_URL') . "RencanaKontrol/noSuratKontrol/" . $noSPRI;
+            $url = config('bpjs.vclaim.url') . "RencanaKontrol/noSuratKontrol/" . $noSPRI;
 
             $signature = self::signature();
             $response = BpjsHttp::mulai()
@@ -685,7 +685,7 @@ trait VclaimTrait
         }
 
         try {
-            $url = env('VCLAIM_URL') . "RencanaKontrol/ListRencanaKontrol/Bulan/{$r['bulan']}/Tahun/{$r['tahun']}/Nokartu/{$r['noKartu']}/filter/{$r['filter']}";
+            $url = config('bpjs.vclaim.url') . "RencanaKontrol/ListRencanaKontrol/Bulan/{$r['bulan']}/Tahun/{$r['tahun']}/Nokartu/{$r['noKartu']}/filter/{$r['filter']}";
 
             $signature = self::signature();
             $response = BpjsHttp::mulai()
@@ -724,7 +724,7 @@ trait VclaimTrait
         }
 
         try {
-            $url = env('VCLAIM_URL') . 'RencanaKontrol/Delete';
+            $url = config('bpjs.vclaim.url') . 'RencanaKontrol/Delete';
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
@@ -777,7 +777,7 @@ trait VclaimTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('VCLAIM_URL') . "Rujukan/List/Peserta/" . $nomorKartu;
+            $url = config('bpjs.vclaim.url') . "Rujukan/List/Peserta/" . $nomorKartu;
             $signature = self::signature();
             $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
@@ -828,7 +828,7 @@ trait VclaimTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('VCLAIM_URL') . "Rujukan/RS/List/Peserta/" . $nomorKartu;
+            $url = config('bpjs.vclaim.url') . "Rujukan/RS/List/Peserta/" . $nomorKartu;
             $signature = self::signature();
             $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
@@ -927,7 +927,7 @@ trait VclaimTrait
 
         // handler when time out and off line mode
         try {
-            $url = env('VCLAIM_URL') . "SEP/2.0/insert";
+            $url = config('bpjs.vclaim.url') . "SEP/2.0/insert";
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $SEPJsonReq;
@@ -990,7 +990,7 @@ trait VclaimTrait
      *    – Endpoint   : SEP/2.0/update
      * -----------------------------------------------------------------*/
         try {
-            $url        = env('VCLAIM_URL') . "SEP/2.0/update";
+            $url        = config('bpjs.vclaim.url') . "SEP/2.0/update";
             $signature  = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $SEPJsonReq;
@@ -1047,7 +1047,7 @@ trait VclaimTrait
          *    – Endpoint   : SEP/2.0/delete
          * -----------------------------------------------------------------*/
         try {
-            $url       = env('VCLAIM_URL') . 'SEP/2.0/delete';
+            $url       = config('bpjs.vclaim.url') . 'SEP/2.0/delete';
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
@@ -1119,7 +1119,7 @@ trait VclaimTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('VCLAIM_URL') . "SEP/" . $noSep;
+            $url = config('bpjs.vclaim.url') . "SEP/" . $noSep;
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
@@ -1227,7 +1227,7 @@ trait VclaimTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('VCLAIM_URL') . "SEP/2.0/updtglplg";
+            $url = config('bpjs.vclaim.url') . "SEP/2.0/updtglplg";
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $SEPJsonReq;
@@ -1279,7 +1279,7 @@ trait VclaimTrait
         // =========================================================
         // 2) Call API
         // =========================================================
-        $url = env('VCLAIM_URL') . "Rujukan/Keluar/List/tglMulai/{$tanggalMulai}/tglAkhir/{$tanggalAkhir}";
+        $url = config('bpjs.vclaim.url') . "Rujukan/Keluar/List/tglMulai/{$tanggalMulai}/tglAkhir/{$tanggalAkhir}";
 
         try {
             $signature = self::signature();
@@ -1339,7 +1339,7 @@ trait VclaimTrait
         // 2) Call API
         // =========================================================
         // Endpoint: /Rujukan/Keluar/{noRujukan}
-        $url = env('VCLAIM_URL') . "Rujukan/Keluar/{$noRujukan}";
+        $url = config('bpjs.vclaim.url') . "Rujukan/Keluar/{$noRujukan}";
 
         try {
             $signature = self::signature();
@@ -1429,7 +1429,7 @@ trait VclaimTrait
         }
 
         try {
-            $url = env('VCLAIM_URL') . "Rujukan/2.0/insert";
+            $url = config('bpjs.vclaim.url') . "Rujukan/2.0/insert";
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
@@ -1502,7 +1502,7 @@ trait VclaimTrait
         }
 
         try {
-            $url = env('VCLAIM_URL') . "Rujukan/2.0/update";
+            $url = config('bpjs.vclaim.url') . "Rujukan/2.0/update";
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
@@ -1552,7 +1552,7 @@ trait VclaimTrait
         }
 
         try {
-            $url = env('VCLAIM_URL') . "Rujukan/delete";
+            $url = config('bpjs.vclaim.url') . "Rujukan/delete";
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
@@ -1595,7 +1595,7 @@ trait VclaimTrait
         }
 
         try {
-            $url = env('VCLAIM_URL') . "Rujukan/ListSpesialistik/PPKRujukan/{$ppkRujukan}/TglRujukan/{$tglRujukan}";
+            $url = config('bpjs.vclaim.url') . "Rujukan/ListSpesialistik/PPKRujukan/{$ppkRujukan}/TglRujukan/{$tglRujukan}";
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
@@ -1628,7 +1628,7 @@ trait VclaimTrait
         }
 
         try {
-            $url = env('VCLAIM_URL') . "Rujukan/ListSarana/PPKRujukan/{$ppkRujukan}";
+            $url = config('bpjs.vclaim.url') . "Rujukan/ListSarana/PPKRujukan/{$ppkRujukan}";
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 

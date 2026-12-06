@@ -82,7 +82,7 @@ new class extends Component {
         $this->taskIdInput = $taskId;
 
         $hasil = $this->rujukanTaskMasukById($taskId);
-        $this->waktuCek = Carbon::now(env('APP_TIMEZONE'))->format('d/m/Y H:i:s');
+        $this->waktuCek = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
         $this->responsMentah = Str::limit(
             is_array($hasil['body']) ? json_encode($hasil['body'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : (string) $hasil['body'],
             20000,
@@ -148,7 +148,7 @@ new class extends Component {
         }
 
         try {
-            return Carbon::parse($iso)->timezone(env('APP_TIMEZONE'))->format('d/m/Y H:i');
+            return Carbon::parse($iso)->timezone(config('app.timezone'))->format('d/m/Y H:i');
         } catch (\Throwable $e) {
             return $iso;
         }

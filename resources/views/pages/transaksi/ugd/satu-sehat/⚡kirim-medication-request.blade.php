@@ -157,7 +157,7 @@ new class extends Component {
 
             $practitionerId = (string) (DB::table('rsmst_doctors')->where('dr_id', $dataUGD['drId'] ?? '')->value('dr_uuid') ?? '');
             $ugdDate = $this->parseDate($dataUGD['rjDate'] ?? '');
-            $orgId = env('SATUSEHAT_ORGANIZATION_ID');
+            $orgId = config('satusehat.organization_id');
             $drDesc = $dataUGD['drDesc'] ?? '';
             $patientName = $dataUGD['regName'] ?? '';
 

@@ -41,7 +41,7 @@ trait iDrgTrait
 
         DB::table('web_log_status')->insert([
             'code' => $code,
-            'date_ref' => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref' => Carbon::now(config('app.timezone')),
             'response' => json_encode($response, true),
             'http_req' => $url,
             'http_payload' => $payload,
@@ -65,7 +65,7 @@ trait iDrgTrait
 
         DB::table('web_log_status')->insert([
             'code' => $code,
-            'date_ref' => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref' => Carbon::now(config('app.timezone')),
             'response' => json_encode($response, true),
             'http_req' => $url,
             'http_payload' => $payload,
@@ -128,7 +128,7 @@ trait iDrgTrait
 
     public static function eklaim_url($debug = false)
     {
-        $base = env('IDRG_WS_URL');
+        $base = config('idrg.ws_url');
         return $debug ? ($base . '?mode=debug') : $base;
     }
 
@@ -255,8 +255,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -298,8 +298,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -334,8 +334,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -370,8 +370,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $data['nomor_sep'] = $nomorSep;
@@ -407,8 +407,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -443,8 +443,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -479,8 +479,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -515,8 +515,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -551,8 +551,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -590,8 +590,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $data = ['nomor_sep' => $nomorSep];
@@ -631,8 +631,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -667,8 +667,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -703,8 +703,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -739,8 +739,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -775,8 +775,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -811,8 +811,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -848,8 +848,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $data = ['nomor_sep' => $nomorSep];
@@ -889,8 +889,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -925,8 +925,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -961,8 +961,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -997,8 +997,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1041,8 +1041,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1082,8 +1082,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1118,8 +1118,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1155,8 +1155,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1191,8 +1191,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1228,8 +1228,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1264,8 +1264,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1300,8 +1300,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1336,8 +1336,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1372,8 +1372,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1400,8 +1400,8 @@ trait iDrgTrait
     public static function generateClaimNumber()
     {
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1435,8 +1435,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([
@@ -1471,8 +1471,8 @@ trait iDrgTrait
         }
 
         try {
-            $debug = filter_var(env('IDRG_DEBUG', false), FILTER_VALIDATE_BOOLEAN);
-            $key = env('IDRG_KEY');
+            $debug = filter_var(config('idrg.debug'), FILTER_VALIDATE_BOOLEAN);
+            $key = config('idrg.key');
             $url = self::eklaim_url($debug);
 
             $body = json_encode([

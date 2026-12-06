@@ -227,7 +227,7 @@ new class extends Component {
             $patientId = $this->getPatientIHS($dataRI['regNo'] ?? '');
             if (empty($patientId)) { $this->dispatch('toast', type: 'error', message: 'Patient IHS Number kosong.'); return; }
 
-            $orgId = (string) env('SATUSEHAT_ORGANIZATION_ID', '');
+            $orgId = (string) (config('satusehat.organization_id') ?? '');
             $practitionerId = (string) (DB::table('rsmst_doctors')->where('dr_id', $dataRI['drId'] ?? '')->value('dr_uuid') ?? '');
             $patientName = (string) ($dataRI['regName'] ?? '');
 

@@ -43,14 +43,14 @@ trait SatuSehatRujukanTrait
     protected function rujukanAccessToken()
     {
         return Cache::remember('satusehat_rujukan_access_token', 3500, function () {
-            $url = env('SATUSEHAT_AUTH_URL') . "accesstoken?grant_type=client_credentials";
+            $url = config('satusehat.auth_url') . "accesstoken?grant_type=client_credentials";
 
             $response = Http::timeout(10)
                 ->withHeaders(['Content-Type' => 'application/x-www-form-urlencoded'])
                 ->asForm()
                 ->post($url, [
-                    'client_id' => env('SATUSEHAT_CLIENT_ID'),
-                    'client_secret' => env('SATUSEHAT_SECRET_ID'),
+                    'client_id' => config('satusehat.client_id'),
+                    'client_secret' => config('satusehat.secret_id'),
                 ]);
 
             if ($response->successful()) {
@@ -68,7 +68,7 @@ trait SatuSehatRujukanTrait
      */
     protected function rujukanRequest(string $method, string $endpoint, ?array $data = null, string $contentType = 'application/json'): array
     {
-        $url = env('SATUSEHAT_BASE_URL') . ltrim($endpoint, '/');
+        $url = config('satusehat.base_url') . ltrim($endpoint, '/');
 
         try {
             $token = $this->rujukanAccessToken();
@@ -127,7 +127,7 @@ trait SatuSehatRujukanTrait
     {
         DB::table('web_log_status')->insert([
             'code' => $code,
-            'date_ref' => Carbon::now(env('APP_TIMEZONE')),
+            'date_ref' => Carbon::now(config('app.timezone')),
             'response' => $responseBody,
             'http_req' => $url,
             'http_payload' => $payload,
@@ -137,7 +137,7 @@ trait SatuSehatRujukanTrait
 
     protected function rujukanOrgId(): string
     {
-        return (string) env('SATUSEHAT_ORGANIZATION_ID');
+        return (string) config('satusehat.organization_id');
     }
 
     private function rujukanNowIso(): string
@@ -947,7 +947,7 @@ trait SatuSehatRujukanTrait
             'occurrenceDateTime' => $konteks['occurrenceDateTime'] ?? $this->rujukanNowIso(),
             'requester' => [
                 'reference' => 'Organization/' . $this->rujukanOrgId(),
-                'display' => (string) env('SATUSEHAT_ORGANIZATION_NAME'),
+                'display' => (string) config('satusehat.organization_name'),
             ],
             'performer' => [[
                 'reference' => 'Organization/' . $konteks['orgTujuanId'],

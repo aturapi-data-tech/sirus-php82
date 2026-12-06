@@ -336,7 +336,7 @@ class AntrolBPJSController extends Controller
         // ── Toggle: blokir booking utk hari yang sama (minimal H+1) ───────
         // ANTRIAN_DISALLOW_SAMEDAY=true → tolak booking tanggal hari ini;
         // false → izinkan. Default true.
-        $disallowSameDay = filter_var(env('ANTRIAN_DISALLOW_SAMEDAY', true), FILTER_VALIDATE_BOOLEAN);
+        $disallowSameDay = filter_var(config('bpjs.antrian.disallow_sameday'), FILTER_VALIDATE_BOOLEAN);
         if ($disallowSameDay && Carbon::parse($request->tanggalperiksa)->isSameDay(Carbon::now(config('app.timezone')))) {
             return $this->sendError($request, "Booking untuk hari yang sama tidak diperbolehkan. Silakan booking minimal H+1 (besok).", 201);
         }

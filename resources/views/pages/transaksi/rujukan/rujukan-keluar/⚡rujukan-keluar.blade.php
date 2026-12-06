@@ -80,7 +80,7 @@ new class extends Component {
 
     public function mount(): void
     {
-        $hariIni = Carbon::now(env('APP_TIMEZONE'));
+        $hariIni = Carbon::now(config('app.timezone'));
         $this->dariTanggal = $hariIni->copy()->startOfMonth()->format('Y-m-d');
         $this->sampaiTanggal = $hariIni->format('Y-m-d');
 
@@ -131,7 +131,7 @@ new class extends Component {
         }
 
         $this->daftarRujukan = $baris;
-        $this->waktuMuat = Carbon::now(env('APP_TIMEZONE'))->format('d/m/Y H:i:s');
+        $this->waktuMuat = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
     }
 
     /**
@@ -219,7 +219,7 @@ new class extends Component {
         }
 
         $this->daftarRJ = $baris;
-        $this->waktuMuat = Carbon::now(env('APP_TIMEZONE'))->format('d/m/Y H:i:s');
+        $this->waktuMuat = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
     }
 
     /**
@@ -272,7 +272,7 @@ new class extends Component {
             return;
         }
 
-        $waktu = Carbon::now(env('APP_TIMEZONE'))->format('d/m/Y H:i:s');
+        $waktu = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
         $hasil = $this->rujukanGetTask($taskId);
 
         if ($hasil['code'] < 200 || $hasil['code'] >= 300) {
@@ -436,7 +436,7 @@ new class extends Component {
         }
 
         try {
-            return Carbon::parse($iso)->timezone(env('APP_TIMEZONE'))->format('d/m/Y H:i');
+            return Carbon::parse($iso)->timezone(config('app.timezone'))->format('d/m/Y H:i');
         } catch (\Throwable $e) {
             return $iso;
         }
@@ -780,7 +780,7 @@ new class extends Component {
                                                         <div class="flex flex-wrap items-center gap-2 mt-2" x-data="{ tersalin: false }">
                                                             <span title="Trace dari permintaan cek ini (berubah tiap cek), bukan trace pengiriman rujukan">Trace ID cek: <span class="font-mono">{{ $cek['traceId'] }}</span></span>
                                                             <button type="button" class="px-2 py-0.5 text-xs border rounded-lg border-current"
-                                                                x-on:click="navigator.clipboard.writeText(@js('Task ID: ' . $baris['taskId'] . ' | Trace ID cek (GET): ' . $cek['traceId'] . ' | Alur: ' . env('SATUSEHAT_ORGANIZATION_NAME', 'RS perujuk') . ' → ' . ($baris['tujuanNama'] ?: $baris['tujuanOrgId']) . ' | Dikirim: ' . $this->waktuTampil($baris['waktu']))); tersalin = true; setTimeout(() => tersalin = false, 2000)">
+                                                                x-on:click="navigator.clipboard.writeText(@js('Task ID: ' . $baris['taskId'] . ' | Trace ID cek (GET): ' . $cek['traceId'] . ' | Alur: ' . (config('satusehat.organization_name') ?? 'RS perujuk') . ' → ' . ($baris['tujuanNama'] ?: $baris['tujuanOrgId']) . ' | Dikirim: ' . $this->waktuTampil($baris['waktu']))); tersalin = true; setTimeout(() => tersalin = false, 2000)">
                                                                 <span x-show="!tersalin">Salin untuk laporan</span>
                                                                 <span x-show="tersalin" x-cloak>Tersalin</span>
                                                             </button>

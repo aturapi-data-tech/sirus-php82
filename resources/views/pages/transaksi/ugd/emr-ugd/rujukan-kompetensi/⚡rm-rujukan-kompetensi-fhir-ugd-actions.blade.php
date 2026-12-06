@@ -442,10 +442,10 @@ new class extends Component {
             return [];
         }
         $kurang = [];
-        if (empty(env('SATUSEHAT_CLIENT_ID'))) {
+        if (empty(config('satusehat.client_id'))) {
             $kurang[] = 'Credential SATUSEHAT Rujukan (SATUSEHAT_CLIENT_ID) belum diset';
         }
-        if (empty(env('SATUSEHAT_ORGANIZATION_ID'))) {
+        if (empty(config('satusehat.organization_id'))) {
             $kurang[] = 'SATUSEHAT_ORGANIZATION_ID belum diset';
         }
         if (empty($this->encounterUuid())) {

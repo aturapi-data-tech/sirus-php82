@@ -76,9 +76,9 @@ trait SisruteTrait
     // API SISRUTE
     public static function signature()
     {
-        $cons_id =  env('SISRUTE_CONS_ID');
-        $secretKey = env('SISRUTE_SECRET_KEY');
-        $userkey = env('SISRUTE_USER_KEY');
+        $cons_id =  config('bpjs.sisrute.cons_id');
+        $secretKey = config('bpjs.sisrute.secret_key');
+        $userkey = config('bpjs.sisrute.user_key');
 
 
         date_default_timezone_set('UTC');
@@ -156,7 +156,7 @@ trait SisruteTrait
         // 3. Data yang akan divalidasi
         $dataValidasi = [
             'kodeDiagnosa' => $kodeDiagnosa,
-            'kodeFaskesSatuSehat' => $kodeFaskesSatuSehat ?: env('SATUSEHAT_ORGANIZATION_ID'),
+            'kodeFaskesSatuSehat' => $kodeFaskesSatuSehat ?: config('satusehat.organization_id'),
         ];
 
         // 4. Rules validasi
@@ -176,7 +176,7 @@ trait SisruteTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('SISRUTE_URL') . "/Rujukan/GetKriteriaRujukan";
+            $url = config('bpjs.sisrute.url') . "/Rujukan/GetKriteriaRujukan";
 
             // Verb POST + body JSON — GET ditolak gateway "405 Method Not Allowed".
             // encounter hanya disertakan bila terisi (SATUSEHAT menolak field kosong).
@@ -240,7 +240,7 @@ trait SisruteTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('SISRUTE_URL') . "/Rujukan/GetFaskesRujukan";
+            $url = config('bpjs.sisrute.url') . "/Rujukan/GetFaskesRujukan";
 
             $signature = self::signature();
             $response = BpjsHttp::mulai()
@@ -305,7 +305,7 @@ trait SisruteTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('SISRUTE_URL') . "/Rujukan/Insert";
+            $url = config('bpjs.sisrute.url') . "/Rujukan/Insert";
 
             $signature = self::signature();
             $response = BpjsHttp::mulai()
@@ -367,7 +367,7 @@ trait SisruteTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('SISRUTE_URL') . "/Rujukan/Delete";
+            $url = config('bpjs.sisrute.url') . "/Rujukan/Delete";
 
             $signature = self::signature();
             $response = BpjsHttp::mulai()
@@ -402,7 +402,7 @@ trait SisruteTrait
     {
         $url = null;
         try {
-            $url = env('SISRUTE_URL') . '/Referensi/kelompoklayanan/diagnosa/' . rawurlencode((string) $kodeDiagnosa);
+            $url = config('bpjs.sisrute.url') . '/Referensi/kelompoklayanan/diagnosa/' . rawurlencode((string) $kodeDiagnosa);
 
             $signature = self::signature();
             $response = BpjsHttp::mulai()
@@ -421,7 +421,7 @@ trait SisruteTrait
     {
         $url = null;
         try {
-            $url = env('SISRUTE_URL') . '/Referensi/kelompoklayanan';
+            $url = config('bpjs.sisrute.url') . '/Referensi/kelompoklayanan';
 
             $signature = self::signature();
             $response = BpjsHttp::mulai()
@@ -440,7 +440,7 @@ trait SisruteTrait
         // handler when time out and off line mode
         try {
 
-            $url = env('SISRUTE_URL') . "/Rujukan/GetSpesialistik";
+            $url = config('bpjs.sisrute.url') . "/Rujukan/GetSpesialistik";
 
             $signature = self::signature();
             $response = BpjsHttp::mulai()

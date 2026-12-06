@@ -222,7 +222,7 @@ new class extends Component {
             return [];
         }
         $kurang = [];
-        if (empty(env('SATUSEHAT_ORGANIZATION_ID'))) {
+        if (empty(config('satusehat.organization_id'))) {
             $kurang[] = 'SATUSEHAT_ORGANIZATION_ID belum diset di server';
         }
         if (empty($this->nomorSep())) {
@@ -725,7 +725,7 @@ new class extends Component {
         }
 
         $payload = [
-            'kodeFaskesSatuSehat' => (string) env('SATUSEHAT_ORGANIZATION_ID'),
+            'kodeFaskesSatuSehat' => (string) config('satusehat.organization_id'),
             'kodeSpesialis' => (string) ($this->formRujukan['kodeSpesialis'] ?? ''),
             'kodeSarana' => (string) ($this->formRujukan['kodeSarana'] ?? ''),
             'kodeDiagnosa' => (string) $this->formRujukan['kodeDiagnosa'],
@@ -920,7 +920,7 @@ new class extends Component {
             'poliRujukan' => $poliRujukan,
             'user' => auth()->user()->name ?? 'Sirus',
             'satuSehatRujukan' => [
-                'kodeFaskesSatuSehat' => (string) env('SATUSEHAT_ORGANIZATION_ID'),
+                'kodeFaskesSatuSehat' => (string) config('satusehat.organization_id'),
                 'idPasienSatuSehat' => $this->patientUuid(),
                 'kdppkSatuSehatTujuanRujukan' => $kandidat['kodeFaskesSatuSehat'],
                 'kdDokterSatuSehat' => $this->dokterUuid(),
@@ -1000,7 +1000,7 @@ new class extends Component {
         // dari form: form bisa sudah berubah sejak rujukan dikirim.
         $hasil = $this->formRujukan['hasil'] ?? [];
         $satuSehatRujukan = array_filter([
-            'kodeFaskesSatuSehat' => (string) env('SATUSEHAT_ORGANIZATION_ID'),
+            'kodeFaskesSatuSehat' => (string) config('satusehat.organization_id'),
             'idPasienSatuSehat' => $this->patientUuid(),
             'kdppkSatuSehatTujuanRujukan' => (string) ($hasil['tujuanSatuSehat'] ?? ''),
             'kdDokterSatuSehat' => $this->dokterUuid(),

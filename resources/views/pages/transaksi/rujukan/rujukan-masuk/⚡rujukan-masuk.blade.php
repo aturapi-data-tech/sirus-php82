@@ -105,7 +105,7 @@ new class extends Component {
         usort($baris, fn($barisPertama, $barisKedua) => strcmp($barisKedua['waktu'], $barisPertama['waktu']));
 
         $this->daftarPermintaan = $this->lengkapiNamaPerujuk($baris);
-        $this->waktuMuat = Carbon::now(env('APP_TIMEZONE'))->format('d/m/Y H:i:s');
+        $this->waktuMuat = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
     }
 
     /** Nama RS perujuk tidak ikut di Task; ambil sekali per organisasi (di-cache 1 hari). */
@@ -244,7 +244,7 @@ new class extends Component {
         }
 
         try {
-            return Carbon::parse($iso)->timezone(env('APP_TIMEZONE'))->format('d/m/Y H:i');
+            return Carbon::parse($iso)->timezone(config('app.timezone'))->format('d/m/Y H:i');
         } catch (\Throwable $e) {
             return $iso;
         }

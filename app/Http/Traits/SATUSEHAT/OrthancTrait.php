@@ -11,8 +11,8 @@ trait OrthancTrait
     protected function orthancClient()
     {
         return Http::timeout(10)
-            ->withBasicAuth(env('ORTHANC_USER', 'sirus'), env('ORTHANC_PASSWORD', ''))
-            ->baseUrl(env('ORTHANC_URL', 'http://localhost:8042'));
+            ->withBasicAuth(config('services.orthanc.user'), config('services.orthanc.password'))
+            ->baseUrl(config('services.orthanc.url'));
     }
 
     /**
