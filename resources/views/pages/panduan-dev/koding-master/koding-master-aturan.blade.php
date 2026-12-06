@@ -151,7 +151,7 @@
                                     <tr>
                                         <td class="ds-td-strong">Single-file integrasi</td>
                                         <td class="ds-body-sm">Bukan CRUD murni — sinkronisasi API eksternal. Trait API ikut pola <span class="ds-code">docs/trait-template-api-eksternal.md</span>.</td>
-                                        <td class="ds-td-class">setup-jadwal-bpjs<br>registrasi-aplicares-sirs</td>
+                                        <td class="ds-td-class">setup-jadwal-bpjs</td>
                                     </tr>
                                 </tbody>
                             </table>

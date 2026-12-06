@@ -19,11 +19,13 @@
 // │  │   └── ⚡master-kamar-actions.blade.php    ← CRUD kamar          │
 // │  ├── bed/                                                           │
 // │  │   └── ⚡master-bed-actions.blade.php      ← CRUD bed            │
-// │  └── registrasi-aplicares-sirs/                                             │
-// │      ├── ⚡registrasi-aplicares-sirs.blade.php ← Bulk registrasi   │
-// │      ├── ⚡aplicares-actions.blade.php        ← Data di Aplicares  │
-// │      ├── ⚡sirs-actions.blade.php             ← Data di SIRS       │
-// │      └── bulk-results.blade.php               ← Tabel hasil bulk   │
+// │  └── kelola-kamar/                  ← modal Kelola Kamar            │
+// │      ├── ⚡kelola-kamar.blade.php    ← cangkang modal + bar tab     │
+// │      ├── aplicares/⚡tab-aplicares.blade.php  ← tab BPJS Aplicares  │
+// │      ├── sirs/⚡tab-sirs.blade.php            ← tab SIRS Kemenkes   │
+// │      ├── satusehat/⚡tab-satusehat.blade.php  ← tab Location SS     │
+// │      ├── pemetaan-kamar.blade.php    ← tabel pemetaan (3 tab)      │
+// │      └── bulk-results.blade.php      ← tabel hasil bulk            │
 // │                                                                     │
 // └─────────────────────────────────────────────────────────────────────┘
 //
@@ -33,12 +35,11 @@
 // │                                                                     │
 // │  ┌───────────────────────────────────────────────────────────────┐  │
 // │  │ HEADER                                                        │  │
-// │  │ Master Kamar              [Daftarkan Semua] [Data Terdaftar]  │  │
-// │  │ Bangsal, kamar & bed               ↓                ↓        │  │
-// │  └────────────────────────────────────┼────────────────┼─────────┘  │
-// │           Alpine $dispatch()          ↓                ↓            │
-// │           registrasi.openBulkRegistrasiAplicaresSirs ──► registrasi-aplicares-sirs   │
-// │           registrasi.openDataTerdaftarAplicaresSirs ────────► (buka modal)               │
+// │  │ Master Kamar          [Kelola Aplicares · SIRS · SATUSEHAT]   │  │
+// │  │ Bangsal, kamar & bed                       ↓                  │  │
+// │  └────────────────────────────────────────────┼──────────────────┘  │
+// │           Alpine $dispatch('registrasi.openKelolaAplicaresSirs')    │
+// │             ──► kelola-kamar (buka modal 3 tab)                     │
 // │                                                                     │
 // │  Halaman terbagi 2 kolom (grid 50:50):                              │
 // │                                                                     │
@@ -83,10 +84,8 @@
 // │     → master-kamar refresh tabel kamar (jika entity='kamar'/'bed')  │
 // │                                                                     │
 // │  4. Tombol Aplicares/SIRS di header                                 │
-// │     Alpine $dispatch('registrasi.openBulkRegistrasiAplicaresSirs')                   │
-// │       → registrasi-aplicares-sirs #[On] → buka modal bulk           │
-// │     Alpine $dispatch('registrasi.openDataTerdaftarAplicaresSirs')                        │
-// │       → registrasi-aplicares-sirs #[On] → buka modal data terdaftar │
+// │     Alpine $dispatch('registrasi.openKelolaAplicaresSirs')          │
+// │       → kelola-kamar #[On] → buka modal; tiap tab #[On] reset bulk  │
 // │                                                                     │
 // └─────────────────────────────────────────────────────────────────────┘
 //
@@ -243,7 +242,7 @@ new class extends Component {
             <div class="flex flex-wrap items-center justify-end gap-2 mb-4">
                 <x-outline-button x-on:click="$dispatch('registrasi.openKelolaAplicaresSirs')" class="shrink-0 gap-2">
                     <x-ikon nama="dokumen" />
-                    Kelola Aplicares &amp; SIRS
+                    Kelola Aplicares · SIRS · SATUSEHAT
                 </x-outline-button>
             </div>
 
@@ -405,6 +404,6 @@ new class extends Component {
     <livewire:pages::master.master-kamar.bed.master-bed-actions wire:key="master-bed-actions" />
 
     {{-- Child: Registrasi Aplicares & SIRS --}}
-    <livewire:pages::master.master-kamar.registrasi-aplicares-sirs.registrasi-aplicares-sirs wire:key="registrasi-aplicares-sirs" />
+    <livewire:pages::master.master-kamar.kelola-kamar.kelola-kamar wire:key="kelola-kamar" />
 
 </div>
