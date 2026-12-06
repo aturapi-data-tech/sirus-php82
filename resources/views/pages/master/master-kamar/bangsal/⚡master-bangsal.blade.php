@@ -25,7 +25,7 @@
 // │      ├── sirs/⚡tab-sirs.blade.php            ← tab SIRS Kemenkes   │
 // │      ├── satusehat/⚡tab-satusehat.blade.php  ← tab Location SS     │
 // │      ├── pemetaan-kamar.blade.php    ← tabel pemetaan (3 tab)      │
-// │      └── bulk-results.blade.php      ← tabel hasil bulk            │
+// │      └── rencana-sinkron.blade.php   ← Sinkronkan (Aplicares, SIRS) │
 // │                                                                     │
 // └─────────────────────────────────────────────────────────────────────┘
 //

@@ -1,50 +1,43 @@
 <?php
-// TAB SIRS KEMENKES — status, Daftarkan Massal, data terdaftar, pemetaan dua arah.
+// TAB SIRS KEMENKES — status, Sinkronkan dari Master Kamar per KAMAR (rencana → jalankan), pemetaan dua arah, data terdaftar.
 // Bagian dari modal "Kelola Kamar": ../⚡kelola-kamar.blade.php = cangkang modal + bar tab;
 // satu tab = satu komponen = satu file, state & aksinya sendiri.
 // Root <div> ber-x-show="tab === '…'": `tab` milik x-data cangkang (scope Alpine diwarisi lewat DOM).
-// Tabel pemetaan dua arah: App\Support\PemetaanKamar + partial pemetaan-kamar.blade.php (dipakai 3 tab).
+// Tabel pemetaan dua arah: App\Support\Kamar\PemetaanKamar + partial pemetaan-kamar.blade.php (dipakai 3 tab).
 
 use Livewire\Component;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Authorize;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\SIRS\SirsTrait;
-use App\Support\PemetaanKamar;
+use App\Http\Traits\SIRS\KirimTempatTidurSirsTrait;
+use App\Support\Kamar\PemetaanKamar;
+use App\Support\Kamar\RencanaSinkronKamar;
+use App\Support\Kamar\TempatTidurKamar;
 
 new class extends Component {
-    use SirsTrait;
+    use SirsTrait, KirimTempatTidurSirsTrait;
 
-    /* --- Daftarkan Massal --- */
-    public array  $sirsBulkResults = [];
-    public array  $sirsClassMap    = [];
-    public array  $sirsRefList     = [];
-    public bool   $loadingSirsRef  = false;
-    public string $sirsRefError    = '';
-    public bool   $sudahTarikSirsRef = false;
+    /* --- Sinkronkan dari Master Kamar (App\Support\Kamar\RencanaSinkronKamar) — SIRS per KAMAR ---
+       Rencana & hasil dikunci (#[Locked]): yang dijalankan hanya langkah susunan server, browser cuma memilih. */
+    #[Locked]
+    public array $rencanaSinkron = [];
+    #[Locked]
+    public int $rencanaSesuai = 0;
+    #[Locked]
+    public array $hasilSinkron = [];
+    #[Locked]
+    public bool $sudahSusunRencana = false;
+    /** indeks langkah => dicentang */
+    public array $pilihanSinkron = [];
 
     /* --- Data Terdaftar SIRS (Section 3 tab SIRS) --- */
     public bool   $loadingSirs          = false;
     public string $sirsError            = '';
     public array  $sirsData             = [];
     public bool   $sudahTarikSirs       = false;
-
-    public function mount(): void
-    {
-        $this->siapkanPetaKelas();
-    }
-
-    /** Tiap modal dibuka: hasil bulk lama dibuang, peta tipe TT SIRS dibaca ulang dari master. */
-    #[On('registrasi.openKelolaAplicaresSirs')]
-    public function siapkanPetaKelas(): void
-    {
-        $this->sirsBulkResults = [];
-        $this->sirsClassMap = DB::table('rsmst_rooms')
-            ->whereRaw('TRIM(sirs_id_tt) IS NOT NULL')   // Oracle: '' = NULL → "!= ''" tak pernah benar
-            ->selectRaw('class_id, MIN(sirs_id_tt) as sirs_id_tt')
-            ->groupBy('class_id')->pluck('sirs_id_tt', 'class_id')->toArray();
-    }
 
     /** Rekap status SIRS — lokal aktif vs online, belum terdaftar (pakai sirs_id_t_tt) */
     #[Computed]
@@ -100,37 +93,11 @@ new class extends Component {
         unset($this->pemetaanSirs, $this->rekapStatusSirs);
     }
 
-    public function muatReferensiTempatTidurSirs(): void
-    {
-        $this->loadingSirsRef = true;
-        $this->sirsRefList    = [];
-        $this->sirsRefError   = '';
-
-        try {
-            $respons  = $this->sirsRefTempaTidur()->getOriginalContent();
-            $list = $respons['tempat_tidur'] ?? ($respons['response'] ?? ($respons['data'] ?? []));
-            $this->sirsRefList = is_array($list) ? array_values($list) : [];
-
-            $jumlah = count($this->sirsRefList);
-            if ($jumlah === 0) {
-                $this->dispatch('toast', type: 'info', message: 'Berhasil menarik, tapi referensi tempat tidur dari SIRS Kemenkes kosong.');
-            } else {
-                $this->dispatch('toast', type: 'success', message: "Berhasil menarik {$jumlah} referensi tipe TT dari SIRS.");
-            }
-        } catch (\Throwable $error) {
-            $this->sirsRefError = $error->getMessage();
-            $this->dispatch('toast', type: 'error', message: 'Gagal menarik referensi SIRS: ' . $error->getMessage());
-        }
-
-        $this->sudahTarikSirsRef = true;
-        $this->loadingSirsRef    = false;
-    }
-
     /* ═══════════════════════════════════════════════════════════════════
        DATA TERDAFTAR SIRS (Section 3, tab SIRS)
        Dipindah dari ⚡sirs-actions.blade.php saat refactor unified.
        ═══════════════════════════════════════════════════════════════════ */
-    public function muatDaftarTempatTidurTerdaftarSirs(): void
+    public function muatDaftarTempatTidurTerdaftarSirs(bool $denganToast = true): void
     {
         $this->loadingSirs = true;
         $this->sirsError   = '';
@@ -138,10 +105,15 @@ new class extends Component {
         try {
             $respons  = $this->sirsGetTempaTidur()->getOriginalContent();
             $list = $respons['fasyankes'] ?? ($respons['response'] ?? ($respons['data'] ?? []));
-            $this->sirsData = is_array($list) ? array_values($list) : [];
+            // GET juga mengembalikan tipe TT yang belum dipakai RS (id_t_tt kosong) — bukan data terdaftar.
+            $this->sirsData = is_array($list)
+                ? array_values(array_filter($list, fn ($tempatTidurSirs) => trim((string) ($tempatTidurSirs['id_t_tt'] ?? '')) !== ''))
+                : [];
 
             $jumlah = count($this->sirsData);
-            if ($jumlah === 0) {
+            if (!$denganToast) {
+                // dipanggil dari sinkron — toast hasil sinkron sudah cukup
+            } elseif ($jumlah === 0) {
                 $this->dispatch('toast', type: 'info', message: 'Berhasil menarik data, tapi belum ada tempat tidur yang terdaftar di SIRS Kemenkes.');
             } else {
                 $this->dispatch('toast', type: 'success', message: "Berhasil menarik {$jumlah} data tempat tidur dari SIRS.");
@@ -235,131 +207,112 @@ new class extends Component {
         $this->muatDaftarTempatTidurTerdaftarSirs();
     }
 
-    private function ambilKamarAktifUntukSinkronBulk(string $select): \Illuminate\Support\Collection
+    #[On('registrasi.openKelolaAplicaresSirs')]
+    public function bersihkanRencanaSinkron(): void
     {
-        return DB::table('rsmst_rooms as r')
-            ->leftJoin('rsmst_class as c', 'r.class_id', '=', 'c.class_id')
-            ->leftJoin('rsmst_bangsals as b', 'r.bangsal_id', '=', 'b.bangsal_id')
-            ->selectRaw("r.room_id, r.room_name, r.class_id, c.class_desc, b.bangsal_name,
-                         (SELECT COUNT(*) FROM rsmst_beds bd WHERE bd.room_id = r.room_id) AS jumlah_bed, {$select}")
-            ->where('r.active_status', '1')
-            ->orderBy('b.bangsal_name')
-            ->orderBy('r.room_name')
-            ->get();
+        $this->rencanaSinkron = [];
+        $this->pilihanSinkron = [];
+        $this->hasilSinkron = [];
+        $this->rencanaSesuai = 0;
+        $this->sudahSusunRencana = false;
+    }
+
+    /** Tarik ulang data SIRS lalu bandingkan per kamar dengan master kamar. Belum mengirim apa pun. */
+    #[Authorize('master.kamar.ubah')]
+    public function susunRencanaSinkron(): void
+    {
+        $this->bersihkanRencanaSinkron();
+        $this->muatDaftarTempatTidurTerdaftarSirs();
+        if ($this->sirsError !== '') {
+            return;
+        }
+        $rencana = RencanaSinkronKamar::sirs($this->sirsData);
+        $this->rencanaSinkron = $rencana['langkah'];
+        $this->rencanaSesuai = $rencana['sesuai'];
+        $this->pilihanSinkron = array_map(fn ($langkah) => $langkah['dicentang'], $rencana['langkah']);
+        $this->sudahSusunRencana = true;
     }
 
     #[Authorize('master.kamar.ubah')]
-    public function sinkronBulkKamarKeSirs(): void
+    public function jalankanRencanaSinkron(): void
     {
-        $rooms = $this->ambilKamarAktifUntukSinkronBulk('r.sirs_id_tt, r.sirs_id_t_tt');
+        if (!$this->sudahSusunRencana || $this->hasilSinkron !== []) {
+            return;
+        }
+        @set_time_limit(900);
+        @ignore_user_abort(true);
 
-        $sirsCache = [];
-        try {
-            $responsSirs       = $this->sirsGetTempaTidur()->getOriginalContent();
-            $sirsCache = $responsSirs['fasyankes'] ?? [];
-        } catch (\Throwable) {}
-
-        $results = [];
-
-        foreach ($rooms as $room) {
-            $namaRuang = trim(($room->bangsal_name ?? '') . ' - ' . ($room->room_name ?? '') . ' - ' . ($room->class_desc ?? ''));
-            $bedCount  = (int) ($room->jumlah_bed ?? 0);
-            $sirsIdTt  = $room->sirs_id_tt ?: ($this->sirsClassMap[$room->class_id] ?? null);
-            $row       = ['room_id' => $room->room_id, 'namaRuang' => $namaRuang, 'ok' => null, 'msg' => 'id_tt SIRS belum diisi'];
-
-            if ($sirsIdTt) {
-                if (!$room->sirs_id_tt) {
-                    DB::table('rsmst_rooms')->where('room_id', $room->room_id)->update(['sirs_id_tt' => $sirsIdTt]);
-                }
-                $payload = [
-                    'ruang'               => $namaRuang,
-                    'jumlah_ruang'        => 1,
-                    'jumlah'              => $bedCount,
-                    'terpakai'            => 0,
-                    'terpakai_suspek'     => 0,
-                    'terpakai_konfirmasi' => 0,
-                    'antrian'             => 0,
-                    'prepare'             => 0,
-                    'prepare_plan'        => 0,
-                    'covid'               => 0,
-                ];
-                try {
-                    $localIdTTt = $room->sirs_id_t_tt;
-
-                    // 1) Coba update dulu kalau punya id_t_tt lokal
-                    if ($localIdTTt) {
-                        $respons    = $this->sirsUpdateTempaTidur(array_merge($payload, ['id_t_tt' => $localIdTTt]))->getOriginalContent();
-                        $first  = $respons['fasyankes'][0] ?? [];
-                        $status = (string) ($first['status'] ?? '500');
-                        $pesan    = $first['message'] ?? 'Gagal';
-
-                        if ($status === '200') {
-                            $row['ok']  = true;
-                            $row['msg'] = 'Diperbarui';
-                        } elseif (str_contains($pesan, 'tidak ditemukan')) {
-                            // Stale → null-kan lokal & fallback ke insert
-                            DB::table('rsmst_rooms')->where('room_id', $room->room_id)->update(['sirs_id_t_tt' => null]);
-                            $localIdTTt = null;
-                        } else {
-                            $row['ok']  = false;
-                            $row['msg'] = $pesan;
-                        }
-                    }
-
-                    // 2) Insert baru — juga jalan sebagai fallback kalau update balas "tidak ditemukan"
-                    if (!$localIdTTt && $row['ok'] === null) {
-                        $respons    = $this->sirsKirimTempaTidur(array_merge($payload, ['id_tt' => $sirsIdTt]))->getOriginalContent();
-                        $first  = $respons['fasyankes'][0] ?? [];
-                        $status = (string) ($first['status'] ?? '500');
-                        $pesan    = $first['message'] ?? '-';
-
-                        if ($status === '200' && !str_contains($pesan, 'sudah ada')) {
-                            $idTTt = (string) ($first['id_t_tt'] ?? '');
-                            DB::table('rsmst_rooms')->where('room_id', $room->room_id)->update(['sirs_id_t_tt' => $idTTt ?: null]);
-                            $row['ok']  = true;
-                            $row['msg'] = 'Berhasil didaftarkan';
-                        } elseif ($status === '200' && str_contains($pesan, 'sudah ada')) {
-                            $match = collect($sirsCache)->first(fn($tempatTidurSirs) =>
-                                (string) ($tempatTidurSirs['id_tt'] ?? '') === (string) $sirsIdTt &&
-                                ($tempatTidurSirs['id_t_tt'] ?? null) !== null
-                            );
-                            if ($match) {
-                                $idTTt  = (string) $match['id_t_tt'];
-                                $responsUpdate   = $this->sirsUpdateTempaTidur(array_merge($payload, ['id_t_tt' => $idTTt]))->getOriginalContent();
-                                $firstUpdate = $responsUpdate['fasyankes'][0] ?? [];
-                                $statusUpdate  = (string) ($firstUpdate['status'] ?? '500');
-                                if ($statusUpdate === '200') {
-                                    DB::table('rsmst_rooms')->where('room_id', $room->room_id)->update(['sirs_id_t_tt' => $idTTt]);
-                                    $row['ok']  = true;
-                                    $row['msg'] = 'Sudah ada, berhasil diperbarui';
-                                } else {
-                                    $row['ok']  = false;
-                                    $row['msg'] = 'Gagal update: ' . ($firstUpdate['message'] ?? '-');
-                                }
-                            } else {
-                                $row['ok']  = null;
-                                $row['msg'] = 'Sudah ada di SIRS, id_t_tt tidak ditemukan';
-                            }
-                        } else {
-                            $row['ok']  = false;
-                            $row['msg'] = $pesan;
-                        }
-                    }
-                } catch (\Throwable $error) {
-                    $row['ok']  = false;
-                    $row['msg'] = $error->getMessage();
-                }
+        // Isi kiriman dihitung dari master TERKINI (jumlah bed / terpakai bisa berubah sejak rencana disusun).
+        $kamarList = TempatTidurKamar::semuaKamar();
+        $hasil = [];
+        foreach ($this->rencanaSinkron as $indeks => $langkah) {
+            if (!$langkah['bolehDipilih'] || empty($this->pilihanSinkron[$indeks])) {
+                continue;
             }
+            try {
+                $hasil[$indeks] = $this->jalankanLangkahSirs($langkah, $kamarList);
+            } catch (\Throwable $error) {
+                $hasil[$indeks] = ['ok' => false, 'pesan' => $error->getMessage()];
+            }
+            usleep(200_000);   // jeda supaya tidak di-throttle SIRS
+        }
+        if ($hasil === []) {
+            $this->dispatch('toast', type: 'warning', message: 'Tidak ada langkah yang dicentang.');
+            return;
+        }
+        $this->hasilSinkron = $hasil;
 
-            $results[] = $row;
+        $gagal = count(array_filter($hasil, fn ($hasilLangkah) => !$hasilLangkah['ok']));
+        $berhasil = count($hasil) - $gagal;
+        $this->dispatch('toast', type: $gagal === 0 ? 'success' : ($berhasil === 0 ? 'error' : 'warning'),
+            message: "Sinkron SIRS selesai: {$berhasil} berhasil" . ($gagal ? ", {$gagal} gagal" : '') . '.');
+        $this->muatDaftarTempatTidurTerdaftarSirs(false);
+        unset($this->pemetaanSirs, $this->rekapStatusSirs);
+    }
+
+    /** @return array{ok: bool, pesan: string} */
+    private function jalankanLangkahSirs(array $langkah, array $kamarList): array
+    {
+        $data = $langkah['data'];
+        if ($langkah['jenis'] === 'hapus') {
+            return $this->hapusBarisSirs($data['idTTt']);
         }
 
-        $this->sirsBulkResults = $results;
+        $kamar = $kamarList[$data['roomId']] ?? null;
+        if ($kamar === null || !$kamar['aktif'] || $kamar['kapasitas'] < 1 || $kamar['idTtSirs'] === '') {
+            return ['ok' => false, 'pesan' => 'Kamar berubah sejak rencana disusun (nonaktif / tanpa bed / tipe kosong) — susun ulang rencana.'];
+        }
+        if ($langkah['jenis'] === 'gantiKelas') {
+            $hapusLama = $this->hapusBarisSirs($data['idTTtLama']);
+            if (!$hapusLama['ok']) {
+                return ['ok' => false, 'pesan' => 'Gagal menghapus baris tipe lama: ' . $hapusLama['pesan']];
+            }
+        }
+        // tambah / gantiKelas: belum ada baris → POST; perbarui: PUT ke baris yang cocok
+        $kamar['idTTtSirs'] = $langkah['jenis'] === 'perbarui' ? $data['idTTt'] : '';
+        $hasil = $this->kirimTempatTidurSirs($kamar);
+
+        return ['ok' => $hasil['ok'], 'pesan' => $hasil['pesan']];
     }
+
+    /** @return array{ok: bool, pesan: string} — "tidak ditemukan" dihitung berhasil (sudah hilang) */
+    private function hapusBarisSirs(string $idTTt): array
+    {
+        $pertama = $this->sirsHapusTempaTidur($idTTt)->getOriginalContent()['fasyankes'][0] ?? [];
+        $pesan = (string) ($pertama['message'] ?? '-');
+        $sudahHilang = str_contains($pesan, 'tidak ditemukan');
+        if ((string) ($pertama['status'] ?? '') !== '200' && !$sudahHilang) {
+            return ['ok' => false, 'pesan' => $pesan];
+        }
+        DB::table('rsmst_rooms')->where('sirs_id_t_tt', $idTTt)->update(['sirs_id_t_tt' => null]);
+
+        return ['ok' => true, 'pesan' => $sudahHilang ? 'Sudah tidak ada di SIRS' : 'Dihapus'];
+    }
+
 };
 ?>
 
-<div x-data="{ showBulk: false }" x-show="tab === 'sirs'" class="flex flex-col flex-1 overflow-hidden">
+<div x-show="tab === 'sirs'" class="flex flex-col flex-1 overflow-hidden">
 
     {{-- SECTION 1 — Status SIRS --}}
     @php $statSirs = $this->rekapStatusSirs; @endphp
@@ -427,153 +380,11 @@ new class extends Component {
         </div>
     @endif
 
-    {{-- SECTION 2 — Daftarkan Massal SIRS (muncul setelah user tarik Data Terdaftar) --}}
-    @if ($sudahTarikSirs)
-    <div class="border-b border-hairline-soft dark:border-gray-800 shrink-0">
-        <button type="button" @click="showBulk = !showBulk"
-            class="w-full px-5 py-3 flex items-center justify-between hover:bg-surface-soft dark:hover:bg-gray-800/40 transition">
-            <div class="flex items-center gap-2">
-                <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                </svg>
-                <span class="text-sm font-semibold text-body dark:text-gray-200">Daftarkan Massal ke SIRS</span>
-                @if (!empty($sirsBulkResults))
-                    @php
-                        $srsOk2   = collect($sirsBulkResults)->where('ok', true)->count();
-                        $srsFail2 = collect($sirsBulkResults)->where('ok', false)->count();
-                    @endphp
-                    <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-semibold">{{ $srsOk2 }} ok</span>
-                    @if ($srsFail2)<span class="text-[11px] text-red-600 dark:text-red-400 font-mono font-semibold">{{ $srsFail2 }} gagal</span>@endif
-                @else
-                    <span class="text-[11px] text-muted-soft dark:text-gray-500">(klik untuk expand — mapping tipe TT + tombol daftarkan)</span>
-                @endif
-            </div>
-            <svg :class="showBulk ? 'rotate-180' : ''" class="w-4 h-4 text-muted-soft transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-            </svg>
-        </button>
-
-        <div x-show="showBulk" x-transition.opacity x-cloak class="border-t border-hairline-soft dark:border-gray-800 max-h-[55vh] overflow-auto">
-            {{-- Panduan 3-step --}}
-            <div class="px-5 py-3 border-b border-blue-200 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/20">
-                <div class="flex items-start gap-0 flex-wrap">
-                    <div class="flex items-center gap-2 pr-4">
-                        <div class="flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-[11px] font-bold shrink-0">1</div>
-                        <div class="text-[11px] text-muted dark:text-gray-400"><strong class="text-body dark:text-gray-200">Tarik referensi</strong> tipe TT dari Kemenkes</div>
-                    </div>
-                    <div class="flex items-center gap-2 pr-4">
-                        <div class="flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-[11px] font-bold shrink-0">2</div>
-                        <div class="text-[11px] text-muted dark:text-gray-400"><strong class="text-body dark:text-gray-200">Mapping</strong> tiap kelas RS ke tipe TT SIRS</div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <div class="flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-[11px] font-bold shrink-0">3</div>
-                        <div class="text-[11px] text-muted dark:text-gray-400"><strong class="text-body dark:text-gray-200">Klik Daftarkan</strong> — proses semua kamar aktif</div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Mapping Kelas → Tipe TT SIRS --}}
-            <div class="px-5 py-3 border-b border-hairline-soft dark:border-gray-800 bg-green-50/60 dark:bg-green-900/10">
-                <div class="flex items-center justify-between gap-3 mb-2">
-                    <span class="text-xs font-semibold text-green-700 dark:text-green-300">
-                        Mapping Kelas RS &rarr; Kode Tipe TT SIRS
-                        <span class="font-normal text-green-500 dark:text-green-400 ml-1">(untuk kamar yang belum punya id_tt)</span>
-                    </span>
-                    <x-secondary-button wire:click="muatReferensiTempatTidurSirs" wire:loading.attr="disabled"
-                        wire:target="muatReferensiTempatTidurSirs" class="!py-1 !px-2.5 !text-xs shrink-0">
-                        <x-loading size="xs" wire:loading wire:target="muatReferensiTempatTidurSirs" class="mr-1" />
-                        <x-ikon nama="muat-ulang" ukuran="w-3 h-3" class="mr-1" wire:loading.remove wire:target="muatReferensiTempatTidurSirs" />
-                        <span wire:loading.remove wire:target="muatReferensiTempatTidurSirs">Tarik Data SIRS</span>
-                        <span wire:loading wire:target="muatReferensiTempatTidurSirs">Menarik&hellip;</span>
-                    </x-secondary-button>
-                </div>
-
-                {{-- Feedback error / empty --}}
-                @if ($sirsRefError)
-                    <div class="mb-2 px-3 py-2 rounded border-l-4 border-red-500 bg-red-50 dark:bg-red-900/20">
-                        <div class="flex items-start gap-2">
-                            <svg class="w-4 h-4 text-red-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            <div class="flex-1 min-w-0">
-                                <div class="text-xs font-semibold text-red-700 dark:text-red-300">Gagal tarik referensi SIRS</div>
-                                <div class="text-[11px] text-red-600 dark:text-red-400 break-words mt-0.5">{{ $sirsRefError }}</div>
-                                <div class="text-[10px] text-red-500/80 mt-0.5">Cek koneksi API SIRS Kemenkes atau kredensial, lalu klik Tarik Data lagi.</div>
-                            </div>
-                        </div>
-                    </div>
-                @elseif ($sudahTarikSirsRef && empty($sirsRefList))
-                    <div class="mb-2 px-3 py-2 rounded border-l-4 border-amber-400 bg-amber-50 dark:bg-amber-900/20">
-                        <div class="flex items-start gap-2">
-                            <svg class="w-4 h-4 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            <div class="text-[11px] text-amber-700 dark:text-amber-400">
-                                <span class="font-semibold">Referensi kosong.</span> Berhasil terhubung ke SIRS tapi tidak ada data tipe tempat tidur yang dikembalikan.
-                            </div>
-                        </div>
-                    </div>
-                @endif
-
-                <div class="grid grid-cols-5 gap-3">
-                    @foreach (DB::table('rsmst_class')->select('class_id', 'class_desc')->orderBy('class_id')->get() as $kelas)
-                        <div>
-                            <x-input-label :value="$kelas->class_desc" class="truncate" :title="$kelas->class_desc" />
-                            <x-select-input wire:model.live="sirsClassMap.{{ $kelas->class_id }}" class="mt-1 w-full">
-                                <option value="">—</option>
-                                @foreach ($sirsRefList as $referensi)
-                                    <option value="{{ $referensi['kode_tt'] ?? '' }}">{{ $referensi['kode_tt'] ?? '' }} – {{ $referensi['nama_tt'] ?? '' }}</option>
-                                @endforeach
-                                @if (empty($sirsRefList) && !empty($sirsClassMap[$kelas->class_id]))
-                                    <option value="{{ $sirsClassMap[$kelas->class_id] }}" selected>{{ $sirsClassMap[$kelas->class_id] }}</option>
-                                @endif
-                            </x-select-input>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-
-            {{-- Toolbar SIRS + tombol Daftarkan --}}
-            <div class="px-5 py-3 border-b border-hairline-soft dark:border-gray-800 flex items-center justify-between gap-4 bg-surface-soft dark:bg-gray-800/60">
-                @if (!empty($sirsBulkResults))
-                    @php
-                        $srsOk   = collect($sirsBulkResults)->where('ok', true)->count();
-                        $srsFail = collect($sirsBulkResults)->where('ok', false)->count();
-                        $srsSkip = collect($sirsBulkResults)->where('ok', null)->count();
-                    @endphp
-                    <div class="flex items-center gap-3 text-xs">
-                        <span class="text-emerald-600 dark:text-emerald-400 font-mono font-semibold">{{ $srsOk }} ok</span>
-                        @if ($srsFail)<span class="text-red-600 dark:text-red-400 font-mono font-semibold">{{ $srsFail }} gagal</span>@endif
-                        @if ($srsSkip)<span class="text-muted-soft dark:text-gray-500 font-mono">{{ $srsSkip }} dilewati</span>@endif
-                        <span class="text-gray-300 dark:text-gray-600">&middot;</span>
-                        <span class="text-muted-soft dark:text-gray-500">{{ count($sirsBulkResults) }} kamar</span>
-                    </div>
-                @else
-                    <span class="text-xs text-muted-soft dark:text-gray-500 italic">Belum diproses</span>
-                @endif
-                @can('master.kamar.ubah')
-                <x-primary-button wire:click="sinkronBulkKamarKeSirs" wire:loading.attr="disabled" wire:target="sinkronBulkKamarKeSirs" class="shrink-0 gap-2">
-                    <x-loading size="xs" wire:loading wire:target="sinkronBulkKamarKeSirs" />
-                    <x-ikon nama="setujui" wire:loading.remove wire:target="sinkronBulkKamarKeSirs" />
-                    <span wire:loading.remove wire:target="sinkronBulkKamarKeSirs">Daftarkan ke SIRS</span>
-                    <span wire:loading wire:target="sinkronBulkKamarKeSirs">Memproses&hellip;</span>
-                </x-primary-button>
-                @endcan
-            </div>
-
-            {{-- Loading proses bulk --}}
-            <div wire:loading wire:target="sinkronBulkKamarKeSirs" class="flex flex-col items-center justify-center py-10 text-sm text-muted-soft">
-                <x-loading size="md" class="block mb-2" />
-                Mendaftarkan semua kamar ke SIRS Kemenkes&hellip;
-            </div>
-
-            {{-- Hasil bulk --}}
-            <div wire:loading.remove wire:target="sinkronBulkKamarKeSirs">
-                @if (!empty($sirsBulkResults))
-                    @include('pages.master.master-kamar.kelola-kamar.bulk-results', ['rows' => $sirsBulkResults])
-                @endif
-            </div>
-        </div>
-    </div>
-
-    @endif
+    {{-- SINKRONKAN dari master kamar per kamar (rencana → jalankan) --}}
+    @include('pages.master.master-kamar.kelola-kamar.rencana-sinkron', [
+        'namaSistem' => 'SIRS',
+        'penjelasan' => 'SIRS per kamar — tiap kamar aktif ber-bed satu baris dengan tipe TT pilihan di Edit Kamar (mis. KRIS A/B/C); baris SIRS dicocokkan ke kamar lewat id_t_tt & nama kamar.',
+    ])
 
     {{-- SECTION 3 — Data Terdaftar SIRS Online --}}
     <div class="flex-1 overflow-hidden flex flex-col">
@@ -581,7 +392,7 @@ new class extends Component {
             <div class="px-5 py-3 bg-green-50/60 dark:bg-green-900/10 border-b border-green-100 dark:border-green-900/40 shrink-0">
                 <div class="flex items-start gap-2 text-[11px] text-green-700 dark:text-green-300">
                     <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <span>Klik <strong>Ambil Data SIRS</strong> di bawah untuk tarik daftar tempat tidur yang sudah terdaftar di Kemenkes. Setelah ditarik, opsi <strong>Daftarkan Massal</strong> akan muncul di atas untuk tambah kamar yang belum terdaftar.</span>
+                    <span>Klik <strong>Ambil Data SIRS</strong> di bawah untuk tarik daftar tempat tidur yang sudah terdaftar di Kemenkes. Untuk mendaftarkan / merapikan, pakai <strong>Sinkronkan dari Master Kamar</strong> di atas.</span>
                 </div>
             </div>
         @endunless
@@ -726,7 +537,7 @@ new class extends Component {
                                             <div class="text-sm font-semibold text-amber-700 dark:text-amber-400">Data tidak tersedia</div>
                                             <p class="text-xs text-muted dark:text-gray-400 max-w-md">
                                                 Berhasil terhubung ke SIRS Kemenkes, tapi belum ada tempat tidur yang terdaftar.
-                                                Buka <strong>Section Daftarkan Massal</strong> di atas untuk mulai mendaftarkan.
+                                                Pakai <strong>Sinkronkan dari Master Kamar</strong> di atas untuk mendaftarkan.
                                             </p>
                                         </div>
                                     @else

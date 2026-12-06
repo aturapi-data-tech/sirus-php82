@@ -11,53 +11,17 @@ use App\Support\CakupanLocationKamar;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\BPJS\AplicaresTrait;
 use App\Http\Traits\SIRS\SirsTrait;
+use App\Support\Kamar\TempatTidurKamar;
 use App\Http\Traits\SATUSEHAT\LocationTrait;
 
 new class extends Component {
     use WithRenderVersioningTrait, AplicaresTrait, SirsTrait, LocationTrait;
 
-    /**
-     * Mapping id_tt → jenis tempat tidur SIRS Kemenkes (referensi resmi).
-     * Sumber: LOV SIRS /Referensi/tempat_tidur.
-     */
-    private const SIRS_TT_LABEL = [
-        '1'  => 'VVIP/ Super VIP',
-        '2'  => 'VIP',
-        '3'  => 'Kelas I',
-        '4'  => 'Kelas II',
-        '5'  => 'Kelas III',
-        '6'  => 'ICU Tanpa Ventilator',
-        '7'  => 'HCU',
-        '8'  => 'ICCU/ICVCU Tanpa Ventilator',
-        '9'  => 'RICU Tanpa Ventilator',
-        '10' => 'NICU Tanpa Ventilator',
-        '11' => 'PICU Tanpa Ventilator',
-        '12' => 'Isolasi',
-        '14' => 'Perinatologi',
-        '24' => 'ICU Tekanan Negatif dengan Ventilator',
-        '25' => 'ICU Tekanan Negatif tanpa Ventilator',
-        '26' => 'ICU Tanpa Tekanan Negatif Dengan Ventilator',
-        '27' => 'ICU Tanpa Tekanan Negatif Tanpa Ventilator',
-        '28' => 'Isolasi Tekanan Negatif',
-        '29' => 'Isolasi Tanpa Tekanan Negatif',
-        '30' => 'NICU Khusus Covid',
-        '31' => 'PICU Khusus Covid',
-        '32' => 'IGD Khusus Covid',
-        '33' => 'VK (TT Observasi di R Bersalin) Khusus Covid',
-        '34' => 'Isolasi Perinatologi Khusus Covid',
-        '36' => 'VK (TT Observasi di R Bersalin) Non Covid',
-        '37' => 'Intermediate Ward (IGD)',
-        '38' => 'ICU Dengan Ventilator',
-        '39' => 'NICU Dengan Ventilator',
-        '40' => 'PICU Dengan Ventilator',
-        '50' => 'RICU Dengan Ventilator',
-        '51' => 'ICCU/ICVCU Dengan Ventilator',
-        '52' => 'KRIS JKN',
-    ];
+    // Label tipe TT SIRS: App\Support\Kamar\TempatTidurKamar::LABEL_TIPE_SIRS (satu sumber).
 
     public function sirsTtLabelOf(?string $id): string
     {
-        return self::SIRS_TT_LABEL[(string) ($id ?? '')] ?? '';
+        return TempatTidurKamar::LABEL_TIPE_SIRS[(string) ($id ?? '')] ?? '';
     }
 
     #[Locked]
@@ -84,7 +48,6 @@ new class extends Component {
 
     // ─── Aplicares ────────────────────────────────────────────
     public string $kodekelas    = '';
-    public array  $aplicDaftar  = ['kapasitas' => '0', 'tersedia' => '0', 'tersediapria' => '0', 'tersediawanita' => '0', 'tersediapriawanita' => '0'];
     public array  $aplicList    = [];
     public bool   $loadingAplic = false;
     public string $aplicError   = '';
@@ -92,7 +55,6 @@ new class extends Component {
     // ─── SIRS ─────────────────────────────────────────────────
     public string $idTt        = '';
     public string $idTTt       = '';
-    public array  $sirsDaftar  = ['jumlah_ruang' => '1', 'jumlah' => '0', 'terpakai' => '0', 'covid' => '0'];
     public array  $sirsList    = [];
     public bool   $loadingSirs = false;
     public string $sirsError   = '';
@@ -150,23 +112,9 @@ new class extends Component {
             'room_uuid'       => (string) ($row->room_uuid ?? ''),
         ];
 
-        $jumlahBed       = DB::table('rsmst_beds')->where('room_id', $roomId)->count();
         $this->kodekelas = (string) ($row->aplic_kodekelas ?? '');
         $this->idTt      = (string) ($row->sirs_id_tt ?? '');
         $this->idTTt     = (string) ($row->sirs_id_t_tt ?? '');
-        $this->aplicDaftar = [
-            'kapasitas'          => (string) $jumlahBed,
-            'tersedia'           => (string) $jumlahBed,
-            'tersediapria'       => '0',
-            'tersediawanita'     => '0',
-            'tersediapriawanita' => '0',
-        ];
-        $this->sirsDaftar = [
-            'jumlah_ruang' => '1',
-            'jumlah'       => (string) $jumlahBed,
-            'terpakai'     => '0',
-            'covid'        => '0',
-        ];
 
         $this->incrementVersion('modal');
         $this->dispatch('open-modal', name: 'master-kamar-kamar');
@@ -390,68 +338,6 @@ new class extends Component {
         $this->aplicList                    = [];
     }
 
-    #[Authorize('master.kamar.ubah')]
-    public function daftarkanAplic(): void
-    {
-        $roomId = $this->formKamar['room_id'];
-        if (! $roomId || ! $this->kodekelas) {
-            $this->dispatch('toast', type: 'error', message: 'Simpan kamar dan isi Kode Aplicares terlebih dahulu.');
-            return;
-        }
-
-        $room = DB::table('rsmst_rooms as r')
-            ->leftJoin('rsmst_class as c', 'r.class_id', '=', 'c.class_id')
-            ->leftJoin('rsmst_bangsals as b', 'r.bangsal_id', '=', 'b.bangsal_id')
-            ->where('r.room_id', $roomId)
-            ->selectRaw('r.room_name, c.class_desc, b.bangsal_name')
-            ->first();
-
-        // Ganti apostrof ASCII (0x27) dengan typographic apostrophe (U+2019) —
-        // SIRS server reject payload yang mengandung "'", diganti lossless visually.
-        $namaruang = trim(str_replace("'", "\u{2019}",
-            ($room->bangsal_name ?? '') . ' - ' . ($room->room_name ?? '') . ' - ' . ($room->class_desc ?? '')));
-        $payload   = [
-            'kodekelas'          => $this->kodekelas,
-            'koderuang'          => $roomId,
-            'namaruang'          => $namaruang,
-            'kapasitas'          => (int) $this->aplicDaftar['kapasitas'],
-            'tersedia'           => (int) $this->aplicDaftar['tersedia'],
-            'tersediapria'       => (int) $this->aplicDaftar['tersediapria'],
-            'tersediawanita'     => (int) $this->aplicDaftar['tersediawanita'],
-            'tersediapriawanita' => (int) $this->aplicDaftar['tersediapriawanita'],
-        ];
-
-        try {
-            $res  = $this->ruanganBaru($payload)->getOriginalContent();
-            $code = $res['metadata']['code'] ?? 500;
-
-            if ($code == 1) {
-                DB::table('rsmst_rooms')->where('room_id', $roomId)->update(['aplic_kodekelas' => $this->kodekelas]);
-                $this->formKamar['aplic_kodekelas'] = $this->kodekelas;
-                CakupanLocationKamar::lupakan();
-                $this->dispatch('master.kamar.saved', entity: 'kamar');
-                $this->dispatch('toast', type: 'success', message: 'Ruangan berhasil didaftarkan ke Aplicares & disimpan.');
-                return;
-            }
-
-            $resUpd  = $this->updateKetersediaanTempatTidur($payload)->getOriginalContent();
-            $codeUpd = $resUpd['metadata']['code'] ?? 500;
-            $msgUpd  = $resUpd['metadata']['message'] ?? '-';
-
-            if ($codeUpd == 1) {
-                DB::table('rsmst_rooms')->where('room_id', $roomId)->update(['aplic_kodekelas' => $this->kodekelas]);
-                $this->formKamar['aplic_kodekelas'] = $this->kodekelas;
-                CakupanLocationKamar::lupakan();
-                $this->dispatch('master.kamar.saved', entity: 'kamar');
-                $this->dispatch('toast', type: 'success', message: 'Data ruangan di Aplicares diperbarui & disimpan.');
-            } else {
-                $this->dispatch('toast', type: 'error', message: "Gagal Aplicares: {$msgUpd}");
-            }
-        } catch (\Throwable $e) {
-            $this->dispatch('toast', type: 'error', message: 'Error Aplicares: ' . $e->getMessage());
-        }
-    }
-
     // ─── SIRS ─────────────────────────────────────────────────
     public function fetchSirs(): void
     {
@@ -480,123 +366,6 @@ new class extends Component {
         $this->sirsList                = [];
     }
 
-    #[Authorize('master.kamar.ubah')]
-    public function daftarkanSirs(): void
-    {
-        $roomId = $this->formKamar['room_id'];
-        if (! $this->idTt) {
-            $this->dispatch('toast', type: 'error', message: 'Isi SIRS id_tt terlebih dahulu.');
-            return;
-        }
-
-        $room = DB::table('rsmst_rooms as r')
-            ->leftJoin('rsmst_class as c', 'r.class_id', '=', 'c.class_id')
-            ->leftJoin('rsmst_bangsals as b', 'r.bangsal_id', '=', 'b.bangsal_id')
-            ->where('r.room_id', $roomId)
-            ->selectRaw('r.room_name, c.class_desc, b.bangsal_name')
-            ->first();
-
-        // Ganti apostrof ASCII (0x27) dengan typographic apostrophe (U+2019) —
-        // SIRS server reject payload yang mengandung "'", diganti lossless visually.
-        $namaRuang = trim(str_replace("'", "\u{2019}",
-            ($room->bangsal_name ?? '') . ' - ' . ($room->room_name ?? '') . ' - ' . ($room->class_desc ?? '')));
-        $isUpdate  = ! empty($this->idTTt);
-        $payload   = [
-            'ruang'               => $namaRuang,
-            'jumlah_ruang'        => (int) $this->sirsDaftar['jumlah_ruang'],
-            'jumlah'              => (int) $this->sirsDaftar['jumlah'],
-            'terpakai'            => (int) $this->sirsDaftar['terpakai'],
-            'terpakai_suspek'     => 0,
-            'terpakai_konfirmasi' => 0,
-            'antrian'             => 0,
-            'prepare'             => 0,
-            'prepare_plan'        => 0,
-            'covid'               => (int) $this->sirsDaftar['covid'],
-        ];
-
-        try {
-            if ($isUpdate) {
-                $res    = $this->sirsUpdateTempaTidur([...$payload, 'id_t_tt' => $this->idTTt])->getOriginalContent();
-                $first  = $res['fasyankes'][0] ?? [];
-                $status = (string) ($first['status'] ?? '500');
-                $msg    = $first['message'] ?? '-';
-
-                if ($status === '200') {
-                    DB::table('rsmst_rooms')->where('room_id', $roomId)->update(['sirs_id_tt' => $this->idTt]);
-                    $this->formKamar['sirs_id_tt'] = $this->idTt;
-                    CakupanLocationKamar::lupakan();
-                    $this->dispatch('master.kamar.saved', entity: 'kamar');
-                    $this->dispatch('toast', type: 'success', message: 'Data tempat tidur SIRS diperbarui & disimpan.');
-                    return;
-                }
-
-                // Fallback: id_t_tt lokal sudah tidak ada di SIRS (dihapus/stale) → null-kan lalu daftar ulang
-                if (str_contains($msg, 'tidak ditemukan')) {
-                    $this->idTTt                     = '';
-                    $this->formKamar['sirs_id_t_tt'] = '';
-                    DB::table('rsmst_rooms')->where('room_id', $roomId)->update(['sirs_id_t_tt' => null]);
-                    $this->dispatch('toast', type: 'info', message: 'id_t_tt lama tidak dikenal SIRS — mencoba daftar ulang…');
-                    // lanjut ke blok insert di bawah
-                } else {
-                    $this->dispatch('toast', type: 'error', message: "Gagal update SIRS: {$msg}");
-                    return;
-                }
-            }
-
-            // Insert baru — juga dipakai sebagai fallback setelah update gagal "tidak ditemukan"
-            $res    = $this->sirsKirimTempaTidur([...$payload, 'id_tt' => $this->idTt])->getOriginalContent();
-            $first  = $res['fasyankes'][0] ?? [];
-            $status = (string) ($first['status'] ?? '500');
-            $msg    = $first['message'] ?? '-';
-
-            if ($status === '200' && str_contains($msg, 'sudah ada')) {
-                $listRes = $this->sirsGetTempaTidur()->getOriginalContent();
-                $match   = collect($listRes['fasyankes'] ?? [])->first(
-                    fn($r) => (string) ($r['id_tt'] ?? '') === $this->idTt && ($r['id_t_tt'] ?? null) !== null
-                );
-
-                if ($match) {
-                    $idTTt       = (string) $match['id_t_tt'];
-                    $this->idTTt = $idTTt;
-                    $resUpd      = $this->sirsUpdateTempaTidur([...$payload, 'id_t_tt' => $idTTt])->getOriginalContent();
-                    $firstU      = $resUpd['fasyankes'][0] ?? [];
-                    $statusU     = (string) ($firstU['status'] ?? '500');
-
-                    if ($statusU === '200') {
-                        DB::table('rsmst_rooms')->where('room_id', $roomId)
-                            ->update(['sirs_id_tt' => $this->idTt, 'sirs_id_t_tt' => $idTTt]);
-                        $this->formKamar['sirs_id_tt']   = $this->idTt;
-                        $this->formKamar['sirs_id_t_tt'] = $idTTt;
-                        CakupanLocationKamar::lupakan();
-                        $this->dispatch('master.kamar.saved', entity: 'kamar');
-                        $this->dispatch('toast', type: 'success', message: 'Data sudah ada di SIRS — berhasil diperbarui & disimpan.');
-                    } else {
-                        $this->dispatch('toast', type: 'error', message: 'Gagal update SIRS: ' . ($firstU['message'] ?? '-'));
-                    }
-                } else {
-                    $this->dispatch('toast', type: 'warning', message: 'Data sudah ada di SIRS tapi id_t_tt tidak ditemukan. Cek tab Ketersediaan SIRS.');
-                }
-                return;
-            }
-
-            if ($status === '200') {
-                $idTTt                           = (string) ($first['id_t_tt'] ?? '');
-                $this->idTTt                     = $idTTt;
-                $this->formKamar['sirs_id_t_tt'] = $idTTt;
-                DB::table('rsmst_rooms')->where('room_id', $roomId)
-                    ->update(['sirs_id_tt' => $this->idTt, 'sirs_id_t_tt' => $idTTt ?: null]);
-                $this->formKamar['sirs_id_tt'] = $this->idTt;
-                CakupanLocationKamar::lupakan();
-                $this->dispatch('master.kamar.saved', entity: 'kamar');
-                $this->dispatch('toast', type: 'success', message: 'Tempat tidur berhasil didaftarkan ke SIRS & disimpan.');
-            } else {
-                $this->dispatch('toast', type: 'error', message: "Gagal daftar SIRS: {$msg}");
-            }
-        } catch (\Throwable $e) {
-            $this->dispatch('toast', type: 'error', message: 'Error SIRS: ' . $e->getMessage());
-        }
-    }
-
     public function closeModal(): void
     {
         $this->resetAll();
@@ -610,12 +379,10 @@ new class extends Component {
         $this->kodekelas   = '';
         $this->aplicList   = [];
         $this->aplicError  = '';
-        $this->aplicDaftar = ['kapasitas' => '0', 'tersedia' => '0', 'tersediapria' => '0', 'tersediawanita' => '0', 'tersediapriawanita' => '0'];
         $this->idTt        = '';
         $this->idTTt       = '';
         $this->sirsList    = [];
         $this->sirsError   = '';
-        $this->sirsDaftar  = ['jumlah_ruang' => '1', 'jumlah' => '0', 'terpakai' => '0', 'covid' => '0'];
         $this->resetValidation();
     }
 };
@@ -777,45 +544,9 @@ new class extends Component {
                                             </div>
                                         @endif
 
-                                        @if ($kodekelas)
-                                            <div class="mt-3 rounded-xl border border-dashed border-blue-300 dark:border-blue-700
-                                                        bg-blue-50/40 dark:bg-blue-900/10 p-4 space-y-3">
-                                                <p class="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wide">
-                                                    Kirim Ketersediaan ke Aplicares
-                                                </p>
-                                                <div class="grid grid-cols-5 gap-2">
-                                                    <div>
-                                                        <x-input-label value="Kapasitas" />
-                                                        <x-text-input wire:model.live="aplicDaftar.kapasitas" type="number" min="0" class="w-full mt-1" />
-                                                    </div>
-                                                    <div>
-                                                        <x-input-label value="Tersedia" />
-                                                        <x-text-input wire:model.live="aplicDaftar.tersedia" type="number" min="0" class="w-full mt-1" />
-                                                    </div>
-                                                    <div>
-                                                        <x-input-label value="Pria" />
-                                                        <x-text-input wire:model.live="aplicDaftar.tersediapria" type="number" min="0" class="w-full mt-1" />
-                                                    </div>
-                                                    <div>
-                                                        <x-input-label value="Wanita" />
-                                                        <x-text-input wire:model.live="aplicDaftar.tersediawanita" type="number" min="0" class="w-full mt-1" />
-                                                    </div>
-                                                    <div>
-                                                        <x-input-label value="Campuran" />
-                                                        <x-text-input wire:model.live="aplicDaftar.tersediapriawanita" type="number" min="0" class="w-full mt-1" />
-                                                    </div>
-                                                </div>
-                                                <x-info-button wire:click="daftarkanAplic" wire:loading.attr="disabled" wire:target="daftarkanAplic">
-                                                    <x-loading size="xs" wire:loading wire:target="daftarkanAplic" />
-                                                    <x-ikon nama="setujui" ukuran="w-3.5 h-3.5" class="mr-1" wire:loading.remove wire:target="daftarkanAplic" />
-                                                    Daftarkan / Update ke Aplicares
-                                                </x-info-button>
-                                                <p class="text-[11px] text-blue-500/70 dark:text-blue-400/60">
-                                                    Kode ruang: <span class="font-mono font-semibold">{{ $formKamar['room_id'] }}</span>
-                                                    · Kelas: <span class="font-mono font-semibold">{{ $kodekelas }}</span>
-                                                </p>
-                                            </div>
-                                        @endif
+                                        <p class="mt-2 text-[11px] text-muted dark:text-gray-400">
+                                            Pilih kode lalu <strong>Simpan</strong>. Pengiriman ke Aplicares lewat <strong>Kelola Aplicares · SIRS · SATUSEHAT → Sinkronkan dari Master Kamar</strong>.
+                                        </p>
                                     </div>
 
                                     {{-- ── SIRS ── --}}
@@ -870,47 +601,17 @@ new class extends Component {
                                             <div>
                                                 <x-input-label value="ID Record SIRS (id_t_tt)" />
                                                 <p class="text-[11px] text-muted-soft dark:text-gray-500 mb-1">
-                                                    Terisi otomatis setelah kamar berhasil didaftarkan ke SIRS.
+                                                    Terisi otomatis saat Sinkronkan SIRS (satu baris SIRS per kamar).
                                                 </p>
                                                 <x-text-input :value="$idTTt" maxlength="20"
                                                     class="w-full font-mono bg-surface-soft dark:bg-gray-800/60"
-                                                    readonly placeholder="Otomatis terisi setelah daftar…" />
+                                                    readonly placeholder="Otomatis terisi saat sinkron…" />
                                             </div>
                                         </div>
 
-                                        @if ($idTt)
-                                            <div class="mt-3 rounded-xl border border-dashed border-green-300 dark:border-green-700
-                                                        bg-green-50/40 dark:bg-green-900/10 p-4 space-y-3">
-                                                <p class="text-xs font-semibold text-green-600 dark:text-green-400 uppercase tracking-wide">
-                                                    {{ $idTTt ? 'Perbarui Data di SIRS' : 'Kirim Data ke SIRS Kemenkes' }}
-                                                </p>
-                                                <div class="grid grid-cols-3 gap-3">
-                                                    <div>
-                                                        <x-input-label value="Jml Ruang" />
-                                                        <x-text-input wire:model.live="sirsDaftar.jumlah_ruang" type="number" min="0" class="w-full mt-1" />
-                                                    </div>
-                                                    <div>
-                                                        <x-input-label value="Jumlah Bed" />
-                                                        <x-text-input wire:model.live="sirsDaftar.jumlah" type="number" min="0" class="w-full mt-1" />
-                                                    </div>
-                                                    <div>
-                                                        <x-input-label value="Terpakai" />
-                                                        <x-text-input wire:model.live="sirsDaftar.terpakai" type="number" min="0" class="w-full mt-1" />
-                                                    </div>
-                                                </div>
-                                                <x-toggle wire:model.live="sirsDaftar.covid" trueValue="1" falseValue="0" label="Ruang COVID" />
-                                                <x-primary-button wire:click="daftarkanSirs" wire:loading.attr="disabled" wire:target="daftarkanSirs">
-                                                    <x-loading size="xs" wire:loading wire:target="daftarkanSirs" />
-                                                    <x-ikon nama="kirim" ukuran="w-3.5 h-3.5" class="mr-1" wire:loading.remove wire:target="daftarkanSirs" />
-                                                    {{ $idTTt ? 'Perbarui Data di SIRS' : 'Kirim Data ke SIRS Kemenkes' }}
-                                                </x-primary-button>
-                                                @if ($idTTt)
-                                                    <p class="text-[11px] text-green-500/70 dark:text-green-400/60">
-                                                        id_t_tt: <span class="font-mono font-semibold">{{ $idTTt }}</span>
-                                                    </p>
-                                                @endif
-                                            </div>
-                                        @endif
+                                        <p class="mt-2 text-[11px] text-muted dark:text-gray-400">
+                                            Pilih kode lalu <strong>Simpan</strong>. Pengiriman ke SIRS lewat <strong>Kelola Aplicares · SIRS · SATUSEHAT → Sinkronkan dari Master Kamar</strong>.
+                                        </p>
                                     </div>
 
                                 </div>{{-- end kanan --}}

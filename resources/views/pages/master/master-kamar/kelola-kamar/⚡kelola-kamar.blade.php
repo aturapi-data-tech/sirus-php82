@@ -33,16 +33,17 @@
 // │                                                                     │
 // │  aplicares/⚡tab-aplicares.blade.php  tab BPJS Aplicares            │
 // │  sirs/⚡tab-sirs.blade.php            tab SIRS Kemenkes             │
-// │     masing-masing: Section 1 status, Pemetaan dua arah,            │
-// │     Section 2 Daftarkan Massal, Section 3 Data Terdaftar online    │
+// │     masing-masing: status, Pemetaan dua arah, Sinkronkan dari      │
+// │     Master Kamar (rencana → jalankan), Data Terdaftar online       │
 // │  satusehat/⚡tab-satusehat.blade.php  tab Location SATUSEHAT        │
 // │     tarik Location + Pemetaan dua arah + Nonaktifkan/Aktifkan      │
 // │                                                                     │
 // │  pemetaan-kamar.blade.php                                           │
-// │     Shared partial — tabel pemetaan (App\Support\PemetaanKamar).    │
+// │     Shared partial — tabel pemetaan (App\Support\Kamar\PemetaanKamar).    │
 // │                                                                     │
-// │  bulk-results.blade.php                                             │
-// │     Shared partial — tabel hasil proses bulk (ok/gagal/dilewati).   │
+// │  rencana-sinkron.blade.php                                          │
+// │     Shared partial — Sinkronkan dari Master Kamar (Aplicares, SIRS):│
+// │     Susun Rencana → centang → Jalankan (App\Support\Kamar\...).    │
 // │                                                                     │
 // └─────────────────────────────────────────────────────────────────────┘
 //
@@ -52,15 +53,15 @@
 // │                                                                     │
 // │  Tombol [Kelola Aplicares & SIRS] di HEADER master-bangsal.blade.php│
 // │  → Alpine $dispatch('registrasi.openKelolaAplicaresSirs')           │
-// │  → #[On] cangkang buka modal; tiap tab #[On] reset bulk + peta kelas│
+// │  → #[On] cangkang buka modal; tiap tab #[On] buang rencana lama    │
 // │                                                                     │
 // │  Alur per tab di dalam modal:                                       │
 // │   1. User buka tab (Aplicares / SIRS)                               │
 // │   2. Section 1 tampilkan rekap lokal vs online (lazy computed)       │
 // │   3. User klik "Ambil Data" di Section 3 → tarik dari API online    │
 // │      → toast feedback (success/info/error) + error box persistent   │
-// │   4. Setelah tarik, Section 2 muncul dengan opsi Daftarkan Massal   │
-// │      untuk kamar yang belum terdaftar (mapping kelas + bulk POST)   │
+// │   4. Sinkronkan: Susun Rencana (tambah/perbarui/hapus/lewati,     │
+// │      master kamar = acuan) → centang → Jalankan. SIRS per kamar.    │
 // │   5. Section 3 tabel daftar ruangan + aksi:                          │
 // │      - Hapus (dari sisi online)                                     │
 // │      - Samakan Kapasitas (khusus Aplicares, kalau ada mismatch)     │
@@ -84,7 +85,7 @@ new class extends Component {
     /** Tab baru dipasang setelah modal pertama kali dibuka — halaman Master Kamar tak ikut menanggung query tab. */
     public bool $sudahDibuka = false;
 
-    /* --- Buka modal (tombol di header master-bangsal). Tiap tab ikut mendengar event ini untuk reset bulk. --- */
+    /* --- Buka modal (tombol di header master-bangsal). Tiap tab ikut mendengar event ini untuk membuang rencana lama. --- */
     #[On('registrasi.openKelolaAplicaresSirs')]
     public function openKelolaAplicaresSirs(): void
     {
@@ -99,11 +100,9 @@ new class extends Component {
     {{-- ══════════════════════════════════════════════════════════════════
          MODAL TERPADU: KELOLA APLICARES & SIRS
          Gabungan dari 2 modal lama (bulk-daftar-kamar + ketersediaan-kamar).
-         Struktur: 3 tab (Aplicares, SIRS, SATUSEHAT). Aplicares & SIRS × 3 section + Pemetaan dua arah;
-         SATUSEHAT = tarik Location + Pemetaan (baca saja). Pemetaan: App\Support\PemetaanKamar + partial pemetaan-kamar.
-           1. Status ringkas (lokal vs online, mismatch, belum terdaftar)
-           2. Daftarkan Massal (collapsible — mapping + tombol Daftarkan)
-           3. Data Terdaftar Online (tarik data + tabel + Hapus + Samakan)
+         Struktur: 3 tab (Aplicares, SIRS, SATUSEHAT) — satu folder per tab.
+           Aplicares & SIRS: status, Pemetaan dua arah, Sinkronkan dari Master Kamar, Data Terdaftar online.
+           SATUSEHAT: tarik Location + Pemetaan + aksi manual per baris (sinkron otomatis DITUNDA).
          ══════════════════════════════════════════════════════════════════ --}}
     <x-modal name="kelola-aplicares-sirs" size="full" height="full" focusable>
         <div x-data="{ tab: 'aplicares' }" class="flex flex-col h-[calc(100vh-8rem)]">

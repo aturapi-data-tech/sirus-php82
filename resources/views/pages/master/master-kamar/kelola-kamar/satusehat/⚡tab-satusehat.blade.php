@@ -3,14 +3,14 @@
 // Bagian dari modal "Kelola Kamar": ../⚡kelola-kamar.blade.php = cangkang modal + bar tab;
 // satu tab = satu komponen = satu file, state & aksinya sendiri.
 // Root <div> ber-x-show="tab === '…'": `tab` milik x-data cangkang (scope Alpine diwarisi lewat DOM).
-// Tabel pemetaan dua arah: App\Support\PemetaanKamar + partial pemetaan-kamar.blade.php (dipakai 3 tab).
+// Tabel pemetaan dua arah: App\Support\Kamar\PemetaanKamar + partial pemetaan-kamar.blade.php (dipakai 3 tab).
 
 use Livewire\Component;
 use Livewire\Attributes\Authorize;
 use Livewire\Attributes\Computed;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\SATUSEHAT\LocationTrait;
-use App\Support\PemetaanKamar;
+use App\Support\Kamar\PemetaanKamar;
 
 new class extends Component {
     use LocationTrait;

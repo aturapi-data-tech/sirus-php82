@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Support;
+namespace App\Support\Kamar;
 
+use App\Support\CakupanLocationKamar;
 use Illuminate\Support\Facades\DB;
 
 /**

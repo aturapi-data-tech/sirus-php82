@@ -5,48 +5,13 @@ use Livewire\Attributes\Authorize;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\BPJS\AplicaresTrait;
 use App\Http\Traits\SIRS\SirsTrait;
+use App\Http\Traits\SIRS\KirimTempatTidurSirsTrait;
+use App\Support\Kamar\TempatTidurKamar;
 
 new class extends Component {
-    use AplicaresTrait, SirsTrait;
+    use AplicaresTrait, SirsTrait, KirimTempatTidurSirsTrait;
 
-    /**
-     * Mapping id_tt → jenis tempat tidur SIRS Kemenkes (referensi resmi).
-     * Sumber: LOV SIRS /Referensi/tempat_tidur yang dipakai di form master kamar.
-     */
-    private const SIRS_TT_LABEL = [
-        '1'  => 'VVIP/ Super VIP',
-        '2'  => 'VIP',
-        '3'  => 'Kelas I',
-        '4'  => 'Kelas II',
-        '5'  => 'Kelas III',
-        '6'  => 'ICU Tanpa Ventilator',
-        '7'  => 'HCU',
-        '8'  => 'ICCU/ICVCU Tanpa Ventilator',
-        '9'  => 'RICU Tanpa Ventilator',
-        '10' => 'NICU Tanpa Ventilator',
-        '11' => 'PICU Tanpa Ventilator',
-        '12' => 'Isolasi',
-        '14' => 'Perinatologi',
-        '24' => 'ICU Tekanan Negatif dengan Ventilator',
-        '25' => 'ICU Tekanan Negatif tanpa Ventilator',
-        '26' => 'ICU Tanpa Tekanan Negatif Dengan Ventilator',
-        '27' => 'ICU Tanpa Tekanan Negatif Tanpa Ventilator',
-        '28' => 'Isolasi Tekanan Negatif',
-        '29' => 'Isolasi Tanpa Tekanan Negatif',
-        '30' => 'NICU Khusus Covid',
-        '31' => 'PICU Khusus Covid',
-        '32' => 'IGD Khusus Covid',
-        '33' => 'VK (TT Observasi di R Bersalin) Khusus Covid',
-        '34' => 'Isolasi Perinatologi Khusus Covid',
-        '36' => 'VK (TT Observasi di R Bersalin) Non Covid',
-        '37' => 'Intermediate Ward (IGD)',
-        '38' => 'ICU Dengan Ventilator',
-        '39' => 'NICU Dengan Ventilator',
-        '40' => 'PICU Dengan Ventilator',
-        '50' => 'RICU Dengan Ventilator',
-        '51' => 'ICCU/ICVCU Dengan Ventilator',
-        '52' => 'KRIS JKN',
-    ];
+    // Label tipe TT SIRS: App\Support\Kamar\TempatTidurKamar::LABEL_TIPE_SIRS (dipakai bersama Kelola Kamar).
 
     /* -------------------------
      | State
@@ -97,7 +62,7 @@ new class extends Component {
                     'class_id' => $r->class_id,
                     'aplic_kodekelas' => (string) ($r->aplic_kodekelas ?? ''),
                     'sirs_id_tt' => (string) ($r->sirs_id_tt ?? ''),
-                    'sirs_tt_label' => self::SIRS_TT_LABEL[(string) ($r->sirs_id_tt ?? '')] ?? '',
+                    'sirs_tt_label' => TempatTidurKamar::LABEL_TIPE_SIRS[(string) ($r->sirs_id_tt ?? '')] ?? '',
                     'id_t_tt_sirs' => $r->sirs_id_t_tt ?? null ?: null,
                     'kapasitas' => $kapasitas,
                     'terpakai' => $terpakai,
@@ -230,16 +195,22 @@ new class extends Component {
 
         $this->rows[$index]['status_aplic'] = 'loading';
 
-        $payload = [
-            'kodekelas' => $row['aplic_kodekelas'],
-            'koderuang' => $row['room_id'],
-            'namaruang' => trim($row['rs_namakamar'] . ' ' . $row['rs_namakelas']),
-            'kapasitas' => $row['kapasitas'] ?: 1,
+        if ($row['kapasitas'] < 1) {
+            // Dulu dikirim kapasitas palsu 1 — kamar tanpa bed tidak dilaporkan ke Aplicares.
+            $this->rows[$index]['status_aplic'] = 'skip';
+            $this->rows[$index]['pesan_aplic'] = 'Kamar belum punya bed';
+            return;
+        }
+
+        // Format sama dengan Kelola Kamar → Sinkronkan & Edit Kamar (App\Support\Kamar\TempatTidurKamar).
+        $payload = TempatTidurKamar::payloadAplicares([
+            'roomId' => $row['room_id'],
+            'namaKamar' => $row['rs_namakamar'],
+            'namaBangsal' => $row['rs_namabangsal'],
+            'namaKelas' => $row['rs_namakelas'],
+            'kapasitas' => $row['kapasitas'],
             'tersedia' => $row['tersedia'],
-            'tersediapria' => 0,
-            'tersediawanita' => 0,
-            'tersediapriawanita' => $row['tersedia'],
-        ];
+        ], $row['aplic_kodekelas']);
 
         try {
             $res = $this->updateKetersediaanTempatTidur($payload)->getOriginalContent();
@@ -289,113 +260,87 @@ new class extends Component {
     #[Authorize('ri.update-tt.kirim')]
     public function kirimSirsSatu(int $index): void
     {
+        $this->kirimSirsKamar($index, ...$this->siapkanKirimSirs());
+    }
+
+    /**
+     * Data bersama sekali tarik: master kamar terkini + pemetaan baris SIRS ↔ kamar (TempatTidurKamar::petakanSirs).
+     * SIRS satu baris per kamar; id_t_tt diambil dari pemetaan, bukan langsung rsmst_rooms (data lama berbagi id).
+     *
+     * @return array{0: array, 1: ?array} [kamarList, peta|null bila tarik SIRS gagal]
+     */
+    private function siapkanKirimSirs(): array
+    {
+        $kamarList = TempatTidurKamar::semuaKamar();
+        try {
+            $online = $this->sirsGetTempaTidur()->getOriginalContent()['fasyankes'] ?? null;
+        } catch (\Throwable $e) {
+            $online = null;
+        }
+
+        return [$kamarList, is_array($online) ? TempatTidurKamar::petakanSirs($kamarList, $online) : null];
+    }
+
+    private function kirimSirsKamar(int $index, array $kamarList, ?array $peta): void
+    {
         $row = $this->rows[$index] ?? null;
         if (!$row) {
             return;
         }
-
-        if (!$row['sirs_id_tt']) {
-            $this->rows[$index]['status_sirs'] = 'skip';
-            $this->rows[$index]['pesan_sirs'] = 'id_tt SIRS belum diisi';
+        $tandai = function (string $status, string $pesan) use ($index) {
+            $this->rows[$index]['status_sirs'] = $status;
+            $this->rows[$index]['pesan_sirs'] = $pesan;
+        };
+        $kamar = $kamarList[$row['room_id']] ?? null;
+        if (!$row['sirs_id_tt'] || $kamar === null) {
+            $tandai('skip', 'Tipe TT SIRS belum dipilih di Edit Kamar');
             return;
         }
-
-        $this->rows[$index]['status_sirs'] = 'loading';
-
-        $payload = [
-            'ruang' => trim($row['rs_namakamar'] . ' ' . $row['rs_namakelas']),
-            'jumlah_ruang' => 1,
-            'jumlah' => $row['kapasitas'] ?: 1,
-            'terpakai' => $row['terpakai'],
-            'terpakai_suspek' => 0,
-            'terpakai_konfirmasi' => 0,
-            'antrian' => 0,
-            'prepare' => 0,
-            'prepare_plan' => 0,
-            'covid' => 0,
-        ];
+        if ($kamar['kapasitas'] < 1) {
+            $tandai('skip', 'Kamar belum punya bed');
+            return;
+        }
+        if ($peta === null) {
+            $tandai('error', 'Gagal menarik data SIRS — coba lagi');
+            return;
+        }
+        $rowSirs = $peta['perKamar'][$kamar['roomId']] ?? null;
+        if ($rowSirs !== null && $rowSirs['idTt'] !== $kamar['idTtSirs']) {
+            $tandai('skip', "Tipe di SIRS ({$rowSirs['tipe']}) beda dengan master — rapikan lewat Master Kamar → Kelola Kamar → Sinkronkan");
+            return;
+        }
+        $kamar['idTTtSirs'] = $rowSirs['idTTt'] ?? '';
 
         try {
-            if ($row['id_t_tt_sirs']) {
-                // PUT — sudah punya id_t_tt
-                $res = $this->sirsUpdateTempaTidur(array_merge($payload, ['id_t_tt' => $row['id_t_tt_sirs']]))->getOriginalContent();
-                $first = $res['fasyankes'][0] ?? [];
-                $ok = ((string) ($first['status'] ?? '')) === '200';
-                $msg = $first['message'] ?? '-';
-            } else {
-                // POST — daftar baru
-                $res = $this->sirsKirimTempaTidur(array_merge($payload, ['id_tt' => $row['sirs_id_tt']]))->getOriginalContent();
-                $first = $res['fasyankes'][0] ?? [];
-                $status = (string) ($first['status'] ?? '');
-                $msg = $first['message'] ?? '-';
-
-                if ($status === '200' && !str_contains($msg, 'sudah ada')) {
-                    $idTTt = (string) ($first['id_t_tt'] ?? '');
-                    if ($idTTt) {
-                        $this->rows[$index]['id_t_tt_sirs'] = $idTTt;
-                        DB::table('rsmst_rooms')
-                            ->where('room_id', $row['room_id'])
-                            ->update(['sirs_id_t_tt' => $idTTt]);
-                    }
-                    $ok = true;
-                } elseif ($status === '200' && str_contains($msg, 'sudah ada')) {
-                    // Sudah ada → auto GET id_t_tt lalu PUT
-                    $listRes = $this->sirsGetTempaTidur()->getOriginalContent();
-                    $match = collect($listRes['fasyankes'] ?? [])->first(fn($r) => (string) ($r['id_tt'] ?? '') === (string) $row['sirs_id_tt'] && ($r['id_t_tt'] ?? null) !== null);
-
-                    if ($match) {
-                        $idTTt = (string) $match['id_t_tt'];
-                        $this->rows[$index]['id_t_tt_sirs'] = $idTTt;
-                        DB::table('rsmst_rooms')
-                            ->where('room_id', $row['room_id'])
-                            ->update(['sirs_id_t_tt' => $idTTt]);
-
-                        $resU = $this->sirsUpdateTempaTidur(array_merge($payload, ['id_t_tt' => $idTTt]))->getOriginalContent();
-                        $firstU = $resU['fasyankes'][0] ?? [];
-                        $ok = ((string) ($firstU['status'] ?? '')) === '200';
-                        $msg = $ok ? 'Sudah ada, berhasil diperbarui' : $firstU['message'] ?? 'Gagal';
-                    } else {
-                        $ok = null; // warning
-                        $msg = 'Sudah ada di SIRS, id_t_tt tidak ditemukan';
-                    }
-                } else {
-                    $ok = false;
-                }
-            }
-
-            $this->rows[$index]['status_sirs'] = $ok === true ? 'ok' : ($ok === null ? 'warning' : 'error');
-            $this->rows[$index]['pesan_sirs'] = $msg;
-            if ($ok === true) {
-                $this->rows[$index]['last_sync_sirs'] = now()->toIso8601String();
-            }
-            $this->addLog('SIRS', $row['rs_namakamar'], $ok === true ? 'ok' : 'error', $msg);
+            $hasil = $this->kirimTempatTidurSirs($kamar);
         } catch (\Throwable $e) {
-            $this->rows[$index]['status_sirs'] = 'error';
-            $this->rows[$index]['pesan_sirs'] = $e->getMessage();
-            $this->addLog('SIRS', $row['rs_namakamar'], 'error', $e->getMessage());
+            $hasil = ['ok' => false, 'pesan' => $e->getMessage(), 'idTTt' => ''];
         }
+        $tandai($hasil['ok'] ? 'ok' : 'error', $hasil['pesan']);
+        if ($hasil['ok']) {
+            $this->rows[$index]['id_t_tt_sirs'] = $hasil['idTTt'];
+            $this->rows[$index]['last_sync_sirs'] = now()->toIso8601String();
+        }
+        $this->addLog('SIRS', $row['rs_namakamar'], $hasil['ok'] ? 'ok' : 'error', $hasil['pesan']);
     }
 
     #[Authorize('ri.update-tt.kirim')]
     public function kirimSirsSemua(): void
     {
-        // SIRS bisa 2-3 round-trip per kamar (POST → "sudah ada" → GET listing → PUT).
-        // 43 kamar × ~30s worst case = jauh dari default PHP timeout 30s → naikkan.
+        // SIRS bisa 2-3 round-trip per kamar (PUT / POST → "sudah ada" → GET listing → PUT).
+        // Puluhan kamar × beberapa detik melewati batas PHP bawaan 30 dtk → naikkan.
         @set_time_limit(900);
         @ignore_user_abort(true);
 
         $this->logLines = [];
-        $total = count($this->rows);
-        $fail = 0;
+        [$kamarList, $peta] = $this->siapkanKirimSirs();
         foreach (array_keys($this->rows) as $i) {
-            $this->kirimSirsSatu($i);
-            if (($this->rows[$i]['status_sirs'] ?? '') === 'error') {
-                $fail++;
-            }
-            // Jeda kecil supaya tidak di-throttle SIRS Kemenkes.
-            usleep(200_000); // 200ms
+            $this->kirimSirsKamar($i, $kamarList, $peta);
+            usleep(200_000); // jeda supaya tidak di-throttle SIRS Kemenkes
         }
+        $total = count($this->rows);
         $ok = collect($this->rows)->where('status_sirs', 'ok')->count();
+        $fail = collect($this->rows)->where('status_sirs', 'error')->count();
         $type = $fail === 0 ? 'success' : 'warning';
         $this->dispatch('toast', type: $type, message: "Kirim ke SIRS selesai: {$ok}/{$total} berhasil" . ($fail ? ", {$fail} gagal" : '') . '.');
     }
