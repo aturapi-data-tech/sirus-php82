@@ -243,7 +243,7 @@ new class extends Component {
             <div class="flex flex-wrap items-center justify-end gap-2 mb-4">
                 <x-outline-button x-on:click="$dispatch('registrasi.openKelolaAplicaresSirs')" class="shrink-0 gap-2">
                     <x-ikon nama="dokumen" />
-                    Kelola Aplicares &amp; SIRS
+                    Kelola Aplicares · SIRS · SATUSEHAT
                 </x-outline-button>
             </div>
 

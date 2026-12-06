@@ -80,9 +80,11 @@ use Livewire\Attributes\Computed;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\BPJS\AplicaresTrait;
 use App\Http\Traits\SIRS\SirsTrait;
+use App\Http\Traits\SATUSEHAT\LocationTrait;
+use App\Support\PemetaanKamar;
 
 new class extends Component {
-    use AplicaresTrait, SirsTrait;
+    use AplicaresTrait, SirsTrait, LocationTrait;
 
     /* --- Bulk Daftarkan Semua --- */
     public array  $aplBulkResults  = [];
@@ -112,6 +114,14 @@ new class extends Component {
     public string $sirsError            = '';
     public array  $sirsData             = [];
     public bool   $sudahTarikSirs       = false;
+
+    /* --- Location SATUSEHAT (tab SATUSEHAT) — ringkas: id, nama, aktif, identifier room_id --- */
+    public bool   $loadingSatuSehat     = false;
+    public string $satuSehatError       = '';
+    public array  $satuSehatData        = [];
+    public bool   $sudahTarikSatuSehat  = false;
+    /** Location milik poli (rsmst_polis.poli_uuid) — bukan kamar, tak ikut dipetakan */
+    public int    $satuSehatPoliDiabaikan = 0;
 
     /* ═══════════════════════════════════════════════════════════════════
        STATUS OVERVIEW (Section 1) — computed dari state + DB
@@ -167,6 +177,128 @@ new class extends Component {
             'terdaftarLokal' => $terdaftarLokal,
             'belumDaftar'    => $belumDaftar,
         ];
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       PEMETAAN DUA ARAH (App\Support\PemetaanKamar) — SIRUS ⇄ Aplicares / SIRS / SATUSEHAT.
+       Kosong sampai data online ditarik; dihitung ulang tiap render (master kamar kecil).
+       ═══════════════════════════════════════════════════════════════════ */
+    #[Computed]
+    public function pemetaanAplicares(): ?array
+    {
+        if (!$this->sudahTarikAplicares || $this->aplicaresError !== '') {
+            return null;
+        }
+
+        return PemetaanKamar::susun('aplicares', collect($this->aplicaresData)->map(fn ($r) => [
+            'kunci' => $kode = (string) ($r['koderuang'] ?? ($r['kode_ruang'] ?? '')),
+            'kode' => $kode . ' · ' . ($r['kodekelas'] ?? ($r['kode_kelas'] ?? '-')),
+            'nama' => (string) ($r['namaruang'] ?? ($r['nama_ruang'] ?? '')),
+            'aktif' => true,
+            'jumlah' => isset($r['kapasitas']) ? (int) $r['kapasitas'] : null,
+        ])->all());
+    }
+
+    #[Computed]
+    public function pemetaanSirs(): ?array
+    {
+        if (!$this->sudahTarikSirs || $this->sirsError !== '') {
+            return null;
+        }
+
+        return PemetaanKamar::susun('sirs', collect($this->sirsData)->map(fn ($r) => [
+            'kunci' => $id = (string) ($r['id_t_tt'] ?? ''),
+            'kode' => $id . ' · ' . ($r['tt'] ?? ($r['id_tt'] ?? '-')),
+            'nama' => (string) ($r['ruang'] ?? ''),
+            'aktif' => true,
+            'jumlah' => isset($r['jumlah']) ? (int) $r['jumlah'] : null,
+        ])->all());
+    }
+
+    #[Computed]
+    public function pemetaanSatuSehat(): ?array
+    {
+        if (!$this->sudahTarikSatuSehat || $this->satuSehatError !== '') {
+            return null;
+        }
+
+        return PemetaanKamar::susun('satusehat', $this->satuSehatData);
+    }
+
+    /**
+     * Tarik semua Location milik organisasi RS dari SATUSEHAT (GET Location?organization=…, ikuti link "next").
+     * Location poli (rsmst_polis.poli_uuid) dibuang — bukan kamar. Baca saja, tak mengubah apa pun.
+     */
+    public function muatLocationSatuSehat(): void
+    {
+        $this->loadingSatuSehat = true;
+        $this->satuSehatError   = '';
+        $this->satuSehatData    = [];
+        $this->satuSehatPoliDiabaikan = 0;
+
+        try {
+            $this->initializeSatuSehat();
+            $orgId = (string) $this->organizationId;
+            if ($orgId === '') {
+                throw new \RuntimeException('Organization ID SATUSEHAT belum diisi (Sistem → Pengaturan Integrasi).');
+            }
+
+            $poliUuid = DB::table('rsmst_polis')->whereNotNull('poli_uuid')->pluck('poli_uuid')
+                ->map(fn ($u) => trim((string) $u))->filter()->flip()->all();
+            $sistemIdentifier = "http://sys-ids.kemkes.go.id/location/{$orgId}";
+
+            $endpoint = 'Location?organization=' . rawurlencode($orgId);
+            $semua = [];
+            for ($halaman = 0; $endpoint !== null && $halaman < 30; $halaman++) {
+                $bundle = $this->makeRequest('get', $endpoint);
+                foreach ($bundle['entry'] ?? [] as $entry) {
+                    $loc = $entry['resource'] ?? [];
+                    $id = (string) ($loc['id'] ?? '');
+                    if ($id === '' || isset($semua[$id])) {
+                        continue;
+                    }
+                    if (isset($poliUuid[$id])) {
+                        $this->satuSehatPoliDiabaikan++;
+                        continue;
+                    }
+                    $kodeBisnis = '';
+                    foreach ($loc['identifier'] ?? [] as $idn) {
+                        if (($idn['system'] ?? '') === $sistemIdentifier) {
+                            $kodeBisnis = (string) ($idn['value'] ?? '');
+                            break;
+                        }
+                    }
+                    $semua[$id] = [
+                        'kunci' => $id,
+                        'cadangan' => $kodeBisnis,
+                        'kode' => $id . ($kodeBisnis !== '' ? " · {$kodeBisnis}" : ''),
+                        'nama' => (string) ($loc['name'] ?? ''),
+                        'aktif' => ($loc['status'] ?? 'active') === 'active',
+                        'jumlah' => null,
+                    ];
+                }
+
+                // Halaman berikutnya: link "next" berupa URL penuh → jadikan endpoint relatif base URL.
+                $endpoint = null;
+                foreach ($bundle['link'] ?? [] as $link) {
+                    if (($link['relation'] ?? '') === 'next' && !empty($link['url'])) {
+                        $url = (string) $link['url'];
+                        $endpoint = str_starts_with($url, (string) $this->baseUrl) ? substr($url, strlen((string) $this->baseUrl)) : null;
+                    }
+                }
+            }
+            $this->satuSehatData = array_values($semua);
+
+            $jumlah = count($this->satuSehatData);
+            $this->dispatch('toast', type: $jumlah === 0 ? 'info' : 'success',
+                message: $jumlah === 0 ? 'Berhasil menarik, tapi tak ada Location kamar milik RS di SATUSEHAT.' : "Berhasil menarik {$jumlah} Location dari SATUSEHAT.");
+        } catch (\Throwable $e) {
+            $this->satuSehatError = method_exists($this, 'ringkasErrorSatuSehat') ? $this->ringkasErrorSatuSehat($e) : $e->getMessage();
+            $this->dispatch('toast', type: 'error', message: 'Gagal menarik Location SATUSEHAT: ' . $this->satuSehatError);
+        }
+
+        $this->sudahTarikSatuSehat = true;
+        $this->loadingSatuSehat    = false;
     }
 
     /* --- Buka modal terpadu Kelola Aplicares & SIRS (dipanggil dari header) --- */
@@ -251,10 +383,27 @@ new class extends Component {
         $this->aplicaresError   = '';
 
         try {
-            $res  = $this->ketersediaanKamarRS(1, 100)->getOriginalContent();
-            $body = $res['response'] ?? [];
-            $this->aplicaresData = $body['list'] ?? ($body['data'] ?? []);
-            $this->aplicTotal    = (int) ($body['total'] ?? count($this->aplicaresData));
+            // Tarik SEMUA halaman (maks 100 per panggilan; start = baris ke-, mulai 1) — pemetaan butuh daftar lengkap.
+            $semua = [];
+            $total = 0;
+            for ($start = 1, $putaran = 0; $putaran < 20; $start += 100, $putaran++) {
+                $res  = $this->ketersediaanKamarRS($start, 100)->getOriginalContent();
+                $body = $res['response'] ?? [];
+                $list = $body['list'] ?? ($body['data'] ?? []);
+                $total = (int) ($body['total'] ?? 0);
+                if (!is_array($list) || $list === []) {
+                    break;
+                }
+                foreach ($list as $baris) {
+                    $kode = (string) ($baris['koderuang'] ?? ($baris['kode_ruang'] ?? ''));
+                    $semua[$kode !== '' ? $kode : count($semua)] = $baris;   // dedupe by koderuang
+                }
+                if (count($list) < 100 || count($semua) >= $total) {
+                    break;
+                }
+            }
+            $this->aplicaresData = array_values($semua);
+            $this->aplicTotal    = max($total, count($this->aplicaresData));
 
             $this->bedCountLokal = DB::table('rsmst_beds')
                 ->selectRaw('room_id, COUNT(*) AS jumlah_bed')
@@ -666,7 +815,8 @@ new class extends Component {
     {{-- ══════════════════════════════════════════════════════════════════
          MODAL TERPADU: KELOLA APLICARES & SIRS
          Gabungan dari 2 modal lama (bulk-daftar-kamar + ketersediaan-kamar).
-         Struktur: 2 tab (Aplicares, SIRS) × 3 section:
+         Struktur: 3 tab (Aplicares, SIRS, SATUSEHAT). Aplicares & SIRS × 3 section + Pemetaan dua arah;
+         SATUSEHAT = tarik Location + Pemetaan (baca saja). Pemetaan: App\Support\PemetaanKamar + partial pemetaan-kamar.
            1. Status ringkas (lokal vs online, mismatch, belum terdaftar)
            2. Daftarkan Massal (collapsible — mapping + tombol Daftarkan)
            3. Data Terdaftar Online (tarik data + tabel + Hapus + Samakan)
@@ -675,10 +825,10 @@ new class extends Component {
         <div x-data="{ tab: 'aplicares', showBulk: false }" class="flex flex-col h-[calc(100vh-8rem)]">
 
             {{-- Header --}}
-            <x-modul-dokumen.header judul="Kelola Aplicares & SIRS"
+            <x-modul-dokumen.header judul="Kelola Kamar: Aplicares · SIRS · SATUSEHAT"
                 ikon="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z"
                 namaModal="kelola-aplicares-sirs">
-                Pantau status, daftarkan kamar, dan kelola data yang sudah terdaftar di BPJS Aplicares / SIRS Kemenkes.
+                Pantau status, daftarkan kamar, kelola data terdaftar, dan petakan dua arah kamar SIRUS dengan BPJS Aplicares, SIRS Kemenkes, dan Location SATUSEHAT.
             </x-modul-dokumen.header>
 
             {{-- Tab bar: Aplicares | SIRS --}}
@@ -700,6 +850,15 @@ new class extends Component {
                     <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold
                                  bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">SIRS</span>
                     Kemenkes
+                </button>
+                <button type="button" @click="tab = 'satusehat'"
+                    :class="tab === 'satusehat'
+                        ? 'border-b-2 border-brand text-brand dark:text-brand-lime dark:border-brand-lime font-semibold'
+                        : 'text-muted dark:text-gray-400 hover:text-body dark:hover:text-gray-200'"
+                    class="px-5 py-3 text-sm transition-colors flex items-center gap-2">
+                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold
+                                 bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300">SATUSEHAT</span>
+                    Location
                 </button>
             </div>
 
@@ -749,6 +908,32 @@ new class extends Component {
                         </div>
                     </div>
                 </div>
+
+                {{-- PEMETAAN dua arah SIRUS ⇄ Aplicares (muncul setelah data online ditarik) --}}
+                @php $peta = $this->pemetaanAplicares; @endphp
+                @if ($peta !== null)
+                    @php $perluPeta = array_sum($peta['rekap']) - $peta['rekap']['cocok']; @endphp
+                    <div x-data="{ buka: false }" class="border-b border-hairline-soft dark:border-gray-800 shrink-0">
+                        <button type="button" @click="buka = !buka"
+                            class="w-full px-5 py-3 flex items-center justify-between hover:bg-surface-soft dark:hover:bg-gray-800/40 transition">
+                            <div class="flex items-center gap-2">
+                                <x-ikon nama="cari" class="text-blue-600 dark:text-blue-400" />
+                                <span class="text-sm font-semibold text-body dark:text-gray-200">Pemetaan Kamar SIRUS ⇄ Aplicares</span>
+                                @if ($perluPeta > 0)
+                                    <x-badge variant="warning">{{ $perluPeta }} perlu ditindaklanjuti</x-badge>
+                                @else
+                                    <x-badge variant="success">semua selaras</x-badge>
+                                @endif
+                            </div>
+                            <svg :class="buka ? 'rotate-180' : ''" class="w-4 h-4 text-muted-soft transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+                        <div x-show="buka" x-transition.opacity x-cloak class="border-t border-hairline-soft dark:border-gray-800 max-h-[55vh] overflow-auto">
+                            @include('pages.master.master-kamar.registrasi-aplicares-sirs.pemetaan-kamar', ['peta' => $peta, 'namaSana' => 'Aplicares', 'labelKode' => 'Kode Ruang · Kelas', 'labelJumlah' => 'Kapasitas'])
+                        </div>
+                    </div>
+                @endif
 
                 {{-- SECTION 2 — Daftarkan Massal Aplicares (muncul setelah user tarik Data Terdaftar) --}}
                 @if ($sudahTarikAplicares)
@@ -1169,6 +1354,32 @@ new class extends Component {
                     </div>
                 </div>
 
+                {{-- PEMETAAN dua arah SIRUS ⇄ SIRS (muncul setelah data online ditarik) --}}
+                @php $peta = $this->pemetaanSirs; @endphp
+                @if ($peta !== null)
+                    @php $perluPeta = array_sum($peta['rekap']) - $peta['rekap']['cocok']; @endphp
+                    <div x-data="{ buka: false }" class="border-b border-hairline-soft dark:border-gray-800 shrink-0">
+                        <button type="button" @click="buka = !buka"
+                            class="w-full px-5 py-3 flex items-center justify-between hover:bg-surface-soft dark:hover:bg-gray-800/40 transition">
+                            <div class="flex items-center gap-2">
+                                <x-ikon nama="cari" class="text-blue-600 dark:text-blue-400" />
+                                <span class="text-sm font-semibold text-body dark:text-gray-200">Pemetaan Kamar SIRUS ⇄ SIRS</span>
+                                @if ($perluPeta > 0)
+                                    <x-badge variant="warning">{{ $perluPeta }} perlu ditindaklanjuti</x-badge>
+                                @else
+                                    <x-badge variant="success">semua selaras</x-badge>
+                                @endif
+                            </div>
+                            <svg :class="buka ? 'rotate-180' : ''" class="w-4 h-4 text-muted-soft transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+                        <div x-show="buka" x-transition.opacity x-cloak class="border-t border-hairline-soft dark:border-gray-800 max-h-[55vh] overflow-auto">
+                            @include('pages.master.master-kamar.registrasi-aplicares-sirs.pemetaan-kamar', ['peta' => $peta, 'namaSana' => 'SIRS', 'labelKode' => 'id_t_tt · Tipe TT', 'labelJumlah' => 'Jumlah TT'])
+                        </div>
+                    </div>
+                @endif
+
                 {{-- SECTION 2 — Daftarkan Massal SIRS (muncul setelah user tarik Data Terdaftar) --}}
                 @if ($sudahTarikSirs)
                 <div class="border-b border-hairline-soft dark:border-gray-800 shrink-0">
@@ -1488,6 +1699,58 @@ new class extends Component {
                                 {{ count($sirsData) }} data tempat tidur
                             </div>
                         @endif
+                    @endif
+                </div>
+            </div>
+
+            {{-- Tab content: SATUSEHAT — Location kamar (baca saja) + pemetaan dua arah --}}
+            <div x-show="tab === 'satusehat'" x-cloak class="flex flex-col flex-1 overflow-hidden">
+                <div class="px-5 py-3 border-b border-hairline-soft dark:border-gray-800 bg-surface-soft/50 dark:bg-gray-800/30 shrink-0">
+                    <div class="flex items-start gap-2 text-xs text-muted dark:text-gray-400">
+                        <svg class="w-4 h-4 shrink-0 mt-0.5 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span>
+                            Kamar rawat inap dikirim ke SATUSEHAT sebagai <strong>Location</strong> (lokasi Encounter RI), tersimpan di kolom UUID Location master kamar.
+                            Tab ini menarik semua Location milik RS lalu mencocokkannya dua arah. Location poli dilewati.
+                            Pendaftaran / pengisian UUID tetap dari form <strong>Edit Kamar</strong> (tombol Daftarkan Location).
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between px-5 py-3 border-b border-hairline-soft dark:border-gray-800 shrink-0">
+                    <span class="text-sm font-semibold text-body dark:text-gray-200">
+                        Pemetaan Kamar SIRUS ⇄ Location SATUSEHAT
+                        @if ($sudahTarikSatuSehat && $satuSehatError === '')
+                            <span class="ml-2 text-xs font-normal text-muted dark:text-gray-400">{{ count($satuSehatData) }} Location kamar · {{ $satuSehatPoliDiabaikan }} Location poli dilewati</span>
+                        @endif
+                    </span>
+                    <x-secondary-button wire:click="muatLocationSatuSehat" wire:loading.attr="disabled" wire:target="muatLocationSatuSehat">
+                        <x-loading size="xs" wire:loading wire:target="muatLocationSatuSehat" class="mr-1" />
+                        <x-ikon nama="muat-ulang" ukuran="w-3 h-3" class="mr-1" wire:loading.remove wire:target="muatLocationSatuSehat" />
+                        <span wire:loading.remove wire:target="muatLocationSatuSehat">{{ $sudahTarikSatuSehat ? 'Perbarui Data' : 'Ambil Data SATUSEHAT' }}</span>
+                        <span wire:loading wire:target="muatLocationSatuSehat">Mengambil data…</span>
+                    </x-secondary-button>
+                </div>
+
+                @if ($satuSehatError !== '')
+                    <div class="px-5 py-4 bg-red-50 dark:bg-red-900/20 shrink-0 border-l-4 border-red-500">
+                        <div class="text-sm font-semibold text-red-700 dark:text-red-300">Gagal menarik Location dari SATUSEHAT</div>
+                        <div class="mt-1 text-xs text-red-600 dark:text-red-400 break-words">{{ $satuSehatError }}</div>
+                    </div>
+                @endif
+
+                <div wire:loading wire:target="muatLocationSatuSehat" class="flex-1 flex flex-col items-center justify-center text-sm text-muted-soft">
+                    <x-loading size="md" class="block mb-2" />
+                    Memuat Location dari SATUSEHAT…
+                </div>
+
+                <div wire:loading.remove wire:target="muatLocationSatuSehat" class="flex-1 overflow-auto">
+                    @php $petaSs = $this->pemetaanSatuSehat; @endphp
+                    @if ($petaSs !== null)
+                        @include('pages.master.master-kamar.registrasi-aplicares-sirs.pemetaan-kamar', ['peta' => $petaSs, 'namaSana' => 'SATUSEHAT', 'labelKode' => 'Location ID · Kode', 'labelJumlah' => null])
+                    @elseif ($satuSehatError === '')
+                        <div class="px-5 py-10 text-sm italic text-center text-muted-soft dark:text-gray-500">
+                            Belum ada data. Klik <strong>Ambil Data SATUSEHAT</strong> untuk memuat.
+                        </div>
                     @endif
                 </div>
             </div>
