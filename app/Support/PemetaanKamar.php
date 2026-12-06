@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * PEMETAAN KAMAR — mencocokkan master kamar SIRUS (rsmst_rooms) dengan data kamar di sistem luar, DUA ARAH:
  * kamar kita yang belum ada di sana, dan kamar di sana yang di kita sudah nonaktif / tidak dikenal.
- * Dipakai modal Kelola Kamar (master-kamar/registrasi-aplicares-sirs), tab Aplicares, SIRS, SATUSEHAT.
+ * Dipakai modal Kelola Kamar (master-kamar/kelola-kamar, satu folder per tab), tab Aplicares, SIRS, SATUSEHAT.
  *
  * Kunci pencocokan (sama dengan cara masing-masing didaftarkan):
  *   aplicares  koderuang Aplicares   = rsmst_rooms.room_id
@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\DB;
  * yang masih dipakai tetap penting: kunjungannya tetap dilaporkan ke sistem luar.
  *
  * Murni hitung: tidak memanggil API, tidak menulis DB. Data online diberikan pemanggil dalam bentuk ringkas:
- *   ['kunci' => string, 'nama' => string, 'aktif' => bool, 'jumlah' => ?int, 'kode' => string]
+ *   ['kunci' => string, 'nama' => string, 'aktif' => bool, 'jumlah' => ?int, 'kode' => string, 'ekstra' => array]
+ * ('ekstra' diteruskan apa adanya ke baris — mis. kodekelas Aplicares untuk tombol Hapus.)
  */
 final class PemetaanKamar
 {
@@ -56,45 +57,45 @@ final class PemetaanKamar
 
         // Indeks data online by kunci (+ kunci cadangan, mis. identifier room_id di Location).
         $indeks = $cadangan = [];
-        foreach ($online as $i => $o) {
-            if ($o['kunci'] !== '') {
-                $indeks[$o['kunci']] = $i;
+        foreach ($online as $posisiSana => $dataSana) {
+            if ($dataSana['kunci'] !== '') {
+                $indeks[$dataSana['kunci']] = $posisiSana;
             }
-            if (($o['cadangan'] ?? '') !== '') {
-                $cadangan[$o['cadangan']] = $i;
+            if (($dataSana['cadangan'] ?? '') !== '') {
+                $cadangan[$dataSana['cadangan']] = $posisiSana;
             }
         }
 
         // Satu kode di sana bisa dipakai BANYAK kamar (SIRS: id_t_tt per kelompok tipe TT). Jumlah bed
         // dibandingkan per kode: total bed semua kamar aktif yang memakai kode itu.
         $grup = [];
-        foreach ($lokal as $r) {
-            $k = trim((string) ($r->kunci_lokal ?? ''));
-            if ($k !== '' && trim((string) $r->active_status) === '1') {
-                $grup[$k]['bed'] = ($grup[$k]['bed'] ?? 0) + (int) $r->jumlah_bed;
-                $grup[$k]['kamar'] = ($grup[$k]['kamar'] ?? 0) + 1;
+        foreach ($lokal as $row) {
+            $kunci = trim((string) ($row->kunci_lokal ?? ''));
+            if ($kunci !== '' && trim((string) $row->active_status) === '1') {
+                $grup[$kunci]['bed'] = ($grup[$kunci]['bed'] ?? 0) + (int) $row->jumlah_bed;
+                $grup[$kunci]['kamar'] = ($grup[$kunci]['kamar'] ?? 0) + 1;
             }
         }
 
-        $baris = [];
+        $rows = [];
         $terpakai = [];
-        foreach ($lokal as $r) {
-            $aktif = trim((string) $r->active_status) === '1';
-            $kunciLokal = trim((string) ($r->kunci_lokal ?? ''));
-            $i = $kunciLokal !== '' ? ($indeks[$kunciLokal] ?? null) : null;
-            if ($i === null && $sumber === 'satusehat') {
-                $i = $cadangan[(string) $r->room_id] ?? null;   // Location ada, room_uuid belum diisi
+        foreach ($lokal as $row) {
+            $aktif = trim((string) $row->active_status) === '1';
+            $kunciLokal = trim((string) ($row->kunci_lokal ?? ''));
+            $posisiSana = $kunciLokal !== '' ? ($indeks[$kunciLokal] ?? null) : null;
+            if ($posisiSana === null && $sumber === 'satusehat') {
+                $posisiSana = $cadangan[(string) $row->room_id] ?? null;   // Location ada, room_uuid belum diisi
             }
-            $o = $i !== null ? $online[$i] : null;
-            if ($i !== null) {
-                $terpakai[$i] = true;
+            $dataSana = $posisiSana !== null ? $online[$posisiSana] : null;
+            if ($posisiSana !== null) {
+                $terpakai[$posisiSana] = true;
             }
 
             $status = match (true) {
-                $o !== null && $aktif && $o['aktif'] => 'cocok',
-                $o !== null && $aktif && !$o['aktif'] => 'nonaktifSana',
-                $o !== null && !$aktif && $o['aktif'] => 'nonaktifKita',
-                $o !== null => 'cocok',                                  // dua-duanya nonaktif — selaras
+                $dataSana !== null && $aktif && $dataSana['aktif'] => 'cocok',
+                $dataSana !== null && $aktif && !$dataSana['aktif'] => 'nonaktifSana',
+                $dataSana !== null && !$aktif && $dataSana['aktif'] => 'nonaktifKita',
+                $dataSana !== null => 'cocok',                                  // dua-duanya nonaktif — selaras
                 $aktif && $kunciLokal !== '' && $sumber !== 'aplicares' => 'putus',
                 $aktif => 'belum',
                 default => null,                                         // nonaktif & tak ada di sana — abaikan
@@ -103,21 +104,24 @@ final class PemetaanKamar
                 continue;
             }
 
-            $baris[] = [
+            $rows[] = [
                 'status' => $status,
-                'roomId' => (string) $r->room_id,
-                'kamar' => (string) $r->room_name,
-                'bangsal' => (string) ($r->bangsal_name ?? '-'),
+                'roomId' => (string) $row->room_id,
+                'kamar' => (string) $row->room_name,
+                'bangsal' => (string) ($row->bangsal_name ?? '-'),
                 'aktifKita' => $aktif,
-                'bedKita' => (int) $r->jumlah_bed,
-                'dipakai' => (int) $r->jumlah_pakai,
-                'kodeSana' => $o['kode'] ?? ($kunciLokal !== '' ? $kunciLokal : ''),
-                'namaSana' => $o['nama'] ?? '',
-                'aktifSana' => $o['aktif'] ?? null,
-                'jumlahSana' => $o['jumlah'] ?? null,
-                'bedKitaGrup' => $grup[$kunciLokal]['bed'] ?? (int) $r->jumlah_bed,
+                'bedKita' => (int) $row->jumlah_bed,
+                'dipakai' => (int) $row->jumlah_pakai,
+                'kodeSana' => $dataSana['kode'] ?? ($kunciLokal !== '' ? $kunciLokal : ''),
+                'namaSana' => $dataSana['nama'] ?? '',
+                'aktifSana' => $dataSana['aktif'] ?? null,
+                'jumlahSana' => $dataSana['jumlah'] ?? null,
+                'kunciSana' => $dataSana['kunci'] ?? '',
+                'ekstra' => $dataSana['ekstra'] ?? [],
+                'kunciLokal' => $kunciLokal,
+                'bedKitaGrup' => $grup[$kunciLokal]['bed'] ?? (int) $row->jumlah_bed,
                 'catatan' => match (true) {
-                    $o !== null && $sumber === 'satusehat' && $kunciLokal !== $o['kunci'] => 'UUID Location belum diisi di master kamar — cocok lewat kode kamar',
+                    $dataSana !== null && $sumber === 'satusehat' && $kunciLokal !== $dataSana['kunci'] => 'UUID Location belum diisi di master kamar — cocok lewat kode kamar',
                     ($grup[$kunciLokal]['kamar'] ?? 1) > 1 => 'Kode ini dipakai bersama ' . $grup[$kunciLokal]['kamar'] . ' kamar aktif (total bed ' . $grup[$kunciLokal]['bed'] . ')',
                     default => '',
                 },
@@ -125,11 +129,11 @@ final class PemetaanKamar
         }
 
         // Data di sana yang tak cocok dengan kamar mana pun.
-        foreach ($online as $i => $o) {
-            if (isset($terpakai[$i])) {
+        foreach ($online as $posisiSana => $dataSana) {
+            if (isset($terpakai[$posisiSana])) {
                 continue;
             }
-            $baris[] = [
+            $rows[] = [
                 'status' => 'hanyaSana',
                 'roomId' => '',
                 'kamar' => '',
@@ -138,23 +142,26 @@ final class PemetaanKamar
                 'bedKita' => null,
                 'bedKitaGrup' => null,
                 'dipakai' => null,
-                'kodeSana' => $o['kode'],
-                'namaSana' => $o['nama'],
-                'aktifSana' => $o['aktif'],
-                'jumlahSana' => $o['jumlah'],
+                'kodeSana' => $dataSana['kode'],
+                'namaSana' => $dataSana['nama'],
+                'aktifSana' => $dataSana['aktif'],
+                'jumlahSana' => $dataSana['jumlah'],
+                'kunciSana' => $dataSana['kunci'],
+                'ekstra' => $dataSana['ekstra'] ?? [],
+                'kunciLokal' => '',
                 'catatan' => '',
             ];
         }
 
         $rekap = array_fill_keys(array_keys(self::STATUS), 0);
-        foreach ($baris as $b) {
-            $rekap[$b['status']]++;
+        foreach ($rows as $row) {
+            $rekap[$row['status']]++;
         }
 
         // Yang butuh tindakan di atas, yang cocok di bawah.
         $urutan = array_flip(['nonaktifKita', 'hanyaSana', 'putus', 'nonaktifSana', 'belum', 'cocok']);
-        usort($baris, fn ($a, $b) => $urutan[$a['status']] <=> $urutan[$b['status']]);
+        usort($rows, fn ($rowA, $rowB) => $urutan[$rowA['status']] <=> $urutan[$rowB['status']]);
 
-        return ['baris' => $baris, 'rekap' => $rekap];
+        return ['baris' => $rows, 'rekap' => $rekap];
     }
 }
