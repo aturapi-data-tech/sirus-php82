@@ -20,7 +20,11 @@ Pola sama dengan SIKLIK (`SKMST_INTEGRASIS`).
 - `App\Support\Integrasi\PengaturanIntegrasi::terapkan()` di awal `AppServiceProvider::boot()` menimpa `config()`.
   Kode pemakai tetap membaca `config('bpjs.*')`, `config('satusehat.*')`, dst. — **jangan pernah `env()` di luar
   `config/`**, nilai tabel tak akan terbaca.
-- Baris ada → nilai DB; tidak ada → `.env`. Tombol **ke .env** = hapus barisnya.
+- Baris ada → nilai DB; tidak ada → `.env` (cadangan diam-diam, badge **Belum dipindah**).
+- **Tanpa tombol "kembali ke .env"** (keputusan 2026-12-06): setup integrasi cukup di layar. Tombol itu dulu
+  bisa mengosongkan pengaturan bila variabel `.env` sudah dihapus. Membetulkan nilai = ketik yang benar, Simpan.
+- **Simpan grup ikut memindahkan** nilai yang masih dari `.env` / bawaan ke tabel (termasuk rahasia, tanpa
+  diketik ulang) — jadi sama efeknya dengan `integrasi:impor-env` untuk grup itu.
 - Rahasia dienkripsi `APP_KEY` (Laravel Crypt), tidak pernah dikirim ke browser, cache hanya memuat bentuk terenkripsi.
   Log hanya mencatat siapa & kunci apa, bukan nilainya. Simpan grup SATUSEHAT ikut membuang token akses yang di-cache.
 - Baca/tulis cache dibungkus try (tabel CACHE Oracle pernah bentrok ORA-00001): gagal cache → baca tabel langsung.

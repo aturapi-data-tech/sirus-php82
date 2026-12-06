@@ -1,7 +1,9 @@
 <?php
 // Sistem → Pengaturan Integrasi: koneksi ke aplikasi LUAR (BPJS, SATUSEHAT, iDRG, SIRS, DINKES, Orthanc, Mindray)
-// diatur dari layar, disimpan di RSMST_INTEGRASIS dan menimpa .env. Logika: App\Support\Integrasi\{KatalogIntegrasi,
-// PengaturanIntegrasi}. Pola sama dengan SIKLIK.
+// diatur dari layar, disimpan di RSMST_INTEGRASIS. Logika: App\Support\Integrasi\{KatalogIntegrasi,PengaturanIntegrasi}.
+// Pola SIKLIK, tetapi SENGAJA tanpa tombol "kembali ke .env" (keputusan user 2026-12-06): setup integrasi cukup di
+// layar ini. .env tinggal cadangan diam-diam (sebelum DDL / sebelum dipindah); Simpan grup ikut MEMINDAHKAN nilai
+// yang masih dari .env ke tabel, jadi sesudahnya variabelnya aman dihapus dari .env.
 //
 // Rahasia (password, secret key) TIDAK PERNAH dikirim ke browser: layar hanya menampilkan "terisi/kosong"; kolom
 // isiannya kosong dan baru disimpan bila diketik. Kunci config mengandung titik, jadi isian memakai kunci berkode
@@ -84,15 +86,21 @@ new class extends Component {
         try {
             foreach ($definisi['kolom'] as $kunci => $def) {
                 $baru = trim((string) ($this->isian[self::kode($kunci)] ?? ''));
+                $sumber = PengaturanIntegrasi::sumber($kunci);
                 if ($def['tipe'] === 'rahasia') {
                     if ($baru === '') {
-                        continue;   // kosong = tidak diubah
+                        // Kosong = tidak diubah. Rahasia yang masih dari .env ikut dipindah apa adanya.
+                        if (in_array($sumber, ['db', 'kosong', 'rusak'], true)) {
+                            continue;
+                        }
+                        $baru = (string) config($kunci);
                     }
                 } else {
                     $lama = config($kunci);
                     $lama = $def['tipe'] === 'bool' ? (filter_var($lama, FILTER_VALIDATE_BOOL) ? '1' : '0') : ($lama === null ? '' : (string) $lama);
-                    if ($baru === $lama) {
-                        continue;   // sama dengan yang berlaku → jangan buat baris (biar tetap ikut .env)
+                    // Sama dengan yang berlaku: lewati bila sudah di tabel / memang kosong; bila masih dari .env → dipindah.
+                    if ($baru === $lama && in_array($sumber, ['db', 'kosong'], true)) {
+                        continue;
                     }
                 }
                 PengaturanIntegrasi::simpan($kunci, $baru, $this->namaUser());
@@ -110,18 +118,6 @@ new class extends Component {
         unset($this->hasilTes[$grup]);
         $this->dispatch('toast', type: $diubah === 0 ? 'info' : 'success',
             message: $diubah === 0 ? 'Tidak ada yang berubah.' : "{$diubah} pengaturan {$definisi['judul']} disimpan — langsung berlaku.");
-    }
-
-    #[Authorize('database-monitor.integrasi.ubah')]
-    public function kembalikanEnv(string $kunci): void
-    {
-        if (!KatalogIntegrasi::dikenal($kunci) || !$this->tabelAda) {
-            return;
-        }
-        PengaturanIntegrasi::hapus($kunci, $this->namaUser());
-        $this->muatIsian();
-        unset($this->perubahanTerakhir);
-        $this->dispatch('toast', type: 'success', message: KatalogIntegrasi::kolom()[$kunci]['label'] . ' kembali memakai nilai .env.');
     }
 
     /** Tes koneksi tanpa mengirim data: Mindray = SELECT 1 FROM dual. BPJS/SATUSEHAT/iDRG sengaja tanpa tes (layanan produksi). */
@@ -151,25 +147,23 @@ new class extends Component {
 
 <div>
     <x-page-title title="Pengaturan Integrasi"
-        subtitle="Koneksi ke aplikasi luar — BPJS, SATUSEHAT, iDRG, SIRS, DINKES, Orthanc, Mindray. Nilai di sini menimpa .env dan langsung berlaku." />
+        subtitle="Koneksi ke aplikasi luar — BPJS, SATUSEHAT, iDRG, SIRS, DINKES, Orthanc, Mindray. Disimpan di database dan langsung berlaku." />
 
     <div class="w-full px-6 pt-2 pb-10 space-y-4 bg-white dark:bg-gray-800">
 
         @if (!$this->tabelAda)
             <div class="px-4 py-3 text-sm border rounded-lg bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-900/20 dark:border-amber-900/50 dark:text-amber-300">
                 <b>Tabel belum dibuat.</b> Jalankan <code>database/sql/2026_12_06_create_rsmst_integrasis.sql</code>.
-                Sampai itu, semua nilai di bawah berasal dari <code>.env</code> dan tidak bisa diubah dari layar.
+                Sampai itu, nilai di bawah masih dari file konfigurasi server dan belum bisa diubah dari layar.
             </div>
         @endif
 
         <div class="px-4 py-3 text-sm text-blue-800 border border-blue-200 rounded-lg bg-blue-50 dark:bg-blue-900/20 dark:border-blue-900/50 dark:text-blue-300">
-            Label sumber: <x-badge variant="success">DB</x-badge> diatur dari layar ini ·
-            <x-badge variant="gray">.env</x-badge> masih dari file .env ·
-            <x-badge variant="gray">bawaan</x-badge> nilai bawaan aplikasi ·
-            <x-badge variant="warning">kosong</x-badge> belum diisi.
+            <x-badge variant="success">Tersimpan</x-badge> diatur dari layar ini ·
+            <x-badge variant="warning">Belum dipindah</x-badge> masih memakai nilai lama di server — tekan Simpan grupnya untuk memindahkan ·
+            <x-badge variant="gray">Kosong</x-badge> belum diisi.
             Kolom rahasia tidak pernah ditampilkan — kosongkan untuk tidak mengubah, ketik untuk mengganti.
-            <code>APP_KEY</code> &amp; koneksi database SIRUS tetap di .env. Mengganti <code>APP_KEY</code> membuat rahasia di sini harus diisi ulang.
-            API SIKEU / SIAP / Mobile JKN tetap diatur di .env.
+            Mengganti <code>APP_KEY</code> server membuat rahasia di sini harus diisi ulang.
         </div>
 
         @foreach (KatalogIntegrasi::grup() as $kodeGrup => $grup)
@@ -188,15 +182,13 @@ new class extends Component {
                                 <div class="flex items-center justify-between gap-2">
                                     <x-input-label :for="$kode" :value="$def['label']" />
                                     @if ($sumber === 'db')
-                                        <x-badge variant="success">DB</x-badge>
+                                        <x-badge variant="success">Tersimpan</x-badge>
                                     @elseif ($sumber === 'rusak')
-                                        <x-badge variant="danger">tak terbaca</x-badge>
-                                    @elseif ($sumber === 'env')
-                                        <x-badge variant="gray">.env</x-badge>
-                                    @elseif ($sumber === 'bawaan')
-                                        <x-badge variant="gray">bawaan</x-badge>
+                                        <x-badge variant="danger">Tak terbaca — isi ulang</x-badge>
+                                    @elseif ($sumber === 'kosong')
+                                        <x-badge variant="gray">Kosong</x-badge>
                                     @else
-                                        <x-badge variant="warning">kosong</x-badge>
+                                        <x-badge variant="warning">Belum dipindah</x-badge>
                                     @endif
                                 </div>
 
@@ -213,22 +205,13 @@ new class extends Component {
                                     </div>
                                 @endif
 
-                                <div class="flex items-center justify-between gap-2 mt-1">
-                                    <p class="text-xs text-gray-500 dark:text-gray-400">
-                                        <code>{{ $def['env'] }}</code>
-                                        @isset($this->perubahanTerakhir[$kunci]) · diubah {{ $this->perubahanTerakhir[$kunci] }} @endisset
-                                        @isset($def['ket']) · {{ $def['ket'] }} @endisset
+                                @if (isset($this->perubahanTerakhir[$kunci]) || isset($def['ket']))
+                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                        @isset($this->perubahanTerakhir[$kunci]) diubah {{ $this->perubahanTerakhir[$kunci] }} @endisset
+                                        @if (isset($this->perubahanTerakhir[$kunci]) && isset($def['ket'])) · @endif
+                                        @isset($def['ket']) {{ $def['ket'] }} @endisset
                                     </p>
-                                    @if ($sumber === 'db')
-                                        @can('database-monitor.integrasi.ubah')
-                                            <x-confirm-button variant="warning-soft" action="kembalikanEnv('{{ $kunci }}')"
-                                                title="Kembalikan ke .env" message="{{ $def['label'] }} kembali memakai nilai di file .env?"
-                                                confirmText="Ya, ke .env" wire:key="ke-env-{{ $kode }}">
-                                                <x-ikon nama="kembalikan" /> ke .env
-                                            </x-confirm-button>
-                                        @endcan
-                                    @endif
-                                </div>
+                                @endif
                             </div>
                         @endforeach
                     </div>
