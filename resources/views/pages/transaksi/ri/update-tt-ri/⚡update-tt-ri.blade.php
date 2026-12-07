@@ -202,7 +202,7 @@ new class extends Component {
             return;
         }
 
-        // Format sama dengan Kelola Kamar → Sinkronkan & Edit Kamar (App\Support\Kamar\TempatTidurKamar).
+        // Format sama dengan Kelola Kamar → Sinkronkan & detail kamar (App\Support\Kamar\TempatTidurKamar).
         $payload = TempatTidurKamar::payloadAplicares([
             'roomId' => $row['room_id'],
             'namaKamar' => $row['rs_namakamar'],
@@ -293,7 +293,7 @@ new class extends Component {
         };
         $kamar = $kamarList[$row['room_id']] ?? null;
         if (!$row['sirs_id_tt'] || $kamar === null) {
-            $tandai('skip', 'Tipe TT SIRS belum dipilih di Edit Kamar');
+            $tandai('skip', 'Tipe TT SIRS belum dipilih di detail kamar (Master Kamar)');
             return;
         }
         if ($kamar['kapasitas'] < 1) {

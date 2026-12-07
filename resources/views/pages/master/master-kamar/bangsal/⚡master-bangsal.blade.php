@@ -66,7 +66,7 @@
 // │                                                                     │
 // │  2. User klik tombol CRUD (Tambah/Edit/Hapus)                       │
 // │     master-bangsal  ──dispatch('master.kamar.openCreateBangsal')──► │
-// │     master-kamar    ──dispatch('master.kamar.openEditKamar')──►     │
+// │     detail-kamar: ubah data/tarif/mapping LANGSUNG (tanpa modal)   │
 // │     master-kamar    ──dispatch('master.kamar.openCreateBed')──►     │
 // │     → Masing-masing actions component mendengarkan & buka modal     │
 // │                                                                     │

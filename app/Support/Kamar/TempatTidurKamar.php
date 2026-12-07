@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * DATA TEMPAT TIDUR KAMAR untuk dikirim ke BPJS Aplicares & SIRS Kemenkes — SATU sumber untuk semua pengirim
- * (Kelola Kamar → Sinkronkan, Update TT RI harian, Edit Kamar), supaya isi yang dikirim tidak saling menimpa
+ * (Kelola Kamar → Sinkronkan, Update TT RI harian, detail kamar), supaya isi yang dikirim tidak saling menimpa
  * dengan format berbeda.
  *
  * Model tiap sistem:

@@ -191,7 +191,7 @@ new class extends Component {
             <span>
                 Kamar rawat inap dikirim ke SATUSEHAT sebagai <strong>Location</strong> (lokasi Encounter RI), tersimpan di kolom UUID Location master kamar.
                 Tab ini menarik semua Location milik RS lalu mencocokkannya dua arah. Location poli dilewati.
-                Pendaftaran / pengisian UUID tetap dari form <strong>Edit Kamar</strong> (tombol Daftarkan Location).
+                Pendaftaran / pengisian UUID tetap dari <strong>detail kamar</strong> di tab Master Bangsal (bingkai Location SATUSEHAT → Daftarkan ke SATUSEHAT).
             </span>
         </div>
     </div>

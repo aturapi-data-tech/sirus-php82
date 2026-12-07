@@ -69,7 +69,7 @@ final class RencanaSinkronKamar
 
             $kodeKelas = $kamar['kodeKelasAplicares'] !== '' ? $kamar['kodeKelasAplicares'] : ($petaKelas[$kamar['classId']] ?? '');
             if ($kodeKelas === '') {
-                $langkah[] = self::langkah('lewati', $judul, 'Kode kelas Aplicares belum diisi dan tidak ada kamar sekelas yang punya — isi di Edit Kamar.');
+                $langkah[] = self::langkah('lewati', $judul, 'Kode kelas Aplicares belum diisi dan tidak ada kamar sekelas yang punya — isi di detail kamar (Master Kamar).');
                 continue;
             }
             $catatanKode = $kamar['kodeKelasAplicares'] === '' ? " (kode {$kodeKelas} diambil dari kamar sekelas, ikut disimpan)" : '';
@@ -127,7 +127,7 @@ final class RencanaSinkronKamar
     }
 
     /**
-     * SIRS per KAMAR: tiap kamar aktif ber-bed satu baris SIRS dengan id_tt pilihan di Edit Kamar.
+     * SIRS per KAMAR: tiap kamar aktif ber-bed satu baris SIRS dengan id_tt pilihan di detail kamar.
      *
      * @param array<int, array> $online baris GET Fasyankes
      * @return array{langkah: array<int, array>, sesuai: int}
@@ -156,7 +156,7 @@ final class RencanaSinkronKamar
                 continue;
             }
             if ($kamar['idTtSirs'] === '') {
-                $langkah[] = self::langkah('lewati', $judul, 'Tipe TT SIRS belum dipilih — pilih di Edit Kamar.'
+                $langkah[] = self::langkah('lewati', $judul, 'Tipe TT SIRS belum dipilih — pilih di detail kamar (Master Kamar).'
                     . ($row !== null ? " Di SIRS tercatat sebagai {$row['tipe']} (id_t_tt {$row['idTTt']})." : ''));
                 continue;
             }

@@ -82,27 +82,28 @@ ditempati. Akibatnya:
 - Tarif kamar **tidak dibedakan Umum/BPJS** — satu angka untuk semua jenis klaim.
 - Tarif kosong = Rp 0 di tagihan kamar, tanpa peringatan.
 
-![Form Ubah Data Kamar — kiri info & tarif, kanan mapping SATUSEHAT/Aplicares/SIRS](img/mst-15-kamar-form.jpg)
+> 📷 *Gambar menyusul:* layar detail kamar — Data Kamar & Tarif, tiga bingkai mapping, Tempat Tidur (img/mst-15-kamar-form.jpg)
 
-### 3.1 Mapping SATUSEHAT, Aplicares, SIRS (mode Ubah)
+### 3.1 Ubah data kamar & mapping SATUSEHAT, Aplicares, SIRS (layar detail kamar)
 
-Mapping layanan luar hanya muncul saat **mengubah** kamar yang sudah tersimpan. Jadi: simpan kamar dulu, lalu buka
-lagi dengan tombol edit. Kolom kanan berisi tiga blok:
+Tidak ada lagi tombol **Edit** kamar. Klik baris kamar → layar **detail kamar**, lalu ubah langsung di sana:
 
-| Blok | Langkah | Hasilnya |
+| Bingkai | Langkah | Hasilnya |
 |---|---|---|
-| **Room UUID (Location)** | Klik **Daftarkan** | Kamar terdaftar sebagai *Location* SATUSEHAT — dipakai sebagai lokasi kunjungan rawat inap yang dikirim |
-| **Mapping Aplicares BPJS** | **Tarik Data Aplicares** → pilih kode kelas BPJS dari daftar → isi **Kapasitas**, **Tersedia**, **Pria**, **Wanita**, **Campuran** → **Daftarkan / Update ke Aplicares** | Ketersediaan tempat tidur tampil di aplikasi BPJS |
-| **Mapping SIRS Kemenkes** | **Tarik Data SIRS** → pilih **Tipe Tempat Tidur SIRS** → isi **Jml Ruang**, **Jumlah Bed**, **Terpakai** (+ **Ruang COVID** bila perlu) → **Kirim Data ke SIRS Kemenkes** | Laporan tempat tidur ke Kemenkes; **ID Record SIRS** terisi otomatis. Berikutnya tombolnya menjadi **Perbarui Data di SIRS** |
+| **Data Kamar** | Ubah **Nama Kamar** (tersimpan saat pindah kolom / Enter) atau pilih **Kelas** (tersimpan saat dipilih) | Data kamar diperbarui |
+| **Tarif Kamar** | Ubah angka, pindah kolom / Enter | Tarif tersimpan |
+| **Mapping Aplicares BPJS** | **Pilih dari Referensi Aplicares** → klik kode kelas | Kode tersimpan; kirim ke BPJS lewat tab **Aplicares BPJS → Sinkronkan dari Master Kamar** |
+| **Mapping SIRS Kemenkes** | **Pilih dari Referensi SIRS** → klik tipe tempat tidur | Tipe tersimpan; kirim lewat tab **SIRS Kemenkes → Sinkronkan dari Master Kamar** (ID Record SIRS terisi otomatis) |
+| **Location SATUSEHAT** | **Daftarkan ke SATUSEHAT** | Kamar terdaftar sebagai *Location* — lokasi kunjungan rawat inap yang dikirim |
+
+Status **Aktif/Non Aktif** dan **Hapus** kamar ada di kanan atas layar detail. Tombol **Tambah Data Kamar Baru**
+(di daftar kamar) tetap membuka form singkat: ID, nama, kelas, tarif — mapping diisi sesudahnya di layar detail.
 
 | Pesan | Artinya |
 |---|---|
-| *"Isi ID & Nama Kamar dulu sebelum daftarkan UUID."* | Lengkapi lalu ulangi |
-| *"Simpan kamar dan isi Kode Aplicares terlebih dahulu."* | Pilih kode kelas BPJS dulu |
-| *"Isi SIRS id_tt terlebih dahulu."* | Pilih Tipe Tempat Tidur SIRS dulu |
-| *"Ruangan berhasil didaftarkan ke Aplicares & disimpan."* | Selesai |
+| *"Isi Nama Kamar dulu sebelum daftarkan Location."* | Lengkapi lalu ulangi |
 
-> 💡 Filter **Semua belum Location** di panel kamar menampilkan kamar yang UUID-nya masih kosong.
+> 💡 Tombol **Kamar belum Location** di daftar bangsal menampilkan kamar yang UUID-nya masih kosong.
 
 Kamar yang masih punya bed, atau sudah pernah dipakai pasien rawat inap, tidak bisa dihapus — ubah **Status**
 menjadi **Non Aktif**.

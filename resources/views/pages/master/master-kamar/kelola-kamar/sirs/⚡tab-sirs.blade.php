@@ -381,7 +381,7 @@ new class extends Component {
     {{-- SINKRONKAN dari master kamar per kamar (rencana → jalankan) --}}
     @include('pages.master.master-kamar.kelola-kamar.rencana-sinkron', [
         'namaSistem' => 'SIRS',
-        'penjelasan' => 'SIRS per kamar — tiap kamar aktif ber-bed satu baris dengan tipe TT pilihan di Edit Kamar (mis. KRIS A/B/C); baris SIRS dicocokkan ke kamar lewat id_t_tt & nama kamar.',
+        'penjelasan' => 'SIRS per kamar — tiap kamar aktif ber-bed satu baris dengan tipe TT pilihan di detail kamar (mis. KRIS A/B/C); baris SIRS dicocokkan ke kamar lewat id_t_tt & nama kamar.',
     ])
 
     {{-- SECTION 3 — Data Terdaftar SIRS Online --}}

@@ -6,7 +6,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Authorize;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use App\Support\CakupanLocationKamar;
 
@@ -26,13 +25,9 @@ new class extends Component {
     /** 'belum' = kamar aktif tanpa Location lintas bangsal, urut dari yang paling sering dipakai. */
     public string $filterLocation = '';
 
-    /* --- Kamar terpilih (lapis 3: tarif + bed) --- */
+    /* --- Kamar terpilih (lapis 3 = kamar/⚡detail-kamar: data, tarif, mapping, tempat tidur) --- */
     public ?string $selectedRoomId = null;
     public string $selectedRoomName = '';
-    public array $beds = [];
-
-    /** Tarif kamar utk inline edit, key = room_id: room_price/perawatan_price/common_service */
-    public array $hargaDasar = [];
 
     public function updatedSearchKamar(): void
     {
@@ -84,13 +79,12 @@ new class extends Component {
     {
         $this->selectedRoomId = null;
         $this->selectedRoomName = '';
-        $this->beds = [];
     }
 
-    /* --- Pilih kamar → lapis 3 (tarif + bed) --- */
+    /* --- Pilih kamar → lapis 3 (detail-kamar) --- */
     public function selectRoom(string $roomId, bool $beritahu = true): void
     {
-        $query = DB::table('rsmst_rooms')->select('room_id', 'room_name', 'room_price', 'perawatan_price', 'common_service')->where('room_id', $roomId);
+        $query = DB::table('rsmst_rooms')->select('room_id', 'room_name')->where('room_id', $roomId);
         if ($this->selectedBangsalId) {
             $query->where('bangsal_id', $this->selectedBangsalId);
         }
@@ -101,32 +95,9 @@ new class extends Component {
         }
         $this->selectedRoomId = $room->room_id;
         $this->selectedRoomName = $room->room_name;
-        // Snapshot tarif utk inline edit (binding x-text-input-number).
-        $this->hargaDasar = [$room->room_id => [
-            'room_price' => (int) ($room->room_price ?? 0),
-            'perawatan_price' => (int) ($room->perawatan_price ?? 0),
-            'common_service' => (int) ($room->common_service ?? 0),
-        ]];
-        $this->loadBeds();
-        unset($this->selectedRoom);
         if ($beritahu) {
             $this->beritahuNavigasi();
         }
-    }
-
-    private function loadBeds(): void
-    {
-        if (!$this->selectedRoomId) {
-            $this->beds = [];
-            return;
-        }
-        $this->beds = DB::table('rsmst_beds')
-            ->select('bed_no', 'bed_desc')
-            ->where('room_id', $this->selectedRoomId)
-            ->orderBy('bed_no')
-            ->get()
-            ->map(fn($b) => (array) $b)
-            ->toArray();
     }
 
     /* --- Dispatch ke actions --- */
@@ -139,34 +110,10 @@ new class extends Component {
         $this->dispatch('master.kamar.openCreateKamar', bangsalId: $this->selectedBangsalId);
     }
 
-    #[Authorize('master.kamar.ubah')]
-    public function openEditKamar(string $id): void
-    {
-        $this->dispatch('master.kamar.openEditKamar', roomId: $id);
-    }
-
     #[Authorize('master.kamar.hapus')]
     public function requestDeleteKamar(string $id): void
     {
         $this->dispatch('master.kamar.deleteKamar', roomId: $id);
-    }
-
-    #[Authorize('master.kamar.tambah')]
-    public function openCreateBed(string $roomId): void
-    {
-        $this->dispatch('master.kamar.openCreateBed', roomId: $roomId);
-    }
-
-    #[Authorize('master.kamar.ubah')]
-    public function openEditBed(string $bedNo, string $roomId): void
-    {
-        $this->dispatch('master.kamar.openEditBed', bedNo: $bedNo, roomId: $roomId);
-    }
-
-    #[Authorize('master.kamar.hapus')]
-    public function requestDeleteBed(string $bedNo, string $roomId): void
-    {
-        $this->dispatch('master.kamar.deleteBed', bedNo: $bedNo, roomId: $roomId);
     }
 
     /* --- Refresh setelah save/delete --- */
@@ -185,11 +132,8 @@ new class extends Component {
                 }
             }
         }
-        if ($entity === 'bed' && $roomId) {
-            if ($roomId === $this->selectedRoomId) {
-                $this->loadBeds();
-            }
-            unset($this->computedPropertyCache);
+        if ($entity === 'bed') {
+            unset($this->computedPropertyCache); // jumlah bed di daftar kamar
         }
     }
 
@@ -259,49 +203,6 @@ new class extends Component {
         return $q->paginate($this->itemsPerPageKamar, ['*'], 'pageKamar');
     }
 
-    /** Data kamar terpilih (lapis 3) — langsung dari DB, tidak bergantung halaman daftar kamar. */
-    #[Computed]
-    public function selectedRoom()
-    {
-        if (!$this->selectedRoomId) {
-            return null;
-        }
-        $kolomRoomUuid = Schema::hasColumn('rsmst_rooms', 'room_uuid') ? 'r.room_uuid' : 'NULL';
-
-        return DB::table(DB::raw('rsmst_rooms r'))
-            ->leftJoin(DB::raw('rsmst_class c'), 'r.class_id', '=', 'c.class_id')
-            ->leftJoin(DB::raw('rsmst_bangsals b'), 'r.bangsal_id', '=', 'b.bangsal_id')
-            ->where('r.room_id', $this->selectedRoomId)
-            ->selectRaw("r.room_id, r.room_name, r.class_id, c.class_desc, b.bangsal_name, r.aplic_kodekelas, r.sirs_id_tt, r.sirs_id_t_tt,
-                r.active_status, {$kolomRoomUuid} AS room_uuid")
-            ->first();
-    }
-
-    /**
-     * Inline edit tarif kamar — auto-save saat blur/Enter
-     * (x-text-input-number sync via $wire.set, bukan .live).
-     */
-    public function updatedHargaDasar($value, string $key): void
-    {
-        Gate::authorize('master.kamar.ubah');
-
-        $segments = explode('.', $key);
-        $field = array_pop($segments);
-        $roomId = implode('.', $segments);
-
-        if (!in_array($field, ['room_price', 'perawatan_price', 'common_service'], true) || $roomId === '') {
-            return;
-        }
-
-        if (!is_numeric($value) || (int) $value < 0) {
-            $this->dispatch('toast', type: 'error', message: 'Tarif harus berupa angka.');
-            return;
-        }
-
-        DB::table('rsmst_rooms')->where('room_id', $roomId)->update([$field => (int) $value]);
-        $this->dispatch('toast', type: 'success', message: 'Tarif kamar tersimpan.');
-    }
-
     /* --- Toggle Status Aktif kamar (delegate ke actions) --- */
     #[Authorize('master.kamar.ubah')]
     public function toggleActiveRoom(string $roomId): void
@@ -339,98 +240,10 @@ new class extends Component {
         </div>
     </div>
 
-    @if ($selectedRoomId && $this->selectedRoom)
-        {{-- ══════════ LAPIS 3: DETAIL KAMAR (tarif + tempat tidur) ══════════ --}}
-        @php $kamarTerpilih = $this->selectedRoom; @endphp
-        <div class="flex flex-col flex-1 min-h-0 overflow-y-auto bg-canvas border shadow-sm border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-            <div class="flex flex-wrap items-start justify-between gap-3 px-6 py-5 border-b border-hairline dark:border-gray-700">
-                <div class="min-w-0">
-                    <div class="text-2xl font-semibold leading-tight text-ink dark:text-white">{{ $kamarTerpilih->room_name }}</div>
-                    <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-muted dark:text-gray-400">
-                        <span class="font-mono">{{ $kamarTerpilih->room_id }}</span>
-                        <span>{{ $kamarTerpilih->bangsal_name }}</span>
-                        <span>{{ $kamarTerpilih->class_desc ?? 'Kelas ' . $kamarTerpilih->class_id }}</span>
-                        @include('pages.master.master-kamar.kamar.kode-integrasi-kamar', ['room' => $kamarTerpilih])
-                    </div>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    @can('master.kamar.ubah')
-                        <x-toggle :current="(string) $kamarTerpilih->active_status" trueValue="1" falseValue="0"
-                            wireClick="toggleActiveRoom('{{ $kamarTerpilih->room_id }}')">
-                            {{ (string) $kamarTerpilih->active_status === '1' ? 'Aktif' : 'Non Aktif' }}
-                        </x-toggle>
-                        <x-action-edit wire:click="openEditKamar('{{ $kamarTerpilih->room_id }}')" />
-                    @else
-                        <x-badge :variant="(string) $kamarTerpilih->active_status === '1' ? 'success' : 'gray'">{{ (string) $kamarTerpilih->active_status === '1' ? 'Aktif' : 'Non Aktif' }}</x-badge>
-                    @endcan
-                    @can('master.kamar.hapus')
-                        <x-action-delete :action="'requestDeleteKamar(\'' . $kamarTerpilih->room_id . '\')'"
-                            title="Hapus Kamar" message="Yakin hapus kamar {{ $kamarTerpilih->room_name }}?" />
-                    @endcan
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 gap-6 p-6 lg:grid-cols-2">
-                {{-- Tarif (inline edit, auto-save blur/Enter) --}}
-                <div class="p-5 border rounded-xl border-hairline dark:border-gray-700">
-                    <div class="mb-4 ds-caption-up">Tarif Kamar</div>
-                    <div class="space-y-4">
-                        @foreach (['room_price' => 'Kamar', 'perawatan_price' => 'Perawatan', 'common_service' => 'Pelayanan Umum'] as $kolomTarif => $labelTarif)
-                            <div class="grid items-center grid-cols-3 gap-3">
-                                <div class="text-sm text-muted dark:text-gray-400">{{ $labelTarif }}</div>
-                                <div class="col-span-2">
-                                    <x-text-input-number wire:model="hargaDasar.{{ $kamarTerpilih->room_id }}.{{ $kolomTarif }}"
-                                        wire:key="hd-{{ $kolomTarif }}-{{ $kamarTerpilih->room_id }}" x-on:keydown.enter.prevent="$el.blur()" class="w-full"
-                                        :disabled="auth()->user()->cannot('master.kamar.ubah')" />
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                    <p class="mt-3 text-[11px] text-muted-soft dark:text-gray-500">Tersimpan otomatis saat pindah kolom atau Enter.</p>
-                </div>
-
-                {{-- Tempat Tidur --}}
-                <div class="p-5 border rounded-xl border-hairline dark:border-gray-700">
-                    <div class="flex items-center justify-between mb-4">
-                        <div class="ds-caption-up">Tempat Tidur ({{ count($beds) }})</div>
-                        @can('master.kamar.tambah')
-                            <x-primary-button type="button" wire:click="openCreateBed('{{ $kamarTerpilih->room_id }}')">
-                                <x-ikon nama="tambah" />
-                                Tambah Bed
-                            </x-primary-button>
-                        @endcan
-                    </div>
-                    @if (empty($beds))
-                        <p class="text-sm italic text-muted">Belum ada tempat tidur di kamar ini.</p>
-                    @else
-                        <div class="divide-y divide-gray-100 dark:divide-gray-700">
-                            @foreach ($beds as $bed)
-                                <div wire:key="bed-{{ $bed['bed_no'] }}" class="flex items-center justify-between gap-3 py-2.5">
-                                    <div class="flex items-center gap-2 text-sm">
-                                        <svg class="w-4 h-4 text-brand-green dark:text-brand-lime shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12c0-2.761 2.686-5 6-5s6 2.239 6 5M5 12c0 2.761 2.686 5 6 5s6-2.239 6-5" />
-                                        </svg>
-                                        <span class="font-mono font-bold text-ink dark:text-gray-200">{{ $bed['bed_no'] }}</span>
-                                        @if (!empty($bed['bed_desc']))
-                                            <span class="text-muted dark:text-gray-400">{{ $bed['bed_desc'] }}</span>
-                                        @endif
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        @can('master.kamar.ubah')
-                                            <x-action-edit wire:click="openEditBed('{{ $bed['bed_no'] }}', '{{ $kamarTerpilih->room_id }}')" />
-                                        @endcan
-                                        @can('master.kamar.hapus')
-                                            <x-action-delete :action="'requestDeleteBed(\'' . $bed['bed_no'] . '\', \'' . $kamarTerpilih->room_id . '\')'"
-                                                title="Hapus Bed" :message="'Hapus bed ' . $bed['bed_no'] . '?'" />
-                                        @endcan
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endif
-                </div>
-            </div>
-        </div>
+    @if ($selectedRoomId)
+        {{-- ══════════ LAPIS 3: DETAIL KAMAR — semua ubah data kamar di sini (tanpa modal Edit) ══════════ --}}
+        <livewire:pages::master.master-kamar.kamar.detail-kamar :roomId="$selectedRoomId"
+            wire:key="detail-kamar-{{ $selectedRoomId }}" />
     @else
         {{-- ══════════ LAPIS 2: DAFTAR KAMAR (layar penuh) ══════════ --}}
         <div class="flex flex-col flex-1 min-h-0">
@@ -548,9 +361,6 @@ new class extends Component {
                                     </td>
                                     <td class="ds-c" wire:click.stop>
                                         <div class="flex justify-center gap-2">
-                                            @can('master.kamar.ubah')
-                                                <x-action-edit wire:click="openEditKamar('{{ $room->room_id }}')" />
-                                            @endcan
                                             @can('master.kamar.hapus')
                                                 <x-action-delete :action="'requestDeleteKamar(\'' . $room->room_id . '\')'"
                                                     title="Hapus Kamar" message="Yakin hapus kamar {{ $room->room_name }}?" />
