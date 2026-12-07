@@ -232,7 +232,7 @@
 
                             <div class="text-center my-1">
                                 @if (!empty($consent['signature']))
-                                    <img src="{{ \App\Support\TtdPasien::sumberGambar($consent['signature']) }}" class="h-16" alt="TTD Pasien/Wali" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar($consent['signature']) }}" class="h-16" alt="TTD Pasien/Wali" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif
@@ -258,7 +258,7 @@
 
                             <div class="text-center my-1">
                                 @if (!empty($consent['signatureSaksi']))
-                                    <img src="{{ \App\Support\TtdPasien::sumberGambar($consent['signatureSaksi']) }}" class="h-16" alt="TTD Saksi" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar($consent['signatureSaksi']) }}" class="h-16" alt="TTD Saksi" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif
@@ -280,7 +280,7 @@
 
                             <div class="text-center my-1">
                                 @if (!empty($data['ttdDokterPath']))
-                                    <img src="{{ $data['ttdDokterPath'] }}" class="h-16" alt="TTD Dokter" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdDokterPath'] }}" class="h-16" alt="TTD Dokter" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif

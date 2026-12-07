@@ -137,7 +137,7 @@
                             <p class="font-bold mb-1">Sasaran Edukasi</p>
                             <div class="text-center my-1">
                                 @if (!empty($sasaranTTD))
-                                    <img src="{{ \App\Support\TtdPasien::sumberGambar($sasaranTTD) }}" class="h-16" alt="Tanda Tangan Sasaran" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar($sasaranTTD) }}" class="h-16" alt="Tanda Tangan Sasaran" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif
@@ -156,7 +156,7 @@
                             <p class="font-bold mb-1">Petugas Pemberi Edukasi</p>
                             <div class="text-center my-1">
                                 @if (!empty($data['ttdPetugasPath']))
-                                    <img src="{{ $data['ttdPetugasPath'] }}" class="h-16" alt="Tanda Tangan Petugas" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdPetugasPath'] }}" class="h-16" alt="Tanda Tangan Petugas" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif
