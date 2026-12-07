@@ -14,11 +14,16 @@
  *   - TKTXN_SALDOAWALSTOCKS       (saldo awal per tahun: SA_YEAR+PRODUCT_ID, kolom sa_stockapt)
  *   - TKVIEW_IOSTOCKAPTS          (view mutasi in/out apotek: qty_d / qty_k per txn)
  *   - TKTXN_SOAPTS                (insert mutasi stock opname apotek)
+ *
+ * Komponen ini juga melayani route gudang.kartu-stock-okt-apt (Kartu Stock OKT — Apotek): isi & aturannya
+ * sama, hanya daftar obat disaring ke RSMST_OKTS (Master Obat OKT). Mode ditentukan dari
+ * route saat mount dan dikunci, supaya menu dan hak aksesnya tetap terpisah.
  */
 
 use Livewire\Component;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -36,9 +41,14 @@ new class extends Component {
     public string $editSaldo = '0';
     public ?int $stockFisik = null;
 
+    /** true = Kartu Stock OKT: daftar obat hanya yang ada di rsmst_okts. */
+    #[Locked]
+    public bool $hanyaOkt = false;
+
     public function mount(): void
     {
         $this->year = (string) Carbon::now()->year;
+        $this->hanyaOkt = request()->routeIs('gudang.kartu-stock-okt-apt');
     }
 
     public function updatedYear(): void
@@ -99,6 +109,12 @@ new class extends Component {
                 'p.active_status',
             ])
             ->where('p.active_status', '1');
+
+        if ($this->hanyaOkt) {
+            $query->whereExists(fn ($subQuery) => $subQuery->select(DB::raw(1))
+                ->from('rsmst_okts as o')
+                ->whereColumn('o.product_id', 'p.product_id'));
+        }
 
         if ($this->searchProduct !== '') {
             $keyword = mb_strtoupper(trim($this->searchProduct));
@@ -443,8 +459,10 @@ new class extends Component {
 
 <div>
     <x-page-title
-        title="Kartu Stock Apotek"
-        subtitle="Riwayat mutasi stok obat di lokasi apotek (saldo awal + masuk − keluar = saldo akhir)" />
+        :title="$hanyaOkt ? 'Kartu Stock OKT — Apotek' : 'Kartu Stock Apotek'"
+        :subtitle="$hanyaOkt
+            ? 'Riwayat mutasi stok obat OKT (narkotika, psikotropika, obat keras tertentu) di lokasi apotek. Daftar obat diatur di Master Obat OKT.'
+            : 'Riwayat mutasi stok obat di lokasi apotek (saldo awal + masuk − keluar = saldo akhir)'" />
 
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-800">
         <div class="flex flex-col flex-1 min-h-0 px-6 pt-4 pb-6 space-y-4">
@@ -481,7 +499,7 @@ new class extends Component {
                 <div class="lg:col-span-3 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
                     <div class="px-5 py-4 border-b border-hairline dark:border-gray-700">
                         <h3 class="text-base font-semibold text-ink dark:text-gray-100">
-                            Daftar Obat
+                            {{ $hanyaOkt ? 'Daftar Obat OKT' : 'Daftar Obat' }}
                         </h3>
                         <p class="mt-1 text-xs text-muted dark:text-gray-400">
                             Klik baris untuk lihat detail kartu stock {{ $year }}

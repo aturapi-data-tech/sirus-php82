@@ -134,6 +134,9 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/master/obat-kronis', 'pages::master.master-obat-kronis.master-obat-kronis')
         ->name('master.obat-kronis');
 
+    Route::livewire('/master/obat-okt', 'pages::master.master-obat-okt.master-obat-okt')
+        ->name('master.obat-okt');
+
     Route::livewire('/master/signa-catatan', 'pages::master.master-signa-catatan.master-signa-catatan')
         ->name('master.signa-catatan');
 
@@ -527,6 +530,15 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     // ===========================================
     Route::livewire('/gudang/kartu-stock-apt', 'pages::transaksi.gudang.kartu-stock-apt.kartu-stock-apt')
         ->name('gudang.kartu-stock-apt');
+
+    // ===========================================
+    // GUDANG - KARTU STOCK OKT (komponen Kartu Stock Gudang / Apotek, disaring ke rsmst_okts)
+    // ===========================================
+    Route::livewire('/gudang/kartu-stock-okt', 'pages::transaksi.gudang.kartu-stock.kartu-stock')
+        ->name('gudang.kartu-stock-okt');
+
+    Route::livewire('/gudang/kartu-stock-okt-apt', 'pages::transaksi.gudang.kartu-stock-apt.kartu-stock-apt')
+        ->name('gudang.kartu-stock-okt-apt');
 
     // ===========================================
     // GUDANG - KARTU STOCK NON-MEDIS
