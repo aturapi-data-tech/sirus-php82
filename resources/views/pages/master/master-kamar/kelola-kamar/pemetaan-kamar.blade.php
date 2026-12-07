@@ -135,7 +135,7 @@
                                 <x-confirm-button variant="danger-soft"
                                     :action="'hapusTempatTidurDariSirs(' . $kutip($row['kunciSana']) . ')'"
                                     title="Hapus dari SIRS"
-                                    :message="'Hapus TT ' . $row['kunciSana'] . ' dari SIRS Kemenkes? Kode ini juga dikosongkan di SEMUA kamar SIRUS yang memakainya, lalu bisa didaftarkan ulang lewat Sinkronkan dari Master Kamar.'"
+                                    :message="'Hapus TT ' . $row['kunciSana'] . ' dari SIRS Kemenkes? Kode ini juga dikosongkan di SEMUA kamar SIRUS yang memakainya, lalu bisa didaftarkan ulang lewat tab SIRS Kemenkes.'"
                                     confirmText="Ya, hapus" cancelText="Batal" class="text-xs">
                                     <x-ikon nama="hapus" ukuran="w-3 h-3" /> Hapus
                                 </x-confirm-button>

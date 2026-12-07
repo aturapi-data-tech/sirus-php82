@@ -9,7 +9,7 @@
 //   Tarif Kamar  kamar · perawatan · pelayanan umum (simpan saat pindah kolom / Enter)
 //   Mapping      satu bingkai per sistem: Aplicares BPJS · SIRS Kemenkes · Location SATUSEHAT
 //                (kode dipilih dari referensi online → langsung tersimpan; PENGIRIMAN ke
-//                SIRS lewat tab SIRS → Sinkronkan; ke Aplicares lewat tab Aplicares → Daftarkan / Selaraskan Semua)
+//                SIRS & Aplicares lewat tab masing-masing → Daftarkan / Samakan / Selaraskan Semua)
 //   Tempat Tidur tambah / edit / hapus bed (modal bed/⚡master-bed-actions)
 // Status aktif & hapus kamar diteruskan ke kamar/⚡master-kamar-actions (event).
 // Dipasang kamar/⚡master-kamar dengan wire:key per kamar; segar ulang lewat event master.kamar.saved.
@@ -516,7 +516,7 @@ new class extends Component {
                             </div>
                         @endif
                         <p class="mt-auto pt-3 text-[11px] text-muted dark:text-gray-400">
-                            Tipe tersimpan begitu dipilih. Pengiriman ke SIRS lewat tab <strong>SIRS Kemenkes → Sinkronkan dari Master Kamar</strong>.
+                            Tipe tersimpan begitu dipilih. Pengiriman ke SIRS lewat tab <strong>SIRS Kemenkes</strong> (Daftarkan / Samakan / Selaraskan Semua).
                         </p>
                     </div>
 

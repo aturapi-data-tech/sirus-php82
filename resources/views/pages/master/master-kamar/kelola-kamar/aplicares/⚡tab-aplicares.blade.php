@@ -2,7 +2,7 @@
 // TAB APLICARES BPJS — tampilkan apa adanya data ruangan yang terdaftar di Aplicares (dimuat otomatis saat tab dibuka),
 // dipasangkan dengan master kamar RS (ACUAN). Aksi: Daftarkan, Daftarkan Ulang (kelas beda), Samakan (nama & kapasitas),
 // Hapus, Selaraskan Semua. Angka tersedia BUKAN urusan tab ini (program Update TT). Sinkronkan lama DICABUT
-// (2026-12-07, UX ditata ulang); App\Support\Kamar\RencanaSinkronKamar::aplicares() belum dipakai lagi.
+// (2026-12-07, UX ditata ulang; RencanaSinkronKamar dihapus). Pola yang sama dipakai tab SIRS.
 // Salah satu tab halaman Master Kamar (bar tab di ../../⚡master-kamar.blade.php);
 // satu tab = satu komponen = satu file, state & aksinya sendiri.
 // Dipasang pembungkus ../../⚡master-kamar.blade.php hanya saat tabnya aktif (bingkai tinggi tetap dari sana).
@@ -147,10 +147,10 @@ new class extends Component {
             ->all();
     }
 
-    /** Bandingkan nama tanpa beda huruf besar/kecil & spasi ganda. */
+    /** Bandingkan nama tanpa beda huruf besar/kecil, spasi ganda, dan ’ vs ' (TempatTidurKamar::normalNama). */
     public static function normalNama(string $nama): string
     {
-        return preg_replace('/\s+/', ' ', mb_strtoupper(trim($nama)));
+        return TempatTidurKamar::normalNama($nama);
     }
 
     /** Baris yang tampil sesudah filter toolbar. */

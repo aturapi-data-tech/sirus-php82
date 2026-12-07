@@ -93,7 +93,7 @@ Tidak ada lagi tombol **Edit** kamar. Klik baris kamar → layar **detail kamar*
 | **Data Kamar** | Ubah **Nama Kamar** (tersimpan saat pindah kolom / Enter) atau pilih **Kelas** (tersimpan saat dipilih) | Data kamar diperbarui |
 | **Tarif Kamar** | Ubah angka, pindah kolom / Enter | Tarif tersimpan |
 | **Mapping Aplicares BPJS** | **Pilih dari Referensi Aplicares** → klik kode kelas | Kode tersimpan; data yang terdaftar di BPJS tampil di tab **Aplicares BPJS** |
-| **Mapping SIRS Kemenkes** | **Pilih dari Referensi SIRS** → klik tipe tempat tidur | Tipe tersimpan; kirim lewat tab **SIRS Kemenkes → Sinkronkan dari Master Kamar** (ID Record SIRS terisi otomatis) |
+| **Mapping SIRS Kemenkes** | **Pilih dari Referensi SIRS** → klik tipe tempat tidur | Tipe tersimpan; kirim lewat tab **SIRS Kemenkes** (Daftarkan / Samakan / Selaraskan Semua — ID Record SIRS terisi otomatis) |
 | **Location SATUSEHAT** | **Daftarkan ke SATUSEHAT** | Kamar terdaftar sebagai *Location* — lokasi kunjungan rawat inap yang dikirim |
 
 Status **Aktif/Non Aktif** dan **Hapus** kamar ada di kanan atas layar detail. Tombol **Tambah Data Kamar Baru**
@@ -137,9 +137,8 @@ sekaligus** — dipakai saat pertama kali mendaftarkan seluruh ruangan, atau saa
 | Langkah | Isi | Maksudnya |
 |---|---|---|
 | 1 | Buka tab **Aplicares BPJS** | Tab ini **mencocokkan kamar** RS dengan BPJS (acuan: master kamar RS). Data BPJS langsung dimuat; tiap baris dipasangkan dengan kamar SIRUS (bangsal, kamar, Kelas RS, Kap. RS). **Mapping Aplicares** bisa diubah langsung di kolom kanan. Chip **Perlu Dicek** menyaring tabel: **Selisih kapasitas** / **Nama beda** → **Samakan** (kirim nama & kapasitas RS) · **Belum terdaftar** → **Daftarkan ke BPJS** (muncul bila mapping dipilih, kamar aktif, bed ≥ 1) · **Kelas beda** → **Daftarkan Ulang** (hapus kelas lama, daftar dengan kelas mapping) · **Tak ada di RS** (kamar tidak ada / non aktif) → **Hapus**. **Selaraskan Semua** menjalankan semuanya sekaligus; kamar yang belum siap dilewati. Angka **tersedia** tidak dicocokkan di sini — diperbarui lewat program **Update TT** |
-| 2 | Buka tab **SIRS Kemenkes** → **Ambil Data SIRS** | Menarik daftar tempat tidur yang sudah terdaftar online |
-| 3 | SIRS: **Sinkronkan dari Master Kamar** → Susun Rencana → centang → Jalankan | Master kamar SIRUS jadi acuan; data SIRS menyesuaikan |
-| 4 | Tab **SATUSEHAT** → Ambil Data | Melihat Location kamar di SATUSEHAT dan pemetaannya |
+| 2 | Buka tab **SIRS Kemenkes** | Polanya sama dengan Aplicares: data SIRS langsung dimuat dan dipasangkan dengan kamar RS (kiri, acuan). **Tipe TT SIRS** bisa diubah langsung di kolom kiri. Chip **Perlu Dicek**: **Selisih jumlah TT** / **Nama beda** / **Belum tertaut** → **Samakan** · **Belum terdaftar** → **Daftarkan ke SIRS** (bila tipe TT dipilih dan bed ≥ 1) · **Tipe beda** → **Daftarkan Ulang** · **Tak ada di RS** (tak cocok / non aktif / tanpa bed) → **Hapus**. **Selaraskan Semua** menjalankan semuanya. Angka **terpakai** tidak dicocokkan di sini — lewat **Update TT** |
+| 3 | Tab **SATUSEHAT** → Ambil Data | Melihat Location kamar di SATUSEHAT dan pemetaannya |
 
 > ⚠️ Tombol **Hapus Semua dari Aplicares / SIRS** menghapus data online di BPJS/Kemenkes. Pakai hanya bila diminta
 > petugas BPJS/Dinkes, misalnya saat pendaftaran ulang total.

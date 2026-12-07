@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * DATA TEMPAT TIDUR KAMAR untuk dikirim ke BPJS Aplicares & SIRS Kemenkes — SATU sumber untuk semua pengirim
- * (Kelola Kamar → Sinkronkan, Update TT RI harian, detail kamar), supaya isi yang dikirim tidak saling menimpa
+ * (tab Aplicares & SIRS Master Kamar, Update TT RI harian, detail kamar), supaya isi yang dikirim tidak saling menimpa
  * dengan format berbeda.
  *
  * Model tiap sistem:
@@ -242,7 +242,8 @@ final class TempatTidurKamar
         return ['perKamar' => $perKamar, 'sisa' => array_values($rows)];
     }
 
-    private static function normalNama(string $nama): string
+    /** Nama untuk dibandingkan: huruf besar, spasi rapat, ’ disamakan dengan ' (teksAman mengganti ' jadi ’). */
+    public static function normalNama(string $nama): string
     {
         return preg_replace('/\s+/', ' ', mb_strtoupper(trim(str_replace("\u{2019}", "'", $nama))));
     }

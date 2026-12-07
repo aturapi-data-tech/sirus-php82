@@ -26,8 +26,7 @@
 // │      ├── aplicares/⚡tab-aplicares.blade.php  ← tab BPJS Aplicares  │
 // │      ├── sirs/⚡tab-sirs.blade.php            ← tab SIRS Kemenkes   │
 // │      ├── satusehat/⚡tab-satusehat.blade.php  ← tab Location SS     │
-// │      ├── pemetaan-kamar.blade.php    ← tabel pemetaan (3 tab)      │
-// │      └── rencana-sinkron.blade.php   ← Sinkronkan (Aplicares, SIRS) │
+// │      └── pemetaan-kamar.blade.php    ← tabel pemetaan (SATUSEHAT)  │
 // │                                                                     │
 // └─────────────────────────────────────────────────────────────────────┘
 //
