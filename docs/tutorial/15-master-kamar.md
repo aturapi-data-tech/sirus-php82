@@ -136,7 +136,7 @@ sekaligus** — dipakai saat pertama kali mendaftarkan seluruh ruangan, atau saa
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|
-| 1 | Buka tab **Aplicares BPJS** | Daftar ruangan yang terdaftar di BPJS langsung dimuat dari API; kapasitas kuning = beda dengan jumlah bed lokal (**Samakan** / **Hapus** per baris) |
+| 1 | Buka tab **Aplicares BPJS** | Data BPJS langsung dimuat; tiap baris dipasangkan dengan kamar SIRUS (bangsal, kamar, Kelas RS). **Mapping Aplicares** bisa diubah langsung di kolom kanan. Chip **Perlu Dicek** (selisih kapasitas, belum terdaftar, kelas beda, tak ada di master) menyaring tabel; **Samakan** / **Hapus** per baris |
 | 2 | Buka tab **SIRS Kemenkes** → **Ambil Data SIRS** | Menarik daftar tempat tidur yang sudah terdaftar online |
 | 3 | SIRS: **Sinkronkan dari Master Kamar** → Susun Rencana → centang → Jalankan | Master kamar SIRUS jadi acuan; data SIRS menyesuaikan |
 | 4 | Tab **SATUSEHAT** → Ambil Data | Melihat Location kamar di SATUSEHAT dan pemetaannya |
