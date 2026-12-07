@@ -688,7 +688,7 @@ new class extends Component {
         </div>
     @endif
 
-    {{-- ══ TABEL: kiri Aplicares BPJS (API) · kanan Master Kamar SIRUS + mapping (bisa diubah di sini) ══ --}}
+    {{-- ══ TABEL: kiri Master Kamar RS (acuan) + mapping (bisa diubah di sini) · kanan Aplicares BPJS (API) ══ --}}
     <div class="flex-1 min-h-0 overflow-auto">
         <div wire:loading.flex wire:target="{{ $targetMuat }}" class="flex-col items-center justify-center h-full gap-2 py-16 text-sm text-muted-soft">
             <x-loading size="md" />
@@ -697,21 +697,21 @@ new class extends Component {
         <table class="ds-table" wire:loading.remove wire:target="{{ $targetMuat }}">
             <thead class="sticky top-0 z-10">
                 <tr class="text-left">
-                    <th colspan="4">Aplicares BPJS</th>
-                    <th colspan="4" class="border-l border-hairline dark:border-gray-700">Master Kamar SIRUS</th>
+                    <th colspan="4">Master Kamar RS (acuan)</th>
+                    <th colspan="4" class="border-l border-hairline dark:border-gray-700">Aplicares BPJS</th>
                     @if ($bolehUbah)
                         <th></th>
                     @endif
                 </tr>
                 <tr class="text-left">
-                    <th>Ruang</th>
-                    <th>Kelas BPJS</th>
-                    <th class="ds-c">Kap.</th>
-                    <th class="ds-c" title="Angka dari BPJS — diperbarui lewat program Update TT">Tersedia</th>
-                    <th class="border-l border-hairline dark:border-gray-700">Bangsal / Kamar</th>
+                    <th>Bangsal / Kamar</th>
                     <th>Kelas RS</th>
                     <th class="ds-c" title="Jumlah bed kamar di master kamar">Kap. RS</th>
                     <th>Mapping Aplicares</th>
+                    <th class="border-l border-hairline dark:border-gray-700">Ruang</th>
+                    <th>Kelas BPJS</th>
+                    <th class="ds-c">Kap.</th>
+                    <th class="ds-c" title="Angka dari BPJS — diperbarui lewat program Update TT">Tersedia</th>
                     @if ($bolehUbah)
                         <th>Aksi</th>
                     @endif
@@ -725,42 +725,9 @@ new class extends Component {
                         $status = $row['status'];
                     @endphp
                     <tr wire:key="pemetaan-aplicares-{{ $row['kunci'] }}" class="{{ $status !== '' ? $gayaStatus[$status]['baris'] : '' }}">
-                        {{-- ── Sisi Aplicares ── --}}
-                        @if ($aplicares)
-                            <td>
-                                <div @class(['font-semibold', 'text-ink dark:text-white' => $status !== 'bedaNama', 'px-1 -mx-1 rounded bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300' => $status === 'bedaNama'])>{{ $aplicares['namaRuang'] !== '' ? $aplicares['namaRuang'] : '-' }}</div>
-                                @if ($status === 'bedaNama')
-                                    <div class="mt-0.5 text-[11px] text-orange-700 dark:text-orange-400">Di RS: {{ $kamar['namaRuangRs'] }}</div>
-                                @endif
-                                <div class="mt-0.5 text-xs font-mono text-muted dark:text-gray-400">{{ $aplicares['kodeRuang'] !== '' ? $aplicares['kodeRuang'] : '-' }}</div>
-                            </td>
-                            <td>
-                                <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 whitespace-nowrap">
-                                    {{ $aplicares['kodeKelas'] !== '' ? $aplicares['kodeKelas'] : '-' }}{{ isset($labelKelasAplicares[$aplicares['kodeKelas']]) ? ' — ' . $labelKelasAplicares[$aplicares['kodeKelas']] : '' }}
-                                </span>
-                            </td>
-                            @php
-                                $kapasitasBeda = $kamar && $aplicares['kapasitas'] !== $kamar['jumlahBed'];
-                            @endphp
-                            <td class="ds-c font-mono font-semibold">
-                                <span @class(['px-1.5 py-0.5 rounded', 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $kapasitasBeda])
-                                    @if ($kapasitasBeda) title="Di BPJS {{ $aplicares['kapasitas'] }}, di RS {{ $kamar['jumlahBed'] }} bed" @endif>{{ $aplicares['kapasitas'] }}</span>
-                            </td>
-                            <td class="ds-c font-mono font-semibold">
-                                <span class="text-success dark:text-emerald-400">{{ $aplicares['tersedia'] }}</span>
-                            </td>
-                        @else
-                            <td colspan="4">
-                                <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-red-700 dark:text-red-400">
-                                    <span class="inline-block w-2 h-2 bg-red-500 rounded-full"></span>
-                                    Belum terdaftar di Aplicares
-                                </span>
-                            </td>
-                        @endif
-
-                        {{-- ── Sisi Master Kamar SIRUS ── --}}
+                        {{-- ── Kiri: Master Kamar RS (acuan) ── --}}
                         @if ($kamar)
-                            <td class="border-l border-hairline dark:border-gray-700">
+                            <td>
                                 <div class="text-xs text-muted dark:text-gray-400">{{ $kamar['namaBangsal'] !== '' ? $kamar['namaBangsal'] : '-' }}</div>
                                 <div class="font-semibold text-ink dark:text-white">
                                     {{ $kamar['namaKamar'] }}
@@ -802,8 +769,41 @@ new class extends Component {
                                 @endif
                             </td>
                         @else
-                            <td colspan="4" class="border-l border-hairline dark:border-gray-700">
+                            <td colspan="4">
                                 <span class="text-sm italic text-muted dark:text-gray-400">Kode ruang {{ $aplicares['kodeRuang'] }} tidak ada di master kamar RS — hapus dari BPJS</span>
+                            </td>
+                        @endif
+
+                        {{-- ── Kanan: Aplicares BPJS ── --}}
+                        @if ($aplicares)
+                            <td class="border-l border-hairline dark:border-gray-700">
+                                <div @class(['font-semibold', 'text-ink dark:text-white' => $status !== 'bedaNama', 'px-1 -mx-1 rounded bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300' => $status === 'bedaNama'])>{{ $aplicares['namaRuang'] !== '' ? $aplicares['namaRuang'] : '-' }}</div>
+                                @if ($status === 'bedaNama')
+                                    <div class="mt-0.5 text-[11px] text-orange-700 dark:text-orange-400">Di RS: {{ $kamar['namaRuangRs'] }}</div>
+                                @endif
+                                <div class="mt-0.5 text-xs font-mono text-muted dark:text-gray-400">{{ $aplicares['kodeRuang'] !== '' ? $aplicares['kodeRuang'] : '-' }}</div>
+                            </td>
+                            <td>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 whitespace-nowrap">
+                                    {{ $aplicares['kodeKelas'] !== '' ? $aplicares['kodeKelas'] : '-' }}{{ isset($labelKelasAplicares[$aplicares['kodeKelas']]) ? ' — ' . $labelKelasAplicares[$aplicares['kodeKelas']] : '' }}
+                                </span>
+                            </td>
+                            @php
+                                $kapasitasBeda = $kamar && $aplicares['kapasitas'] !== $kamar['jumlahBed'];
+                            @endphp
+                            <td class="ds-c font-mono font-semibold">
+                                <span @class(['px-1.5 py-0.5 rounded', 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $kapasitasBeda])
+                                    @if ($kapasitasBeda) title="Di BPJS {{ $aplicares['kapasitas'] }}, di RS {{ $kamar['jumlahBed'] }} bed" @endif>{{ $aplicares['kapasitas'] }}</span>
+                            </td>
+                            <td class="ds-c font-mono font-semibold">
+                                <span class="text-success dark:text-emerald-400">{{ $aplicares['tersedia'] }}</span>
+                            </td>
+                        @else
+                            <td colspan="4" class="border-l border-hairline dark:border-gray-700">
+                                <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-red-700 dark:text-red-400">
+                                    <span class="inline-block w-2 h-2 bg-red-500 rounded-full"></span>
+                                    Belum terdaftar di Aplicares
+                                </span>
                             </td>
                         @endif
 
