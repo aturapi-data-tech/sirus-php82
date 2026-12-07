@@ -318,7 +318,7 @@ new class extends Component {
                                 @if ($filterLocation === 'belum')
                                     <th>Bangsal</th>
                                 @endif
-                                <th>Kelas</th>
+                                <th>Kelas RS</th>
                                 <th>Kode BPJS · SIRS · Location</th>
                                 <th class="ds-c">Bed</th>
                                 <th class="ds-c">Status</th>

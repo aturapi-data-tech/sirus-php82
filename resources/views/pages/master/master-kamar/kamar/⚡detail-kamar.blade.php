@@ -183,6 +183,11 @@ new class extends Component {
         }
     }
 
+    public function labelKelasAplicares(?string $kodeKelas): string
+    {
+        return TempatTidurKamar::LABEL_KELAS_APLICARES[strtoupper(trim((string) ($kodeKelas ?? '')))] ?? '';
+    }
+
     #[Authorize('master.kamar.ubah')]
     public function pilihKodeAplicares(string $kodeKelas): void
     {
@@ -331,6 +336,9 @@ new class extends Component {
         @php
             $bolehUbah = auth()->user()->can('master.kamar.ubah');
             $labelSirs = $this->labelTipeSirs($kamar->sirs_id_tt);
+            $kodeAplicares = trim($kamar->aplic_kodekelas ?? '');
+            $labelAplicares = $this->labelKelasAplicares($kodeAplicares);
+            $kelasRs = $kamar->class_desc ?? 'Kelas ' . $kamar->class_id;
         @endphp
         <div class="flex flex-col flex-1 min-h-0 overflow-y-auto bg-canvas border shadow-sm border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
 
@@ -341,7 +349,7 @@ new class extends Component {
                     <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-muted dark:text-gray-400">
                         <span class="font-mono">{{ $kamar->room_id }}</span>
                         <span>{{ $kamar->bangsal_name }}</span>
-                        <span>{{ $kamar->class_desc ?? 'Kelas ' . $kamar->class_id }}</span>
+                        <span>Kelas RS: {{ $kelasRs }}</span>
                         @include('pages.master.master-kamar.kamar.kode-integrasi-kamar', ['room' => $kamar])
                     </div>
                 </div>
@@ -389,7 +397,7 @@ new class extends Component {
                                 </div>
                             </div>
                             <div class="grid items-start grid-cols-3 gap-3">
-                                <div class="pt-2 text-sm text-muted dark:text-gray-400">Kelas</div>
+                                <div class="pt-2 text-sm text-muted dark:text-gray-400">Kelas RS</div>
                                 <div class="col-span-2">
                                     <x-select-input wire:model.live="formKamar.class_id" :error="$errors->has('formKamar.class_id')" :disabled="!$bolehUbah">
                                         <option value="">— Pilih Kelas —</option>
@@ -428,12 +436,20 @@ new class extends Component {
 
                     {{-- Aplicares BPJS --}}
                     <div class="flex flex-col p-5 border rounded-xl border-hairline dark:border-gray-700">
-                        <div class="flex items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center justify-between gap-2 mb-3">
                             <div class="ds-caption-up">Mapping Aplicares BPJS</div>
-                            <x-badge :variant="trim($kamar->aplic_kodekelas ?? '') !== '' ? 'success' : 'warning'">{{ trim($kamar->aplic_kodekelas ?? '') !== '' ? 'Terpetakan' : 'Belum' }}</x-badge>
+                            <x-badge :variant="$kodeAplicares !== '' ? 'success' : 'warning'">{{ $kodeAplicares !== '' ? 'Terpetakan' : 'Belum' }}</x-badge>
+                        </div>
+                        <div class="px-3 py-2 mb-4 text-xs border rounded-lg border-hairline-soft bg-surface-soft text-muted dark:border-gray-700 dark:bg-gray-800/50 dark:text-gray-400">
+                            Kamar <span class="font-semibold text-ink dark:text-white">{{ $kamar->room_name }}</span>
+                            · Kelas RS <span class="font-semibold text-ink dark:text-white">{{ $kelasRs }}</span>
                         </div>
                         <x-input-label value="Kode Kelas BPJS" />
-                        <x-text-input :value="$kamar->aplic_kodekelas" class="w-full mt-1 font-mono uppercase" placeholder="Belum dipilih" disabled readonly />
+                        <x-text-input :value="$kodeAplicares !== '' ? $kodeAplicares . ($labelAplicares !== '' ? ' — ' . $labelAplicares : '') : ''"
+                            class="w-full mt-1 font-mono" placeholder="Belum dipilih" disabled readonly />
+                        @if ($kodeAplicares !== '' && $labelAplicares === '')
+                            <p class="mt-1 text-[11px] italic text-amber-700 dark:text-amber-400">Kode ini tidak dikenal di daftar kelas Aplicares.</p>
+                        @endif
                         @if ($bolehUbah)
                             <x-secondary-button type="button" wire:click="tarikReferensiAplicares" wire:loading.attr="disabled" wire:target="tarikReferensiAplicares" class="justify-center w-full mt-3">
                                 <x-loading size="xs" wire:loading wire:target="tarikReferensiAplicares" />
@@ -462,9 +478,13 @@ new class extends Component {
 
                     {{-- SIRS Kemenkes --}}
                     <div class="flex flex-col p-5 border rounded-xl border-hairline dark:border-gray-700">
-                        <div class="flex items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center justify-between gap-2 mb-3">
                             <div class="ds-caption-up">Mapping SIRS Kemenkes</div>
                             <x-badge :variant="trim($kamar->sirs_id_tt ?? '') !== '' ? 'success' : 'warning'">{{ trim($kamar->sirs_id_tt ?? '') !== '' ? 'Terpetakan' : 'Belum' }}</x-badge>
+                        </div>
+                        <div class="px-3 py-2 mb-4 text-xs border rounded-lg border-hairline-soft bg-surface-soft text-muted dark:border-gray-700 dark:bg-gray-800/50 dark:text-gray-400">
+                            Kamar <span class="font-semibold text-ink dark:text-white">{{ $kamar->room_name }}</span>
+                            · Kelas RS <span class="font-semibold text-ink dark:text-white">{{ $kelasRs }}</span>
                         </div>
                         <x-input-label value="Tipe Tempat Tidur (id_tt)" />
                         <x-text-input :value="trim($kamar->sirs_id_tt ?? '') !== '' ? $kamar->sirs_id_tt . ($labelSirs !== '' ? ' — ' . $labelSirs : '') : ''"
@@ -502,9 +522,13 @@ new class extends Component {
 
                     {{-- SATUSEHAT Location --}}
                     <div class="flex flex-col p-5 border rounded-xl border-hairline dark:border-gray-700">
-                        <div class="flex items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center justify-between gap-2 mb-3">
                             <div class="ds-caption-up">Location SATUSEHAT</div>
                             <x-badge :variant="trim($kamar->room_uuid ?? '') !== '' ? 'success' : 'danger'">{{ trim($kamar->room_uuid ?? '') !== '' ? 'Terdaftar' : 'Belum' }}</x-badge>
+                        </div>
+                        <div class="px-3 py-2 mb-4 text-xs border rounded-lg border-hairline-soft bg-surface-soft text-muted dark:border-gray-700 dark:bg-gray-800/50 dark:text-gray-400">
+                            Kamar <span class="font-semibold text-ink dark:text-white">{{ $kamar->room_name }}</span>
+                            · Kelas RS <span class="font-semibold text-ink dark:text-white">{{ $kelasRs }}</span>
                         </div>
                         <x-input-label value="Room UUID (Location)" />
                         <x-text-input :value="$kamar->room_uuid" class="w-full mt-1 font-mono text-xs" placeholder="Belum terdaftar" disabled readonly />

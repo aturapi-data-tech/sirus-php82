@@ -60,6 +60,29 @@ final class TempatTidurKamar
     ];
 
     /**
+     * kodekelas → nama kelas Aplicares BPJS (referensi /rest/ref/kelas; contoh nyata dev 2026-12-07:
+     * NON, VVP, VIP, UTM, KL1, KL2 …). Hanya untuk tampilan — kode di luar daftar tetap tampil apa adanya.
+     */
+    public const LABEL_KELAS_APLICARES = [
+        'NON' => 'Non Kelas',
+        'VVP' => 'VVIP',
+        'VIP' => 'VIP',
+        'UTM' => 'Utama',
+        'KL1' => 'Kelas I',
+        'KL2' => 'Kelas II',
+        'KL3' => 'Kelas III',
+        'ICU' => 'ICU',
+        'ICC' => 'ICCU',
+        'NIC' => 'NICU',
+        'PIC' => 'PICU',
+        'HCU' => 'HCU',
+        'IGD' => 'IGD',
+        'UGD' => 'UGD',
+        'SAL' => 'Ruang Bersalin',
+        'ISO' => 'Ruang Isolasi',
+    ];
+
+    /**
      * Semua kamar (aktif & nonaktif) beserta bed, terpakai sekarang, dan pemakaian 90 hari.
      *
      * @return array<string, array<string, mixed>> room_id => kamar
