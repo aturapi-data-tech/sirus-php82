@@ -197,7 +197,7 @@ new class extends Component {
             name="master-others-actions"
             event="master.others.saved"
             label="Lain-Lain"
-            :wireKey="$this->renderKey('modal', [$formMode, $otherId ?? 'new'])">
+            :wireKey="$this->renderKey('modal', [$formMode, $formMode === 'edit' ? $otherId : 'new'])">
 
             {{-- HEADER --}}
             <x-modul-dokumen.header

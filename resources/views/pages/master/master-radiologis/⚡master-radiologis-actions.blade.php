@@ -312,7 +312,7 @@ new class extends Component {
             name="master-radiologis-actions"
             event="master.radiologis.saved"
             label="Radiologi"
-            :wireKey="$this->renderKey('modal', [$formMode, $radId ?? 'new'])">
+            :wireKey="$this->renderKey('modal', [$formMode, $formMode === 'edit' ? $radId : 'new'])">
 
             {{-- ==================== HEADER ==================== --}}
             <x-modul-dokumen.header

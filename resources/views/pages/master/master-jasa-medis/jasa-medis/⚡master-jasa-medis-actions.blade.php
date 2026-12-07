@@ -428,7 +428,7 @@ new class extends Component {
             name="master-jasa-medis-actions"
             event="master.jasa-medis.saved"
             label="Jasa Medis"
-            :wireKey="$this->renderKey('modal', [$formMode, $pactId ?? 'new'])">
+            :wireKey="$this->renderKey('modal', [$formMode, $formMode === 'edit' ? $pactId : 'new'])">
             <div x-data
                 x-on:focus-input-paket-lain-price.window="$nextTick(() => $refs.inputPaketLainPrice?.focus())"
                 x-on:focus-input-paket-obat-qty.window="$nextTick(() => $refs.inputPaketObatQty?.focus())">

@@ -198,7 +198,7 @@ $this->incrementVersion('modal');
             name="master-diagnosa-actions"
             event="master.diagnosa.saved"
             label="Diagnosa"
-            :wireKey="$this->renderKey('modal', [$formMode, $diagId ?? 'new'])">
+            :wireKey="$this->renderKey('modal', [$formMode, $formMode === 'edit' ? $diagId : 'new'])">
 
             {{-- HEADER --}}
             <x-modul-dokumen.header :judul="$formMode === 'edit' ? 'Ubah Data Diagnosa' : 'Tambah Data Diagnosa'"
