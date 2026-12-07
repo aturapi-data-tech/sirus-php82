@@ -94,6 +94,7 @@ new class extends Component {
     public function barisPemetaan(): array
     {
         $kamarSirus = $this->kamarSirus;
+        $urutanKelas = array_flip(array_keys(TempatTidurKamar::LABEL_KELAS_APLICARES));
         $baris = [];
         $roomIdTerdaftar = [];
 
@@ -133,7 +134,15 @@ new class extends Component {
         }
 
         return collect($baris)
-            ->sortBy(fn ($row) => [$row['kamar'] === null ? 1 : 0, $row['kamar']['namaBangsal'] ?? '', $row['kamar']['namaKamar'] ?? ($row['aplicares']['namaRuang'] ?? '')])
+            // Urut: kelas dulu (urutan baku LABEL_KELAS_APLICARES; kamar = mapping RS, tak ada di RS = kelas BPJS; tanpa kelas di akhir), lalu nama ruang
+            ->sortBy(function ($row) use ($urutanKelas) {
+                $kodeKelas = $row['kamar']['kodeKelasMapping'] ?? '';
+                if ($kodeKelas === '' || $row['kamar'] === null) {
+                    $kodeKelas = $row['aplicares']['kodeKelas'] ?? $kodeKelas;
+                }
+
+                return [$urutanKelas[$kodeKelas] ?? 999, mb_strtoupper($row['kamar']['namaKamar'] ?? ($row['aplicares']['namaRuang'] ?? '')), $row['kunci']];
+            })
             ->values()
             ->all();
     }
@@ -572,9 +581,9 @@ new class extends Component {
 
     {{-- ══ TOOLBAR (pola standar list: cari · filter · aksi · refresh/reset) ══ --}}
     <div class="px-4 py-3 border-b bg-surface-soft border-hairline dark:bg-gray-900 dark:border-gray-700 shrink-0">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div class="w-full sm:w-72">
+                <div class="w-full sm:w-64">
                     <x-text-input type="text" wire:model.live.debounce.300ms="searchKeyword" placeholder="Cari ruang / bangsal / kamar..." class="block w-full" />
                 </div>
                 <div class="w-full sm:w-52">
@@ -594,7 +603,7 @@ new class extends Component {
                     </x-select-input>
                 </div>
             </div>
-            <div class="flex items-center justify-end gap-2">
+            <div class="flex flex-wrap items-center justify-end gap-2 whitespace-nowrap">
                 @if ($bolehUbah && $jumlahPerluDicek > 0)
                     <x-confirm-button variant="primary" action="selaraskanSemuaAplicares()" title="Selaraskan Semua dengan Master Kamar RS"
                         :message="'Samakan isi Aplicares BPJS dengan master kamar RS sekarang? ' . $rekap['status']['tanpaKamar'] . ' dihapus (tak ada di RS), ' . $rekap['status']['belum'] . ' didaftarkan, ' . $rekap['status']['bedaKelas'] . ' didaftarkan ulang (kelas beda), ' . ($rekap['status']['selisih'] + $rekap['status']['bedaNama']) . ' disamakan (kapasitas/nama). Kamar yang mapping-nya kosong atau belum punya bed dilewati.'"
@@ -694,7 +703,21 @@ new class extends Component {
             <x-loading size="md" />
             Memuat data dari Aplicares…
         </div>
-        <table class="ds-table" wire:loading.remove wire:target="{{ $targetMuat }}">
+        <table class="ds-table ds-table-entri table-fixed" wire:loading.remove wire:target="{{ $targetMuat }}">
+            {{-- Lebar tetap: kolom nama (Bangsal/Kamar & Ruang) berbagi sisa lebar sama rata supaya dua sisi sejajar --}}
+            <colgroup>
+                <col>
+                <col class="w-32">
+                <col class="w-20">
+                <col class="w-48">
+                <col>
+                <col class="w-40">
+                <col class="w-16">
+                <col class="w-20">
+                @if ($bolehUbah)
+                    <col class="w-48">
+                @endif
+            </colgroup>
             <thead class="sticky top-0 z-10">
                 <tr class="text-left">
                     <th colspan="4">Master Kamar RS (acuan)</th>
@@ -746,7 +769,7 @@ new class extends Component {
                             </td>
                             <td>
                                 @if ($bolehUbah)
-                                    <div class="w-44">
+                                    <div class="w-full">
                                         <x-select-input wire:key="mapping-{{ $row['kunci'] }}-{{ $kamar['kodeKelasMapping'] }}"
                                             wire:change="simpanKodeAplicares('{{ $kamar['roomId'] }}', $event.target.value)"
                                             :error="$status === 'bedaKelas'">
@@ -812,7 +835,7 @@ new class extends Component {
                             <td>
                                 @if ($aplicares)
                                     {{-- Hapus selalu di kiri (lurus satu kolom); Daftarkan Ulang / Samakan di kanannya sesuai status --}}
-                                    <div class="flex items-center justify-start gap-1.5">
+                                    <div class="flex flex-wrap items-center justify-start gap-1.5">
                                         <x-confirm-button variant="danger-soft"
                                             :action="'hapusKamarDariAplicares(\'' . $aplicares['kodeKelas'] . '\', \'' . $aplicares['kodeRuang'] . '\')'"
                                             title="Hapus dari Aplicares"
