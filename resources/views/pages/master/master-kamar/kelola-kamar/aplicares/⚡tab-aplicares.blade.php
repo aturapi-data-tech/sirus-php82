@@ -581,12 +581,13 @@ new class extends Component {
 
     {{-- ══ TOOLBAR (pola standar list: cari · filter · aksi · refresh/reset) ══ --}}
     <div class="px-4 py-3 border-b bg-surface-soft border-hairline dark:bg-gray-900 dark:border-gray-700 shrink-0">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div class="w-full sm:w-64">
+        {{-- Satu baris di layar lebar: filter mengisi sisa (kotak cari menyusut), tombol tidak menyusut --}}
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div class="flex flex-col flex-1 min-w-0 gap-2 sm:flex-row sm:items-center">
+                <div class="w-full min-w-0 sm:flex-1">
                     <x-text-input type="text" wire:model.live.debounce.300ms="searchKeyword" placeholder="Cari ruang / bangsal / kamar..." class="block w-full" />
                 </div>
-                <div class="w-full sm:w-52">
+                <div class="w-full sm:w-44 shrink-0">
                     <x-select-input wire:model.live="filterKelas">
                         <option value="">Semua kelas BPJS</option>
                         @foreach ($labelKelasAplicares as $kodeKelas => $namaKelas)
@@ -594,7 +595,7 @@ new class extends Component {
                         @endforeach
                     </x-select-input>
                 </div>
-                <div class="w-full sm:w-52">
+                <div class="w-full sm:w-44 shrink-0">
                     <x-select-input wire:model.live="filterStatus">
                         <option value="">Semua status</option>
                         @foreach ($this::LABEL_STATUS as $kodeStatus => $labelStatus)
@@ -603,7 +604,7 @@ new class extends Component {
                     </x-select-input>
                 </div>
             </div>
-            <div class="flex flex-wrap items-center justify-end gap-2 whitespace-nowrap">
+            <div class="flex flex-wrap items-center justify-end gap-2 whitespace-nowrap lg:flex-nowrap shrink-0">
                 @if ($bolehUbah && $jumlahPerluDicek > 0)
                     <x-confirm-button variant="primary" action="selaraskanSemuaAplicares()" title="Selaraskan Semua dengan Master Kamar RS"
                         :message="'Samakan isi Aplicares BPJS dengan master kamar RS sekarang? ' . $rekap['status']['tanpaKamar'] . ' dihapus (tak ada di RS), ' . $rekap['status']['belum'] . ' didaftarkan, ' . $rekap['status']['bedaKelas'] . ' didaftarkan ulang (kelas beda), ' . ($rekap['status']['selisih'] + $rekap['status']['bedaNama']) . ' disamakan (kapasitas/nama). Kamar yang mapping-nya kosong atau belum punya bed dilewati.'"
