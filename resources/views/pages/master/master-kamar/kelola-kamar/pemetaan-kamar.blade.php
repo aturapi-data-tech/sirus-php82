@@ -127,7 +127,7 @@
                                 <x-confirm-button variant="danger-soft"
                                     :action="'hapusKamarDariAplicares(' . $kutip($row['ekstra']['kodekelas'] ?? '') . ', ' . $kutip($row['kunciSana']) . ')'"
                                     title="Hapus dari Aplicares"
-                                    :message="'Hapus ruangan ' . $row['kunciSana'] . ' dari Aplicares BPJS? Bisa didaftarkan ulang lewat Sinkronkan dari Master Kamar.'"
+                                    :message="'Hapus ruangan ' . $row['kunciSana'] . ' dari Aplicares BPJS?'"
                                     confirmText="Ya, hapus" cancelText="Batal" class="text-xs">
                                     <x-ikon nama="hapus" ukuran="w-3 h-3" /> Hapus
                                 </x-confirm-button>

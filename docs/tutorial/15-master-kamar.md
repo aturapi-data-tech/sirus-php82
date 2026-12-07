@@ -92,7 +92,7 @@ Tidak ada lagi tombol **Edit** kamar. Klik baris kamar → layar **detail kamar*
 |---|---|---|
 | **Data Kamar** | Ubah **Nama Kamar** (tersimpan saat pindah kolom / Enter) atau pilih **Kelas** (tersimpan saat dipilih) | Data kamar diperbarui |
 | **Tarif Kamar** | Ubah angka, pindah kolom / Enter | Tarif tersimpan |
-| **Mapping Aplicares BPJS** | **Pilih dari Referensi Aplicares** → klik kode kelas | Kode tersimpan; kirim ke BPJS lewat tab **Aplicares BPJS → Sinkronkan dari Master Kamar** |
+| **Mapping Aplicares BPJS** | **Pilih dari Referensi Aplicares** → klik kode kelas | Kode tersimpan; data yang terdaftar di BPJS tampil di tab **Aplicares BPJS** |
 | **Mapping SIRS Kemenkes** | **Pilih dari Referensi SIRS** → klik tipe tempat tidur | Tipe tersimpan; kirim lewat tab **SIRS Kemenkes → Sinkronkan dari Master Kamar** (ID Record SIRS terisi otomatis) |
 | **Location SATUSEHAT** | **Daftarkan ke SATUSEHAT** | Kamar terdaftar sebagai *Location* — lokasi kunjungan rawat inap yang dikirim |
 
@@ -136,11 +136,10 @@ sekaligus** — dipakai saat pertama kali mendaftarkan seluruh ruangan, atau saa
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|
-| 1 | Pilih tab **Aplicares BPJS** atau **SIRS Kemenkes** | Dua layanan, cara sama |
-| 2 | **Ambil Data Aplicares** / **Ambil Data SIRS** | Menarik daftar yang sudah terdaftar online |
-| 3 | Baca ringkasan dan tabel **Pemetaan Kamar SIRUS ⇄ …** | Status cocok / belum / putus per kamar |
-| 4 | **Sinkronkan dari Master Kamar** → Susun Rencana → centang → Jalankan | Master kamar SIRUS jadi acuan; data online menyesuaikan |
-| 5 | Tab **SATUSEHAT** → Ambil Data | Melihat Location kamar di SATUSEHAT dan pemetaannya |
+| 1 | Buka tab **Aplicares BPJS** | Daftar ruangan yang terdaftar di BPJS langsung dimuat dari API; kapasitas kuning = beda dengan jumlah bed lokal (**Samakan** / **Hapus** per baris) |
+| 2 | Buka tab **SIRS Kemenkes** → **Ambil Data SIRS** | Menarik daftar tempat tidur yang sudah terdaftar online |
+| 3 | SIRS: **Sinkronkan dari Master Kamar** → Susun Rencana → centang → Jalankan | Master kamar SIRUS jadi acuan; data SIRS menyesuaikan |
+| 4 | Tab **SATUSEHAT** → Ambil Data | Melihat Location kamar di SATUSEHAT dan pemetaannya |
 
 > ⚠️ Tombol **Hapus Semua dari Aplicares / SIRS** menghapus data online di BPJS/Kemenkes. Pakai hanya bila diminta
 > petugas BPJS/Dinkes, misalnya saat pendaftaran ulang total.
