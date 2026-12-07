@@ -163,11 +163,13 @@ $this->incrementVersion('modal');
     public function deleteFromGrid(string $diagId): void
     {
         try {
-            // Cek apakah diagnosa sudah dipakai di tabel transaksi (Rekam Medis)
-            $isUsed = DB::table('rstxn_rjhdrs')->where('diag_id', $diagId)->exists();
+            // Diagnosa transaksi ada di tabel detail per jalur (rstxn_rjhdrs tak punya kolom diag_id).
+            $isUsed = DB::table('rstxn_rjdtls')->where('diag_id', $diagId)->exists()
+                || DB::table('rstxn_ugddtls')->where('diag_id', $diagId)->exists()
+                || DB::table('rstxn_ridtls')->where('diag_id', $diagId)->exists();
 
             if ($isUsed) {
-                $this->dispatch('toast', type: 'error', message: 'Data diagnosa sudah dipakai pada transaksi Rawat Jalan.');
+                $this->dispatch('toast', type: 'error', message: 'Data diagnosa sudah dipakai pada transaksi (RJ/UGD/RI) — nonaktifkan saja.');
                 return;
             }
 

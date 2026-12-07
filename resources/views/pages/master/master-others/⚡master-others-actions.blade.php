@@ -162,11 +162,13 @@ new class extends Component {
     public function deleteFromGrid(string $otherId): void
     {
         try {
-            // Cek apakah data sudah dipakai di tabel transaksi
-            $isUsed = DB::table('rstxn_rjhdrs')->where('other_id', $otherId)->exists();
+            // Lain-lain transaksi ada di tabel detail per jalur (rstxn_rjhdrs tak punya kolom other_id).
+            $isUsed = DB::table('rstxn_rjothers')->where('other_id', $otherId)->exists()
+                || DB::table('rstxn_ugdothers')->where('other_id', $otherId)->exists()
+                || DB::table('rstxn_riothers')->where('other_id', $otherId)->exists();
 
             if ($isUsed) {
-                $this->dispatch('toast', type: 'error', message: 'Data lain-lain sudah dipakai pada transaksi Rawat Jalan.');
+                $this->dispatch('toast', type: 'error', message: 'Data lain-lain sudah dipakai pada transaksi (RJ/UGD/RI) — nonaktifkan saja.');
                 return;
             }
 
