@@ -1,6 +1,6 @@
 <?php
 // TAB APLICARES BPJS — tampilkan apa adanya data ruangan yang terdaftar di Aplicares (dimuat otomatis saat tab dibuka),
-// plus aksi per baris (Samakan kapasitas, Hapus) & Hapus Semua. Sinkronkan dari Master Kamar DICABUT dari tab ini
+// plus aksi per baris (Daftarkan kamar yang belum terdaftar, Samakan, Hapus) & Hapus Semua. Sinkronkan massal DICABUT dari tab ini
 // (2026-12-07, UX ditata ulang); App\Support\Kamar\RencanaSinkronKamar::aplicares() belum dipakai lagi.
 // Salah satu tab halaman Master Kamar (bar tab di ../../⚡master-kamar.blade.php);
 // satu tab = satu komponen = satu file, state & aksinya sendiri.
@@ -35,7 +35,7 @@ new class extends Component {
         'selisih' => 'Selisih bed',
         'belum' => 'Belum terdaftar',
         'bedaKelas' => 'Kelas beda',
-        'tanpaKamar' => 'Tak ada di master',
+        'tanpaKamar' => 'Tak ada di RS',
     ];
 
     public function resetFilters(): void
@@ -110,7 +110,8 @@ new class extends Component {
                 ],
                 'kamar' => $kamar,
                 'status' => match (true) {
-                    $kamar === null => 'tanpaKamar',
+                    // Acuan = database RS: ruang BPJS yang kamarnya tak ada / non aktif di master = harus dihapus dari BPJS
+                    $kamar === null, !$kamar['aktif'] => 'tanpaKamar',
                     $kamar['kodeKelasMapping'] !== $kodeKelas => 'bedaKelas',
                     $kapasitas !== $kamar['jumlahBed'], (int) ($ruangAplicares['tersedia'] ?? 0) !== $kamar['tersediaRs'] => 'selisih',
                     default => '',
@@ -282,13 +283,29 @@ new class extends Component {
     #[Authorize('master.kamar.ubah')]
     public function hapusSemuaDariAplicares(): void
     {
-        if (empty($this->aplicaresData)) {
+        $this->hapusMassalAplicares($this->aplicaresData, 'Hapus massal Aplicares');
+    }
+
+    /** Hapus dari BPJS semua ruang yang kamarnya tidak ada / non aktif di master kamar RS (acuan = database RS). */
+    #[Authorize('master.kamar.ubah')]
+    public function hapusYangTakAdaDiRs(): void
+    {
+        unset($this->kamarSirus, $this->barisPemetaan);
+        $daftar = collect($this->barisPemetaan)->where('status', 'tanpaKamar')
+            ->map(fn ($row) => ['koderuang' => $row['aplicares']['kodeRuang'], 'kodekelas' => $row['aplicares']['kodeKelas']])
+            ->values()->all();
+        $this->hapusMassalAplicares($daftar, 'Hapus ruang yang tak ada di RS');
+    }
+
+    private function hapusMassalAplicares(array $daftarRuang, string $judul): void
+    {
+        if (empty($daftarRuang)) {
             $this->dispatch('toast', type: 'warning', message: 'Tidak ada data untuk dihapus.');
             return;
         }
 
         $ok = 0; $fail = 0; $gagalList = [];
-        foreach ($this->aplicaresData as $ruangAplicares) {
+        foreach ($daftarRuang as $ruangAplicares) {
             $koderuang = (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? ''));
             $kodekelas = (string) ($ruangAplicares['kodekelas'] ?? ($ruangAplicares['kode_kelas'] ?? ''));
             if ($koderuang === '' || $kodekelas === '') { $fail++; continue; }
@@ -303,7 +320,7 @@ new class extends Component {
         }
 
         $total = $ok + $fail;
-        $pesan   = "Hapus massal Aplicares selesai: {$ok} berhasil, {$fail} gagal (dari {$total} ruangan).";
+        $pesan   = "{$judul} selesai: {$ok} berhasil, {$fail} gagal (dari {$total} ruangan).";
         if ($gagalList) {
             $pesan .= ' Gagal: ' . implode(', ', array_slice($gagalList, 0, 5)) . (count($gagalList) > 5 ? '…' : '');
         }
@@ -312,6 +329,69 @@ new class extends Component {
     }
 
     /** Samakan kapasitas online Aplicares dengan bed count lokal (rsmst_beds = source of truth) */
+    /**
+     * Alasan kamar belum bisa didaftarkan ke Aplicares ('' = siap). Dipakai tombol (tampil/sembunyi)
+     * dan method daftarkan (jaga ulang di server).
+     */
+    public function alasanTakBisaDaftar(array $kamar): string
+    {
+        return match (true) {
+            !$kamar['aktif'] => 'Kamar non aktif',
+            $kamar['kodeKelasMapping'] === '' => 'Pilih mapping dulu',
+            !array_key_exists($kamar['kodeKelasMapping'], TempatTidurKamar::LABEL_KELAS_APLICARES) => 'Kode mapping tak dikenal',
+            $kamar['jumlahBed'] < 1 => 'Belum ada bed',
+            default => '',
+        };
+    }
+
+    /** Daftarkan kamar SIRUS yang belum ada di Aplicares (POST bed/create) — kode ruang = room_id, kelas = mapping. */
+    #[Authorize('master.kamar.ubah')]
+    public function daftarkanKeAplicares(string $roomId): void
+    {
+        unset($this->kamarSirus);
+        $kamar = $this->kamarSirus[$roomId] ?? null;
+        if ($kamar === null) {
+            $this->dispatch('toast', type: 'error', message: 'Kamar tidak ditemukan di master.');
+            return;
+        }
+        $sudahTerdaftar = collect($this->aplicaresData)->contains(fn ($ruangAplicares) =>
+            (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? '')) === $roomId
+        );
+        if ($sudahTerdaftar) {
+            $this->dispatch('toast', type: 'error', message: "Kamar {$kamar['namaKamar']} sudah terdaftar di Aplicares.");
+            return;
+        }
+        $alasan = $this->alasanTakBisaDaftar($kamar);
+        if ($alasan !== '') {
+            $this->dispatch('toast', type: 'error', message: "{$kamar['namaKamar']} belum bisa didaftarkan: {$alasan}.");
+            return;
+        }
+
+        $payload = TempatTidurKamar::payloadAplicares([
+            'roomId' => $roomId,
+            'namaBangsal' => $kamar['namaBangsal'],
+            'namaKamar' => $kamar['namaKamar'],
+            'namaKelas' => $kamar['kelasRs'],
+            'kapasitas' => $kamar['jumlahBed'],
+            'tersedia' => $kamar['tersediaRs'],
+        ], $kamar['kodeKelasMapping']);
+
+        try {
+            $respons = $this->ruanganBaru($payload)->getOriginalContent();
+            $code = $respons['metadata']['code'] ?? 500;
+            $pesan = $respons['metadata']['message'] ?? '-';
+
+            if ($code == 1) {
+                $this->dispatch('toast', type: 'success', message: "{$kamar['namaKamar']} terdaftar di Aplicares ({$kamar['kodeKelasMapping']}, {$kamar['jumlahBed']} bed, {$kamar['tersediaRs']} tersedia).");
+                $this->muatDaftarKamarTerdaftarAplicares(false);
+            } else {
+                $this->dispatch('toast', type: 'error', message: "Gagal mendaftarkan {$kamar['namaKamar']}: {$pesan}");
+            }
+        } catch (\Throwable $error) {
+            $this->dispatch('toast', type: 'error', message: 'Error: ' . $error->getMessage());
+        }
+    }
+
     #[Authorize('master.kamar.ubah')]
     public function samakanKapasitasAplicares(string $kodekelas, string $koderuang): void
     {
@@ -368,7 +448,7 @@ new class extends Component {
         $rekap = $this->rekap;
         $rows = $this->rows;
         $bolehUbah = auth()->user()->can('master.kamar.ubah');
-        $targetMuat = 'muatAwal,muatDaftarKamarTerdaftarAplicares,hapusSemuaDariAplicares';
+        $targetMuat = 'muatAwal,muatDaftarKamarTerdaftarAplicares,hapusSemuaDariAplicares,hapusYangTakAdaDiRs';
         $labelKelasAplicares = \App\Support\Kamar\TempatTidurKamar::LABEL_KELAS_APLICARES;
         $gayaStatus = [
             'selisih' => ['chip' => 'text-amber-700 dark:text-amber-400', 'aktif' => 'bg-amber-500 text-white', 'titik' => 'bg-amber-500', 'baris' => 'bg-amber-50/60 dark:bg-amber-900/10'],
@@ -403,6 +483,14 @@ new class extends Component {
                 </div>
             </div>
             <div class="flex items-center justify-end gap-2">
+                @if ($bolehUbah && $rekap['status']['tanpaKamar'] > 0)
+                    <x-confirm-button variant="danger-soft" action="hapusYangTakAdaDiRs()" title="Hapus yang Tak Ada di RS"
+                        :message="'Hapus ' . $rekap['status']['tanpaKamar'] . ' ruang dari Aplicares BPJS yang kamarnya tidak ada atau non aktif di master kamar RS? Acuannya database RS.'"
+                        confirmText="Ya, hapus" cancelText="Batal">
+                        <x-ikon nama="hapus" />
+                        Hapus yang Tak Ada di RS ({{ $rekap['status']['tanpaKamar'] }})
+                    </x-confirm-button>
+                @endif
                 @if (!empty($aplicaresData) && $bolehUbah)
                     <x-confirm-button variant="danger" action="hapusSemuaDariAplicares()" title="Hapus Semua dari Aplicares"
                         :message="'Yakin hapus SEMUA ' . count($aplicaresData) . ' ruangan dari Aplicares BPJS? Aksi ini TIDAK BISA DIBATALKAN — semua data ketersediaan kamar di sisi BPJS akan dihapus dan perlu didaftarkan ulang.'"
@@ -561,6 +649,9 @@ new class extends Component {
                                         <x-badge variant="gray">Non Aktif</x-badge>
                                     @endunless
                                 </div>
+                                @if (!$kamar['aktif'] && $aplicares)
+                                    <div class="mt-0.5 text-[11px] italic text-muted dark:text-gray-400">Non aktif di RS — hapus dari BPJS</div>
+                                @endif
                             </td>
                             <td class="text-sm">{{ $kamar['kelasRs'] !== '' ? $kamar['kelasRs'] : '-' }}</td>
                             <td class="ds-c font-mono font-semibold">
@@ -595,7 +686,7 @@ new class extends Component {
                             </td>
                         @else
                             <td colspan="5" class="border-l border-hairline dark:border-gray-700">
-                                <span class="text-sm italic text-muted dark:text-gray-400">Kode ruang {{ $aplicares['kodeRuang'] }} tidak ada di master kamar</span>
+                                <span class="text-sm italic text-muted dark:text-gray-400">Kode ruang {{ $aplicares['kodeRuang'] }} tidak ada di master kamar RS — hapus dari BPJS</span>
                             </td>
                         @endif
 
@@ -613,7 +704,7 @@ new class extends Component {
                                             <x-ikon nama="hapus" />
                                             Hapus
                                         </x-confirm-button>
-                                        @if ($kamar && ($aplicares['kapasitas'] !== $kamar['jumlahBed'] || $aplicares['tersedia'] !== $kamar['tersediaRs']))
+                                        @if ($kamar && $status !== 'tanpaKamar' && ($aplicares['kapasitas'] !== $kamar['jumlahBed'] || $aplicares['tersedia'] !== $kamar['tersediaRs']))
                                             <x-confirm-button variant="secondary"
                                                 :action="'samakanKapasitasAplicares(\'' . $aplicares['kodeKelas'] . '\', \'' . $aplicares['kodeRuang'] . '\')'"
                                                 title="Samakan dengan RS"
@@ -624,6 +715,20 @@ new class extends Component {
                                             </x-confirm-button>
                                         @endif
                                     </div>
+                                @elseif ($kamar)
+                                    @php $alasanTakBisa = $this->alasanTakBisaDaftar($kamar); @endphp
+                                    @if ($alasanTakBisa === '')
+                                        <x-confirm-button variant="primary"
+                                            :action="'daftarkanKeAplicares(\'' . $kamar['roomId'] . '\')'"
+                                            title="Daftarkan ke Aplicares BPJS"
+                                            :message="'Daftarkan ' . $kamar['namaBangsal'] . ' - ' . $kamar['namaKamar'] . ' ke Aplicares BPJS sebagai ' . $kamar['kodeKelasMapping'] . ' (' . ($labelKelasAplicares[$kamar['kodeKelasMapping']] ?? '') . '), kode ruang ' . $kamar['roomId'] . ', kapasitas ' . $kamar['jumlahBed'] . ', tersedia ' . $kamar['tersediaRs'] . '?'"
+                                            confirmText="Ya, daftarkan" cancelText="Batal">
+                                            <x-ikon nama="kirim" />
+                                            Daftarkan ke BPJS
+                                        </x-confirm-button>
+                                    @else
+                                        <span class="text-xs italic text-muted dark:text-gray-400">{{ $alasanTakBisa }}</span>
+                                    @endif
                                 @endif
                             </td>
                         @endif

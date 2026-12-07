@@ -136,7 +136,7 @@ sekaligus** — dipakai saat pertama kali mendaftarkan seluruh ruangan, atau saa
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|
-| 1 | Buka tab **Aplicares BPJS** | Data BPJS langsung dimuat; tiap baris dipasangkan dengan kamar SIRUS (bangsal, kamar, Kelas RS). **Mapping Aplicares** bisa diubah langsung di kolom kanan. Chip **Perlu Dicek** (selisih kapasitas, belum terdaftar, kelas beda, tak ada di master) menyaring tabel; **Samakan** / **Hapus** per baris |
+| 1 | Buka tab **Aplicares BPJS** | Data BPJS langsung dimuat; tiap baris dipasangkan dengan kamar SIRUS (bangsal, kamar, Kelas RS). **Mapping Aplicares** bisa diubah langsung di kolom kanan. Chip **Perlu Dicek** (selisih bed, belum terdaftar, kelas beda, tak ada di RS) menyaring tabel; **Samakan** / **Hapus** per baris. Baris **Belum terdaftar** punya tombol **Daftarkan ke BPJS** (muncul bila mapping sudah dipilih, kamar aktif, dan bed ≥ 1). Acuannya database RS: ruang yang ada di BPJS tapi kamarnya tidak ada / non aktif di master tampil sebagai **Tak ada di RS** — hapus per baris atau sekaligus lewat **Hapus yang Tak Ada di RS** |
 | 2 | Buka tab **SIRS Kemenkes** → **Ambil Data SIRS** | Menarik daftar tempat tidur yang sudah terdaftar online |
 | 3 | SIRS: **Sinkronkan dari Master Kamar** → Susun Rencana → centang → Jalankan | Master kamar SIRUS jadi acuan; data SIRS menyesuaikan |
 | 4 | Tab **SATUSEHAT** → Ambil Data | Melihat Location kamar di SATUSEHAT dan pemetaannya |
