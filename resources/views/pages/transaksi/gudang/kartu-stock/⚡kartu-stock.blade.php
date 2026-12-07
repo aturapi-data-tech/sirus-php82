@@ -481,11 +481,12 @@ new class extends Component {
                 </div>
             </div>
 
-            {{-- MAIN GRID: KIRI = list produk (col-3) | KANAN = detail (col-9) --}}
-            <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {{-- MAIN GRID: KIRI = list produk (col-3) | KANAN = detail (col-9).
+                 Layar lebar: grid mengisi sisa tinggi layar, tiap panel scroll sendiri (tanpa ruang kosong). --}}
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows-1 lg:flex-1 lg:min-h-0">
 
                 {{-- KIRI: LIST PRODUK --}}
-                <div class="lg:col-span-3 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
+                <div class="lg:col-span-3 lg:flex lg:flex-col lg:min-h-0 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
                     <div class="px-5 py-4 border-b border-hairline dark:border-gray-700">
                         <h3 class="text-base font-semibold text-ink dark:text-gray-100">
                             {{ $hanyaOkt ? 'Daftar Obat OKT' : 'Daftar Obat' }}
@@ -495,7 +496,7 @@ new class extends Component {
                         </p>
                     </div>
 
-                    <div class="overflow-x-auto max-h-[calc(100dvh-300px)] overflow-y-auto">
+                    <div class="overflow-x-auto max-h-[calc(100dvh-300px)] overflow-y-auto lg:flex-1 lg:min-h-0 lg:max-h-none">
                         <table class="min-w-full text-sm">
                             <thead class="sticky top-0 z-10 text-muted bg-surface-soft dark:bg-gray-800 dark:text-gray-200">
                                 <tr class="text-left">
@@ -575,13 +576,13 @@ new class extends Component {
                 </div>
 
                 {{-- KANAN: DETAIL --}}
-                <div class="lg:col-span-9">
+                <div class="lg:col-span-9 lg:min-h-0">
                     @if ($productId && $product)
                         {{-- Sub-grid dalam kanan: history (col-8) + info+opname (col-4) --}}
-                        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows-1 lg:h-full lg:min-h-0">
 
                     {{-- HISTORY MUTASI (kiri dlm panel kanan) --}}
-                    <div class="lg:col-span-8 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
+                    <div class="lg:col-span-8 lg:flex lg:flex-col lg:min-h-0 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
                         <div class="px-5 py-4 border-b border-hairline dark:border-gray-700">
                             <h3 class="text-base font-semibold text-ink dark:text-gray-100">
                                 History Mutasi {{ $year }}
@@ -592,7 +593,7 @@ new class extends Component {
                             </p>
                         </div>
 
-                        <div class="overflow-x-auto max-h-[calc(100dvh-380px)] overflow-y-auto">
+                        <div class="overflow-x-auto max-h-[calc(100dvh-380px)] overflow-y-auto lg:flex-1 lg:min-h-0 lg:max-h-none">
                             <table class="min-w-full text-sm">
                                 <thead class="sticky top-0 z-10 text-muted bg-surface-soft dark:bg-gray-800 dark:text-gray-200">
                                     <tr class="text-left">
@@ -664,7 +665,7 @@ new class extends Component {
                     </div>
 
                     {{-- DATA OBAT + SALDO + OPNAME (kanan dlm panel kanan) --}}
-                    <div class="lg:col-span-4 space-y-4">
+                    <div class="lg:col-span-4 lg:min-h-0 lg:overflow-y-auto space-y-4">
                         {{-- Card: Data Obat --}}
                         <div class="bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
                             <div class="px-5 py-4 border-b border-hairline dark:border-gray-700">
