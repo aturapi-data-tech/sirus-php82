@@ -48,8 +48,8 @@ new class extends Component {
     public function mount(): void
     {
         $this->year = (string) Carbon::now()->year;
-        // OKT cuma puluhan obat → satu halaman cukup memuat semuanya (rekap tanpa pindah halaman)
         $this->hanyaOkt = request()->routeIs('gudang.kartu-stock-okt');
+        // OKT cuma puluhan obat → satu halaman memuat semuanya, tanpa pindah halaman
         if ($this->hanyaOkt) {
             $this->itemsPerPage = 50;
         }
@@ -481,27 +481,18 @@ new class extends Component {
                 </div>
             </div>
 
-            {{-- MAIN GRID: KIRI = list produk (col-3) | KANAN = detail (col-9).
-                 Mode rekap (OKT, belum pilih obat): daftar selebar layar + kolom saldo awal/masuk/keluar. --}}
-            @php $modeRekap = $hanyaOkt && !$productId; @endphp
-            <div class="grid grid-cols-1 gap-4 {{ $modeRekap ? '' : 'lg:grid-cols-12' }}">
+            {{-- MAIN GRID: KIRI = list produk (col-3) | KANAN = detail (col-9) --}}
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
 
                 {{-- KIRI: LIST PRODUK --}}
-                <div class="{{ $modeRekap ? '' : 'lg:col-span-3' }} bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-                    <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-hairline dark:border-gray-700">
-                        <div>
-                            <h3 class="text-base font-semibold text-ink dark:text-gray-100">
-                                {{ $modeRekap ? 'Rekap Stok Obat OKT ' . $year : ($hanyaOkt ? 'Daftar Obat OKT' : 'Daftar Obat') }}
-                            </h3>
-                            <p class="mt-1 text-xs text-muted dark:text-gray-400">
-                                {{ $modeRekap ? 'Saldo akhir = stok di komputer saat ini. Klik baris untuk lihat riwayat mutasinya.' : 'Klik baris untuk lihat detail kartu stock ' . $year }}
-                            </p>
-                        </div>
-                        @if ($hanyaOkt && $productId)
-                            <x-secondary-button type="button" wire:click="clearProduct" class="shrink-0">
-                                Rekap
-                            </x-secondary-button>
-                        @endif
+                <div class="lg:col-span-3 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
+                    <div class="px-5 py-4 border-b border-hairline dark:border-gray-700">
+                        <h3 class="text-base font-semibold text-ink dark:text-gray-100">
+                            {{ $hanyaOkt ? 'Daftar Obat OKT' : 'Daftar Obat' }}
+                        </h3>
+                        <p class="mt-1 text-xs text-muted dark:text-gray-400">
+                            Klik baris untuk lihat detail kartu stock {{ $year }}
+                        </p>
                     </div>
 
                     <div class="overflow-x-auto max-h-[calc(100dvh-300px)] overflow-y-auto">
@@ -509,12 +500,7 @@ new class extends Component {
                             <thead class="sticky top-0 z-10 text-muted bg-surface-soft dark:bg-gray-800 dark:text-gray-200">
                                 <tr class="text-left">
                                     <th class="px-3 py-2 font-semibold">Produk</th>
-                                    @if ($modeRekap)
-                                        <th class="px-3 py-2 font-semibold text-right">Saldo Awal</th>
-                                        <th class="px-3 py-2 font-semibold text-right text-emerald-700">Masuk</th>
-                                        <th class="px-3 py-2 font-semibold text-right text-error">Keluar</th>
-                                    @endif
-                                    <th class="px-3 py-2 font-semibold text-right">{{ $modeRekap ? 'Saldo Akhir' : 'Saldo ' . $year }}</th>
+                                    <th class="px-3 py-2 font-semibold text-right">Saldo {{ $year }}</th>
                                 </tr>
                             </thead>
                             <tbody class="text-body divide-y divide-hairline dark:divide-gray-700 dark:text-gray-200">
@@ -530,12 +516,15 @@ new class extends Component {
                                         <td class="px-3 py-2">
                                             <div class="font-medium text-ink dark:text-gray-100 line-clamp-1">{{ $row->product_name }}</div>
                                             <div class="font-mono text-xs text-muted-soft">{{ $row->product_id }}</div>
+                                            @if ($hanyaOkt)
+                                                {{-- Rekap OKT langsung di daftar: tak perlu klik obat satu per satu --}}
+                                                <div class="font-mono text-xs text-muted dark:text-gray-400">
+                                                    Awal {{ number_format($row->saldo_awal) }}
+                                                    · <span class="text-emerald-700">+{{ number_format($row->masuk) }}</span>
+                                                    · <span class="text-error">−{{ number_format($row->keluar) }}</span>
+                                                </div>
+                                            @endif
                                         </td>
-                                        @if ($modeRekap)
-                                            <td class="px-3 py-2 font-mono text-right whitespace-nowrap">{{ number_format($row->saldo_awal) }}</td>
-                                            <td class="px-3 py-2 font-mono text-right whitespace-nowrap text-emerald-700">{{ $row->masuk > 0 ? number_format($row->masuk) : '-' }}</td>
-                                            <td class="px-3 py-2 font-mono text-right whitespace-nowrap text-error">{{ $row->keluar > 0 ? number_format($row->keluar) : '-' }}</td>
-                                        @endif
                                         <td class="px-3 py-2 text-right whitespace-nowrap">
                                             <div class="font-mono font-semibold {{ $belowMin ? 'text-error dark:text-rose-400' : 'text-ink dark:text-gray-100' }}">
                                                 {{ number_format($row->saldo_akhir) }}
@@ -547,7 +536,7 @@ new class extends Component {
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="{{ $modeRekap ? 5 : 2 }}" class="px-4 py-12 text-center text-muted dark:text-gray-400">
+                                        <td colspan="2" class="px-4 py-12 text-center text-muted dark:text-gray-400">
                                             Tidak ada produk yang cocok.
                                         </td>
                                     </tr>
@@ -585,8 +574,7 @@ new class extends Component {
                     </div>
                 </div>
 
-                {{-- KANAN: DETAIL (tak tampil di mode rekap — daftar sudah selebar layar) --}}
-                @unless ($modeRekap)
+                {{-- KANAN: DETAIL --}}
                 <div class="lg:col-span-9">
                     @if ($productId && $product)
                         {{-- Sub-grid dalam kanan: history (col-8) + info+opname (col-4) --}}
@@ -856,7 +844,6 @@ new class extends Component {
                 </div>
             @endif
                 </div> {{-- close: KANAN col-span-9 wrapper --}}
-                @endunless
             </div> {{-- close: MAIN GRID lg:grid-cols-12 --}}
         </div>
     </div>
