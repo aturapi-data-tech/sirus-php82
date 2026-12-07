@@ -545,7 +545,7 @@ new class extends Component {
                                         @endif
 
                                         <p class="mt-2 text-[11px] text-muted dark:text-gray-400">
-                                            Pilih kode lalu <strong>Simpan</strong>. Pengiriman ke Aplicares lewat <strong>Kelola Aplicares · SIRS · SATUSEHAT → Sinkronkan dari Master Kamar</strong>.
+                                            Pilih kode lalu <strong>Simpan</strong>. Pengiriman ke Aplicares lewat tab <strong>Aplicares BPJS → Sinkronkan dari Master Kamar</strong>.
                                         </p>
                                     </div>
 
@@ -610,7 +610,7 @@ new class extends Component {
                                         </div>
 
                                         <p class="mt-2 text-[11px] text-muted dark:text-gray-400">
-                                            Pilih kode lalu <strong>Simpan</strong>. Pengiriman ke SIRS lewat <strong>Kelola Aplicares · SIRS · SATUSEHAT → Sinkronkan dari Master Kamar</strong>.
+                                            Pilih kode lalu <strong>Simpan</strong>. Pengiriman ke SIRS lewat tab <strong>SIRS Kemenkes → Sinkronkan dari Master Kamar</strong>.
                                         </p>
                                     </div>
 

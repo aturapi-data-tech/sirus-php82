@@ -306,7 +306,7 @@ new class extends Component {
         }
         $rowSirs = $peta['perKamar'][$kamar['roomId']] ?? null;
         if ($rowSirs !== null && $rowSirs['idTt'] !== $kamar['idTtSirs']) {
-            $tandai('skip', "Tipe di SIRS ({$rowSirs['tipe']}) beda dengan master — rapikan lewat Master Kamar → Kelola Kamar → Sinkronkan");
+            $tandai('skip', "Tipe di SIRS ({$rowSirs['tipe']}) beda dengan master — rapikan lewat Master Kamar → tab SIRS Kemenkes → Sinkronkan");
             return;
         }
         $kamar['idTTtSirs'] = $rowSirs['idTTt'] ?? '';

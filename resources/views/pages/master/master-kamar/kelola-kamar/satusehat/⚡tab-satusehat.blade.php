@@ -1,8 +1,8 @@
 <?php
 // TAB SATUSEHAT — tarik Location kamar milik RS + pemetaan dua arah; Nonaktifkan/Aktifkan Location & Kosongkan UUID.
-// Bagian dari modal "Kelola Kamar": ../⚡kelola-kamar.blade.php = cangkang modal + bar tab;
+// Salah satu tab halaman Master Kamar (bar tab di ../../⚡master-kamar.blade.php);
 // satu tab = satu komponen = satu file, state & aksinya sendiri.
-// Root <div> ber-x-show="tab === '…'": `tab` milik x-data cangkang (scope Alpine diwarisi lewat DOM).
+// Dipasang pembungkus ../../⚡master-kamar.blade.php hanya saat tabnya aktif (bingkai tinggi tetap dari sana).
 // Tabel pemetaan dua arah: App\Support\Kamar\PemetaanKamar + partial pemetaan-kamar.blade.php (dipakai 3 tab).
 
 use Livewire\Component;
@@ -184,7 +184,7 @@ new class extends Component {
 };
 ?>
 
-<div x-data="{ showBulk: false }" x-show="tab === 'satusehat'" x-cloak class="flex flex-col flex-1 overflow-hidden">
+<div x-data="{ showBulk: false }" class="flex flex-col flex-1 overflow-hidden">
     <div class="px-5 py-3 border-b border-hairline-soft dark:border-gray-800 bg-surface-soft/50 dark:bg-gray-800/30 shrink-0">
         <div class="flex items-start gap-2 text-xs text-muted dark:text-gray-400">
             <svg class="w-4 h-4 shrink-0 mt-0.5 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>

@@ -146,7 +146,7 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/master/diagnosa', 'pages::master.master-diagnosa.master-diagnosa')
         ->name('master.diagnosa');
 
-    Route::livewire('/master/kamar', 'pages::master.master-kamar.bangsal.master-bangsal')
+    Route::livewire('/master/kamar', 'pages::master.master-kamar.master-kamar')
         ->name('master.kamar');
 
     Route::livewire('/master/laborat', 'pages::master.master-laborat.clab.master-clab')

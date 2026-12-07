@@ -1,6 +1,6 @@
 {{--
     Tabel PEMETAAN DUA ARAH master kamar SIRUS ⇄ sistem luar (App\Support\Kamar\PemetaanKamar).
-    Dipakai tab Aplicares, SIRS, SATUSEHAT di modal Kelola Kamar.
+    Dipakai tab Aplicares, SIRS, SATUSEHAT di halaman Master Kamar.
 
     Variabel:
       $peta      — hasil PemetaanKamar::susun(): ['baris' => [...], 'rekap' => [status => jumlah]]

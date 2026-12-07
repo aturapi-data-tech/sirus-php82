@@ -125,20 +125,21 @@ Jumlah bed per kamar inilah yang dihitung sebagai kapasitas di ringkasan dan dib
 
 ---
 
-## 5. Kelola Aplicares & SIRS (massal)
+## 5. Tab Aplicares BPJS, SIRS Kemenkes, dan SATUSEHAT
 
-Tombol **Kelola Aplicares & SIRS** di kanan atas layar Master Kamar membuka pengelolaan untuk **semua kamar
+Di bagian atas halaman Master Kamar ada empat tab: **Master Bangsal** (bangsal → kamar → bed, layar awal),
+**Aplicares BPJS**, **SIRS Kemenkes**, dan **SATUSEHAT**. Tiga tab terakhir mengelola **semua kamar
 sekaligus** — dipakai saat pertama kali mendaftarkan seluruh ruangan, atau saat audit berkala.
 
-> 📷 *Gambar menyusul:* modal Kelola Aplicares & SIRS, tab Aplicares (img/mst-15-aplicares-sirs.jpg)
+> 📷 *Gambar menyusul:* tab Aplicares BPJS di halaman Master Kamar (img/mst-15-aplicares-sirs.jpg)
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|
-| 1 | Pilih tab **BPJS Aplicares** atau **SIRS Kemenkes** | Dua layanan, cara sama |
+| 1 | Pilih tab **Aplicares BPJS** atau **SIRS Kemenkes** | Dua layanan, cara sama |
 | 2 | **Ambil Data Aplicares** / **Ambil Data SIRS** | Menarik daftar yang sudah terdaftar online |
-| 3 | Baca angka ringkasan: kamar aktif lokal, sudah terdaftar, **belum terdaftar** | Arahkan kursor ke angka untuk penjelasannya |
-| 4 | **Daftarkan Massal ke Aplicares** / **Daftarkan Massal ke SIRS** | Mendaftarkan semua kamar aktif yang belum terdaftar |
-| 5 | Baris berbeda kapasitas → **Samakan Kapasitas** | Kapasitas online disamakan dengan jumlah bed lokal |
+| 3 | Baca ringkasan dan tabel **Pemetaan Kamar SIRUS ⇄ …** | Status cocok / belum / putus per kamar |
+| 4 | **Sinkronkan dari Master Kamar** → Susun Rencana → centang → Jalankan | Master kamar SIRUS jadi acuan; data online menyesuaikan |
+| 5 | Tab **SATUSEHAT** → Ambil Data | Melihat Location kamar di SATUSEHAT dan pemetaannya |
 
 > ⚠️ Tombol **Hapus Semua dari Aplicares / SIRS** menghapus data online di BPJS/Kemenkes. Pakai hanya bila diminta
 > petugas BPJS/Dinkes, misalnya saat pendaftaran ulang total.

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * PEMETAAN KAMAR — mencocokkan master kamar SIRUS (rsmst_rooms) dengan data kamar di sistem luar, DUA ARAH:
  * kamar kita yang belum ada di sana, dan kamar di sana yang di kita sudah nonaktif / tidak dikenal.
- * Dipakai modal Kelola Kamar (master-kamar/kelola-kamar, satu folder per tab), tab Aplicares, SIRS, SATUSEHAT.
+ * Dipakai tab Aplicares, SIRS, SATUSEHAT halaman Master Kamar (master-kamar/kelola-kamar, satu folder per tab).
  *
  * Kunci pencocokan (sama dengan cara masing-masing didaftarkan):
  *   aplicares  koderuang Aplicares   = rsmst_rooms.room_id

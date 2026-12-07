@@ -59,7 +59,7 @@ dilewati, atau laporan tempat tidur salah. Lebih murah melengkapinya sekarang.
 - [ ] Setiap kamar aktif punya **Room UUID**.
       *Cek:* filter **Semua belum Location** di Master Kamar kosong.
 - [ ] Kamar terdaftar di **Aplicares** dan **SIRS**, kapasitas sama dengan bed lokal.
-      *Cek:* **Kelola Aplicares & SIRS** → Ambil Data → angka "belum terdaftar" 0 dan tidak ada baris beda kapasitas.
+      *Cek:* Master Kamar → tab **Aplicares BPJS** / **SIRS Kemenkes** → Ambil Data → angka "belum terdaftar" 0 dan tidak ada baris beda kapasitas.
 
 ## 4. Laboratorium — Supervisor penunjang / lab ([Bagian 16](16-master-laboratorium.md))
 

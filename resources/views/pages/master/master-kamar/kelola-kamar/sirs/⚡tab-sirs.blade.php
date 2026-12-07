@@ -1,12 +1,11 @@
 <?php
 // TAB SIRS KEMENKES — status, Sinkronkan dari Master Kamar per KAMAR (rencana → jalankan), pemetaan dua arah, data terdaftar.
-// Bagian dari modal "Kelola Kamar": ../⚡kelola-kamar.blade.php = cangkang modal + bar tab;
+// Salah satu tab halaman Master Kamar (bar tab di ../../⚡master-kamar.blade.php);
 // satu tab = satu komponen = satu file, state & aksinya sendiri.
-// Root <div> ber-x-show="tab === '…'": `tab` milik x-data cangkang (scope Alpine diwarisi lewat DOM).
+// Dipasang pembungkus ../../⚡master-kamar.blade.php hanya saat tabnya aktif (bingkai tinggi tetap dari sana).
 // Tabel pemetaan dua arah: App\Support\Kamar\PemetaanKamar + partial pemetaan-kamar.blade.php (dipakai 3 tab).
 
 use Livewire\Component;
-use Livewire\Attributes\On;
 use Livewire\Attributes\Authorize;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -207,7 +206,6 @@ new class extends Component {
         $this->muatDaftarTempatTidurTerdaftarSirs();
     }
 
-    #[On('registrasi.openKelolaAplicaresSirs')]
     public function bersihkanRencanaSinkron(): void
     {
         $this->rencanaSinkron = [];
@@ -312,7 +310,7 @@ new class extends Component {
 };
 ?>
 
-<div x-show="tab === 'sirs'" class="flex flex-col flex-1 overflow-hidden">
+<div class="flex flex-col flex-1 overflow-hidden">
 
     {{-- SECTION 1 — Status SIRS --}}
     @php $statSirs = $this->rekapStatusSirs; @endphp

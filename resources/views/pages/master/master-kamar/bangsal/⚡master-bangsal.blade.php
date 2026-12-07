@@ -3,24 +3,26 @@
 // ║  MASTER KAMAR — Pengelolaan Bangsal, Kamar & Bed Rawat Inap       ║
 // ╚══════════════════════════════════════════════════════════════════════╝
 //
-// FILE INI ADALAH HALAMAN UTAMA (entry point)
-// Route: /master/kamar → pages::master.master-kamar.bangsal.master-bangsal
+// FILE INI = isi tab "Master Bangsal" di halaman /master/kamar
+// Route: /master/kamar → pages::master.master-kamar.master-kamar (pembungkus bertab,
+// pola halaman Kasir) → tab bangsal memasang file ini.
 //
 // ┌─────────────────────────────────────────────────────────────────────┐
 // │  STRUKTUR FOLDER                                                   │
 // ├─────────────────────────────────────────────────────────────────────┤
 // │                                                                     │
 // │  master-kamar/                                                      │
+// │  ├── ⚡master-kamar.blade.php   ← HALAMAN: bar tab Bangsal/Aplicares/│
+// │  │                                SIRS/SATUSEHAT                    │
 // │  ├── bangsal/                                                       │
-// │  │   ├── ⚡master-bangsal.blade.php          ← FILE INI (MAIN)     │
+// │  │   ├── ⚡master-bangsal.blade.php          ← FILE INI (tab 1)    │
 // │  │   └── ⚡master-bangsal-actions.blade.php  ← CRUD bangsal        │
 // │  ├── kamar/                                                         │
 // │  │   ├── ⚡master-kamar.blade.php            ← Grid kamar + bed    │
 // │  │   └── ⚡master-kamar-actions.blade.php    ← CRUD kamar          │
 // │  ├── bed/                                                           │
 // │  │   └── ⚡master-bed-actions.blade.php      ← CRUD bed            │
-// │  └── kelola-kamar/                  ← modal Kelola Kamar            │
-// │      ├── ⚡kelola-kamar.blade.php    ← cangkang modal + bar tab     │
+// │  └── kelola-kamar/                  ← isi tab integrasi             │
 // │      ├── aplicares/⚡tab-aplicares.blade.php  ← tab BPJS Aplicares  │
 // │      ├── sirs/⚡tab-sirs.blade.php            ← tab SIRS Kemenkes   │
 // │      ├── satusehat/⚡tab-satusehat.blade.php  ← tab Location SS     │
@@ -33,13 +35,8 @@
 // │  CARA KERJA & ALUR TAMPILAN                                        │
 // ├─────────────────────────────────────────────────────────────────────┤
 // │                                                                     │
-// │  ┌───────────────────────────────────────────────────────────────┐  │
-// │  │ HEADER                                                        │  │
-// │  │ Master Kamar          [Kelola Aplicares · SIRS · SATUSEHAT]   │  │
-// │  │ Bangsal, kamar & bed                       ↓                  │  │
-// │  └────────────────────────────────────────────┼──────────────────┘  │
-// │           Alpine $dispatch('registrasi.openKelolaAplicaresSirs')    │
-// │             ──► kelola-kamar (buka modal 3 tab)                     │
+// │  Bar tab di pembungkus: [Master Bangsal] [Aplicares BPJS]          │
+// │  [SIRS Kemenkes] [SATUSEHAT] — file ini = tab Master Bangsal.      │
 // │                                                                     │
 // │  Tiga LAPIS bergantian, masing-masing selebar layar:               │
 // │                                                                     │
@@ -77,10 +74,6 @@
 // │     *-actions  ──dispatch('master.kamar.saved')──►  semua komponen  │
 // │     → master-bangsal refresh tabel bangsal (jika entity='bangsal')  │
 // │     → master-kamar refresh tabel kamar (jika entity='kamar'/'bed')  │
-// │                                                                     │
-// │  4. Tombol Aplicares/SIRS di header                                 │
-// │     Alpine $dispatch('registrasi.openKelolaAplicaresSirs')          │
-// │       → kelola-kamar #[On] → buka modal; tiap tab #[On] reset bulk  │
 // │                                                                     │
 // └─────────────────────────────────────────────────────────────────────┘
 //
@@ -244,20 +237,9 @@ new class extends Component {
 
 <div>
 
-    {{-- ══ HEADER ══════════════════════════════════════════════════ --}}
-    <x-page-title
-        title="Master Kamar"
-        subtitle="Bangsal, kamar & bed rawat inap" />
-
+    {{-- Judul halaman & bar tab dipasang pembungkus ../⚡master-kamar.blade.php --}}
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-900">
         <div class="flex flex-col flex-1 min-h-0 px-6 pt-2 pb-6 space-y-6">
-
-            <div class="flex flex-wrap items-center justify-end gap-2 mb-4">
-                <x-outline-button x-on:click="$dispatch('registrasi.openKelolaAplicaresSirs')" class="shrink-0 gap-2">
-                    <x-ikon nama="dokumen" />
-                    Kelola Aplicares · SIRS · SATUSEHAT
-                </x-outline-button>
-            </div>
 
             @if ($selectedBangsalId || $filterLocation === 'belum')
                 {{-- ══ LAPIS 2 & 3: KAMAR / DETAIL KAMAR (layar penuh) ══ --}}
@@ -408,8 +390,5 @@ new class extends Component {
     <livewire:pages::master.master-kamar.bangsal.master-bangsal-actions wire:key="master-bangsal-actions" />
     <livewire:pages::master.master-kamar.kamar.master-kamar-actions wire:key="master-kamar-actions" />
     <livewire:pages::master.master-kamar.bed.master-bed-actions wire:key="master-bed-actions" />
-
-    {{-- Child: Registrasi Aplicares & SIRS --}}
-    <livewire:pages::master.master-kamar.kelola-kamar.kelola-kamar wire:key="kelola-kamar" />
 
 </div>
