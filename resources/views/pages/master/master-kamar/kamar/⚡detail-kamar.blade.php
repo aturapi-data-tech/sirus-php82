@@ -9,7 +9,7 @@
 //   Tarif Kamar  kamar · perawatan · pelayanan umum (simpan saat pindah kolom / Enter)
 //   Mapping      satu bingkai per sistem: Aplicares BPJS · SIRS Kemenkes · Location SATUSEHAT
 //                (kode dipilih dari referensi online → langsung tersimpan; PENGIRIMAN ke
-//                SIRS tetap lewat tab SIRS → Sinkronkan dari Master Kamar; tab Aplicares kini hanya menampilkan data API)
+//                SIRS lewat tab SIRS → Sinkronkan; ke Aplicares lewat tab Aplicares → Daftarkan / Selaraskan Semua)
 //   Tempat Tidur tambah / edit / hapus bed (modal bed/⚡master-bed-actions)
 // Status aktif & hapus kamar diteruskan ke kamar/⚡master-kamar-actions (event).
 // Dipasang kamar/⚡master-kamar dengan wire:key per kamar; segar ulang lewat event master.kamar.saved.

@@ -1,6 +1,7 @@
 <?php
 // TAB APLICARES BPJS — tampilkan apa adanya data ruangan yang terdaftar di Aplicares (dimuat otomatis saat tab dibuka),
-// plus aksi per baris (Daftarkan kamar yang belum terdaftar, Samakan, Hapus) & Hapus Semua. Sinkronkan massal DICABUT dari tab ini
+// dipasangkan dengan master kamar RS (ACUAN). Aksi: Daftarkan, Daftarkan Ulang (kelas beda), Samakan (nama & kapasitas),
+// Hapus, Selaraskan Semua. Angka tersedia BUKAN urusan tab ini (program Update TT). Sinkronkan lama DICABUT
 // (2026-12-07, UX ditata ulang); App\Support\Kamar\RencanaSinkronKamar::aplicares() belum dipakai lagi.
 // Salah satu tab halaman Master Kamar (bar tab di ../../⚡master-kamar.blade.php);
 // satu tab = satu komponen = satu file, state & aksinya sendiri.
@@ -22,17 +23,16 @@ new class extends Component {
     public array  $aplicaresData        = [];
     public int    $aplicTotal           = 0;
     public bool   $sudahTarikAplicares  = false;
-    /** map room_id => jumlah bed lokal, untuk deteksi mismatch kapasitas Aplicares */
-    public array  $bedCountLokal        = [];
 
     /* --- Filter toolbar (berlaku di layar saja; data API tetap utuh di $aplicaresData) --- */
     public string $searchKeyword = '';
     public string $filterKelas = '';
-    /** '' | selisih | belum | bedaKelas | tanpaKamar */
+    /** '' | selisih | bedaNama | belum | bedaKelas | tanpaKamar */
     public string $filterStatus = '';
 
     public const LABEL_STATUS = [
-        'selisih' => 'Selisih bed',
+        'selisih' => 'Selisih kapasitas',
+        'bedaNama' => 'Nama beda',
         'belum' => 'Belum terdaftar',
         'bedaKelas' => 'Kelas beda',
         'tanpaKamar' => 'Tak ada di RS',
@@ -58,7 +58,8 @@ new class extends Component {
     }
 
     /** Kamar master SIRUS (room_id => data) — sisi kanan tabel. Tak bergantung API.
-        Kap. RS = jumlah bed; Tersedia RS = bed − pasien rawat inap status 'I' (dipotong ke bed) — rumus sama dgn payload Aplicares. */
+        Kap. RS = jumlah bed; namaRuangRs = nama yang dikirim ke BPJS (BANGSAL - KAMAR - KELAS RS).
+        tersediaRs hanya untuk isi payload (wajib di API) — pemantauan tersedia ada di program Update TT. */
     #[Computed]
     public function kamarSirus(): array
     {
@@ -79,6 +80,9 @@ new class extends Component {
                 'jumlahBed' => (int) ($row->jumlah_bed ?? 0),
                 'aktif' => trim((string) $row->active_status) === '1',
             ]])
+            ->map(fn ($kamar) => $kamar + ['namaRuangRs' => TempatTidurKamar::namaRuang([
+                'namaBangsal' => $kamar['namaBangsal'], 'namaKamar' => $kamar['namaKamar'], 'namaKelas' => $kamar['kelasRs'],
+            ])])
             ->all();
     }
 
@@ -113,7 +117,8 @@ new class extends Component {
                     // Acuan = database RS: ruang BPJS yang kamarnya tak ada / non aktif di master = harus dihapus dari BPJS
                     $kamar === null, !$kamar['aktif'] => 'tanpaKamar',
                     $kamar['kodeKelasMapping'] !== $kodeKelas => 'bedaKelas',
-                    $kapasitas !== $kamar['jumlahBed'], (int) ($ruangAplicares['tersedia'] ?? 0) !== $kamar['tersediaRs'] => 'selisih',
+                    $kapasitas !== $kamar['jumlahBed'] => 'selisih',
+                    self::normalNama((string) ($ruangAplicares['namaruang'] ?? ($ruangAplicares['nama_ruang'] ?? ''))) !== self::normalNama($kamar['namaRuangRs']) => 'bedaNama',
                     default => '',
                 },
             ];
@@ -131,6 +136,12 @@ new class extends Component {
             ->sortBy(fn ($row) => [$row['kamar'] === null ? 1 : 0, $row['kamar']['namaBangsal'] ?? '', $row['kamar']['namaKamar'] ?? ($row['aplicares']['namaRuang'] ?? '')])
             ->values()
             ->all();
+    }
+
+    /** Bandingkan nama tanpa beda huruf besar/kecil & spasi ganda. */
+    public static function normalNama(string $nama): string
+    {
+        return preg_replace('/\s+/', ' ', mb_strtoupper(trim($nama)));
     }
 
     /** Baris yang tampil sesudah filter toolbar. */
@@ -236,12 +247,7 @@ new class extends Component {
             $this->aplicaresData = array_values($semua);
             $this->aplicTotal    = max($total, count($this->aplicaresData));
 
-            $this->bedCountLokal = DB::table('rsmst_beds')
-                ->selectRaw('room_id, COUNT(*) AS jumlah_bed')
-                ->groupBy('room_id')
-                ->pluck('jumlah_bed', 'room_id')
-                ->toArray();
-            unset($this->barisPemetaan, $this->rows, $this->rekap);
+            unset($this->kamarSirus, $this->barisPemetaan, $this->rows, $this->rekap);
 
             $jumlah = count($this->aplicaresData);
             if (!$denganToast) {
@@ -260,79 +266,15 @@ new class extends Component {
         $this->loadingAplicares    = false;
     }
 
-    #[Authorize('master.kamar.ubah')]
-    public function hapusKamarDariAplicares(string $kodekelas, string $koderuang): void
-    {
-        try {
-            $respons  = $this->hapusRuangan($kodekelas, $koderuang)->getOriginalContent();
-            $code = $respons['metadata']['code'] ?? 500;
-            $pesan  = $respons['metadata']['message'] ?? '-';
+    /* =========================================================
+       AKSI KE APLICARES — acuan = database RS (master kamar).
+       Inti tiap aksi (kirim*) mengembalikan [berhasil, pesan] tanpa toast/muat ulang,
+       supaya bisa dipakai per baris maupun Selaraskan Semua.
+       Angka tersedia BUKAN urusan tab ini (program Update TT); di sini hanya ikut terkirim
+       karena API mewajibkannya.
+       ========================================================= */
 
-            if ($code == 1) {
-                $this->dispatch('toast', type: 'success', message: "Ruangan {$koderuang} berhasil dihapus dari Aplicares.");
-                $this->muatDaftarKamarTerdaftarAplicares();
-            } else {
-                $this->dispatch('toast', type: 'error', message: "Gagal hapus: {$pesan}");
-            }
-        } catch (\Throwable $error) {
-            $this->dispatch('toast', type: 'error', message: 'Error: ' . $error->getMessage());
-        }
-    }
-
-    /** Hapus SEMUA ruangan dari Aplicares BPJS — loop toleran, tidak stop saat ada yang gagal */
-    #[Authorize('master.kamar.ubah')]
-    public function hapusSemuaDariAplicares(): void
-    {
-        $this->hapusMassalAplicares($this->aplicaresData, 'Hapus massal Aplicares');
-    }
-
-    /** Hapus dari BPJS semua ruang yang kamarnya tidak ada / non aktif di master kamar RS (acuan = database RS). */
-    #[Authorize('master.kamar.ubah')]
-    public function hapusYangTakAdaDiRs(): void
-    {
-        unset($this->kamarSirus, $this->barisPemetaan);
-        $daftar = collect($this->barisPemetaan)->where('status', 'tanpaKamar')
-            ->map(fn ($row) => ['koderuang' => $row['aplicares']['kodeRuang'], 'kodekelas' => $row['aplicares']['kodeKelas']])
-            ->values()->all();
-        $this->hapusMassalAplicares($daftar, 'Hapus ruang yang tak ada di RS');
-    }
-
-    private function hapusMassalAplicares(array $daftarRuang, string $judul): void
-    {
-        if (empty($daftarRuang)) {
-            $this->dispatch('toast', type: 'warning', message: 'Tidak ada data untuk dihapus.');
-            return;
-        }
-
-        $ok = 0; $fail = 0; $gagalList = [];
-        foreach ($daftarRuang as $ruangAplicares) {
-            $koderuang = (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? ''));
-            $kodekelas = (string) ($ruangAplicares['kodekelas'] ?? ($ruangAplicares['kode_kelas'] ?? ''));
-            if ($koderuang === '' || $kodekelas === '') { $fail++; continue; }
-
-            try {
-                $respons  = $this->hapusRuangan($kodekelas, $koderuang)->getOriginalContent();
-                $code = $respons['metadata']['code'] ?? 500;
-                if ($code == 1) { $ok++; } else { $fail++; $gagalList[] = $koderuang; }
-            } catch (\Throwable $error) {
-                $fail++; $gagalList[] = $koderuang;
-            }
-        }
-
-        $total = $ok + $fail;
-        $pesan   = "{$judul} selesai: {$ok} berhasil, {$fail} gagal (dari {$total} ruangan).";
-        if ($gagalList) {
-            $pesan .= ' Gagal: ' . implode(', ', array_slice($gagalList, 0, 5)) . (count($gagalList) > 5 ? '…' : '');
-        }
-        $this->dispatch('toast', type: $fail === 0 ? 'success' : ($ok === 0 ? 'error' : 'warning'), message: $pesan);
-        $this->muatDaftarKamarTerdaftarAplicares();
-    }
-
-    /** Samakan kapasitas online Aplicares dengan bed count lokal (rsmst_beds = source of truth) */
-    /**
-     * Alasan kamar belum bisa didaftarkan ke Aplicares ('' = siap). Dipakai tombol (tampil/sembunyi)
-     * dan method daftarkan (jaga ulang di server).
-     */
+    /** Alasan kamar belum bisa didaftarkan ke Aplicares ('' = siap). Dipakai tombol & dijaga ulang di server. */
     public function alasanTakBisaDaftar(array $kamar): string
     {
         return match (true) {
@@ -344,20 +286,122 @@ new class extends Component {
         };
     }
 
-    /** Daftarkan kamar SIRUS yang belum ada di Aplicares (POST bed/create) — kode ruang = room_id, kelas = mapping. */
-    #[Authorize('master.kamar.ubah')]
-    public function daftarkanKeAplicares(string $roomId): void
+    /** Payload Aplicares dari data RS (nama, kapasitas, tersedia) dengan kode kelas tertentu. */
+    private function payloadDariRs(array $kamar, string $kodeKelas): array
+    {
+        return TempatTidurKamar::payloadAplicares([
+            'roomId' => $kamar['roomId'],
+            'namaBangsal' => $kamar['namaBangsal'],
+            'namaKamar' => $kamar['namaKamar'],
+            'namaKelas' => $kamar['kelasRs'],
+            'kapasitas' => $kamar['jumlahBed'],
+            'tersedia' => $kamar['tersediaRs'],
+        ], $kodeKelas);
+    }
+
+    /** [berhasil, pesan] dari respons trait Aplicares (metadata.code 1 = sukses). */
+    private function hasilRespons($respons): array
+    {
+        $isi = $respons->getOriginalContent();
+        $code = $isi['metadata']['code'] ?? 500;
+
+        return [$code == 1, (string) ($isi['metadata']['message'] ?? '-')];
+    }
+
+    private function kirimHapus(string $kodekelas, string $koderuang): array
+    {
+        try {
+            return $this->hasilRespons($this->hapusRuangan($kodekelas, $koderuang));
+        } catch (\Throwable $error) {
+            return [false, $error->getMessage()];
+        }
+    }
+
+    private function kirimDaftar(array $kamar): array
+    {
+        try {
+            return $this->hasilRespons($this->ruanganBaru($this->payloadDariRs($kamar, $kamar['kodeKelasMapping'])));
+        } catch (\Throwable $error) {
+            return [false, $error->getMessage()];
+        }
+    }
+
+    /** Update ruang yang sudah terdaftar dengan nama & kapasitas RS (kelas tetap yang terdaftar). */
+    private function kirimSamakan(array $kamar, string $kodeKelasTerdaftar): array
+    {
+        try {
+            return $this->hasilRespons($this->updateKetersediaanTempatTidur($this->payloadDariRs($kamar, $kodeKelasTerdaftar)));
+        } catch (\Throwable $error) {
+            return [false, $error->getMessage()];
+        }
+    }
+
+    /**
+     * Kelas beda: hapus baris kelas lama lalu daftarkan dengan kelas mapping RS.
+     * Bila ruang yang sama SUDAH terdaftar dengan kelas mapping (duplikat dua kelas), cukup hapus yang lama.
+     */
+    private function kirimDaftarUlang(array $kamar, string $kodeKelasLama): array
+    {
+        [$berhasil, $pesan] = $this->kirimHapus($kodeKelasLama, $kamar['roomId']);
+        if (!$berhasil) {
+            return [false, "hapus kelas lama gagal: {$pesan}"];
+        }
+        $sudahAdaKelasBenar = collect($this->aplicaresData)->contains(fn ($ruangAplicares) =>
+            (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? '')) === $kamar['roomId']
+            && strtoupper((string) ($ruangAplicares['kodekelas'] ?? ($ruangAplicares['kode_kelas'] ?? ''))) === $kamar['kodeKelasMapping']
+        );
+        if ($sudahAdaKelasBenar) {
+            return [true, 'duplikat kelas lama dihapus'];
+        }
+        [$berhasil, $pesan] = $this->kirimDaftar($kamar);
+
+        return $berhasil ? [true, 'OK'] : [false, "kelas lama SUDAH terhapus, daftar ulang gagal: {$pesan} — klik Daftarkan ke BPJS"];
+    }
+
+    /** Kamar RS untuk aksi per baris (dibaca ulang dari DB), atau null + toast. */
+    private function kamarUntukAksi(string $roomId): ?array
     {
         unset($this->kamarSirus);
         $kamar = $this->kamarSirus[$roomId] ?? null;
         if ($kamar === null) {
             $this->dispatch('toast', type: 'error', message: 'Kamar tidak ditemukan di master.');
-            return;
         }
-        $sudahTerdaftar = collect($this->aplicaresData)->contains(fn ($ruangAplicares) =>
+
+        return $kamar;
+    }
+
+    private function sudahTerdaftar(string $roomId): bool
+    {
+        return collect($this->aplicaresData)->contains(fn ($ruangAplicares) =>
             (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? '')) === $roomId
         );
-        if ($sudahTerdaftar) {
+    }
+
+    /** Toast hasil aksi per baris + tarik ulang bila berhasil. */
+    private function laporAksi(bool $berhasil, string $pesanSukses, string $pesanGagal): void
+    {
+        $this->dispatch('toast', type: $berhasil ? 'success' : 'error', message: $berhasil ? $pesanSukses : $pesanGagal);
+        if ($berhasil) {
+            $this->muatDaftarKamarTerdaftarAplicares(false);
+        }
+    }
+
+    #[Authorize('master.kamar.ubah')]
+    public function hapusKamarDariAplicares(string $kodekelas, string $koderuang): void
+    {
+        [$berhasil, $pesan] = $this->kirimHapus($kodekelas, $koderuang);
+        $this->laporAksi($berhasil, "Ruangan {$koderuang} ({$kodekelas}) dihapus dari Aplicares.", "Gagal hapus {$koderuang}: {$pesan}");
+    }
+
+    /** Daftarkan kamar RS yang belum ada di Aplicares (POST bed/create) — kode ruang = room_id, kelas = mapping. */
+    #[Authorize('master.kamar.ubah')]
+    public function daftarkanKeAplicares(string $roomId): void
+    {
+        $kamar = $this->kamarUntukAksi($roomId);
+        if ($kamar === null) {
+            return;
+        }
+        if ($this->sudahTerdaftar($roomId)) {
             $this->dispatch('toast', type: 'error', message: "Kamar {$kamar['namaKamar']} sudah terdaftar di Aplicares.");
             return;
         }
@@ -366,78 +410,144 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: "{$kamar['namaKamar']} belum bisa didaftarkan: {$alasan}.");
             return;
         }
+        [$berhasil, $pesan] = $this->kirimDaftar($kamar);
+        $this->laporAksi($berhasil,
+            "{$kamar['namaKamar']} terdaftar di Aplicares ({$kamar['kodeKelasMapping']}, {$kamar['jumlahBed']} bed).",
+            "Gagal mendaftarkan {$kamar['namaKamar']}: {$pesan}");
+    }
 
-        $payload = TempatTidurKamar::payloadAplicares([
-            'roomId' => $roomId,
-            'namaBangsal' => $kamar['namaBangsal'],
-            'namaKamar' => $kamar['namaKamar'],
-            'namaKelas' => $kamar['kelasRs'],
-            'kapasitas' => $kamar['jumlahBed'],
-            'tersedia' => $kamar['tersediaRs'],
-        ], $kamar['kodeKelasMapping']);
-
-        try {
-            $respons = $this->ruanganBaru($payload)->getOriginalContent();
-            $code = $respons['metadata']['code'] ?? 500;
-            $pesan = $respons['metadata']['message'] ?? '-';
-
-            if ($code == 1) {
-                $this->dispatch('toast', type: 'success', message: "{$kamar['namaKamar']} terdaftar di Aplicares ({$kamar['kodeKelasMapping']}, {$kamar['jumlahBed']} bed, {$kamar['tersediaRs']} tersedia).");
-                $this->muatDaftarKamarTerdaftarAplicares(false);
-            } else {
-                $this->dispatch('toast', type: 'error', message: "Gagal mendaftarkan {$kamar['namaKamar']}: {$pesan}");
-            }
-        } catch (\Throwable $error) {
-            $this->dispatch('toast', type: 'error', message: 'Error: ' . $error->getMessage());
+    /** Kelas beda: hapus kelas lama di BPJS, daftarkan lagi dengan kelas mapping RS. */
+    #[Authorize('master.kamar.ubah')]
+    public function daftarkanUlangAplicares(string $kodeKelasLama, string $roomId): void
+    {
+        $kamar = $this->kamarUntukAksi($roomId);
+        if ($kamar === null) {
+            return;
+        }
+        $alasan = $this->alasanTakBisaDaftar($kamar);
+        if ($alasan !== '' || $kamar['kodeKelasMapping'] === $kodeKelasLama) {
+            $this->dispatch('toast', type: 'error', message: "{$kamar['namaKamar']} belum bisa didaftarkan ulang: " . ($alasan !== '' ? $alasan : 'kelas sudah sama') . '.');
+            return;
+        }
+        [$berhasil, $pesan] = $this->kirimDaftarUlang($kamar, $kodeKelasLama);
+        $this->laporAksi($berhasil,
+            "{$kamar['namaKamar']} didaftarkan ulang: {$kodeKelasLama} → {$kamar['kodeKelasMapping']}.",
+            "Daftar ulang {$kamar['namaKamar']}: {$pesan}");
+        if (!$berhasil) {
+            $this->muatDaftarKamarTerdaftarAplicares(false);
         }
     }
 
+    /** Samakan ruang terdaftar dengan RS: nama ruang & kapasitas (jumlah bed) dari master kamar. */
     #[Authorize('master.kamar.ubah')]
     public function samakanKapasitasAplicares(string $kodekelas, string $koderuang): void
     {
-        $bedLokal = (int) ($this->bedCountLokal[$koderuang] ?? 0);
-
-        $online = collect($this->aplicaresData)->first(fn($ruangAplicares) =>
-            (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? '')) === $koderuang
-        );
-        if (!$online) {
-            $this->dispatch('toast', type: 'error', message: 'Data online tidak ditemukan, tarik ulang dulu.');
+        $kamar = $this->kamarUntukAksi($koderuang);
+        if ($kamar === null) {
             return;
         }
-
-        $terpakai = (int) DB::table('rstxn_rihdrs')
-            ->where('room_id', $koderuang)
-            ->where('ri_status', 'I')
-            ->count();
-        $tersedia = max(0, $bedLokal - $terpakai);
-
-        $payload = [
-            'kodekelas'          => $kodekelas,
-            'koderuang'          => $koderuang,
-            'namaruang'          => $online['namaruang'] ?? ($online['nama_ruang'] ?? ''),
-            'kapasitas'          => $bedLokal,
-            'tersedia'           => $tersedia,
-            'tersediapria'       => 0,
-            'tersediawanita'     => 0,
-            'tersediapriawanita' => $tersedia,
-        ];
-
-        try {
-            $respons  = $this->updateKetersediaanTempatTidur($payload)->getOriginalContent();
-            $code = $respons['metadata']['code'] ?? 500;
-            $pesan  = $respons['metadata']['message'] ?? '-';
-
-            if ($code == 1) {
-                $this->dispatch('toast', type: 'success', message: "Kapasitas {$koderuang} disamakan: {$bedLokal} bed ({$tersedia} tersedia).");
-                $this->muatDaftarKamarTerdaftarAplicares();
-            } else {
-                $this->dispatch('toast', type: 'error', message: "Gagal samakan: {$pesan}");
-            }
-        } catch (\Throwable $error) {
-            $this->dispatch('toast', type: 'error', message: 'Error: ' . $error->getMessage());
+        if (!$kamar['aktif']) {
+            $this->dispatch('toast', type: 'error', message: "{$kamar['namaKamar']} non aktif di RS — hapus dari BPJS, bukan disamakan.");
+            return;
         }
+        [$berhasil, $pesan] = $this->kirimSamakan($kamar, $kodekelas);
+        $this->laporAksi($berhasil,
+            "{$kamar['namaKamar']} disamakan dengan RS: {$kamar['jumlahBed']} bed, nama \"{$kamar['namaRuangRs']}\".",
+            "Gagal samakan {$kamar['namaKamar']}: {$pesan}");
     }
 
+    /** Hapus SEMUA ruangan dari Aplicares BPJS. */
+    #[Authorize('master.kamar.ubah')]
+    public function hapusSemuaDariAplicares(): void
+    {
+        if (empty($this->aplicaresData)) {
+            $this->dispatch('toast', type: 'warning', message: 'Tidak ada data untuk dihapus.');
+            return;
+        }
+        $ok = 0; $gagal = [];
+        foreach ($this->aplicaresData as $ruangAplicares) {
+            $koderuang = (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? ''));
+            $kodekelas = (string) ($ruangAplicares['kodekelas'] ?? ($ruangAplicares['kode_kelas'] ?? ''));
+            [$berhasil] = ($koderuang === '' || $kodekelas === '') ? [false] : $this->kirimHapus($kodekelas, $koderuang);
+            $berhasil ? $ok++ : $gagal[] = $koderuang !== '' ? $koderuang : '?';
+        }
+        $this->laporMassal('Hapus semua', ['dihapus' => $ok], $gagal);
+    }
+
+    /** Hapus dari BPJS semua ruang yang kamarnya tidak ada / non aktif di master kamar RS. */
+    #[Authorize('master.kamar.ubah')]
+    public function hapusYangTakAdaDiRs(): void
+    {
+        unset($this->kamarSirus, $this->barisPemetaan);
+        $ok = 0; $gagal = [];
+        foreach (collect($this->barisPemetaan)->where('status', 'tanpaKamar') as $row) {
+            [$berhasil] = $this->kirimHapus($row['aplicares']['kodeKelas'], $row['aplicares']['kodeRuang']);
+            $berhasil ? $ok++ : $gagal[] = $row['aplicares']['kodeRuang'];
+        }
+        $this->laporMassal('Hapus yang tak ada di RS', ['dihapus' => $ok], $gagal);
+    }
+
+    /**
+     * Selaraskan Semua — samakan isi BPJS dengan database RS sekaligus:
+     * tak ada di RS → hapus · belum terdaftar → daftarkan · kelas beda → daftar ulang · kapasitas/nama beda → samakan.
+     * Kamar yang belum siap (mapping kosong / tanpa bed) dilewati & dilaporkan. Toleran: satu gagal tidak menghentikan yang lain.
+     */
+    #[Authorize('master.kamar.ubah')]
+    public function selaraskanSemuaAplicares(): void
+    {
+        unset($this->kamarSirus, $this->barisPemetaan);
+        $hitung = ['dihapus' => 0, 'didaftarkan' => 0, 'didaftarkan ulang' => 0, 'disamakan' => 0, 'dilewati' => 0];
+        $gagal = [];
+
+        foreach ($this->barisPemetaan as $row) {
+            $aplicares = $row['aplicares'];
+            $kamar = $row['kamar'];
+            $berhasil = null;
+            switch ($row['status']) {
+                case 'tanpaKamar':
+                    [$berhasil] = $this->kirimHapus($aplicares['kodeKelas'], $aplicares['kodeRuang']);
+                    $jenis = 'dihapus';
+                    break;
+                case 'belum':
+                    if ($this->alasanTakBisaDaftar($kamar) !== '') { $hitung['dilewati']++; continue 2; }
+                    [$berhasil] = $this->kirimDaftar($kamar);
+                    $jenis = 'didaftarkan';
+                    break;
+                case 'bedaKelas':
+                    if ($this->alasanTakBisaDaftar($kamar) !== '') { $hitung['dilewati']++; continue 2; }
+                    [$berhasil] = $this->kirimDaftarUlang($kamar, $aplicares['kodeKelas']);
+                    $jenis = 'didaftarkan ulang';
+                    break;
+                case 'selisih':
+                case 'bedaNama':
+                    [$berhasil] = $this->kirimSamakan($kamar, $aplicares['kodeKelas']);
+                    $jenis = 'disamakan';
+                    break;
+                default:
+                    continue 2;
+            }
+            $berhasil ? $hitung[$jenis]++ : $gagal[] = $kamar['namaKamar'] ?? $aplicares['kodeRuang'];
+        }
+
+        if (array_sum($hitung) === 0 && $gagal === []) {
+            $this->dispatch('toast', type: 'info', message: 'Aplicares sudah selaras dengan master kamar RS.');
+            return;
+        }
+        $this->laporMassal('Selaraskan Aplicares', $hitung, $gagal);
+    }
+
+    /** Toast ringkasan aksi massal + tarik ulang. */
+    private function laporMassal(string $judul, array $hitung, array $gagal): void
+    {
+        $bagian = collect($hitung)->filter()->map(fn ($jumlah, $jenis) => "{$jumlah} {$jenis}")->implode(', ');
+        $pesan = "{$judul} selesai: " . ($bagian !== '' ? $bagian : 'tidak ada yang berubah');
+        if ($gagal) {
+            $pesan .= '; ' . count($gagal) . ' gagal (' . implode(', ', array_slice($gagal, 0, 5)) . (count($gagal) > 5 ? '…' : '') . ')';
+        }
+        $sukses = array_sum($hitung) - ($hitung['dilewati'] ?? 0);
+        $this->dispatch('toast', type: $gagal === [] ? 'success' : ($sukses === 0 ? 'error' : 'warning'), message: $pesan . '.');
+        $this->muatDaftarKamarTerdaftarAplicares(false);
+    }
 };
 ?>
 
@@ -448,10 +558,12 @@ new class extends Component {
         $rekap = $this->rekap;
         $rows = $this->rows;
         $bolehUbah = auth()->user()->can('master.kamar.ubah');
-        $targetMuat = 'muatAwal,muatDaftarKamarTerdaftarAplicares,hapusSemuaDariAplicares,hapusYangTakAdaDiRs';
+        $targetMuat = 'muatAwal,muatDaftarKamarTerdaftarAplicares,hapusSemuaDariAplicares,hapusYangTakAdaDiRs,selaraskanSemuaAplicares';
+        $jumlahPerluDicek = array_sum($rekap['status']);
         $labelKelasAplicares = \App\Support\Kamar\TempatTidurKamar::LABEL_KELAS_APLICARES;
         $gayaStatus = [
             'selisih' => ['chip' => 'text-amber-700 dark:text-amber-400', 'aktif' => 'bg-amber-500 text-white', 'titik' => 'bg-amber-500', 'baris' => 'bg-amber-50/60 dark:bg-amber-900/10'],
+            'bedaNama' => ['chip' => 'text-orange-700 dark:text-orange-400', 'aktif' => 'bg-orange-600 text-white', 'titik' => 'bg-orange-500', 'baris' => 'bg-amber-50/60 dark:bg-orange-900/10'],
             'belum' => ['chip' => 'text-red-700 dark:text-red-400', 'aktif' => 'bg-red-600 text-white', 'titik' => 'bg-red-500', 'baris' => 'bg-red-50/60 dark:bg-red-900/10'],
             'bedaKelas' => ['chip' => 'text-violet-700 dark:text-violet-400', 'aktif' => 'bg-violet-600 text-white', 'titik' => 'bg-violet-500', 'baris' => 'bg-violet-50/60 dark:bg-violet-900/10'],
             'tanpaKamar' => ['chip' => 'text-muted dark:text-gray-400', 'aktif' => 'bg-gray-700 text-white', 'titik' => 'bg-gray-400', 'baris' => 'bg-surface-soft dark:bg-gray-800/40'],
@@ -483,6 +595,14 @@ new class extends Component {
                 </div>
             </div>
             <div class="flex items-center justify-end gap-2">
+                @if ($bolehUbah && $jumlahPerluDicek > 0)
+                    <x-confirm-button variant="primary" action="selaraskanSemuaAplicares()" title="Selaraskan Semua dengan Master Kamar RS"
+                        :message="'Samakan isi Aplicares BPJS dengan master kamar RS sekarang? ' . $rekap['status']['tanpaKamar'] . ' dihapus (tak ada di RS), ' . $rekap['status']['belum'] . ' didaftarkan, ' . $rekap['status']['bedaKelas'] . ' didaftarkan ulang (kelas beda), ' . ($rekap['status']['selisih'] + $rekap['status']['bedaNama']) . ' disamakan (kapasitas/nama). Kamar yang mapping-nya kosong atau belum punya bed dilewati.'"
+                        confirmText="Ya, selaraskan" cancelText="Batal">
+                        <x-ikon nama="proses" />
+                        Selaraskan Semua ({{ $jumlahPerluDicek }})
+                    </x-confirm-button>
+                @endif
                 @if ($bolehUbah && $rekap['status']['tanpaKamar'] > 0)
                     <x-confirm-button variant="danger-soft" action="hapusYangTakAdaDiRs()" title="Hapus yang Tak Ada di RS"
                         :message="'Hapus ' . $rekap['status']['tanpaKamar'] . ' ruang dari Aplicares BPJS yang kamarnya tidak ada atau non aktif di master kamar RS? Acuannya database RS.'"
@@ -578,7 +698,7 @@ new class extends Component {
             <thead class="sticky top-0 z-10">
                 <tr class="text-left">
                     <th colspan="4">Aplicares BPJS</th>
-                    <th colspan="5" class="border-l border-hairline dark:border-gray-700">Master Kamar SIRUS</th>
+                    <th colspan="4" class="border-l border-hairline dark:border-gray-700">Master Kamar SIRUS</th>
                     @if ($bolehUbah)
                         <th></th>
                     @endif
@@ -587,11 +707,10 @@ new class extends Component {
                     <th>Ruang</th>
                     <th>Kelas BPJS</th>
                     <th class="ds-c">Kap.</th>
-                    <th class="ds-c">Tersedia</th>
+                    <th class="ds-c" title="Angka dari BPJS — diperbarui lewat program Update TT">Tersedia</th>
                     <th class="border-l border-hairline dark:border-gray-700">Bangsal / Kamar</th>
                     <th>Kelas RS</th>
                     <th class="ds-c" title="Jumlah bed kamar di master kamar">Kap. RS</th>
-                    <th class="ds-c" title="Bed dikurangi pasien yang masih dirawat (status I)">Tersedia RS</th>
                     <th>Mapping Aplicares</th>
                     @if ($bolehUbah)
                         <th>Aksi</th>
@@ -609,7 +728,10 @@ new class extends Component {
                         {{-- ── Sisi Aplicares ── --}}
                         @if ($aplicares)
                             <td>
-                                <div class="font-semibold text-ink dark:text-white">{{ $aplicares['namaRuang'] !== '' ? $aplicares['namaRuang'] : '-' }}</div>
+                                <div @class(['font-semibold', 'text-ink dark:text-white' => $status !== 'bedaNama', 'px-1 -mx-1 rounded bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300' => $status === 'bedaNama'])>{{ $aplicares['namaRuang'] !== '' ? $aplicares['namaRuang'] : '-' }}</div>
+                                @if ($status === 'bedaNama')
+                                    <div class="mt-0.5 text-[11px] text-orange-700 dark:text-orange-400">Di RS: {{ $kamar['namaRuangRs'] }}</div>
+                                @endif
                                 <div class="mt-0.5 text-xs font-mono text-muted dark:text-gray-400">{{ $aplicares['kodeRuang'] !== '' ? $aplicares['kodeRuang'] : '-' }}</div>
                             </td>
                             <td>
@@ -619,15 +741,13 @@ new class extends Component {
                             </td>
                             @php
                                 $kapasitasBeda = $kamar && $aplicares['kapasitas'] !== $kamar['jumlahBed'];
-                                $tersediaBeda = $kamar && $aplicares['tersedia'] !== $kamar['tersediaRs'];
                             @endphp
                             <td class="ds-c font-mono font-semibold">
                                 <span @class(['px-1.5 py-0.5 rounded', 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $kapasitasBeda])
                                     @if ($kapasitasBeda) title="Di BPJS {{ $aplicares['kapasitas'] }}, di RS {{ $kamar['jumlahBed'] }} bed" @endif>{{ $aplicares['kapasitas'] }}</span>
                             </td>
                             <td class="ds-c font-mono font-semibold">
-                                <span @class(['px-1.5 py-0.5 rounded', 'text-success dark:text-emerald-400' => !$tersediaBeda, 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $tersediaBeda])
-                                    @if ($tersediaBeda) title="Di BPJS {{ $aplicares['tersedia'] }}, di RS {{ $kamar['tersediaRs'] }} tersedia" @endif>{{ $aplicares['tersedia'] }}</span>
+                                <span class="text-success dark:text-emerald-400">{{ $aplicares['tersedia'] }}</span>
                             </td>
                         @else
                             <td colspan="4">
@@ -657,9 +777,6 @@ new class extends Component {
                             <td class="ds-c font-mono font-semibold">
                                 <span @class(['px-1.5 py-0.5 rounded', 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $aplicares && $aplicares['kapasitas'] !== $kamar['jumlahBed']])>{{ $kamar['jumlahBed'] }}</span>
                             </td>
-                            <td class="ds-c font-mono font-semibold">
-                                <span @class(['px-1.5 py-0.5 rounded', 'text-success dark:text-emerald-400' => !($aplicares && $aplicares['tersedia'] !== $kamar['tersediaRs']), 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $aplicares && $aplicares['tersedia'] !== $kamar['tersediaRs']])>{{ $kamar['tersediaRs'] }}</span>
-                            </td>
                             <td>
                                 @if ($bolehUbah)
                                     <div class="w-44">
@@ -685,7 +802,7 @@ new class extends Component {
                                 @endif
                             </td>
                         @else
-                            <td colspan="5" class="border-l border-hairline dark:border-gray-700">
+                            <td colspan="4" class="border-l border-hairline dark:border-gray-700">
                                 <span class="text-sm italic text-muted dark:text-gray-400">Kode ruang {{ $aplicares['kodeRuang'] }} tidak ada di master kamar RS — hapus dari BPJS</span>
                             </td>
                         @endif
@@ -694,7 +811,7 @@ new class extends Component {
                         @if ($bolehUbah)
                             <td>
                                 @if ($aplicares)
-                                    {{-- Hapus selalu di kiri (lurus satu kolom), Samakan di kanannya bila ada selisih --}}
+                                    {{-- Hapus selalu di kiri (lurus satu kolom); Daftarkan Ulang / Samakan di kanannya sesuai status --}}
                                     <div class="flex items-center justify-start gap-1.5">
                                         <x-confirm-button variant="danger-soft"
                                             :action="'hapusKamarDariAplicares(\'' . $aplicares['kodeKelas'] . '\', \'' . $aplicares['kodeRuang'] . '\')'"
@@ -704,11 +821,30 @@ new class extends Component {
                                             <x-ikon nama="hapus" />
                                             Hapus
                                         </x-confirm-button>
-                                        @if ($kamar && $status !== 'tanpaKamar' && ($aplicares['kapasitas'] !== $kamar['jumlahBed'] || $aplicares['tersedia'] !== $kamar['tersediaRs']))
+                                        @if ($status === 'bedaKelas' && $this->alasanTakBisaDaftar($kamar) === '')
+                                            <x-confirm-button variant="primary"
+                                                :action="'daftarkanUlangAplicares(\'' . $aplicares['kodeKelas'] . '\', \'' . $kamar['roomId'] . '\')'"
+                                                title="Daftarkan Ulang dengan Kelas RS"
+                                                :message="'Ruang ' . $aplicares['kodeRuang'] . ' terdaftar di BPJS sebagai ' . $aplicares['kodeKelas'] . ', mapping RS ' . $kamar['kodeKelasMapping'] . ' (' . ($labelKelasAplicares[$kamar['kodeKelasMapping']] ?? '') . '). Hapus baris ' . $aplicares['kodeKelas'] . ' di BPJS lalu daftarkan sebagai ' . $kamar['kodeKelasMapping'] . '?'"
+                                                confirmText="Ya, daftarkan ulang" cancelText="Batal">
+                                                <x-ikon nama="kirim" />
+                                                Daftarkan Ulang
+                                            </x-confirm-button>
+                                        @endif
+                                        @if (in_array($status, ['selisih', 'bedaNama'], true))
+                                            @php
+                                                $perubahan = [];
+                                                if ($aplicares['kapasitas'] !== $kamar['jumlahBed']) {
+                                                    $perubahan[] = 'kapasitas ' . $aplicares['kapasitas'] . ' → ' . $kamar['jumlahBed'];
+                                                }
+                                                if ($this::normalNama($aplicares['namaRuang']) !== $this::normalNama($kamar['namaRuangRs'])) {
+                                                    $perubahan[] = 'nama "' . $aplicares['namaRuang'] . '" → "' . $kamar['namaRuangRs'] . '"';
+                                                }
+                                            @endphp
                                             <x-confirm-button variant="secondary"
                                                 :action="'samakanKapasitasAplicares(\'' . $aplicares['kodeKelas'] . '\', \'' . $aplicares['kodeRuang'] . '\')'"
                                                 title="Samakan dengan RS"
-                                                :message="'Kirim angka RS ke Aplicares untuk ruang ' . $aplicares['namaRuang'] . ' (' . $aplicares['kodeRuang'] . '): kapasitas ' . $aplicares['kapasitas'] . ' → ' . $kamar['jumlahBed'] . ', tersedia ' . $aplicares['tersedia'] . ' → ' . $kamar['tersediaRs'] . '?'"
+                                                :message="'Samakan ruang ' . $aplicares['kodeRuang'] . ' di Aplicares dengan master kamar RS: ' . implode(', ', $perubahan) . '?'"
                                                 confirmText="Ya, samakan" cancelText="Batal">
                                                 <x-ikon nama="muat-ulang" />
                                                 Samakan
@@ -721,7 +857,7 @@ new class extends Component {
                                         <x-confirm-button variant="primary"
                                             :action="'daftarkanKeAplicares(\'' . $kamar['roomId'] . '\')'"
                                             title="Daftarkan ke Aplicares BPJS"
-                                            :message="'Daftarkan ' . $kamar['namaBangsal'] . ' - ' . $kamar['namaKamar'] . ' ke Aplicares BPJS sebagai ' . $kamar['kodeKelasMapping'] . ' (' . ($labelKelasAplicares[$kamar['kodeKelasMapping']] ?? '') . '), kode ruang ' . $kamar['roomId'] . ', kapasitas ' . $kamar['jumlahBed'] . ', tersedia ' . $kamar['tersediaRs'] . '?'"
+                                            :message="'Daftarkan ' . $kamar['namaBangsal'] . ' - ' . $kamar['namaKamar'] . ' ke Aplicares BPJS sebagai ' . $kamar['kodeKelasMapping'] . ' (' . ($labelKelasAplicares[$kamar['kodeKelasMapping']] ?? '') . '), kode ruang ' . $kamar['roomId'] . ', kapasitas ' . $kamar['jumlahBed'] . ' bed?'"
                                             confirmText="Ya, daftarkan" cancelText="Batal">
                                             <x-ikon nama="kirim" />
                                             Daftarkan ke BPJS
@@ -735,7 +871,7 @@ new class extends Component {
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ $bolehUbah ? 10 : 9 }}" class="px-6 py-16 text-center text-muted dark:text-gray-400">
+                        <td colspan="{{ $bolehUbah ? 9 : 8 }}" class="px-6 py-16 text-center text-muted dark:text-gray-400">
                             @if (!$sudahTarikAplicares)
                                 Memuat data dari Aplicares…
                             @elseif ($aplicaresError !== '')
