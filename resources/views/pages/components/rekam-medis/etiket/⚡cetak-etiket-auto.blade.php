@@ -57,7 +57,7 @@ new class extends Component {
 
         // Base64-encode PDF supaya dikirim langsung lewat HTTP body ke local agent.
         // Tidak butuh share/UNC — agent decode di sisi PC user, simpan ke temp,
-        // lalu print silent via SumatraPDF.
+        // lalu print via PDF reader di config agent (default Foxit Reader: /t file.pdf etiket).
         $base64 = base64_encode($pdf->output());
         $filename = 'etiket-' . ($dataPasien['regNo'] ?? $regNo) . '.pdf';
 
