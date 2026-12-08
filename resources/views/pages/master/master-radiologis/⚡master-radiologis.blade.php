@@ -250,16 +250,17 @@ new class extends Component {
             <div
                 class="sticky z-30 px-4 py-3 bg-surface-soft border-b border-hairline top-20 dark:bg-gray-900 dark:border-gray-700">
 
-                <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                {{-- Satu baris di layar lebar: kotak cari mengisi sisa & menyusut, grup kanan tidak menyusut/terpecah --}}
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
                     {{-- SEARCH --}}
-                    <div class="w-full lg:max-w-md">
+                    <div class="flex-1 w-full min-w-0">
                         <x-input-label for="searchKeyword" value="Cari Radiologis" class="sr-only" />
                         <x-text-input id="searchKeyword" type="text" wire:model.live.debounce.300ms="searchKeyword"
                             placeholder="Cari berdasarkan nama, ID, atau jam..." class="block w-full" />
                     </div>
 
                     {{-- RIGHT ACTIONS --}}
-                    <div class="flex items-center justify-end gap-2">
+                    <div class="flex flex-wrap items-center justify-end gap-2 whitespace-nowrap lg:flex-nowrap shrink-0">
                         <div class="w-28">
                             <x-input-label for="itemsPerPage" value="Per halaman" class="sr-only" />
                             <x-select-input id="itemsPerPage" wire:model.live="itemsPerPage">
@@ -272,7 +273,7 @@ new class extends Component {
                             </x-select-input>
                         </div>
 
-                        <div class="w-56">
+                        <div class="w-48">
                             <x-input-label for="filterLoinc" value="Filter LOINC" class="sr-only" />
                             <x-select-input id="filterLoinc" wire:model.live="filterLoinc">
                                 <option value="">Semua tindakan</option>
@@ -289,7 +290,7 @@ new class extends Component {
                         @can('master.radiologis.tambah')
                         <x-primary-button type="button" wire:click="openCreate">
                             <x-ikon nama="tambah" />
-                            Tambah Data Radiologis Baru
+                            Tambah Radiologi
                         </x-primary-button>
                         @endcan
                         <x-toolbar-refresh-reset :label="null" />

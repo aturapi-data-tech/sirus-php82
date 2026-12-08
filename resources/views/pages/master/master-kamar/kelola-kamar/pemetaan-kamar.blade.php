@@ -1,6 +1,6 @@
 {{--
-    Tabel PEMETAAN DUA ARAH master kamar SIRUS ⇄ sistem luar (App\Support\PemetaanKamar).
-    Dipakai tab Aplicares, SIRS, SATUSEHAT di modal Kelola Kamar.
+    Tabel PEMETAAN DUA ARAH master kamar SIRUS ⇄ sistem luar (App\Support\Kamar\PemetaanKamar).
+    Dipakai tab Aplicares, SIRS, SATUSEHAT di halaman Master Kamar.
 
     Variabel:
       $peta      — hasil PemetaanKamar::susun(): ['baris' => [...], 'rekap' => [status => jumlah]]
@@ -19,7 +19,7 @@
 @php
     $bolehUbah = auth()->user()?->can('master.kamar.ubah') ?? false;
     $kutip = fn ($nilai) => "'" . addslashes((string) $nilai) . "'";
-    $daftarStatus = \App\Support\PemetaanKamar::STATUS;
+    $daftarStatus = \App\Support\Kamar\PemetaanKamar::STATUS;
     $perluTindakan = array_sum($peta['rekap']) - ($peta['rekap']['cocok'] ?? 0);
 @endphp
 
@@ -127,7 +127,7 @@
                                 <x-confirm-button variant="danger-soft"
                                     :action="'hapusKamarDariAplicares(' . $kutip($row['ekstra']['kodekelas'] ?? '') . ', ' . $kutip($row['kunciSana']) . ')'"
                                     title="Hapus dari Aplicares"
-                                    :message="'Hapus ruangan ' . $row['kunciSana'] . ' dari Aplicares BPJS? Bisa didaftarkan ulang lewat Daftarkan Massal.'"
+                                    :message="'Hapus ruangan ' . $row['kunciSana'] . ' dari Aplicares BPJS?'"
                                     confirmText="Ya, hapus" cancelText="Batal" class="text-xs">
                                     <x-ikon nama="hapus" ukuran="w-3 h-3" /> Hapus
                                 </x-confirm-button>
@@ -135,7 +135,7 @@
                                 <x-confirm-button variant="danger-soft"
                                     :action="'hapusTempatTidurDariSirs(' . $kutip($row['kunciSana']) . ')'"
                                     title="Hapus dari SIRS"
-                                    :message="'Hapus TT ' . $row['kunciSana'] . ' dari SIRS Kemenkes? Kode ini juga dikosongkan di SEMUA kamar SIRUS yang memakainya, lalu bisa didaftarkan ulang lewat Daftarkan Massal.'"
+                                    :message="'Hapus TT ' . $row['kunciSana'] . ' dari SIRS Kemenkes? Kode ini juga dikosongkan di SEMUA kamar SIRUS yang memakainya, lalu bisa didaftarkan ulang lewat tab SIRS Kemenkes.'"
                                     confirmText="Ya, hapus" cancelText="Batal" class="text-xs">
                                     <x-ikon nama="hapus" ukuran="w-3 h-3" /> Hapus
                                 </x-confirm-button>

@@ -114,7 +114,7 @@
                             <p class="text-[9px] text-gray-500 mb-2">&nbsp;</p>
                             <div class="text-center my-1">
                                 @if (!empty($form['signaturePasien']))
-                                    <img src="{{ \App\Support\TtdPasien::sumberGambar($form['signaturePasien']) }}" class="h-16" alt="TTD Pasien" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar($form['signaturePasien']) }}" class="h-16" alt="TTD Pasien" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif
@@ -128,7 +128,7 @@
                             <p class="text-[9px] text-gray-500 mb-2">{{ $form['ttdDate'] ?? $data['tglCetak'] ?? '-' }}</p>
                             <div class="text-center my-1">
                                 @if (!empty($data['ttdPath']))
-                                    <img src="{{ $data['ttdPath'] }}" class="h-16" alt="TTD Dokter Anestesi" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdPath'] }}" class="h-16" alt="TTD Dokter Anestesi" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif

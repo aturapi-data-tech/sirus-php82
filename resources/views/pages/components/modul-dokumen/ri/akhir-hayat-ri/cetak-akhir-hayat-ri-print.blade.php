@@ -218,21 +218,21 @@
         <tr>
             <td style="height:64px; text-align:center;">
                 @if (!empty(data_get($form, 'ttd.keluargaTTD')))
-                    <img src="{{ \App\Support\TtdPasien::sumberGambar(data_get($form, 'ttd.keluargaTTD')) }}" style="height:56px;" alt="TTD Pasien/Keluarga">
+                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar(data_get($form, 'ttd.keluargaTTD')) }}" style="height:56px;" alt="TTD Pasien/Keluarga"> --}}<div style="height:56px;">&nbsp;</div>
                 @else
                     &nbsp;
                 @endif
             </td>
             <td style="height:64px; text-align:center;">
                 @if (!empty(data_get($form, 'ttd.saksiTTD')))
-                    <img src="{{ \App\Support\TtdPasien::sumberGambar(data_get($form, 'ttd.saksiTTD')) }}" style="height:56px;" alt="TTD Saksi">
+                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar(data_get($form, 'ttd.saksiTTD')) }}" style="height:56px;" alt="TTD Saksi"> --}}<div style="height:56px;">&nbsp;</div>
                 @else
                     &nbsp;
                 @endif
             </td>
             <td style="height:64px; text-align:center;">
                 @if (!empty($data['ttdPetugasPath']))
-                    <img src="{{ $data['ttdPetugasPath'] }}" style="height:56px;" alt="TTD Petugas">
+                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdPetugasPath'] }}" style="height:56px;" alt="TTD Petugas"> --}}<div style="height:56px;">&nbsp;</div>
                 @else
                     &nbsp;
                 @endif

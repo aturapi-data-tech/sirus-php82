@@ -273,12 +273,13 @@ new class extends Component {
     public function deleteFromGrid(string $radId): void
     {
         try {
-            // Cek apakah data sudah dipakai di tabel transaksi (sesuaikan dengan struktur DB Anda)
-            $isUsed = DB::table('rstxn_rjhdrs')->where('rad_id', $radId)->exists();
-            // Tambahkan pengecekan tabel lain jika diperlukan
+            // Dipakai di order radiologi RJ / UGD / RI? (rstxn_rjhdrs TIDAK punya kolom rad_id — dulu ORA-00904 → 500)
+            $isUsed = DB::table('rstxn_rjrads')->where('rad_id', $radId)->exists()
+                || DB::table('rstxn_ugdrads')->where('rad_id', $radId)->exists()
+                || DB::table('rstxn_riradiologs')->where('rad_id', $radId)->exists();
 
             if ($isUsed) {
-                $this->dispatch('toast', type: 'error', message: 'Data radiologis sudah dipakai pada transaksi.');
+                $this->dispatch('toast', type: 'error', message: 'Data radiologis sudah dipakai pada transaksi (RJ/UGD/RI) — nonaktifkan saja.');
                 return;
             }
 
@@ -312,7 +313,7 @@ new class extends Component {
             name="master-radiologis-actions"
             event="master.radiologis.saved"
             label="Radiologi"
-            :wireKey="$this->renderKey('modal', [$formMode, $radId ?? 'new'])">
+            :wireKey="$this->renderKey('modal', [$formMode, $formMode === 'edit' ? $radId : 'new'])">
 
             {{-- ==================== HEADER ==================== --}}
             <x-modul-dokumen.header

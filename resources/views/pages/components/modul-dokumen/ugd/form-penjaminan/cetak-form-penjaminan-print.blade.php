@@ -203,7 +203,7 @@
                             <p class="text-[9px] text-gray-500 mb-2">{{ $form['signaturePembuatDate'] ?? '-' }}</p>
                             <div class="text-center my-1">
                                 @if (!empty($signaturePembuat))
-                                    <img src="{{ \App\Support\TtdPasien::sumberGambar($signaturePembuat) }}" class="h-16" alt="TTD Pembuat" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar($signaturePembuat) }}" class="h-16" alt="TTD Pembuat" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif
@@ -223,7 +223,7 @@
                             </p>
                             <div class="text-center my-1">
                                 @if (!empty($signatureSaksi))
-                                    <img src="{{ \App\Support\TtdPasien::sumberGambar($signatureSaksi) }}" class="h-16" alt="TTD Saksi" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar($signatureSaksi) }}" class="h-16" alt="TTD Saksi" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif
@@ -242,7 +242,7 @@
                             <p class="text-[9px] text-gray-500 mb-2">{{ $form['petugasDate'] ?? '-' }}</p>
                             <div class="text-center my-1">
                                 @if (!empty($ttdPetugasBase64))
-                                    <img src="{{ $ttdPetugasBase64 }}" class="h-16" alt="TTD Petugas" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $ttdPetugasBase64 }}" class="h-16" alt="TTD Petugas" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif

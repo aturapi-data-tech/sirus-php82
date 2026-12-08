@@ -221,7 +221,7 @@
                 Tanda Tangan Pelapor
                 <div style="height:64px;">
                     @if (!empty($data['ttdPetugasPath']))
-                        <img src="{{ $data['ttdPetugasPath'] }}" style="height:56px;" alt="TTD Pelapor">
+                        {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdPetugasPath'] }}" style="height:56px;" alt="TTD Pelapor"> --}}<div style="height:56px;">&nbsp;</div>
                     @else
                         &nbsp;
                     @endif

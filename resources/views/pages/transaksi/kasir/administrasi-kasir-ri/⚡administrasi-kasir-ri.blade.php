@@ -227,8 +227,8 @@ new class extends Component {
                 'formEntryObat.productId' => 'required|exists:immst_products,product_id',
                 'formEntryObat.price' => 'required|numeric|min:0',
                 'formEntryObat.qty' => 'required|numeric|min:1',
-                'formEntryObat.carapakai' => 'required|numeric|min:1',
-                'formEntryObat.kapsul' => 'required|numeric|min:1',
+                'formEntryObat.carapakai' => 'required|max:25',
+                'formEntryObat.kapsul' => 'required|max:25',
                 'formEntryObat.takar' => 'required|string',
                 'formEntryObat.expDate' => 'required|date_format:d/m/Y',
             ],
@@ -316,8 +316,8 @@ new class extends Component {
         $this->validate(
             [
                 'editRow.qty' => 'required|numeric|min:1',
-                'editRow.carapakai' => 'required|numeric|min:1',
-                'editRow.kapsul' => 'required|numeric|min:1',
+                'editRow.carapakai' => 'required|max:25',
+                'editRow.kapsul' => 'required|max:25',
                 'editRow.takar' => 'required|string',
                 'editRow.expDate' => 'required|date_format:d/m/Y',
             ],
@@ -602,6 +602,37 @@ new class extends Component {
     public function cetakEtiketItem(int $slsDtl): void
     {
         $this->dispatch('cetak-etiket-obat-ri.open', slsDtl: $slsDtl);
+    }
+
+    /** Cetak semua etiket — hanya baris yang toggle Etiket-nya aktif (etiket_status = 1). */
+    public function cetakEtiketSemua(): void
+    {
+        if (!$this->slsNo) {
+            return;
+        }
+        if (!collect($this->items)->contains(fn($o) => (string) $o['etiketStatus'] === '1')) {
+            $this->dispatch('toast', type: 'warning', message: 'Tidak ada obat dengan toggle Etiket aktif.');
+            return;
+        }
+        $this->dispatch('cetak-etiket-obat-ri.open-semua', slsNo: (int) $this->slsNo);
+    }
+
+    /** Toggle ikut/tidaknya satu obat di Cetak Semua Etiket (kolom etiket_status 1/0). */
+    public function toggleEtiket(int $dtl): void
+    {
+        if ($this->isObatLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Resep sudah lunas / pasien pulang — obat terkunci.');
+            return;
+        }
+
+        $idx = collect($this->items)->search(fn($o) => (int) $o['slsDtl'] === $dtl);
+        if ($idx === false) {
+            return;
+        }
+        $baru = (string) $this->items[$idx]['etiketStatus'] === '1' ? 0 : 1;
+
+        DB::table('imtxn_slsdtls')->where('sls_dtl', $dtl)->where('sls_no', $this->slsNo)->update(['etiket_status' => $baru]);
+        $this->items[$idx]['etiketStatus'] = $baru;
     }
 
     /* ===============================
@@ -910,7 +941,20 @@ new class extends Component {
                                                 <th class="px-3 py-3 text-right w-24">Harga</th>
                                                 <th class="px-3 py-3 text-right w-28">Total</th>
                                                 <th class="px-3 py-3">Signa</th>
-                                                <th class="px-3 py-3 text-center w-24">Etiket</th>
+                                                <th class="px-3 py-3 text-center w-24">
+                                                    <div class="flex items-center justify-center gap-2">
+                                                        <span>Etiket</span>
+                                                        @if (!empty($items))
+                                                            {{-- Cetak Semua = langsung ke printer "etiket" via sirus-print-agent (bukan unduh PDF) --}}
+                                                            <x-secondary-button type="button" wire:click="cetakEtiketSemua" class="!p-2.5"
+                                                                wire:loading.attr="disabled" wire:target="cetakEtiketSemua"
+                                                                title="Cetak semua etiket yang toggle-nya aktif — langsung ke printer etiket (print agent)">
+                                                                <span wire:loading.remove wire:target="cetakEtiketSemua"><x-ikon nama="cetak" /></span>
+                                                                <span wire:loading wire:target="cetakEtiketSemua"><x-loading /></span>
+                                                            </x-secondary-button>
+                                                        @endif
+                                                    </div>
+                                                </th>
                                                 <th class="px-3 py-3 text-center w-28">Aksi</th>
                                             </tr>
                                         </thead>
@@ -1036,8 +1080,15 @@ new class extends Component {
                                                         </td>
 
                                                         {{-- Etiket --}}
-                                                        <td class="px-3 py-1.5 text-center whitespace-nowrap">
-                                                            <x-cetak-button wire:click="cetakEtiketItem({{ $item['slsDtl'] }})" label="Etiket" title="Cetak etiket obat ini" />
+                                                        <td class="px-3 py-1.5 whitespace-nowrap">
+                                                            {{-- Toggle = ikut Cetak Semua Etiket; ikon printer = cetak etiket baris ini saja --}}
+                                                            <div class="flex items-center justify-center gap-2">
+                                                                <x-toggle :current="(string) $item['etiketStatus']" trueValue="1" falseValue="0"
+                                                                    :disabled="$this->isObatLocked"
+                                                                    wireClick="toggleEtiket({{ $item['slsDtl'] }})"
+                                                                    title="Ikut dicetak di Cetak Semua Etiket" />
+                                                                <x-cetak-button wire:click="cetakEtiketItem({{ $item['slsDtl'] }})" title="Cetak etiket obat ini" />
+                                                            </div>
                                                         </td>
 
                                                         {{-- Aksi --}}

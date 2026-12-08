@@ -16,7 +16,7 @@ return [
         'rj.detailKunjungan' => ['label' => 'Lihat detail kunjungan', 'roles' => AksiRole::RJ_DETAIL_KUNJUNGAN],
     ],
     'pintu' => [
-        'emr-rj.rekam-medis.open' => ['rj.pelayanan.bukaRekamMedis'],
+        'emr-rj.rekam-medis.open' => ['rj.pelayanan.bukaRekamMedis', 'rj.daftar-bulanan.bukaRekamMedis'],
         'pelayanan-rj.pengkajian-medis.open' => ['rj.pelayanan.bukaPengkajianMedis'],
         'pelayanan-rj.prmrj.open' => ['rj.pelayanan.bukaPrmrj'],
         'open-transfer-rj-ke-ugd' => ['rj.pelayanan.bukaTransferUgd', 'rj.antrian-kasir.bukaTransferUgd'],

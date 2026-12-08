@@ -88,6 +88,13 @@ new class extends Component {
         $this->dispatch('berkas-bpjs.open', rjNo: $rihdrNo);
     }
 
+    // Rekam Medis — modal EMR yang sama dengan Daftar RI (emr-coding-ri, dipasang di bawah).
+    #[Authorize('ri.daftar-bulanan.bukaRekamMedis')]
+    public function openRekamMedis(string $riHdrNo): void
+    {
+        $this->dispatch('emr-ri.rekam-medis.open', riHdrNo: $riHdrNo);
+    }
+
     // Buka modal Administrasi dalam mode view-only — Casemix verifikasi tagihan vs klaim.
     // Hanya dipakai dari bulanan (mutasi data dilarang dari bulanan).
     #[Authorize('ri.daftar-bulanan.bukaAdministrasi')]
@@ -546,6 +553,22 @@ new class extends Component {
 
                                                         {{-- GRID 2 KOLOM --}}
                                                         <div class="grid grid-cols-2 gap-1 items-stretch">
+                                                        @can('ri.daftar-bulanan.bukaRekamMedis')
+                                                            <x-dropdown-link href="#"
+                                                                wire:click.prevent="openRekamMedis('{{ $row->rihdr_no }}')"
+                                                                class="px-3 py-2 text-sm rounded-lg h-full bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:hover:bg-green-900/40">
+                                                                <div class="flex items-start gap-2">
+                                                                    <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                                                                    </svg>
+                                                                    <span class="min-w-0">
+                                                                        <span class="block font-semibold">Rekam Medis RI</span>
+                                                                        <span class="block text-xs font-normal text-muted dark:text-gray-400">EMR &amp; rekam medis</span>
+                                                                    </span>
+                                                                </div>
+                                                            </x-dropdown-link>
+                                                        @endcan
+
                                                         @can('ri.daftar-bulanan.bukaAdministrasi')
                                                             @if ($row->ri_status === 'P')
                                                             <x-dropdown-link href="#"
@@ -628,6 +651,10 @@ new class extends Component {
             <livewire:pages::transaksi.ri.emr-ri.log-aktivitas.log-aktivitas-ri wire:key="log-aktivitas-ri" />
             <livewire:pages::transaksi.ri.administrasi-ri.administrasi-ri wire:key="administrasi-ri-readonly" />
             <livewire:pages::transaksi.ri.daftar-ri-bulanan.berkas-bpjs-ri-actions wire:key="berkas-bpjs-ri-actions" />
+            {{-- Rekam Medis: modal EMR + Coding SATUSEHAT RI sama dengan Daftar RI (listen 'emr-ri.rekam-medis.open');
+                 Modul Dokumen ikut dipasang karena tombolnya ada di footer EMR. --}}
+            <livewire:pages::transaksi.ri.emr-coding-ri.emr-coding-ri wire:key="emr-coding-ri" />
+            <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.modul-dokumen-ri wire:key="modul-dokumen-ri" />
 
         </div>
     </div>

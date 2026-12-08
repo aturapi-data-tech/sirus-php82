@@ -164,7 +164,7 @@
 
                             <div class="text-center my-1">
                                 @if (!empty($data['ttdOperatorPath']))
-                                    <img src="{{ $data['ttdOperatorPath'] }}" class="h-16" alt="Tanda Tangan Operator" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdOperatorPath'] }}" class="h-16" alt="Tanda Tangan Operator" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif

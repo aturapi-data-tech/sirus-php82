@@ -87,7 +87,7 @@
                             <p class="mb-1 text-[9px]">{{ $hubunganText }}</p>
                             <div style="min-height:60px;" class="flex items-center justify-center">
                                 @if (!empty($form['signature']))
-                                    <img src="{{ \App\Support\TtdPasien::sumberGambar($form['signature']) }}" style="max-height:55px;max-width:140px;" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar($form['signature']) }}" style="max-height:55px;max-width:140px;" /> --}}<div style="height:55px;">&nbsp;</div>
                                 @endif
                             </div>
                             <p class="mt-1 border-t border-black pt-1">
@@ -101,7 +101,7 @@
                             <p class="font-bold mb-1">Petugas (DPJP / PPA)</p>
                             <div style="min-height:60px;" class="flex items-center justify-center">
                                 @if (!empty($data['ttdPemberiPath']))
-                                    <img src="{{ $data['ttdPemberiPath'] }}" style="max-height:55px;max-width:140px;" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdPemberiPath'] }}" style="max-height:55px;max-width:140px;" /> --}}<div style="height:55px;">&nbsp;</div>
                                 @endif
                             </div>
                             <p class="mt-1 border-t border-black pt-1">

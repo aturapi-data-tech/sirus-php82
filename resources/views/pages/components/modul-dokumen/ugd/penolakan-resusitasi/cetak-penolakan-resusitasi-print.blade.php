@@ -153,7 +153,7 @@
 
                 <div class="text-center">
                     @if (!empty($form['signature']))
-                        <img src="{{ \App\Support\TtdPasien::sumberGambar($form['signature']) }}" class="h-12" alt="Tanda Tangan Pembuat Pernyataan" />
+                        {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar($form['signature']) }}" class="h-12" alt="Tanda Tangan Pembuat Pernyataan" /> --}}<div class="h-12">&nbsp;</div>
                     @else
                         <div class="h-12">&nbsp;</div>
                     @endif
@@ -175,7 +175,7 @@
 
                 <div class="text-center">
                     @if (!empty($form['signatureSaksi']))
-                        <img src="{{ \App\Support\TtdPasien::sumberGambar($form['signatureSaksi']) }}" class="h-12" alt="Tanda Tangan Saksi" />
+                        {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar($form['signatureSaksi']) }}" class="h-12" alt="Tanda Tangan Saksi" /> --}}<div class="h-12">&nbsp;</div>
                     @else
                         <div class="h-12">&nbsp;</div>
                     @endif
@@ -193,7 +193,7 @@
 
                 <div class="text-center">
                     @if (!empty($data['ttdPetugasPath']))
-                        <img src="{{ $data['ttdPetugasPath'] }}" class="h-12" alt="Tanda Tangan Petugas RS" />
+                        {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdPetugasPath'] }}" class="h-12" alt="Tanda Tangan Petugas RS" /> --}}<div class="h-12">&nbsp;</div>
                     @else
                         <div class="h-12">&nbsp;</div>
                     @endif

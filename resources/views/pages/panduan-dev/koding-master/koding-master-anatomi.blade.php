@@ -236,10 +236,11 @@
                         {{-- ===== E. HIERARKI LEVEL 3 ===== --}}
                         <h2 class="ds-title-lg mt-12 mb-3">E · Master hierarkis (Level 3 — contoh: kamar)</h2>
                         <p class="ds-body-md mb-4" style="max-width:62ch">
-                            Satu halaman, dua panel: <strong>induk</strong> (bangsal) di kiri dan
-                            <strong>anak</strong> (kamar + bed) di kanan. Panel kanan kosong sampai
-                            satu baris bangsal diklik — dari situ kamar terfilter, dan tiap kamar
-                            membuka panel detail berisi tarif &amp; daftar bed.
+                            Satu halaman, tiga <strong>lapis</strong> bergantian selebar layar: daftar bangsal →
+                            klik bangsal, daftar kamarnya → klik kamar, detail berisi tarif &amp; daftar bed.
+                            Breadcrumb dan tombol Kembali membawa ke lapis sebelumnya; posisi disimpan di URL
+                            (<code>?bangsal=&amp;kamar=</code>) jadi refresh / Back browser tetap di tempat.
+                            Gambar di bawah masih tata letak dua panel lama; alur event-nya sama.
                         </p>
 
                         <div class="ds-card-outline" style="padding:0; overflow:hidden">
@@ -394,7 +395,7 @@
                         <div class="grid grid-cols-1 gap-2 mt-4 sm:grid-cols-2">
                             @foreach ([
                                 ['1', 'Panel INDUK — list bangsal (komponen master-bangsal); klik baris = memilih konteks', ''],
-                                ['2', 'Baris terpilih — highlight hijau + bar kiri; mengirim event bangsal.selected ke panel kanan', 'background:var(--info)'],
+                                ['2', 'Baris terpilih — highlight hijau + bar kiri; memasang lapis kamar (posisi di URL)', 'background:var(--info)'],
                                 ['3', 'Toolbar kamar — baru muncul setelah bangsal dipilih; pencarian & Tambah hanya berlaku utk bangsal aktif', ''],
                                 ['4', 'List ANAK — kamar terfilter bangsal aktif; klik baris membuka panel detail di sebelahnya', ''],
                                 ['5', 'Panel detail kamar — tarif + daftar bed; Edit/Hapus kamar dari sini', ''],
@@ -417,11 +418,11 @@
                                 <div class="ds-title-sm">List Bangsal</div>
                                 <p class="ds-caption mt-1" style="color:var(--muted)">/master/kamar — pilih bangsal</p>
                             </div>
-                            <div class="ds-code text-center" style="color:var(--primary); white-space:nowrap">── bangsal.selected ──▶</div>
+                            <div class="ds-code text-center" style="color:var(--primary); white-space:nowrap">── navigasi (URL) ──▶</div>
                             <div class="ds-card-outline" style="padding:16px; border-color:var(--primary)">
                                 <div class="ds-caption-up mb-1">Anak</div>
                                 <div class="ds-title-sm">List Kamar + panel detail</div>
-                                <p class="ds-caption mt-1" style="color:var(--muted)">kamar terfilter bangsal aktif; panel bed per kamar</p>
+                                <p class="ds-caption mt-1" style="color:var(--muted)">lapis kamar → lapis detail (tarif + bed)</p>
                             </div>
                             <div class="ds-code text-center" style="color:var(--primary); white-space:nowrap">── openCreateBed(roomId) ──▶</div>
                             <div class="ds-card-outline" style="padding:16px">

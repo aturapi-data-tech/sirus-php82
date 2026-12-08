@@ -292,7 +292,7 @@
 
                             <div class="text-center my-1">
                                 @if (!empty($form['ttd']['pasienKeluargaTTD']))
-                                    <img src="{{ \App\Support\TtdPasien::sumberGambar($form['ttd']['pasienKeluargaTTD']) }}" class="h-16" alt="Tanda Tangan Pasien" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ \App\Support\TtdPasien::sumberGambar($form['ttd']['pasienKeluargaTTD']) }}" class="h-16" alt="Tanda Tangan Pasien" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif
@@ -319,7 +319,7 @@
 
                             <div class="text-center my-1">
                                 @if (!empty($data['ttdPetugasPath']))
-                                    <img src="{{ $data['ttdPetugasPath'] }}" class="h-16" alt="Tanda Tangan Petugas" />
+                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdPetugasPath'] }}" class="h-16" alt="Tanda Tangan Petugas" /> --}}<div class="h-16">&nbsp;</div>
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif

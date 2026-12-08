@@ -121,7 +121,7 @@
                     Dokter yang meminta,
                     <div style="height:56px; text-align:center;">
                         @if (!empty($data['ttdDokterPath']))
-                            <img src="{{ $data['ttdDokterPath'] }}" style="height:52px;" alt="TTD Dokter">
+                            {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdDokterPath'] }}" style="height:52px;" alt="TTD Dokter"> --}}<div style="height:52px;">&nbsp;</div>
                         @else
                             &nbsp;
                         @endif

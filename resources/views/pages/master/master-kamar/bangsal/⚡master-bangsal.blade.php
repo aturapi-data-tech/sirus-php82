@@ -3,29 +3,30 @@
 // ║  MASTER KAMAR — Pengelolaan Bangsal, Kamar & Bed Rawat Inap       ║
 // ╚══════════════════════════════════════════════════════════════════════╝
 //
-// FILE INI ADALAH HALAMAN UTAMA (entry point)
-// Route: /master/kamar → pages::master.master-kamar.bangsal.master-bangsal
+// FILE INI = isi tab "Master Bangsal" di halaman /master/kamar
+// Route: /master/kamar → pages::master.master-kamar.master-kamar (pembungkus bertab,
+// pola halaman Kasir) → tab bangsal memasang file ini.
 //
 // ┌─────────────────────────────────────────────────────────────────────┐
 // │  STRUKTUR FOLDER                                                   │
 // ├─────────────────────────────────────────────────────────────────────┤
 // │                                                                     │
 // │  master-kamar/                                                      │
+// │  ├── ⚡master-kamar.blade.php   ← HALAMAN: bar tab Bangsal/Aplicares/│
+// │  │                                SIRS/SATUSEHAT                    │
 // │  ├── bangsal/                                                       │
-// │  │   ├── ⚡master-bangsal.blade.php          ← FILE INI (MAIN)     │
+// │  │   ├── ⚡master-bangsal.blade.php          ← FILE INI (tab 1)    │
 // │  │   └── ⚡master-bangsal-actions.blade.php  ← CRUD bangsal        │
 // │  ├── kamar/                                                         │
 // │  │   ├── ⚡master-kamar.blade.php            ← Grid kamar + bed    │
 // │  │   └── ⚡master-kamar-actions.blade.php    ← CRUD kamar          │
 // │  ├── bed/                                                           │
 // │  │   └── ⚡master-bed-actions.blade.php      ← CRUD bed            │
-// │  └── kelola-kamar/                  ← modal Kelola Kamar            │
-// │      ├── ⚡kelola-kamar.blade.php    ← cangkang modal + bar tab     │
+// │  └── kelola-kamar/                  ← isi tab integrasi             │
 // │      ├── aplicares/⚡tab-aplicares.blade.php  ← tab BPJS Aplicares  │
 // │      ├── sirs/⚡tab-sirs.blade.php            ← tab SIRS Kemenkes   │
 // │      ├── satusehat/⚡tab-satusehat.blade.php  ← tab Location SS     │
-// │      ├── pemetaan-kamar.blade.php    ← tabel pemetaan (3 tab)      │
-// │      └── bulk-results.blade.php      ← tabel hasil bulk            │
+// │      └── pemetaan-kamar.blade.php    ← tabel pemetaan (SATUSEHAT)  │
 // │                                                                     │
 // └─────────────────────────────────────────────────────────────────────┘
 //
@@ -33,29 +34,19 @@
 // │  CARA KERJA & ALUR TAMPILAN                                        │
 // ├─────────────────────────────────────────────────────────────────────┤
 // │                                                                     │
-// │  ┌───────────────────────────────────────────────────────────────┐  │
-// │  │ HEADER                                                        │  │
-// │  │ Master Kamar          [Kelola Aplicares · SIRS · SATUSEHAT]   │  │
-// │  │ Bangsal, kamar & bed                       ↓                  │  │
-// │  └────────────────────────────────────────────┼──────────────────┘  │
-// │           Alpine $dispatch('registrasi.openKelolaAplicaresSirs')    │
-// │             ──► kelola-kamar (buka modal 3 tab)                     │
+// │  Bar tab di pembungkus: [Master Bangsal] [Aplicares BPJS]          │
+// │  [SIRS Kemenkes] [SATUSEHAT] — file ini = tab Master Bangsal.      │
 // │                                                                     │
-// │  Halaman terbagi 2 kolom (grid 50:50):                              │
+// │  Tiga LAPIS bergantian, masing-masing selebar layar:               │
 // │                                                                     │
-// │  ┌──────────────────────┐  ┌──────────────────────┐                 │
-// │  │   BANGSAL (kiri)     │  │   KAMAR + BED (kanan)│                 │
-// │  │   master-bangsal     │  │   master-kamar       │                 │
-// │  │                      │  │                      │                 │
-// │  │  ┌────────────────┐  │  │  (kosong sampai      │                 │
-// │  │  │ Bangsal A  ◄───┼──┼──┼── bangsal dipilih)   │                 │
-// │  │  │ Bangsal B      │  │  │                      │                 │
-// │  │  │ Bangsal C      │  │  │  ┌────────────────┐  │                 │
-// │  │  └────────────────┘  │  │  │ Kamar 101      │  │                 │
-// │  │                      │  │  │  ▶ Bed A, Bed B │  │                 │
-// │  │                      │  │  │ Kamar 102      │  │                 │
-// │  │                      │  │  └────────────────┘  │                 │
-// │  └──────────────────────┘  └──────────────────────┘                 │
+// │   1. BANGSAL   (file ini)            klik baris ──┐                 │
+// │   2. KAMAR     (kamar/⚡master-kamar) ◄────────────┘ klik baris ──┐  │
+// │   3. DETAIL    (kamar/⚡master-kamar) tarif + tempat tidur ◄───────┘  │
+// │   [Kamar belum Location] di lapis 1 = lapis 2 lintas bangsal.       │
+// │                                                                     │
+// │  Posisi disimpan di URL (?bangsal= &kamar= &location=belum) oleh    │
+// │  file ini; master-kamar memberi tahu lewat event                    │
+// │  master.kamar.navigasi dan dipasang ulang tiap bangsal berganti.    │
 // │                                                                     │
 // │  Hirarki data: BANGSAL → KAMAR → BED                               │
 // │  - 1 Bangsal punya banyak Kamar                                     │
@@ -68,13 +59,13 @@
 // │  KOMUNIKASI ANTAR KOMPONEN (Livewire Events)                       │
 // ├─────────────────────────────────────────────────────────────────────┤
 // │                                                                     │
-// │  1. User klik bangsal di tabel kiri                                 │
-// │     master-bangsal  ──dispatch('bangsal.selected')──►  master-kamar │
-// │     → master-kamar load daftar kamar untuk bangsal itu              │
+// │  1. User klik bangsal → selectBangsal() set ?bangsal= → master-kamar│
+// │     dipasang (mount bangsalId/roomId); pindah lapis di master-kamar │
+// │     ──dispatch('master.kamar.navigasi')──► master-bangsal (URL)     │
 // │                                                                     │
 // │  2. User klik tombol CRUD (Tambah/Edit/Hapus)                       │
 // │     master-bangsal  ──dispatch('master.kamar.openCreateBangsal')──► │
-// │     master-kamar    ──dispatch('master.kamar.openEditKamar')──►     │
+// │     detail-kamar: ubah data/tarif/mapping LANGSUNG (tanpa modal)   │
 // │     master-kamar    ──dispatch('master.kamar.openCreateBed')──►     │
 // │     → Masing-masing actions component mendengarkan & buka modal     │
 // │                                                                     │
@@ -82,10 +73,6 @@
 // │     *-actions  ──dispatch('master.kamar.saved')──►  semua komponen  │
 // │     → master-bangsal refresh tabel bangsal (jika entity='bangsal')  │
 // │     → master-kamar refresh tabel kamar (jika entity='kamar'/'bed')  │
-// │                                                                     │
-// │  4. Tombol Aplicares/SIRS di header                                 │
-// │     Alpine $dispatch('registrasi.openKelolaAplicaresSirs')          │
-// │       → kelola-kamar #[On] → buka modal; tiap tab #[On] reset bulk  │
 // │                                                                     │
 // └─────────────────────────────────────────────────────────────────────┘
 //
@@ -110,6 +97,7 @@ use Livewire\WithPagination;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Authorize;
+use Livewire\Attributes\Url;
 use Illuminate\Support\Facades\DB;
 
 new class extends Component {
@@ -119,9 +107,16 @@ new class extends Component {
     public string $searchBangsal = '';
     public int $itemsPerPage = 10;
 
-    /* --- Pilihan bangsal --- */
+    /* --- Posisi lapis (disimpan di URL: refresh / Back browser kembali ke tempat yang sama) --- */
+    #[Url(as: 'bangsal')]
     public ?string $selectedBangsalId = null;
-    public string $selectedBangsalName = '';
+
+    /** 'belum' = lapis kamar lintas bangsal: kamar aktif tanpa Location (tautan dari Mapping SATUSEHAT). */
+    #[Url(as: 'location')]
+    public string $filterLocation = '';
+
+    #[Url(as: 'kamar')]
+    public ?string $selectedRoomId = null;
 
     public function updatedSearchBangsal(): void
     {
@@ -159,13 +154,23 @@ new class extends Component {
         $this->dispatch('master.kamar.deleteBangsal', bangsalId: $id);
     }
 
-    /* --- Pilih Bangsal --- */
-    public function selectBangsal(string $id, string $name): void
+    /* --- Navigasi lapis --- */
+    public function selectBangsal(string $id): void
     {
-        $this->selectedBangsalId = $id;
-        $this->selectedBangsalName = $name;
+        $this->navigasi($id);
+    }
 
-        $this->dispatch('bangsal.selected', bangsalId: $id, bangsalName: $name);
+    public function bukaKamarBelumLocation(): void
+    {
+        $this->navigasi(null, 'belum');
+    }
+
+    #[On('master.kamar.navigasi')]
+    public function navigasi(?string $bangsalId = null, string $location = '', ?string $roomId = null): void
+    {
+        $this->filterLocation = $location === 'belum' ? 'belum' : '';
+        $this->selectedBangsalId = $this->filterLocation === '' && $bangsalId ? $bangsalId : null;
+        $this->selectedRoomId = $roomId ?: null;
     }
 
     /* --- Refresh setelah save/delete --- */
@@ -231,26 +236,18 @@ new class extends Component {
 
 <div>
 
-    {{-- ══ HEADER ══════════════════════════════════════════════════ --}}
-    <x-page-title
-        title="Master Kamar"
-        subtitle="Bangsal, kamar & bed rawat inap" />
-
+    {{-- Judul halaman & bar tab dipasang pembungkus ../⚡master-kamar.blade.php --}}
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-900">
         <div class="flex flex-col flex-1 min-h-0 px-6 pt-2 pb-6 space-y-6">
 
-            <div class="flex flex-wrap items-center justify-end gap-2 mb-4">
-                <x-outline-button x-on:click="$dispatch('registrasi.openKelolaAplicaresSirs')" class="shrink-0 gap-2">
-                    <x-ikon nama="dokumen" />
-                    Kelola Aplicares · SIRS · SATUSEHAT
-                </x-outline-button>
-            </div>
-
-            {{-- ══ GRID: BANGSAL (kiri) + KAMAR/BED (kanan) ══════════ --}}
-            <div class="grid grid-cols-2 gap-2 flex-1 min-h-0">
-
-                {{-- ── BANGSAL ─────────────────────────────────────── --}}
-                <div class="flex flex-col min-h-0">
+            @if ($selectedBangsalId || $filterLocation === 'belum')
+                {{-- ══ LAPIS 2 & 3: KAMAR / DETAIL KAMAR (layar penuh) ══ --}}
+                <livewire:pages::master.master-kamar.kamar.master-kamar
+                    :bangsalId="$selectedBangsalId" :filterLocation="$filterLocation" :roomId="$selectedRoomId"
+                    wire:key="master-kamar-{{ $selectedBangsalId ?? 'semua' }}-{{ $filterLocation }}" />
+            @else
+                {{-- ══ LAPIS 1: BANGSAL (layar penuh) ══ --}}
+                <div class="flex flex-col flex-1 min-h-0">
                     {{-- Toolbar Bangsal --}}
                     <div class="sticky z-30 px-4 py-3 bg-surface-soft border-b border-hairline top-20 dark:bg-gray-900 dark:border-gray-700">
                         <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -269,6 +266,10 @@ new class extends Component {
                                         <option value="20">20</option>
                                     </x-select-input>
                                 </div>
+                                <x-secondary-button type="button" wire:click="bukaKamarBelumLocation"
+                                    title="Kamar aktif yang belum punya Location SATUSEHAT, lintas bangsal">
+                                    Kamar belum Location
+                                </x-secondary-button>
                                 @can('master.kamar.tambah')
                                 <x-primary-button type="button" wire:click="openCreateBangsal">
                                     <x-ikon nama="tambah" />
@@ -311,25 +312,14 @@ new class extends Component {
                                 </thead>
                                 <tbody>
                                     @forelse ($this->bangsals as $bangsal)
-                                        @php $isActive = $selectedBangsalId === $bangsal->bangsal_id; @endphp
                                         <tr wire:key="bangsal-{{ $bangsal->bangsal_id }}"
-                                            wire:click="selectBangsal('{{ $bangsal->bangsal_id }}', '{{ addslashes($bangsal->bangsal_name) }}')"
-                                            class="cursor-pointer transition
-                                           {{ $isActive
-                                               ? 'bg-brand-green/5 dark:bg-brand-green/10 ring-1 ring-inset ring-brand-green/30 dark:ring-brand-green/40'
-                                               : '' }}">
+                                            wire:click="selectBangsal('{{ $bangsal->bangsal_id }}')"
+                                            class="transition cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800/60">
 
                                             {{-- BANGSAL --}}
                                             <td class="px-6 py-4 align-top space-y-1">
                                                 <div class="flex items-center gap-2">
-                                                    @if ($isActive)
-                                                        <svg class="w-3.5 h-3.5 text-brand shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                                            <path fill-rule="evenodd"
-                                                                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                                                                clip-rule="evenodd" />
-                                                        </svg>
-                                                    @endif
-                                                    <span class="font-medium {{ $isActive ? 'text-brand dark:text-brand-lime' : 'text-gray-900 dark:text-white' }}">
+                                                    <span class="font-medium text-gray-900 dark:text-white">
                                                         {{ $bangsal->bangsal_name }}
                                                     </span>
                                                 </div>
@@ -390,10 +380,7 @@ new class extends Component {
                     </div>
                 </div>
 
-                {{-- ── KAMAR + BED (child component) ───────────────── --}}
-                <livewire:pages::master.master-kamar.kamar.master-kamar wire:key="master-kamar" />
-
-            </div>
+            @endif
 
         </div>
     </div>
@@ -402,8 +389,5 @@ new class extends Component {
     <livewire:pages::master.master-kamar.bangsal.master-bangsal-actions wire:key="master-bangsal-actions" />
     <livewire:pages::master.master-kamar.kamar.master-kamar-actions wire:key="master-kamar-actions" />
     <livewire:pages::master.master-kamar.bed.master-bed-actions wire:key="master-bed-actions" />
-
-    {{-- Child: Registrasi Aplicares & SIRS --}}
-    <livewire:pages::master.master-kamar.kelola-kamar.kelola-kamar wire:key="kelola-kamar" />
 
 </div>

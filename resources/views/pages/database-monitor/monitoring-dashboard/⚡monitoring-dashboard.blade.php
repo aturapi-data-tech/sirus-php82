@@ -721,9 +721,8 @@ SQL
                         </div>
 
                         <div class="flex items-center gap-2 lg:col-span-3">
-                            <x-input-label for="minSecondsActive" :value="__('Active ≥')" />
-                            <x-text-input id="minSecondsActive" type="number" min="0" class="w-20"
-                                wire:model.blur="minSecondsActive" />
+                            <x-input-label for="minSecondsActive" :value="__('Active ≥')" class="whitespace-nowrap" />
+                            <div class="w-24 shrink-0"><x-text-input id="minSecondsActive" type="number" min="0" wire:model.blur="minSecondsActive" /></div>
                             <span class="text-sm">s</span>
                             <x-input-label for="excludeIdle" :value="__('Exclude Idle')" class="ml-4" />
                             <x-toggle id="excludeIdle" wire:model.live="excludeIdle" trueValue="1" falseValue="0" />
@@ -732,9 +731,8 @@ SQL
 
                     @if ($tab === 'locks')
                         <div class="flex items-center gap-2">
-                            <x-input-label for="minSecondsInWait" :value="__('Only Waiting ≥')" />
-                            <x-text-input id="minSecondsInWait" type="number" min="0" class="w-20"
-                                wire:model.blur="minSecondsInWait" />
+                            <x-input-label for="minSecondsInWait" :value="__('Only Waiting ≥')" class="whitespace-nowrap" />
+                            <div class="w-24 shrink-0"><x-text-input id="minSecondsInWait" type="number" min="0" wire:model.blur="minSecondsInWait" /></div>
                             <span class="text-sm">s</span>
                             <x-input-label for="filterUser" :value="__('User')" class="ml-4" />
                             <x-text-input id="filterUser" type="text" placeholder="SCOTT..."
@@ -747,25 +745,13 @@ SQL
 
                     @if ($tab === 'longops')
                         <div class="flex items-center gap-2">
-                            <x-input-label for="minLongopsPct" :value="__('Min Progress ≥')" />
-                            <x-text-input id="minLongopsPct" type="number" min="0" max="100" class="w-20"
-                                wire:model.blur="minLongopsPct" />
+                            <x-input-label for="minLongopsPct" :value="__('Min Progress ≥')" class="whitespace-nowrap" />
+                            <div class="w-24 shrink-0"><x-text-input id="minLongopsPct" type="number" min="0" max="100" wire:model.blur="minLongopsPct" /></div>
                             <span class="text-sm">%</span>
                         </div>
                     @endif
                 </div>
 
-                {{-- ── Data Tables ── --}}
-                <div class="flex flex-col mt-4">
-                    <div class="overflow-x-auto rounded-lg">
-                        <div class="inline-block min-w-full align-middle">
-                            <div class="overflow-hidden shadow sm:rounded-lg">
-
-                                <div class="overflow-auto border rounded"
-                                    @if ($autoRefresh && $tab === 'locks') wire:poll.5s="refreshLocks"
-                                    @elseif ($autoRefresh && $tab === 'longops') wire:poll.5s="refreshLongops" @endif>
-
-                                    
             </div>{{-- /toolbar --}}
 
             {{-- ── TABLE WRAPPER ── --}}
@@ -776,17 +762,17 @@ SQL
 
 {{-- ════ LOCKS ════ --}}
                                     @if ($tab === 'locks')
-                                        <table class="min-w-full text-base border-separate border-spacing-y-3">
-                                            <thead class="sticky top-0 z-10 bg-surface-card dark:bg-gray-800">
-                                                <tr class="text-base font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                                                    <th class="px-6 py-3">Waiter</th>
-                                                    <th class="px-6 py-3">Waiter User / Program</th>
-                                                    <th class="px-6 py-3">Wait Event</th>
-                                                    <th class="px-6 py-3">Wait (s)</th>
-                                                    <th class="px-6 py-3">Blocker</th>
-                                                    <th class="px-6 py-3">Blocker User / Program</th>
-                                                    <th class="px-6 py-3">Locked Object</th>
-                                                    <th class="px-6 py-3 text-center">Action</th>
+                                        <table class="ds-table">
+                                            <thead class="sticky top-0 z-10">
+                                                <tr class="text-left">
+                                                    <th>Waiter</th>
+                                                    <th>Waiter User / Program</th>
+                                                    <th>Wait Event</th>
+                                                    <th>Wait (s)</th>
+                                                    <th>Blocker</th>
+                                                    <th>Blocker User / Program</th>
+                                                    <th>Locked Object</th>
+                                                    <th class="ds-c">Action</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -802,11 +788,11 @@ SQL
                                                         $wKill = $recentlyKilled[(int) ($r['waiter_sid'] ?? 0)] ?? null;
                                                         $rowFlash = ($bKill || $wKill) ? 'ring-2 ring-amber-400 dark:ring-amber-500' : '';
                                                     @endphp
-                                                    <tr class="transition bg-canvas dark:bg-gray-900 hover:shadow-lg hover:bg-red-50 dark:hover:bg-gray-800 rounded-2xl {{ $rowFlash }}">
+                                                    <tr class="align-top {{ $rowFlash }}">
 
                                                         {{-- Waiter SID --}}
-                                                        <td class="px-6 py-4 align-top">
-                                                            <div class="text-2xl font-bold text-body dark:text-gray-200 font-mono">
+                                                        <td class="align-top">
+                                                            <div class="text-base font-bold text-body dark:text-gray-200 font-mono">
                                                                 {{ $r['waiter_sid'] ?? '-' }}
                                                             </div>
                                                             <div class="text-xs text-muted dark:text-gray-400 font-mono">
@@ -816,7 +802,7 @@ SQL
                                                         </td>
 
                                                         {{-- Waiter User / Program --}}
-                                                        <td class="px-6 py-4 space-y-1 align-top">
+                                                        <td class="space-y-1 align-top">
                                                             <div class="font-semibold text-brand dark:text-white">
                                                                 {{ $r['waiter_user'] ?? '-' }}
                                                             </div>
@@ -829,22 +815,22 @@ SQL
                                                         </td>
 
                                                         {{-- Wait Event --}}
-                                                        <td class="px-6 py-4 align-top">
+                                                        <td class="align-top">
                                                             <div class="text-sm text-body dark:text-gray-300">
                                                                 {{ $r['waiter_event'] ?? '-' }}
                                                             </div>
                                                         </td>
 
                                                         {{-- Wait seconds --}}
-                                                        <td class="px-6 py-4 align-top">
-                                                            <div class="text-xl font-bold text-rose-600 dark:text-rose-400">
+                                                        <td class="align-top">
+                                                            <div class="text-base font-bold text-rose-600 dark:text-rose-400">
                                                                 {{ $r['waiter_seconds_wait'] ?? 0 }}
                                                             </div>
                                                         </td>
 
                                                         {{-- Blocker SID --}}
-                                                        <td class="px-6 py-4 align-top">
-                                                            <div class="text-2xl font-bold text-body dark:text-gray-200 font-mono">
+                                                        <td class="align-top">
+                                                            <div class="text-base font-bold text-body dark:text-gray-200 font-mono">
                                                                 {{ $r['blocker_sid'] ?? '-' }}
                                                             </div>
                                                             <div class="text-xs text-muted dark:text-gray-400 font-mono">
@@ -854,7 +840,7 @@ SQL
                                                         </td>
 
                                                         {{-- Blocker User / Program --}}
-                                                        <td class="px-6 py-4 space-y-1 align-top">
+                                                        <td class="space-y-1 align-top">
                                                             <div class="font-semibold text-brand dark:text-white">
                                                                 {{ $r['blocker_user'] ?? '-' }}
                                                             </div>
@@ -871,7 +857,7 @@ SQL
                                                         </td>
 
                                                         {{-- Locked Object --}}
-                                                        <td class="px-6 py-4 align-top">
+                                                        <td class="align-top">
                                                             <div class="text-sm font-mono text-body dark:text-gray-300">
                                                                 {{ $r['locked_object'] ?? '-' }}
                                                             </div>
@@ -881,7 +867,7 @@ SQL
                                                         </td>
 
                                                         {{-- Action --}}
-                                                        <td class="px-6 py-4 align-top">
+                                                        <td class="align-top">
                                                             <div class="flex flex-col gap-2">
                                                                 @if ($bOk)
                                                                     <x-confirm-button
@@ -953,16 +939,16 @@ SQL
 
                                     {{-- ════ HEAVY ════ --}}
                                     @if ($tab === 'heavy')
-                                        <table class="min-w-full text-base border-separate border-spacing-y-3">
-                                            <thead class="sticky top-0 z-10 bg-surface-card dark:bg-gray-800">
-                                                <tr class="text-base font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                                                    <th class="px-6 py-3">Session</th>
-                                                    <th class="px-6 py-3">User / Program</th>
-                                                    <th class="px-6 py-3">Wait Class / Event</th>
-                                                    <th class="px-6 py-3">Active (s)</th>
-                                                    <th class="px-6 py-3">SQL Info</th>
-                                                    <th class="px-6 py-3">Stats</th>
-                                                    <th class="px-6 py-3 text-center">Action</th>
+                                        <table class="ds-table">
+                                            <thead class="sticky top-0 z-10">
+                                                <tr class="text-left">
+                                                    <th>Session</th>
+                                                    <th>User / Program</th>
+                                                    <th>Wait Class / Event</th>
+                                                    <th>Active (s)</th>
+                                                    <th>SQL Info</th>
+                                                    <th>Stats</th>
+                                                    <th class="ds-c">Action</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -974,11 +960,11 @@ SQL
                                                         $kill = $recentlyKilled[(int) ($r['sid'] ?? 0)] ?? null;
                                                         $rowFlash = $kill ? 'ring-2 ring-amber-400 dark:ring-amber-500' : '';
                                                     @endphp
-                                                    <tr class="transition bg-canvas dark:bg-gray-900 hover:shadow-lg hover:bg-amber-50 dark:hover:bg-gray-800 rounded-2xl {{ $rowFlash }}">
+                                                    <tr class="align-top {{ $rowFlash }}">
 
                                                         {{-- Session SID --}}
-                                                        <td class="px-6 py-4 align-top">
-                                                            <div class="text-2xl font-bold text-body dark:text-gray-200 font-mono">
+                                                        <td class="align-top">
+                                                            <div class="text-base font-bold text-body dark:text-gray-200 font-mono">
                                                                 {{ $r['sid'] ?? '-' }}
                                                             </div>
                                                             <div class="text-xs text-muted dark:text-gray-400 font-mono">
@@ -991,7 +977,7 @@ SQL
                                                         </td>
 
                                                         {{-- User / Program --}}
-                                                        <td class="px-6 py-4 space-y-1 align-top">
+                                                        <td class="space-y-1 align-top">
                                                             <div class="font-semibold text-brand dark:text-white">
                                                                 {{ $r['username'] ?? '-' }}
                                                             </div>
@@ -1004,7 +990,7 @@ SQL
                                                         </td>
 
                                                         {{-- Wait Class / Event --}}
-                                                        <td class="px-6 py-4 align-top">
+                                                        <td class="align-top">
                                                             <div class="font-medium text-body dark:text-gray-300">
                                                                 {{ $r['wait_class'] ?? '-' }}
                                                             </div>
@@ -1014,7 +1000,7 @@ SQL
                                                         </td>
 
                                                         {{-- Active seconds --}}
-                                                        <td class="px-6 py-4 align-top">
+                                                        <td class="align-top">
                                                             <div class="text-2xl font-bold text-amber-600 dark:text-amber-400">
                                                                 {{ $r['seconds_active'] ?? 0 }}
                                                             </div>
@@ -1022,7 +1008,7 @@ SQL
                                                         </td>
 
                                                         {{-- SQL Info --}}
-                                                        <td class="px-6 py-4 space-y-1 align-top">
+                                                        <td class="space-y-1 align-top">
                                                             <div class="font-mono text-xs text-body dark:text-gray-300">
                                                                 {{ $r['sql_id'] ?? '-' }}
                                                             </div>
@@ -1032,7 +1018,7 @@ SQL
                                                         </td>
 
                                                         {{-- Stats --}}
-                                                        <td class="px-6 py-4 space-y-1 align-top text-sm text-body dark:text-gray-300">
+                                                        <td class="space-y-1 align-top text-sm text-body dark:text-gray-300">
                                                             <div>Elapsed: <span class="font-semibold">{{ number_format((float) ($r['elapsed_sec'] ?? 0), 2) }}s</span></div>
                                                             <div>CPU: <span class="font-semibold">{{ number_format((float) ($r['cpu_sec'] ?? 0), 2) }}s</span></div>
                                                             <div>Buffers: <span class="font-semibold">{{ $r['buffer_gets'] ?? 0 }}</span></div>
@@ -1040,7 +1026,7 @@ SQL
                                                         </td>
 
                                                         {{-- Action --}}
-                                                        <td class="px-6 py-4 align-top text-center">
+                                                        <td class="align-top ds-c">
                                                             @if ($ok)
                                                                 <div class="flex flex-col gap-2">
                                                                     <x-confirm-button
@@ -1090,16 +1076,16 @@ SQL
 
                                     {{-- ════ LONGOPS ════ --}}
                                     @if ($tab === 'longops')
-                                        <table class="min-w-full text-base border-separate border-spacing-y-3">
-                                            <thead class="sticky top-0 z-10 bg-surface-card dark:bg-gray-800">
-                                                <tr class="text-base font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                                                    <th class="px-6 py-3">Session</th>
-                                                    <th class="px-6 py-3">User / Program</th>
-                                                    <th class="px-6 py-3">Opname / Target</th>
-                                                    <th class="px-6 py-3">Progress</th>
-                                                    <th class="px-6 py-3">Elapsed (s)</th>
-                                                    <th class="px-6 py-3">ETA (s)</th>
-                                                    <th class="px-6 py-3 text-center">Action</th>
+                                        <table class="ds-table">
+                                            <thead class="sticky top-0 z-10">
+                                                <tr class="text-left">
+                                                    <th>Session</th>
+                                                    <th>User / Program</th>
+                                                    <th>Opname / Target</th>
+                                                    <th>Progress</th>
+                                                    <th>Elapsed (s)</th>
+                                                    <th>ETA (s)</th>
+                                                    <th class="ds-c">Action</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -1117,11 +1103,11 @@ SQL
                                                         $kill = $recentlyKilled[(int) ($r['sid'] ?? 0)] ?? null;
                                                         $rowFlash = $kill ? 'ring-2 ring-amber-400 dark:ring-amber-500' : '';
                                                     @endphp
-                                                    <tr class="transition bg-canvas dark:bg-gray-900 hover:shadow-lg hover:bg-green-50 dark:hover:bg-gray-800 rounded-2xl {{ $rowFlash }}">
+                                                    <tr class="align-top {{ $rowFlash }}">
 
                                                         {{-- Session SID --}}
-                                                        <td class="px-6 py-4 align-top">
-                                                            <div class="text-2xl font-bold text-body dark:text-gray-200 font-mono">
+                                                        <td class="align-top">
+                                                            <div class="text-base font-bold text-body dark:text-gray-200 font-mono">
                                                                 {{ $r['sid'] ?? '-' }}
                                                             </div>
                                                             <div class="text-xs text-muted dark:text-gray-400 font-mono">
@@ -1134,7 +1120,7 @@ SQL
                                                         </td>
 
                                                         {{-- User / Program --}}
-                                                        <td class="px-6 py-4 space-y-1 align-top">
+                                                        <td class="space-y-1 align-top">
                                                             <div class="font-semibold text-brand dark:text-white">
                                                                 {{ $r['username'] ?? '-' }}
                                                             </div>
@@ -1147,7 +1133,7 @@ SQL
                                                         </td>
 
                                                         {{-- Opname / Target --}}
-                                                        <td class="px-6 py-4 space-y-1 align-top">
+                                                        <td class="space-y-1 align-top">
                                                             <div class="font-medium text-body dark:text-gray-300">
                                                                 {{ $r['opname'] ?? '-' }}
                                                             </div>
@@ -1160,8 +1146,8 @@ SQL
                                                         </td>
 
                                                         {{-- Progress --}}
-                                                        <td class="px-6 py-4 align-top">
-                                                            <div class="text-xl font-bold text-body dark:text-gray-200">
+                                                        <td class="align-top">
+                                                            <div class="text-base font-bold text-body dark:text-gray-200">
                                                                 {{ $pct }}%
                                                             </div>
                                                             <div class="w-28 h-1.5 bg-gray-200 rounded-full dark:bg-gray-700 mt-2">
@@ -1171,21 +1157,21 @@ SQL
                                                         </td>
 
                                                         {{-- Elapsed --}}
-                                                        <td class="px-6 py-4 align-top">
-                                                            <div class="text-xl font-bold text-amber-600 dark:text-amber-400">
+                                                        <td class="align-top">
+                                                            <div class="text-base font-bold text-amber-600 dark:text-amber-400">
                                                                 {{ $r['elapsed_seconds'] ?? 0 }}
                                                             </div>
                                                         </td>
 
                                                         {{-- ETA --}}
-                                                        <td class="px-6 py-4 align-top">
-                                                            <div class="text-xl font-bold text-body dark:text-gray-300">
+                                                        <td class="align-top">
+                                                            <div class="text-base font-bold text-body dark:text-gray-300">
                                                                 {{ $r['time_remaining'] ?? 0 }}
                                                             </div>
                                                         </td>
 
                                                         {{-- Action --}}
-                                                        <td class="px-6 py-4 align-top text-center">
+                                                        <td class="align-top ds-c">
                                                             @if ($ok)
                                                                 <x-confirm-button
                                                                     variant="danger"

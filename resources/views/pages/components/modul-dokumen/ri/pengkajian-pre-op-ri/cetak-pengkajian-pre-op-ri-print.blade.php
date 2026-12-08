@@ -165,7 +165,7 @@
                                 <p class="text-[9px] text-gray-500 mb-2">{{ ($form[$ttdField . 'Date'] ?? '') ?: '-' }}</p>
                                 <div class="text-center my-1">
                                     @if (!empty($data[$ttdField . 'Path']))
-                                        <img src="{{ $data[$ttdField . 'Path'] }}" class="h-16" alt="TTD {{ $ttdLabel }}" />
+                                        {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data[$ttdField . 'Path'] }}" class="h-16" alt="TTD {{ $ttdLabel }}" /> --}}<div class="h-16">&nbsp;</div>
                                     @else
                                         <div class="h-16">&nbsp;</div>
                                     @endif

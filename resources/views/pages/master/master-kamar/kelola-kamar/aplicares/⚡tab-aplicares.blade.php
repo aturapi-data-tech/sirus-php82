@@ -1,28 +1,21 @@
 <?php
-// TAB APLICARES BPJS — status, Daftarkan Massal, data terdaftar, pemetaan dua arah.
-// Bagian dari modal "Kelola Kamar": ../⚡kelola-kamar.blade.php = cangkang modal + bar tab;
+// TAB APLICARES BPJS — tampilkan apa adanya data ruangan yang terdaftar di Aplicares (dimuat otomatis saat tab dibuka),
+// dipasangkan dengan master kamar RS (ACUAN). Aksi: Daftarkan, Daftarkan Ulang (kelas beda), Samakan (nama & kapasitas),
+// Hapus, Selaraskan Semua. Angka tersedia BUKAN urusan tab ini (program Update TT). Sinkronkan lama DICABUT
+// (2026-12-07, UX ditata ulang; RencanaSinkronKamar dihapus). Pola yang sama dipakai tab SIRS.
+// Salah satu tab halaman Master Kamar (bar tab di ../../⚡master-kamar.blade.php);
 // satu tab = satu komponen = satu file, state & aksinya sendiri.
-// Root <div> ber-x-show="tab === '…'": `tab` milik x-data cangkang (scope Alpine diwarisi lewat DOM).
-// Tabel pemetaan dua arah: App\Support\PemetaanKamar + partial pemetaan-kamar.blade.php (dipakai 3 tab).
+// Dipasang pembungkus ../../⚡master-kamar.blade.php hanya saat tabnya aktif (bingkai tinggi tetap dari sana).
 
 use Livewire\Component;
-use Livewire\Attributes\On;
 use Livewire\Attributes\Authorize;
 use Livewire\Attributes\Computed;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\BPJS\AplicaresTrait;
-use App\Support\PemetaanKamar;
+use App\Support\Kamar\TempatTidurKamar;
 
 new class extends Component {
     use AplicaresTrait;
-
-    /* --- Daftarkan Massal --- */
-    public array  $aplBulkResults  = [];
-    public array  $aplClassMap     = [];
-    public array  $aplRefList      = [];
-    public bool   $loadingAplRef   = false;
-    public string $aplRefError     = '';
-    public bool   $sudahTarikAplRef = false;
 
     /* --- Data Terdaftar Aplicares (Section 3 tab Aplicares) --- */
     public bool   $loadingAplicares     = false;
@@ -30,106 +23,211 @@ new class extends Component {
     public array  $aplicaresData        = [];
     public int    $aplicTotal           = 0;
     public bool   $sudahTarikAplicares  = false;
-    /** map room_id => jumlah bed lokal, untuk deteksi mismatch kapasitas Aplicares */
-    public array  $bedCountLokal        = [];
 
-    public function mount(): void
+    /* --- Filter toolbar (berlaku di layar saja; data API tetap utuh di $aplicaresData) --- */
+    public string $searchKeyword = '';
+    public string $filterKelas = '';
+    /** '' | selisih | bedaNama | belum | bedaKelas | tanpaKamar */
+    public string $filterStatus = '';
+
+    public const LABEL_STATUS = [
+        'selisih' => 'Selisih kapasitas',
+        'bedaNama' => 'Nama beda',
+        'belum' => 'Belum terdaftar',
+        'bedaKelas' => 'Kelas beda',
+        'tanpaKamar' => 'Tak ada di RS',
+    ];
+
+    public function resetFilters(): void
     {
-        $this->siapkanPetaKelas();
+        $this->reset(['searchKeyword', 'filterKelas', 'filterStatus']);
     }
 
-    /** Tiap modal dibuka: hasil bulk lama dibuang, peta kelas Aplicares dibaca ulang dari master. */
-    #[On('registrasi.openKelolaAplicaresSirs')]
-    public function siapkanPetaKelas(): void
+    /** Pilih / lepas filter dari chip rekap. */
+    public function pilihKelas(string $kodeKelas): void
     {
-        $this->aplBulkResults = [];
-        $this->aplClassMap = DB::table('rsmst_rooms')
-            ->whereRaw('TRIM(aplic_kodekelas) IS NOT NULL')   // Oracle: '' = NULL → "!= ''" tak pernah benar
-            ->selectRaw('class_id, MIN(aplic_kodekelas) as aplic_kodekelas')
-            ->groupBy('class_id')->pluck('aplic_kodekelas', 'class_id')->toArray();
+        $this->filterKelas = $this->filterKelas === $kodeKelas ? '' : $kodeKelas;
     }
 
-    /** Rekap status Aplicares — lokal aktif vs online, belum terdaftar, mismatch kapasitas */
+    public function pilihStatus(string $status): void
+    {
+        if (!array_key_exists($status, self::LABEL_STATUS)) {
+            return;
+        }
+        $this->filterStatus = $this->filterStatus === $status ? '' : $status;
+    }
+
+    /** Kamar master SIRUS (room_id => data) — sisi kanan tabel. Tak bergantung API.
+        Kap. RS = jumlah bed; namaRuangRs = nama yang dikirim ke BPJS (BANGSAL - KAMAR - KELAS RS).
+        tersediaRs hanya untuk isi payload (wajib di API) — pemantauan tersedia ada di program Update TT. */
     #[Computed]
-    public function rekapStatusAplicares(): array
+    public function kamarSirus(): array
     {
-        $lokalAktif = DB::table('rsmst_rooms as r')
-            ->leftJoin('rsmst_beds as bd', 'r.room_id', '=', 'bd.room_id')
-            ->selectRaw('r.room_id, COUNT(bd.bed_no) AS jumlah_bed')
-            ->where('r.active_status', '1')
-            ->groupBy('r.room_id')
-            ->pluck('jumlah_bed', 'room_id')
-            ->toArray();
+        return DB::table('rsmst_rooms as r')
+            ->leftJoin('rsmst_class as c', 'c.class_id', '=', 'r.class_id')
+            ->leftJoin('rsmst_bangsals as b', 'b.bangsal_id', '=', 'r.bangsal_id')
+            ->leftJoin(DB::raw('(SELECT room_id AS room_id_bed, COUNT(*) AS jumlah_bed FROM rsmst_beds GROUP BY room_id) bd'), 'bd.room_id_bed', '=', 'r.room_id')
+            ->leftJoin(DB::raw("(SELECT room_id AS room_id_inap, COUNT(*) AS jumlah_inap FROM rstxn_rihdrs WHERE ri_status = 'I' GROUP BY room_id) inap"), 'inap.room_id_inap', '=', 'r.room_id')
+            ->select('r.room_id', 'r.room_name', 'r.active_status', 'r.aplic_kodekelas', 'c.class_desc', 'b.bangsal_name', 'bd.jumlah_bed', 'inap.jumlah_inap')
+            ->get()
+            ->mapWithKeys(fn ($row) => [(string) $row->room_id => [
+                'tersediaRs' => max(0, (int) ($row->jumlah_bed ?? 0) - min((int) ($row->jumlah_bed ?? 0), (int) ($row->jumlah_inap ?? 0))),
+                'roomId' => (string) $row->room_id,
+                'namaKamar' => trim((string) $row->room_name),
+                'namaBangsal' => trim((string) ($row->bangsal_name ?? '')),
+                'kelasRs' => trim((string) ($row->class_desc ?? '')),
+                'kodeKelasMapping' => strtoupper(trim((string) ($row->aplic_kodekelas ?? ''))),
+                'jumlahBed' => (int) ($row->jumlah_bed ?? 0),
+                'aktif' => trim((string) $row->active_status) === '1',
+            ]])
+            ->map(fn ($kamar) => $kamar + ['namaRuangRs' => TempatTidurKamar::namaRuang([
+                'namaBangsal' => $kamar['namaBangsal'], 'namaKamar' => $kamar['namaKamar'], 'namaKelas' => $kamar['kelasRs'],
+            ])])
+            ->all();
+    }
 
-        $koderuangOnline = collect($this->aplicaresData)
-            ->map(fn($ruangAplicares) => (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? '')))
-            ->filter()
-            ->unique()
+    /**
+     * Baris pasangan Aplicares ⇄ kamar SIRUS (kunci koderuang = room_id):
+     * semua ruang di Aplicares + kamar SIRUS aktif yang belum terdaftar.
+     */
+    #[Computed]
+    public function barisPemetaan(): array
+    {
+        $kamarSirus = $this->kamarSirus;
+        $urutanKelas = array_flip(array_keys(TempatTidurKamar::LABEL_KELAS_APLICARES));
+        $baris = [];
+        $roomIdTerdaftar = [];
+
+        foreach ($this->aplicaresData as $ruangAplicares) {
+            $kodeRuang = (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? ''));
+            $kodeKelas = strtoupper((string) ($ruangAplicares['kodekelas'] ?? ($ruangAplicares['kode_kelas'] ?? '')));
+            $kamar = $kamarSirus[$kodeRuang] ?? null;
+            $roomIdTerdaftar[$kodeRuang] = true;
+            $kapasitas = (int) ($ruangAplicares['kapasitas'] ?? 0);
+            $baris[] = [
+                'kunci' => $kodeKelas . '|' . $kodeRuang,
+                'aplicares' => [
+                    'kodeRuang' => $kodeRuang,
+                    'kodeKelas' => $kodeKelas,
+                    'namaRuang' => (string) ($ruangAplicares['namaruang'] ?? ($ruangAplicares['nama_ruang'] ?? '')),
+                    'kapasitas' => $kapasitas,
+                    'tersedia' => (int) ($ruangAplicares['tersedia'] ?? 0),
+                ],
+                'kamar' => $kamar,
+                'status' => match (true) {
+                    // Acuan = database RS: ruang BPJS yang kamarnya tak ada / non aktif di master = harus dihapus dari BPJS
+                    $kamar === null, !$kamar['aktif'] => 'tanpaKamar',
+                    $kamar['kodeKelasMapping'] !== $kodeKelas => 'bedaKelas',
+                    $kapasitas !== $kamar['jumlahBed'] => 'selisih',
+                    self::normalNama((string) ($ruangAplicares['namaruang'] ?? ($ruangAplicares['nama_ruang'] ?? ''))) !== self::normalNama($kamar['namaRuangRs']) => 'bedaNama',
+                    default => '',
+                },
+            ];
+        }
+
+        if ($this->sudahTarikAplicares && $this->aplicaresError === '') {
+            foreach ($kamarSirus as $roomId => $kamar) {
+                if ($kamar['aktif'] && !isset($roomIdTerdaftar[$roomId])) {
+                    $baris[] = ['kunci' => '|' . $roomId, 'aplicares' => null, 'kamar' => $kamar, 'status' => 'belum'];
+                }
+            }
+        }
+
+        return collect($baris)
+            // Urut: kelas dulu (urutan baku LABEL_KELAS_APLICARES; kamar = mapping RS, tak ada di RS = kelas BPJS; tanpa kelas di akhir), lalu nama ruang
+            ->sortBy(function ($row) use ($urutanKelas) {
+                $kodeKelas = $row['kamar']['kodeKelasMapping'] ?? '';
+                if ($kodeKelas === '' || $row['kamar'] === null) {
+                    $kodeKelas = $row['aplicares']['kodeKelas'] ?? $kodeKelas;
+                }
+
+                return [$urutanKelas[$kodeKelas] ?? 999, mb_strtoupper($row['kamar']['namaKamar'] ?? ($row['aplicares']['namaRuang'] ?? '')), $row['kunci']];
+            })
             ->values()
             ->all();
+    }
 
-        $totalLokal  = count($lokalAktif);
-        $totalOnline = count($this->aplicaresData);
-        $belumDaftar = count(array_diff(array_keys($lokalAktif), $koderuangOnline));
+    /** Bandingkan nama tanpa beda huruf besar/kecil, spasi ganda, dan ’ vs ' (TempatTidurKamar::normalNama). */
+    public static function normalNama(string $nama): string
+    {
+        return TempatTidurKamar::normalNama($nama);
+    }
+
+    /** Baris yang tampil sesudah filter toolbar. */
+    #[Computed]
+    public function rows(): array
+    {
+        $keyword = mb_strtoupper(trim($this->searchKeyword));
+
+        return collect($this->barisPemetaan)
+            ->when($keyword !== '', fn ($rows) => $rows->filter(fn ($row) => str_contains(mb_strtoupper(implode(' ', [
+                $row['aplicares']['namaRuang'] ?? '', $row['aplicares']['kodeRuang'] ?? '',
+                $row['kamar']['namaBangsal'] ?? '', $row['kamar']['namaKamar'] ?? '', $row['kamar']['roomId'] ?? '',
+            ])), $keyword)))
+            ->when($this->filterKelas !== '', fn ($rows) => $rows->filter(fn ($row) => ($row['aplicares']['kodeKelas'] ?? '') === $this->filterKelas || ($row['kamar']['kodeKelasMapping'] ?? '') === $this->filterKelas))
+            ->when($this->filterStatus !== '', fn ($rows) => $rows->where('status', $this->filterStatus))
+            ->values()
+            ->all();
+    }
+
+    /** Rekap: angka Aplicares (dari API) + jumlah per status + per kelas Aplicares. Tidak ikut filter. */
+    #[Computed]
+    public function rekap(): array
+    {
+        $semua = collect($this->barisPemetaan);
+        $terdaftar = $semua->whereNotNull('aplicares')->pluck('aplicares');
 
         return [
-            'totalLokal'  => $totalLokal,
-            'totalOnline' => $totalOnline,
-            'belumDaftar' => $belumDaftar,
+            'ruang' => $terdaftar->count(),
+            'kapasitas' => (int) $terdaftar->sum('kapasitas'),
+            'tersedia' => (int) $terdaftar->sum('tersedia'),
+            'status' => collect(array_keys(self::LABEL_STATUS))->mapWithKeys(fn ($status) => [$status => $semua->where('status', $status)->count()])->all(),
+            'perKelas' => $terdaftar->groupBy('kodeKelas')->map(fn ($rows) => [
+                'ruang' => $rows->count(),
+                'kapasitas' => (int) $rows->sum('kapasitas'),
+                'tersedia' => (int) $rows->sum('tersedia'),
+            ])->sortKeys()->all(),
         ];
     }
 
-
-    #[Computed]
-    public function pemetaanAplicares(): ?array
+    /** Simpan mapping kode kelas Aplicares kamar SIRUS langsung dari tabel (kosong = hapus mapping). Belum mengirim ke BPJS. */
+    #[Authorize('master.kamar.ubah')]
+    public function simpanKodeAplicares(string $roomId, string $kodeKelas): void
     {
-        if (!$this->sudahTarikAplicares || $this->aplicaresError !== '') {
-            return null;
+        $kodeKelas = strtoupper(trim($kodeKelas));
+        if ($kodeKelas !== '' && !array_key_exists($kodeKelas, TempatTidurKamar::LABEL_KELAS_APLICARES)) {
+            $this->dispatch('toast', type: 'error', message: "Kode kelas {$kodeKelas} tidak dikenal.");
+            return;
         }
-
-        return PemetaanKamar::susun('aplicares', collect($this->aplicaresData)->map(fn ($ruangAplicares) => [
-            'kunci' => $kode = (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? '')),
-            'kode' => $kode . ' · ' . ($ruangAplicares['kodekelas'] ?? ($ruangAplicares['kode_kelas'] ?? '-')),
-            'ekstra' => ['kodekelas' => (string) ($ruangAplicares['kodekelas'] ?? ($ruangAplicares['kode_kelas'] ?? ''))],
-            'nama' => (string) ($ruangAplicares['namaruang'] ?? ($ruangAplicares['nama_ruang'] ?? '')),
-            'aktif' => true,
-            'jumlah' => isset($ruangAplicares['kapasitas']) ? (int) $ruangAplicares['kapasitas'] : null,
-        ])->all());
+        $kamar = $this->kamarSirus[$roomId] ?? null;
+        if ($kamar === null) {
+            return;
+        }
+        DB::table('rsmst_rooms')->where('room_id', $roomId)->update(['aplic_kodekelas' => $kodeKelas !== '' ? $kodeKelas : null]);
+        unset($this->kamarSirus, $this->barisPemetaan, $this->rows, $this->rekap);
+        $this->dispatch('toast', type: 'success', message: "Mapping Aplicares {$kamar['namaKamar']} → " . ($kodeKelas !== '' ? $kodeKelas : 'dikosongkan') . '.');
+        $this->dispatch('master.kamar.saved', entity: 'kamar', roomId: $roomId);
     }
 
-
-    public function muatReferensiKamarAplicares(): void
+    /** Nama kelas Aplicares untuk kode (KL1 → Kelas I); kosong bila kode tak dikenal. */
+    public function labelKelasAplicares(?string $kodeKelas): string
     {
-        $this->loadingAplRef = true;
-        $this->aplRefList    = [];
-        $this->aplRefError   = '';
-
-        try {
-            $respons  = $this->referensiKamar()->getOriginalContent();
-            $list = $respons['response']['list'] ?? ($respons['list'] ?? ($respons['data'] ?? []));
-            $this->aplRefList = is_array($list) ? array_values($list) : [];
-
-            $jumlah = count($this->aplRefList);
-            if ($jumlah === 0) {
-                $this->dispatch('toast', type: 'info', message: 'Berhasil menarik, tapi referensi kamar dari Aplicares BPJS kosong.');
-            } else {
-                $this->dispatch('toast', type: 'success', message: "Berhasil menarik {$jumlah} referensi kelas dari Aplicares.");
-            }
-        } catch (\Throwable $error) {
-            $this->aplRefError = $error->getMessage();
-            $this->dispatch('toast', type: 'error', message: 'Gagal menarik referensi Aplicares: ' . $error->getMessage());
-        }
-
-        $this->sudahTarikAplRef = true;
-        $this->loadingAplRef    = false;
+        return TempatTidurKamar::LABEL_KELAS_APLICARES[strtoupper(trim((string) ($kodeKelas ?? '')))] ?? '';
     }
 
+    /** Dipanggil wire:init saat tab dibuka — data API langsung tampil tanpa klik. */
+    public function muatAwal(): void
+    {
+        if (!$this->sudahTarikAplicares) {
+            $this->muatDaftarKamarTerdaftarAplicares(false);
+        }
+    }
 
     /* ═══════════════════════════════════════════════════════════════════
        DATA TERDAFTAR APLICARES (Section 3, tab Aplicares)
        Dipindah dari ⚡aplicares-actions.blade.php saat refactor unified.
        ═══════════════════════════════════════════════════════════════════ */
-    public function muatDaftarKamarTerdaftarAplicares(): void
+    public function muatDaftarKamarTerdaftarAplicares(bool $denganToast = true): void
     {
         $this->loadingAplicares = true;
         $this->aplicaresError   = '';
@@ -147,8 +245,9 @@ new class extends Component {
                     break;
                 }
                 foreach ($list as $baris) {
-                    $kode = (string) ($baris['koderuang'] ?? ($baris['kode_ruang'] ?? ''));
-                    $semua[$kode !== '' ? $kode : count($semua)] = $baris;   // dedupe by koderuang
+                    // Kunci Aplicares = (kodekelas, koderuang): satu ruang bisa terdaftar di dua kelas (duplikat) — jangan digabung.
+                    $kunci = ($baris['kodekelas'] ?? ($baris['kode_kelas'] ?? '')) . '|' . ($baris['koderuang'] ?? ($baris['kode_ruang'] ?? ''));
+                    $semua[$kunci !== '|' ? $kunci : count($semua)] = $baris;
                 }
                 if (count($list) < 100 || count($semua) >= $total) {
                     break;
@@ -157,14 +256,12 @@ new class extends Component {
             $this->aplicaresData = array_values($semua);
             $this->aplicTotal    = max($total, count($this->aplicaresData));
 
-            $this->bedCountLokal = DB::table('rsmst_beds')
-                ->selectRaw('room_id, COUNT(*) AS jumlah_bed')
-                ->groupBy('room_id')
-                ->pluck('jumlah_bed', 'room_id')
-                ->toArray();
+            unset($this->kamarSirus, $this->barisPemetaan, $this->rows, $this->rekap);
 
             $jumlah = count($this->aplicaresData);
-            if ($jumlah === 0) {
+            if (!$denganToast) {
+                // muat otomatis saat tab dibuka — tabel sudah cukup sebagai umpan balik
+            } elseif ($jumlah === 0) {
                 $this->dispatch('toast', type: 'info', message: 'Berhasil menarik data, tapi belum ada kamar yang terdaftar di Aplicares BPJS.');
             } else {
                 $this->dispatch('toast', type: 'success', message: "Berhasil menarik {$jumlah} data kamar dari Aplicares.");
@@ -178,26 +275,197 @@ new class extends Component {
         $this->loadingAplicares    = false;
     }
 
-    #[Authorize('master.kamar.ubah')]
-    public function hapusKamarDariAplicares(string $kodekelas, string $koderuang): void
+    /* =========================================================
+       AKSI KE APLICARES — acuan = database RS (master kamar).
+       Inti tiap aksi (kirim*) mengembalikan [berhasil, pesan] tanpa toast/muat ulang,
+       supaya bisa dipakai per baris maupun Selaraskan Semua.
+       Angka tersedia BUKAN urusan tab ini (program Update TT); di sini hanya ikut terkirim
+       karena API mewajibkannya.
+       ========================================================= */
+
+    /** Alasan kamar belum bisa didaftarkan ke Aplicares ('' = siap). Dipakai tombol & dijaga ulang di server. */
+    public function alasanTakBisaDaftar(array $kamar): string
+    {
+        return match (true) {
+            !$kamar['aktif'] => 'Kamar non aktif',
+            $kamar['kodeKelasMapping'] === '' => 'Pilih mapping dulu',
+            !array_key_exists($kamar['kodeKelasMapping'], TempatTidurKamar::LABEL_KELAS_APLICARES) => 'Kode mapping tak dikenal',
+            $kamar['jumlahBed'] < 1 => 'Belum ada bed',
+            default => '',
+        };
+    }
+
+    /** Payload Aplicares dari data RS (nama, kapasitas, tersedia) dengan kode kelas tertentu. */
+    private function payloadDariRs(array $kamar, string $kodeKelas): array
+    {
+        return TempatTidurKamar::payloadAplicares([
+            'roomId' => $kamar['roomId'],
+            'namaBangsal' => $kamar['namaBangsal'],
+            'namaKamar' => $kamar['namaKamar'],
+            'namaKelas' => $kamar['kelasRs'],
+            'kapasitas' => $kamar['jumlahBed'],
+            'tersedia' => $kamar['tersediaRs'],
+        ], $kodeKelas);
+    }
+
+    /** [berhasil, pesan] dari respons trait Aplicares (metadata.code 1 = sukses). */
+    private function hasilRespons($respons): array
+    {
+        $isi = $respons->getOriginalContent();
+        $code = $isi['metadata']['code'] ?? 500;
+
+        return [$code == 1, (string) ($isi['metadata']['message'] ?? '-')];
+    }
+
+    private function kirimHapus(string $kodekelas, string $koderuang): array
     {
         try {
-            $respons  = $this->hapusRuangan($kodekelas, $koderuang)->getOriginalContent();
-            $code = $respons['metadata']['code'] ?? 500;
-            $pesan  = $respons['metadata']['message'] ?? '-';
-
-            if ($code == 1) {
-                $this->dispatch('toast', type: 'success', message: "Ruangan {$koderuang} berhasil dihapus dari Aplicares.");
-                $this->muatDaftarKamarTerdaftarAplicares();
-            } else {
-                $this->dispatch('toast', type: 'error', message: "Gagal hapus: {$pesan}");
-            }
+            return $this->hasilRespons($this->hapusRuangan($kodekelas, $koderuang));
         } catch (\Throwable $error) {
-            $this->dispatch('toast', type: 'error', message: 'Error: ' . $error->getMessage());
+            return [false, $error->getMessage()];
         }
     }
 
-    /** Hapus SEMUA ruangan dari Aplicares BPJS — loop toleran, tidak stop saat ada yang gagal */
+    private function kirimDaftar(array $kamar): array
+    {
+        try {
+            return $this->hasilRespons($this->ruanganBaru($this->payloadDariRs($kamar, $kamar['kodeKelasMapping'])));
+        } catch (\Throwable $error) {
+            return [false, $error->getMessage()];
+        }
+    }
+
+    /** Update ruang yang sudah terdaftar dengan nama & kapasitas RS (kelas tetap yang terdaftar). */
+    private function kirimSamakan(array $kamar, string $kodeKelasTerdaftar): array
+    {
+        try {
+            return $this->hasilRespons($this->updateKetersediaanTempatTidur($this->payloadDariRs($kamar, $kodeKelasTerdaftar)));
+        } catch (\Throwable $error) {
+            return [false, $error->getMessage()];
+        }
+    }
+
+    /**
+     * Kelas beda: hapus baris kelas lama lalu daftarkan dengan kelas mapping RS.
+     * Bila ruang yang sama SUDAH terdaftar dengan kelas mapping (duplikat dua kelas), cukup hapus yang lama.
+     */
+    private function kirimDaftarUlang(array $kamar, string $kodeKelasLama): array
+    {
+        [$berhasil, $pesan] = $this->kirimHapus($kodeKelasLama, $kamar['roomId']);
+        if (!$berhasil) {
+            return [false, "hapus kelas lama gagal: {$pesan}"];
+        }
+        $sudahAdaKelasBenar = collect($this->aplicaresData)->contains(fn ($ruangAplicares) =>
+            (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? '')) === $kamar['roomId']
+            && strtoupper((string) ($ruangAplicares['kodekelas'] ?? ($ruangAplicares['kode_kelas'] ?? ''))) === $kamar['kodeKelasMapping']
+        );
+        if ($sudahAdaKelasBenar) {
+            return [true, 'duplikat kelas lama dihapus'];
+        }
+        [$berhasil, $pesan] = $this->kirimDaftar($kamar);
+
+        return $berhasil ? [true, 'OK'] : [false, "kelas lama SUDAH terhapus, daftar ulang gagal: {$pesan} — klik Daftarkan ke BPJS"];
+    }
+
+    /** Kamar RS untuk aksi per baris (dibaca ulang dari DB), atau null + toast. */
+    private function kamarUntukAksi(string $roomId): ?array
+    {
+        unset($this->kamarSirus);
+        $kamar = $this->kamarSirus[$roomId] ?? null;
+        if ($kamar === null) {
+            $this->dispatch('toast', type: 'error', message: 'Kamar tidak ditemukan di master.');
+        }
+
+        return $kamar;
+    }
+
+    private function sudahTerdaftar(string $roomId): bool
+    {
+        return collect($this->aplicaresData)->contains(fn ($ruangAplicares) =>
+            (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? '')) === $roomId
+        );
+    }
+
+    /** Toast hasil aksi per baris + tarik ulang bila berhasil. */
+    private function laporAksi(bool $berhasil, string $pesanSukses, string $pesanGagal): void
+    {
+        $this->dispatch('toast', type: $berhasil ? 'success' : 'error', message: $berhasil ? $pesanSukses : $pesanGagal);
+        if ($berhasil) {
+            $this->muatDaftarKamarTerdaftarAplicares(false);
+        }
+    }
+
+    #[Authorize('master.kamar.ubah')]
+    public function hapusKamarDariAplicares(string $kodekelas, string $koderuang): void
+    {
+        [$berhasil, $pesan] = $this->kirimHapus($kodekelas, $koderuang);
+        $this->laporAksi($berhasil, "Ruangan {$koderuang} ({$kodekelas}) dihapus dari Aplicares.", "Gagal hapus {$koderuang}: {$pesan}");
+    }
+
+    /** Daftarkan kamar RS yang belum ada di Aplicares (POST bed/create) — kode ruang = room_id, kelas = mapping. */
+    #[Authorize('master.kamar.ubah')]
+    public function daftarkanKeAplicares(string $roomId): void
+    {
+        $kamar = $this->kamarUntukAksi($roomId);
+        if ($kamar === null) {
+            return;
+        }
+        if ($this->sudahTerdaftar($roomId)) {
+            $this->dispatch('toast', type: 'error', message: "Kamar {$kamar['namaKamar']} sudah terdaftar di Aplicares.");
+            return;
+        }
+        $alasan = $this->alasanTakBisaDaftar($kamar);
+        if ($alasan !== '') {
+            $this->dispatch('toast', type: 'error', message: "{$kamar['namaKamar']} belum bisa didaftarkan: {$alasan}.");
+            return;
+        }
+        [$berhasil, $pesan] = $this->kirimDaftar($kamar);
+        $this->laporAksi($berhasil,
+            "{$kamar['namaKamar']} terdaftar di Aplicares ({$kamar['kodeKelasMapping']}, {$kamar['jumlahBed']} bed).",
+            "Gagal mendaftarkan {$kamar['namaKamar']}: {$pesan}");
+    }
+
+    /** Kelas beda: hapus kelas lama di BPJS, daftarkan lagi dengan kelas mapping RS. */
+    #[Authorize('master.kamar.ubah')]
+    public function daftarkanUlangAplicares(string $kodeKelasLama, string $roomId): void
+    {
+        $kamar = $this->kamarUntukAksi($roomId);
+        if ($kamar === null) {
+            return;
+        }
+        $alasan = $this->alasanTakBisaDaftar($kamar);
+        if ($alasan !== '' || $kamar['kodeKelasMapping'] === $kodeKelasLama) {
+            $this->dispatch('toast', type: 'error', message: "{$kamar['namaKamar']} belum bisa didaftarkan ulang: " . ($alasan !== '' ? $alasan : 'kelas sudah sama') . '.');
+            return;
+        }
+        [$berhasil, $pesan] = $this->kirimDaftarUlang($kamar, $kodeKelasLama);
+        $this->laporAksi($berhasil,
+            "{$kamar['namaKamar']} didaftarkan ulang: {$kodeKelasLama} → {$kamar['kodeKelasMapping']}.",
+            "Daftar ulang {$kamar['namaKamar']}: {$pesan}");
+        if (!$berhasil) {
+            $this->muatDaftarKamarTerdaftarAplicares(false);
+        }
+    }
+
+    /** Samakan ruang terdaftar dengan RS: nama ruang & kapasitas (jumlah bed) dari master kamar. */
+    #[Authorize('master.kamar.ubah')]
+    public function samakanKapasitasAplicares(string $kodekelas, string $koderuang): void
+    {
+        $kamar = $this->kamarUntukAksi($koderuang);
+        if ($kamar === null) {
+            return;
+        }
+        if (!$kamar['aktif']) {
+            $this->dispatch('toast', type: 'error', message: "{$kamar['namaKamar']} non aktif di RS — hapus dari BPJS, bukan disamakan.");
+            return;
+        }
+        [$berhasil, $pesan] = $this->kirimSamakan($kamar, $kodekelas);
+        $this->laporAksi($berhasil,
+            "{$kamar['namaKamar']} disamakan dengan RS: {$kamar['jumlahBed']} bed, nama \"{$kamar['namaRuangRs']}\".",
+            "Gagal samakan {$kamar['namaKamar']}: {$pesan}");
+    }
+
+    /** Hapus SEMUA ruangan dari Aplicares BPJS. */
     #[Authorize('master.kamar.ubah')]
     public function hapusSemuaDariAplicares(): void
     {
@@ -205,589 +473,450 @@ new class extends Component {
             $this->dispatch('toast', type: 'warning', message: 'Tidak ada data untuk dihapus.');
             return;
         }
-
-        $ok = 0; $fail = 0; $gagalList = [];
+        $ok = 0; $gagal = [];
         foreach ($this->aplicaresData as $ruangAplicares) {
             $koderuang = (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? ''));
             $kodekelas = (string) ($ruangAplicares['kodekelas'] ?? ($ruangAplicares['kode_kelas'] ?? ''));
-            if ($koderuang === '' || $kodekelas === '') { $fail++; continue; }
-
-            try {
-                $respons  = $this->hapusRuangan($kodekelas, $koderuang)->getOriginalContent();
-                $code = $respons['metadata']['code'] ?? 500;
-                if ($code == 1) { $ok++; } else { $fail++; $gagalList[] = $koderuang; }
-            } catch (\Throwable $error) {
-                $fail++; $gagalList[] = $koderuang;
-            }
+            [$berhasil] = ($koderuang === '' || $kodekelas === '') ? [false] : $this->kirimHapus($kodekelas, $koderuang);
+            $berhasil ? $ok++ : $gagal[] = $koderuang !== '' ? $koderuang : '?';
         }
-
-        $total = $ok + $fail;
-        $pesan   = "Hapus massal Aplicares selesai: {$ok} berhasil, {$fail} gagal (dari {$total} ruangan).";
-        if ($gagalList) {
-            $pesan .= ' Gagal: ' . implode(', ', array_slice($gagalList, 0, 5)) . (count($gagalList) > 5 ? '…' : '');
-        }
-        $this->dispatch('toast', type: $fail === 0 ? 'success' : ($ok === 0 ? 'error' : 'warning'), message: $pesan);
-        $this->muatDaftarKamarTerdaftarAplicares();
+        $this->laporMassal('Hapus semua', ['dihapus' => $ok], $gagal);
     }
 
-    /** Samakan kapasitas online Aplicares dengan bed count lokal (rsmst_beds = source of truth) */
+    /** Hapus dari BPJS semua ruang yang kamarnya tidak ada / non aktif di master kamar RS. */
     #[Authorize('master.kamar.ubah')]
-    public function samakanKapasitasAplicares(string $kodekelas, string $koderuang): void
+    public function hapusYangTakAdaDiRs(): void
     {
-        $bedLokal = (int) ($this->bedCountLokal[$koderuang] ?? 0);
+        unset($this->kamarSirus, $this->barisPemetaan);
+        $ok = 0; $gagal = [];
+        foreach (collect($this->barisPemetaan)->where('status', 'tanpaKamar') as $row) {
+            [$berhasil] = $this->kirimHapus($row['aplicares']['kodeKelas'], $row['aplicares']['kodeRuang']);
+            $berhasil ? $ok++ : $gagal[] = $row['aplicares']['kodeRuang'];
+        }
+        $this->laporMassal('Hapus yang tak ada di RS', ['dihapus' => $ok], $gagal);
+    }
 
-        $online = collect($this->aplicaresData)->first(fn($ruangAplicares) =>
-            (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? '')) === $koderuang
-        );
-        if (!$online) {
-            $this->dispatch('toast', type: 'error', message: 'Data online tidak ditemukan, tarik ulang dulu.');
+    /**
+     * Selaraskan Semua — samakan isi BPJS dengan database RS sekaligus:
+     * tak ada di RS → hapus · belum terdaftar → daftarkan · kelas beda → daftar ulang · kapasitas/nama beda → samakan.
+     * Kamar yang belum siap (mapping kosong / tanpa bed) dilewati & dilaporkan. Toleran: satu gagal tidak menghentikan yang lain.
+     */
+    #[Authorize('master.kamar.ubah')]
+    public function selaraskanSemuaAplicares(): void
+    {
+        unset($this->kamarSirus, $this->barisPemetaan);
+        $hitung = ['dihapus' => 0, 'didaftarkan' => 0, 'didaftarkan ulang' => 0, 'disamakan' => 0, 'dilewati' => 0];
+        $gagal = [];
+
+        foreach ($this->barisPemetaan as $row) {
+            $aplicares = $row['aplicares'];
+            $kamar = $row['kamar'];
+            $berhasil = null;
+            switch ($row['status']) {
+                case 'tanpaKamar':
+                    [$berhasil] = $this->kirimHapus($aplicares['kodeKelas'], $aplicares['kodeRuang']);
+                    $jenis = 'dihapus';
+                    break;
+                case 'belum':
+                    if ($this->alasanTakBisaDaftar($kamar) !== '') { $hitung['dilewati']++; continue 2; }
+                    [$berhasil] = $this->kirimDaftar($kamar);
+                    $jenis = 'didaftarkan';
+                    break;
+                case 'bedaKelas':
+                    if ($this->alasanTakBisaDaftar($kamar) !== '') { $hitung['dilewati']++; continue 2; }
+                    [$berhasil] = $this->kirimDaftarUlang($kamar, $aplicares['kodeKelas']);
+                    $jenis = 'didaftarkan ulang';
+                    break;
+                case 'selisih':
+                case 'bedaNama':
+                    [$berhasil] = $this->kirimSamakan($kamar, $aplicares['kodeKelas']);
+                    $jenis = 'disamakan';
+                    break;
+                default:
+                    continue 2;
+            }
+            $berhasil ? $hitung[$jenis]++ : $gagal[] = $kamar['namaKamar'] ?? $aplicares['kodeRuang'];
+        }
+
+        if (array_sum($hitung) === 0 && $gagal === []) {
+            $this->dispatch('toast', type: 'info', message: 'Aplicares sudah selaras dengan master kamar RS.');
             return;
         }
-
-        $terpakai = (int) DB::table('rstxn_rihdrs')
-            ->where('room_id', $koderuang)
-            ->where('ri_status', 'I')
-            ->count();
-        $tersedia = max(0, $bedLokal - $terpakai);
-
-        $payload = [
-            'kodekelas'          => $kodekelas,
-            'koderuang'          => $koderuang,
-            'namaruang'          => $online['namaruang'] ?? ($online['nama_ruang'] ?? ''),
-            'kapasitas'          => $bedLokal,
-            'tersedia'           => $tersedia,
-            'tersediapria'       => 0,
-            'tersediawanita'     => 0,
-            'tersediapriawanita' => $tersedia,
-        ];
-
-        try {
-            $respons  = $this->updateKetersediaanTempatTidur($payload)->getOriginalContent();
-            $code = $respons['metadata']['code'] ?? 500;
-            $pesan  = $respons['metadata']['message'] ?? '-';
-
-            if ($code == 1) {
-                $this->dispatch('toast', type: 'success', message: "Kapasitas {$koderuang} disamakan: {$bedLokal} bed ({$tersedia} tersedia).");
-                $this->muatDaftarKamarTerdaftarAplicares();
-            } else {
-                $this->dispatch('toast', type: 'error', message: "Gagal samakan: {$pesan}");
-            }
-        } catch (\Throwable $error) {
-            $this->dispatch('toast', type: 'error', message: 'Error: ' . $error->getMessage());
-        }
+        $this->laporMassal('Selaraskan Aplicares', $hitung, $gagal);
     }
 
-    private function ambilKamarAktifUntukSinkronBulk(string $select): \Illuminate\Support\Collection
+    /** Toast ringkasan aksi massal + tarik ulang. */
+    private function laporMassal(string $judul, array $hitung, array $gagal): void
     {
-        return DB::table('rsmst_rooms as r')
-            ->leftJoin('rsmst_class as c', 'r.class_id', '=', 'c.class_id')
-            ->leftJoin('rsmst_bangsals as b', 'r.bangsal_id', '=', 'b.bangsal_id')
-            ->selectRaw("r.room_id, r.room_name, r.class_id, c.class_desc, b.bangsal_name,
-                         (SELECT COUNT(*) FROM rsmst_beds bd WHERE bd.room_id = r.room_id) AS jumlah_bed, {$select}")
-            ->where('r.active_status', '1')
-            ->orderBy('b.bangsal_name')
-            ->orderBy('r.room_name')
-            ->get();
-    }
-
-    #[Authorize('master.kamar.ubah')]
-    public function sinkronBulkKamarKeAplicares(): void
-    {
-        $rooms   = $this->ambilKamarAktifUntukSinkronBulk('r.aplic_kodekelas');
-        $results = [];
-
-        foreach ($rooms as $room) {
-            $namaRuang = trim(($room->bangsal_name ?? '') . ' - ' . ($room->room_name ?? '') . ' - ' . ($room->class_desc ?? ''));
-            $bedCount  = (int) ($room->jumlah_bed ?? 0);
-            $row       = ['room_id' => $room->room_id, 'namaRuang' => $namaRuang, 'ok' => null, 'msg' => 'Kode Aplicares belum diisi'];
-
-            $kodekelas = $room->aplic_kodekelas ?: ($this->aplClassMap[$room->class_id] ?? null);
-
-            if ($kodekelas) {
-                if (!$room->aplic_kodekelas) {
-                    DB::table('rsmst_rooms')->where('room_id', $room->room_id)->update(['aplic_kodekelas' => $kodekelas]);
-                }
-                $payload = [
-                    'kodekelas'          => $kodekelas,
-                    'koderuang'          => $room->room_id,
-                    'namaruang'          => $namaRuang,
-                    'kapasitas'          => $bedCount,
-                    'tersedia'           => $bedCount,
-                    'tersediapria'       => 0,
-                    'tersediawanita'     => 0,
-                    'tersediapriawanita' => 0,
-                ];
-                try {
-                    $respons  = $this->ruanganBaru($payload)->getOriginalContent();
-                    $code = $respons['metadata']['code'] ?? 500;
-                    if ($code == 1) {
-                        $row['ok']  = true;
-                        $row['msg'] = 'Berhasil didaftarkan';
-                    } else {
-                        $responsUpdate  = $this->updateKetersediaanTempatTidur($payload)->getOriginalContent();
-                        $kodeUpdate = $responsUpdate['metadata']['code'] ?? 500;
-                        $row['ok']  = $kodeUpdate == 1;
-                        $row['msg'] = $kodeUpdate == 1 ? 'Diperbarui' : ($responsUpdate['metadata']['message'] ?? 'Gagal');
-                    }
-                } catch (\Throwable $error) {
-                    $row['ok']  = false;
-                    $row['msg'] = $error->getMessage();
-                }
-            }
-
-            $results[] = $row;
+        $bagian = collect($hitung)->filter()->map(fn ($jumlah, $jenis) => "{$jumlah} {$jenis}")->implode(', ');
+        $pesan = "{$judul} selesai: " . ($bagian !== '' ? $bagian : 'tidak ada yang berubah');
+        if ($gagal) {
+            $pesan .= '; ' . count($gagal) . ' gagal (' . implode(', ', array_slice($gagal, 0, 5)) . (count($gagal) > 5 ? '…' : '') . ')';
         }
-
-        $this->aplBulkResults = $results;
+        $sukses = array_sum($hitung) - ($hitung['dilewati'] ?? 0);
+        $this->dispatch('toast', type: $gagal === [] ? 'success' : ($sukses === 0 ? 'error' : 'warning'), message: $pesan . '.');
+        $this->muatDaftarKamarTerdaftarAplicares(false);
     }
-
 };
 ?>
 
-<div x-data="{ showBulk: false }" x-show="tab === 'aplicares'" class="flex flex-col flex-1 overflow-hidden">
 
-    {{-- SECTION 1 — Status Aplicares --}}
-    @php $statApl = $this->rekapStatusAplicares; @endphp
-    <div class="px-5 py-3 border-b border-hairline-soft dark:border-gray-800 bg-surface-soft/50 dark:bg-gray-800/30 shrink-0">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {{-- Kamar Aktif (RS) --}}
-            <div class="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-canvas dark:bg-gray-800 border border-hairline dark:border-gray-700"
-                 title="Jumlah kamar aktif di master lokal RS (rsmst_rooms.active_status = '1')">
-                <svg class="w-5 h-5 text-muted dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 00-2 2H6a2 2 0 00-2-2V6zM14 14a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2v-4zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2z"/>
-                </svg>
-                <div>
-                    <div class="text-[10px] uppercase tracking-wider text-muted dark:text-gray-400 font-semibold">Kamar Aktif (RS)</div>
-                    <div class="text-lg font-bold text-body dark:text-gray-200 leading-tight">{{ $statApl['totalLokal'] }}</div>
+
+<div class="flex flex-col flex-1 min-h-0" wire:init="muatAwal">
+    @php
+        $rekap = $this->rekap;
+        $rows = $this->rows;
+        $bolehUbah = auth()->user()->can('master.kamar.ubah');
+        $targetMuat = 'muatAwal,muatDaftarKamarTerdaftarAplicares,hapusSemuaDariAplicares,hapusYangTakAdaDiRs,selaraskanSemuaAplicares';
+        $jumlahPerluDicek = array_sum($rekap['status']);
+        $labelKelasAplicares = \App\Support\Kamar\TempatTidurKamar::LABEL_KELAS_APLICARES;
+        $gayaStatus = [
+            'selisih' => ['chip' => 'text-amber-700 dark:text-amber-400', 'aktif' => 'bg-amber-500 text-white', 'titik' => 'bg-amber-500', 'baris' => 'bg-amber-50/60 dark:bg-amber-900/10'],
+            'bedaNama' => ['chip' => 'text-orange-700 dark:text-orange-400', 'aktif' => 'bg-orange-600 text-white', 'titik' => 'bg-orange-500', 'baris' => 'bg-amber-50/60 dark:bg-orange-900/10'],
+            'belum' => ['chip' => 'text-red-700 dark:text-red-400', 'aktif' => 'bg-red-600 text-white', 'titik' => 'bg-red-500', 'baris' => 'bg-red-50/60 dark:bg-red-900/10'],
+            'bedaKelas' => ['chip' => 'text-violet-700 dark:text-violet-400', 'aktif' => 'bg-violet-600 text-white', 'titik' => 'bg-violet-500', 'baris' => 'bg-violet-50/60 dark:bg-violet-900/10'],
+            'tanpaKamar' => ['chip' => 'text-muted dark:text-gray-400', 'aktif' => 'bg-gray-700 text-white', 'titik' => 'bg-gray-400', 'baris' => 'bg-surface-soft dark:bg-gray-800/40'],
+        ];
+    @endphp
+
+    {{-- ══ TOOLBAR (pola standar list: cari · filter · aksi · refresh/reset) ══ --}}
+    <div class="px-4 py-3 border-b bg-surface-soft border-hairline dark:bg-gray-900 dark:border-gray-700 shrink-0">
+        {{-- Satu baris di layar lebar: filter mengisi sisa (kotak cari menyusut), tombol tidak menyusut --}}
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div class="flex flex-col flex-1 min-w-0 gap-2 sm:flex-row sm:items-center">
+                <div class="w-full min-w-0 sm:flex-1">
+                    <x-text-input type="text" wire:model.live.debounce.300ms="searchKeyword" placeholder="Cari ruang / bangsal / kamar..." class="block w-full" />
+                </div>
+                <div class="w-full sm:w-44 shrink-0">
+                    <x-select-input wire:model.live="filterKelas">
+                        <option value="">Semua kelas BPJS</option>
+                        @foreach ($labelKelasAplicares as $kodeKelas => $namaKelas)
+                            <option value="{{ $kodeKelas }}">{{ $kodeKelas }} — {{ $namaKelas }}</option>
+                        @endforeach
+                    </x-select-input>
+                </div>
+                <div class="w-full sm:w-44 shrink-0">
+                    <x-select-input wire:model.live="filterStatus">
+                        <option value="">Semua status</option>
+                        @foreach ($this::LABEL_STATUS as $kodeStatus => $labelStatus)
+                            <option value="{{ $kodeStatus }}">{{ $labelStatus }}</option>
+                        @endforeach
+                    </x-select-input>
                 </div>
             </div>
-            {{-- Terdaftar Aplicares --}}
-            <div class="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800"
-                 title="Jumlah ruang yang sudah terdaftar di Aplicares BPJS (dari hasil tarik data online)">
-                <svg class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
-                </svg>
-                <div>
-                    <div class="text-[10px] uppercase tracking-wider text-blue-600 dark:text-blue-400 font-semibold">Terdaftar Aplicares</div>
-                    <div class="text-lg font-bold text-blue-700 dark:text-blue-300 leading-tight">
-                        @if ($sudahTarikAplicares){{ $statApl['totalOnline'] }}@else<span class="text-xs italic font-normal text-blue-400">belum ditarik</span>@endif
-                    </div>
-                </div>
-            </div>
-            {{-- Belum di Aplicares --}}
-            <div class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ $sudahTarikAplicares && $statApl['belumDaftar'] > 0 ? 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800' : 'bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800' }}"
-                 title="Kamar aktif di RS yang belum ada di daftar ruang Aplicares BPJS (perlu didaftarkan)">
-                <svg class="w-5 h-5 {{ $sudahTarikAplicares && $statApl['belumDaftar'] > 0 ? 'text-red-500 dark:text-red-400' : 'text-emerald-500 dark:text-emerald-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                </svg>
-                <div>
-                    <div class="text-[10px] uppercase tracking-wider {{ $sudahTarikAplicares && $statApl['belumDaftar'] > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400' }} font-semibold">Belum di Aplicares</div>
-                    <div class="text-lg font-bold {{ $sudahTarikAplicares && $statApl['belumDaftar'] > 0 ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300' }} leading-tight">
-                        @if ($sudahTarikAplicares){{ $statApl['belumDaftar'] }}@else<span class="text-xs italic font-normal text-muted-soft">—</span>@endif
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- PEMETAAN dua arah SIRUS ⇄ Aplicares (muncul setelah data online ditarik) --}}
-    @php $peta = $this->pemetaanAplicares; @endphp
-    @if ($peta !== null)
-        @php $perluPeta = array_sum($peta['rekap']) - $peta['rekap']['cocok']; @endphp
-        <div x-data="{ buka: false }" class="border-b border-hairline-soft dark:border-gray-800 shrink-0">
-            <button type="button" @click="buka = !buka"
-                class="w-full px-5 py-3 flex items-center justify-between hover:bg-surface-soft dark:hover:bg-gray-800/40 transition">
-                <div class="flex items-center gap-2">
-                    <x-ikon nama="cari" class="text-blue-600 dark:text-blue-400" />
-                    <span class="text-sm font-semibold text-body dark:text-gray-200">Pemetaan Kamar SIRUS ⇄ Aplicares</span>
-                    @if ($perluPeta > 0)
-                        <x-badge variant="warning">{{ $perluPeta }} perlu ditindaklanjuti</x-badge>
-                    @else
-                        <x-badge variant="success">semua selaras</x-badge>
-                    @endif
-                </div>
-                <svg :class="buka ? 'rotate-180' : ''" class="w-4 h-4 text-muted-soft transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                </svg>
-            </button>
-            <div x-show="buka" x-transition.opacity x-cloak class="border-t border-hairline-soft dark:border-gray-800 max-h-[55vh] overflow-auto">
-                @include('pages.master.master-kamar.kelola-kamar.pemetaan-kamar', ['peta' => $peta, 'namaSana' => 'Aplicares', 'labelKode' => 'Kode Ruang · Kelas', 'labelJumlah' => 'Kapasitas', 'sumber' => 'aplicares'])
-            </div>
-        </div>
-    @endif
-
-    {{-- SECTION 2 — Daftarkan Massal Aplicares (muncul setelah user tarik Data Terdaftar) --}}
-    @if ($sudahTarikAplicares)
-    <div class="border-b border-hairline-soft dark:border-gray-800 shrink-0">
-        <button type="button" @click="showBulk = !showBulk"
-            class="w-full px-5 py-3 flex items-center justify-between hover:bg-surface-soft dark:hover:bg-gray-800/40 transition">
-            <div class="flex items-center gap-2">
-                <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                </svg>
-                <span class="text-sm font-semibold text-body dark:text-gray-200">Daftarkan Massal ke Aplicares</span>
-                @if (!empty($aplBulkResults))
-                    @php
-                        $aplOk2   = collect($aplBulkResults)->where('ok', true)->count();
-                        $aplFail2 = collect($aplBulkResults)->where('ok', false)->count();
-                    @endphp
-                    <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-semibold">{{ $aplOk2 }} ok</span>
-                    @if ($aplFail2)<span class="text-[11px] text-red-600 dark:text-red-400 font-mono font-semibold">{{ $aplFail2 }} gagal</span>@endif
-                @else
-                    <span class="text-[11px] text-muted-soft dark:text-gray-500">(klik untuk expand — mapping kelas + tombol daftarkan)</span>
-                @endif
-            </div>
-            <svg :class="showBulk ? 'rotate-180' : ''" class="w-4 h-4 text-muted-soft transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-            </svg>
-        </button>
-
-        <div x-show="showBulk" x-transition.opacity x-cloak class="border-t border-hairline-soft dark:border-gray-800 max-h-[55vh] overflow-auto">
-            {{-- Panduan 3-step --}}
-            <div class="px-5 py-3 border-b border-blue-200 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/20">
-                <div class="flex items-start gap-0 flex-wrap">
-                    <div class="flex items-center gap-2 pr-4">
-                        <div class="flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-[11px] font-bold shrink-0">1</div>
-                        <div class="text-[11px] text-muted dark:text-gray-400"><strong class="text-body dark:text-gray-200">Tarik referensi</strong> kode kelas dari BPJS</div>
-                    </div>
-                    <div class="flex items-center gap-2 pr-4">
-                        <div class="flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-[11px] font-bold shrink-0">2</div>
-                        <div class="text-[11px] text-muted dark:text-gray-400"><strong class="text-body dark:text-gray-200">Mapping</strong> tiap kelas RS ke kode Aplicares</div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <div class="flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-[11px] font-bold shrink-0">3</div>
-                        <div class="text-[11px] text-muted dark:text-gray-400"><strong class="text-body dark:text-gray-200">Klik Daftarkan</strong> — proses semua kamar aktif</div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Mapping Kelas → Kode Aplicares --}}
-            <div class="px-5 py-3 border-b border-hairline-soft dark:border-gray-800 bg-blue-50/60 dark:bg-blue-900/10">
-                <div class="flex items-center justify-between gap-3 mb-2">
-                    <span class="text-xs font-semibold text-blue-700 dark:text-blue-300">
-                        Mapping Kelas RS &rarr; Kode Aplicares
-                        <span class="font-normal text-blue-500 dark:text-blue-400 ml-1">(untuk kamar yang belum punya kode)</span>
-                    </span>
-                    <x-secondary-button wire:click="muatReferensiKamarAplicares" wire:loading.attr="disabled"
-                        wire:target="muatReferensiKamarAplicares" class="!py-1 !px-2.5 !text-xs shrink-0">
-                        <x-loading size="xs" wire:loading wire:target="muatReferensiKamarAplicares" class="mr-1" />
-                        <x-ikon nama="muat-ulang" ukuran="w-3 h-3" class="mr-1" wire:loading.remove wire:target="muatReferensiKamarAplicares" />
-                        <span wire:loading.remove wire:target="muatReferensiKamarAplicares">Tarik Data Aplicares</span>
-                        <span wire:loading wire:target="muatReferensiKamarAplicares">Menarik&hellip;</span>
-                    </x-secondary-button>
-                </div>
-
-                {{-- Feedback error / empty --}}
-                @if ($aplRefError)
-                    <div class="mb-2 px-3 py-2 rounded border-l-4 border-red-500 bg-red-50 dark:bg-red-900/20">
-                        <div class="flex items-start gap-2">
-                            <svg class="w-4 h-4 text-red-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            <div class="flex-1 min-w-0">
-                                <div class="text-xs font-semibold text-red-700 dark:text-red-300">Gagal tarik referensi Aplicares</div>
-                                <div class="text-[11px] text-red-600 dark:text-red-400 break-words mt-0.5">{{ $aplRefError }}</div>
-                                <div class="text-[10px] text-red-500/80 mt-0.5">Cek koneksi API BPJS atau kredensial, lalu klik Tarik Data lagi.</div>
-                            </div>
-                        </div>
-                    </div>
-                @elseif ($sudahTarikAplRef && empty($aplRefList))
-                    <div class="mb-2 px-3 py-2 rounded border-l-4 border-amber-400 bg-amber-50 dark:bg-amber-900/20">
-                        <div class="flex items-start gap-2">
-                            <svg class="w-4 h-4 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            <div class="text-[11px] text-amber-700 dark:text-amber-400">
-                                <span class="font-semibold">Referensi kosong.</span> Berhasil terhubung ke Aplicares tapi tidak ada data kode kelas yang dikembalikan.
-                            </div>
-                        </div>
-                    </div>
-                @endif
-
-                @php $kelasList = DB::table('rsmst_class')->select('class_id', 'class_desc')->orderBy('class_id')->get(); @endphp
-                <div class="grid grid-cols-5 gap-3">
-                    @foreach ($kelasList as $kelas)
-                        <div>
-                            <x-input-label :value="$kelas->class_desc" class="truncate" :title="$kelas->class_desc" />
-                            <x-select-input wire:model.live="aplClassMap.{{ $kelas->class_id }}" class="mt-1 w-full">
-                                <option value="">—</option>
-                                @foreach ($aplRefList as $referensi)
-                                    <option value="{{ $referensi['kodekelas'] ?? '' }}">{{ $referensi['kodekelas'] ?? '' }}</option>
-                                @endforeach
-                                @if (empty($aplRefList) && !empty($aplClassMap[$kelas->class_id]))
-                                    <option value="{{ $aplClassMap[$kelas->class_id] }}" selected>{{ $aplClassMap[$kelas->class_id] }}</option>
-                                @endif
-                            </x-select-input>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-
-            {{-- Toolbar Aplicares + tombol Daftarkan --}}
-            <div class="px-5 py-3 border-b border-hairline-soft dark:border-gray-800 flex items-center justify-between gap-4 bg-surface-soft dark:bg-gray-800/60">
-                @if (!empty($aplBulkResults))
-                    @php
-                        $aplOk   = collect($aplBulkResults)->where('ok', true)->count();
-                        $aplFail = collect($aplBulkResults)->where('ok', false)->count();
-                        $aplSkip = collect($aplBulkResults)->where('ok', null)->count();
-                    @endphp
-                    <div class="flex items-center gap-3 text-xs">
-                        <span class="text-emerald-600 dark:text-emerald-400 font-mono font-semibold">{{ $aplOk }} ok</span>
-                        @if ($aplFail)<span class="text-red-600 dark:text-red-400 font-mono font-semibold">{{ $aplFail }} gagal</span>@endif
-                        @if ($aplSkip)<span class="text-muted-soft dark:text-gray-500 font-mono">{{ $aplSkip }} dilewati</span>@endif
-                        <span class="text-gray-300 dark:text-gray-600">&middot;</span>
-                        <span class="text-muted-soft dark:text-gray-500">{{ count($aplBulkResults) }} kamar</span>
-                    </div>
-                @else
-                    <span class="text-xs text-muted-soft dark:text-gray-500 italic">Belum diproses</span>
-                @endif
-                @can('master.kamar.ubah')
-                <x-info-button wire:click="sinkronBulkKamarKeAplicares" wire:loading.attr="disabled" wire:target="sinkronBulkKamarKeAplicares" class="shrink-0 gap-2">
-                    <x-loading size="xs" wire:loading wire:target="sinkronBulkKamarKeAplicares" />
-                    <x-ikon nama="setujui" wire:loading.remove wire:target="sinkronBulkKamarKeAplicares" />
-                    <span wire:loading.remove wire:target="sinkronBulkKamarKeAplicares">Daftarkan ke Aplicares</span>
-                    <span wire:loading wire:target="sinkronBulkKamarKeAplicares">Memproses&hellip;</span>
-                </x-info-button>
-                @endcan
-            </div>
-
-            {{-- Loading proses bulk --}}
-            <div wire:loading wire:target="sinkronBulkKamarKeAplicares" class="flex flex-col items-center justify-center py-10 text-sm text-muted-soft">
-                <x-loading size="md" class="block mb-2" />
-                Mendaftarkan semua kamar ke Aplicares&hellip;
-            </div>
-
-            {{-- Hasil bulk --}}
-            <div wire:loading.remove wire:target="sinkronBulkKamarKeAplicares">
-                @if (!empty($aplBulkResults))
-                    @include('pages.master.master-kamar.kelola-kamar.bulk-results', ['rows' => $aplBulkResults])
-                @endif
-            </div>
-        </div>
-    </div>
-
-    @endif
-
-    {{-- SECTION 3 — Data Terdaftar Aplicares Online --}}
-    <div class="flex-1 overflow-hidden flex flex-col">
-        @unless ($sudahTarikAplicares)
-            <div class="px-5 py-3 bg-blue-50/60 dark:bg-blue-900/10 border-b border-blue-100 dark:border-blue-900/40 shrink-0">
-                <div class="flex items-start gap-2 text-[11px] text-blue-700 dark:text-blue-300">
-                    <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <span>Klik <strong>Ambil Data Aplicares</strong> di bawah untuk tarik daftar kamar yang sudah terdaftar di BPJS. Setelah ditarik, opsi <strong>Daftarkan Massal</strong> akan muncul di atas untuk tambah kamar yang belum terdaftar.</span>
-                </div>
-            </div>
-        @endunless
-        {{-- Toolbar: Ambil Data + Hapus Semua --}}
-        <div class="flex items-center justify-between px-5 py-3 border-b border-hairline-soft dark:border-gray-800 shrink-0">
-            <span class="text-sm font-semibold text-body dark:text-gray-200">Data Kamar Terdaftar di Aplicares BPJS</span>
-            <div class="flex items-center gap-2">
-                @if (!empty($aplicaresData) && auth()->user()->can('master.kamar.ubah'))
-                    <x-confirm-button variant="danger"
-                        action="hapusSemuaDariAplicares()"
-                        title="Hapus Semua dari Aplicares"
-                        :message="'Yakin hapus SEMUA ' . count($aplicaresData) . ' ruangan dari Aplicares BPJS? Aksi ini TIDAK BISA DIBATALKAN — semua data ketersediaan kamar di sisi BPJS akan dihapus dan perlu didaftarkan ulang.'"
-                        confirmText="Ya, hapus semua" cancelText="Batal"
-                        class="text-xs">
-                        <x-ikon nama="hapus" ukuran="w-3 h-3" class="mr-1" />
-                        Hapus Semua ({{ count($aplicaresData) }})
+            <div class="flex flex-wrap items-center justify-end gap-2 whitespace-nowrap lg:flex-nowrap shrink-0">
+                @if ($bolehUbah && $jumlahPerluDicek > 0)
+                    <x-confirm-button variant="primary" action="selaraskanSemuaAplicares()" title="Selaraskan Semua dengan Master Kamar RS"
+                        :message="'Samakan isi Aplicares BPJS dengan master kamar RS sekarang? ' . $rekap['status']['tanpaKamar'] . ' dihapus (tak ada di RS), ' . $rekap['status']['belum'] . ' didaftarkan, ' . $rekap['status']['bedaKelas'] . ' didaftarkan ulang (kelas beda), ' . ($rekap['status']['selisih'] + $rekap['status']['bedaNama']) . ' disamakan (kapasitas/nama). Kamar yang mapping-nya kosong atau belum punya bed dilewati.'"
+                        confirmText="Ya, selaraskan" cancelText="Batal">
+                        <x-ikon nama="proses" />
+                        Selaraskan Semua ({{ $jumlahPerluDicek }})
                     </x-confirm-button>
                 @endif
-                <x-secondary-button wire:click="muatDaftarKamarTerdaftarAplicares" wire:loading.attr="disabled" wire:target="muatDaftarKamarTerdaftarAplicares,hapusSemuaDariAplicares">
-                    <x-loading size="xs" wire:loading wire:target="muatDaftarKamarTerdaftarAplicares,hapusSemuaDariAplicares" class="mr-1" />
-                    <x-ikon nama="muat-ulang" ukuran="w-3 h-3" class="mr-1" wire:loading.remove wire:target="muatDaftarKamarTerdaftarAplicares,hapusSemuaDariAplicares" />
-                    <span wire:loading.remove wire:target="muatDaftarKamarTerdaftarAplicares,hapusSemuaDariAplicares">
-                        {{ empty($aplicaresData) ? 'Ambil Data Aplicares' : 'Perbarui Data' }}
-                    </span>
-                    <span wire:loading wire:target="muatDaftarKamarTerdaftarAplicares">Mengambil data…</span>
-                    <span wire:loading wire:target="hapusSemuaDariAplicares">Menghapus semua…</span>
+                @if ($bolehUbah && $rekap['status']['tanpaKamar'] > 0)
+                    <x-confirm-button variant="danger-soft" action="hapusYangTakAdaDiRs()" title="Hapus yang Tak Ada di RS"
+                        :message="'Hapus ' . $rekap['status']['tanpaKamar'] . ' ruang dari Aplicares BPJS yang kamarnya tidak ada atau non aktif di master kamar RS? Acuannya database RS.'"
+                        confirmText="Ya, hapus" cancelText="Batal">
+                        <x-ikon nama="hapus" />
+                        Hapus yang Tak Ada di RS ({{ $rekap['status']['tanpaKamar'] }})
+                    </x-confirm-button>
+                @endif
+                @if (!empty($aplicaresData) && $bolehUbah)
+                    <x-confirm-button variant="danger" action="hapusSemuaDariAplicares()" title="Hapus Semua dari Aplicares"
+                        :message="'Yakin hapus SEMUA ' . count($aplicaresData) . ' ruangan dari Aplicares BPJS? Aksi ini TIDAK BISA DIBATALKAN — semua data ketersediaan kamar di sisi BPJS akan dihapus dan perlu didaftarkan ulang.'"
+                        confirmText="Ya, hapus semua" cancelText="Batal">
+                        <x-ikon nama="hapus" />
+                        Hapus Semua
+                    </x-confirm-button>
+                @endif
+                <x-secondary-button type="button" wire:click="muatDaftarKamarTerdaftarAplicares" wire:loading.attr="disabled" wire:target="{{ $targetMuat }}"
+                    title="Tarik ulang data dari API Aplicares BPJS">
+                    <x-loading size="xs" wire:loading wire:target="{{ $targetMuat }}" />
+                    <x-ikon nama="muat-ulang" wire:loading.remove wire:target="{{ $targetMuat }}" />
+                    Tarik Ulang dari BPJS
                 </x-secondary-button>
+                <x-toolbar-refresh-reset :label="null" />
             </div>
         </div>
+    </div>
 
-        @if ($aplicaresError)
-            <div class="px-5 py-4 bg-red-50 dark:bg-red-900/20 shrink-0 border-l-4 border-red-500">
-                <div class="flex items-start gap-3">
-                    <svg class="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                    <div class="flex-1 min-w-0">
-                        <div class="text-sm font-semibold text-red-700 dark:text-red-300">Gagal menarik data dari Aplicares</div>
-                        <div class="mt-1 text-xs text-red-600 dark:text-red-400 break-words">{{ $aplicaresError }}</div>
-                        <div class="mt-2 text-xs text-red-500/80 dark:text-red-400/80">Cek koneksi ke API BPJS, kredensial, atau coba klik <strong>Ambil Data Aplicares</strong> lagi.</div>
-                    </div>
-                </div>
+    {{-- ══ REKAP (strip ala daftar kamar; chip status & kelas bisa diklik = filter) ══ --}}
+    @if ($sudahTarikAplicares && $aplicaresError === '')
+        <div class="flex flex-wrap items-center gap-4 px-5 py-2 text-xs border-b border-hairline bg-surface-soft dark:border-gray-800 dark:bg-gray-800/40 shrink-0">
+            <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded bg-surface-card dark:bg-gray-700/60 font-semibold text-[10px] uppercase tracking-wider text-muted dark:text-gray-300">Aplicares</span>
+                <span class="text-muted dark:text-gray-400">Ruang</span>
+                <span class="font-bold text-ink dark:text-gray-200">{{ $rekap['ruang'] }}</span>
+                <span class="text-hairline dark:text-gray-600">|</span>
+                <span class="text-muted dark:text-gray-400">Kapasitas</span>
+                <span class="font-bold text-ink dark:text-gray-200">{{ $rekap['kapasitas'] }}</span>
+                <span class="text-hairline dark:text-gray-600">|</span>
+                <span class="inline-block w-2 h-2 rounded-full bg-success"></span>
+                <span class="text-muted dark:text-gray-400">Tersedia</span>
+                <span class="font-bold text-success dark:text-emerald-400">{{ $rekap['tersedia'] }}</span>
             </div>
-        @else
-            {{-- Loading --}}
-            <div wire:loading wire:target="muatDaftarKamarTerdaftarAplicares" class="flex-1 flex flex-col items-center justify-center text-sm text-muted-soft">
-                <x-loading size="md" class="block mb-2" />
-                Memuat data dari Aplicares…
+            <span class="hidden w-px h-4 sm:inline-block bg-hairline dark:bg-gray-600"></span>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded bg-surface-card dark:bg-gray-700/60 font-semibold text-[10px] uppercase tracking-wider text-muted dark:text-gray-300">Perlu Dicek</span>
+                @foreach ($this::LABEL_STATUS as $kodeStatus => $labelStatus)
+                    @if ($rekap['status'][$kodeStatus] > 0)
+                        <button type="button" wire:click="pilihStatus('{{ $kodeStatus }}')" wire:key="chip-status-{{ $kodeStatus }}"
+                            class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full transition {{ $filterStatus === $kodeStatus ? $gayaStatus[$kodeStatus]['aktif'] : $gayaStatus[$kodeStatus]['chip'] . ' hover:bg-surface-card dark:hover:bg-gray-700' }}">
+                            <span class="inline-block w-2 h-2 rounded-full {{ $filterStatus === $kodeStatus ? 'bg-white' : $gayaStatus[$kodeStatus]['titik'] }}"></span>
+                            {{ $labelStatus }} <span class="font-bold">{{ $rekap['status'][$kodeStatus] }}</span>
+                        </button>
+                    @endif
+                @endforeach
+                @if (array_sum($rekap['status']) === 0)
+                    <span class="font-semibold text-success dark:text-emerald-400">Semua selaras</span>
+                @endif
             </div>
-
-            {{-- Rekap per kelas + Mismatch badge --}}
-            @if (!empty($aplicaresData))
-                @php
-                    $aplRekap = collect($aplicaresData)
-                        ->groupBy(fn($ruangAplicares) => $ruangAplicares['kodekelas'] ?? ($ruangAplicares['kode_kelas'] ?? '-'))
-                        ->map(fn($ruangPerKelas) => [
-                            'jumlah_ruang'    => $ruangPerKelas->count(),
-                            'total_kapasitas' => $ruangPerKelas->sum('kapasitas'),
-                            'total_tersedia'  => $ruangPerKelas->sum('tersedia'),
-                        ]);
-                    $aplTotalRuang     = collect($aplicaresData)->count();
-                    $aplTotalKapasitas = collect($aplicaresData)->sum('kapasitas');
-                    $aplTotalTersedia  = collect($aplicaresData)->sum('tersedia');
-                    $aplMismatchCount  = collect($aplicaresData)->filter(function ($ruangAplicares) {
-                        $kodeRuang = (string) ($ruangAplicares['koderuang'] ?? ($ruangAplicares['kode_ruang'] ?? ''));
-                        $online = (int) ($ruangAplicares['kapasitas'] ?? 0);
-                        $lokal  = (int) ($this->bedCountLokal[$kodeRuang] ?? 0);
-                        return $kodeRuang !== '' && $online !== $lokal;
-                    })->count();
-                @endphp
-                <div wire:loading.remove wire:target="muatDaftarKamarTerdaftarAplicares"
-                    class="px-5 py-2.5 border-b border-blue-100 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-900/10 shrink-0 flex flex-wrap gap-3 items-center">
-                    <span class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 self-center mr-1">Rekap per Kelas:</span>
-                    @foreach ($aplRekap as $kode => $ruangAplicares)
-                        <div class="flex items-center gap-1.5 bg-canvas dark:bg-gray-800 border border-blue-200 dark:border-blue-800 rounded-lg px-2.5 py-1 text-[11px]">
-                            <span class="font-mono font-bold text-blue-700 dark:text-blue-300">{{ $kode }}</span>
-                            <span class="text-gray-300 dark:text-gray-600">·</span>
-                            <span class="text-muted dark:text-gray-400">{{ $ruangAplicares['jumlah_ruang'] }} ruang</span>
-                            <span class="text-gray-300 dark:text-gray-600">·</span>
-                            <span class="text-body dark:text-gray-200">Kap: <span class="font-semibold">{{ $ruangAplicares['total_kapasitas'] }}</span></span>
-                            <span class="text-gray-300 dark:text-gray-600">·</span>
-                            <span class="text-emerald-600 dark:text-emerald-400">Tersedia: <span class="font-semibold">{{ $ruangAplicares['total_tersedia'] }}</span></span>
-                        </div>
+            @if (!empty($rekap['perKelas']))
+                <span class="hidden w-px h-4 sm:inline-block bg-hairline dark:bg-gray-600"></span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded bg-surface-card dark:bg-gray-700/60 font-semibold text-[10px] uppercase tracking-wider text-muted dark:text-gray-300">Per Kelas</span>
+                    @foreach ($rekap['perKelas'] as $kodeKelas => $rekapKelas)
+                        @php $kelasAktif = $filterKelas !== '' && $filterKelas === (string) $kodeKelas; @endphp
+                        <button type="button" wire:click="pilihKelas('{{ $kodeKelas }}')" wire:key="chip-kelas-{{ $kodeKelas }}"
+                            title="{{ $labelKelasAplicares[$kodeKelas] ?? $kodeKelas }} — {{ $rekapKelas['ruang'] }} ruang, tersedia {{ $rekapKelas['tersedia'] }} dari {{ $rekapKelas['kapasitas'] }}"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border transition {{ $kelasAktif ? 'bg-blue-600 border-blue-600 text-white' : 'border-blue-200 bg-canvas text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:bg-gray-800 dark:text-blue-300 dark:hover:bg-blue-900/20' }}">
+                            <span class="font-mono font-bold">{{ $kodeKelas !== '' ? $kodeKelas : '-' }}</span>
+                            <span class="{{ $kelasAktif ? 'text-white/80' : 'text-muted dark:text-gray-400' }}">{{ $rekapKelas['ruang'] }} · {{ $rekapKelas['tersedia'] }}/{{ $rekapKelas['kapasitas'] }}</span>
+                        </button>
                     @endforeach
-                    <div class="ml-auto flex items-center gap-2">
-                        @if ($aplMismatchCount > 0)
-                            <div class="flex items-center gap-1.5 bg-amber-500 dark:bg-amber-600 rounded-lg px-2.5 py-1 text-[11px] text-white font-semibold" title="Kamar yang kapasitas online-nya beda dengan jumlah bed lokal">
-                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
-                                <span>{{ $aplMismatchCount }} Selisih Kapasitas</span>
-                            </div>
-                        @endif
-                        <div class="flex items-center gap-1.5 bg-blue-600 dark:bg-blue-700 rounded-lg px-2.5 py-1 text-[11px] text-white font-semibold">
-                            <span>Total:</span>
-                            <span>{{ $aplTotalRuang }} ruang</span>
-                            <span class="opacity-60">·</span>
-                            <span>Kap: {{ $aplTotalKapasitas }}</span>
-                            <span class="opacity-60">·</span>
-                            <span>Tersedia: {{ $aplTotalTersedia }}</span>
-                        </div>
-                    </div>
                 </div>
             @endif
+        </div>
+    @endif
 
-            {{-- Tabel --}}
-            @php
-                $aplicaresDataSorted = collect($aplicaresData)
-                    ->sortBy(fn($ruangAplicares) => $ruangAplicares['namaruang'] ?? ($ruangAplicares['nama_ruang'] ?? ''))
-                    ->values()
-                    ->all();
-            @endphp
-            <div wire:loading.remove wire:target="muatDaftarKamarTerdaftarAplicares" class="flex-1 overflow-auto">
-                <table class="min-w-full text-sm">
-                    <thead class="sticky top-0 z-10 bg-surface-card dark:bg-gray-800 text-xs uppercase text-muted dark:text-gray-400">
-                        <tr>
-                            <th class="px-5 py-3 text-left font-semibold">Kode Ruang</th>
-                            <th class="px-5 py-3 text-left font-semibold">Nama Ruang</th>
-                            <th class="px-5 py-3 text-center font-semibold">Kelas</th>
-                            <th class="px-5 py-3 text-center font-semibold">Kapasitas</th>
-                            <th class="px-5 py-3 text-center font-semibold">Tersedia</th>
-                            <th class="px-5 py-3 text-center font-semibold">Pria</th>
-                            <th class="px-5 py-3 text-center font-semibold">Wanita</th>
-                            <th class="px-5 py-3 text-center font-semibold">Campuran</th>
-                            <th class="px-5 py-3 text-center font-semibold">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100 dark:divide-gray-700 text-muted dark:text-gray-400">
-                        @forelse ($aplicaresDataSorted as $aplic)
+    {{-- ══ GALAT API ══ --}}
+    @if ($aplicaresError)
+        <div class="px-5 py-4 border-l-4 border-red-500 bg-red-50 dark:bg-red-900/20 shrink-0">
+            <div class="text-sm font-semibold text-red-700 dark:text-red-300">Gagal menarik data dari Aplicares</div>
+            <div class="mt-1 text-xs text-red-700 break-words dark:text-red-400">{{ $aplicaresError }}</div>
+            <div class="mt-2 text-xs text-red-700 dark:text-red-400">Cek koneksi ke API BPJS / kredensial, lalu klik <strong>Tarik Ulang dari BPJS</strong>.</div>
+        </div>
+    @endif
+
+    {{-- ══ TABEL: kiri Master Kamar RS (acuan) + mapping (bisa diubah di sini) · kanan Aplicares BPJS (API) ══ --}}
+    <div class="flex-1 min-h-0 overflow-auto">
+        <div wire:loading.flex wire:target="{{ $targetMuat }}" class="flex-col items-center justify-center h-full gap-2 py-16 text-sm text-muted-soft">
+            <x-loading size="md" />
+            Memuat data dari Aplicares…
+        </div>
+        <table class="ds-table ds-table-entri table-fixed" wire:loading.remove wire:target="{{ $targetMuat }}">
+            {{-- Lebar tetap: kolom nama (Bangsal/Kamar & Ruang) berbagi sisa lebar sama rata supaya dua sisi sejajar --}}
+            <colgroup>
+                <col>
+                <col class="w-32">
+                <col class="w-20">
+                <col class="w-48">
+                <col>
+                <col class="w-40">
+                <col class="w-16">
+                <col class="w-20">
+                @if ($bolehUbah)
+                    <col class="w-48">
+                @endif
+            </colgroup>
+            <thead class="sticky top-0 z-10">
+                <tr class="text-left">
+                    <th colspan="4">Master Kamar RS (acuan)</th>
+                    <th colspan="4" class="border-l border-hairline dark:border-gray-700">Aplicares BPJS</th>
+                    @if ($bolehUbah)
+                        <th></th>
+                    @endif
+                </tr>
+                <tr class="text-left">
+                    <th>Bangsal / Kamar</th>
+                    <th>Kelas RS</th>
+                    <th class="ds-c" title="Jumlah bed kamar di master kamar">Kap. RS</th>
+                    <th>Mapping Aplicares</th>
+                    <th class="border-l border-hairline dark:border-gray-700">Ruang</th>
+                    <th>Kelas BPJS</th>
+                    <th class="ds-c">Kap.</th>
+                    <th class="ds-c" title="Angka dari BPJS — diperbarui lewat program Update TT">Tersedia</th>
+                    @if ($bolehUbah)
+                        <th>Aksi</th>
+                    @endif
+                </tr>
+            </thead>
+            <tbody>
+                @forelse ($rows as $row)
+                    @php
+                        $aplicares = $row['aplicares'];
+                        $kamar = $row['kamar'];
+                        $status = $row['status'];
+                    @endphp
+                    <tr wire:key="pemetaan-aplicares-{{ $row['kunci'] }}" class="{{ $status !== '' ? $gayaStatus[$status]['baris'] : '' }}">
+                        {{-- ── Kiri: Master Kamar RS (acuan) ── --}}
+                        @if ($kamar)
+                            <td>
+                                <div class="text-xs text-muted dark:text-gray-400">{{ $kamar['namaBangsal'] !== '' ? $kamar['namaBangsal'] : '-' }}</div>
+                                <div class="font-semibold text-ink dark:text-white">
+                                    {{ $kamar['namaKamar'] }}
+                                    <span class="ml-1 text-xs font-normal font-mono text-muted dark:text-gray-400">{{ $kamar['roomId'] }}</span>
+                                    @unless ($kamar['aktif'])
+                                        <x-badge variant="gray">Non Aktif</x-badge>
+                                    @endunless
+                                </div>
+                                @if (!$kamar['aktif'] && $aplicares)
+                                    <div class="mt-0.5 text-[11px] italic text-muted dark:text-gray-400">Non aktif di RS — hapus dari BPJS</div>
+                                @endif
+                            </td>
+                            <td class="text-sm">{{ $kamar['kelasRs'] !== '' ? $kamar['kelasRs'] : '-' }}</td>
+                            <td class="ds-c font-mono font-semibold">
+                                <span @class(['px-1.5 py-0.5 rounded', 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $aplicares && $aplicares['kapasitas'] !== $kamar['jumlahBed']])>{{ $kamar['jumlahBed'] }}</span>
+                            </td>
+                            <td>
+                                @if ($bolehUbah)
+                                    <div class="w-full">
+                                        <x-select-input wire:key="mapping-{{ $row['kunci'] }}-{{ $kamar['kodeKelasMapping'] }}"
+                                            wire:change="simpanKodeAplicares('{{ $kamar['roomId'] }}', $event.target.value)"
+                                            :error="$status === 'bedaKelas'">
+                                            <option value="" @selected($kamar['kodeKelasMapping'] === '')>— Belum dipilih —</option>
+                                            @if ($kamar['kodeKelasMapping'] !== '' && !isset($labelKelasAplicares[$kamar['kodeKelasMapping']]))
+                                                <option value="{{ $kamar['kodeKelasMapping'] }}" selected>{{ $kamar['kodeKelasMapping'] }} (tak dikenal)</option>
+                                            @endif
+                                            @foreach ($labelKelasAplicares as $kodeKelas => $namaKelas)
+                                                <option value="{{ $kodeKelas }}" @selected($kamar['kodeKelasMapping'] === $kodeKelas)>{{ $kodeKelas }} — {{ $namaKelas }}</option>
+                                            @endforeach
+                                        </x-select-input>
+                                    </div>
+                                @else
+                                    <span class="font-mono text-sm">{{ $kamar['kodeKelasMapping'] !== '' ? $kamar['kodeKelasMapping'] : '-' }}</span>
+                                @endif
+                                @if ($status === 'bedaKelas')
+                                    <div class="mt-1 text-[11px] text-violet-700 dark:text-violet-400">
+                                        {{ $kamar['kodeKelasMapping'] === '' ? 'Mapping kosong' : 'Beda dengan kelas di BPJS' }} ({{ $aplicares['kodeKelas'] }})
+                                    </div>
+                                @endif
+                            </td>
+                        @else
+                            <td colspan="4">
+                                <span class="text-sm italic text-muted dark:text-gray-400">Kode ruang {{ $aplicares['kodeRuang'] }} tidak ada di master kamar RS — hapus dari BPJS</span>
+                            </td>
+                        @endif
+
+                        {{-- ── Kanan: Aplicares BPJS ── --}}
+                        @if ($aplicares)
+                            <td class="border-l border-hairline dark:border-gray-700">
+                                <div @class(['font-semibold', 'text-ink dark:text-white' => $status !== 'bedaNama', 'px-1 -mx-1 rounded bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300' => $status === 'bedaNama'])>{{ $aplicares['namaRuang'] !== '' ? $aplicares['namaRuang'] : '-' }}</div>
+                                @if ($status === 'bedaNama')
+                                    <div class="mt-0.5 text-[11px] text-orange-700 dark:text-orange-400">Di RS: {{ $kamar['namaRuangRs'] }}</div>
+                                @endif
+                                <div class="mt-0.5 text-xs font-mono text-muted dark:text-gray-400">{{ $aplicares['kodeRuang'] !== '' ? $aplicares['kodeRuang'] : '-' }}</div>
+                            </td>
+                            <td>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 whitespace-nowrap">
+                                    {{ $aplicares['kodeKelas'] !== '' ? $aplicares['kodeKelas'] : '-' }}{{ isset($labelKelasAplicares[$aplicares['kodeKelas']]) ? ' — ' . $labelKelasAplicares[$aplicares['kodeKelas']] : '' }}
+                                </span>
+                            </td>
                             @php
-                                $koderuang       = $aplic['koderuang'] ?? ($aplic['kode_ruang'] ?? '');
-                                $kodekelas       = $aplic['kodekelas'] ?? ($aplic['kode_kelas'] ?? '');
-                                $kapasitasOnline = (int) ($aplic['kapasitas'] ?? 0);
-                                $kapasitasLokal  = (int) ($this->bedCountLokal[$koderuang] ?? 0);
-                                $isMismatch      = $koderuang !== '' && $kapasitasOnline !== $kapasitasLokal;
+                                $kapasitasBeda = $kamar && $aplicares['kapasitas'] !== $kamar['jumlahBed'];
                             @endphp
-                            <tr wire:key="aplicares-{{ $koderuang ?: $loop->index }}" class="hover:bg-surface-soft dark:hover:bg-gray-800/50 transition {{ $isMismatch ? 'bg-amber-50/40 dark:bg-amber-900/10' : '' }}">
-                                <td class="px-5 py-3 font-mono font-semibold">{{ $koderuang ?: '-' }}</td>
-                                <td class="px-5 py-3">{{ $aplic['namaruang'] ?? ($aplic['nama_ruang'] ?? '-') }}</td>
-                                <td class="px-5 py-3 text-center">
-                                    <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
-                                        {{ $kodekelas ?: '-' }}
-                                    </span>
-                                </td>
-                                <td class="px-5 py-3 text-center font-mono font-semibold">
-                                    @if ($isMismatch)
-                                        <div class="inline-flex items-center gap-1.5" title="Online: {{ $kapasitasOnline }} · Lokal (rsmst_beds): {{ $kapasitasLokal }}">
-                                            <span class="text-amber-600 dark:text-amber-400">{{ $kapasitasOnline }}</span>
-                                            <span class="text-muted-soft">/</span>
-                                            <span class="text-body dark:text-gray-200">{{ $kapasitasLokal }}</span>
-                                            <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
-                                        </div>
-                                    @else
-                                        {{ $kapasitasOnline }}
-                                    @endif
-                                </td>
-                                <td class="px-5 py-3 text-center font-mono font-semibold text-emerald-600 dark:text-emerald-400">{{ $aplic['tersedia'] ?? '-' }}</td>
-                                <td class="px-5 py-3 text-center font-mono text-muted dark:text-gray-400">{{ $aplic['tersediapria'] ?? '-' }}</td>
-                                <td class="px-5 py-3 text-center font-mono text-muted dark:text-gray-400">{{ $aplic['tersediawanita'] ?? '-' }}</td>
-                                <td class="px-5 py-3 text-center font-mono text-muted dark:text-gray-400">{{ $aplic['tersediapriawanita'] ?? '-' }}</td>
-                                <td class="px-5 py-3 text-center">
-                                    <div class="flex items-center justify-center gap-1.5">
-                                        @can('master.kamar.ubah')
-                                        @if ($isMismatch)
+                            <td class="ds-c font-mono font-semibold">
+                                <span @class(['px-1.5 py-0.5 rounded', 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $kapasitasBeda])
+                                    @if ($kapasitasBeda) title="Di BPJS {{ $aplicares['kapasitas'] }}, di RS {{ $kamar['jumlahBed'] }} bed" @endif>{{ $aplicares['kapasitas'] }}</span>
+                            </td>
+                            <td class="ds-c font-mono font-semibold">
+                                <span class="text-success dark:text-emerald-400">{{ $aplicares['tersedia'] }}</span>
+                            </td>
+                        @else
+                            <td colspan="4" class="border-l border-hairline dark:border-gray-700">
+                                <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-red-700 dark:text-red-400">
+                                    <span class="inline-block w-2 h-2 bg-red-500 rounded-full"></span>
+                                    Belum terdaftar di Aplicares
+                                </span>
+                            </td>
+                        @endif
+
+                        {{-- ── Aksi ke Aplicares ── --}}
+                        @if ($bolehUbah)
+                            <td>
+                                @if ($aplicares)
+                                    {{-- Hapus selalu di kiri (lurus satu kolom); Daftarkan Ulang / Samakan di kanannya sesuai status --}}
+                                    <div class="flex flex-wrap items-center justify-start gap-1.5">
+                                        <x-confirm-button variant="danger-soft"
+                                            :action="'hapusKamarDariAplicares(\'' . $aplicares['kodeKelas'] . '\', \'' . $aplicares['kodeRuang'] . '\')'"
+                                            title="Hapus dari Aplicares"
+                                            :message="'Hapus ruangan ' . $aplicares['kodeRuang'] . ' (' . $aplicares['kodeKelas'] . ') dari Aplicares BPJS?'"
+                                            confirmText="Ya, hapus" cancelText="Batal">
+                                            <x-ikon nama="hapus" />
+                                            Hapus
+                                        </x-confirm-button>
+                                        @if ($status === 'bedaKelas' && $this->alasanTakBisaDaftar($kamar) === '')
+                                            <x-confirm-button variant="primary"
+                                                :action="'daftarkanUlangAplicares(\'' . $aplicares['kodeKelas'] . '\', \'' . $kamar['roomId'] . '\')'"
+                                                title="Daftarkan Ulang dengan Kelas RS"
+                                                :message="'Ruang ' . $aplicares['kodeRuang'] . ' terdaftar di BPJS sebagai ' . $aplicares['kodeKelas'] . ', mapping RS ' . $kamar['kodeKelasMapping'] . ' (' . ($labelKelasAplicares[$kamar['kodeKelasMapping']] ?? '') . '). Hapus baris ' . $aplicares['kodeKelas'] . ' di BPJS lalu daftarkan sebagai ' . $kamar['kodeKelasMapping'] . '?'"
+                                                confirmText="Ya, daftarkan ulang" cancelText="Batal">
+                                                <x-ikon nama="kirim" />
+                                                Daftarkan Ulang
+                                            </x-confirm-button>
+                                        @endif
+                                        @if (in_array($status, ['selisih', 'bedaNama'], true))
+                                            @php
+                                                $perubahan = [];
+                                                if ($aplicares['kapasitas'] !== $kamar['jumlahBed']) {
+                                                    $perubahan[] = 'kapasitas ' . $aplicares['kapasitas'] . ' → ' . $kamar['jumlahBed'];
+                                                }
+                                                if ($this::normalNama($aplicares['namaRuang']) !== $this::normalNama($kamar['namaRuangRs'])) {
+                                                    $perubahan[] = 'nama "' . $aplicares['namaRuang'] . '" → "' . $kamar['namaRuangRs'] . '"';
+                                                }
+                                            @endphp
                                             <x-confirm-button variant="secondary"
-                                                :action="'samakanKapasitasAplicares(\'' . $kodekelas . '\', \'' . $koderuang . '\')'"
-                                                title="Samakan Kapasitas"
-                                                :message="'Samakan kapasitas ruangan ' . $koderuang . ' di Aplicares dari ' . $kapasitasOnline . ' menjadi ' . $kapasitasLokal . ' (sesuai rsmst_beds)?'"
+                                                :action="'samakanKapasitasAplicares(\'' . $aplicares['kodeKelas'] . '\', \'' . $aplicares['kodeRuang'] . '\')'"
+                                                title="Samakan dengan RS"
+                                                :message="'Samakan ruang ' . $aplicares['kodeRuang'] . ' di Aplicares dengan master kamar RS: ' . implode(', ', $perubahan) . '?'"
                                                 confirmText="Ya, samakan" cancelText="Batal">
-                                                <x-ikon nama="muat-ulang" ukuran="w-3 h-3" />
+                                                <x-ikon nama="muat-ulang" />
                                                 Samakan
                                             </x-confirm-button>
                                         @endif
-                                        <x-confirm-button variant="danger-soft"
-                                            :action="'hapusKamarDariAplicares(\'' . $kodekelas . '\', \'' . $koderuang . '\')'"
-                                            title="Hapus Aplicares"
-                                            :message="'Hapus ruangan ' . $koderuang . ' (' . $kodekelas . ') dari Aplicares BPJS?'"
-                                            confirmText="Ya, hapus" cancelText="Batal"
-                                            class="text-xs">
-                                            <x-ikon nama="hapus" ukuran="w-3 h-3" />
-                                            Hapus
-                                        </x-confirm-button>
-                                        @endcan
                                     </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="9" class="px-5 py-16">
-                                    @if ($sudahTarikAplicares)
-                                        <div class="flex flex-col items-center gap-2 text-center">
-                                            <svg class="w-8 h-8 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                            </svg>
-                                            <div class="text-sm font-semibold text-amber-700 dark:text-amber-400">Data tidak tersedia</div>
-                                            <p class="text-xs text-muted dark:text-gray-400 max-w-md">
-                                                Berhasil terhubung ke Aplicares BPJS, tapi belum ada kamar yang terdaftar di sisi BPJS.
-                                                Buka <strong>Section Daftarkan Massal</strong> di atas untuk mulai mendaftarkan kamar.
-                                            </p>
-                                        </div>
+                                @elseif ($kamar)
+                                    @php $alasanTakBisa = $this->alasanTakBisaDaftar($kamar); @endphp
+                                    @if ($alasanTakBisa === '')
+                                        <x-confirm-button variant="primary"
+                                            :action="'daftarkanKeAplicares(\'' . $kamar['roomId'] . '\')'"
+                                            title="Daftarkan ke Aplicares BPJS"
+                                            :message="'Daftarkan ' . $kamar['namaBangsal'] . ' - ' . $kamar['namaKamar'] . ' ke Aplicares BPJS sebagai ' . $kamar['kodeKelasMapping'] . ' (' . ($labelKelasAplicares[$kamar['kodeKelasMapping']] ?? '') . '), kode ruang ' . $kamar['roomId'] . ', kapasitas ' . $kamar['jumlahBed'] . ' bed?'"
+                                            confirmText="Ya, daftarkan" cancelText="Batal">
+                                            <x-ikon nama="kirim" />
+                                            Daftarkan ke BPJS
+                                        </x-confirm-button>
                                     @else
-                                        <div class="flex flex-col items-center gap-2 text-center text-muted-soft dark:text-gray-500 italic text-sm">
-                                            Belum ada data. Klik <strong>Ambil Data Aplicares</strong> untuk memuat.
-                                        </div>
+                                        <span class="text-xs italic text-muted dark:text-gray-400">{{ $alasanTakBisa }}</span>
                                     @endif
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            @if (!empty($aplicaresData))
-                <div wire:loading.remove wire:target="muatDaftarKamarTerdaftarAplicares"
-                    class="px-5 py-2 border-t border-hairline-soft dark:border-gray-800 text-xs text-muted-soft dark:text-gray-500 shrink-0">
-                    {{ count($aplicaresData) }} data ruangan
-                </div>
-            @endif
-        @endif
+                                @endif
+                            </td>
+                        @endif
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="{{ $bolehUbah ? 9 : 8 }}" class="px-6 py-16 text-center text-muted dark:text-gray-400">
+                            @if (!$sudahTarikAplicares)
+                                Memuat data dari Aplicares…
+                            @elseif ($aplicaresError !== '')
+                                Data belum bisa ditampilkan.
+                            @elseif (empty($this->barisPemetaan))
+                                Belum ada ruangan di Aplicares maupun kamar aktif di master.
+                            @else
+                                Tidak ada baris yang cocok dengan filter.
+                            @endif
+                        </td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
+
+    {{-- ══ KAKI ══ --}}
+    @if ($sudahTarikAplicares && $aplicaresError === '')
+        <div class="px-4 py-2 text-xs border-t bg-canvas border-hairline text-muted dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400 shrink-0">
+            Menampilkan {{ count($rows) }} dari {{ count($this->barisPemetaan) }} baris ·
+            Mapping Aplicares tersimpan di master kamar begitu dipilih (belum dikirim ke BPJS).
+        </div>
+    @endif
 </div>
