@@ -224,8 +224,8 @@ new class extends Component {
                 'formEntryObat.productId' => 'bail|required|exists:immst_products,product_id',
                 'formEntryObat.price' => 'bail|required|numeric|min:0',
                 'formEntryObat.qty' => 'bail|required|numeric|min:1',
-                'formEntryObat.carapakai' => 'bail|required|numeric|min:1',
-                'formEntryObat.kapsul' => 'bail|required|numeric|min:1',
+                'formEntryObat.carapakai' => 'bail|required|max:25',
+                'formEntryObat.kapsul' => 'bail|required|max:25',
                 'formEntryObat.takar' => 'bail|required|string',
                 'formEntryObat.expDate' => 'bail|required|date_format:d/m/Y',
                 'formEntryObat.catatanKhusus' => 'bail|nullable|string',
@@ -453,8 +453,8 @@ new class extends Component {
         }
 
         $this->validateOnly('editRow.qty', ['editRow.qty' => 'required|numeric|min:1'], ['editRow.qty.required' => 'Qty wajib diisi.', 'editRow.qty.min' => 'Qty minimal 1.']);
-        $this->validateOnly('editRow.carapakai', ['editRow.carapakai' => 'required|numeric|min:1'], ['editRow.carapakai.required' => 'x/Hari wajib diisi.']);
-        $this->validateOnly('editRow.kapsul', ['editRow.kapsul' => 'required|numeric|min:1'], ['editRow.kapsul.required' => 'Per minum wajib diisi.']);
+        $this->validateOnly('editRow.carapakai', ['editRow.carapakai' => 'required|max:25'], ['editRow.carapakai.required' => 'x/Hari wajib diisi.']);
+        $this->validateOnly('editRow.kapsul', ['editRow.kapsul' => 'required|max:25'], ['editRow.kapsul.required' => 'Per minum wajib diisi.']);
         $this->validateOnly('editRow.takar', ['editRow.takar' => 'required|string'], ['editRow.takar.required' => 'Takar wajib diisi.']);
         $this->validateOnly('editRow.expDate', ['editRow.expDate' => 'required|date_format:d/m/Y'], ['editRow.expDate.required' => 'Exp. Date wajib diisi.', 'editRow.expDate.date_format' => 'Format harus dd/mm/yyyy.']);
 

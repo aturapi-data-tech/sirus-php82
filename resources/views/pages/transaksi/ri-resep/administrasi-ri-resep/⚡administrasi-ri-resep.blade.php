@@ -228,8 +228,8 @@ new class extends Component {
                 'formEntryObat.productId' => 'required|exists:immst_products,product_id',
                 'formEntryObat.price' => 'required|numeric|min:0',
                 'formEntryObat.qty' => 'required|numeric|min:1',
-                'formEntryObat.carapakai' => 'required|numeric|min:1',
-                'formEntryObat.kapsul' => 'required|numeric|min:1',
+                'formEntryObat.carapakai' => 'required|max:25',
+                'formEntryObat.kapsul' => 'required|max:25',
                 'formEntryObat.takar' => 'required|string',
                 'formEntryObat.expDate' => 'required|date_format:d/m/Y',
             ],
@@ -317,8 +317,8 @@ new class extends Component {
         $this->validate(
             [
                 'editRow.qty' => 'required|numeric|min:1',
-                'editRow.carapakai' => 'required|numeric|min:1',
-                'editRow.kapsul' => 'required|numeric|min:1',
+                'editRow.carapakai' => 'required|max:25',
+                'editRow.kapsul' => 'required|max:25',
                 'editRow.takar' => 'required|string',
                 'editRow.expDate' => 'required|date_format:d/m/Y',
             ],
