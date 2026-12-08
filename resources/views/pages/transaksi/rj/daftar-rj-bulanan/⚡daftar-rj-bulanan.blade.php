@@ -122,9 +122,9 @@ new class extends Component {
      * ------------------------- */
     /*
      | NOTE: Modul ini untuk casemix/admin/tu — fokus ke administrasi BPJS &
-     | iDRG/INACBG. Aksi yang aktif: Kirim iDRG, Administrasi (view-only),
-     | Berkas BPJS, Hapus.
-     | Aksi pelayanan harian (Task ID, Rekam Medis, Modul Dokumen, Satu Sehat)
+     | iDRG/INACBG. Aksi yang aktif: Rekam Medis (modal EMR sama dgn Pelayanan),
+     | Kirim iDRG, Administrasi (view-only), Berkas BPJS, Hapus.
+     | Aksi pelayanan harian lain (Task ID, Satu Sehat)
      | dan aksi mutasi data (Create, Edit) sengaja dihilangkan dari scope
      | bulanan. Administrasi DIBUKA tapi force read-only (lihat
      | openAdministrasi() — dispatch readOnly:true) supaya Casemix bisa
@@ -139,6 +139,13 @@ new class extends Component {
     public function openIdrg(string $rjNo): void
     {
         $this->dispatch('daftar-rj.idrg.open', rjNo: $rjNo);
+    }
+
+    // Rekam Medis — modal EMR yang sama dengan Pelayanan RJ (emr-coding-rj, dipasang di bawah).
+    #[Authorize('rj.daftar-bulanan.bukaRekamMedis')]
+    public function openRekamMedis(int $rjNo): void
+    {
+        $this->dispatch('emr-rj.rekam-medis.open', rjNo: $rjNo);
     }
 
     // Buka modal Administrasi dalam mode view-only — Casemix verifikasi tagihan vs klaim.
@@ -662,6 +669,22 @@ new class extends Component {
 
                                                             {{-- GRID 2 KOLOM --}}
                                                             <div class="grid grid-cols-2 gap-1 items-stretch">
+                                                            @can('rj.daftar-bulanan.bukaRekamMedis')
+                                                                <x-dropdown-link href="#"
+                                                                    wire:click.prevent="openRekamMedis({{ $row->rj_no }})"
+                                                                    class="px-3 py-2 text-sm rounded-lg h-full bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:hover:bg-green-900/40">
+                                                                    <div class="flex items-start gap-2">
+                                                                        <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                                                                        </svg>
+                                                                        <span class="min-w-0">
+                                                                            <span class="block font-semibold">Rekam Medis</span>
+                                                                            <span class="block text-xs font-normal text-muted dark:text-gray-400">Pasien</span>
+                                                                        </span>
+                                                                    </div>
+                                                                </x-dropdown-link>
+                                                            @endcan
+
                                                             @can('rj.daftar-bulanan.bukaAdministrasi')
                                                                 @if ($row->rj_status === 'L')
                                                                 <x-dropdown-link href="#"
@@ -750,6 +773,10 @@ new class extends Component {
             <livewire:pages::transaksi.rj.administrasi-rj.administrasi-rj wire:key="administrasi-rj-readonly" />
             <livewire:pages::transaksi.rj.daftar-rj-bulanan.berkas-bpjs-rj-actions
                 wire:key="berkas-bpjs-rj-actions" />
+            {{-- Rekam Medis: modal EMR + Coding SATUSEHAT RJ sama dengan Pelayanan RJ (listen 'emr-rj.rekam-medis.open');
+                 Modul Dokumen ikut dipasang karena tombolnya ada di footer EMR. --}}
+            <livewire:pages::transaksi.rj.emr-coding-rj.emr-coding-rj wire:key="emr-coding-rj" />
+            <livewire:pages::transaksi.rj.emr-rj.modul-dokumen.modul-dokumen-rj wire:key="modul-dokumen-rj" />
 
         </div>
     </div>
