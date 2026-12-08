@@ -1,14 +1,20 @@
 <x-pdf.layout-etiket>
 
+    {{-- Printer thermal: tepi kiri ±2–3 mm tak tercetak → isi digeser ke kanan (padding-left).
+         Semua teks HITAM pekat (abu jadi titik-titik pudar di thermal). Font Helvetica (Foxit memakai
+         Arial — lebar sama); JANGAN DejaVu Sans: terlalu lebar. Isi wajib muat 1 label (1 halaman PDF):
+         halaman kedua = label kedua terbuang. --}}
+    <div style="padding-left:3mm; font-family:Helvetica, Arial, sans-serif; color:#000;">
+
     {{-- HEADER --}}
-    <table class="w-full pb-1 mb-1 border-b border-gray-400" cellpadding="0" cellspacing="0">
+    <table class="w-full border-b border-black" style="padding-bottom:0.6mm; margin-bottom:0.8mm;" cellpadding="0" cellspacing="0">
         <tr>
-            <td class="pr-1 align-middle" style="width:auto;">
+            <td class="align-middle" style="width:6mm; padding-right:1mm;">
                 <img src="{{ public_path('images/Logo Persegi.png') }}" alt="Logo RS" class="object-contain"
-                    style="height:6mm; width:auto;">
+                    style="height:5.5mm; width:auto;">
             </td>
             <td class="text-left align-middle">
-                <div class="font-bold text-gray-900" style="font-size:7pt;">RUMAH SAKIT ISLAM MADINAH</div>
+                <div class="font-bold" style="font-size:7pt;">RUMAH SAKIT ISLAM MADINAH</div>
             </td>
         </tr>
     </table>
@@ -35,27 +41,34 @@
     @endphp
 
     {{-- font-size pakai inline style — kelas arbitrary (text-[..px]) belum tentu ada di CSS build PDF --}}
-    <div class="font-bold text-black" style="font-size:11px; line-height:1.25;">
+    @php
+        // Nama panjang (>24 huruf) dikecilkan supaya tetap 1 baris & label tak meluber ke halaman kedua
+        $nama = strtoupper($data['regName'] ?? '-') . ' / ' . $lp;
+    @endphp
+    <div class="font-bold" style="font-size:10.5px; line-height:1.2;">
         No. RM : {{ $data['regNo'] ?? '-' }}
     </div>
-    <div class="font-bold text-black" style="font-size:10px; line-height:1.25;">
+    <div class="font-bold" style="font-size:9.5px; line-height:1.2;">
         NIK : {{ $nik !== '' ? $nik : '-' }}
     </div>
-    <div class="font-bold text-black" style="font-size:12px; line-height:1.25; margin-top:0.7mm;">
-        {{ strtoupper($data['regName'] ?? '-') }} / {{ $lp }}
+    <div class="font-bold" style="font-size:{{ mb_strlen($nama) > 28 ? '9.5px' : '12px' }}; line-height:1.2; margin-top:0.5mm;">
+        {{ $nama }}
     </div>
-    <div class="text-black" style="font-size:10px; line-height:1.3; margin-top:0.7mm;">
+    <div style="font-size:8.5px; line-height:1.25; margin-top:0.5mm;">
         {{ $data['tglLahir'] ?? '-' }} / {{ isset($data['umurTahun']) ? $data['umurTahun'] . ' tahun' : '-' }} /
         {{ strtoupper($data['tempatLahir'] ?? '-') }}
     </div>
     @if ($phone !== '')
-        <div class="text-black" style="font-size:10px; line-height:1.3;">({{ $phone }})</div>
+        <div style="font-size:8.5px; line-height:1.25;">({{ $phone }})</div>
     @endif
-    <div class="text-black" style="font-size:10px; line-height:1.3;">
-        {{ strtoupper(\Illuminate\Support\Str::limit($full, 50)) }}
+    <div style="font-size:8.5px; line-height:1.25;">
+        {{-- maks ±2 baris; lebih dari itu label meluber ke halaman kedua --}}
+        {{ strtoupper(\Illuminate\Support\Str::limit($full, 70)) }}
     </div>
 
     {{-- BARCODE: di-off dulu — space dipakai memperbesar tulisan.
          Nyalakan lagi: {!! DNS1D::getBarcodeHTML($data['regNo'] ?? '0', 'C39', 1.1, 16, 'black', false) !!} --}}
+
+    </div>
 
 </x-pdf.layout-etiket>

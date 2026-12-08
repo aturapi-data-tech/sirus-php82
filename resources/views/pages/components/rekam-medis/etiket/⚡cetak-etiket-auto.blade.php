@@ -12,11 +12,11 @@
  *   → load data pasien
  *   → generate PDF (template sama dengan cetak-etiket-print.blade.php)
  *   → encode base64
- *   → dispatch 'cetak-etiket-auto.send-to-agent' ke browser
- *   → JS listener fetch ke http://localhost:9999/cetak-pdf
+ *   → dispatch 'cetak-etiket-auto-kirim-agent' ke browser
+ *   → listener Alpine (.window) fetch ke http://localhost:9999/cetak-pdf
  *   → agent decode + simpan temp + print silent ke printer "etiket"
  *
- * Komponen ini invisible (rendered as <div> kosong + <script>).
+ * Komponen ini invisible (rendered as <div> kosong ber-x-data).
  * Mount sekali per halaman: <livewire:pages::components.rekam-medis.etiket.cetak-etiket-auto wire:key="..." />
  */
 
@@ -44,11 +44,11 @@ new class extends Component {
 
         $dataPasien = $pasienData['pasien'];
 
-        // Hitung umur realtime
+        // Hitung umur realtime — sama dengan cetak-etiket (unduh): template memakai umurTahun ("63 tahun")
         if (!empty($dataPasien['tglLahir'])) {
-            $dataPasien['thn'] = Carbon::createFromFormat('d/m/Y', $dataPasien['tglLahir'])
-                ->diff(Carbon::now(config('app.timezone')))
-                ->format('%y Thn, %m Bln %d Hr');
+            $umur = Carbon::createFromFormat('d/m/Y', $dataPasien['tglLahir'])->diff(Carbon::now(config('app.timezone')));
+            $dataPasien['thn'] = $umur->format('%y Thn, %m Bln %d Hr');
+            $dataPasien['umurTahun'] = $umur->y;
         }
 
         $pdf = Pdf::loadView('pages.components.rekam-medis.etiket.cetak-etiket-print', [
@@ -61,41 +61,27 @@ new class extends Component {
         $base64 = base64_encode($pdf->output());
         $filename = 'etiket-' . ($dataPasien['regNo'] ?? $regNo) . '.pdf';
 
-        $this->dispatch(
-            'cetak-etiket-auto.send-to-agent',
-            pdfBase64: $base64,
-            printerKey: 'etiket',
-            filename: $filename,
-        );
+        // Nama event TANPA titik: di Alpine x-on, titik dibaca sebagai modifier.
+        $this->dispatch('cetak-etiket-auto-kirim-agent', pdfBase64: $base64, printerKey: 'etiket', filename: $filename);
     }
 };
 
 ?>
 
-<div>
-    {{-- JS listener: terima event dari Livewire → fetch ke local print agent --}}
-    <script>
-        document.addEventListener('livewire:init', () => {
-            Livewire.on('cetak-etiket-auto.send-to-agent', async ({ pdfBase64, printerKey, filename }) => {
-                try {
-                    const res = await fetch('http://localhost:9999/cetak-pdf', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ pdfBase64, printerKey, filename })
-                    });
-                    const data = await res.json();
-                    if (data.ok) {
-                        Livewire.dispatch('toast', { type: 'success', message: data.msg });
-                    } else {
-                        Livewire.dispatch('toast', { type: 'error', message: data.msg });
-                    }
-                } catch (e) {
-                    Livewire.dispatch('toast', {
-                        type: 'error',
-                        message: 'Print agent tidak aktif di PC ini. Pastikan service SirusPrintAgent jalan (cek http://localhost:9999/health).'
-                    });
-                }
+{{-- Listener Alpine .window (pola sama dengan Cetak Semua etiket obat): terpasang kapan pun komponen dirender,
+     tidak bergantung pada 'livewire:init' yang hanya sekali di awal halaman. --}}
+<div x-data="{
+    async kirim(d) {
+        try {
+            const res = await fetch('http://localhost:9999/cetak-pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pdfBase64: d.pdfBase64, printerKey: d.printerKey, filename: d.filename })
             });
-        });
-    </script>
-</div>
+            const data = await res.json();
+            Livewire.dispatch('toast', { type: data.ok ? 'success' : 'error', message: data.msg });
+        } catch (e) {
+            Livewire.dispatch('toast', { type: 'error', message: 'Print agent tidak aktif di PC ini. Pastikan service SirusPrintAgent jalan (cek http://localhost:9999/health).' });
+        }
+    }
+}" x-on:cetak-etiket-auto-kirim-agent.window="kirim($event.detail)"></div>
