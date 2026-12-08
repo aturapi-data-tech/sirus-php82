@@ -58,13 +58,14 @@
         {{ $data['tglLahir'] ?? '-' }} / {{ isset($data['umurTahun']) ? $data['umurTahun'] . ' tahun' : '-' }} /
         {{ strtoupper($data['tempatLahir'] ?? '-') }}
     </div>
-    @if ($phone !== '')
-        <div style="font-size:8.5px; line-height:1.25;">({{ $phone }})</div>
-    @endif
     <div style="font-size:8.5px; line-height:1.25;">
         {{-- maks ±2 baris; lebih dari itu label meluber ke halaman kedua --}}
         {{ strtoupper(\Illuminate\Support\Str::limit($full, 70)) }}
     </div>
+    {{-- No HP di bawah alamat, diberi jarak sedikit --}}
+    @if ($phone !== '')
+        <div style="font-size:8.5px; line-height:1.25; margin-top:1mm;">({{ $phone }})</div>
+    @endif
 
     {{-- BARCODE: di-off dulu — space dipakai memperbesar tulisan.
          Nyalakan lagi: {!! DNS1D::getBarcodeHTML($data['regNo'] ?? '0', 'C39', 1.1, 16, 'black', false) !!} --}}

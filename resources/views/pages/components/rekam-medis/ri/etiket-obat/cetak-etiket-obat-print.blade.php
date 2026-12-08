@@ -18,6 +18,12 @@
         $namaPasien = strtoupper($item->reg_name ?? '-');
         $lpRm = $lp . ' / ' . ($item->reg_no ?? '-');
 
+        // Ttl model etiket pendaftaran: "tgl lahir / umur tahun / KOTA LAHIR"
+        $ttl = ($item->birth_date ?? '-') . ' / '
+            . (isset($data['umurTahun']) ? $data['umurTahun'] . ' tahun' : '-') . ' / '
+            . strtoupper($item->birth_place ?? '-');
+        $hurufTtl = mb_strlen($ttl) <= 32 ? '9px' : (mb_strlen($ttl) <= 37 ? '8px' : '7.5px');
+
         // Teks panjang → huruf dikecilkan supaya etiket tetap 1 halaman (6x4 cm)
         $panjangNama = mb_strlen($namaPasien . ' / ' . $lpRm);
         $panjangObat = mb_strlen($item->product_name ?? '');
@@ -61,7 +67,7 @@
         <tr>
             <td class="align-top">Ttl</td>
             <td class="align-top">:</td>
-            <td class="align-top">{{ strtoupper($item->birth_place ?? '-') }} - {{ $item->birth_date ?? '-' }}</td>
+            <td class="align-top" style="font-size:{{ $hurufTtl }};">{{ $ttl }}</td>
         </tr>
         <tr>
             {{-- jarak pemisah identitas pasien ↔ obat --}}
