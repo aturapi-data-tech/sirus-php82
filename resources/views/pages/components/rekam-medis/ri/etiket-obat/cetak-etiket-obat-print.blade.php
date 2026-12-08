@@ -15,12 +15,16 @@
 
         // "2 X SEHARI 1 Sendok Makan" — salep/obat luar tanpa x/hari → hanya takaran
         $aturan = trim(($kaliSehari !== '' ? $kaliSehari . ' X SEHARI ' : '') . trim($perMinum . ' ' . $takar));
-        $namaPasien = strtoupper($item->reg_name ?? '-') . ' / ' . $lp . ' / ' . ($item->reg_no ?? '-');
+        $namaPasien = strtoupper($item->reg_name ?? '-');
+        $lpRm = $lp . ' / ' . ($item->reg_no ?? '-');
 
         // Teks panjang → huruf dikecilkan supaya etiket tetap 1 halaman (6x4 cm)
-        $panjangNama = mb_strlen($namaPasien);
+        $panjangNama = mb_strlen($namaPasien . ' / ' . $lpRm);
         $panjangObat = mb_strlen($item->product_name ?? '');
-        $hurufNamaPasien = $panjangNama > 38 ? '7.5px' : ($panjangNama > 32 ? '8px' : '9px');
+        // ≤28 huruf muat 1 baris di 10px; lebih panjang → 9px dan boleh 2 baris
+        // ("L / No RM" tak pernah dipenggal, lihat span nowrap); >40 huruf → 7.5px + jarak ke Obat dirapatkan
+        // (3 baris + obat & keterangan panjang = ED meluber ke halaman berikut)
+        $hurufNamaPasien = $panjangNama <= 28 ? '10px' : ($panjangNama <= 40 ? '9px' : '7.5px');
         $hurufObat = $panjangObat > 30 ? '8.5px' : ($panjangObat > 22 ? '9px' : '10.5px');
         $hurufAturan = mb_strlen($aturan) > 26 ? '9px' : '10.5px';
         $hurufKet = mb_strlen($ket) > 30 ? '8px' : '9.5px';
@@ -52,7 +56,7 @@
         <tr>
             <td class="align-top" style="width:8.5mm;">Nama</td>
             <td class="align-top" style="width:2mm;">:</td>
-            <td class="align-top font-bold" style="font-size:{{ $hurufNamaPasien }};">{{ $namaPasien }}</td>
+            <td class="align-top font-bold" style="font-size:{{ $hurufNamaPasien }}; line-height:1.15;">{{ $namaPasien }} / <span style="white-space:nowrap;">{{ $lpRm }}</span></td>
         </tr>
         <tr>
             <td class="align-top">Ttl</td>
@@ -61,7 +65,7 @@
         </tr>
         <tr>
             {{-- jarak pemisah identitas pasien ↔ obat --}}
-            <td colspan="3" style="height:2mm;"></td>
+            <td colspan="3" style="height:{{ $panjangNama > 40 ? '0.8mm' : '2mm' }};"></td>
         </tr>
         <tr>
             <td class="align-top">Obat</td>
