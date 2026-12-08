@@ -1,10 +1,12 @@
 {{-- resources/views/pages/components/rekam-medis/ugd/etiket-obat/cetak-etiket-obat-print.blade.php --}}
 <x-pdf.layout-etiket>
 
+    {{-- Satu etiket = satu halaman; banyak obat (Cetak Semua) → halaman berurutan --}}
+    @foreach ($data['daftarObat'] as $item)
     @php
-        $item = $data['obat'];
         $lp = ($item->sex ?? '') === 'L' ? 'L' : ((($item->sex ?? '') === 'P') ? 'P' : '-');
     @endphp
+    <div @if (!$loop->last) style="page-break-after: always;" @endif>
 
     {{-- HEADER --}}
     <table class="w-full pb-1 mb-1 border-b border-gray-400" cellpadding="0" cellspacing="0">
@@ -62,4 +64,6 @@
             </td>
         </tr>
     </table>
+    </div>
+    @endforeach
 </x-pdf.layout-etiket>

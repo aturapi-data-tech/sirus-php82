@@ -625,6 +625,37 @@ new class extends Component {
         $this->dispatch('cetak-etiket-obat.open', rjObatNo: $rjobatDtl);
     }
 
+    /** Cetak semua etiket kunjungan ini — hanya baris yang toggle Etiket-nya aktif (etiket_status = 1). */
+    public function cetakEtiketSemua(): void
+    {
+        if (!$this->rjNo) {
+            return;
+        }
+        if (!collect($this->rjObat)->contains(fn($o) => (string) $o['etiketStatus'] === '1')) {
+            $this->dispatch('toast', type: 'warning', message: 'Tidak ada obat dengan toggle Etiket aktif.');
+            return;
+        }
+        $this->dispatch('cetak-etiket-obat.open-semua', rjNo: (int) $this->rjNo);
+    }
+
+    /** Toggle ikut/tidaknya satu obat di Cetak Semua Etiket (kolom etiket_status 1/0). */
+    public function toggleEtiket(int $rjobatDtl): void
+    {
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang, transaksi terkunci.');
+            return;
+        }
+
+        $idx = collect($this->rjObat)->search(fn($o) => $o['rjobatDtl'] === $rjobatDtl);
+        if ($idx === false) {
+            return;
+        }
+        $baru = (string) $this->rjObat[$idx]['etiketStatus'] === '1' ? 0 : 1;
+
+        DB::table('rstxn_rjobats')->where('rjobat_dtl', $rjobatDtl)->where('rj_no', $this->rjNo)->update(['etiket_status' => $baru]);
+        $this->rjObat[$idx]['etiketStatus'] = $baru;
+    }
+
     /* ===============================
      | RESET FORM ENTRY
      =============================== */
@@ -827,7 +858,14 @@ new class extends Component {
                             <th class="px-3 py-3 text-right">Harga</th>
                             <th class="px-3 py-3 text-right">Total</th>
                             <th class="px-3 py-3">Signa</th>
-                            <th class="px-3 py-3 text-center">Etiket</th>
+                            <th class="px-3 py-3 text-center">
+                                <div class="flex items-center justify-center gap-2">
+                                    <span>Etiket</span>
+                                    @if (!empty($rjObat))
+                                        <x-cetak-button wire:click="cetakEtiketSemua" title="Cetak semua etiket yang toggle-nya aktif" />
+                                    @endif
+                                </div>
+                            </th>
                             @if (!$isFormLocked)
                                 <th class="w-24 px-3 py-3 text-center">Aksi</th>
                             @endif
@@ -941,7 +979,7 @@ new class extends Component {
                                             </div>
                                             <div class="w-24">
                                                 <x-input-label value="Etiket" class="mb-1" />
-                                                <x-cetak-button wire:click="cetakEtiketItem({{ $item['rjobatDtl'] }})" label="Etiket" title="Cetak etiket obat ini" />
+                                                <x-cetak-button wire:click="cetakEtiketItem({{ $item['rjobatDtl'] }})" title="Cetak etiket obat ini" />
                                             </div>
                                             @if (!$isFormLocked)
                                                 <div class="flex items-center gap-2 pb-0.5 shrink-0">
@@ -1110,8 +1148,15 @@ new class extends Component {
                                         </div>
                                     </td>
                                     {{-- Etiket --}}
-                                    <td class="px-3 py-1.5 text-center whitespace-nowrap">
-                                        <x-cetak-button wire:click="cetakEtiketItem({{ $item['rjobatDtl'] }})" label="Etiket" title="Cetak etiket obat ini" />
+                                    <td class="px-3 py-1.5 whitespace-nowrap">
+                                        {{-- Toggle = ikut Cetak Semua Etiket; ikon printer = cetak etiket baris ini saja --}}
+                                        <div class="flex items-center justify-center gap-2">
+                                            <x-toggle :current="(string) $item['etiketStatus']" trueValue="1" falseValue="0"
+                                                :disabled="$isFormLocked"
+                                                wireClick="toggleEtiket({{ $item['rjobatDtl'] }})"
+                                                title="Ikut dicetak di Cetak Semua Etiket" />
+                                            <x-cetak-button wire:click="cetakEtiketItem({{ $item['rjobatDtl'] }})" title="Cetak etiket obat ini" />
+                                        </div>
                                     </td>
                                     {{-- Aksi --}}
                                     @if (!$isFormLocked)
