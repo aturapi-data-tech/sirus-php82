@@ -15,7 +15,15 @@
 
         // "2 X SEHARI 1 Sendok Makan" — salep/obat luar tanpa x/hari → hanya takaran
         $aturan = trim(($kaliSehari !== '' ? $kaliSehari . ' X SEHARI ' : '') . trim($perMinum . ' ' . $takar));
-        $namaPanjang = mb_strlen($item->product_name ?? '') > 26;
+        $namaPasien = strtoupper($item->reg_name ?? '-') . ' / ' . $lp . ' / ' . ($item->reg_no ?? '-');
+
+        // Teks panjang → huruf dikecilkan supaya etiket tetap 1 halaman (6x4 cm)
+        $panjangNama = mb_strlen($namaPasien);
+        $panjangObat = mb_strlen($item->product_name ?? '');
+        $hurufNamaPasien = $panjangNama > 38 ? '7.5px' : ($panjangNama > 32 ? '8px' : '9px');
+        $hurufObat = $panjangObat > 30 ? '8.5px' : ($panjangObat > 22 ? '9px' : '10.5px');
+        $hurufAturan = mb_strlen($aturan) > 26 ? '9px' : '10.5px';
+        $hurufKet = mb_strlen($ket) > 30 ? '8px' : '9.5px';
     @endphp
     {{-- Printer thermal: tepi kiri ±2–3 mm tak tercetak → isi digeser ke kanan (padding-left).
          Semua teks HITAM pekat (abu/merah jadi titik-titik pudar di thermal). Font Helvetica (Foxit
@@ -30,22 +38,22 @@
                     style="height:5mm; width:auto;">
             </td>
             <td class="text-center align-middle">
-                <div class="font-bold" style="font-size:8.5px; line-height:1.1;">"RUMAH SAKIT ISLAM MADINAH"</div>
-                <div style="font-size:6.5px; line-height:1.1;">Unit Gawat Darurat</div>
+                <div class="font-bold" style="font-size:9px; line-height:1.1;">"RUMAH SAKIT ISLAM MADINAH"</div>
+                <div style="font-size:7px; line-height:1.1;">Unit Gawat Darurat</div>
             </td>
         </tr>
     </table>
 
-    <div class="text-right" style="font-size:7.5px; line-height:1.3; margin-top:0.3mm;">
+    <div class="text-right" style="font-size:8px; line-height:1.3; margin-top:0.3mm;">
         Tanggal : {{ $tanggal }}
     </div>
 
     {{-- BARIS "Label : isi" — kolom label & titik dua lebar tetap supaya isi sejajar --}}
-    <table class="w-full" style="font-size:8px; line-height:1.2;" cellpadding="0" cellspacing="0">
+    <table class="w-full" style="font-size:9px; line-height:1.2;" cellpadding="0" cellspacing="0">
         <tr>
-            <td class="align-top" style="width:7.5mm;">Nama</td>
+            <td class="align-top" style="width:8.5mm;">Nama</td>
             <td class="align-top" style="width:2mm;">:</td>
-            <td class="align-top font-bold">{{ strtoupper($item->reg_name ?? '-') }} / {{ $lp }} / {{ $item->reg_no ?? '-' }}</td>
+            <td class="align-top font-bold" style="font-size:{{ $hurufNamaPasien }};">{{ $namaPasien }}</td>
         </tr>
         <tr>
             <td class="align-top">Ttl</td>
@@ -53,33 +61,34 @@
             <td class="align-top">{{ strtoupper($item->birth_place ?? '-') }} - {{ $item->birth_date ?? '-' }}</td>
         </tr>
         <tr>
-            <td colspan="3" style="height:0.8mm;"></td>
+            {{-- jarak pemisah identitas pasien ↔ obat --}}
+            <td colspan="3" style="height:2mm;"></td>
         </tr>
         <tr>
             <td class="align-top">Obat</td>
             <td class="align-top">:</td>
-            <td class="align-top font-bold" style="font-size:{{ $namaPanjang ? '8px' : '9px' }};">{{ $item->product_name ?? '-' }}</td>
+            <td class="align-top font-bold" style="font-size:{{ $hurufObat }}; line-height:1.15;">{{ $item->product_name ?? '-' }}</td>
         </tr>
         <tr>
             <td class="align-top">Sehari</td>
             <td class="align-top">:</td>
-            <td class="align-top font-bold" style="font-size:9.5px; line-height:1.15;">
+            <td class="align-top font-bold" style="font-size:{{ $hurufAturan }}; line-height:1.15;">
                 @if ($aturan !== '')
                     {{ $aturan }}
                 @elseif ($ket === '')
                     -
                 @endif
                 @if ($ket !== '')
-                    <div style="font-size:8.5px;">( {{ strtoupper($ket) }} )</div>
+                    <div style="font-size:{{ $hurufKet }};">( {{ strtoupper($ket) }} )</div>
                 @endif
             </td>
         </tr>
-        <tr>
-            <td class="align-top">ED</td>
-            <td class="align-top">:</td>
-            <td class="align-top font-bold">{{ $item->exp_date ?? '-' }}</td>
-        </tr>
     </table>
+
+    {{-- ED rata kanan, sejajar "Tanggal" di atas --}}
+    <div class="text-right" style="font-size:9px; line-height:1.2; margin-top:0.3mm;">
+        ED : {{ $item->exp_date ?? '-' }}
+    </div>
     </div>
     @endforeach
 </x-pdf.layout-etiket>
