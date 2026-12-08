@@ -60,7 +60,7 @@ new class extends Component {
 ?>
 
 <div class="min-h-screen bg-surface-soft dark:bg-gray-900">
-    <div class="px-4 pt-2 pb-4 mx-auto max-w-[1920px]">
+    <div class="px-4 py-4 mx-auto max-w-[1920px]">
 
         {{-- HEADER --}}
         {{-- <div class="flex items-center justify-between mb-4">
@@ -73,34 +73,30 @@ new class extends Component {
         </div> --}}
         {{-- TAB NAV + AKSI --}}
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            {{-- Varian chip. Prop color sengaja dilepas: varian chip & card selalu
-                 memakai warna brand untuk state aktif (lihat komponen tab), jadi
-                 emerald/rose/blue tak lagi berpengaruh. --}}
-            <x-tabs variant="chip">
+            {{-- Gaya tab disamakan dengan halaman Kasir: underline berwarna per jalur --}}
+            <x-tabs variant="underline" class="flex-wrap flex-1 min-w-0">
                 @if ($this->bolehTab('rj'))
-                    <x-tab :active="$activeTab === 'rj'" wire:click="setTab('rj')">Rawat Jalan</x-tab>
+                    <x-tab :active="$activeTab === 'rj'" color="emerald" wire:click="setTab('rj')">Rawat Jalan</x-tab>
                 @endif
                 @if ($this->bolehTab('ugd'))
-                    <x-tab :active="$activeTab === 'ugd'" wire:click="setTab('ugd')">UGD</x-tab>
+                    <x-tab :active="$activeTab === 'ugd'" color="rose" wire:click="setTab('ugd')">UGD</x-tab>
                 @endif
                 @if ($this->bolehTab('ri'))
-                    <x-tab :active="$activeTab === 'ri'" wire:click="setTab('ri')">Rawat Inap</x-tab>
+                    <x-tab :active="$activeTab === 'ri'" color="blue" wire:click="setTab('ri')">Rawat Inap</x-tab>
                 @endif
             </x-tabs>
 
             @if ($this->bolehCekSaldo())
                 <x-outline-button type="button" wire:click="openCekSaldo"
                     wire:loading.attr="disabled" wire:target="openCekSaldo" class="shrink-0 px-3 py-1.5 text-sm">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2-8h8a2 2 0 012 2v6a2 2 0 01-2 2H9a2 2 0 01-2-2v-6a2 2 0 012-2zm5 5a1 1 0 11-2 0 1 1 0 012 0z" />
-                    </svg>
+                    <x-ikon nama="cari" />
                     Cek Saldo Kas
                 </x-outline-button>
             @endif
         </div>
 
         {{-- TAB CONTENT --}}
-        <div class="mt-2">
+        <div class="mt-4">
             @if ($activeTab === '')
                 <div class="p-6 text-sm text-center border border-dashed border-gray-300 rounded-xl text-muted bg-canvas dark:border-gray-600 dark:bg-gray-900 dark:text-gray-400">
                     Anda belum memiliki hak akses ke tab mana pun di halaman ini.

@@ -487,19 +487,31 @@ new class extends Component {
                 }
 
                 // Guard: belum ada transaksi layanan.
-                $adaTransaksi =
-                    DB::table('rstxn_ugdactemps')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_ugdaccdocs')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_ugdactparams')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_ugdobats')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_ugdlabs')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_ugdrads')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_ugdothers')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_ugdoks')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_ugdcashins')->where('rj_no', $this->rjNo)->exists();
+                // Sebut tab mana yang masih berisi data — baris bertarif Rp 0 pun tetap menahan Batal.
+                $petaTabelTab = [
+                    'rstxn_ugdactemps' => 'Jasa Karyawan',
+                    'rstxn_ugdaccdocs' => 'Jasa Dokter',
+                    'rstxn_ugdactparams' => 'Jasa Medis',
+                    'rstxn_ugdobats' => 'Obat',
+                    'rstxn_ugdlabs' => 'Laboratorium',
+                    'rstxn_ugdrads' => 'Radiologi',
+                    'rstxn_ugdothers' => 'Lain-Lain',
+                    'rstxn_ugdoks' => 'Tindakan Operasi',
+                    'rstxn_ugdcashins' => 'Riwayat Pembayaran',
+                ];
+                $tabBerisi = [];
+                foreach ($petaTabelTab as $tabel => $namaTab) {
+                    $jumlahBaris = DB::table($tabel)->where('rj_no', $this->rjNo)->count();
+                    if ($jumlahBaris > 0) {
+                        $tabBerisi[] = $namaTab . ' (' . $jumlahBaris . ' baris)';
+                    }
+                }
 
-                if ($adaTransaksi) {
-                    throw new \RuntimeException('Sudah ada transaksi layanan / pembayaran — batal tidak bisa dilakukan.');
+                if ($tabBerisi) {
+                    throw new \RuntimeException(
+                        'Batal tidak bisa dilakukan karena masih ada data di: ' . implode(', ', $tabBerisi)
+                        . '. Hapus dulu baris tersebut (termasuk yang bernilai Rp 0), lalu ulangi Batal.'
+                    );
                 }
 
                 // Guard MUNDUR: UGD hasil transfer dari RJ menampung biaya RJ (tempadm_flag 'RJ'). Dibatalkan dari

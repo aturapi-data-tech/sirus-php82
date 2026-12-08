@@ -471,19 +471,31 @@ new class extends Component {
                 }
 
                 // Guard: belum ada transaksi layanan (batal hanya untuk pendaftaran/kunjungan yang belum jalan).
-                $adaTransaksi =
-                    DB::table('rstxn_rjactemps')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_rjaccdocs')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_rjactparams')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_rjobats')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_rjlabs')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_rjrads')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_rjothers')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_rjoks')->where('rj_no', $this->rjNo)->exists()
-                    || DB::table('rstxn_rjcashins')->where('rj_no', $this->rjNo)->exists();
+                // Sebut tab mana yang masih berisi data — baris bertarif Rp 0 pun tetap menahan Batal.
+                $petaTabelTab = [
+                    'rstxn_rjactemps' => 'Jasa Karyawan',
+                    'rstxn_rjaccdocs' => 'Jasa Dokter',
+                    'rstxn_rjactparams' => 'Jasa Medis',
+                    'rstxn_rjobats' => 'Obat',
+                    'rstxn_rjlabs' => 'Laboratorium',
+                    'rstxn_rjrads' => 'Radiologi',
+                    'rstxn_rjothers' => 'Lain-Lain',
+                    'rstxn_rjoks' => 'Tindakan Operasi',
+                    'rstxn_rjcashins' => 'Riwayat Pembayaran',
+                ];
+                $tabBerisi = [];
+                foreach ($petaTabelTab as $tabel => $namaTab) {
+                    $jumlahBaris = DB::table($tabel)->where('rj_no', $this->rjNo)->count();
+                    if ($jumlahBaris > 0) {
+                        $tabBerisi[] = $namaTab . ' (' . $jumlahBaris . ' baris)';
+                    }
+                }
 
-                if ($adaTransaksi) {
-                    throw new \RuntimeException('Sudah ada transaksi layanan / pembayaran — batal tidak bisa dilakukan.');
+                if ($tabBerisi) {
+                    throw new \RuntimeException(
+                        'Batal tidak bisa dilakukan karena masih ada data di: ' . implode(', ', $tabBerisi)
+                        . '. Hapus dulu baris tersebut (termasuk yang bernilai Rp 0), lalu ulangi Batal.'
+                    );
                 }
 
                 // Set Batal (soft). Task ID 99 (BPJS) TIDAK disentuh.
