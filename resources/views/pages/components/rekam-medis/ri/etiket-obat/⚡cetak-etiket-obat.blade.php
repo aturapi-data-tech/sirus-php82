@@ -28,23 +28,23 @@ new class extends Component {
     }
 
     /* ═══════════════════════════════════════
-     | CETAK SEMUA — seluruh obat satu resep (sls_no) yang etiket_status = 1
+     | CETAK SEMUA via sirus-print-agent (silent, printer "etiket") — seluruh obat satu resep (sls_no) yang etiket_status = 1
     ═══════════════════════════════════════ */
     #[On('cetak-etiket-obat-ri.open-semua')]
-    public function openSemua(int $slsNo = 0): mixed
+    public function openSemua(int $slsNo = 0): void
     {
         if (!$slsNo) {
             $this->dispatch('toast', type: 'error', message: 'Nomor transaksi tidak valid.');
-            return null;
+            return;
         }
 
         $daftarObat = $this->ambilObat('b.sls_no = :kunci AND b.etiket_status = 1', $slsNo);
         if (!$daftarObat) {
             $this->dispatch('toast', type: 'warning', message: 'Tidak ada obat dengan toggle Etiket aktif.');
-            return null;
+            return;
         }
 
-        return $this->unduhPdf($daftarObat, 'etiket-ri-semua-' . ($daftarObat[0]->reg_no ?? $slsNo) . '-' . $slsNo . '.pdf');
+        $this->kirimKeAgent($daftarObat, 'etiket-ri-semua-' . ($daftarObat[0]->reg_no ?? $slsNo) . '-' . $slsNo . '.pdf');
     }
 
     /** @return array<int, object> baris obat + identitas pasien, urut nomor detail */
@@ -78,7 +78,7 @@ new class extends Component {
         );
     }
 
-    private function unduhPdf(array $daftarObat, string $filename): mixed
+    private function buatPdf(array $daftarObat): mixed
     {
         // ── Hitung umur realtime — tahun saja (format etiket pasien, mis. "63 tahun"); pasien sama untuk semua baris ──
         $umurTahun = null;
@@ -97,10 +97,40 @@ new class extends Component {
         set_time_limit(300);
 
         // Paper 6x4cm dalam points — sama dengan layout-etiket (bukan A4!)
-        $pdf = Pdf::loadView('pages.components.rekam-medis.ri.etiket-obat.cetak-etiket-obat-print', ['data' => $data])->setPaper([0, 0, 170.08, 113.39]);
+        return Pdf::loadView('pages.components.rekam-medis.ri.etiket-obat.cetak-etiket-obat-print', ['data' => $data])->setPaper([0, 0, 170.08, 113.39]);
+    }
+
+    private function unduhPdf(array $daftarObat, string $filename): mixed
+    {
+        $pdf = $this->buatPdf($daftarObat);
 
         return response()->streamDownload(fn() => print $pdf->output(), $filename, ['Content-Type' => 'application/pdf']);
     }
+
+    /**
+     * Kirim PDF (base64) ke browser → Alpine di view ini POST ke http://localhost:9999/cetak-pdf
+     * (sirus-print-agent di PC user, sama dengan cetak-etiket-auto) → print silent ke printer "etiket".
+     */
+    private function kirimKeAgent(array $daftarObat, string $filename): void
+    {
+        $pdf = $this->buatPdf($daftarObat);
+
+        $this->dispatch('etiket-obat-ri-kirim-agent', pdfBase64: base64_encode($pdf->output()), printerKey: 'etiket', filename: $filename, jumlah: count($daftarObat));
+    }
 };
 ?>
-<div></div>
+<div x-data="{
+    async kirim(d) {
+        try {
+            const res = await fetch('http://localhost:9999/cetak-pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pdfBase64: d.pdfBase64, printerKey: d.printerKey, filename: d.filename })
+            });
+            const data = await res.json();
+            Livewire.dispatch('toast', { type: data.ok ? 'success' : 'error', message: data.ok ? (d.jumlah + ' etiket dikirim ke printer. ' + (data.msg ?? '')) : data.msg });
+        } catch (e) {
+            Livewire.dispatch('toast', { type: 'error', message: 'Print agent tidak aktif di PC ini. Pastikan service SirusPrintAgent jalan (cek http://localhost:9999/health).' });
+        }
+    }
+}" x-on:etiket-obat-ri-kirim-agent.window="kirim($event.detail)"></div>

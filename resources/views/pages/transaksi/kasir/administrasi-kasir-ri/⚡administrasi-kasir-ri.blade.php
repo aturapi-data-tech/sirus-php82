@@ -945,7 +945,13 @@ new class extends Component {
                                                     <div class="flex items-center justify-center gap-2">
                                                         <span>Etiket</span>
                                                         @if (!empty($items))
-                                                            <x-cetak-button wire:click="cetakEtiketSemua" title="Cetak semua etiket yang toggle-nya aktif" />
+                                                            {{-- Cetak Semua = langsung ke printer "etiket" via sirus-print-agent (bukan unduh PDF) --}}
+                                                            <x-secondary-button type="button" wire:click="cetakEtiketSemua" class="!p-2.5"
+                                                                wire:loading.attr="disabled" wire:target="cetakEtiketSemua"
+                                                                title="Cetak semua etiket yang toggle-nya aktif — langsung ke printer etiket (print agent)">
+                                                                <span wire:loading.remove wire:target="cetakEtiketSemua"><x-ikon nama="cetak" /></span>
+                                                                <span wire:loading wire:target="cetakEtiketSemua"><x-loading /></span>
+                                                            </x-secondary-button>
                                                         @endif
                                                     </div>
                                                 </th>
