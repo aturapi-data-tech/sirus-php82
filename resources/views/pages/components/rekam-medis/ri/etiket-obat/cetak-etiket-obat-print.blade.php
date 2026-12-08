@@ -39,32 +39,46 @@
         {{ strtoupper(\Illuminate\Support\Str::limit($item->address ?? '-', 45)) }}
     </div>
 
-    {{-- NAMA OBAT + ATURAN PAKAI — bagian utama: font besar, nama obat boleh wrap (jangan nowrap, kepotong) --}}
+    {{-- NAMA OBAT + CARA PAKAI.
+         Nama obat selebar label; di bawahnya dua kolom: kiri takaran tiap minum + keterangan + ED,
+         kanan KOTAK DOSIS besar ("3 x 1" / SEHARI) — mengisi ruang kanan yang dulu kosong. --}}
+    @php
+        $kaliSehari = trim((string) ($item->resep_carapakai ?? ''));
+        $perMinum = trim((string) ($item->resep_kapsul ?? ''));
+        $takar = trim((string) ($item->resep_takar ?? ''));
+        $ket = trim((string) ($item->resep_ket ?? ''));
+    @endphp
     <table class="w-full border-t border-dashed border-black" style="margin-top:0.8mm;" cellpadding="0" cellspacing="0">
         <tr>
-            {{-- Nama panjang (>28 huruf) jadi 2 baris → huruf dikecilkan supaya baris ED tak terdorong ke halaman berikut --}}
-            <td class="font-bold" style="font-size:{{ mb_strlen($item->product_name ?? '') > 28 ? '9px' : '11px' }}; line-height:1.15; padding-top:0.6mm;">
+            {{-- Nama panjang (>28 huruf) jadi 2 baris → huruf dikecilkan supaya label tak meluber ke halaman berikut --}}
+            <td colspan="2" class="font-bold" style="font-size:{{ mb_strlen($item->product_name ?? '') > 28 ? '9px' : '11px' }}; line-height:1.15; padding-top:0.6mm; padding-bottom:0.6mm;">
                 {{ $item->product_name ?? '-' }}
             </td>
         </tr>
         <tr>
-            <td class="font-bold" style="font-size:10.5px; line-height:1.25;">
-                {{ $item->resep_carapakai ?? '-' }} X SEHARI
-                @if (!empty($item->resep_kapsul))
-                    {{ $item->resep_kapsul }}
+            {{-- Kiri dibuat rapat (2 baris) supaya nama obat 2 baris pun label tetap 1 halaman --}}
+            <td class="align-middle" colspan="{{ $kaliSehari !== '' ? 1 : 2 }}" style="padding-right:1.5mm;">
+                @if ($perMinum !== '' || $takar !== '')
+                    <div style="font-size:9.5px; line-height:1.2;">Tiap minum <span class="font-bold">{{ trim($perMinum . ' ' . $takar) }}</span></div>
                 @endif
-                @if (!empty($item->resep_takar))
-                    {{ $item->resep_takar }}
-                @endif
+                <div style="font-size:7.5px; line-height:1.2;">
+                    @if ($ket !== '')
+                        ({{ $ket }})
+                    @endif
+                    <span class="font-bold">ED: {{ $item->exp_date ?? '-' }}</span>
+                </div>
             </td>
-        </tr>
-        <tr>
-            <td style="font-size:8px; line-height:1.25;">
-                @if (!empty($item->resep_ket))
-                    ({{ $item->resep_ket }})
-                @endif
-                <span class="font-bold">ED: {{ $item->exp_date ?? '-' }}</span>
+            {{-- Kotak dosis hanya bila "x sehari" terisi (salep/obat luar tanpa aturan minum → tanpa kotak) --}}
+            @if ($kaliSehari !== '')
+            <td class="align-top" style="width:19mm;">
+                <div class="text-center border border-black" style="border-width:0.35mm; border-radius:1.2mm; padding:0.6mm 0.5mm;">
+                    <div class="font-bold" style="font-size:15px; line-height:1.05;">
+                        {{ $kaliSehari }} x{{ $perMinum !== '' ? ' ' . $perMinum : '' }}
+                    </div>
+                    <div class="font-bold" style="font-size:7px; line-height:1.2; letter-spacing:0.3mm;">SEHARI</div>
+                </div>
             </td>
+            @endif
         </tr>
     </table>
     </div>
