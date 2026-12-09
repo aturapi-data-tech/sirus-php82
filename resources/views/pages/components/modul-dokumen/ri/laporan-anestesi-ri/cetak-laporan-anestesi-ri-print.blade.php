@@ -89,7 +89,7 @@
                             <p class="text-[9px] text-gray-500 mb-2">{{ $form['ttdDate'] ?? $data['tglCetak'] ?? '-' }}</p>
                             <div class="text-center my-1">
                                 @if (!empty($data['ttdPath']))
-                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdPath'] }}" class="h-16" alt="TTD" /> --}}<div class="h-16">&nbsp;</div>
+                                    <img src="{{ $data['ttdPath'] }}" class="h-16" alt="TTD" />
                                 @else
                                     <div class="h-16">&nbsp;</div>
                                 @endif

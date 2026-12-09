@@ -104,7 +104,7 @@
                             <p class="mb-1 text-[9px]">&nbsp;</p>
                             <div style="min-height:60px;" class="flex items-center justify-center">
                                 @if (!empty($data['ttdDokterPath']))
-                                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdDokterPath'] }}" style="max-height:55px;max-width:140px;" /> --}}<div style="height:55px;">&nbsp;</div>
+                                    <img src="{{ $data['ttdDokterPath'] }}" style="max-height:55px;max-width:140px;" />
                                 @endif
                             </div>
                             <p class="mt-1 border-t border-black pt-1">

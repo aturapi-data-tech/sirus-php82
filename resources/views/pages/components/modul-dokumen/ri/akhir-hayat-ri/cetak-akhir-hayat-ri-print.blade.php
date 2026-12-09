@@ -232,7 +232,7 @@
             </td>
             <td style="height:64px; text-align:center;">
                 @if (!empty($data['ttdPetugasPath']))
-                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdPetugasPath'] }}" style="height:56px;" alt="TTD Petugas"> --}}<div style="height:56px;">&nbsp;</div>
+                    <img src="{{ $data['ttdPetugasPath'] }}" style="height:56px;" alt="TTD Petugas">
                 @else
                     &nbsp;
                 @endif

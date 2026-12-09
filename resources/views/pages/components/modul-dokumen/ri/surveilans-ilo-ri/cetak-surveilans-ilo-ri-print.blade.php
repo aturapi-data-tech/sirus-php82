@@ -192,7 +192,7 @@
                 {{ $data['identitasRs']->int_city ?? 'Tulungagung' }}, {{ $form['ttdDate'] ?: ($data['tglCetak'] ?? '') }}<br>
                 Perawat / IPCLN<br>
                 @if (!empty($data['ttdPath']))
-                    {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdPath'] }}" style="height:44px; margin:4px 0;" alt="Tanda Tangan"> --}}<div style="height:44px; margin:4px 0;">&nbsp;</div><br>
+                    <img src="{{ $data['ttdPath'] }}" style="height:44px; margin:4px 0;" alt="Tanda Tangan"><br>
                 @else
                     <br><br><br>
                 @endif
