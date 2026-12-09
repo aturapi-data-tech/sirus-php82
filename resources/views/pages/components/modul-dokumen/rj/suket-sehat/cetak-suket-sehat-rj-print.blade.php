@@ -59,7 +59,7 @@
                 Tulungagung, {{ $data['tglCetak'] ?? \Carbon\Carbon::now()->translatedFormat('d F Y') }}
                 <div class="text-center my-1.5">
                     @if (!empty($data['ttdDokterPath']))
-                        {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img class="h-16" src="{{ $data['ttdDokterPath'] }}" alt="TTD Dokter" /> --}}<div class="h-16">&nbsp;</div>
+                        <img class="h-16" src="{{ $data['ttdDokterPath'] }}" alt="TTD Dokter" />
                     @else
                         <div class="h-16">&nbsp;</div>
                     @endif

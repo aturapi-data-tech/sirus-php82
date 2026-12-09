@@ -60,7 +60,7 @@
                     <td class="px-1 py-1 align-top border border-black">{{ $baris['rencanaTindakLanjut'] ?: '-' }}</td>
                     <td class="px-1 py-1 align-top text-center border border-black">
                         @if (!empty($baris['ttdPath']))
-                            {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $baris['ttdPath'] }}" style="height: 28px;" alt="Tanda Tangan DPJP" /> --}}<div style="height: 28px;">&nbsp;</div>
+                            <img src="{{ $baris['ttdPath'] }}" style="height: 28px;" alt="Tanda Tangan DPJP" />
                         @else
                             <div style="height: 28px;">&nbsp;</div>
                         @endif

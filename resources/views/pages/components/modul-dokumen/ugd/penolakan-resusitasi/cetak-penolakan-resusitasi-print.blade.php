@@ -193,7 +193,7 @@
 
                 <div class="text-center">
                     @if (!empty($data['ttdPetugasPath']))
-                        {{-- TTD BASAH: gambar TTD sengaja tidak dicetak; ditandatangani manual setelah dicetak lalu dipindai & diunggah. Aslinya: <img src="{{ $data['ttdPetugasPath'] }}" class="h-12" alt="Tanda Tangan Petugas RS" /> --}}<div class="h-12">&nbsp;</div>
+                        <img src="{{ $data['ttdPetugasPath'] }}" class="h-12" alt="Tanda Tangan Petugas RS" />
                     @else
                         <div class="h-12">&nbsp;</div>
                     @endif
