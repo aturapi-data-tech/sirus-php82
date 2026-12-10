@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Txn\Ri\EmrCompletenessRITrait;
 use App\Http\Traits\Txn\Ri\JsonKunjunganRITrait;
+use App\Support\Terminologi\DischargeDisposition;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait, EmrCompletenessRITrait, JsonKunjunganRITrait;
@@ -303,6 +304,19 @@ new class extends Component {
         ];
     }
 
+    /** Warna badge per keterangan keluar (kunci DischargeDisposition) — sama dengan daftar-ri-bulanan. */
+    private function varianBadgeKetKeluar(string $tindakLanjutKode): string
+    {
+        return match ($tindakLanjutKode) {
+            '371827001' => 'success', // Pulang Sehat
+            '266707007' => 'warning', // Pulang dengan Permintaan Sendiri
+            '306206005' => 'info', // Pulang Pindah / Rujuk
+            '371828006' => 'purple', // Pulang Tanpa Perbaikan
+            '419099009' => 'danger', // Meninggal
+            default => 'gray', // Lain-lain / kode lama
+        };
+    }
+
     #[Computed]
     public function rows()
     {
@@ -333,6 +347,10 @@ new class extends Component {
         $paginator->getCollection()->transform(function ($row) use ($jsonPerRiHdrNo, $labPerRiHdrNo, $radPerRiHdrNo) {
             $jsonRaw = $jsonPerRiHdrNo[$row->rihdr_no] ?? '';
             $json = json_decode($jsonRaw ?: '{}', true) ?? [];
+
+            // Keterangan keluar — sementara dari EMR Perencanaan "Tindak Lanjut / Rencana Pulang".
+            $tindakLanjutKode = trim((string) ($json['perencanaan']['tindakLanjut']['tindakLanjut'] ?? ''));
+            $row->ket_keluar = DischargeDisposition::label($tindakLanjutKode) ?: $tindakLanjutKode;
 
             // EMR completeness — weighted S15/O15/A15/P10/N5/C20/K20.
             // C (CPPT) & K (Askep) khas RI — bobot besar karena engine monitoring harian.
@@ -378,10 +396,15 @@ new class extends Component {
                 $row->status_text = $statusMap[$row->erm_status] ?? 'Pelayanan';
                 $row->status_variant = $statusVariant[$row->erm_status] ?? 'gray';
             } else {
-                $statusMap = ['I' => 'Dirawat', 'P' => 'Pulang'];
+                $statusMap = ['I' => 'Dirawat', 'P' => 'Keluar Rumah Sakit'];
                 $statusVariant = ['I' => 'brand', 'P' => 'success'];
                 $row->status_text = $statusMap[$row->ri_status] ?? 'RI';
                 $row->status_variant = $statusVariant[$row->ri_status] ?? 'gray';
+                // Sudah keluar RS + Tindak Lanjut terisi → badge menampilkan keterangan keluarnya.
+                if ($row->ri_status === 'P' && $row->ket_keluar !== '') {
+                    $row->status_text = $row->ket_keluar;
+                    $row->status_variant = $this->varianBadgeKetKeluar($tindakLanjutKode);
+                }
             }
 
             return $row;
@@ -627,9 +650,8 @@ new class extends Component {
                                             </div>
                                             @if (!empty($row->exit_date_display))
                                                 <div>
-                                                    <span class="text-muted">Pulang:</span>
-                                                    {{ $row->exit_date_display }}
-                                                </div>
+                                                    <span class="text-muted">Keluar:</span>
+                                                    {{ $row->exit_date_display }}                                                </div>
                                             @endif
                                         </div>
 

@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Txn\Ri\EmrCompletenessRITrait;
 use App\Http\Traits\Txn\Ri\JsonKunjunganRITrait;
+use App\Support\Terminologi\DischargeDisposition;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait, EmrCompletenessRITrait, JsonKunjunganRITrait;
@@ -244,12 +245,29 @@ new class extends Component {
         return $query->orderByDesc('h.exit_date');
     }
 
+    /** Warna badge per keterangan keluar (kunci DischargeDisposition) — sama dengan daftar-ri (harian). */
+    private function varianBadgeKetKeluar(string $tindakLanjutKode): string
+    {
+        return match ($tindakLanjutKode) {
+            '371827001' => 'success', // Pulang Sehat
+            '266707007' => 'warning', // Pulang dengan Permintaan Sendiri
+            '306206005' => 'info', // Pulang Pindah / Rujuk
+            '371828006' => 'purple', // Pulang Tanpa Perbaikan
+            '419099009' => 'danger', // Meninggal
+            default => 'gray', // Lain-lain / kode lama
+        };
+    }
+
     private function transformRow($row, array $jsonPerRiHdrNo)
     {
         // Locator basi (ORA-01555/ORA-22924) → helper mengambil ulang per baris.
         $jsonRaw = $jsonPerRiHdrNo[$row->rihdr_no] ?? '';
         $json = json_decode($jsonRaw ?: '{}', true) ?? [];
         $row->berkas_uploaded = []; // seq_file berkas BPJS yang sudah di-upload (utk review)
+
+        // Keterangan keluar — sementara dari EMR Perencanaan "Tindak Lanjut / Rencana Pulang".
+        $tindakLanjutKode = trim((string) ($json['perencanaan']['tindakLanjut']['tindakLanjut'] ?? ''));
+        $row->ket_keluar = DischargeDisposition::label($tindakLanjutKode) ?: $tindakLanjutKode;
 
         $row->diagnosis = isset($json['diagnosis']) && is_array($json['diagnosis']) ? implode('# ', array_column($json['diagnosis'], 'icdX')) : '-';
         $row->diagnosis_free_text = $json['diagnosisFreeText'] ?? '-';
@@ -264,8 +282,13 @@ new class extends Component {
         $row->no_spri    = $json['spri']['noSPRIBPJS'] ?? null;
         $row->leveling_dokter_list = $json['pengkajianAwalPasienRawatInap']['levelingDokter'] ?? [];
 
-        $row->status_text = ['I' => 'Dirawat', 'P' => 'Pulang', 'F' => 'Batal'][$row->ri_status] ?? 'RI';
+        $row->status_text = ['I' => 'Dirawat', 'P' => 'Keluar Rumah Sakit', 'F' => 'Batal'][$row->ri_status] ?? 'RI';
         $row->status_variant = ['I' => 'brand', 'P' => 'success', 'F' => 'danger'][$row->ri_status] ?? 'gray';
+        // Sudah keluar RS + Tindak Lanjut terisi → badge menampilkan keterangan keluarnya.
+        if ($row->ri_status === 'P' && $row->ket_keluar !== '') {
+            $row->status_text = $row->ket_keluar;
+            $row->status_variant = $this->varianBadgeKetKeluar($tindakLanjutKode);
+        }
 
         return $row;
     }
@@ -476,9 +499,8 @@ new class extends Component {
                                             </div>
                                             @if (!empty($row->exit_date_display))
                                                 <div>
-                                                    <span class="text-muted">Pulang:</span>
-                                                    {{ $row->exit_date_display }}
-                                                </div>
+                                                    <span class="text-muted">Keluar:</span>
+                                                    {{ $row->exit_date_display }}                                                </div>
                                             @endif
                                         </div>
 
