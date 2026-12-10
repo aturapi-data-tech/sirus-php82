@@ -245,6 +245,19 @@ new class extends Component {
         return $query->orderByDesc('h.exit_date');
     }
 
+    /** Warna badge per keterangan keluar (kunci DischargeDisposition) — sama dengan daftar-ri (harian). */
+    private function varianBadgeKetKeluar(string $tindakLanjutKode): string
+    {
+        return match ($tindakLanjutKode) {
+            '371827001' => 'success', // Pulang Sehat
+            '266707007' => 'warning', // Pulang dengan Permintaan Sendiri
+            '306206005' => 'info', // Pulang Pindah / Rujuk
+            '371828006' => 'purple', // Pulang Tanpa Perbaikan
+            '419099009' => 'danger', // Meninggal
+            default => 'gray', // Lain-lain / kode lama
+        };
+    }
+
     private function transformRow($row, array $jsonPerRiHdrNo)
     {
         // Locator basi (ORA-01555/ORA-22924) → helper mengambil ulang per baris.
@@ -274,6 +287,7 @@ new class extends Component {
         // Sudah keluar RS + Tindak Lanjut terisi → badge menampilkan keterangan keluarnya.
         if ($row->ri_status === 'P' && $row->ket_keluar !== '') {
             $row->status_text = $row->ket_keluar;
+            $row->status_variant = $this->varianBadgeKetKeluar($tindakLanjutKode);
         }
 
         return $row;
