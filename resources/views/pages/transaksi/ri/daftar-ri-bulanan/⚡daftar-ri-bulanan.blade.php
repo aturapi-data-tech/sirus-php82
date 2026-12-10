@@ -269,7 +269,7 @@ new class extends Component {
         $row->no_spri    = $json['spri']['noSPRIBPJS'] ?? null;
         $row->leveling_dokter_list = $json['pengkajianAwalPasienRawatInap']['levelingDokter'] ?? [];
 
-        $row->status_text = ['I' => 'Dirawat', 'P' => 'Pulang', 'F' => 'Batal'][$row->ri_status] ?? 'RI';
+        $row->status_text = ['I' => 'Dirawat', 'P' => 'Keluar Rumah Sakit', 'F' => 'Batal'][$row->ri_status] ?? 'RI';
         $row->status_variant = ['I' => 'brand', 'P' => 'success', 'F' => 'danger'][$row->ri_status] ?? 'gray';
 
         return $row;

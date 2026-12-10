@@ -383,7 +383,7 @@ new class extends Component {
                 $row->status_text = $statusMap[$row->erm_status] ?? 'Pelayanan';
                 $row->status_variant = $statusVariant[$row->erm_status] ?? 'gray';
             } else {
-                $statusMap = ['I' => 'Dirawat', 'P' => 'Pulang'];
+                $statusMap = ['I' => 'Dirawat', 'P' => 'Keluar Rumah Sakit'];
                 $statusVariant = ['I' => 'brand', 'P' => 'success'];
                 $row->status_text = $statusMap[$row->ri_status] ?? 'RI';
                 $row->status_variant = $statusVariant[$row->ri_status] ?? 'gray';
