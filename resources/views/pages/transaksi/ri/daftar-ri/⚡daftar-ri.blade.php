@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Txn\Ri\EmrCompletenessRITrait;
 use App\Http\Traits\Txn\Ri\JsonKunjunganRITrait;
+use App\Support\Terminologi\DischargeDisposition;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait, EmrCompletenessRITrait, JsonKunjunganRITrait;
@@ -334,6 +335,10 @@ new class extends Component {
             $jsonRaw = $jsonPerRiHdrNo[$row->rihdr_no] ?? '';
             $json = json_decode($jsonRaw ?: '{}', true) ?? [];
 
+            // Keterangan keluar — sementara dari EMR Perencanaan "Tindak Lanjut / Rencana Pulang".
+            $tindakLanjutKode = trim((string) ($json['perencanaan']['tindakLanjut']['tindakLanjut'] ?? ''));
+            $row->ket_keluar = DischargeDisposition::label($tindakLanjutKode) ?: $tindakLanjutKode;
+
             // EMR completeness — weighted S15/O15/A15/P10/N5/C20/K20.
             // C (CPPT) & K (Askep) khas RI — bobot besar karena engine monitoring harian.
             // Logic ada di EmrCompletenessRITrait. Field "screening" boleh "Tidak ada".
@@ -627,8 +632,11 @@ new class extends Component {
                                             </div>
                                             @if (!empty($row->exit_date_display))
                                                 <div>
-                                                    <span class="text-muted">Pulang:</span>
+                                                    <span class="text-muted">Keluar Rumah Sakit:</span>
                                                     {{ $row->exit_date_display }}
+                                                    @if ($row->ket_keluar !== '')
+                                                        <span class="font-semibold text-heading dark:text-white">· {{ $row->ket_keluar }}</span>
+                                                    @endif
                                                 </div>
                                             @endif
                                         </div>
