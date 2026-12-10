@@ -387,6 +387,10 @@ new class extends Component {
                 $statusVariant = ['I' => 'brand', 'P' => 'success'];
                 $row->status_text = $statusMap[$row->ri_status] ?? 'RI';
                 $row->status_variant = $statusVariant[$row->ri_status] ?? 'gray';
+                // Sudah keluar RS + Tindak Lanjut terisi → badge menampilkan keterangan keluarnya.
+                if ($row->ri_status === 'P' && $row->ket_keluar !== '') {
+                    $row->status_text = $row->ket_keluar;
+                }
             }
 
             return $row;
@@ -632,12 +636,8 @@ new class extends Component {
                                             </div>
                                             @if (!empty($row->exit_date_display))
                                                 <div>
-                                                    <span class="text-muted">Keluar Rumah Sakit:</span>
-                                                    {{ $row->exit_date_display }}
-                                                    @if ($row->ket_keluar !== '')
-                                                        <span class="font-semibold text-heading dark:text-white">· {{ $row->ket_keluar }}</span>
-                                                    @endif
-                                                </div>
+                                                    <span class="text-muted">Keluar:</span>
+                                                    {{ $row->exit_date_display }}                                                </div>
                                             @endif
                                         </div>
 
