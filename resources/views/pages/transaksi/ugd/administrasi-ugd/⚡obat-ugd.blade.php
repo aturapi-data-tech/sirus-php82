@@ -515,7 +515,7 @@ new class extends Component {
                         <x-input-label value="Harga" class="mb-1" />
                         <x-text-input-number wire:model="formEntryObat.price" placeholder="Harga"
                             class="text-sm" x-ref="inputHarga"
-                            x-on:keydown.enter.prevent="$el.blur(); $nextTick(() => $refs.inputCarapakai?.focus())" />
+                            x-on:keyup.enter="$el.blur(); $nextTick(() => $refs.inputCarapakai?.focus())" />
                         <x-input-error :messages="$errors->get('formEntryObat.price')" class="mt-1" />
                     </div>
                     <div class="w-16">
