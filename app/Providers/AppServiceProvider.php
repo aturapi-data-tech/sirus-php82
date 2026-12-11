@@ -52,7 +52,7 @@ class AppServiceProvider extends ServiceProvider
         // middleware akses.halaman (routes/web.php).
         Livewire::addPersistentMiddleware([\App\Http\Middleware\CekAksesHalaman::class]);
 
-        // Nama PDF unduhan tanpa nomor transaksi internal (rj_no dsb.) — lihat App\Livewire\Hooks\SaringNamaUnduhan.
+        // Nama PDF unduhan = <jenis>-<ddmmyyyyHHmiss>.pdf, tanpa nomor RJ/RM — lihat App\Livewire\Hooks\SaringNamaUnduhan.
         \App\Livewire\Hooks\SaringNamaUnduhan::pasang();
 
         // Rate limiter API Mobile JKN (route di bootstrap/app.php, middleware throttle:mobile-jkn).
