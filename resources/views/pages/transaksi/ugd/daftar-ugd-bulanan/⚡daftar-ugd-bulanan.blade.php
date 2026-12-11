@@ -195,7 +195,7 @@ new class extends Component {
             ->leftJoin('rsmst_polis as po', 'po.poli_id', '=', 'h.poli_id')
             ->leftJoin('rsmst_doctors as d', 'd.dr_id', '=', 'h.dr_id')
             ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
-            ->select(['h.rj_no', DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi:ss') as rj_date_display"), 'h.reg_no', 'p.reg_name', 'p.sex', 'p.address', DB::raw("to_char(p.birth_date,'dd/mm/yyyy') as birth_date"), 'po.poli_desc', 'd.dr_name', 'h.klaim_id', 'h.rj_status', 'h.vno_sep', 'k.klaim_desc', 'k.klaim_status'])
+            ->select(['h.rj_no', 'h.nobooking', DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi:ss') as rj_date_display"), 'h.reg_no', 'p.reg_name', 'p.sex', 'p.address', DB::raw("to_char(p.birth_date,'dd/mm/yyyy') as birth_date"), 'po.poli_desc', 'd.dr_name', 'h.klaim_id', 'h.rj_status', 'h.vno_sep', 'k.klaim_desc', 'k.klaim_status'])
             ->whereBetween('h.rj_date', [$start, $end])
             ->orderBy('d.dr_name', 'desc')
             ->orderBy('h.rj_date', 'desc')
@@ -238,7 +238,8 @@ new class extends Component {
                 $q->orWhere(DB::raw('UPPER(h.rj_no)'), 'like', "%{$kw}%")
                     ->orWhere(DB::raw('UPPER(h.reg_no)'), 'like', "%{$kw}%")
                     ->orWhere(DB::raw('UPPER(p.reg_name)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('UPPER(h.vno_sep)'), 'like', "%{$kw}%");
+                    ->orWhere(DB::raw('UPPER(h.vno_sep)'), 'like', "%{$kw}%")
+                    ->orWhere(DB::raw('UPPER(h.nobooking)'), 'like', "%{$kw}%");
             });
         }
 
@@ -418,7 +419,7 @@ new class extends Component {
                                 </svg>
                             </div>
                             <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
-                                placeholder="Cari No UGD / No RM / Nama Pasien / No SEP..." />
+                                placeholder="Cari No Pelayanan / No UGD / No RM / Nama Pasien / No SEP..." />
                         </div>
                     </div>
 
@@ -582,6 +583,9 @@ new class extends Component {
 
                                     {{-- STATUS LAYANAN --}}
                                     <td class="px-6 py-6 space-y-2 align-top">
+                                        <div class="text-sm text-muted dark:text-gray-400 whitespace-nowrap">
+                                            No. Pelayanan: <span class="font-mono text-body dark:text-gray-200">{{ $row->nobooking ?: '-' }}</span>
+                                        </div>
                                         <div class="flex items-center gap-3">
                                             <span class="text-sm text-body dark:text-gray-400">
                                                 {{ $row->rj_date_display ?? '-' }}

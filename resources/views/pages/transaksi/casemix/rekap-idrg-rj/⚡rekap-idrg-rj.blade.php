@@ -107,7 +107,7 @@ new class extends Component {
             ->leftJoin('rsmst_doctors as d', 'd.dr_id', '=', 'h.dr_id')
             ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
             ->select([
-                'h.rj_no', 'h.reg_no', 'p.reg_name', 'd.dr_name',
+                'h.rj_no', 'h.nobooking', 'h.reg_no', 'p.reg_name', 'd.dr_name',
                 'h.poli_id', 'po.poli_desc', 'h.vno_sep', 'h.datadaftarpolirj_json',
                 DB::raw("to_char(h.rj_date,'dd/mm/yyyy') as rj_date_display"),
             ])
@@ -144,7 +144,8 @@ new class extends Component {
                 $q->orWhere(DB::raw('UPPER(h.rj_no)'), 'like', "%{$kw}%")
                     ->orWhere(DB::raw('UPPER(h.reg_no)'), 'like', "%{$kw}%")
                     ->orWhere(DB::raw('UPPER(p.reg_name)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('UPPER(h.vno_sep)'), 'like', "%{$kw}%");
+                    ->orWhere(DB::raw('UPPER(h.vno_sep)'), 'like', "%{$kw}%")
+                    ->orWhere(DB::raw('UPPER(h.nobooking)'), 'like', "%{$kw}%");
             });
         }
 
@@ -306,7 +307,7 @@ new class extends Component {
                                 </svg>
                             </div>
                             <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
-                                placeholder="Cari No RJ / No RM / Nama Pasien / No SEP..." />
+                                placeholder="Cari No Pelayanan / No RJ / No RM / Nama Pasien / No SEP..." />
                         </div>
                     </div>
 
@@ -467,6 +468,7 @@ new class extends Component {
                                             <div class="text-lg font-semibold text-brand dark:text-white">{{ $c['nama_pasien'] !== '-' ? $c['nama_pasien'] : $row->reg_name }}</div>
                                             <div class="text-base text-body dark:text-gray-300">No. RM <span class="font-mono">{{ $c['nomor_rm'] !== '-' ? $c['nomor_rm'] : $row->reg_no }}</span></div>
                                             <div class="text-sm text-body dark:text-gray-300">DPJP: {{ $c['nama_dokter'] !== '-' ? $c['nama_dokter'] : ($row->dr_name ?? '-') }}</div>
+                                            <div class="text-sm text-muted dark:text-gray-400 whitespace-nowrap">No. Pelayanan <span class="font-mono">{{ $row->nobooking ?: '-' }}</span></div>
                                             <div class="text-sm text-muted dark:text-gray-400 whitespace-nowrap">Tgl RJ {{ $row->rj_date_display ?? '-' }}</div>
                                         </td>
                                         <td class="px-4 py-3 font-mono text-sm">{{ $c['diagnosa'] }}</td>
@@ -478,6 +480,7 @@ new class extends Component {
                                             <div class="text-lg font-semibold text-brand dark:text-white">{{ $row->reg_name }}</div>
                                             <div class="text-base text-body dark:text-gray-300">No. RM <span class="font-mono">{{ $row->reg_no }}</span></div>
                                             <div class="text-sm text-body dark:text-gray-300">DPJP: {{ $row->dr_name ?? '-' }}</div>
+                                            <div class="text-sm text-muted dark:text-gray-400 whitespace-nowrap">No. Pelayanan <span class="font-mono">{{ $row->nobooking ?: '-' }}</span></div>
                                             <div class="text-sm text-muted dark:text-gray-400 whitespace-nowrap">Tgl RJ {{ $row->rj_date_display ?? '-' }}</div>
                                         </td>
                                         <td class="px-4 py-3 text-muted-soft align-top">—</td>
