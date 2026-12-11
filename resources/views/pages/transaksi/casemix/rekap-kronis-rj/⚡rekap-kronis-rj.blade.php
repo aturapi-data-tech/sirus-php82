@@ -12,10 +12,13 @@ use Livewire\WithPagination;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Session;
 use Livewire\Attributes\Authorize;
+use Livewire\Attributes\Renderless;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Query\Builder;
 use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
+use App\Support\Casemix\KronisRj;
+use App\Support\Casemix\GabungKronisRjMassal;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait;
@@ -41,11 +44,9 @@ new class extends Component {
     #[Session(key: 'rekap-kronis-rj-itemsPerPage')]
     public int $itemsPerPage = 25;
 
-    /** Kunjungan model LAMA — jenis klaim berstatus KRONIS (rsmst_klaimtypes, mis. KR). Dipakai di WHERE dan CASE. */
-    private const SYARAT_LAMA = "k.klaim_status = 'KRONIS'";
-
-    /** Kunjungan model BARU — jenis klaim berstatus BPJS + header status_kronis 'Y' hasil split apotek. */
-    private const SYARAT_BARU = "(k.klaim_status = 'BPJS' AND h.status_kronis = 'Y')";
+    /** Syarat model kronis — sumber tunggal di App\Support\Casemix\KronisRj (dipakai juga Gabung Berkas Massal). */
+    private const SYARAT_LAMA = KronisRj::SYARAT_LAMA;
+    private const SYARAT_BARU = KronisRj::SYARAT_BARU;
 
     public function mount(): void
     {
@@ -201,6 +202,36 @@ new class extends Component {
      * Buka berkas: model BARU → komponen Berkas Kronis (slot 300–399, terpisah dari berkas BPJS kunjungan itu);
      * model LAMA → Berkas kunjungan KR-nya sendiri (komponen Berkas BPJS, judul "Berkas Kronis").
      */
+    /* ===============================
+     | GABUNG BERKAS MASSAL — proses latar (App\Support\Casemix\GabungKronisRjMassal), tidak membebani
+     | request web. Panel di layar membaca status.json lewat polling Alpine ke method #[Renderless]
+     | (tanpa render ulang daftar / ringkasan).
+     =============================== */
+    #[Authorize('rj.daftar-bulanan.bukaBerkasBpjs')]
+    #[Renderless]
+    public function mulaiGabungMassal(): void
+    {
+        if ($this->filterMode !== 'bulanan') {
+            $this->dispatch('toast', type: 'warning', message: 'Gabung berkas massal hanya per bulan — pilih mode Bulanan.');
+            return;
+        }
+        $user = auth()->user();
+        $error = GabungKronisRjMassal::mulai($this->filterBulan, $this->filterModel, $this->filterStatus, (string) ($user->myuser_name ?? $user->name ?? $user->id));
+        if ($error) {
+            $this->dispatch('toast', type: 'error', message: $error);
+        } else {
+            $this->dispatch('toast', type: 'success', message: 'Gabung berkas massal ' . $this->filterBulan . ' dimulai di latar. Halaman boleh ditinggal.');
+        }
+        $this->dispatch('gabung-kronis-status', status: $this->statusGabungMassal());
+    }
+
+    #[Renderless]
+    public function statusGabungMassal(): ?array
+    {
+        $periode = GabungKronisRjMassal::kodePeriode($this->filterBulan);
+        return $periode ? GabungKronisRjMassal::status($periode) : null;
+    }
+
     #[Authorize('rj.daftar-bulanan.bukaBerkasBpjs')]
     public function openBerkas(int $rjNo, string $model): void
     {
@@ -431,6 +462,58 @@ new class extends Component {
 
             {{-- TABLE WRAPPER --}}
             <div class="flex flex-col flex-1 min-h-0 mt-4 border shadow-sm bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
+
+                {{-- GABUNG BERKAS MASSAL (per bulan, proses latar) --}}
+                @if ($filterMode === 'bulanan' && ($periodeGabung = GabungKronisRjMassal::kodePeriode($filterBulan)))
+                    @can('rj.daftar-bulanan.bukaBerkasBpjs')
+                        <div wire:key="gabung-massal-{{ $periodeGabung }}"
+                            x-data="{
+                                s: @js($this->statusGabungMassal()),
+                                timer: null,
+                                init() {
+                                    this.timer = setInterval(async () => {
+                                        if (this.s?.status === 'berjalan') { this.s = await $wire.statusGabungMassal(); }
+                                    }, 5000);
+                                },
+                                destroy() { clearInterval(this.timer); },
+                                persen() { return this.s?.total ? Math.floor(this.s.diproses * 100 / this.s.total) : 0; },
+                                ukuran() { const b = this.s?.ukuran || 0; return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.ceil(b / 1024) + ' KB'; },
+                            }"
+                            x-on:gabung-kronis-status.window="s = $event.detail.status"
+                            class="flex flex-wrap items-center gap-3 px-6 py-2 text-sm border-b border-hairline bg-surface-soft dark:border-gray-700 dark:bg-gray-800/40">
+                            <span class="font-semibold text-body dark:text-gray-200">Gabung Berkas Massal {{ $filterBulan }}</span>
+
+                            <span x-show="!s" class="text-muted dark:text-gray-400">Belum pernah dibuat. Satu PDF per kunjungan + daftar.csv, dikemas ZIP.</span>
+
+                            <template x-if="s?.status === 'berjalan'">
+                                <span class="flex items-center gap-2 text-muted dark:text-gray-300">
+                                    <progress class="w-40 h-2 accent-brand" max="100" x-bind:value="persen()"></progress>
+                                    <span x-text="s.diproses + ' / ' + s.total + ' kunjungan — ' + s.pesan"></span>
+                                </span>
+                            </template>
+
+                            <template x-if="s?.status === 'selesai'">
+                                <span class="flex flex-wrap items-center gap-3 text-muted dark:text-gray-300">
+                                    <span x-text="'Selesai ' + s.selesai + ' (' + s.oleh + ') — ' + s.total + ' kunjungan: ' + s.adaBerkas + ' ada berkas, ' + s.kosong + ' kosong' + (s.model ? ', model ' + s.model : '')"></span>
+                                    <a href="{{ route('casemix.kronis-rj.unduh-gabung', $periodeGabung) }}"
+                                        class="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-white rounded-lg bg-brand hover:bg-brand/90 dark:bg-brand-lime dark:text-gray-900">
+                                        <x-ikon nama="unduh" /> <span x-text="'Unduh ZIP (' + ukuran() + ')'"></span>
+                                    </a>
+                                </span>
+                            </template>
+
+                            <span x-show="s?.status === 'gagal'" class="text-red-600 dark:text-red-400" x-text="s?.pesan"></span>
+
+                            <div x-show="s?.status !== 'berjalan'" class="ml-auto">
+                                <x-confirm-button variant="outline" action="mulaiGabungMassal()" title="Gabung Berkas Massal Kronis"
+                                    message="Gabungkan berkas kronis seluruh kunjungan {{ $filterBulan }} sesuai filter Model & Status? Proses berjalan di latar dengan prioritas rendah (tidak mengganggu layanan) dan menimpa hasil sebelumnya bulan ini."
+                                    confirmText="Ya, Mulai">
+                                    <span x-text="s ? 'Jalankan Ulang' : 'Mulai Gabung'"></span>
+                                </x-confirm-button>
+                            </div>
+                        </div>
+                    @endcan
+                @endif
 
                 {{-- RINGKASAN (seluruh hasil filter) --}}
                 <div class="flex flex-wrap gap-6 px-6 py-3 text-sm border-b border-hairline dark:border-gray-700">

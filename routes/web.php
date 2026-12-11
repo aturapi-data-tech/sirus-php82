@@ -339,6 +339,17 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/casemix', 'pages::transaksi.casemix.casemix')
         ->name('casemix');
 
+    // Unduh hasil Gabung Berkas Massal Kronis RJ (ZIP, dibuat proses latar casemix:gabung-berkas-kronis-rj).
+    Route::get('/casemix/kronis-rj/gabung-massal/{periode}', function (string $periode) {
+        \Illuminate\Support\Facades\Gate::authorize('rj.daftar-bulanan.bukaBerkasBpjs');
+        abort_unless(preg_match('/^\d{6}$/', $periode) === 1, 404);
+        $status = \App\Support\Casemix\GabungKronisRjMassal::status($periode);
+        abort_unless(($status['status'] ?? '') === 'selesai' && !empty($status['zip']), 404, 'Hasil gabung belum tersedia.');
+        $path = \App\Support\Casemix\GabungKronisRjMassal::folderRel($periode) . '/' . basename($status['zip']);
+        abort_unless(\Illuminate\Support\Facades\Storage::disk('local')->exists($path), 404, 'File ZIP tidak ditemukan.');
+        return \Illuminate\Support\Facades\Storage::disk('local')->download($path, basename($status['zip']));
+    })->name('casemix.kronis-rj.unduh-gabung');
+
     // ===========================================
     // DINKESTA — Satu Data Kesehatan Tulungagung (kewajiban daerah, di luar Casemix)
     // ===========================================
