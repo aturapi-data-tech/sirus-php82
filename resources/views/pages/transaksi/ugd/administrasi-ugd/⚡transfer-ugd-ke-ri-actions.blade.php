@@ -15,6 +15,7 @@ use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Support\PesanOkPending;
 use App\Support\PesanLabPending;
+use App\Support\NomorPelayanan;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
@@ -479,6 +480,7 @@ new class extends Component {
 
                 // Generate RI rihdr_no
                 $riHdrNo = (int) DB::table('rstxn_rihdrs')->max('rihdr_no') + 1;
+                $noBooking = NomorPelayanan::buat(NomorPelayanan::LAYANAN_RI);
 
                 // Ambil shift saat ini
                 $now = Carbon::now();
@@ -492,6 +494,7 @@ new class extends Component {
                 DB::table('rstxn_rihdrs')->insert([
                     'rihdr_no'    => $riHdrNo,
                     'reg_no'      => $ugdHdr->reg_no,
+                    'nobooking'   => $noBooking,
                     'entry_date'  => DB::raw('SYSDATE'),
                     'entry_id'    => $this->transferEntryId ?: '7', // Cara Masuk RI (default MELALUI IGD)
                     // DPJP pilihan; fallback dokter UGD kalau LOV tak disentuh.
@@ -614,6 +617,13 @@ new class extends Component {
                     ->update(['lockstatus' => 'RI']);
 
                 $this->appendAdminLogUGD($this->rjNo, 'Transfer ke RI #' . $riHdrNo . ' (total biaya UGD Rp ' . number_format($totalBiayaUGD, 0, ',', '.') . ')');
+
+                // findDataRI membaca rsview_rihdrs yang tidak memuat nobooking, jadi nomornya
+                // wajib ditulis juga ke JSON. Tanpa ini, simpan pendaftaran RI berikutnya
+                // menganggap nomor kosong lalu menggantinya dengan nomor baru.
+                $dataDaftarRI = $this->findDataRI($riHdrNo);
+                $dataDaftarRI['noBooking'] = $noBooking;
+                $this->updateJsonRI($riHdrNo, $dataDaftarRI);
 
                 // Sisi PENERIMA — lihat alasan yang sama di transfer-rj-ke-ugd-actions.
                 // Baris RI baru saja di-insert tanpa datadaftarri_json; appendAdminLogRI

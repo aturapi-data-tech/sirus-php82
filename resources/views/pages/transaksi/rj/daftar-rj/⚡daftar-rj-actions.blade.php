@@ -14,6 +14,7 @@ use Carbon\Carbon;
 use App\Http\Traits\BPJS\VclaimTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Support\LogPerubahan;
+use App\Support\NomorPelayanan;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Support\OracleLob;
@@ -290,6 +291,8 @@ new class extends Component {
             } else {
                 DB::transaction(function () use ($rjNo, &$message) {
                     $this->lockRJRow($rjNo);
+                    // Layar lain bisa lebih dulu mengisi nomor sejak form ini dibaca — pakai yang tersimpan.
+                    $this->formDaftar['noBooking'] = NomorPelayanan::tersimpan(NomorPelayanan::LAYANAN_RJ, $rjNo) ?? $this->formDaftar['noBooking'];
                     DB::table('rstxn_rjhdrs')->where('rj_no', $rjNo)->update($this->buildPayload($rjNo));
                     $this->updateJsonData($rjNo);
                     $message = 'Data Rawat Jalan berhasil diperbarui.';
@@ -594,9 +597,11 @@ new class extends Component {
             $data['kunjunganInternalStatus'] = '1';
         }
 
-        if (empty($data['noBooking'])) {
-            $data['noBooking'] = Carbon::now()->format('YmdHis') . 'RSIM';
-        }
+        // Nomor yang sudah keluar dipakai terus: saat edit acuannya tabel, bukan isi form.
+        $nomorPelayanan = $this->formMode === 'edit'
+            ? NomorPelayanan::tersimpan(NomorPelayanan::LAYANAN_RJ, $data['rjNo'] ?? null)
+            : (NomorPelayanan::bisaDipakai(NomorPelayanan::LAYANAN_RJ, $data['noBooking'] ?? null) ? $data['noBooking'] : null);
+        $data['noBooking'] = $nomorPelayanan ?? NomorPelayanan::buat(NomorPelayanan::LAYANAN_RJ);
 
         if (empty($data['rjNo'])) {
             // Placeholder agar lolos validateDataRJ() — rj_no asli di-generate ulang

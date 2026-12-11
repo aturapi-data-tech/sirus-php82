@@ -13,6 +13,7 @@ use App\Http\Traits\MobileJkn\TraitJWTRsiMadinah;
 use App\Http\Traits\MobileJkn\AntrianTrait;
 use App\Http\Traits\MobileJkn\EmrRJTrait;
 use App\Models\User;
+use App\Support\NomorPelayanan;
 use Exception;
 
 /**
@@ -266,7 +267,7 @@ class AntrolBPJSController extends Controller
      * 7. Cek quota: query scview_scpolis untuk kuota & jadwal, lalu hitung sisa quota
      *    dari hitungKuotaTerisi() (pendaftaran RJ + booking JKN yang belum checkin/batal).
      *    Tolak jika quota habis. Dicek ulang di dalam lock agar tidak over-booking.
-     * 8. Generate nomor booking: format YmdHis + 'JKN'
+     * 8. Generate nomor booking lewat NomorPelayanan: yyyymmddhh24 + 4 acak + 'JKN'
      * 9. Gunakan Cache::lock per dokter/tanggal untuk mencegah race condition:
      *    - Hitung nomor antrian MAX dari rstxn_rjhdrs dan referensi_mobilejkn_bpjs
      *    - Hitung estimasi waktu dilayani (10 menit per antrian)
@@ -385,10 +386,10 @@ class AntrolBPJSController extends Controller
             return $this->sendError($request, $pesanQuotaHabis, 201);
         }
 
-        $noBooking = Carbon::now(config('app.timezone'))->format('YmdHis') . 'JKN';
         $lockKey = "lock:antrian:{$cekQuota->dr_id}:" . Carbon::parse($request->tanggalperiksa)->format('Ymd');
 
         try {
+            $noBooking = NomorPelayanan::buat(NomorPelayanan::LAYANAN_JKN);
             $response = Cache::lock($lockKey, 15)->block(5, function () use ($request, $cekQuota, $noBooking, $jammulai, $pesanQuotaHabis) {
                 return DB::transaction(function () use ($request, $cekQuota, $noBooking, $jammulai, $pesanQuotaHabis) {
 
