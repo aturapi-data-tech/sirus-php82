@@ -435,12 +435,23 @@ new class extends Component {
 
                     {{-- RIGHT ACTIONS --}}
                     <div class="flex items-end gap-2 ml-auto shrink-0">
+                        {{-- Ikon saja (hemat lebar baris filter); keterangan di tooltip --}}
                         <x-outline-button type="button" wire:click="unduhExcel" wire:loading.attr="disabled" wire:target="unduhExcel"
-                            class="whitespace-nowrap" title="Unduh rincian obat kronis sesuai filter (CSV siap dibuka Excel)">
-                            <x-ikon nama="unduh" class="mr-1" />
-                            <span wire:loading.remove wire:target="unduhExcel">Excel</span>
-                            <span wire:loading wire:target="unduhExcel">…</span>
+                            class="!px-3" title="Unduh Excel — rincian obat kronis sesuai filter (CSV)" aria-label="Unduh Excel">
+                            <x-ikon nama="unduh" wire:loading.class="animate-pulse" wire:target="unduhExcel" />
                         </x-outline-button>
+
+                        @if ($filterMode === 'bulanan' && GabungKronisRjMassal::kodePeriode($filterBulan))
+                            @can('rj.daftar-bulanan.bukaBerkasBpjs')
+                                <span title="Gabung Berkas Massal {{ $filterBulan }} — satu PDF per kunjungan, dikemas ZIP">
+                                    <x-confirm-button variant="outline" action="mulaiGabungMassal()" title="Gabung Berkas Massal Kronis"
+                                        message="Gabungkan berkas kronis seluruh kunjungan {{ $filterBulan }} sesuai filter Model & Status? Proses berjalan di latar dengan prioritas rendah (tidak mengganggu layanan) dan menimpa hasil sebelumnya bulan ini."
+                                        confirmText="Ya, Mulai" class="!px-3" aria-label="Gabung Berkas Massal">
+                                        <x-ikon nama="proses" />
+                                    </x-confirm-button>
+                                </span>
+                            @endcan
+                        @endif
 
                         <x-toolbar-refresh-reset :label="null" />
 
@@ -460,7 +471,8 @@ new class extends Component {
             {{-- TABLE WRAPPER --}}
             <div class="flex flex-col flex-1 min-h-0 mt-4 border shadow-sm bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
 
-                {{-- GABUNG BERKAS MASSAL (per bulan, proses latar) --}}
+                {{-- GABUNG BERKAS MASSAL (per bulan, proses latar) — tombol mulai ada di toolbar (ikon);
+                     panel ini hanya tampil bila sudah pernah dijalankan: progres / Unduh ZIP / gagal. --}}
                 @if ($filterMode === 'bulanan' && ($periodeGabung = GabungKronisRjMassal::kodePeriode($filterBulan)))
                     @can('rj.daftar-bulanan.bukaBerkasBpjs')
                         <div wire:key="gabung-massal-{{ $periodeGabung }}"
@@ -477,10 +489,10 @@ new class extends Component {
                                 ukuran() { const b = this.s?.ukuran || 0; return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.ceil(b / 1024) + ' KB'; },
                             }"
                             x-on:gabung-kronis-status.window="s = $event.detail.status"
+                            x-show="s" x-cloak
                             class="flex flex-wrap items-center gap-3 px-6 py-2 text-sm border-b border-hairline bg-surface-soft dark:border-gray-700 dark:bg-gray-800/40">
                             <span class="font-semibold text-body dark:text-gray-200">Gabung Berkas Massal {{ $filterBulan }}</span>
 
-                            <span x-show="!s" class="text-muted dark:text-gray-400">Belum pernah dibuat. Satu PDF per kunjungan + daftar.csv, dikemas ZIP.</span>
 
                             <template x-if="s?.status === 'berjalan'">
                                 <span class="flex items-center gap-2 text-muted dark:text-gray-300">
@@ -500,14 +512,6 @@ new class extends Component {
                             </template>
 
                             <span x-show="s?.status === 'gagal'" class="text-red-600 dark:text-red-400" x-text="s?.pesan"></span>
-
-                            <div x-show="s?.status !== 'berjalan'" class="ml-auto">
-                                <x-confirm-button variant="outline" action="mulaiGabungMassal()" title="Gabung Berkas Massal Kronis"
-                                    message="Gabungkan berkas kronis seluruh kunjungan {{ $filterBulan }} sesuai filter Model & Status? Proses berjalan di latar dengan prioritas rendah (tidak mengganggu layanan) dan menimpa hasil sebelumnya bulan ini."
-                                    confirmText="Ya, Mulai">
-                                    <span x-text="s ? 'Jalankan Ulang' : 'Mulai Gabung'"></span>
-                                </x-confirm-button>
-                            </div>
                         </div>
                     @endcan
                 @endif
