@@ -480,7 +480,7 @@ new class extends Component {
 
                 // Generate RI rihdr_no
                 $riHdrNo = (int) DB::table('rstxn_rihdrs')->max('rihdr_no') + 1;
-                $noBooking = NomorPelayanan::buat(NomorPelayanan::LAYANAN_RI);
+                $noBooking = NomorPelayanan::buatNomorBaru(NomorPelayanan::LAYANAN_RI);
 
                 // Ambil shift saat ini
                 $now = Carbon::now();

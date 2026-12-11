@@ -35,7 +35,7 @@ class NomorPelayananTest extends TestCase
     public function test_format_jam_empat_acak_dan_kode_layanan(): void
     {
         $this->palsukanTabelKosong();
-        $this->assertMatchesRegularExpression('/^2026121114[2-9A-HJ-NP-Z]{4}RI$/', NomorPelayanan::buat(NomorPelayanan::LAYANAN_RI));
+        $this->assertMatchesRegularExpression('/^2026121114[2-9A-HJ-NP-Z]{4}RI$/', NomorPelayanan::buatNomorBaru(NomorPelayanan::LAYANAN_RI));
     }
 
     public function test_nomor_tidak_berulang_dalam_jam_yang_sama(): void
@@ -43,7 +43,7 @@ class NomorPelayananTest extends TestCase
         $this->palsukanTabelKosong();
         $nomorList = [];
         for ($urutan = 0; $urutan < 3000; $urutan++) {
-            $nomorList[] = NomorPelayanan::buat(NomorPelayanan::LAYANAN_RI);
+            $nomorList[] = NomorPelayanan::buatNomorBaru(NomorPelayanan::LAYANAN_RI);
         }
 
         $this->assertCount(3000, array_unique($nomorList));
@@ -55,7 +55,7 @@ class NomorPelayananTest extends TestCase
         DB::shouldReceive('where')->twice()->andReturnSelf();
         DB::shouldReceive('exists')->twice()->andReturn(true, false);
 
-        $this->assertStringEndsWith('RJ', NomorPelayanan::buat(NomorPelayanan::LAYANAN_RJ));
+        $this->assertStringEndsWith('RJ', NomorPelayanan::buatNomorBaru(NomorPelayanan::LAYANAN_RJ));
     }
 
     public function test_nomor_form_hanya_dipakai_bila_format_benar_dan_belum_tersimpan(): void
@@ -64,17 +64,17 @@ class NomorPelayananTest extends TestCase
         DB::shouldReceive('where')->andReturnSelf();
         DB::shouldReceive('exists')->twice()->andReturn(false, true);
 
-        $this->assertTrue(NomorPelayanan::bisaDipakai(NomorPelayanan::LAYANAN_RJ, '2026121114K7QXRJ'));
-        $this->assertFalse(NomorPelayanan::bisaDipakai(NomorPelayanan::LAYANAN_RJ, '2026121114K7QXRJ'));
+        $this->assertTrue(NomorPelayanan::nomorFormBolehDipakai(NomorPelayanan::LAYANAN_RJ, '2026121114K7QXRJ'));
+        $this->assertFalse(NomorPelayanan::nomorFormBolehDipakai(NomorPelayanan::LAYANAN_RJ, '2026121114K7QXRJ'));
 
         foreach ([null, '', '20261211143000RSIM', '2026121114K7QXUGD', '2026121114K7Q0RJ', "2026121114K7QXRJ\n"] as $nomorSalah) {
-            $this->assertFalse(NomorPelayanan::bisaDipakai(NomorPelayanan::LAYANAN_RJ, $nomorSalah));
+            $this->assertFalse(NomorPelayanan::nomorFormBolehDipakai(NomorPelayanan::LAYANAN_RJ, $nomorSalah));
         }
     }
 
     public function test_kode_layanan_tidak_dikenal_ditolak(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        NomorPelayanan::buat('XX');
+        NomorPelayanan::buatNomorBaru('XX');
     }
 }

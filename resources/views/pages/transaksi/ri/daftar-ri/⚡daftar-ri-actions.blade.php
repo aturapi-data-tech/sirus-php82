@@ -243,7 +243,7 @@ new class extends Component {
                 DB::transaction(function () use ($riHdrNo, &$message) {
                     $this->lockRIRow($riHdrNo);
                     // Layar lain bisa lebih dulu mengisi nomor sejak form ini dibaca — pakai yang tersimpan.
-                    $this->formDaftar['noBooking'] = NomorPelayanan::tersimpan(NomorPelayanan::LAYANAN_RI, $riHdrNo) ?? $this->formDaftar['noBooking'];
+                    $this->formDaftar['noBooking'] = NomorPelayanan::ambilNomorYangSudahAda(NomorPelayanan::LAYANAN_RI, $riHdrNo) ?? $this->formDaftar['noBooking'];
                     DB::table('rstxn_rihdrs')->where('rihdr_no', $riHdrNo)->update($this->buildPayload($riHdrNo, 'update'));
                     $this->updateJsonData($riHdrNo);
                     $message = 'Data RI berhasil diperbarui.';
@@ -369,10 +369,14 @@ new class extends Component {
 
         // noBooking: kolom nobooking + JSON; noAntrian: JSON saja
         // Nomor yang sudah keluar dipakai terus: saat edit acuannya tabel, bukan isi form.
-        $nomorPelayanan = $this->formMode === 'edit'
-            ? NomorPelayanan::tersimpan(NomorPelayanan::LAYANAN_RI, $data['riHdrNo'] ?? null)
-            : (NomorPelayanan::bisaDipakai(NomorPelayanan::LAYANAN_RI, $data['noBooking'] ?? null) ? $data['noBooking'] : null);
-        $data['noBooking'] = $nomorPelayanan ?? NomorPelayanan::buat(NomorPelayanan::LAYANAN_RI);
+        // Nomor baru hanya dibuat kalau memang belum ada.
+        $nomorPelayanan = null;
+        if ($this->formMode === 'edit') {
+            $nomorPelayanan = NomorPelayanan::ambilNomorYangSudahAda(NomorPelayanan::LAYANAN_RI, $data['riHdrNo'] ?? null);
+        } elseif (NomorPelayanan::nomorFormBolehDipakai(NomorPelayanan::LAYANAN_RI, $data['noBooking'] ?? null)) {
+            $nomorPelayanan = $data['noBooking'];
+        }
+        $data['noBooking'] = $nomorPelayanan ?? NomorPelayanan::buatNomorBaru(NomorPelayanan::LAYANAN_RI);
         if (empty($data['noAntrian'])) {
             $tglAntrian = Carbon::createFromFormat('d/m/Y H:i:s', $data['entryDate'])->format('dmY');
             $count = DB::table('rstxn_rihdrs')

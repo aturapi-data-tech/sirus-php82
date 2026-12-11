@@ -253,7 +253,7 @@ new class extends Component {
                 DB::transaction(function () use ($rjNo, &$message) {
                     $this->lockUGDRow($rjNo);
                     // Layar lain bisa lebih dulu mengisi nomor sejak form ini dibaca — pakai yang tersimpan.
-                    $this->formDaftar['noBooking'] = NomorPelayanan::tersimpan(NomorPelayanan::LAYANAN_UGD, $rjNo) ?? $this->formDaftar['noBooking'];
+                    $this->formDaftar['noBooking'] = NomorPelayanan::ambilNomorYangSudahAda(NomorPelayanan::LAYANAN_UGD, $rjNo) ?? $this->formDaftar['noBooking'];
                     DB::table('rstxn_ugdhdrs')->where('rj_no', $rjNo)->update($this->buildPayload($rjNo, 'update'));
                     $this->updateJsonData($rjNo);
                     $message = 'Data UGD berhasil diperbarui.';
@@ -411,10 +411,14 @@ new class extends Component {
         $data['entryDesc'] = collect($this->entryOptions)->firstWhere('entryId', $this->entryId)['entryDesc'] ?? '';
 
         // Nomor yang sudah keluar dipakai terus: saat edit acuannya tabel, bukan isi form.
-        $nomorPelayanan = $this->formMode === 'edit'
-            ? NomorPelayanan::tersimpan(NomorPelayanan::LAYANAN_UGD, $data['rjNo'] ?? null)
-            : (NomorPelayanan::bisaDipakai(NomorPelayanan::LAYANAN_UGD, $data['noBooking'] ?? null) ? $data['noBooking'] : null);
-        $data['noBooking'] = $nomorPelayanan ?? NomorPelayanan::buat(NomorPelayanan::LAYANAN_UGD);
+        // Nomor baru hanya dibuat kalau memang belum ada.
+        $nomorPelayanan = null;
+        if ($this->formMode === 'edit') {
+            $nomorPelayanan = NomorPelayanan::ambilNomorYangSudahAda(NomorPelayanan::LAYANAN_UGD, $data['rjNo'] ?? null);
+        } elseif (NomorPelayanan::nomorFormBolehDipakai(NomorPelayanan::LAYANAN_UGD, $data['noBooking'] ?? null)) {
+            $nomorPelayanan = $data['noBooking'];
+        }
+        $data['noBooking'] = $nomorPelayanan ?? NomorPelayanan::buatNomorBaru(NomorPelayanan::LAYANAN_UGD);
 
         if (empty($data['rjNo'])) {
             // Placeholder agar lolos validateDataUGD() — rj_no asli di-generate ulang

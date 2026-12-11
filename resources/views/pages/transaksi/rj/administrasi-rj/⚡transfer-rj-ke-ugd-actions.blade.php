@@ -348,7 +348,7 @@ new class extends Component {
                                 'rj_no'       => $ugdRjNo,
                                 'rj_date'     => $rjHdr->rj_date,
                                 'reg_no'      => $rjHdr->reg_no,
-                                'nobooking'   => NomorPelayanan::buat(NomorPelayanan::LAYANAN_UGD),
+                                'nobooking'   => NomorPelayanan::buatNomorBaru(NomorPelayanan::LAYANAN_UGD),
                                 'klaim_id'    => $ugdKlaimId, // dipilih di modal (default = klaim RJ)
                                 // Dokter UGD hasil pilihan di modal (wajib diisi).
                                 'dr_id'       => $ugdDrId,
