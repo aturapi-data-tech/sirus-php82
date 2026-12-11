@@ -414,9 +414,9 @@ class AntrolBPJSController extends Controller
 
                     // Cek 1b: Pasien sudah terdaftar di loket (Daftar RJ) ke dokter yang sama
                     // pada tanggal tersebut? Booking JKN tidak diperlukan lagi.
-                    $rjNoTerdaftar = $this->cekSudahTerdaftarRj((string) $request->norm, $cekQuota->dr_id, $request->tanggalperiksa);
-                    if ($rjNoTerdaftar) {
-                        throw new Exception("Pasien sudah terdaftar di Poli " . $cekQuota->poli_desc . " Dokter " . $cekQuota->dr_name . " tanggal " . $request->tanggalperiksa . " (No. RJ " . $rjNoTerdaftar . "). Booking tidak diperlukan.");
+                    // Pesan tampil ke pasien — jangan memuat rj_no (nomor internal database).
+                    if ($this->cekSudahTerdaftarRj((string) $request->norm, $cekQuota->dr_id, $request->tanggalperiksa)) {
+                        throw new Exception("Pasien sudah terdaftar di Poli " . $cekQuota->poli_desc . " Dokter " . $cekQuota->dr_name . " tanggal " . $request->tanggalperiksa . ". Booking tidak diperlukan.");
                     }
 
                     // Cek 2: nobooking sudah ada? (idempotency — cegah insert ganda)
@@ -634,10 +634,10 @@ class AntrolBPJSController extends Controller
         // jadi tidak boleh ditolak saat checkin meskipun slot terisi oleh pendaftaran admin/loket.
 
         // Pre-check cepat (tanpa lock) — dicek ulang di dalam lock sebelum insert
-        $pesanSudahTerdaftar = fn(string $rjNoTerdaftar) => "Pasien sudah terdaftar di Poli " . $cekQuota->poli_desc . " Dokter " . $cekQuota->dr_name . " hari ini (No. RJ " . $rjNoTerdaftar . "). Checkin tidak diperlukan, silakan langsung menuju poli.";
-        $rjNoTerdaftar = $this->cekSudahTerdaftarRj((string) $antrian->norm, $cekQuota->dr_id, $antrian->tanggalperiksa);
-        if ($rjNoTerdaftar) {
-            return $this->sendError($request, $pesanSudahTerdaftar($rjNoTerdaftar), 201);
+        // Pesan tampil ke pasien — jangan memuat rj_no (nomor internal database).
+        $pesanSudahTerdaftar = "Pasien sudah terdaftar di Poli " . $cekQuota->poli_desc . " Dokter " . $cekQuota->dr_name . " hari ini. Checkin tidak diperlukan, silakan langsung menuju poli.";
+        if ($this->cekSudahTerdaftarRj((string) $antrian->norm, $cekQuota->dr_id, $antrian->tanggalperiksa)) {
+            return $this->sendError($request, $pesanSudahTerdaftar, 201);
         }
 
         // Pakai angkaantrean yang sudah ditetapkan saat booking (konsisten dengan admin checkin)
@@ -668,9 +668,8 @@ class AntrolBPJSController extends Controller
             // Lock yang sama dengan simpan Daftar RJ (lock:rjno-seq): loket & checkin JKN
             // saling mengantre, jadi cek terdaftar + rj_no + insert tidak bisa disalip.
             $rjNo = Cache::lock('lock:rjno-seq', 15)->block(5, function () use ($request, $antrian, $cekQuota, $noAntrian, $rjDateStr, $shift, $dokter, $pesanSudahTerdaftar) {
-                $rjNoTerdaftar = $this->cekSudahTerdaftarRj((string) $antrian->norm, $cekQuota->dr_id, $antrian->tanggalperiksa);
-                if ($rjNoTerdaftar) {
-                    throw new Exception($pesanSudahTerdaftar($rjNoTerdaftar));
+                if ($this->cekSudahTerdaftarRj((string) $antrian->norm, $cekQuota->dr_id, $antrian->tanggalperiksa)) {
+                    throw new Exception($pesanSudahTerdaftar);
                 }
 
                 $rjNo = DB::table('rstxn_rjhdrs')
