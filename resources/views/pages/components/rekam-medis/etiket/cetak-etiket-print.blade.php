@@ -25,7 +25,6 @@
         $jkDesc = strtoupper($data['jenisKelamin']['jenisKelaminDesc'] ?? '');
         $lp = str_starts_with($jkDesc, 'LAKI') ? 'L' : (str_starts_with($jkDesc, 'PEREMPUAN') ? 'P' : '-');
 
-        $nik = $data['identitas']['nik'] ?? '';
         $phone = $data['kontak']['nomerTelponSelulerPasien'] ?? '';
 
         // Alamat singkat: alamat + rt/rw + desa (tanpa kecamatan, model lama 1 baris).
@@ -47,9 +46,6 @@
     @endphp
     <div class="font-bold" style="font-size:10.5px; line-height:1.2;">
         No. RM : {{ $data['regNo'] ?? '-' }}
-    </div>
-    <div class="font-bold" style="font-size:9.5px; line-height:1.2;">
-        NIK : {{ $nik !== '' ? $nik : '-' }}
     </div>
     <div class="font-bold" style="font-size:{{ mb_strlen($nama) > 28 ? '9.5px' : '12px' }}; line-height:1.2; margin-top:0.5mm;">
         {{ $nama }}

@@ -18,6 +18,7 @@ use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Support\PesanOkPending;
 use App\Support\PesanLabPending;
+use App\Support\NomorPelayanan;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
@@ -347,6 +348,7 @@ new class extends Component {
                                 'rj_no'       => $ugdRjNo,
                                 'rj_date'     => $rjHdr->rj_date,
                                 'reg_no'      => $rjHdr->reg_no,
+                                'nobooking'   => NomorPelayanan::buat(NomorPelayanan::LAYANAN_UGD),
                                 'klaim_id'    => $ugdKlaimId, // dipilih di modal (default = klaim RJ)
                                 // Dokter UGD hasil pilihan di modal (wajib diisi).
                                 'dr_id'       => $ugdDrId,

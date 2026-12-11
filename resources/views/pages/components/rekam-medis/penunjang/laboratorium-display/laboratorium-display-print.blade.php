@@ -37,9 +37,14 @@
             :umur="$umur"
             :alamat="$header->address ?? null">
             <tr>
-                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No. Pemeriksaan</td>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
                 <td class="py-0.5 text-[11px] px-1">:</td>
-                <td class="py-0.5 text-[11px] font-mono font-bold">{{ $header->checkup_no ?? '-' }}</td>
+                <td class="py-0.5 text-[11px] font-bold">{{ $header->no_booking ?? '-' }}</td>
+            </tr>
+            <tr>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Tgl. Pelayanan</td>
+                <td class="py-0.5 text-[11px] px-1">:</td>
+                <td class="py-0.5 text-[11px]">{{ $header->tgl_pelayanan ?? '-' }}</td>
             </tr>
             <tr>
                 <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Tgl. Pemeriksaan</td>

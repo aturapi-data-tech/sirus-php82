@@ -455,7 +455,7 @@ new class extends Component {
                                                     <x-ikon nama="ubah" ukuran="w-3.5 h-3.5" />
                                                     Edit
                                                 </x-secondary-button>
-                                                <x-hapus-button wire:click.prevent="removeLainLain({{ $item['rjotherDtl'] }})" confirm="Hapus lain-lain ini?" />
+                                                <x-hapus-button action="removeLainLain({{ $item['rjotherDtl'] }})" title="Hapus Lain-lain" message="Lain-lain ini akan dihapus. Lanjutkan?" />
                                             </div>
                                         @endif
                                     </td>

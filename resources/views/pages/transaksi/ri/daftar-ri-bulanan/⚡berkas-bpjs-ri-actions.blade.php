@@ -33,6 +33,8 @@ new class extends Component {
     /* View PDF (modal + iframe) — pola sama dengan radiologi/lab-luar-display */
     public string $viewFilePDF = '';
     public string $viewFileTitle = '';
+    /** true = file berisi gambar (JPG) → <x-pratinjau-gambar>, selain itu <x-pratinjau-pdf>. */
+    public bool $viewFileGambar = false;
 
     private array $labels = [
         1 => 'SEP',
@@ -73,13 +75,31 @@ new class extends Component {
             return;
         }
         $this->viewFilePDF = route('files.show', ['path' => 'mount/bpjs/' . $file]);
+        $this->viewFileGambar = $this->berkasGambar($file);
         $this->viewFileTitle = $title;
         $this->dispatch('open-modal', name: 'view-berkas-bpjs-ri-pdf');
+    }
+
+    /** Berkas BPJS/Kronis selalu bernama .pdf walau isinya bisa JPG — cek magic bytes untuk memilih penampil. */
+    private function berkasGambar(string $file): bool
+    {
+        foreach (['mount/bpjs/', 'upload/bpjs/'] as $prefix) {
+            if (Storage::disk('local')->exists($prefix . $file)) {
+                $fh = @fopen(Storage::disk('local')->path($prefix . $file), 'rb');
+                $kepala = $fh ? (string) fread($fh, 4) : '';
+                if ($fh) {
+                    fclose($fh);
+                }
+                return $kepala !== '' && $kepala !== '%PDF';
+            }
+        }
+        return false;
     }
 
     public function closeViewPDF(): void
     {
         $this->viewFilePDF = '';
+        $this->viewFileGambar = false;
         $this->viewFileTitle = '';
         $this->dispatch('close-modal', name: 'view-berkas-bpjs-ri-pdf');
     }
@@ -94,6 +114,7 @@ new class extends Component {
         $this->viewFilePDF = str_contains($file, '/')
             ? asset('storage/' . $file)
             : route('files.show', ['path' => 'mount/penunjang/radiologi/' . $file]);
+        $this->viewFileGambar = (bool) preg_match('/\.(jpe?g|png)$/i', $file);
         $this->viewFileTitle = $title;
         $this->dispatch('open-modal', name: 'view-berkas-bpjs-ri-pdf');
     }
@@ -235,6 +256,17 @@ new class extends Component {
                 $this->dispatch('toast', type: 'error', message: 'Data SEP tidak ditemukan untuk RI ini.');
                 return;
             }
+            // Kunjungan iter/KR kadang noSep berisi teks (mis. 'ITER 1X'), atau SEP dibuat di luar SIRUS
+            // (detail tak tersimpan) → hasilnya PDF SEP kosong. Tolak, arahkan upload manual.
+            $noSep = strtoupper(preg_replace('/\s+/', '', (string) $dataRJ['sep']['noSep']));
+            if (!preg_match('/^\d{4}R\d{7}V\d{6}$/', $noSep)) {
+                $this->dispatch('toast', type: 'warning', message: 'SEP kunjungan ini bukan SEP BPJS yang sah (' . $dataRJ['sep']['noSep'] . '). Silakan upload manual.');
+                return;
+            }
+            if (empty($dataRJ['sep']['resSep'])) {
+                $this->dispatch('toast', type: 'warning', message: 'Detail SEP ' . $noSep . ' tidak tersimpan di SIRUS (SEP dibuat di luar SIRUS). Silakan upload manual.');
+                return;
+            }
 
             $sep = $dataRJ['sep'];
             $reqSep = $sep['reqSep']['request']['t_sep'] ?? [];
@@ -373,6 +405,8 @@ new class extends Component {
                         to_char(checkup_date,'dd/mm/yyyy hh24:mi:ss') AS checkup_date,
                         a.reg_no, reg_name, a.dr_id, dr_name,
                         sex, birth_date, c.address, emp_name,
+                        (SELECT nobooking FROM rstxn_rihdrs WHERE rihdr_no = a.ref_no) AS no_booking,
+                        (SELECT to_char(entry_date,'dd/mm/yyyy hh24:mi:ss') FROM rstxn_rihdrs WHERE rihdr_no = a.ref_no) AS tgl_pelayanan,
                         waktu_selesai_pelayanan, checkup_kesimpulan
                  FROM lbtxn_checkuphdrs a
                  JOIN rsmst_pasiens c ON a.reg_no = c.reg_no
@@ -818,7 +852,7 @@ new class extends Component {
                     </tbody>
                 </table>
                 <p class="mt-3 text-xs text-muted">
-                    Format file PDF, maks 10 MB. Disimpan di
+                    Format file PDF atau JPG, maks 5 MB. Disimpan di
                     <code class="px-1 bg-surface-soft rounded dark:bg-gray-800">storage/app/private/bpjs/</code>.
                 </p>
             </div>
@@ -841,19 +875,12 @@ new class extends Component {
     <x-modal name="view-berkas-bpjs-ri-pdf" size="full" height="full" focusable>
         <div class="flex flex-col h-[calc(100vh-4rem)]" wire:key="view-berkas-bpjs-ri-{{ $viewFilePDF }}">
             <x-modul-dokumen.header :judul="$viewFileTitle ?: 'Lihat Berkas BPJS'" ikon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" tutup="closeViewPDF" />
-            @if ($viewFilePDF)
-                <div class="flex flex-wrap items-center gap-2 px-6 py-2 border-b border-hairline dark:border-gray-700">
-                    <a href="{{ $viewFilePDF }}" target="_blank" rel="noopener"
-                        class="px-3 py-1.5 text-xs font-medium text-body bg-surface-soft rounded-lg hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
-                        Buka di Tab Baru
-                    </a>
-                </div>
-            @endif
-
-            <div class="flex-1 p-2 bg-surface-soft dark:bg-gray-900">
-                @if ($viewFilePDF)
-                    <iframe src="{{ $viewFilePDF }}" class="w-full h-full border-0"
-                        type="application/pdf"></iframe>
+            {{-- Penampil seragam dgn Penunjang: pdf.js (zoom/putar/cetak/unduh) atau gambar untuk berkas JPG. --}}
+            <div class="flex-1 min-h-0 bg-surface-soft dark:bg-gray-950">
+                @if ($viewFilePDF && $viewFileGambar)
+                    <x-pratinjau-gambar :src="$viewFilePDF" />
+                @elseif ($viewFilePDF)
+                    <x-pratinjau-pdf :src="$viewFilePDF" />
                 @endif
             </div>
         </div>

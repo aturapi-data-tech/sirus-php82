@@ -18,8 +18,9 @@ new class extends Component {
     #[Reactive]
     public string $regNo = '';
 
-    // View PDF (modal + iframe)
+    // View file — <x-pratinjau-pdf> (pdf.js) atau <x-pratinjau-gambar> untuk JPG/PNG, seragam dgn Penunjang/Casemix
     public string $viewFilePDF = '';
+    public bool $viewFileGambar = false;
 
     public function mount(string $regNo = ''): void
     {
@@ -71,7 +72,7 @@ new class extends Component {
     }
 
     /* =======================
-     | Open / Close PDF Viewer — modal + iframe pakai URL files.show
+     | Open / Close Viewer — modal + x-pratinjau-pdf / x-pratinjau-gambar, URL files.show
      * ======================= */
     public function openViewPDF(?string $file): void
     {
@@ -88,12 +89,14 @@ new class extends Component {
         }
 
         $this->viewFilePDF = $url;
+        $this->viewFileGambar = (bool) preg_match('/\.(jpe?g|png)$/i', (string) $file);
         $this->dispatch('open-modal', name: 'view-lab-luar-pdf');
     }
 
     public function closeViewPDF(): void
     {
         $this->viewFilePDF = '';
+        $this->viewFileGambar = false;
         $this->dispatch('close-modal', name: 'view-lab-luar-pdf');
     }
 };
@@ -278,26 +281,18 @@ new class extends Component {
     </div>
 
     {{-- ──────────────────────────────────────────────────────────────────
-         MODAL: PDF Viewer (iframe pakai URL files.show, bukan base64)
+         MODAL: Viewer (x-pratinjau-pdf / x-pratinjau-gambar, URL files.show)
     ────────────────────────────────────────────────────────────────────── --}}
     <x-modal name="view-lab-luar-pdf" size="full" height="full" focusable>
         <div class="flex flex-col h-[calc(100vh-4rem)]" wire:key="view-lab-luar-{{ $viewFilePDF }}">
             {{-- HEADER --}}
             <x-modul-dokumen.header judul="Hasil Laboratorium Luar" ikon="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" tutup="closeViewPDF" />
-            @if ($viewFilePDF)
-                <div class="flex flex-wrap items-center gap-2 px-6 py-2 border-b border-hairline dark:border-gray-700">
-                    <a href="{{ $viewFilePDF }}" target="_blank" rel="noopener"
-                        class="px-3 py-1.5 text-xs font-medium text-body bg-surface-soft rounded-lg hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
-                        Buka di Tab Baru
-                    </a>
-                </div>
-            @endif
-
-            {{-- BODY — iframe streaming via route files.show --}}
-            <div class="flex-1 p-2 bg-surface-soft dark:bg-gray-900">
-                @if ($viewFilePDF)
-                    <iframe src="{{ $viewFilePDF }}" class="w-full h-full border-0"
-                        type="application/pdf"></iframe>
+            {{-- BODY — penampil seragam dgn Penunjang/Casemix --}}
+            <div class="flex-1 min-h-0 bg-surface-soft dark:bg-gray-950">
+                @if ($viewFilePDF && $viewFileGambar)
+                    <x-pratinjau-gambar :src="$viewFilePDF" />
+                @elseif ($viewFilePDF)
+                    <x-pratinjau-pdf :src="$viewFilePDF" />
                 @endif
             </div>
         </div>

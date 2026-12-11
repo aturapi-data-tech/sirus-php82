@@ -36,6 +36,8 @@ new class extends Component {
                 TO_CHAR(p.birth_date, 'DD/MM/YYYY') AS birth_date,
                 d.dr_name,
                 r.klaim_id,
+                r.nobooking,
+                TO_CHAR(r.entry_date, 'DD/MM/YYYY HH24:MI:SS') AS entry_date,
                 k.klaim_desc,
                 a.acc_name,
                 rm.room_name
@@ -123,6 +125,8 @@ new class extends Component {
             // Resep / RI
             'slsNo' => $slsNo,
             'slsDate' => $hdr->sls_date ?? '-',
+            'noBooking' => $hdr->nobooking,
+            'entryDate' => $hdr->entry_date ?? '-',
             'rihdrNo' => $hdr->rihdr_no,
             'roomDesc' => $hdr->room_name ?? '-',  // dari kolom rsmst_rooms.room_name
             'drName' => $drName,

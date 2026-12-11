@@ -66,13 +66,16 @@
                 <td class="py-0.5 text-[11px] px-1 align-top">:</td>
                 <td class="py-0.5 text-[11px]">{{ $alamat }}</td>
             </tr>
-            @if (!empty($dataDaftarRi['riHdrNo']))
-                <tr>
-                    <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No. Rawat Inap</td>
-                    <td class="py-0.5 text-[11px] px-1">:</td>
-                    <td class="py-0.5 text-[11px] font-bold">{{ $dataDaftarRi['riHdrNo'] }}</td>
-                </tr>
-            @endif
+            <tr>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
+                <td class="py-0.5 text-[11px] px-1">:</td>
+                <td class="py-0.5 text-[11px] font-bold">{{ data_get($dataDaftarRi ?? [], 'noBooking') ?: '-' }}</td>
+            </tr>
+            <tr>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Tgl. Pelayanan</td>
+                <td class="py-0.5 text-[11px] px-1">:</td>
+                <td class="py-0.5 text-[11px]">{{ data_get($dataDaftarRi ?? [], 'entryDate') ?: '-' }}</td>
+            </tr>
         </table>
     </x-slot>
 

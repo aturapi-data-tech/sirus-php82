@@ -85,7 +85,7 @@ Source: `AntrolBPJSController.php::ambilantrean()`
    - `> Carbon::now()->addDays(35)` → tolak (max 35 hari ke depan).
 6. **Cek master** — `rsmst_doctors` by `kd_dr_bpjs`, `rsmst_polis` by `kd_poli_bpjs`.
 7. **Cek jadwal & kuota** — `scview_scpolis` cek dokter/poli/hari/jam, lalu hitung slot terpakai via `hitungKuotaTerisi()`: pendaftaran di `rsview_rjkasir` (`rj_status != 'F'`) + booking `referensi_mobilejkn_bpjs` yang belum batal dan belum punya record `rstxn_rjhdrs`. Dicek ulang di dalam lock.
-8. **Generate booking** — `YmdHis + 'JKN'` (mis. `20260520143000JKN`).
+8. **Generate booking** — `App\Support\NomorPelayanan`: `yyyymmddhh24` + 4 karakter acak + `JKN` (mis. `2026121114M3TWJKN`). Booking lama tetap berformat `YmdHis + 'JKN'`.
 9. **Cache::lock per dokter/tanggal (15 detik, retry 5 detik)** — cegah race condition:
    - Cek duplikasi NIK aktif di tanggal sama.
    - Cek `nobooking` belum ada (idempotency).

@@ -15,10 +15,20 @@
             :umur="$dataPasien['pasien']['thn'] ?? null"
             :alamat="$dataPasien['pasien']['identitas']['alamat'] ?? null">
             <tr>
-                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No. SLS / Tanggal</td>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
+                <td class="py-0.5 text-[11px] px-1">:</td>
+                <td class="py-0.5 text-[11px] font-bold">{{ ($dataDaftarPoliRJ['noBooking'] ?? null) ?: '-' }}</td>
+            </tr>
+            <tr>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Tgl. Pelayanan</td>
+                <td class="py-0.5 text-[11px] px-1">:</td>
+                <td class="py-0.5 text-[11px] font-bold">{{ ($dataDaftarPoliRJ['entryDate'] ?? null) ?: '-' }}</td>
+            </tr>
+            <tr>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Tanggal Resep</td>
                 <td class="py-0.5 text-[11px] px-1">:</td>
                 <td class="py-0.5 text-[11px] font-bold text-gray-900">
-                    {{ $dataDaftarPoliRJ['rjNo'] ?? '-' }} / {{ $dataDaftarPoliRJ['rjDate'] ?? '-' }}
+                    {{ $dataDaftarPoliRJ['rjDate'] ?? '-' }}
                     @if ($dataDaftarPoliRJ['statusPRB']['penanggungJawab']['statusPRB'] ?? false)
                         <span style="color:#dc2626"> PRB</span>
                     @endif
@@ -36,14 +46,6 @@
                 <td class="py-0.5 text-[11px] font-bold">
                     <span class="font-bold {{ $klaimClass }}">{{ $klaim->klaim_desc ?? 'Asuransi Lain' }}</span>
                     / {{ $dataDaftarPoliRJ['poliDesc'] ?? '-' }}
-                </td>
-            </tr>
-            <tr>
-                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">NIK / Id BPJS</td>
-                <td class="py-0.5 text-[11px] px-1">:</td>
-                <td class="py-0.5 text-[11px] text-gray-900">
-                    {{ $dataPasien['pasien']['identitas']['nik'] ?? '-' }}
-                    / {{ $dataPasien['pasien']['identitas']['idbpjs'] ?? '-' }}
                 </td>
             </tr>
             @if ($isBpjs)
@@ -304,10 +306,5 @@
 
         </tr>
     </table>
-
-    {{-- FOOTER --}}
-    <div class="mt-4 pt-2 border-t border-gray-300 text-[9px] text-gray-500">
-        No. SLS: {{ $dataDaftarPoliRJ['rjNo'] ?? '-' }}
-    </div>
 
 </x-pdf.layout-a4-with-out-background>

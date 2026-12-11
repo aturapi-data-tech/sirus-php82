@@ -85,6 +85,13 @@ new class extends Component {
     public bool $idrgFinal = false;
     public bool $hasClaim = false;
 
+    /**
+     * Obat kronis model baru (split di Administrasi: status_kronis 'Y', qty = qty_bpjs + qty_kronis).
+     * full = sum(qty*price) seperti kasir; bpjs = rumus Kwitansi BPJS (qty_bpjs untuk obat kronis);
+     * kronis = selisihnya. Bila ada → panel peringatan + pilihan Sync Full / Sync BPJS.
+     */
+    public array $obatKronis = ['ada' => false, 'full' => 0, 'bpjs' => 0, 'kronis' => 0];
+
     // SITB (pasien TB) — toggle + validasi No. Registrasi SITB di bawah DPJP.
     // Wajib tervalidasi sebelum Final iDRG (cegah E2066) — guard tetap di kirim-final-idrg.
     public bool $isTb = false;
@@ -115,6 +122,7 @@ new class extends Component {
         $this->idrgFinal = !empty($idrg['idrgFinal']);
         $this->hasClaim = !empty($idrg['nomorSep']);
         $this->claimDataSavedAt = $idrg['claimDataSavedAt'] ?? null;
+        $this->obatKronis = $this->hitungObatKronis((int) $this->rjNo);
 
         // Kalau sudah pernah save, load dari claimData yang tersimpan.
         // Kalau belum, auto-build dari kasir (sekali, bisa override coder via Sync).
@@ -148,21 +156,44 @@ new class extends Component {
     /* ===============================
      | AUTO-BUILD dari Kasir RJ
      =============================== */
+    /**
+     * $mode 'full' = tarif obat penuh seperti kasir (default, perilaku lama);
+     * 'bpjs' = tarif obat dikurangi porsi obat kronis — sama dgn "Cetak Kwitansi BPJS" Administrasi RJ.
+     */
     #[Authorize('idrg.kirim')]
-    public function syncFromKasir(): void
+    public function syncFromKasir(string $mode = 'full'): void
     {
-        if (empty($this->rjNo)) {
+        if (empty($this->rjNo) || !in_array($mode, ['full', 'bpjs'], true)) {
             return;
         }
         $data = $this->findDataRJ($this->rjNo);
         if (empty($data)) {
             return;
         }
-        $this->autoBuildFromKasir($data);
-        $this->dispatch('toast', type: 'success', message: 'Tarif & data klaim di-sync dari kasir RJ.');
+        $this->obatKronis = $this->hitungObatKronis((int) $this->rjNo);
+        $this->autoBuildFromKasir($data, $mode);
+        $this->dispatch('toast', type: 'success', message: $mode === 'bpjs'
+            ? 'Tarif di-sync dari kasir RJ — obat versi BPJS (dikurangi obat kronis).'
+            : 'Tarif & data klaim di-sync dari kasir RJ — obat penuh.');
     }
 
-    private function autoBuildFromKasir(array $dataRJ): void
+    /** Lihat dok $obatKronis. Rumus bpjs identik cetak-kwitansi-rj mode 'bpjs'. */
+    private function hitungObatKronis(int $rjNo): array
+    {
+        $baris = DB::table('rstxn_rjobats')
+            ->where('rj_no', $rjNo)
+            ->selectRaw("NVL(SUM(NVL(qty,0) * NVL(price,0)),0) AS nilai_full")
+            ->selectRaw("NVL(SUM(CASE WHEN NVL(status_kronis,'N')='Y' THEN NVL(qty_bpjs,0) ELSE NVL(qty,0) END * NVL(price,0)),0) AS nilai_bpjs")
+            ->selectRaw("NVL(SUM(CASE WHEN NVL(status_kronis,'N')='Y' AND NVL(qty_kronis,0) > 0 THEN 1 ELSE 0 END),0) AS jumlah_kronis")
+            ->first();
+
+        $full = (int) ($baris->nilai_full ?? 0);
+        $bpjs = (int) ($baris->nilai_bpjs ?? 0);
+
+        return ['ada' => (int) ($baris->jumlah_kronis ?? 0) > 0, 'full' => $full, 'bpjs' => $bpjs, 'kronis' => max(0, $full - $bpjs)];
+    }
+
+    private function autoBuildFromKasir(array $dataRJ, string $mode = 'full'): void
     {
         $cost = $this->calculateRJCosts((int) $this->rjNo);
         $rjDate = $this->parseRjDate($dataRJ['rjDate'] ?? '');
@@ -213,7 +244,9 @@ new class extends Component {
         $this->claimData['tarif_rs']['rehabilitasi'] = '0';
         $this->claimData['tarif_rs']['kamar'] = '0';
         $this->claimData['tarif_rs']['rawat_intensif'] = '0';
-        $this->claimData['tarif_rs']['obat'] = (string) $cost['obat'];
+        // Obat: 'full' = penuh seperti kasir; 'bpjs' = dikurangi porsi obat kronis (= Kwitansi BPJS).
+        // Porsi kronis TIDAK dimasukkan ke obat_kronis — diklaim terpisah lewat Berkas Kronis.
+        $this->claimData['tarif_rs']['obat'] = (string) ($mode === 'bpjs' ? $this->hitungObatKronis((int) $this->rjNo)['bpjs'] : $cost['obat']);
         $this->claimData['tarif_rs']['obat_kronis'] = '0';
         $this->claimData['tarif_rs']['obat_kemoterapi'] = '0';
         $this->claimData['tarif_rs']['alkes'] = '0';
@@ -573,13 +606,45 @@ new class extends Component {
             </div>
         </div>
         <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
-            <button type="button" wire:click="syncFromKasir" wire:loading.attr="disabled" @disabled($idrgFinal)
+            <button type="button" wire:click="syncFromKasir('full')" wire:loading.attr="disabled" @disabled($idrgFinal)
                 class="px-3 py-1.5 text-sm font-medium text-body bg-surface-soft rounded-lg hover:bg-gray-200 disabled:opacity-50 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
-                <span wire:loading.remove wire:target="syncFromKasir">↻ Sync dari Kasir</span>
+                <span wire:loading.remove wire:target="syncFromKasir">↻ Sync dari Kasir{{ $obatKronis['ada'] ? ' (Full)' : '' }}</span>
                 <span wire:loading wire:target="syncFromKasir"><x-loading />...</span>
             </button>
+            @if ($obatKronis['ada'])
+                <button type="button" wire:click="syncFromKasir('bpjs')" wire:loading.attr="disabled" @disabled($idrgFinal)
+                    class="px-3 py-1.5 text-sm font-medium text-amber-900 bg-amber-100 rounded-lg hover:bg-amber-200 disabled:opacity-50 dark:bg-amber-900/40 dark:text-amber-200 dark:hover:bg-amber-900/60">
+                    <span wire:loading.remove wire:target="syncFromKasir">↻ Sync dari Kasir (BPJS − Obat Kronis)</span>
+                    <span wire:loading wire:target="syncFromKasir"><x-loading />...</span>
+                </button>
+            @endif
         </div>
     </div>
+
+    {{-- Peringatan obat kronis model baru: tarif obat bisa penuh atau versi BPJS (= Cetak Kwitansi BPJS Administrasi RJ). --}}
+    @if ($obatKronis['ada'])
+        @php
+            $tarifObatSekarang = (int) ($claimData['tarif_rs']['obat'] ?? 0);
+            $versiObat = $tarifObatSekarang === $obatKronis['bpjs'] ? 'BPJS (dikurangi obat kronis)' : ($tarifObatSekarang === $obatKronis['full'] ? 'FULL (termasuk obat kronis)' : 'diubah manual');
+        @endphp
+        <div class="flex items-start gap-3 p-3 text-sm border rounded-lg text-amber-900 bg-amber-50 border-amber-300 dark:bg-amber-900/20 dark:text-amber-200 dark:border-amber-800">
+            <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
+            <div class="space-y-1">
+                <div class="font-semibold">Kunjungan ini punya obat kronis (split BPJS + Kronis di Administrasi).</div>
+                <div>
+                    Obat full <b>Rp {{ number_format($obatKronis['full'], 0, ',', '.') }}</b> ·
+                    versi BPJS <b>Rp {{ number_format($obatKronis['bpjs'], 0, ',', '.') }}</b> ·
+                    porsi kronis <b>Rp {{ number_format($obatKronis['kronis'], 0, ',', '.') }}</b>
+                </div>
+                <div>
+                    Tarif obat terisi sekarang: <b>Rp {{ number_format($tarifObatSekarang, 0, ',', '.') }}</b> — {{ $versiObat }}.
+                    Pilih <b>Sync BPJS − Obat Kronis</b> bila porsi kronis diklaim terpisah (sama dengan Cetak Kwitansi BPJS).
+                </div>
+            </div>
+        </div>
+    @endif
 
     {{-- Neonatus (usia 0–28 hari): field Berat Lahir + APGAR hanya relevan di rentang ini.
          umur_tahun/umur_hari auto-computed dari tglLahir vs tgl_masuk (autoBuildFromKasir). --}}

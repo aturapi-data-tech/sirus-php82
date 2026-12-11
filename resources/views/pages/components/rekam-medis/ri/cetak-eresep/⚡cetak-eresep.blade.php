@@ -73,6 +73,8 @@ new class extends Component {
         $payload = [
             'rjNo' => $slsNo,                                                 // alias untuk template
             'rjDate' => $hdr->sls_date,                                       // tanggal cetak
+            'noBooking' => $dataRI['noBooking'] ?? null,                      // nomor pelayanan kunjungan RI
+            'entryDate' => $dataRI['entryDate'] ?? null,                      // tanggal pelayanan (masuk RI)
             'klaimId' => $hdr->klaim_id,
             'klaimStatus' => null,                                            // diisi dari klaim row di bawah
             'drId' => $hdr->dr_id,

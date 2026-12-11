@@ -860,7 +860,7 @@ new class extends Component {
                                             <x-input-label value="Harga" class="mb-1" />
                                             <x-text-input-number wire:model="formEntryObat.price" class="text-sm"
                                                 x-ref="inputHargaRi"
-                                                x-on:keydown.enter.prevent="$el.blur(); $nextTick(() => $refs.inputCarapakaiRi?.focus())" />
+                                                x-on:keyup.enter="$el.blur(); $nextTick(() => $refs.inputCarapakaiRi?.focus())" />
                                             <x-input-error :messages="$errors->get('formEntryObat.price')" class="mt-1" />
                                         </div>
                                         <div class="w-16">
@@ -880,9 +880,9 @@ new class extends Component {
                                             <x-select-input wire:model="formEntryObat.takar" x-ref="inputTakarRi"
                                                 x-on:keyup.enter="$nextTick(() => $refs.inputKetRi?.focus())"
                                                 class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white">
-                                                <option>Tablet</option><option>Kapsul</option><option>Sirup</option>
-                                                <option>Sachet</option><option>Tetes</option><option>Salep</option>
-                                                <option>Injeksi</option><option>Unit</option><option>Lainnya</option>
+                                                @foreach (\App\Support\Options\TakarObatOptions::DAFTAR as $opsiTakar)
+                                                    <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
+                                                @endforeach
                                             </x-select-input>
                                         </div>
                                         <div class="flex-1 min-w-[7rem]">
@@ -1007,16 +1007,17 @@ new class extends Component {
                                                                 </div>
                                                                 <div class="w-28">
                                                                     <x-input-label value="Takar" class="mb-1" />
-                                                                    <x-select-input wire:model="editRow.takar"
+                                                                    <x-select-input wire:model="editRow.takar" x-ref="editTakarRi"
+                                                                        x-on:keyup.enter="$nextTick(() => $refs.editKetRi?.focus())"
                                                                         class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white">
-                                                                        <option>Tablet</option><option>Kapsul</option><option>Sirup</option>
-                                                                        <option>Sachet</option><option>Tetes</option><option>Salep</option>
-                                                                        <option>Injeksi</option><option>Unit</option><option>Lainnya</option>
+                                                                        @foreach (\App\Support\Options\TakarObatOptions::denganNilai($editRow['takar'] ?? null) as $opsiTakar)
+                                                                            <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
+                                                                        @endforeach
                                                                     </x-select-input>
                                                                 </div>
                                                                 <div class="flex-1 min-w-[7rem]">
                                                                     <x-input-label value="Keterangan" class="mb-1" />
-                                                                    <x-text-input wire:model="editRow.ket" placeholder="Ket."
+                                                                    <x-text-input wire:model="editRow.ket" placeholder="Ket." x-ref="editKetRi"
                                                                         class="w-full text-sm" />
                                                                 </div>
                                                                 <div class="w-36">
@@ -1105,7 +1106,7 @@ new class extends Component {
                                                                                 d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                                                         </svg>
                                                                     </x-icon-button>
-                                                                    <x-hapus-button wire:click.prevent="removeObat({{ $item['slsDtl'] }})" confirm="Hapus obat ini?" />
+                                                                    <x-hapus-button action="removeObat({{ $item['slsDtl'] }})" title="Hapus Obat" message="Obat ini akan dihapus. Lanjutkan?" />
                                                                 </div>
                                                             @else
                                                                 <span class="text-sm text-muted-soft">—</span>

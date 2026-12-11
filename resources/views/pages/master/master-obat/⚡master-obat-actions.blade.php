@@ -971,9 +971,18 @@ new class extends Component {
                                     --}}
                                     <div>
                                         <x-input-label value="Satuan Takar Racikan" />
-                                        <x-text-input x-ref="takar" wire:model.defer="takar" class="w-full mt-1"
-                                            x-on:keydown.enter.prevent="$refs.qtyBox.focus()" />
-                                        <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">Satuan bawaan saat obat dipakai di racikan e-resep, mis. Tablet, mg.</p>
+                                        {{-- Pilihan = daftar Takar bersama (TakarObatOptions, sama dgn aplikasi lama & Administrasi Obat);
+                                             nilai lama di luar daftar tetap tampil agar tidak tergeser saat simpan. --}}
+                                        <div class="mt-1">
+                                            <x-select-input x-ref="takar" wire:model.defer="takar"
+                                                x-on:keydown.enter.prevent="$refs.qtyBox.focus()">
+                                                <option value="">— Kosong (Tablet) —</option>
+                                                @foreach (\App\Support\Options\TakarObatOptions::denganNilai($takar) as $opsiTakar)
+                                                    <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
+                                                @endforeach
+                                            </x-select-input>
+                                        </div>
+                                        <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">Takar bawaan saat dokter memilih obat ini di e-resep; kosong = Tablet.</p>
                                     </div>
                                     <div>
                                         <x-input-label value="Isi per Box" />

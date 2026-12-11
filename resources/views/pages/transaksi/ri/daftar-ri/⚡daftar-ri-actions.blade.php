@@ -16,6 +16,7 @@ use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Support\OracleLob;
 use App\Support\LogPerubahan;
+use App\Support\NomorPelayanan;
 use Illuminate\Validation\ValidationException;
 
 new class extends Component {
@@ -241,6 +242,8 @@ new class extends Component {
             } else {
                 DB::transaction(function () use ($riHdrNo, &$message) {
                     $this->lockRIRow($riHdrNo);
+                    // Layar lain bisa lebih dulu mengisi nomor sejak form ini dibaca — pakai yang tersimpan.
+                    $this->formDaftar['noBooking'] = NomorPelayanan::tersimpan(NomorPelayanan::LAYANAN_RI, $riHdrNo) ?? $this->formDaftar['noBooking'];
                     DB::table('rstxn_rihdrs')->where('rihdr_no', $riHdrNo)->update($this->buildPayload($riHdrNo, 'update'));
                     $this->updateJsonData($riHdrNo);
                     $message = 'Data RI berhasil diperbarui.';
@@ -262,7 +265,7 @@ new class extends Component {
     /* ===============================
      | BUILD PAYLOAD
      | Hanya kolom yang ADA di tabel RSTXN_RIHDRS yang dimasukkan.
-     | Field seperti noBooking, noAntrian, slCodeFrom, noReferensi,
+     | Field seperti noAntrian, slCodeFrom, noReferensi,
      | bangsalId, poliId disimpan di JSON (datadaftarri_json) saja.
      =============================== */
     private function buildPayload(int|string $riHdrNo, string $mode): array
@@ -275,6 +278,7 @@ new class extends Component {
 
             // ── Identitas & Waktu ─────────────────────────────────────────
             'reg_no' => $this->formDaftar['regNo'] ?? '',
+            'nobooking' => $this->formDaftar['noBooking'] ?? '',
             'entry_date' => DB::raw("to_date('{$entryDateRaw}','dd/mm/yyyy hh24:mi:ss')"),
             'entry_id' => $this->formDaftar['entryId'] ?? '1',
             'shift' => $this->formDaftar['shift'] ?? 1,
@@ -315,7 +319,7 @@ new class extends Component {
             'police_case' => $this->kasusPolisi ? '1' : '0',
 
             // ── JSON Payload (seluruh dataDaftarRi) ───────────────────────
-            // Semua field yang tidak punya kolom sendiri (noBooking, noReferensi,
+            // Semua field yang tidak punya kolom sendiri (noReferensi,
             // bangsalId, poliId, dll) disimpan di sini.
             'datadaftarri_json' => json_encode($this->formDaftar, JSON_UNESCAPED_UNICODE),
         ];
@@ -346,7 +350,8 @@ new class extends Component {
     /* ===============================
      | SET DATA PRIMER
      | Mengisi field yang dibutuhkan sebelum validate & save.
-     | noBooking, noAntrian: disimpan ke JSON saja (tidak ada kolomnya di tabel).
+     | noAntrian: disimpan ke JSON saja (tidak ada kolomnya di tabel).
+     | noBooking: kolom nobooking + JSON.
      =============================== */
     private function setDataPrimer(): void
     {
@@ -362,10 +367,14 @@ new class extends Component {
             $data['riHdrNo'] = ($maxNo ?? 0) + 1;
         }
 
-        // noBooking & noAntrian: disimpan ke JSON saja
-        if (empty($data['noBooking'])) {
-            $data['noBooking'] = Carbon::now()->format('YmdHis') . 'RSIMRI';
-        }
+        // noBooking: kolom nobooking + JSON; noAntrian: JSON saja
+        // Nomor yang sudah keluar dipakai terus: saat edit acuannya tabel, bukan isi form.
+        // Perawatan lama nomornya baru ada di JSON — ikut masuk kolom lewat simpan ini.
+        $nomorPelayanan = $this->formMode === 'edit'
+            ? (NomorPelayanan::tersimpan(NomorPelayanan::LAYANAN_RI, $data['riHdrNo'] ?? null)
+                ?? ($this->findDataRI($data['riHdrNo'])['noBooking'] ?? null))
+            : (NomorPelayanan::bisaDipakai(NomorPelayanan::LAYANAN_RI, $data['noBooking'] ?? null) ? $data['noBooking'] : null);
+        $data['noBooking'] = $nomorPelayanan ?: NomorPelayanan::buat(NomorPelayanan::LAYANAN_RI);
         if (empty($data['noAntrian'])) {
             $tglAntrian = Carbon::createFromFormat('d/m/Y H:i:s', $data['entryDate'])->format('dmY');
             $count = DB::table('rstxn_rihdrs')
@@ -383,7 +392,7 @@ new class extends Component {
     /* ===============================
      | VALIDATE DATA RI
      | Hanya validasi field yang wajib diisi user.
-     | Field seperti noBooking, slCodeFrom, noReferensi hanya di JSON — tidak divalidasi DB-level.
+     | Field seperti slCodeFrom, noReferensi hanya di JSON — tidak divalidasi DB-level.
      =============================== */
     private function validateDataRI(): void
     {
@@ -400,7 +409,7 @@ new class extends Component {
                 'formDaftar.riStatus' => 'required|in:I,P,F',
                 'formDaftar.klaimId' => 'required|exists:rsmst_klaimtypes,klaim_id',
                 // bangsalId: tidak ada kolom BANGSAL_ID di RSTXN_RIHDRS → tidak divalidasi DB-level
-                // noBooking, noAntrian, noReferensi, slCodeFrom: disimpan di JSON saja
+                // noAntrian, noReferensi, slCodeFrom: disimpan di JSON saja
             ],
             [
                 'formDaftar.regNo.required' => 'Pasien wajib dipilih.',

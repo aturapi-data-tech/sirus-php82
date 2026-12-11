@@ -70,6 +70,7 @@ new class extends Component {
                 'h.klaim_id',
                 'k.klaim_status',
                 'h.no_antrian',
+                'h.nobooking',
                 'h.rj_status',
                 'h.datadaftarpolirj_json',
             ])
@@ -124,7 +125,7 @@ new class extends Component {
         $all = $this->baseQuery()->get()->map(function ($row) {
             $json = json_decode($row->datadaftarpolirj_json ?? '{}', true) ?: [];
             $tp = $json['taskIdPelayanan'] ?? [];
-            $row->no_booking = $json['noBooking'] ?? '-';
+            $row->no_booking = $row->nobooking ?? ($json['noBooking'] ?? '-');
 
             for ($i = 1; $i <= 7; $i++) {
                 $row->{"task_id{$i}"} = $tp["taskId{$i}"] ?? null;

@@ -9,7 +9,7 @@
          Lebar dipatok 540px — melebihi jatah 50% dari layout — supaya memakai
          kolom kosong 45% di dalam sel kop; sisanya masih cukup untuk blok alamat
          RS. Porsi 50/50 (bukan 62/38 seperti kwitansi RI) karena nilai di kanan
-         panjang-panjang: No. SEP dan NIK/Id BPJS. Huruf 10px supaya muat.
+         panjang: No. SEP. Huruf 10px supaya muat.
          Lebar pakai inline style karena kelas arbitrary Tailwind tak ter-render
          di dompdf. --}}
     <x-slot name="patientData">
@@ -31,10 +31,15 @@
                 <td class="align-top pl-2" style="width:56%;">
                     <table class="w-full" cellpadding="0" cellspacing="0">
             <tr>
-                <td class="py-0.5 text-[10px] text-gray-500">No. Resep / Tanggal</td>
+                <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
+                <td class="py-0.5 text-[10px] px-1">:</td>
+                <td class="py-0.5 text-[10px] font-bold">{{ ($dataDaftarPoliRJ['noBooking'] ?? null) ?: '-' }}</td>
+            </tr>
+            <tr>
+                <td class="py-0.5 text-[10px] text-gray-500">Tgl. Pelayanan</td>
                 <td class="py-0.5 text-[10px] px-1">:</td>
                 <td class="py-0.5 text-[10px] font-bold text-gray-900">
-                    {{ $dataDaftarPoliRJ['rjNo'] ?? '-' }} / {{ $dataDaftarPoliRJ['rjDate'] ?? '-' }}
+                    {{ $dataDaftarPoliRJ['rjDate'] ?? '-' }}
                     @if ($dataDaftarPoliRJ['statusPRB']['penanggungJawab']['statusPRB'] ?? false)
                         <span style="color:#dc2626"> PRB</span>
                     @endif
@@ -56,14 +61,6 @@
                 <td class="py-0.5 text-[10px] font-bold">
                     <span class="font-bold {{ $klaimClass }}">{{ $klaim->klaim_desc ?? 'Asuransi Lain' }}</span>
                     / {{ $dataDaftarPoliRJ['poliDesc'] ?? '-' }}
-                </td>
-            </tr>
-            <tr>
-                <td class="py-0.5 text-[10px] text-gray-500">NIK / Id BPJS</td>
-                <td class="py-0.5 text-[10px] px-1">:</td>
-                <td class="py-0.5 text-[10px] text-gray-900">
-                    {{ $dataPasien['pasien']['identitas']['nik'] ?? '-' }}
-                    / {{ $dataPasien['pasien']['identitas']['idbpjs'] ?? '-' }}
                 </td>
             </tr>
             @if ($isBpjs)
@@ -333,10 +330,5 @@
 
         </tr>
     </table>
-
-    {{-- FOOTER --}}
-    <div class="mt-4 pt-2 border-t border-gray-300 text-[9px] text-gray-500">
-        No. RJ: {{ $dataDaftarPoliRJ['rjNo'] ?? '-' }}
-    </div>
 
 </x-pdf.layout-a4-with-out-background>
