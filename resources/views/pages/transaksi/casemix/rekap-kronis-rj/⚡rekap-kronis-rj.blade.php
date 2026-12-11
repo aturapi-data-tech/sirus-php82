@@ -1,7 +1,7 @@
 <?php
 // resources/views/pages/transaksi/casemix/rekap-kronis-rj/⚡rekap-kronis-rj.blade.php
 // Rekap Obat Kronis Rawat Jalan — Casemix. Menampung DUA model kronis dalam satu daftar:
-//   LAMA → kunjungan didaftarkan ulang dengan klaim Kronis (klaim_id 'KR' / klaim_status 'KRONIS');
+//   LAMA → kunjungan didaftarkan ulang dengan klaim berstatus KRONIS (rsmst_klaimtypes.klaim_status, mis. KR);
 //          seluruh obat kunjungan = obat kronis.
 //   BARU → satu kunjungan BPJS, apotek membagi qty obat (status_kronis 'Y' di header rstxn_rjhdrs,
 //          per obat qty_bpjs = paket INA-CBG, qty_kronis = luar paket). Obat kronis = porsi qty_kronis.
@@ -40,11 +40,11 @@ new class extends Component {
     #[Session(key: 'rekap-kronis-rj-itemsPerPage')]
     public int $itemsPerPage = 25;
 
-    /** Kunjungan model LAMA (klaim Kronis) — dipakai di WHERE dan CASE. */
-    private const SYARAT_LAMA = "(h.klaim_id = 'KR' OR k.klaim_status = 'KRONIS')";
+    /** Kunjungan model LAMA — jenis klaim berstatus KRONIS (rsmst_klaimtypes, mis. KR). Dipakai di WHERE dan CASE. */
+    private const SYARAT_LAMA = "k.klaim_status = 'KRONIS'";
 
-    /** Kunjungan model BARU (BPJS + header status_kronis 'Y' hasil split apotek). */
-    private const SYARAT_BARU = "(NVL(h.status_kronis, 'N') = 'Y' AND (k.klaim_status = 'BPJS' OR h.klaim_id = 'JM'))";
+    /** Kunjungan model BARU — jenis klaim berstatus BPJS + header status_kronis 'Y' hasil split apotek. */
+    private const SYARAT_BARU = "(k.klaim_status = 'BPJS' AND h.status_kronis = 'Y')";
 
     public function mount(): void
     {
