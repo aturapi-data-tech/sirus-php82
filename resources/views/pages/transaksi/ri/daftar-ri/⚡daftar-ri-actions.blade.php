@@ -369,12 +369,10 @@ new class extends Component {
 
         // noBooking: kolom nobooking + JSON; noAntrian: JSON saja
         // Nomor yang sudah keluar dipakai terus: saat edit acuannya tabel, bukan isi form.
-        // Perawatan lama nomornya baru ada di JSON — ikut masuk kolom lewat simpan ini.
         $nomorPelayanan = $this->formMode === 'edit'
-            ? (NomorPelayanan::tersimpan(NomorPelayanan::LAYANAN_RI, $data['riHdrNo'] ?? null)
-                ?? ($this->findDataRI($data['riHdrNo'])['noBooking'] ?? null))
+            ? NomorPelayanan::tersimpan(NomorPelayanan::LAYANAN_RI, $data['riHdrNo'] ?? null)
             : (NomorPelayanan::bisaDipakai(NomorPelayanan::LAYANAN_RI, $data['noBooking'] ?? null) ? $data['noBooking'] : null);
-        $data['noBooking'] = $nomorPelayanan ?: NomorPelayanan::buat(NomorPelayanan::LAYANAN_RI);
+        $data['noBooking'] = $nomorPelayanan ?? NomorPelayanan::buat(NomorPelayanan::LAYANAN_RI);
         if (empty($data['noAntrian'])) {
             $tglAntrian = Carbon::createFromFormat('d/m/Y H:i:s', $data['entryDate'])->format('dmY');
             $count = DB::table('rstxn_rihdrs')
