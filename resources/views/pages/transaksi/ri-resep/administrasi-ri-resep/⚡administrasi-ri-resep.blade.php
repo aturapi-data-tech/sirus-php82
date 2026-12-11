@@ -981,7 +981,8 @@ new class extends Component {
                                                                 </div>
                                                                 <div class="w-28">
                                                                     <x-input-label value="Takar" class="mb-1" />
-                                                                    <x-select-input wire:model="editRow.takar"
+                                                                    <x-select-input wire:model="editRow.takar" x-ref="editTakarRi"
+                                                                        x-on:keyup.enter="$nextTick(() => $refs.editKetRi?.focus())"
                                                                         class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                                                                         @foreach (\App\Support\Options\TakarObatOptions::denganNilai($editRow['takar'] ?? null) as $opsiTakar)
                                                                             <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
@@ -990,7 +991,7 @@ new class extends Component {
                                                                 </div>
                                                                 <div class="flex-1 min-w-[7rem]">
                                                                     <x-input-label value="Keterangan" class="mb-1" />
-                                                                    <x-text-input wire:model="editRow.ket" placeholder="Ket."
+                                                                    <x-text-input wire:model="editRow.ket" placeholder="Ket." x-ref="editKetRi"
                                                                         class="w-full text-sm" />
                                                                 </div>
                                                                 <div class="w-36">

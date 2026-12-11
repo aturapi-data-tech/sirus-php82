@@ -789,6 +789,7 @@ new class extends Component {
                     <div class="w-28">
                         <x-input-label value="Takar" class="mb-1" />
                         <x-select-input id="takar" wire:model="formEntryObat.takar" x-ref="inputTakar"
+                            x-on:keyup.enter="$nextTick(() => $refs.inputKet?.focus())"
                             class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-brand-green focus:border-brand-green">
                             @foreach (\App\Support\Options\TakarObatOptions::DAFTAR as $opsiTakar)
                                 <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>

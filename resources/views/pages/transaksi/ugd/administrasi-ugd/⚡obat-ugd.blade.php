@@ -533,6 +533,7 @@ new class extends Component {
                     <div class="w-28">
                         <x-input-label value="Takar" class="mb-1" />
                         <x-select-input wire:model="formEntryObat.takar" x-ref="inputTakar"
+                            x-on:keyup.enter="$nextTick(() => $refs.inputKet?.focus())"
                             class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-brand-green focus:border-brand-green">
                             @foreach (\App\Support\Options\TakarObatOptions::DAFTAR as $opsiTakar)
                                 <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
@@ -666,7 +667,7 @@ new class extends Component {
                                             <div class="w-28">
                                                 <x-input-label value="Takar" class="mb-1" />
                                                 <x-select-input wire:model="editRow.takar" x-ref="editTakar"
-                                                    x-on:change="$nextTick(() => $refs.editKet?.focus())"
+                                                    x-on:keyup.enter="$nextTick(() => $refs.editKet?.focus())"
                                                     class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-brand-green focus:border-brand-green">
                                                     @foreach (\App\Support\Options\TakarObatOptions::denganNilai($editRow['takar'] ?? null) as $opsiTakar)
                                                         <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
