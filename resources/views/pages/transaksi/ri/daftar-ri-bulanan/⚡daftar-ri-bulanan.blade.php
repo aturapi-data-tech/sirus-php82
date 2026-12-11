@@ -417,13 +417,15 @@ new class extends Component {
             <div class="mt-4 flex flex-col flex-1 min-h-0 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900"
                 wire:key="{{ $this->renderKey('daftar-ri-bulanan-toolbar') }}">
                 <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
-                    <table class="min-w-full text-sm -mt-3 border-separate border-spacing-y-3">
+                    {{-- table-fixed: lebar kolom tidak ikut isi baris, teks panjang turun ke bawah.
+                         Status Layanan tanpa lebar = mengambil sisa ruang. --}}
+                    <table class="w-full min-w-[1200px] table-fixed break-words text-sm -mt-3 border-separate border-spacing-y-3">
                         <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                             <tr class="text-sm font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                                <th class="px-6 py-3">Pasien</th>
-                                <th class="px-6 py-3">Bangsal / Dokter</th>
-                                <th class="px-6 py-3 min-w-[320px]">Status Layanan</th>
-                                <th class="px-6 py-3 text-center">Action</th>
+                                <th class="w-[24%] px-6 py-3">Pasien</th>
+                                <th class="w-[36%] px-6 py-3">Bangsal / Dokter</th>
+                                <th class="px-6 py-3">Status Layanan</th>
+                                <th class="w-[130px] px-6 py-3 text-center">Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -501,8 +503,8 @@ new class extends Component {
                                     </td>
 
                                     {{-- STATUS LAYANAN — sama dengan daftar-ri (harian) --}}
-                                    <td class="px-6 py-6 space-y-2 align-top min-w-[320px]">
-                                        <div class="text-sm text-body dark:text-gray-400 space-y-0.5 whitespace-nowrap">
+                                    <td class="px-6 py-6 space-y-2 align-top">
+                                        <div class="text-sm text-body dark:text-gray-400 space-y-0.5">
                                             <div>
                                                 <span class="text-muted">No. Pelayanan:</span>
                                                 <span class="font-mono">{{ $row->nobooking ?: '-' }}</span>

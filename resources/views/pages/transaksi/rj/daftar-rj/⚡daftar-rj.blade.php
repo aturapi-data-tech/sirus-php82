@@ -862,7 +862,7 @@ new class extends Component {
 
                 <div
                     class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
-                    <table class="w-full min-w-full -mt-2 text-sm border-separate border-spacing-y-2 table-fixed">
+                    <table class="w-full min-w-[1200px] break-words -mt-2 text-sm border-separate border-spacing-y-2 table-fixed">
 
                         <thead class="sticky top-0 z-10">
                             <tr

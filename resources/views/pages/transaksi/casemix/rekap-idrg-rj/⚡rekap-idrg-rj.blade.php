@@ -447,16 +447,18 @@ new class extends Component {
                 </div>
 
                 <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto">
-                    <table class="min-w-full text-sm">
+                    {{-- table-fixed: lebar kolom tidak ikut isi baris, teks panjang turun ke bawah.
+                         Diagnosa tanpa lebar = mengambil sisa ruang. --}}
+                    <table class="w-full min-w-[1200px] table-fixed break-words text-sm">
                         <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                             <tr class="text-sm font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                                <th class="px-4 py-3">Pasien &amp; DPJP</th>
+                                <th class="w-[24%] px-4 py-3">Pasien &amp; DPJP</th>
                                 <th class="px-4 py-3">Diagnosa</th>
-                                <th class="px-4 py-3">Poli</th>
-                                <th class="px-4 py-3">Cara Keluar</th>
-                                <th class="px-4 py-3">CBG</th>
-                                <th class="px-4 py-3 text-right">Tarif (RS vs Klaim)</th>
-                                <th class="px-4 py-3 text-center">Aksi</th>
+                                <th class="w-[150px] px-4 py-3">Poli</th>
+                                <th class="w-[120px] px-4 py-3">Cara Keluar</th>
+                                <th class="w-[120px] px-4 py-3">CBG</th>
+                                <th class="w-[250px] px-4 py-3 text-right">Tarif (RS vs Klaim)</th>
+                                <th class="w-[80px] px-4 py-3 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-hairline dark:divide-gray-700">
@@ -468,10 +470,11 @@ new class extends Component {
                                             <div class="text-lg font-semibold text-brand dark:text-white">{{ $c['nama_pasien'] !== '-' ? $c['nama_pasien'] : $row->reg_name }}</div>
                                             <div class="text-base text-body dark:text-gray-300">No. RM <span class="font-mono">{{ $c['nomor_rm'] !== '-' ? $c['nomor_rm'] : $row->reg_no }}</span></div>
                                             <div class="text-sm text-body dark:text-gray-300">DPJP: {{ $c['nama_dokter'] !== '-' ? $c['nama_dokter'] : ($row->dr_name ?? '-') }}</div>
-                                            <div class="text-sm text-muted dark:text-gray-400 whitespace-nowrap">No. Pelayanan <span class="font-mono">{{ $row->nobooking ?: '-' }}</span></div>
-                                            <div class="text-sm text-muted dark:text-gray-400 whitespace-nowrap">Tgl RJ {{ $row->rj_date_display ?? '-' }}</div>
+                                            <div class="text-sm text-muted dark:text-gray-400">No. Pelayanan <span class="font-mono">{{ $row->nobooking ?: '-' }}</span></div>
+                                            <div class="text-sm text-muted dark:text-gray-400">Tgl RJ {{ $row->rj_date_display ?? '-' }}</div>
                                         </td>
-                                        <td class="px-4 py-3 font-mono text-sm">{{ $c['diagnosa'] }}</td>
+                                        {{-- wbr setelah pemisah: baris turun antar kode, bukan di tengah kode --}}
+                                        <td class="px-4 py-3 font-mono text-sm">@foreach (preg_split('/(?<=[#;])/', $c['diagnosa']) as $kodeDiagnosa){{ $kodeDiagnosa }}<wbr>@endforeach</td>
                                         <td class="px-4 py-3">{{ $row->poli_desc ?? '-' }}</td>
                                         <td class="px-4 py-3">{{ $c['discharge'] }}</td>
                                         <td class="px-4 py-3 font-mono text-sm">{{ $c['cbg_code'] }}</td>
@@ -480,8 +483,8 @@ new class extends Component {
                                             <div class="text-lg font-semibold text-brand dark:text-white">{{ $row->reg_name }}</div>
                                             <div class="text-base text-body dark:text-gray-300">No. RM <span class="font-mono">{{ $row->reg_no }}</span></div>
                                             <div class="text-sm text-body dark:text-gray-300">DPJP: {{ $row->dr_name ?? '-' }}</div>
-                                            <div class="text-sm text-muted dark:text-gray-400 whitespace-nowrap">No. Pelayanan <span class="font-mono">{{ $row->nobooking ?: '-' }}</span></div>
-                                            <div class="text-sm text-muted dark:text-gray-400 whitespace-nowrap">Tgl RJ {{ $row->rj_date_display ?? '-' }}</div>
+                                            <div class="text-sm text-muted dark:text-gray-400">No. Pelayanan <span class="font-mono">{{ $row->nobooking ?: '-' }}</span></div>
+                                            <div class="text-sm text-muted dark:text-gray-400">Tgl RJ {{ $row->rj_date_display ?? '-' }}</div>
                                         </td>
                                         <td class="px-4 py-3 text-muted-soft align-top">—</td>
                                         <td class="px-4 py-3 align-top">{{ $row->poli_desc ?? '-' }}</td>

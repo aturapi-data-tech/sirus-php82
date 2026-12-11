@@ -528,14 +528,16 @@ new class extends Component {
                 </div>
 
                 <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto">
-                    <table class="min-w-full text-sm">
+                    {{-- table-fixed: lebar kolom tidak ikut isi baris, teks panjang turun ke bawah.
+                         Obat Kronis tanpa lebar = mengambil sisa ruang. --}}
+                    <table class="w-full min-w-[1200px] table-fixed break-words text-sm">
                         <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                             <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                                <th class="px-4 py-3">Pasien</th>
-                                <th class="px-4 py-3">Kunjungan</th>
+                                <th class="w-[18%] px-4 py-3">Pasien</th>
+                                <th class="w-[25%] px-4 py-3">Kunjungan</th>
                                 <th class="px-4 py-3">Obat Kronis</th>
-                                <th class="px-4 py-3 text-right">Nilai</th>
-                                <th class="px-4 py-3 text-center">Aksi</th>
+                                <th class="w-[230px] px-4 py-3 text-right">Nilai</th>
+                                <th class="w-[210px] px-4 py-3 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-hairline dark:divide-gray-700">

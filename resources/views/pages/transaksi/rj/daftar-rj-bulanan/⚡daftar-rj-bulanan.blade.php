@@ -533,16 +533,18 @@ new class extends Component {
                 class="mt-4 flex flex-col flex-1 min-h-0 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
 
                 <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
-                    <table class="min-w-full text-sm">
+                    {{-- table-fixed: lebar kolom tidak ikut isi baris, teks panjang turun ke bawah.
+                         Status Layanan tanpa lebar = mengambil sisa ruang. --}}
+                    <table class="w-full min-w-[1200px] table-fixed break-words text-sm">
 
                         <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                             <tr
                                 class="text-sm font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                                <th class="px-6 py-3">Pasien</th>
-                                <th class="px-6 py-3">Poli</th>
+                                <th class="w-[22%] px-6 py-3">Pasien</th>
+                                <th class="w-[20%] px-6 py-3">Poli</th>
                                 <th class="px-6 py-3">Status Layanan</th>
-                                <th class="px-6 py-3">Tindak Lanjut</th>
-                                <th class="px-6 py-3 text-center">Action</th>
+                                <th class="w-[14%] px-6 py-3">Tindak Lanjut</th>
+                                <th class="w-[230px] px-6 py-3 text-center">Action</th>
                             </tr>
                         </thead>
 
@@ -581,7 +583,7 @@ new class extends Component {
 
                                     {{-- STATUS LAYANAN --}}
                                     <td class="px-6 py-6 space-y-2 align-top">
-                                        <div class="text-sm text-muted dark:text-gray-400 whitespace-nowrap">
+                                        <div class="text-sm text-muted dark:text-gray-400">
                                             No. Pelayanan: <span class="font-mono text-body dark:text-gray-200">{{ $row->nobooking ?: '-' }}</span>
                                         </div>
                                         <div class="flex items-center gap-3">

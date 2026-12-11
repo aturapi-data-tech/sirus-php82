@@ -334,14 +334,16 @@ new class extends Component {
             {{-- TABLE --}}
             <div class="mt-4 flex flex-col flex-1 min-h-0 bg-canvas border border-hairline dark:bg-gray-900 dark:border-gray-700 rounded-2xl">
                 <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
-                    <table class="min-w-full text-sm text-left">
+                    {{-- table-fixed: lebar kolom tidak ikut isi baris, teks panjang turun ke bawah.
+                         Administrasi tanpa lebar = mengambil sisa ruang. --}}
+                    <table class="w-full min-w-[1200px] table-fixed break-words text-sm text-left">
                         <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                             <tr class="text-sm font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                                <th class="px-6 py-3">Pasien</th>
-                                <th class="px-6 py-3">Kamar / Dokter</th>
-                                <th class="px-6 py-3">Status</th>
+                                <th class="w-[22%] px-6 py-3">Pasien</th>
+                                <th class="w-[22%] px-6 py-3">Kamar / Dokter</th>
+                                <th class="w-[18%] px-6 py-3">Status</th>
                                 <th class="px-6 py-3">Administrasi</th>
-                                <th class="px-6 py-3 text-center">Aksi</th>
+                                <th class="w-[230px] px-6 py-3 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-hairline dark:divide-gray-700">
@@ -400,11 +402,11 @@ new class extends Component {
 
                                     {{-- ADMINISTRASI: tanggal masuk / pulang + lama rawat + penanda administrasi --}}
                                     <td class="px-6 py-4 space-y-1 align-top">
-                                        <div class="text-sm whitespace-nowrap text-muted dark:text-gray-400">
+                                        <div class="text-sm text-muted dark:text-gray-400">
                                             Masuk: <span class="text-body dark:text-gray-200">{{ $row->entry_date_display }}</span>
                                         </div>
                                         @if (!empty($row->exit_date_display))
-                                            <div class="text-sm whitespace-nowrap text-muted dark:text-gray-400">
+                                            <div class="text-sm text-muted dark:text-gray-400">
                                                 Pulang: <span class="text-body dark:text-gray-200">{{ $row->exit_date_display }}</span>
                                                 <span class="text-xs" title="Hari kalender masuk s.d. pulang">· {{ (int) $row->lama_rawat }} hari</span>
                                             </div>

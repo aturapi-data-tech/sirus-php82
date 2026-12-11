@@ -593,16 +593,18 @@ new class extends Component {
             {{-- TABLE --}}
             <div class="flex flex-col flex-1 min-h-0 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
                 <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
-                    <table class="min-w-full text-base -mt-2 border-separate border-spacing-y-2">
+                    {{-- table-fixed: lebar kolom tidak ikut isi baris, teks panjang turun ke bawah.
+                         Waktu Kasir tanpa lebar = mengambil sisa ruang. --}}
+                    <table class="w-full min-w-[1200px] table-fixed break-words text-base -mt-2 border-separate border-spacing-y-2">
 
                         <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                             <tr
                                 class="text-sm font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                                <th class="px-4 py-3">Pasien</th>
-                                <th class="px-4 py-3">Poli / Dokter</th>
-                                <th class="px-4 py-3">Status Layanan</th>
+                                <th class="w-[22%] px-4 py-3">Pasien</th>
+                                <th class="w-[22%] px-4 py-3">Poli / Dokter</th>
+                                <th class="w-[17%] px-4 py-3">Status Layanan</th>
                                 <th class="px-4 py-3">Waktu Kasir</th>
-                                <th class="px-4 py-3 text-center">Aksi</th>
+                                <th class="w-[240px] px-4 py-3 text-center">Aksi</th>
                             </tr>
                         </thead>
 
@@ -743,7 +745,7 @@ new class extends Component {
                                             </div>
                                             @foreach ($row->bayar_list as $bayar)
                                                 <div class="flex items-baseline justify-between gap-2 pl-2 text-xs text-muted dark:text-gray-400">
-                                                    <span class="truncate" title="{{ $bayar->acc_id }}">&middot; {{ $bayar->acc_name ?: $bayar->acc_id }}</span>
+                                                    <span class="min-w-0" title="{{ $bayar->acc_id }}">&middot; {{ $bayar->acc_name ?: $bayar->acc_id }}</span>
                                                     <span class="font-mono whitespace-nowrap">Rp {{ number_format($bayar->nominal) }}</span>
                                                 </div>
                                             @endforeach
