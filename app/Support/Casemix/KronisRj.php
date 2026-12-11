@@ -8,9 +8,9 @@ namespace App\Support\Casemix;
  * k = rsmst_klaimtypes (LEFT JOIN k.klaim_id = h.klaim_id).
  *
  *  LAMA → pasien didaftar ulang dengan klaim berstatus KRONIS (mis. KR); seluruh obat = kronis.
- *         Berkas kronisnya = berkas kunjungan itu sendiri (slot BPJS biasa, di luar 300–399).
  *  BARU → satu kunjungan BPJS, obat dibagi BPJS + Kronis di apotek (rstxn_rjhdrs.status_kronis 'Y').
- *         Berkas kronisnya = slot 300–399 (komponen berkas-kronis-rj-actions).
+ *  Berkas kronis KEDUA model = slot 300–399 (komponen berkas-kronis-rj-actions); Gabung Massal hanya
+ *  mengambil slot ini. Berkas KR lama di slot BPJS tetap ada di Berkas BPJS, tidak ikut digabung.
  */
 final class KronisRj
 {

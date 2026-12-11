@@ -198,10 +198,6 @@ new class extends Component {
         return $paginator;
     }
 
-    /**
-     * Buka berkas: model BARU → komponen Berkas Kronis (slot 300–399, terpisah dari berkas BPJS kunjungan itu);
-     * model LAMA → Berkas kunjungan KR-nya sendiri (komponen Berkas BPJS, judul "Berkas Kronis").
-     */
     /* ===============================
      | GABUNG BERKAS MASSAL — proses latar (App\Support\Casemix\GabungKronisRjMassal), tidak membebani
      | request web. Panel di layar membaca status.json lewat polling Alpine ke method #[Renderless]
@@ -232,10 +228,11 @@ new class extends Component {
         return $periode ? GabungKronisRjMassal::status($periode) : null;
     }
 
+    /** Buka Berkas Kronis (slot 300–399) — model BARU maupun LAMA (KR), format berkas sama. */
     #[Authorize('rj.daftar-bulanan.bukaBerkasBpjs')]
-    public function openBerkas(int $rjNo, string $model): void
+    public function openBerkas(int $rjNo): void
     {
-        $this->dispatch($model === 'BARU' ? 'berkas-kronis.open' : 'berkas-bpjs.open', rjNo: $rjNo);
+        $this->dispatch('berkas-kronis.open', rjNo: $rjNo);
     }
 
     /** Ringkasan seluruh hasil filter (bukan hanya halaman ini). */
@@ -573,8 +570,8 @@ new class extends Component {
                                     </td>
                                     <td class="px-4 py-3 text-center">
                                         @can('rj.daftar-bulanan.bukaBerkasBpjs')
-                                            <x-secondary-button type="button" wire:click="openBerkas({{ $row->rj_no }}, '{{ $row->model_kronis }}')"
-                                                wire:loading.attr="disabled" wire:target="openBerkas({{ $row->rj_no }}, '{{ $row->model_kronis }}')"
+                                            <x-secondary-button type="button" wire:click="openBerkas({{ $row->rj_no }})"
+                                                wire:loading.attr="disabled" wire:target="openBerkas({{ $row->rj_no }})"
                                                 class="whitespace-nowrap" title="Berkas klaim kronis kunjungan ini">
                                                 <x-ikon nama="dokumen" class="mr-1" /> Berkas Kronis
                                             </x-secondary-button>
@@ -601,7 +598,6 @@ new class extends Component {
         </div>
     </div>
 
-    {{-- Modal berkas — dipasang sekali: Berkas Kronis (model baru) & Berkas kunjungan KR (model lama). --}}
+    {{-- Modal Berkas Kronis — dipasang sekali, untuk model baru & lama (KR). --}}
     <livewire:pages::transaksi.rj.daftar-rj-bulanan.berkas-kronis-rj-actions wire:key="berkas-kronis-rj-actions-tab-kronis" />
-    <livewire:pages::transaksi.rj.daftar-rj-bulanan.berkas-bpjs-rj-actions wire:key="berkas-bpjs-rj-actions-tab-kronis" />
 </div>

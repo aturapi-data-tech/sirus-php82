@@ -1,13 +1,19 @@
 <?php
 // resources/views/pages/transaksi/rj/daftar-rj-bulanan/⚡berkas-kronis-rj-actions.blade.php
 //
-// Berkas KRONIS satu kunjungan RJ (kronis model baru = 1 kunjungan BPJS, obat dibagi BPJS + Kronis
-// di apotek). Komponen TERPISAH dari Berkas BPJS (berkas-bpjs-rj-actions) — keputusan user, supaya
+// Berkas KRONIS satu kunjungan RJ — DUA model, format berkas sama:
+//   BARU = 1 kunjungan BPJS, obat dibagi BPJS + Kronis di Administrasi (status_kronis 'Y');
+//   LAMA = kunjungan didaftar ulang dgn klaim berstatus KRONIS (mis. KR), seluruh obat kronis. Komponen TERPISAH dari Berkas BPJS (berkas-bpjs-rj-actions) — keputusan user, supaya
 // berkas kronis benar-benar terpisah & mudah dirawat.
 //
 // Listen 'berkas-kronis.open'. Tabel sama (rstxn_rjuploadbpjses), slot 300–399:
-//   300 = SEP (file sendiri, Generate dari data SEP kunjungan), 301 = Resep,
-//   302 = Kwitansi Obat Kronis, 303 = Lain-lain. Berkas BPJS melewati slot ini.
+//   300 = SEP (file sendiri, Generate dari data SEP kunjungan),
+//   301 = Resep — Generate MEMANGGIL cetak E-Resep RJ (resep dokter utuh, tanpa dipilah); bila tak ada
+//         e-resep → cetak Resep Iter RJ; keduanya kosong → upload manual,
+//   302 = Kwitansi Obat Kronis — Generate MEMANGGIL cetak Kwitansi Obat RJ: BARU mode 'kronis'
+//         (hasil pilah Administrasi), LAMA mode 'full' (semua obat KR = kronis), 303 = Lain-lain (upload).
+// Komponen cetak tidak diubah: PDF-nya ditangkap dari respons unduhan lalu disimpan ke slot. Data kosong →
+// toast, petugas upload manual. Berkas BPJS melewati slot ini.
 // Gabung → <No SEP>-KRONIS.pdf (hanya slot 300–399).
 
 use Livewire\Component;
@@ -27,6 +33,11 @@ new class extends Component {
     private const SLOT_AWAL = 300;
     private const SLOT_AKHIR = 399;
     private const SLOT_SEP = 300;
+    private const SLOT_RESEP = 301;
+    private const SLOT_KWITANSI = 302;
+
+    /** Slot yang punya tombol Generate. */
+    public const SLOT_GENERATE = [300, 301, 302];
 
     private array $labels = [
         300 => 'SEP',
@@ -36,6 +47,9 @@ new class extends Component {
     ];
 
     public ?int $berkasRjNo = null;
+
+    /** Kunjungan kronis model lama (klaim berstatus KRONIS, mis. KR) — kwitansi pakai mode 'full'. */
+    public bool $modelLama = false;
     public array $berkasFiles = [];
     public $uploadFile = null;
 
@@ -47,6 +61,11 @@ new class extends Component {
     public function open(int $rjNo): void
     {
         $this->berkasRjNo = $rjNo;
+        $this->modelLama = DB::table('rstxn_rjhdrs as h')
+            ->join('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
+            ->where('h.rj_no', $rjNo)
+            ->where('k.klaim_status', 'KRONIS')
+            ->exists();
         $this->refreshFiles();
         $this->dispatch('open-modal', name: 'berkas-kronis-modal');
     }
@@ -54,7 +73,7 @@ new class extends Component {
     public function closeModal(): void
     {
         $this->dispatch('close-modal', name: 'berkas-kronis-modal');
-        $this->reset(['berkasRjNo', 'berkasFiles', 'uploadFile', 'viewFilePDF', 'viewFileTitle']);
+        $this->reset(['berkasRjNo', 'modelLama', 'berkasFiles', 'uploadFile', 'viewFilePDF', 'viewFileTitle']);
     }
 
     public function openViewPDF(?string $file, string $title = 'Lihat Berkas Kronis'): void
@@ -135,9 +154,69 @@ new class extends Component {
     }
 
     /* ===============================
-     | GENERATE SEP — file sendiri di slot 300 (data SEP kunjungan yang sama dgn berkas BPJS)
+     | GENERATE — 300 SEP, 301 Resep, 302 Kwitansi Obat Kronis. Data kosong → toast, upload manual.
      =============================== */
-    public function generateSep(): void
+    public function generate(int $slot): void
+    {
+        if (!$this->berkasRjNo || !in_array($slot, self::SLOT_GENERATE, true)) {
+            return;
+        }
+        if ($slot === self::SLOT_SEP) {
+            $this->generateSep();
+            return;
+        }
+
+        $rjNo = $this->berkasRjNo;
+        try {
+            set_time_limit(300);
+            if ($slot === self::SLOT_RESEP) {
+                // 1) E-resep dokter (cetak E-Resep tetap membuat PDF walau resep kosong — cek dulu isinya);
+                // 2) bila tak ada → Resep Iter; 3) keduanya kosong → upload manual.
+                $dataRJ = $this->findDataRJ($rjNo);
+                $isi = (!empty($dataRJ['eresep']) || !empty($dataRJ['eresepRacikan']))
+                    ? $this->pdfDariKomponenCetak('pages::components.rekam-medis.rj.cetak-eresep.cetak-eresep', [(string) $rjNo])
+                    : $this->pdfDariKomponenCetak('pages::components.modul-dokumen.rj.resep-iter.cetak-resep-iter-rj', [$rjNo]);
+                $kosong = 'Belum ada e-resep dokter maupun resep iter di kunjungan ini.';
+            } else {
+                $isi = $this->pdfDariKomponenCetak('pages::components.modul-dokumen.rj.kwitansi.cetak-kwitansi-rj-obat', [$rjNo, $this->modelLama ? 'full' : 'kronis']);
+                $kosong = $this->modelLama
+                    ? 'Tidak ada data obat di kunjungan ini.'
+                    : 'Tidak ada obat kronis (hasil pilah Administrasi) di kunjungan ini.';
+            }
+
+            if ($isi === null) {
+                $this->dispatch('toast', type: 'warning', message: $kosong . ' Silakan upload manual.');
+                return;
+            }
+
+            $this->simpanBerkas($rjNo, $slot, $isi);
+            $this->dispatch('toast', type: 'success', message: 'Berkas kronis ' . ($this->labels[$slot] ?? $slot) . ' berhasil di-generate & tersimpan.');
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal generate: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Pakai komponen cetak yang SUDAH ADA (tanpa mengubahnya): panggil open(), tangkap isi unduhan PDF-nya.
+     * null = komponen tidak menghasilkan PDF (data kosong / tidak ditemukan).
+     */
+    private function pdfDariKomponenCetak(string $komponen, array $argumen): ?string
+    {
+        $respons = app('livewire')->new($komponen)->open(...$argumen);
+        if (!$respons instanceof \Symfony\Component\HttpFoundation\StreamedResponse) {
+            return null;
+        }
+        ob_start();
+        try {
+            $respons->sendContent();
+        } finally {
+            $isi = ob_get_clean();
+        }
+        return str_starts_with((string) $isi, '%PDF') ? $isi : null;
+    }
+
+    /* SEP — file sendiri di slot 300 (data SEP kunjungan yang sama dgn berkas BPJS). */
+    private function generateSep(): void
     {
         if (!$this->berkasRjNo) {
             return;
@@ -376,6 +455,7 @@ new class extends Component {
         <div>
             <x-modul-dokumen.header judul="Berkas Kronis" ikon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
                 No. RJ: <span class="font-mono font-medium">{{ $berkasRjNo ?? '-' }}</span>
+                · {{ $modelLama ? 'Model lama (klaim KR)' : 'Model baru (split BPJS)' }}
             </x-modul-dokumen.header>
 
             <div class="px-6 py-5">
@@ -410,11 +490,12 @@ new class extends Component {
                                                 wire:click="openViewPDF({{ json_encode($info['file']) }}, {{ json_encode(($info['label'] ?? 'Berkas') . ' (Kronis)') }})"><x-ikon nama="lihat" /> Lihat</x-outline-button>
                                         @endif
 
-                                        @if ($slot === 300)
-                                            <x-info-button type="button" wire:click="generateSep"
-                                                wire:loading.attr="disabled" wire:target="generateSep" class="text-xs">
-                                                <span wire:loading.remove wire:target="generateSep" class="inline-flex items-center gap-2"><x-ikon nama="proses" ukuran="w-3.5 h-3.5" /> Generate</span>
-                                                <span wire:loading wire:target="generateSep">...</span>
+                                        @if (in_array($slot, $this::SLOT_GENERATE, true))
+                                            <x-info-button type="button" wire:click="generate({{ $slot }})"
+                                                wire:loading.attr="disabled" wire:target="generate({{ $slot }})" class="text-xs"
+                                                title="Buat otomatis dari data kunjungan; bila datanya kosong, upload manual">
+                                                <span wire:loading.remove wire:target="generate({{ $slot }})" class="inline-flex items-center gap-2"><x-ikon nama="proses" ukuran="w-3.5 h-3.5" /> Generate</span>
+                                                <span wire:loading wire:target="generate({{ $slot }})">...</span>
                                             </x-info-button>
                                         @endif
 

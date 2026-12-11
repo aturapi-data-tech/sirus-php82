@@ -22,9 +22,9 @@ use Symfony\Component\Process\Process;
  *   status.json              — progres, dibaca tab Casemix
  * Menjalankan ulang bulan yang sama menimpa hasil sebelumnya.
  *
- * Berkas yang diambil (rstxn_rjuploadbpjses, urut seq_file):
- *   model BARU → slot 300–399 (Berkas Kronis)
- *   model LAMA → seluruh berkas kunjungan KR-nya (slot di luar 300–399)
+ * Berkas yang diambil HANYA yang sudah ada di Berkas Kronis (rstxn_rjuploadbpjses slot 300–399, hasil upload
+ * maupun Generate di modal), untuk kedua model. Proses massal TIDAK men-generate apa pun dan tidak mengambil
+ * slot BPJS lain; kunjungan tanpa berkas kronis dilewati (hanya tercatat di daftar.csv).
  */
 final class GabungKronisRjMassal
 {
@@ -197,11 +197,7 @@ final class GabungKronisRjMassal
                 $rjNo = (int) $k->rj_no;
                 $barisBerkas = DB::table('rstxn_rjuploadbpjses')
                     ->where('rj_no', $rjNo)
-                    ->when(
-                        $k->model_kronis === 'BARU',
-                        fn($q) => $q->whereBetween('seq_file', [KronisRj::SLOT_KRONIS_AWAL, KronisRj::SLOT_KRONIS_AKHIR]),
-                        fn($q) => $q->where(fn($w) => $w->where('seq_file', '<', KronisRj::SLOT_KRONIS_AWAL)->orWhere('seq_file', '>', KronisRj::SLOT_KRONIS_AKHIR)),
-                    )
+                    ->whereBetween('seq_file', [KronisRj::SLOT_KRONIS_AWAL, KronisRj::SLOT_KRONIS_AKHIR])
                     ->orderBy('seq_file')
                     ->pluck('uploadbpjs');
 
@@ -216,7 +212,7 @@ final class GabungKronisRjMassal
                 $jumlah = 0;
                 $keterangan = [];
                 if (empty($barisBerkas->all())) {
-                    $keterangan[] = 'Belum ada berkas';
+                    $keterangan[] = 'Belum ada berkas kronis (dilewati)';
                 } else {
                     $namaFile = self::namaFile($k, $namaDipakai);
                     try {
