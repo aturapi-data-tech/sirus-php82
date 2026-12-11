@@ -22,6 +22,7 @@ new class extends Component {
             'ri' => 'ri.daftar-bulanan',
             'rekap-rj' => 'casemix', // Rekap iDRG tak punya halaman asal lain → hak Lihat Casemix sendiri
             'rekap' => 'casemix',
+            'kronis' => 'casemix', // Rekap Obat Kronis RJ (model lama KR + model baru split BPJS)
         ];
     }
 
@@ -65,6 +66,9 @@ new class extends Component {
             @if ($this->bolehTab('rekap'))
                 <x-tab :active="$activeTab === 'rekap'" color="violet" wire:click="setTab('rekap')">Rekap iDRG Rawat Inap</x-tab>
             @endif
+            @if ($this->bolehTab('kronis'))
+                <x-tab :active="$activeTab === 'kronis'" color="violet" wire:click="setTab('kronis')">Obat Kronis Rawat Jalan</x-tab>
+            @endif
         </x-tabs>
 
         {{-- TAB CONTENT --}}
@@ -87,6 +91,8 @@ new class extends Component {
                 <livewire:pages::transaksi.casemix.rekap-idrg-rj.rekap-idrg-rj wire:key="rekap-idrg-rj-wrapper" />
             @elseif ($activeTab === 'rekap')
                 <livewire:pages::transaksi.casemix.rekap-idrg-ri.rekap-idrg-ri wire:key="rekap-idrg-ri-wrapper" />
+            @elseif ($activeTab === 'kronis')
+                <livewire:pages::transaksi.casemix.rekap-kronis-rj.rekap-kronis-rj wire:key="rekap-kronis-rj-wrapper" />
             @endif
         </div>
 
