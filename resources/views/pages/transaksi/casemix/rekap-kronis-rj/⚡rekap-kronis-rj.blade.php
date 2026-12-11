@@ -11,6 +11,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Session;
+use Livewire\Attributes\Authorize;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Query\Builder;
 use Carbon\Carbon;
@@ -194,6 +195,13 @@ new class extends Component {
         });
 
         return $paginator;
+    }
+
+    /** Buka modal Berkas (komponen sama dgn Daftar Bulanan RJ): model baru = kolom Kronis + BPJS, model lama = berkas kunjungan KR. */
+    #[Authorize('rj.daftar-bulanan.bukaBerkasBpjs')]
+    public function openBerkas(int $rjNo): void
+    {
+        $this->dispatch('berkas-bpjs.open', rjNo: $rjNo);
     }
 
     /** Ringkasan seluruh hasil filter (bukan hanya halaman ini). */
@@ -439,6 +447,7 @@ new class extends Component {
                                 <th class="px-4 py-3">Kunjungan</th>
                                 <th class="px-4 py-3">Obat Kronis</th>
                                 <th class="px-4 py-3 text-right">Nilai</th>
+                                <th class="px-4 py-3 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-hairline dark:divide-gray-700">
@@ -476,10 +485,19 @@ new class extends Component {
                                             <div class="text-xs text-muted dark:text-gray-400">Obat BPJS (paket) Rp {{ number_format($row->nilaiBpjs, 0, ',', '.') }}</div>
                                         @endif
                                     </td>
+                                    <td class="px-4 py-3 text-center">
+                                        @can('rj.daftar-bulanan.bukaBerkasBpjs')
+                                            <x-secondary-button type="button" wire:click="openBerkas({{ $row->rj_no }})"
+                                                wire:loading.attr="disabled" wire:target="openBerkas({{ $row->rj_no }})"
+                                                class="whitespace-nowrap" title="Berkas klaim kunjungan ini (kronis & BPJS terpisah)">
+                                                <x-ikon nama="dokumen" class="mr-1" /> Berkas
+                                            </x-secondary-button>
+                                        @endcan
+                                    </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="px-6 py-16 text-base font-medium text-center text-muted dark:text-gray-400">
+                                    <td colspan="5" class="px-6 py-16 text-base font-medium text-center text-muted dark:text-gray-400">
                                         Belum ada kunjungan kronis pada periode ini
                                     </td>
                                 </tr>
@@ -496,4 +514,7 @@ new class extends Component {
             </div>
         </div>
     </div>
+
+    {{-- Modal Berkas (sama dgn Daftar Bulanan RJ) — dipasang sekali, dibuka via event 'berkas-bpjs.open'. --}}
+    <livewire:pages::transaksi.rj.daftar-rj-bulanan.berkas-bpjs-rj-actions wire:key="berkas-bpjs-rj-actions-kronis" />
 </div>
