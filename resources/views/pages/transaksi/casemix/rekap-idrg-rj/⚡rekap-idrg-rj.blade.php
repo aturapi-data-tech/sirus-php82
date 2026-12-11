@@ -294,10 +294,10 @@ new class extends Component {
 
             {{-- TOOLBAR --}}
             <div class="sticky z-30 px-4 py-3 bg-surface-soft border-b border-hairline top-20 dark:bg-gray-900 dark:border-gray-700">
-                <div class="flex flex-wrap items-end gap-3" wire:key="{{ $this->renderKey('rekap-idrg-rj-toolbar', []) }}">
+                <div class="flex flex-wrap items-end gap-3 lg:flex-nowrap lg:gap-2" wire:key="{{ $this->renderKey('rekap-idrg-rj-toolbar', []) }}">
 
                     {{-- SEARCH --}}
-                    <div class="w-full sm:flex-1">
+                    <div class="w-full sm:flex-1 sm:min-w-0">
                         <x-input-label value="Pencarian" class="sr-only" />
                         <div class="relative mt-1">
                             <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
@@ -330,7 +330,7 @@ new class extends Component {
                     {{-- FILTER BULAN / TANGGAL (Tgl Kunjungan) --}}
                     @if ($filterMode === 'bulanan')
                         <div class="w-full sm:w-auto">
-                            <x-input-label value="Bulan (Tgl Kunjungan)" />
+                            <x-input-label value="Bulan Kunjungan" />
                             <div class="relative mt-1">
                                 <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
                                     <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -338,12 +338,12 @@ new class extends Component {
                                     </svg>
                                 </div>
                                 <x-text-input type="text" wire:model.live.debounce.500ms="filterBulan"
-                                    class="block w-full pl-10 sm:w-40" placeholder="mm/yyyy" maxlength="7" />
+                                    class="block w-full pl-10 sm:w-36" placeholder="mm/yyyy" maxlength="7" />
                             </div>
                         </div>
                     @else
                         <div class="w-full sm:w-auto">
-                            <x-input-label value="Tanggal (Tgl Kunjungan)" />
+                            <x-input-label value="Tanggal Kunjungan" />
                             <div class="relative mt-1">
                                 <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
                                     <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -359,7 +359,7 @@ new class extends Component {
                     {{-- FILTER STATUS — rj_status --}}
                     <div class="w-full sm:w-auto">
                         <x-input-label value="Status" />
-                        <x-select-input wire:model.live="filterStatus" class="w-full mt-1 sm:w-36">
+                        <x-select-input wire:model.live="filterStatus" class="w-full mt-1 sm:w-28">
                             <option value="">Semua</option>
                             <option value="A">Antrian</option>
                             <option value="L">Selesai</option>
@@ -371,7 +371,7 @@ new class extends Component {
                     {{-- FILTER KLAIM --}}
                     <div class="w-full sm:w-auto">
                         <x-input-label value="Klaim" />
-                        <x-select-input wire:model.live="filterKlaim" class="w-full mt-1 sm:w-32">
+                        <x-select-input wire:model.live="filterKlaim" class="w-full mt-1 sm:w-28">
                             <option value="">Semua</option>
                             <option value="BPJS">BPJS</option>
                             <option value="UMUM">UMUM</option>
@@ -381,7 +381,7 @@ new class extends Component {
                     {{-- FILTER DOKTER (DPJP) --}}
                     <div class="w-full sm:w-auto">
                         <x-input-label value="Dokter (DPJP)" />
-                        <x-select-input wire:model.live="filterDokter" class="w-full mt-1 sm:w-48">
+                        <x-select-input wire:model.live="filterDokter" class="w-full mt-1 sm:w-40">
                             <option value="">Semua Dokter</option>
                             @foreach ($this->dokterList as $dokter)
                                 <option value="{{ $dokter->dr_id }}">{{ $dokter->dr_name }}</option>
@@ -390,7 +390,7 @@ new class extends Component {
                     </div>
 
                     {{-- RIGHT ACTIONS --}}
-                    <div class="flex items-end gap-2 ml-auto">
+                    <div class="flex items-end gap-2 ml-auto shrink-0">
                         {{-- Tarik dari E-Klaim — loop sekuensial via Alpine (1 request per SEP) --}}
                         <div x-data="{
                                 running: false, done: 0, total: 0,
@@ -402,15 +402,17 @@ new class extends Component {
                                 }
                             }">
                             <button type="button" @click="tarik(@js($this->sepList))" :disabled="running"
-                                class="px-4 py-2.5 text-sm font-medium text-white rounded-lg bg-brand hover:bg-brand/90 disabled:opacity-50">
-                                <span x-show="!running">⬇ Tarik dari E-Klaim ({{ count($this->sepList) }})</span>
+                                title="Tarik status klaim dari E-Klaim untuk SEP di halaman ini"
+                                class="inline-flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium text-white rounded-lg whitespace-nowrap bg-brand hover:bg-brand/90 disabled:opacity-50">
+                                <x-ikon nama="unduh" />
+                                <span x-show="!running">E-Klaim ({{ count($this->sepList) }})</span>
                                 <span x-show="running" x-text="`Menarik ${done}/${total}…`"></span>
                             </button>
                         </div>
 
                         <x-toolbar-refresh-reset :label="null" />
 
-                        <div class="w-28">
+                        <div class="w-20">
                             <x-select-input wire:model.live="itemsPerPage">
                                 <option value="5">5</option>
                                 <option value="10">10</option>

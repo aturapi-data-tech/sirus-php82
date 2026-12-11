@@ -387,18 +387,18 @@ new class extends Component {
                         </x-select-input>
                     </div>
 
-                    <div class="w-full sm:w-auto">
-                        <x-input-label value="Per Halaman" />
-                        <x-select-input wire:model.live="itemsPerPage" class="w-full mt-1 sm:w-24">
-                            <option value="10">10</option>
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                        </x-select-input>
-                    </div>
+                    {{-- RIGHT ACTIONS — standar sama dgn Daftar Bulanan RJ/UGD: Refresh + Reset + Per Halaman --}}
+                    <div class="flex items-center gap-2 ml-auto">
+                        <x-toolbar-refresh-reset :label="null" />
 
-                    <div class="flex items-end">
-                        <x-secondary-button type="button" wire:click="resetFilters"><x-ikon nama="kembalikan" /> Reset</x-secondary-button>
+                        <div class="w-28">
+                            <x-select-input wire:model.live="itemsPerPage">
+                                <option value="10">10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </x-select-input>
+                        </div>
                     </div>
                 </div>
             </div>

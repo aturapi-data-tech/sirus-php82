@@ -344,10 +344,10 @@ new class extends Component {
 
             {{-- TOOLBAR --}}
             <div class="sticky z-30 px-4 py-3 bg-surface-soft border-b border-hairline top-20 dark:bg-gray-900 dark:border-gray-700">
-                <div class="flex flex-wrap items-end gap-3" wire:key="{{ $this->renderKey('rekap-kronis-rj-toolbar', []) }}">
+                <div class="flex flex-wrap items-end gap-3 lg:flex-nowrap lg:gap-2" wire:key="{{ $this->renderKey('rekap-kronis-rj-toolbar', []) }}">
 
                     {{-- SEARCH --}}
-                    <div class="w-full sm:flex-1">
+                    <div class="w-full sm:flex-1 sm:min-w-0">
                         <x-input-label value="Pencarian" class="sr-only" />
                         <div class="relative mt-1">
                             <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
@@ -379,15 +379,15 @@ new class extends Component {
 
                     {{-- FILTER BULAN / TANGGAL (Tgl Kunjungan) --}}
                     @if ($filterMode === 'bulanan')
-                        <div class="w-full sm:w-40">
-                            <x-input-label value="Bulan (Tgl Kunjungan)" />
+                        <div class="w-full sm:w-36 shrink-0">
+                            <x-input-label value="Bulan Kunjungan" />
                             <div class="mt-1">
                                 <x-text-input type="text" wire:model.live.debounce.500ms="filterBulan" placeholder="mm/yyyy" maxlength="7" />
                             </div>
                         </div>
                     @else
                         <div class="w-full sm:w-44">
-                            <x-input-label value="Tanggal (Tgl Kunjungan)" />
+                            <x-input-label value="Tanggal Kunjungan" />
                             <div class="mt-1">
                                 <x-text-input type="text" wire:model.live.debounce.500ms="filterTanggal" placeholder="dd/mm/yyyy" maxlength="10" />
                             </div>
@@ -395,7 +395,7 @@ new class extends Component {
                     @endif
 
                     {{-- FILTER MODEL KRONIS --}}
-                    <div class="w-full sm:w-44">
+                    <div class="w-full sm:w-40 shrink-0">
                         <x-input-label value="Model Kronis" />
                         <div class="mt-1">
                             <x-select-input wire:model.live="filterModel">
@@ -407,7 +407,7 @@ new class extends Component {
                     </div>
 
                     {{-- FILTER STATUS — rj_status --}}
-                    <div class="w-full sm:w-36">
+                    <div class="w-full sm:w-28 shrink-0">
                         <x-input-label value="Status" />
                         <div class="mt-1">
                             <x-select-input wire:model.live="filterStatus">
@@ -421,7 +421,7 @@ new class extends Component {
                     </div>
 
                     {{-- FILTER DOKTER --}}
-                    <div class="w-full sm:w-48">
+                    <div class="w-full sm:w-40 shrink-0">
                         <x-input-label value="Dokter" />
                         <div class="mt-1">
                             <x-select-input wire:model.live="filterDokter">
@@ -434,17 +434,17 @@ new class extends Component {
                     </div>
 
                     {{-- RIGHT ACTIONS --}}
-                    <div class="flex items-end gap-2 ml-auto">
+                    <div class="flex items-end gap-2 ml-auto shrink-0">
                         <x-outline-button type="button" wire:click="unduhExcel" wire:loading.attr="disabled" wire:target="unduhExcel"
                             class="whitespace-nowrap" title="Unduh rincian obat kronis sesuai filter (CSV siap dibuka Excel)">
                             <x-ikon nama="unduh" class="mr-1" />
-                            <span wire:loading.remove wire:target="unduhExcel">Unduh Excel</span>
-                            <span wire:loading wire:target="unduhExcel">Menyiapkan…</span>
+                            <span wire:loading.remove wire:target="unduhExcel">Excel</span>
+                            <span wire:loading wire:target="unduhExcel">…</span>
                         </x-outline-button>
 
                         <x-toolbar-refresh-reset :label="null" />
 
-                        <div class="w-28">
+                        <div class="w-20">
                             <x-select-input wire:model.live="itemsPerPage">
                                 <option value="10">10</option>
                                 <option value="25">25</option>
