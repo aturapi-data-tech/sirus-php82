@@ -131,7 +131,8 @@ new class extends Component {
                 $q->orWhere(DB::raw('UPPER(h.rj_no)'), 'like', "%{$kw}%")
                     ->orWhere(DB::raw('UPPER(h.reg_no)'), 'like', "%{$kw}%")
                     ->orWhere(DB::raw('UPPER(p.reg_name)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('UPPER(h.vno_sep)'), 'like', "%{$kw}%");
+                    ->orWhere(DB::raw('UPPER(h.vno_sep)'), 'like', "%{$kw}%")
+                    ->orWhere(DB::raw('UPPER(h.nobooking)'), 'like', "%{$kw}%");
             });
         }
 
@@ -151,7 +152,7 @@ new class extends Component {
     {
         $paginator = $this->headerQuery()
             ->select([
-                'h.rj_no', 'h.reg_no', 'p.reg_name', 'p.sex', 'p.address',
+                'h.rj_no', 'h.nobooking', 'h.reg_no', 'p.reg_name', 'p.sex', 'p.address',
                 DB::raw("to_char(p.birth_date,'dd/mm/yyyy') as birth_date"),
                 DB::raw("to_char(h.rj_date,'dd/mm/yyyy') as rj_date_display"),
                 'h.vno_sep', 'h.rj_status', 'po.poli_desc', 'd.dr_name', 'k.klaim_desc',
@@ -356,7 +357,7 @@ new class extends Component {
                                 </svg>
                             </div>
                             <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
-                                placeholder="Cari No RJ / No RM / Nama Pasien / No SEP..." />
+                                placeholder="Cari No Pelayanan / No RJ / No RM / Nama Pasien / No SEP..." />
                         </div>
                     </div>
 
@@ -550,6 +551,7 @@ new class extends Component {
                                         @else
                                             <x-badge variant="success" title="Kunjungan BPJS, obat dibagi BPJS (paket) + Kronis (luar paket) di apotek">Model Baru · Split BPJS</x-badge>
                                         @endif
+                                        <div class="text-body dark:text-gray-300">No. Pelayanan <span class="font-mono">{{ $row->nobooking ?: '-' }}</span></div>
                                         <div class="text-body dark:text-gray-300">Tgl RJ {{ $row->rj_date_display }} · No RJ <span class="font-mono">{{ $row->rj_no }}</span></div>
                                         <div class="text-body dark:text-gray-300">{{ $row->poli_desc ?? '-' }} · {{ $row->dr_name ?? '-' }}</div>
                                         <div class="text-muted dark:text-gray-400">SEP <span class="font-mono">{{ $row->vno_sep ?: '-' }}</span></div>

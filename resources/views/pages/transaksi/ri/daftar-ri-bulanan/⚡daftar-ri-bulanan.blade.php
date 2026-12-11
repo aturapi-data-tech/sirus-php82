@@ -195,7 +195,7 @@ new class extends Component {
             ->leftJoin('rsmst_rooms as r', 'r.room_id', '=', 'h.room_id')
             ->leftJoin('rsmst_bangsals as b', 'b.bangsal_id', '=', 'r.bangsal_id')
             ->select([
-                'h.rihdr_no',
+                'h.rihdr_no', 'h.nobooking',
                 DB::raw("to_char(h.entry_date,'dd/mm/yyyy hh24:mi:ss') as entry_date_display"),
                 DB::raw("to_char(h.exit_date,'dd/mm/yyyy hh24:mi:ss') as exit_date_display"),
                 'h.reg_no', 'p.reg_name', 'p.sex', 'p.address',
@@ -238,7 +238,8 @@ new class extends Component {
                 $q->orWhere(DB::raw('UPPER(h.rihdr_no)'), 'like', "%{$kw}%")
                     ->orWhere(DB::raw('UPPER(h.reg_no)'), 'like', "%{$kw}%")
                     ->orWhere(DB::raw('UPPER(p.reg_name)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('UPPER(h.vno_sep)'), 'like', "%{$kw}%");
+                    ->orWhere(DB::raw('UPPER(h.vno_sep)'), 'like', "%{$kw}%")
+                    ->orWhere(DB::raw('UPPER(h.nobooking)'), 'like', "%{$kw}%");
             });
         }
 
@@ -263,6 +264,7 @@ new class extends Component {
         // Locator basi (ORA-01555/ORA-22924) → helper mengambil ulang per baris.
         $jsonRaw = $jsonPerRiHdrNo[$row->rihdr_no] ?? '';
         $json = json_decode($jsonRaw ?: '{}', true) ?? [];
+        $row->nobooking ??= $json['noBooking'] ?? null; // perawatan lama: nomornya baru ada di JSON
         $row->berkas_uploaded = []; // seq_file berkas BPJS yang sudah di-upload (utk review)
 
         // Keterangan keluar — sementara dari EMR Perencanaan "Tindak Lanjut / Rencana Pulang".
@@ -331,7 +333,7 @@ new class extends Component {
                                 </svg>
                             </div>
                             <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
-                                placeholder="Cari No RI / No RM / Nama Pasien / No SEP..." />
+                                placeholder="Cari No Pelayanan / No RI / No RM / Nama Pasien / No SEP..." />
                         </div>
                     </div>
 
@@ -501,6 +503,10 @@ new class extends Component {
                                     {{-- STATUS LAYANAN — sama dengan daftar-ri (harian) --}}
                                     <td class="px-6 py-6 space-y-2 align-top min-w-[320px]">
                                         <div class="text-sm text-body dark:text-gray-400 space-y-0.5 whitespace-nowrap">
+                                            <div>
+                                                <span class="text-muted">No. Pelayanan:</span>
+                                                <span class="font-mono">{{ $row->nobooking ?: '-' }}</span>
+                                            </div>
                                             <div>
                                                 <span class="text-muted">Masuk:</span>
                                                 {{ $row->entry_date_display ?? '-' }}

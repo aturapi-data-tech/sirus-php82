@@ -59,9 +59,18 @@ class NomorPelayanan
             return null;
         }
 
-        return DB::table(self::TABEL_LAYANAN[$layanan])
+        $nomor = DB::table(self::TABEL_LAYANAN[$layanan])
             ->where(self::KUNCI_KUNJUNGAN[$layanan], $nomorKunjungan)
             ->value('nobooking') ?: null;
+
+        // Perawatan RI lama: kolomnya baru ditambahkan, nomornya masih hanya di JSON.
+        if ($nomor === null && $layanan === self::LAYANAN_RI) {
+            $clob = DB::table('rstxn_rihdrs')->where('rihdr_no', $nomorKunjungan)->value('datadaftarri_json');
+            $json = OracleLob::read($clob, 'rstxn_rihdrs', 'rihdr_no', $nomorKunjungan, 'datadaftarri_json');
+            $nomor = json_decode($json, true)['noBooking'] ?? null;
+        }
+
+        return $nomor ?: null;
     }
 
     /**
