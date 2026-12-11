@@ -9,7 +9,7 @@
          Lebar dipatok 540px — melebihi jatah 50% dari layout — supaya memakai
          kolom kosong 45% di dalam sel kop; sisanya masih cukup untuk blok alamat
          RS. Porsi 50/50 (bukan 62/38 seperti kwitansi RI) karena nilai di kanan
-         panjang-panjang: No. SEP dan NIK/Id BPJS. Huruf 10px supaya muat.
+         panjang: No. SEP. Huruf 10px supaya muat.
          Lebar pakai inline style karena kelas arbitrary Tailwind tak ter-render
          di dompdf. --}}
     <x-slot name="patientData">
@@ -56,14 +56,6 @@
                 <td class="py-0.5 text-[10px] font-bold">
                     <span class="font-bold {{ $klaimClass }}">{{ $klaim->klaim_desc ?? 'Asuransi Lain' }}</span>
                     / {{ $dataDaftarPoliRJ['poliDesc'] ?? '-' }}
-                </td>
-            </tr>
-            <tr>
-                <td class="py-0.5 text-[10px] text-gray-500">NIK / Id BPJS</td>
-                <td class="py-0.5 text-[10px] px-1">:</td>
-                <td class="py-0.5 text-[10px] text-gray-900">
-                    {{ $dataPasien['pasien']['identitas']['nik'] ?? '-' }}
-                    / {{ $dataPasien['pasien']['identitas']['idbpjs'] ?? '-' }}
                 </td>
             </tr>
             @if ($isBpjs)

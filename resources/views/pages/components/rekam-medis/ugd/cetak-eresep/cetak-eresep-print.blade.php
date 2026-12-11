@@ -41,14 +41,6 @@
                     / {{ $dataDaftarUGD['poliDesc'] ?? 'UGD' }}
                 </td>
             </tr>
-            <tr>
-                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">NIK / Id BPJS</td>
-                <td class="py-0.5 text-[11px] px-1">:</td>
-                <td class="py-0.5 text-[11px] text-gray-900">
-                    {{ $dataPasien['pasien']['identitas']['nik'] ?? '-' }}
-                    / {{ $dataPasien['pasien']['identitas']['idbpjs'] ?? '-' }}
-                </td>
-            </tr>
             @if ($isBpjs)
                 <tr>
                     <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No SEP</td>
