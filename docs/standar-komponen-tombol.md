@@ -538,7 +538,8 @@ tampil di `/panduan-dev` (Komponen → Ikon Tombol).
 | `ttd` | pena | TTD, TTD-E, Tanda Tangan, Saya |
 | `kunci` | gembok tertutup | Kunci |
 | `buka-kunci` | gembok terbuka | Buka Kunci, Akses Darurat |
-| `proses` | petir | Proses, Generate, Gabung jadi 1 PDF, Hitung, Grouping |
+| `proses` | petir | Proses, Generate, Hitung, Grouping |
+| `gabung` | tumpukan lembar | Gabung jadi 1 PDF, Gabung Berkas Kronis, Gabung Berkas Massal |
 | `hentikan` | kotak dalam lingkaran | Hentikan, Stop, Kill Session |
 | `dokumen` | kertas bergaris | Modul Dokumen, E-Resep, Kelola, Rekam Medis |
 | `riwayat` | papan klip | Log, Log Aktivitas, Riwayat |
@@ -598,6 +599,7 @@ dan `/panduan-dev#ikon-tombol` menampilkannya. Ditetapkan dari pemindaian 1.236 
 | `cari`, `lihat`, `unduh`, `riwayat` | `x-outline-button` (lihat di baris tabel → `x-lihat-button`) |
 | `kirim`, `setujui` | utama → `x-primary-button` (BPJS → `x-info-button`, SATUSEHAT → teal); pendamping → `x-secondary-button` |
 | `proses` | utama → `x-primary-button` (grouping/klaim BPJS → `x-info-button`); pembantu isian (Generate kode) → `x-outline-button` |
+| `gabung` | berkas klaim BPJS → `x-info-button`; ikon saja di toolbar → `x-confirm-button variant="outline"` |
 | `unggah`, `ttd` | `x-primary-button` (pendamping → `x-secondary-button`) |
 | `dokumen`, `pembayaran` | toolbar EMR → palet semantik (dokumen indigo / Administrasi **ungu** `!bg-purple-600`); lainnya → `x-outline-button` |
 | `waktu` | isian tanggal → `x-now-button` |

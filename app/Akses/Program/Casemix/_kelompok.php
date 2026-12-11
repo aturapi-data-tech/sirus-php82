@@ -16,5 +16,6 @@ return [
     // Urutan = urutan tampil di Role Control. Nama berkas program di folder ini (tanpa .php).
     'program' => [
         'CasemixKlaim',
+        'ObatKronisRawatJalan',
     ],
 ];

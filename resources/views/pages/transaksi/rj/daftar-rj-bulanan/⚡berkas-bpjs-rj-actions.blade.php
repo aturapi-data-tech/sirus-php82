@@ -953,7 +953,7 @@ new class extends Component {
             <div class="flex items-center justify-between gap-2 px-6 py-3 border-t border-hairline dark:border-gray-700 bg-surface-soft dark:bg-gray-900/40">
                 <x-info-button type="button" wire:click="gabungBerkas"
                     wire:loading.attr="disabled" wire:target="gabungBerkas">
-                    <span wire:loading.remove wire:target="gabungBerkas" class="inline-flex items-center gap-2"><x-ikon nama="proses" /> Gabung jadi 1 PDF</span>
+                    <span wire:loading.remove wire:target="gabungBerkas" class="inline-flex items-center gap-2"><x-ikon nama="gabung" /> Gabung jadi 1 PDF</span>
                     <span wire:loading wire:target="gabungBerkas">Menggabungkan...</span>
                 </x-info-button>
                 <x-secondary-button type="button" wire:click="closeModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>

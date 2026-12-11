@@ -5,12 +5,17 @@ use Livewire\Attributes\Authorize;
 use Livewire\WithPagination;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Session;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Txn\Ri\EmrCompletenessRITrait;
 use App\Http\Traits\Txn\Ri\JsonKunjunganRITrait;
+use App\Support\Casemix\GabungBpjsRiMassal;
+use App\Support\Casemix\GabungMassalLatar;
+use App\Support\Casemix\UnduhCsv;
 use App\Support\Terminologi\DischargeDisposition;
 
 new class extends Component {
@@ -25,6 +30,9 @@ new class extends Component {
 
     public array $renderVersions = [];
     protected array $renderAreas = ['daftar-ri-bulanan-toolbar'];
+
+    /** Nama berkas per slot — dipakai kolom unduhan; sama dengan badge di daftar. */
+    private const LABEL_BERKAS = [1 => 'SEP', 2 => 'GROUPING', 3 => 'REKAM MEDIS', 4 => 'SKDP', 5 => 'LAIN-LAIN'];
 
     // Filter dipersist per-tab (Session) supaya tak reset saat pindah tab di /transaksi/casemix
     // (komponen anak di-unmount/remount oleh @if tab). Key di-namespace 'daftar-ri-bulanan-*'.
@@ -102,6 +110,101 @@ new class extends Component {
     public function openAdministrasi(int $rihdrNo): void
     {
         $this->dispatch('emr-ri.administrasi.open', riHdrNo: $rihdrNo, readOnly: true);
+    }
+
+    /* ===============================
+     | GABUNG BERKAS MASSAL — proses latar (App\Support\Casemix\GabungBpjsRiMassal), tidak membebani
+     | request web. Panel di layar membaca status.json lewat polling Alpine ke method #[Renderless].
+     =============================== */
+    #[Authorize('ri.daftar-bulanan.bukaBerkasBpjs')]
+    #[Renderless]
+    public function mulaiGabungMassal(): void
+    {
+        if ($this->filterMode !== 'bulanan') {
+            $this->dispatch('toast', type: 'warning', message: 'Gabung berkas massal hanya per bulan — pilih mode Bulanan.');
+            return;
+        }
+        $user = auth()->user();
+        $error = GabungBpjsRiMassal::mulai($this->filterBulan, $this->filterKlaim, $this->filterStatus, (string) ($user->myuser_name ?? $user->name ?? $user->id));
+        if ($error) {
+            $this->dispatch('toast', type: 'error', message: $error);
+        } else {
+            $this->dispatch('toast', type: 'success', message: 'Gabung berkas massal ' . $this->filterBulan . ' dimulai di latar. Halaman boleh ditinggal.');
+        }
+        $this->dispatch('gabung-massal-status', status: $this->statusGabungMassal());
+    }
+
+    #[Renderless]
+    public function statusGabungMassal(): ?array
+    {
+        $periode = GabungMassalLatar::kodePeriode($this->filterBulan);
+        return $periode ? GabungBpjsRiMassal::status($periode) : null;
+    }
+
+    /**
+     * Unduh daftar siap-Excel (CSV): satu row per kunjungan, SELURUH hasil filter (bukan hanya halaman ini).
+     * CLOB JSON (diagnosa dll.) dibaca bertahap per 200 kunjungan — jangan dimasukkan ke query besar (ORA-01555).
+     */
+    public function unduhExcel(): mixed
+    {
+        $rows = $this->baseQuery()->get();
+        if ($rows->isEmpty()) {
+            $this->dispatch('toast', type: 'warning', message: 'Tidak ada data untuk diunduh.');
+            return null;
+        }
+        set_time_limit(300);
+
+        $sekarang = Carbon::now(config('app.timezone'));
+        $periode = $this->filterMode === 'harian' ? trim($this->filterTanggal) : trim($this->filterBulan);
+        $namaBerkas = 'daftar-ri-casemix-' . str_replace('/', '-', $periode) . '-export-' . $sekarang->format('Ymd-His') . '.csv';
+
+        return UnduhCsv::kirim(
+            $namaBerkas,
+            ['No', 'Tgl Masuk', 'Tgl Pulang', 'No Pelayanan', 'No RM', 'Nama Pasien', 'Klaim', 'No SEP', 'No SPRI', 'Bangsal', 'Kamar', 'DPJP', 'Dokter Penerima', 'Status / Keterangan Keluar', 'Diagnosa', 'Diagnosa (Teks)', 'EMR (%)', ...array_values(self::LABEL_BERKAS), 'Jumlah Berkas'],
+            $this->rowsUnduhan($rows),
+        );
+    }
+
+    private function rowsUnduhan(Collection $rows): \Generator
+    {
+        $nomor = 0;
+        foreach ($rows->chunk(200) as $rowsBagian) {
+            $nomorKunjungan = $rowsBagian->pluck('rihdr_no')->all();
+            $jsonPerKunjungan = $this->bacaJsonKunjunganRI($nomorKunjungan);
+            $slotPerKunjungan = DB::table('rstxn_riuploadbpjses')
+                ->select('rihdr_no', 'seq_file')
+                ->whereIn('rihdr_no', $nomorKunjungan)
+                ->whereNotNull('uploadbpjs')
+                ->get()
+                ->groupBy('rihdr_no');
+
+            foreach ($rowsBagian as $row) {
+                $row = $this->transformRow($row, $jsonPerKunjungan);
+                $slotTerisi = collect($slotPerKunjungan[$row->rihdr_no] ?? [])->pluck('seq_file')->map(fn($seqFile) => (int) $seqFile)->all();
+
+                yield [
+                    ++$nomor,
+                    $row->entry_date_display,
+                    $row->exit_date_display,
+                    $row->nobooking,
+                    $row->reg_no,
+                    $row->reg_name,
+                    $row->klaim_desc,
+                    $row->no_sep,
+                    $row->no_spri,
+                    $row->bangsal_name,
+                    $row->room_name ?? $row->room_id,
+                    collect($row->leveling_dokter_list)->pluck('drName')->filter()->implode(', '),
+                    $row->dr_name,
+                    $row->status_text,
+                    $row->diagnosis,
+                    $row->diagnosis_free_text,
+                    $row->emr_percent,
+                    ...array_map(fn(int $slot) => in_array($slot, $slotTerisi, true) ? 'Ada' : '', array_keys(self::LABEL_BERKAS)),
+                    count($slotTerisi),
+                ];
+            }
+        }
     }
 
     private function dateRange(): array
@@ -399,6 +502,24 @@ new class extends Component {
 
                     {{-- RIGHT ACTIONS — standar sama dgn Daftar Bulanan RJ/UGD: Refresh + Reset + Per Halaman --}}
                     <div class="flex items-end gap-2 ml-auto shrink-0">
+                        {{-- Ikon saja (hemat lebar baris filter); keterangan di tooltip --}}
+                        <x-outline-button type="button" wire:click="unduhExcel" wire:loading.attr="disabled" wire:target="unduhExcel"
+                            class="!px-3" title="Unduh Excel — daftar kunjungan sesuai filter (CSV)" aria-label="Unduh Excel">
+                            <x-ikon nama="unduh" wire:loading.class="animate-pulse" wire:target="unduhExcel" />
+                        </x-outline-button>
+
+                        @if ($filterMode === 'bulanan' && GabungMassalLatar::kodePeriode($filterBulan))
+                            @can('ri.daftar-bulanan.bukaBerkasBpjs')
+                                <span title="Gabung Berkas Massal {{ $filterBulan }} — satu PDF per kunjungan, dikemas ZIP">
+                                    <x-confirm-button variant="outline" action="mulaiGabungMassal()" title="Gabung Berkas Massal BPJS RI"
+                                        message="Gabungkan berkas BPJS seluruh pasien pulang {{ $filterBulan }} sesuai filter Status & Klaim (filter Dokter dan pencarian tidak dipakai)? Proses berjalan di latar dengan prioritas rendah (tidak mengganggu layanan) dan menimpa hasil sebelumnya bulan ini."
+                                        confirmText="Ya, Mulai" class="!px-3" aria-label="Gabung Berkas Massal">
+                                        <x-ikon nama="gabung" />
+                                    </x-confirm-button>
+                                </span>
+                            @endcan
+                        @endif
+
                         <x-toolbar-refresh-reset :label="null" />
 
                         <div class="w-20">
@@ -416,6 +537,14 @@ new class extends Component {
             {{-- TABLE --}}
             <div class="mt-4 flex flex-col flex-1 min-h-0 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900"
                 wire:key="{{ $this->renderKey('daftar-ri-bulanan-toolbar') }}">
+                {{-- GABUNG BERKAS MASSAL (per bulan, proses latar) — tombol mulai ada di toolbar (ikon) --}}
+                @if ($filterMode === 'bulanan' && ($periodeGabung = GabungMassalLatar::kodePeriode($filterBulan)))
+                    @can('ri.daftar-bulanan.bukaBerkasBpjs')
+                        <x-casemix.panel-gabung-massal :bulan="$filterBulan" :kunci="'ri-' . $periodeGabung" class="rounded-t-2xl"
+                            :status="$this->statusGabungMassal()" :urlUnduh="route('casemix.berkas-bpjs.unduh-gabung', ['ri', $periodeGabung])" />
+                    @endcan
+                @endif
+
                 <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
                     {{-- table-fixed: lebar kolom tidak ikut isi baris, teks panjang turun ke bawah.
                          Status Layanan tanpa lebar = mengambil sisa ruang. --}}
