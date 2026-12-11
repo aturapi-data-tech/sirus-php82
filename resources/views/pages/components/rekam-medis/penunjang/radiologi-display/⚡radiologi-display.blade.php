@@ -19,8 +19,9 @@ new class extends Component {
     public string $filterTahun = '';
     public int $itemsPerPage = 3;
 
-    // View PDF (modal + iframe)
+    // View file — <x-pratinjau-pdf> (pdf.js) atau <x-pratinjau-gambar> untuk JPG/PNG, seragam dgn Penunjang/Casemix
     public string $viewFilePDF = '';
+    public bool $viewFileGambar = false;
     public string $viewFileTitle = '';
 
     /* =======================
@@ -159,7 +160,7 @@ new class extends Component {
     }
 
     /* =======================
-     | Open / Close PDF Viewer — modal + iframe pakai URL files.show
+     | Open / Close Viewer — modal + x-pratinjau-pdf / x-pratinjau-gambar, URL files.show
      * ======================= */
     public function openViewPDF(?string $file, string $title = 'Hasil Radiologi'): void
     {
@@ -176,6 +177,7 @@ new class extends Component {
         }
 
         $this->viewFilePDF = $url;
+        $this->viewFileGambar = (bool) preg_match('/\.(jpe?g|png)$/i', (string) $file);
         $this->viewFileTitle = $title;
         $this->dispatch('open-modal', name: 'view-radiologi-pdf');
     }
@@ -183,6 +185,7 @@ new class extends Component {
     public function closeViewPDF(): void
     {
         $this->viewFilePDF = '';
+        $this->viewFileGambar = false;
         $this->viewFileTitle = '';
         $this->dispatch('close-modal', name: 'view-radiologi-pdf');
     }
@@ -397,26 +400,18 @@ new class extends Component {
     </div>
 
     {{-- ──────────────────────────────────────────────────────────────────
-         MODAL: PDF Viewer (iframe pakai URL files.show, bukan base64)
+         MODAL: Viewer (x-pratinjau-pdf / x-pratinjau-gambar, URL files.show)
     ────────────────────────────────────────────────────────────────────── --}}
     <x-modal name="view-radiologi-pdf" size="full" height="full" focusable>
         <div class="flex flex-col h-[calc(100vh-4rem)]" wire:key="view-radiologi-{{ $viewFilePDF }}">
             {{-- HEADER --}}
             <x-modul-dokumen.header :judul="$viewFileTitle ?: 'Lihat Hasil Radiologi'" ikon="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" tutup="closeViewPDF" />
-            @if ($viewFilePDF)
-                <div class="flex flex-wrap items-center gap-2 px-6 py-2 border-b border-hairline dark:border-gray-700">
-                    <a href="{{ $viewFilePDF }}" target="_blank" rel="noopener"
-                        class="px-3 py-1.5 text-xs font-medium text-body bg-surface-soft rounded-lg hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
-                        Buka di Tab Baru
-                    </a>
-                </div>
-            @endif
-
-            {{-- BODY — iframe streaming via route files.show --}}
-            <div class="flex-1 p-2 bg-surface-soft dark:bg-gray-900">
-                @if ($viewFilePDF)
-                    <iframe src="{{ $viewFilePDF }}" class="w-full h-full border-0"
-                        type="application/pdf"></iframe>
+            {{-- BODY — penampil seragam dgn Penunjang/Casemix --}}
+            <div class="flex-1 min-h-0 bg-surface-soft dark:bg-gray-950">
+                @if ($viewFilePDF && $viewFileGambar)
+                    <x-pratinjau-gambar :src="$viewFilePDF" />
+                @elseif ($viewFilePDF)
+                    <x-pratinjau-pdf :src="$viewFilePDF" />
                 @endif
             </div>
         </div>

@@ -2,7 +2,7 @@
 // resources/views/pages/transaksi/penunjang/radiologi/⚡upload-radiologi-view-actions.blade.php
 //
 // Sibling action component — VIEW FILE RADIOLOGI (foto / hasil bacaan) di dalam modal.
-// Baca file di iframe (pola radiologi-display RM), bukan buka tab baru.
+// Baca file di <x-pratinjau-pdf> (pdf.js) / <x-pratinjau-gambar> untuk JPG/PNG — seragam dgn Penunjang/Casemix.
 // Listener event dari halaman utama:
 //   - radiologi.view.open  (file, title)
 //
@@ -14,6 +14,7 @@ use Livewire\Attributes\On;
 new class extends Component {
     public string $viewFilePDF = '';
     public string $viewFileTitle = '';
+    public bool $viewFileGambar = false;
 
     #[On('radiologi.view.open')]
     public function open(?string $file, string $title = 'File Radiologi'): void
@@ -24,13 +25,14 @@ new class extends Component {
             return;
         }
         $this->viewFilePDF = $url;
+        $this->viewFileGambar = (bool) preg_match('/\.(jpe?g|png)$/i', (string) $file);
         $this->viewFileTitle = $title;
         $this->dispatch('open-modal', name: 'view-radiologi-pdf');
     }
 
     public function closeView(): void
     {
-        $this->reset(['viewFilePDF', 'viewFileTitle']);
+        $this->reset(['viewFilePDF', 'viewFileTitle', 'viewFileGambar']);
         $this->dispatch('close-modal', name: 'view-radiologi-pdf');
     }
 
@@ -49,19 +51,12 @@ new class extends Component {
         <div class="flex flex-col h-[calc(100vh-4rem)]" wire:key="view-radiologi-{{ $viewFilePDF }}">
             {{-- HEADER --}}
             <x-modul-dokumen.header :judul="$viewFileTitle ?: 'Lihat File Radiologi'" ikon="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" tutup="closeView" />
-            @if ($viewFilePDF)
-                <div class="flex flex-wrap items-center gap-2 px-6 py-2 border-b border-hairline dark:border-gray-700">
-                    <a href="{{ $viewFilePDF }}" target="_blank" rel="noopener"
-                        class="px-3 py-1.5 text-xs font-medium text-body bg-surface-soft rounded-lg hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
-                        Buka di Tab Baru
-                    </a>
-                </div>
-            @endif
-
-            {{-- BODY — iframe streaming via route files.show --}}
-            <div class="flex-1 p-2 bg-surface-soft dark:bg-gray-900">
-                @if ($viewFilePDF)
-                    <iframe src="{{ $viewFilePDF }}" class="w-full h-full border-0" type="application/pdf"></iframe>
+            {{-- BODY — penampil seragam dgn Penunjang/Casemix --}}
+            <div class="flex-1 min-h-0 bg-surface-soft dark:bg-gray-950">
+                @if ($viewFilePDF && $viewFileGambar)
+                    <x-pratinjau-gambar :src="$viewFilePDF" />
+                @elseif ($viewFilePDF)
+                    <x-pratinjau-pdf :src="$viewFilePDF" />
                 @endif
             </div>
         </div>
