@@ -50,25 +50,10 @@ new class extends Component {
     private const SLOT_LAB_OFFSET = 100;
     private const SLOT_RAD_OFFSET = 200;
 
-    /*
-     | BERKAS KRONIS (kronis model baru = 1 kunjungan BPJS, obat dibagi BPJS + Kronis di apotek).
-     | Disimpan di tabel yang sama, slot 300–399, supaya "Gabung" BPJS & Kronis jadi DUA PDF terpisah.
-     | SEP tidak disalin: berkas kronis memakai file SEP slot 1 (dipakai bersama).
-     */
+    // Slot 300–399 = BERKAS KRONIS, dikelola komponen terpisah berkas-kronis-rj-actions.
+    // Di sini dilewati: tidak tampil & tidak ikut "Gabung jadi 1 PDF" berkas BPJS.
     private const SLOT_KRONIS_AWAL = 300;
     private const SLOT_KRONIS_AKHIR = 399;
-
-    private array $labelsKronis = [
-        301 => 'RESEP',
-        302 => 'KWITANSI OBAT KRONIS',
-        303 => 'LAIN-LAIN KRONIS',
-    ];
-
-    /** Slot kronis (301–303 + slot 300–399 lain yang sudah terisi). */
-    public array $berkasFilesKronis = [];
-
-    /** Kolom Berkas Kronis tampil: kunjungan BPJS + status_kronis 'Y', atau sudah ada file kronis. */
-    public bool $adaBerkasKronis = false;
 
     /** Kunjungan kronis model lama (klaim berstatus KRONIS, mis. KR) — seluruh berkasnya berkas kronis; judul modal menyesuaikan. */
     public bool $kunjunganKronisLama = false;
@@ -85,7 +70,7 @@ new class extends Component {
     public function closeModal(): void
     {
         $this->dispatch('close-modal', name: 'berkas-bpjs-modal');
-        $this->reset(['berkasRjNo', 'berkasFiles', 'berkasFilesKronis', 'adaBerkasKronis', 'kunjunganKronisLama', 'uploadSlot', 'uploadFile', 'viewFilePDF', 'viewFileTitle']);
+        $this->reset(['berkasRjNo', 'berkasFiles', 'kunjunganKronisLama', 'uploadSlot', 'uploadFile', 'viewFilePDF', 'viewFileTitle']);
     }
 
     /* ===============================
@@ -134,9 +119,6 @@ new class extends Component {
     {
         if (!$this->berkasRjNo) {
             $this->berkasFiles = [];
-            $this->berkasFilesKronis = [];
-            $this->adaBerkasKronis = false;
-            $this->kunjunganKronisLama = false;
             return;
         }
         $rows = DB::table('rstxn_rjuploadbpjses')
@@ -191,47 +173,24 @@ new class extends Component {
             ];
         }
 
-        $bySlotKronis = [];
-        foreach ($this->labelsKronis as $slot => $label) {
-            $bySlotKronis[$slot] = ['label' => $label, 'file' => null, 'meta' => null];
-        }
+        $this->kunjunganKronisLama = DB::table('rstxn_rjhdrs as h')
+            ->join('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
+            ->where('h.rj_no', $this->berkasRjNo)
+            ->where('k.klaim_status', 'KRONIS')
+            ->exists();
 
         foreach ($rows as $r) {
-            $seq = (int) $r->seq_file;
-            if ($this->slotKronis($seq)) {
-                $bySlotKronis[$seq] ??= ['label' => 'LAIN-LAIN KRONIS (#' . $seq . ')', 'file' => null, 'meta' => null];
-                $bySlotKronis[$seq]['file'] = $r->uploadbpjs;
-            } elseif (isset($bySlot[$seq])) {
-                $bySlot[$seq]['file'] = $r->uploadbpjs;
+            if ((int) $r->seq_file >= self::SLOT_KRONIS_AWAL && (int) $r->seq_file <= self::SLOT_KRONIS_AKHIR) {
+                continue; // berkas kronis — komponen berkas-kronis-rj-actions
+            }
+            if (isset($bySlot[$r->seq_file])) {
+                $bySlot[$r->seq_file]['file'] = $r->uploadbpjs;
             } else {
-                $bySlot[$seq] = ['label' => 'LAIN-LAIN (#' . $seq . ')', 'file' => $r->uploadbpjs, 'meta' => null];
+                $bySlot[$r->seq_file] = ['label' => 'LAIN-LAIN (#' . $r->seq_file . ')', 'file' => $r->uploadbpjs, 'meta' => null];
             }
         }
         ksort($bySlot);
-        ksort($bySlotKronis);
         $this->berkasFiles = $bySlot;
-        $this->berkasFilesKronis = $bySlotKronis;
-
-        $kunjungan = DB::table('rstxn_rjhdrs as h')
-            ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
-            ->where('h.rj_no', $this->berkasRjNo)
-            ->first(['k.klaim_status', 'h.status_kronis']);
-
-        $this->kunjunganKronisLama = ($kunjungan->klaim_status ?? null) === 'KRONIS';
-        $sudahAdaFileKronis = collect($bySlotKronis)->contains(fn($info) => !empty($info['file']));
-        $this->adaBerkasKronis = $sudahAdaFileKronis
-            || (($kunjungan->klaim_status ?? null) === 'BPJS' && ($kunjungan->status_kronis ?? null) === 'Y');
-    }
-
-    private function slotKronis(int $slot): bool
-    {
-        return $slot >= self::SLOT_KRONIS_AWAL && $slot <= self::SLOT_KRONIS_AKHIR;
-    }
-
-    /** Label slot untuk pesan toast — BPJS atau Kronis. */
-    private function labelSlot(int $slot): string
-    {
-        return $this->labels[$slot] ?? $this->labelsKronis[$slot] ?? ($this->berkasFiles[$slot]['label'] ?? '');
     }
 
     /* ===============================
@@ -270,7 +229,7 @@ new class extends Component {
             $content = file_get_contents($this->uploadFile->getRealPath());
             $this->saveBerkasBpjs($this->berkasRjNo, $this->uploadSlot, $content);
 
-            $label = $this->labelSlot($this->uploadSlot);
+            $label = $this->labels[$this->uploadSlot] ?? '';
             $this->cancelUpload();
             $this->dispatch('toast', type: 'success', message: "Berkas berhasil di-upload: {$label}");
         } catch (\Exception $e) {
@@ -658,7 +617,7 @@ new class extends Component {
      | - PDF langsung dipakai; non-PDF (JPG) di-render via DomPDF dulu.
      | - Merge pakai pdfunite (poppler-utils).
      =============================== */
-    public function gabungBerkas(string $jenis = 'bpjs')
+    public function gabungBerkas()
     {
         if (!$this->berkasRjNo) {
             return null;
@@ -666,11 +625,6 @@ new class extends Component {
 
         $rjNo = $this->berkasRjNo;
         $this->refreshFiles();
-
-        // BPJS = slot 1–5 + Lab + Rad (slot kronis 300+ TIDAK ikut).
-        // Kronis = SEP slot 1 (dipakai bersama) + slot kronis 300+.
-        $kronis = $jenis === 'kronis';
-        $daftarBerkas = $kronis ? [1 => $this->berkasFiles[1] ?? []] + $this->berkasFilesKronis : $this->berkasFiles;
 
         $tmpRel = 'tmp/bpjs-merge-' . $rjNo . '-' . uniqid();
         Storage::disk('local')->makeDirectory($tmpRel);
@@ -682,7 +636,7 @@ new class extends Component {
             $pdfPaths = [];
             $skipped = 0;
 
-            foreach ($daftarBerkas as $slot => $info) {
+            foreach ($this->berkasFiles as $slot => $info) {
                 $filename = $info['file'] ?? null;
                 if (empty($filename)) {
                     continue;
@@ -721,7 +675,7 @@ new class extends Component {
             }
 
             if (empty($pdfPaths)) {
-                $this->dispatch('toast', type: 'warning', message: $kronis ? 'Belum ada berkas kronis untuk digabung.' : 'Belum ada berkas untuk digabung.');
+                $this->dispatch('toast', type: 'warning', message: 'Belum ada berkas untuk digabung.');
                 return null;
             }
 
@@ -744,17 +698,16 @@ new class extends Component {
             $mergedContent = file_get_contents($outputPath);
             $length = strlen($mergedContent);
 
-            $msg = 'Berhasil gabungkan ' . count($pdfPaths) . ($kronis ? ' berkas kronis.' : ' berkas.');
+            $msg = 'Berhasil gabungkan ' . count($pdfPaths) . ' berkas.';
             if ($skipped > 0) {
                 $msg .= ' (' . $skipped . ' dilewati)';
             }
             $this->dispatch('toast', type: 'success', message: $msg);
 
             // Nama file = No. SEP (sanitized). Fallback ke rj_no kalau SEP belum ada.
-            // Kronis diberi akhiran -KRONIS supaya tidak menimpa / tertukar dengan berkas BPJS (SEP sama).
             $noSep = $this->findDataRJ($rjNo)['sep']['noSep'] ?? null;
             $base = !empty($noSep) ? preg_replace('/[^A-Za-z0-9\-]/', '', $noSep) : (string) $rjNo;
-            $downloadName = $base . ($kronis ? '-KRONIS' : '') . '.pdf';
+            $downloadName = $base . '.pdf';
 
             return response()->streamDownload(
                 fn() => print($mergedContent),
@@ -834,99 +787,7 @@ new class extends Component {
                 No. RJ: <span class="font-mono font-medium">{{ $berkasRjNo ?? '-' }}</span>
             </x-modul-dokumen.header>
 
-            {{-- Kunjungan kronis model baru: kiri Berkas Kronis, kanan Berkas BPJS — dua PDF gabungan terpisah. --}}
-            <div class="px-6 py-5 {{ $adaBerkasKronis ? 'grid items-start gap-6 xl:grid-cols-2' : '' }}">
-                @if ($adaBerkasKronis)
-                    <section class="p-4 border rounded-xl border-amber-200 bg-amber-50/40 dark:border-amber-800/40 dark:bg-amber-900/10">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                            <div>
-                                <h3 class="text-base font-semibold text-ink dark:text-gray-100">Berkas Kronis</h3>
-                                <p class="text-xs text-muted dark:text-gray-400">Obat kronis luar paket — digabung terpisah dari berkas BPJS.</p>
-                            </div>
-                            <x-info-button type="button" wire:click="gabungBerkas('kronis')"
-                                wire:loading.attr="disabled" wire:target="gabungBerkas('kronis')">
-                                <span wire:loading.remove wire:target="gabungBerkas('kronis')" class="inline-flex items-center gap-2"><x-ikon nama="proses" /> Gabung Berkas Kronis</span>
-                                <span wire:loading wire:target="gabungBerkas('kronis')">Menggabungkan...</span>
-                            </x-info-button>
-                        </div>
-                        <table class="w-full text-sm">
-                            <thead class="text-xs font-semibold uppercase text-muted bg-surface-soft dark:bg-gray-800/50">
-                                <tr>
-                                    <th class="w-12 px-3 py-2 text-left">Slot</th>
-                                    <th class="px-3 py-2 text-left">Jenis Berkas</th>
-                                    <th class="px-3 py-2 text-left">File</th>
-                                    <th class="px-3 py-2 text-center">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-hairline-soft dark:divide-gray-800">
-                                {{-- SEP dipakai bersama: file slot 1 (kolom BPJS), tidak disalin. --}}
-                                <tr>
-                                    <td class="px-3 py-2 font-mono text-xs text-muted">1</td>
-                                    <td class="px-3 py-2 font-medium text-body dark:text-gray-300">
-                                        SEP
-                                        <span class="block text-xs font-normal text-muted dark:text-gray-400">Sama dengan berkas BPJS</span>
-                                    </td>
-                                    <td class="px-3 py-2 font-mono text-xs text-muted dark:text-gray-400">{{ $berkasFiles[1]['file'] ?? '—' }}</td>
-                                    <td class="px-3 py-2 whitespace-nowrap">
-                                        <div class="flex items-center justify-end gap-1.5">
-                                            @if (!empty($berkasFiles[1]['file']))
-                                                <x-outline-button type="button"
-                                                    wire:click="openViewPDF({{ json_encode($berkasFiles[1]['file']) }}, 'SEP')"><x-ikon nama="lihat" /> Lihat</x-outline-button>
-                                            @else
-                                                <span class="text-xs italic text-muted-soft">Generate / upload di kolom BPJS</span>
-                                            @endif
-                                        </div>
-                                    </td>
-                                </tr>
-                                @foreach ($berkasFilesKronis as $slot => $info)
-                                    <tr wire:key="berkas-kronis-{{ $slot }}">
-                                        <td class="px-3 py-2 font-mono text-xs text-muted">{{ $slot }}</td>
-                                        <td class="px-3 py-2 font-medium text-body dark:text-gray-300">{{ $info['label'] ?? '-' }}</td>
-                                        <td class="px-3 py-2 font-mono text-xs text-muted dark:text-gray-400">{{ $info['file'] ?? '—' }}</td>
-                                        <td class="px-3 py-2 whitespace-nowrap">
-                                            <div class="flex items-center justify-end gap-1.5">
-                                                <input type="file" wire:model="uploadFile"
-                                                    x-ref="uploadInput{{ $slot }}"
-                                                    accept="application/pdf,image/jpeg" class="hidden"
-                                                    x-on:livewire-upload-finish="$wire.uploadBerkasForSlot({{ $slot }})">
-
-                                                @if (!empty($info['file']))
-                                                    <x-outline-button type="button"
-                                                        wire:click="openViewPDF({{ json_encode($info['file']) }}, {{ json_encode($info['label'] ?? 'Lihat Berkas Kronis') }})"><x-ikon nama="lihat" /> Lihat</x-outline-button>
-                                                    <x-secondary-button type="button"
-                                                        x-on:click="$refs.uploadInput{{ $slot }}.click()"
-                                                        wire:loading.attr="disabled" wire:target="uploadBerkasForSlot,uploadFile"
-                                                        class="text-xs">
-                                                        <span wire:loading.remove wire:target="uploadBerkasForSlot,uploadFile" class="inline-flex items-center gap-2"><x-ikon nama="unggah" ukuran="w-3.5 h-3.5" /> Replace</span>
-                                                        <span wire:loading wire:target="uploadBerkasForSlot,uploadFile">...</span>
-                                                    </x-secondary-button>
-                                                    <x-hapus-button action="hapusBerkas({{ $slot }})" title="Hapus Berkas Kronis"
-                                                        message="Berkas {{ $info['label'] }} akan dihapus. Lanjutkan?" />
-                                                @else
-                                                    <x-primary-button type="button"
-                                                        x-on:click="$refs.uploadInput{{ $slot }}.click()"
-                                                        wire:loading.attr="disabled" wire:target="uploadBerkasForSlot,uploadFile"
-                                                        class="text-xs">
-                                                        <span wire:loading.remove wire:target="uploadBerkasForSlot,uploadFile" class="inline-flex items-center gap-2"><x-ikon nama="unggah" ukuran="w-3.5 h-3.5" /> Upload</span>
-                                                        <span wire:loading wire:target="uploadBerkasForSlot,uploadFile">...</span>
-                                                    </x-primary-button>
-                                                @endif
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </section>
-                @endif
-
-                <section @class(['p-4 border rounded-xl border-hairline dark:border-gray-700' => $adaBerkasKronis])>
-                @if ($adaBerkasKronis)
-                    <div class="mb-3">
-                        <h3 class="text-base font-semibold text-ink dark:text-gray-100">Berkas BPJS (INA-CBG)</h3>
-                        <p class="text-xs text-muted dark:text-gray-400">Klaim kunjungan BPJS — berkas kronis tidak ikut digabung.</p>
-                    </div>
-                @endif
+            <div class="px-6 py-5">
                 <table class="w-full text-sm">
                     <thead class="text-xs font-semibold text-muted uppercase bg-surface-soft dark:bg-gray-800/50">
                         <tr>
@@ -1053,14 +914,13 @@ new class extends Component {
                     Format file PDF, maks 10 MB. Disimpan di
                     <code class="px-1 bg-surface-soft rounded dark:bg-gray-800">storage/app/private/bpjs/</code>.
                 </p>
-                </section>
             </div>
 
             <div class="flex items-center justify-between gap-2 px-6 py-3 border-t border-hairline dark:border-gray-700 bg-surface-soft dark:bg-gray-900/40">
-                <x-info-button type="button" wire:click="gabungBerkas('bpjs')"
-                    wire:loading.attr="disabled" wire:target="gabungBerkas('bpjs')">
-                    <span wire:loading.remove wire:target="gabungBerkas('bpjs')" class="inline-flex items-center gap-2"><x-ikon nama="proses" /> {{ $adaBerkasKronis ? 'Gabung Berkas BPJS' : 'Gabung jadi 1 PDF' }}</span>
-                    <span wire:loading wire:target="gabungBerkas('bpjs')">Menggabungkan...</span>
+                <x-info-button type="button" wire:click="gabungBerkas"
+                    wire:loading.attr="disabled" wire:target="gabungBerkas">
+                    <span wire:loading.remove wire:target="gabungBerkas" class="inline-flex items-center gap-2"><x-ikon nama="proses" /> Gabung jadi 1 PDF</span>
+                    <span wire:loading wire:target="gabungBerkas">Menggabungkan...</span>
                 </x-info-button>
                 <x-secondary-button type="button" wire:click="closeModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
             </div>
