@@ -790,15 +790,9 @@ new class extends Component {
                         <x-input-label value="Takar" class="mb-1" />
                         <x-select-input id="takar" wire:model="formEntryObat.takar" x-ref="inputTakar"
                             class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-brand-green focus:border-brand-green">
-                            <option>Tablet</option>
-                            <option>Kapsul</option>
-                            <option>Sirup</option>
-                            <option>Sachet</option>
-                            <option>Tetes</option>
-                            <option>Salep</option>
-                            <option>Injeksi</option>
-                            <option>Unit</option>
-                            <option>Lainnya</option>
+                            @foreach (\App\Support\Options\TakarObatOptions::DAFTAR as $opsiTakar)
+                                <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
+                            @endforeach
                         </x-select-input>
                     </div>
                     <div class="flex-1 min-w-[7rem]">
@@ -953,15 +947,9 @@ new class extends Component {
                                                 <x-select-input wire:model="editRow.takar" x-ref="editTakar"
                                                     x-on:keyup.enter="$nextTick(() => $refs.editKet?.focus())"
                                                     class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-brand-green focus:border-brand-green">
-                                                    <option>Tablet</option>
-                                                    <option>Kapsul</option>
-                                                    <option>Sirup</option>
-                                                    <option>Sachet</option>
-                                                    <option>Tetes</option>
-                                                    <option>Salep</option>
-                                                    <option>Injeksi</option>
-                                                    <option>Unit</option>
-                                                    <option>Lainnya</option>
+                                                    @foreach (\App\Support\Options\TakarObatOptions::denganNilai($editRow['takar'] ?? null) as $opsiTakar)
+                                                        <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
+                                                    @endforeach
                                                 </x-select-input>
                                             </div>
                                             <div class="flex-1 min-w-[7rem]">
