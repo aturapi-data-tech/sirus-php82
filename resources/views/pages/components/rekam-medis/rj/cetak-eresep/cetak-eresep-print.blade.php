@@ -31,10 +31,10 @@
                 <td class="align-top pl-2" style="width:56%;">
                     <table class="w-full" cellpadding="0" cellspacing="0">
             <tr>
-                <td class="py-0.5 text-[10px] text-gray-500">No. Resep / Tanggal</td>
+                <td class="py-0.5 text-[10px] text-gray-500">Tanggal Resep</td>
                 <td class="py-0.5 text-[10px] px-1">:</td>
                 <td class="py-0.5 text-[10px] font-bold text-gray-900">
-                    {{ $dataDaftarPoliRJ['rjNo'] ?? '-' }} / {{ $dataDaftarPoliRJ['rjDate'] ?? '-' }}
+                    {{ $dataDaftarPoliRJ['rjDate'] ?? '-' }}
                     @if ($dataDaftarPoliRJ['statusPRB']['penanggungJawab']['statusPRB'] ?? false)
                         <span style="color:#dc2626"> PRB</span>
                     @endif
@@ -333,10 +333,5 @@
 
         </tr>
     </table>
-
-    {{-- FOOTER --}}
-    <div class="mt-4 pt-2 border-t border-gray-300 text-[9px] text-gray-500">
-        No. RJ: {{ $dataDaftarPoliRJ['rjNo'] ?? '-' }}
-    </div>
 
 </x-pdf.layout-a4-with-out-background>

@@ -24,13 +24,8 @@
             :jenisKelamin="$data['jenisKelamin']['jenisKelaminDesc'] ?? null" :tempatLahir="$data['tempatLahir'] ?? null"
             :tglLahir="$data['tglLahir'] ?? null" :umur="$data['thn'] ?? null" :alamat="$alamatPasien">
             <tr>
-                <td style="width:22%;">No. Kunjungan UGD</td>
+                <td style="width:22%;">Tgl. Masuk UGD</td>
                 <td style="width:3%;">:</td>
-                <td>{{ data_get($data, 'dataUgd.rjNo') ?: '-' }}</td>
-            </tr>
-            <tr>
-                <td>Tgl. Masuk UGD</td>
-                <td>:</td>
                 <td>{{ data_get($data, 'dataUgd.rjDate') ?: '-' }}</td>
             </tr>
             <tr>

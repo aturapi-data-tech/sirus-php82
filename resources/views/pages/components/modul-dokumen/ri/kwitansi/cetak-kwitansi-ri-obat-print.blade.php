@@ -16,21 +16,16 @@
                     :alamat="$data['address'] ?? null"
                     textClass="text-[8px]"
                     class="w-full">
-                    <tr>
-                        <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">No. RI</td>
-                        <td class="py-0 text-[8px] px-1">:</td>
-                        <td class="py-0 text-[8px] font-bold">{{ $data['rihdrNo'] ?? '-' }}</td>
-                    </tr>
                 </x-pdf.identitas-pasien>
             </td>
 
             <td class="w-1/2 align-top pl-2">
                 <table class="w-full" cellpadding="0" cellspacing="0">
                     <tr>
-                        <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap align-top">No. SLS / Tgl</td>
+                        <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap align-top">Tgl Resep</td>
                         <td class="py-0 text-[8px] px-1 align-top">:</td>
                         <td class="py-0 text-[8px] font-bold">
-                            {{ $data['slsNo'] ?? '-' }} / {{ $data['slsDate'] ?? '-' }}
+                            {{ $data['slsDate'] ?? '-' }}
                         </td>
                     </tr>
                     <tr>
@@ -172,7 +167,6 @@
             Dicetak oleh: {{ $data['cetakOleh'] ?? '-' }} —
             {{ $data['tglCetak'] ?? '' }}, pukul {{ $data['jamCetak'] ?? '' }}
         </span>
-        <span>No. SLS: {{ $data['slsNo'] ?? '-' }}</span>
     </div>
 
 </x-pdf.layout-kwitansi>

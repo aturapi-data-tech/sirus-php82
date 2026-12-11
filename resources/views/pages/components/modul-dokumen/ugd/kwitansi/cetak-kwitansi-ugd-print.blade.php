@@ -21,11 +21,6 @@
                     :alamat="$data['address'] ?? null"
                     textClass="text-[8px]"
                     class="w-full">
-                    <tr>
-                        <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">No. UGD</td>
-                        <td class="py-0 text-[8px] px-1">:</td>
-                        <td class="py-0 text-[8px] font-bold">{{ $data['rjNo'] ?? '-' }}</td>
-                    </tr>
                 </x-pdf.identitas-pasien>
             </td>
 
@@ -166,7 +161,6 @@
             Dicetak oleh: {{ $data['cetakOleh'] ?? '-' }} —
             {{ $data['tglCetak'] ?? '' }}, pukul {{ $data['jamCetak'] ?? '' }}
         </span>
-        <span>No. UGD: {{ $data['rjNo'] ?? '-' }}</span>
     </div>
 
 </x-pdf.layout-kwitansi>

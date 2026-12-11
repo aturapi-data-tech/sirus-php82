@@ -34,13 +34,6 @@
             :tglLahir="$data['tglLahir'] ?? null"
             :umur="$data['thn'] ?? null"
             :alamat="$alamatPasien">
-            @if (!empty($data['dataRi']['riHdrNo']))
-                <tr>
-                    <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No. Rawat Inap</td>
-                    <td class="py-0.5 text-[11px] px-1">:</td>
-                    <td class="py-0.5 text-[11px] font-bold">{{ $data['dataRi']['riHdrNo'] }}</td>
-                </tr>
-            @endif
         </x-pdf.identitas-pasien>
     </x-slot>
 

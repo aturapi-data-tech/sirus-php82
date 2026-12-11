@@ -15,10 +15,10 @@
             :umur="$dataPasien['pasien']['thn'] ?? null"
             :alamat="$dataPasien['pasien']['identitas']['alamat'] ?? null">
             <tr>
-                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No. SLS / Tanggal</td>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Tanggal Resep</td>
                 <td class="py-0.5 text-[11px] px-1">:</td>
                 <td class="py-0.5 text-[11px] font-bold text-gray-900">
-                    {{ $dataDaftarPoliRJ['rjNo'] ?? '-' }} / {{ $dataDaftarPoliRJ['rjDate'] ?? '-' }}
+                    {{ $dataDaftarPoliRJ['rjDate'] ?? '-' }}
                     @if ($dataDaftarPoliRJ['statusPRB']['penanggungJawab']['statusPRB'] ?? false)
                         <span style="color:#dc2626"> PRB</span>
                     @endif
@@ -304,10 +304,5 @@
 
         </tr>
     </table>
-
-    {{-- FOOTER --}}
-    <div class="mt-4 pt-2 border-t border-gray-300 text-[9px] text-gray-500">
-        No. SLS: {{ $dataDaftarPoliRJ['rjNo'] ?? '-' }}
-    </div>
 
 </x-pdf.layout-a4-with-out-background>

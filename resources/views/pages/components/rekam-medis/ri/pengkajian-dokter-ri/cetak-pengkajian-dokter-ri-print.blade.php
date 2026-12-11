@@ -56,10 +56,8 @@
     {{-- DATA RAWAT INAP --}}
     <table class="w-full border-collapse text-[10px] mt-1.5">
         <tr>
-            <td class="{{ $kelasLabel }}">No. Rawat Inap</td>
-            <td class="{{ $kelasNilai }}">{{ $nilaiAtauStrip($dataRawatInap['riHdrNo'] ?? null) }}</td>
             <td class="{{ $kelasLabel }}">Tanggal Masuk</td>
-            <td class="{{ $kelasNilai }}">{{ $nilaiAtauStrip($dataRawatInap['entryDate'] ?? null) }}</td>
+            <td colspan="3" class="{{ $kelasNilai }}">{{ $nilaiAtauStrip($dataRawatInap['entryDate'] ?? null) }}</td>
         </tr>
         <tr>
             <td class="{{ $kelasLabel }}">Ruang / Kamar</td>
