@@ -126,8 +126,13 @@ final class IkonTombol
         ],
         'proses' => [
             'tombol' => 'aksi utama panel → x-primary-button (grouping/klaim BPJS → x-info-button); pembantu isian → x-outline-button',
-            'label' => 'Proses, Generate, Gabung jadi 1 PDF, Hitung',
+            'label' => 'Proses, Generate, Hitung',
             'paths' => ['M13 10V3L4 14h7v7l9-11h-7z'],
+        ],
+        'gabung' => [
+            'tombol' => 'berkas klaim BPJS → x-info-button; ikon saja di toolbar → x-confirm-button variant="outline"',
+            'label' => 'Gabung jadi 1 PDF, Gabung Berkas Kronis, Gabung Berkas Massal',
+            'paths' => ['M12 3l9 5-9 5-9-5 9-5z', 'M3 12l9 5 9-5', 'M3 16l9 5 9-5'],
         ],
         'hentikan' => [
             'tombol' => 'x-danger-button',

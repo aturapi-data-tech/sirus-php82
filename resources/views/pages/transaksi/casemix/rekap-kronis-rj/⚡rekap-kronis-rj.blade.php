@@ -448,7 +448,7 @@ new class extends Component {
                                     <x-confirm-button variant="outline" action="mulaiGabungMassal()" title="Gabung Berkas Massal Kronis"
                                         message="Gabungkan berkas kronis seluruh kunjungan {{ $filterBulan }} sesuai filter Model & Status? Proses berjalan di latar dengan prioritas rendah (tidak mengganggu layanan) dan menimpa hasil sebelumnya bulan ini."
                                         confirmText="Ya, Mulai" class="!px-3" aria-label="Gabung Berkas Massal">
-                                        <x-ikon nama="proses" />
+                                        <x-ikon nama="gabung" />
                                     </x-confirm-button>
                                 </span>
                             @endcan
