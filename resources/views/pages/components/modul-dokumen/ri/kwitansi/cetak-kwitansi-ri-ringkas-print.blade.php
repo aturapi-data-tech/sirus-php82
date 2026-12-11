@@ -13,7 +13,7 @@
     <x-slot name="patientData">
         <table cellpadding="0" cellspacing="0" style="width:540px;">
             <tr>
-                <td class="align-top" style="width:62%;">
+                <td class="align-top" style="width:58%;">
                     <x-pdf.identitas-pasien
                         :rm="$data['regNo'] ?? null"
                         :nama="$data['regName'] ?? null"
@@ -26,8 +26,13 @@
                         class="w-full" />
                 </td>
 
-                <td class="align-top pl-2" style="width:38%;">
+                <td class="align-top pl-2" style="width:42%;">
                     <table class="w-full" cellpadding="0" cellspacing="0">
+                        <tr>
+                            <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
+                            <td class="py-0.5 text-[10px] px-1">:</td>
+                            <td class="py-0.5 text-[10px] font-bold whitespace-nowrap">{{ ($data['noBooking'] ?? null) ?: '-' }}</td>
+                        </tr>
                         <tr>
                             <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">Tgl. Masuk</td>
                             <td class="py-0.5 text-[10px] px-1">:</td>

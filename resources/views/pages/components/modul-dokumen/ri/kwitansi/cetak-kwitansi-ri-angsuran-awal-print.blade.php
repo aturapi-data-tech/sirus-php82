@@ -26,6 +26,11 @@
                         </td>
                     </tr>
                     <tr>
+                        <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
+                        <td class="py-0 text-[8px] px-1">:</td>
+                        <td class="py-0 text-[8px] font-bold whitespace-nowrap">{{ ($data['noBooking'] ?? null) ?: '-' }}</td>
+                    </tr>
+                    <tr>
                         <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Tgl Masuk</td>
                         <td class="py-0 text-[8px] px-1">:</td>
                         <td class="py-0 text-[8px]">{{ $data['entryDate'] ?? '-' }}</td>
