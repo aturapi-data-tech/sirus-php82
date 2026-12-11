@@ -29,8 +29,9 @@ new class extends Component {
                 b.sex,
                 b.birth_place,
                 TO_CHAR(b.birth_date, 'DD/MM/YYYY') AS birth_date,
-                TO_CHAR(a.entry_date, 'DD/MM/YYYY HH24:MI') AS entry_date,
-                TO_CHAR(a.exit_date,  'DD/MM/YYYY HH24:MI') AS exit_date,
+                a.nobooking,
+                TO_CHAR(a.entry_date, 'DD/MM/YYYY HH24:MI:SS') AS entry_date,
+                TO_CHAR(a.exit_date,  'DD/MM/YYYY HH24:MI:SS') AS exit_date,
                 a.emp_id,
                 a.klaim_id,
                 k.klaim_desc
@@ -135,6 +136,7 @@ new class extends Component {
 
             // Kunjungan
             'rihdrNo'    => $hdr->rihdr_no,
+            'noBooking'  => $hdr->nobooking,
             'entryDate'  => $hdr->entry_date ?? '-',
             'exitDate'   => $hdr->exit_date ?? '-',
             'klaimName'  => $hdr->klaim_desc ?? ($hdr->klaim_id ?? '-'),
