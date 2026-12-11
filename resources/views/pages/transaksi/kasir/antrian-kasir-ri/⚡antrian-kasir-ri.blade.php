@@ -387,15 +387,17 @@ new class extends Component {
             {{-- TABLE --}}
             <div class="flex flex-col flex-1 min-h-0 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
                 <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
-                    <table class="min-w-full text-base -mt-2 border-separate border-spacing-y-2">
+                    {{-- table-fixed: lebar kolom tidak ikut isi baris, teks panjang turun ke bawah.
+                         Waktu Kasir tanpa lebar = mengambil sisa ruang. --}}
+                    <table class="w-full min-w-[1200px] table-fixed break-words text-base -mt-2 border-separate border-spacing-y-2">
                         <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                             <tr
                                 class="text-sm font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                                <th class="px-4 py-3">Antrian &amp; Pasien</th>
-                                <th class="px-4 py-3">Resep / Dokter</th>
-                                <th class="px-4 py-3">Status Layanan</th>
+                                <th class="w-[28%] px-4 py-3">Antrian &amp; Pasien</th>
+                                <th class="w-[24%] px-4 py-3">Resep / Dokter</th>
+                                <th class="w-[20%] px-4 py-3">Status Layanan</th>
                                 <th class="px-4 py-3">Waktu Kasir</th>
-                                <th class="px-4 py-3 text-center">Aksi</th>
+                                <th class="w-[120px] px-4 py-3 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -408,7 +410,7 @@ new class extends Component {
                                     <td class="px-4 py-4 align-top">
                                         <div class="flex items-start gap-3">
                                             <div
-                                                class="flex flex-col items-center justify-center w-16 h-16 rounded-xl
+                                                class="flex flex-col items-center justify-center w-16 h-16 shrink-0 rounded-xl
                                                 {{ $row->no_antrian > 0
                                                     ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
                                                     : 'bg-surface-soft text-muted-soft dark:bg-gray-700' }}">

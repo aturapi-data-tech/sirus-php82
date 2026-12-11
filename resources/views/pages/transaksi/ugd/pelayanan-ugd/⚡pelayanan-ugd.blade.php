@@ -507,7 +507,7 @@ new class extends Component {
                 class="mt-4 flex flex-col flex-1 min-h-0 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
 
                 <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
-                    <table class="w-full min-w-full text-base -mt-3 border-separate border-spacing-y-3 table-fixed">
+                    <table class="w-full min-w-[1200px] break-words text-base -mt-3 border-separate border-spacing-y-3 table-fixed">
 
                         <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                             <tr
