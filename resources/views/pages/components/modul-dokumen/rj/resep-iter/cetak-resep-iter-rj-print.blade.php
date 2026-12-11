@@ -17,7 +17,12 @@
             :alamat="$data['address'] ?? null"
             textClass="text-[8px]">
             <tr>
-                <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Tgl. Kunjungan</td>
+                <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
+                <td class="py-0 text-[8px] px-1">:</td>
+                <td class="py-0 text-[8px] text-gray-900 font-medium">{{ ($data['noBooking'] ?? null) ?: '-' }}</td>
+            </tr>
+            <tr>
+                <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Tgl. Pelayanan</td>
                 <td class="py-0 text-[8px] px-1">:</td>
                 <td class="py-0 text-[8px] text-gray-900 font-medium">{{ $data['rjDate'] }}</td>
             </tr>

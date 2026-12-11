@@ -22,6 +22,16 @@
             :tglLahir="$data['tglLahir'] ?? null"
             :umur="$data['thn'] ?? null"
             :alamat="$alamatPasien">
+            <tr>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
+                <td class="py-0.5 text-[11px] px-1">:</td>
+                <td class="py-0.5 text-[11px] font-bold">{{ data_get($data, 'dataRi.noBooking') ?: '-' }}</td>
+            </tr>
+            <tr>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Tgl. Pelayanan</td>
+                <td class="py-0.5 text-[11px] px-1">:</td>
+                <td class="py-0.5 text-[11px]">{{ data_get($data, 'dataRi.entryDate') ?: '-' }}</td>
+            </tr>
         </x-pdf.identitas-pasien>
     </x-slot>
 

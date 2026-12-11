@@ -476,6 +476,8 @@ new class extends Component {
                         to_char(checkup_date,'dd/mm/yyyy hh24:mi:ss') AS checkup_date,
                         a.reg_no, reg_name, a.dr_id, dr_name,
                         sex, birth_date, c.address, emp_name,
+                        (SELECT nobooking FROM rstxn_rjhdrs WHERE rj_no = a.ref_no) AS no_booking,
+                        (SELECT to_char(rj_date,'dd/mm/yyyy hh24:mi:ss') FROM rstxn_rjhdrs WHERE rj_no = a.ref_no) AS tgl_pelayanan,
                         waktu_selesai_pelayanan, checkup_kesimpulan
                  FROM lbtxn_checkuphdrs a
                  JOIN rsmst_pasiens c ON a.reg_no = c.reg_no

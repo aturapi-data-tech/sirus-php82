@@ -27,7 +27,8 @@ new class extends Component {
             "
             SELECT
                 a.rj_no,
-                TO_CHAR(a.rj_date, 'DD/MM/YYYY HH24:MI') AS rj_date,
+                TO_CHAR(a.rj_date, 'DD/MM/YYYY HH24:MI:SS') AS rj_date,
+                a.nobooking,
                 a.reg_no,
                 b.reg_name,
                 b.sex,
@@ -187,6 +188,7 @@ new class extends Component {
             // ── Kunjungan ──
             'rjNo' => $rjNo,
             'rjDate' => $hdr->rj_date ?? '-',
+            'noBooking' => $hdr->nobooking,
             'drName' => $drName,
             'poliName' => $poliDesc,
             'klaimName' => $klaimName,

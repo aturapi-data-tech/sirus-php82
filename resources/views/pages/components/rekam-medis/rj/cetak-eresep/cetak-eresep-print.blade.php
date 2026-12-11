@@ -31,7 +31,12 @@
                 <td class="align-top pl-2" style="width:56%;">
                     <table class="w-full" cellpadding="0" cellspacing="0">
             <tr>
-                <td class="py-0.5 text-[10px] text-gray-500">Tanggal Resep</td>
+                <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
+                <td class="py-0.5 text-[10px] px-1">:</td>
+                <td class="py-0.5 text-[10px] font-bold">{{ ($dataDaftarPoliRJ['noBooking'] ?? null) ?: '-' }}</td>
+            </tr>
+            <tr>
+                <td class="py-0.5 text-[10px] text-gray-500">Tgl. Pelayanan</td>
                 <td class="py-0.5 text-[10px] px-1">:</td>
                 <td class="py-0.5 text-[10px] font-bold text-gray-900">
                     {{ $dataDaftarPoliRJ['rjDate'] ?? '-' }}

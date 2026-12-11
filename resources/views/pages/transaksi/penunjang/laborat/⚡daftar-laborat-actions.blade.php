@@ -620,6 +620,16 @@ new class extends Component {
                        to_char(checkup_date,'dd/mm/yyyy hh24:mi:ss') AS checkup_date,
                        a.reg_no, reg_name, a.dr_id, dr_name,
                        sex, birth_date, c.address, emp_name,
+                       CASE a.status_rjri
+                           WHEN 'RJ' THEN (SELECT nobooking FROM rstxn_rjhdrs WHERE rj_no = a.ref_no)
+                           WHEN 'UGD' THEN (SELECT nobooking FROM rstxn_ugdhdrs WHERE rj_no = a.ref_no)
+                           WHEN 'RI' THEN (SELECT nobooking FROM rstxn_rihdrs WHERE rihdr_no = a.ref_no)
+                       END AS no_booking,
+                       CASE a.status_rjri
+                           WHEN 'RJ' THEN (SELECT to_char(rj_date,'dd/mm/yyyy hh24:mi:ss') FROM rstxn_rjhdrs WHERE rj_no = a.ref_no)
+                           WHEN 'UGD' THEN (SELECT to_char(rj_date,'dd/mm/yyyy hh24:mi:ss') FROM rstxn_ugdhdrs WHERE rj_no = a.ref_no)
+                           WHEN 'RI' THEN (SELECT to_char(entry_date,'dd/mm/yyyy hh24:mi:ss') FROM rstxn_rihdrs WHERE rihdr_no = a.ref_no)
+                       END AS tgl_pelayanan,
                        waktu_selesai_pelayanan, checkup_kesimpulan
                 FROM lbtxn_checkuphdrs a
                 JOIN rsmst_pasiens c ON a.reg_no = c.reg_no

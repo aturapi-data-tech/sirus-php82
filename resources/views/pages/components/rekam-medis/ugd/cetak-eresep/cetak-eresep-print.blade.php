@@ -18,7 +18,12 @@
             :umur="$dataPasien['pasien']['thn'] ?? null"
             :alamat="$dataPasien['pasien']['identitas']['alamat'] ?? null">
             <tr>
-                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Tanggal Resep</td>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
+                <td class="py-0.5 text-[11px] px-1">:</td>
+                <td class="py-0.5 text-[11px] font-bold">{{ ($dataDaftarUGD['noBooking'] ?? null) ?: '-' }}</td>
+            </tr>
+            <tr>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Tgl. Pelayanan</td>
                 <td class="py-0.5 text-[11px] px-1">:</td>
                 <td class="py-0.5 text-[11px] font-bold text-gray-900">
                     {{ $dataDaftarUGD['rjDate'] ?? '-' }}
