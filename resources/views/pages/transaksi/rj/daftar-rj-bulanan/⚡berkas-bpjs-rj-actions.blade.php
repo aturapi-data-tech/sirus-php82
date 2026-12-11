@@ -285,6 +285,17 @@ new class extends Component {
                 $this->dispatch('toast', type: 'error', message: 'Data SEP tidak ditemukan untuk RJ ini.');
                 return;
             }
+            // Kunjungan iter/KR kadang noSep berisi teks (mis. 'ITER 1X'), atau SEP dibuat di luar SIRUS
+            // (detail tak tersimpan) → hasilnya PDF SEP kosong. Tolak, arahkan upload manual.
+            $noSep = strtoupper(preg_replace('/\s+/', '', (string) $dataRJ['sep']['noSep']));
+            if (!preg_match('/^\d{4}R\d{7}V\d{6}$/', $noSep)) {
+                $this->dispatch('toast', type: 'warning', message: 'SEP kunjungan ini bukan SEP BPJS yang sah (' . $dataRJ['sep']['noSep'] . '). Silakan upload manual.');
+                return;
+            }
+            if (empty($dataRJ['sep']['resSep'])) {
+                $this->dispatch('toast', type: 'warning', message: 'Detail SEP ' . $noSep . ' tidak tersimpan di SIRUS (SEP dibuat di luar SIRUS). Silakan upload manual.');
+                return;
+            }
 
             $sep = $dataRJ['sep'];
             $reqSep = $sep['reqSep']['request']['t_sep'] ?? [];
@@ -932,7 +943,7 @@ new class extends Component {
                     </tbody>
                 </table>
                 <p class="mt-3 text-xs text-muted">
-                    Format file PDF, maks 10 MB. Disimpan di
+                    Format file PDF atau JPG, maks 5 MB. Disimpan di
                     <code class="px-1 bg-surface-soft rounded dark:bg-gray-800">storage/app/private/bpjs/</code>.
                 </p>
             </div>
