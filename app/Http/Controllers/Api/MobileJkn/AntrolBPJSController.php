@@ -389,7 +389,7 @@ class AntrolBPJSController extends Controller
         $lockKey = "lock:antrian:{$cekQuota->dr_id}:" . Carbon::parse($request->tanggalperiksa)->format('Ymd');
 
         try {
-            $noBooking = NomorPelayanan::buat(NomorPelayanan::LAYANAN_JKN);
+            $noBooking = NomorPelayanan::buatNomorBaru(NomorPelayanan::LAYANAN_JKN);
             $response = Cache::lock($lockKey, 15)->block(5, function () use ($request, $cekQuota, $noBooking, $jammulai, $pesanQuotaHabis) {
                 return DB::transaction(function () use ($request, $cekQuota, $noBooking, $jammulai, $pesanQuotaHabis) {
 

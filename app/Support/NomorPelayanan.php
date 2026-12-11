@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  * BUKAN pengaman akses: data pasien tetap wajib dijaga login & hak akses.
  *
  * Nomor yang sudah keluar dipakai terus: kolom tabel acuannya, JSON hanya salinan. Simpan
- * ulang pendaftaran wajib lewat tersimpan(), jangan memercayai nomor dari form.
+ * ulang pendaftaran wajib lewat ambilNomorYangSudahAda(), jangan memercayai nomor dari form.
  *
  * Nomor lama (YmdHis + RSIM/JKN/RSIMRI) sengaja tidak diubah — sudah terkirim ke BPJS.
  */
@@ -49,7 +49,7 @@ class NomorPelayanan
     ];
 
     /** Nomor yang sudah tercatat di tabel untuk satu kunjungan, null bila belum ada. */
-    public static function tersimpan(string $layanan, int|string|null $nomorKunjungan): ?string
+    public static function ambilNomorYangSudahAda(string $layanan, int|string|null $nomorKunjungan): ?string
     {
         if (! array_key_exists($layanan, self::KUNCI_KUNJUNGAN)) {
             throw new \InvalidArgumentException("Kode layanan kunjungan tidak dikenal: {$layanan}");
@@ -77,12 +77,12 @@ class NomorPelayanan
      * Nomor dari form pendaftaran BARU boleh dipakai lagi (simpan ulang setelah gagal)?
      * Form bisa diubah dari browser, jadi formatnya harus benar dan belum terpakai.
      */
-    public static function bisaDipakai(string $layanan, ?string $nomor): bool
+    public static function nomorFormBolehDipakai(string $layanan, ?string $nomor): bool
     {
         $pola = '/^\d{10}[' . self::KARAKTER_ACAK . ']{' . self::PANJANG_ACAK . '}' . $layanan . '$/D';
 
         return preg_match($pola, (string) $nomor) === 1
-            && ! self::sudahTersimpan($nomor, self::TABEL_LAYANAN[$layanan]);
+            && ! self::nomorSudahTerpakai($nomor, self::TABEL_LAYANAN[$layanan]);
     }
 
     /**
@@ -90,7 +90,7 @@ class NomorPelayanan
      * Cache::add() atomik memesan nomor, jadi dua loket tidak bisa mendapat nomor sama
      * walau barisnya belum tersimpan.
      */
-    public static function buat(string $layanan): string
+    public static function buatNomorBaru(string $layanan): string
     {
         if (! array_key_exists($layanan, self::TABEL_LAYANAN)) {
             throw new \InvalidArgumentException("Kode layanan nomor pelayanan tidak dikenal: {$layanan}");
@@ -104,7 +104,7 @@ class NomorPelayanan
                 continue;
             }
 
-            if (! self::sudahTersimpan($nomor, self::TABEL_LAYANAN[$layanan])) {
+            if (! self::nomorSudahTerpakai($nomor, self::TABEL_LAYANAN[$layanan])) {
                 return $nomor;
             }
         }
@@ -122,7 +122,7 @@ class NomorPelayanan
         return $acak;
     }
 
-    private static function sudahTersimpan(string $nomor, string $tabel): bool
+    private static function nomorSudahTerpakai(string $nomor, string $tabel): bool
     {
         return DB::table($tabel)->where('nobooking', $nomor)->exists();
     }
