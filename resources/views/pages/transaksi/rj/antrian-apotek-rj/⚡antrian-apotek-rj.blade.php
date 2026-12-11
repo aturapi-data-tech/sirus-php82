@@ -329,6 +329,17 @@ new class extends Component {
     {
         $this->dispatch('cetak-eresep-rj.open', rjNo: $rjNo);
     }
+
+    /* Auto-Print Etiket pasien (silent) via sirus-print-agent — sama dengan Print Etiket di modal pendaftaran RJ;
+       trigger sibling <cetak-etiket-auto> lewat event global ke printer "etiket". */
+    public function autoPrintEtiket(string $regNo): void
+    {
+        if (trim($regNo) === '') {
+            $this->dispatch('toast', type: 'error', message: 'No. RM pasien kosong.');
+            return;
+        }
+        $this->dispatch('cetak-etiket-auto.print', regNo: $regNo);
+    }
 };
 ?>
 
@@ -745,6 +756,23 @@ new class extends Component {
                                                         Administrasi
                                                     </x-secondary-button>
                                                 @endcan
+
+                                                {{-- Print Etiket pasien via sirus-print-agent (silent, langsung ke printer "etiket") — sama dgn modal pendaftaran RJ --}}
+                                                <x-secondary-button type="button" wire:click="autoPrintEtiket('{{ $row->reg_no }}')"
+                                                    wire:loading.attr="disabled" wire:target="autoPrintEtiket('{{ $row->reg_no }}')"
+                                                    class="text-sm whitespace-nowrap justify-center"
+                                                    title="Cetak langsung (silent) via local print agent ke printer 'etiket'">
+                                                    <span wire:loading.remove wire:target="autoPrintEtiket('{{ $row->reg_no }}')"
+                                                        class="flex items-center gap-1">
+                                                        <x-ikon nama="cetak" />
+                                                        Print Etiket
+                                                    </span>
+                                                    <span wire:loading wire:target="autoPrintEtiket('{{ $row->reg_no }}')"
+                                                        class="flex items-center gap-1">
+                                                        <x-loading />
+                                                        Mencetak...
+                                                    </span>
+                                                </x-secondary-button>
                                             </div>
 
                                         </div>
@@ -771,6 +799,7 @@ new class extends Component {
                     </table>
                     {{-- Di luar loop, sekali saja (sejajar child actions lain) --}}
                     <livewire:pages::components.rekam-medis.rj.cetak-eresep.cetak-eresep wire:key="cetak-eresep-rj" />
+                    <livewire:pages::components.rekam-medis.etiket.cetak-etiket-auto wire:key="cetak-etiket-auto-apotek-rj" />
                 </div>
 
                 {{-- PAGINATION --}}
