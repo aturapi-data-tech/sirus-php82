@@ -173,6 +173,7 @@ final class GabungKronisRjMassal
                 ->select([
                     'h.rj_no', 'h.reg_no', 'p.reg_name', 'h.vno_sep', 'h.klaim_id',
                     DB::raw("to_char(h.rj_date,'dd/mm/yyyy') as tgl"),
+                    DB::raw("to_char(h.rj_date,'ddmmyyyyhh24miss') as waktu_kunjungan"),
                     DB::raw("CASE WHEN " . KronisRj::SYARAT_LAMA . " THEN 'LAMA' ELSE 'BARU' END as model_kronis"),
                 ])
                 ->orderBy('h.rj_date')
@@ -300,14 +301,14 @@ final class GabungKronisRjMassal
         return null;
     }
 
-    /** <No SEP>-KRONIS.pdf; SEP tak sah (mis. 'ITER 1X') → <No RM>-<tgl>-KRONIS.pdf. Nama kembar diberi -2, -3, …
-     *  Tanpa nomor transaksi internal (rj_no) — keputusan user 2026-12-11. */
+    /** <No SEP>-KRONIS.pdf; SEP tak sah (mis. 'ITER 1X') → <waktu kunjungan ddmmyyyyhh24miss>-KRONIS.pdf.
+     *  Nama kembar diberi -2, -3, … Tanpa No. RJ maupun No. RM — keputusan user 2026-12-11 (sama dgn nama unduhan). */
     private static function namaFile(object $k, array &$dipakai): string
     {
         $sep = strtoupper(preg_replace('/\s+/', '', (string) $k->vno_sep));
         $dasar = preg_match('/^\d{4}R\d{7}V\d{6}$/', $sep)
             ? $sep
-            : preg_replace('/[^A-Za-z0-9]/', '', (string) $k->reg_no) . '-' . str_replace('/', '', (string) $k->tgl);
+            : (string) $k->waktu_kunjungan;
         $nama = $dasar . '-KRONIS.pdf';
         for ($urutan = 2; isset($dipakai[$nama]); $urutan++) {
             $nama = $dasar . '-' . $urutan . '-KRONIS.pdf';

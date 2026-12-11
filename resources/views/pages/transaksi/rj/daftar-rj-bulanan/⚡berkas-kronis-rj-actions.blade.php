@@ -251,8 +251,13 @@ new class extends Component {
             }
             // Kunjungan iter/KR kadang noSep berisi teks (mis. 'ITER 1X') tanpa data SEP BPJS → PDF kosong. Tolak.
             $noSep = strtoupper(preg_replace('/\s+/', '', (string) $dataRJ['sep']['noSep']));
-            if (!preg_match('/^\d{4}R\d{7}V\d{6}$/', $noSep) || empty($dataRJ['sep']['resSep'])) {
+            if (!preg_match('/^\d{4}R\d{7}V\d{6}$/', $noSep)) {
                 $this->dispatch('toast', type: 'warning', message: 'SEP kunjungan ini bukan SEP BPJS yang sah (' . $dataRJ['sep']['noSep'] . '). Silakan upload manual.');
+                return;
+            }
+            // No. SEP sah tapi detailnya tak tersimpan (SEP dibuat di luar SIRUS) → hasilnya SEP kosong. Tolak.
+            if (empty($dataRJ['sep']['resSep'])) {
+                $this->dispatch('toast', type: 'warning', message: 'Detail SEP ' . $noSep . ' tidak tersimpan di SIRUS (SEP dibuat di luar SIRUS). Silakan upload manual.');
                 return;
             }
 
