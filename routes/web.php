@@ -339,6 +339,10 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/casemix', 'pages::transaksi.casemix.casemix')
         ->name('casemix');
 
+    // Obat Kronis RJ sebagai halaman sendiri — untuk Apoteker, yang tidak punya hak tab Casemix lain.
+    Route::livewire('/casemix/kronis-rj', 'pages::transaksi.casemix.rekap-kronis-rj.rekap-kronis-rj')
+        ->name('casemix.kronis-rj');
+
     // Unduh hasil Gabung Berkas Massal Kronis RJ (ZIP, dibuat proses latar casemix:gabung-berkas-kronis-rj).
     Route::get('/casemix/kronis-rj/gabung-massal/{periode}', function (string $periode) {
         \Illuminate\Support\Facades\Gate::authorize('rj.daftar-bulanan.bukaBerkasBpjs');

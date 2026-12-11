@@ -22,7 +22,7 @@ new class extends Component {
             'ri' => 'ri.daftar-bulanan',
             'rekap-rj' => 'casemix', // Rekap iDRG tak punya halaman asal lain → hak Lihat Casemix sendiri
             'rekap' => 'casemix',
-            'kronis' => 'casemix', // Rekap Obat Kronis RJ (model lama KR + model baru split BPJS)
+            'kronis' => 'casemix.kronis-rj', // halaman sendiri: Apoteker boleh kronis tanpa tab lain
         ];
     }
 
