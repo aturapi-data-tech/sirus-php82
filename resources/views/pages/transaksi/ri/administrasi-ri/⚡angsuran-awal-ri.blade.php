@@ -536,8 +536,8 @@ new class extends Component {
                                     <div class="flex items-center justify-center gap-1">
                                         <x-cetak-button wire:click="cetakKwitansi({{ $row['ripay_no'] }})" title="Cetak ulang kwitansi" />
                                         @if (!$isFormLocked && $this->bolehHapus())
-                                            <x-hapus-button wire:click.prevent="hapusAngsuran({{ $row['ripay_no'] }})"
-                                                confirm="Hapus angsuran awal Rp {{ number_format($row['ripay_bayar'] ?? 0) }}? Pastikan uang sudah dikembalikan / salah entri." />
+                                            <x-hapus-button action="hapusAngsuran({{ $row['ripay_no'] }})" title="Hapus Angsuran Awal"
+                                                message="Hapus angsuran awal Rp {{ number_format($row['ripay_bayar'] ?? 0) }}? Pastikan uang sudah dikembalikan / salah entri." />
                                         @endif
                                     </div>
                                 </td>

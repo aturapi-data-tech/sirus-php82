@@ -640,7 +640,7 @@ new class extends Component {
                                 </td>
                                 @if (!$isFormLocked)
                                     <td class="px-4 py-1.5 text-center">
-                                        <x-hapus-button wire:click.prevent="removeJasaDokter({{ $item['actd_no'] }})" confirm="Hapus jasa dokter ini?" />
+                                        <x-hapus-button action="removeJasaDokter({{ $item['actd_no'] }})" title="Hapus Jasa Dokter" message="Jasa dokter ini akan dihapus. Lanjutkan?" />
                                     </td>
                                 @endif
                             </tr>

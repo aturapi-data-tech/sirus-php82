@@ -435,7 +435,7 @@ new class extends Component {
                                     Rp {{ number_format($item['JasaDokterPrice']) }}</td>
                                 @if (!$isFormLocked)
                                     <td class="px-4 py-1.5 text-center">
-                                        <x-hapus-button wire:click.prevent="removeJasaDokter({{ $item['rjaccdocDtl'] }})" confirm="Hapus jasa dokter ini?" />
+                                        <x-hapus-button action="removeJasaDokter({{ $item['rjaccdocDtl'] }})" title="Hapus Jasa Dokter" message="Jasa dokter ini akan dihapus. Lanjutkan?" />
                                     </td>
                                 @endif
                             </tr>
