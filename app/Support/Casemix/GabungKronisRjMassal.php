@@ -300,16 +300,17 @@ final class GabungKronisRjMassal
         return null;
     }
 
-    /** <No SEP>-KRONIS.pdf; SEP tak sah (mis. 'ITER 1X') → RJ<rj_no>-<No RM>-KRONIS.pdf. Nama kembar diberi -<rj_no>. */
+    /** <No SEP>-KRONIS.pdf; SEP tak sah (mis. 'ITER 1X') → <No RM>-<tgl>-KRONIS.pdf. Nama kembar diberi -2, -3, …
+     *  Tanpa nomor transaksi internal (rj_no) — keputusan user 2026-12-11. */
     private static function namaFile(object $k, array &$dipakai): string
     {
         $sep = strtoupper(preg_replace('/\s+/', '', (string) $k->vno_sep));
         $dasar = preg_match('/^\d{4}R\d{7}V\d{6}$/', $sep)
             ? $sep
-            : 'RJ' . $k->rj_no . '-' . preg_replace('/[^A-Za-z0-9]/', '', (string) $k->reg_no);
+            : preg_replace('/[^A-Za-z0-9]/', '', (string) $k->reg_no) . '-' . str_replace('/', '', (string) $k->tgl);
         $nama = $dasar . '-KRONIS.pdf';
-        if (isset($dipakai[$nama])) {
-            $nama = $dasar . '-' . $k->rj_no . '-KRONIS.pdf';
+        for ($urutan = 2; isset($dipakai[$nama]); $urutan++) {
+            $nama = $dasar . '-' . $urutan . '-KRONIS.pdf';
         }
         $dipakai[$nama] = true;
         return $nama;
