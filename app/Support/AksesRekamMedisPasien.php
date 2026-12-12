@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Akses rekam medis oleh pasien tanpa login (tabel RSTXN_AKSES_RM_PASIENS, DDL
@@ -54,6 +55,7 @@ class AksesRekamMedisPasien
     public const LOG_LINK_KEDALUWARSA = 'LINK_KEDALUWARSA';
     public const LOG_LINK_PERANGKAT_LAIN = 'LINK_PERANGKAT_LAIN';
     public const LOG_LINK_TIDAK_DIKENAL = 'LINK_TIDAK_DIKENAL';
+    public const LOG_BERKAS_DIBUKA = 'BERKAS_DIBUKA';
 
     /** Label tampil kejadian log (urutan = urutan pilihan filter). */
     public const LABEL_LOG = [
@@ -70,6 +72,7 @@ class AksesRekamMedisPasien
         self::LOG_LINK_KEDALUWARSA => 'Link kedaluwarsa dicoba',
         self::LOG_LINK_PERANGKAT_LAIN => 'Link dicoba di perangkat lain',
         self::LOG_LINK_TIDAK_DIKENAL => 'Link tidak dikenal / dicabut',
+        self::LOG_BERKAS_DIBUKA => 'Berkas radiologi dibuka',
     ];
 
     /** Kejadian yang patut dicurigai (ditandai merah di halaman log). */
@@ -238,6 +241,127 @@ class AksesRekamMedisPasien
         } catch (\Throwable $galat) {
             Log::warning('Akses rekam medis pasien: gagal mencatat log ' . $kejadian . ' — ' . $galat->getMessage());
         }
+    }
+
+    /**
+     * Nama tersamar untuk tampilan pasien (pola SSRME): tiap kata tampil 2 huruf pertama, sisanya '*'.
+     * "DR YUNIAR HISA" → "DR YU**** HI**". Kata ≤ 2 huruf tetap utuh.
+     */
+    public static function samarkanNama(?string $nama): string
+    {
+        return collect(preg_split('/\s+/', trim((string) $nama)) ?: [])
+            ->filter(fn($kata) => $kata !== '')
+            ->map(fn($kata) => mb_strlen($kata) <= 2 ? $kata : mb_substr($kata, 0, 2) . str_repeat('*', mb_strlen($kata) - 2))
+            ->implode(' ');
+    }
+
+    /** Kejadian log yang boleh dilihat pasien di "Riwayat Akses" → label untuk pasien. */
+    public const LOG_UNTUK_PASIEN = [
+        self::LOG_PERMINTAAN_COCOK => 'Permintaan akses diterima',
+        self::LOG_DISETUJUI => 'Disetujui rumah sakit',
+        self::LOG_LINK_DIBUAT_ULANG => 'Link dibuat ulang oleh rumah sakit',
+        self::LOG_DITOLAK => 'Permintaan ditolak',
+        self::LOG_DICABUT => 'Akses dicabut rumah sakit',
+        self::LOG_SALAH_TGL_LAHIR => 'Percobaan buka dengan tanggal lahir salah',
+        self::LOG_BUKA_DIBATASI => 'Link dicabut otomatis (tanggal lahir salah 3×)',
+        self::LOG_DIBUKA => 'Rekam medis dibuka',
+        self::LOG_LINK_PERANGKAT_LAIN => 'Percobaan buka dari perangkat lain',
+        self::LOG_BERKAS_DIBUKA => 'Berkas radiologi dibuka',
+    ];
+
+    /** Baris akses milik token (format 64 heksa), null bila tidak ada / tabel belum terpasang. */
+    public static function rowAksesDariToken(string $token): ?object
+    {
+        if (!preg_match('/^[0-9a-f]{64}$/', $token) || !self::tabelTerpasang()) {
+            return null;
+        }
+
+        return DB::table(self::TABEL)
+            ->select(
+                'akses_no', 'reg_no', 'status', 'buka_sesi_hash',
+                DB::raw("to_char(token_batas_date, 'yyyy-mm-dd hh24:mi:ss') as token_batas_date"),
+                DB::raw("to_char(buka_batas_date, 'yyyy-mm-dd hh24:mi:ss') as buka_batas_date"),
+            )
+            ->where('token_hash', self::hash($token))
+            ->first();
+    }
+
+    /**
+     * Keadaan link untuk browser yang sedang meminta:
+     * TIDAK_VALID / SIAP_DIBUKA / AKTIF / PERANGKAT_LAIN / KEDALUWARSA.
+     * AKTIF hanya bila kunci sesi browser ini cocok dengan BUKA_SESI_HASH.
+     */
+    public static function keadaanAkses(?object $rowAkses): string
+    {
+        if (!$rowAkses || blank($rowAkses->reg_no)) {
+            return 'TIDAK_VALID';
+        }
+
+        $statusTampil = self::statusTampil($rowAkses);
+
+        if ($statusTampil === 'KEDALUWARSA') {
+            return 'KEDALUWARSA';
+        }
+
+        if ($statusTampil === self::STATUS_DISETUJUI) {
+            return 'SIAP_DIBUKA';
+        }
+
+        if ($statusTampil === self::STATUS_DIBUKA) {
+            $kunciSesi = (string) session(self::KUNCI_SESI . '.' . $rowAkses->akses_no, '');
+
+            return $kunciSesi !== '' && hash_equals((string) $rowAkses->buka_sesi_hash, self::hash($kunciSesi))
+                ? 'AKTIF'
+                : 'PERANGKAT_LAIN';
+        }
+
+        return 'TIDAK_VALID';
+    }
+
+    /**
+     * Berkas radiologi (bacaan / foto) milik pasien $regNo — null bila pemeriksaan bukan miliknya,
+     * kolom berkasnya kosong, nama tidak aman, atau berkas tidak ada di disk.
+     * Lokasi mengikuti display RM internal: nama ber-"/" → disk public; nama polos →
+     * disk local mount/penunjang/radiologi (cadangan upload/penunjang/radiologi), sama dgn files.show.
+     *
+     * @return array{disk: string, path: string, namaFile: string, gambar: bool, pemeriksaan: string}|null
+     */
+    public static function berkasRadiologi(string $regNo, string $layanan, string $txnNoDtl, string $jenis): ?array
+    {
+        $kolomBerkas = ['bacaan' => 'rad_upload_pdf', 'foto' => 'rad_upload_pdf_foto'][$jenis] ?? null;
+        if ($kolomBerkas === null || !in_array($layanan, ['RJ', 'UGD', 'RI'], true) || !ctype_digit($txnNoDtl)) {
+            return null;
+        }
+
+        $rowRadiologi = DB::table('rsview_rads')
+            ->select('rad_desc', DB::raw($kolomBerkas . ' as nama_berkas'))
+            ->where('reg_no', $regNo)
+            ->where('rad_rjri', $layanan)
+            ->where('txn_no_dtl', $txnNoDtl)
+            ->first();
+
+        $namaBerkas = trim((string) ($rowRadiologi->nama_berkas ?? ''));
+        if ($namaBerkas === '' || str_contains($namaBerkas, '..') || !preg_match('/^[A-Za-z0-9._\-\/]+$/', $namaBerkas)) {
+            return null;
+        }
+
+        $kandidat = str_contains($namaBerkas, '/')
+            ? [['public', ltrim($namaBerkas, '/')]]
+            : [['local', 'mount/penunjang/radiologi/' . $namaBerkas], ['local', 'upload/penunjang/radiologi/' . $namaBerkas]];
+
+        foreach ($kandidat as [$disk, $path]) {
+            if (Storage::disk($disk)->exists($path)) {
+                return [
+                    'disk' => $disk,
+                    'path' => $path,
+                    'namaFile' => basename($path),
+                    'gambar' => (bool) preg_match('/\.(jpe?g|png)$/i', $path),
+                    'pemeriksaan' => trim((string) $rowRadiologi->rad_desc),
+                ];
+            }
+        }
+
+        return null;
     }
 
     public static function potong(?string $teks, int $panjang): ?string
