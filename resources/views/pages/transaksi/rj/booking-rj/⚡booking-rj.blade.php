@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\BPJS\AntrianTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
+use App\Support\BookingMandiriUmum;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait, EmrRJTrait;
@@ -24,6 +25,8 @@ new class extends Component {
     public string $filterBulan = '';
     public string $filterTanggal = '';
     public string $filterStatus = '';
+    /** '' semua | 'JKN' Mobile JKN | 'UMUM' Pendaftaran Mandiri pasien umum */
+    public string $filterSumber = '';
     public string $filterDrId = '';
     public string $filterDrName = '';
     public string $filterKdDrBpjs = '';
@@ -73,6 +76,10 @@ new class extends Component {
     {
         $this->resetPage();
     }
+    public function updatedFilterSumber(): void
+    {
+        $this->resetPage();
+    }
     public function updatedItemsPerPage(): void
     {
         $this->resetPage();
@@ -114,6 +121,7 @@ new class extends Component {
         $this->filterBulan = Carbon::now(config('app.timezone'))->format('m/Y');
         $this->filterTanggal = Carbon::now(config('app.timezone'))->format('d/m/Y');
         $this->filterStatus = '';
+        $this->filterSumber = '';
         $this->filterDrId = '';
         $this->filterDrName = '';
         $this->filterKdDrBpjs = '';
@@ -188,6 +196,9 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: "Checkin sudah expired, pelayanan telah berakhir pada: {$tanggalperiksaSelesai}");
             return;
         }
+
+        // Booking Pendaftaran Mandiri pasien umum: klaim UM + tarif poli umum + antrean BPJS NON JKN.
+        $bookingUmum = ($row->daftardariapp ?? '') === BookingMandiriUmum::SUMBER;
 
         // Konversi hari ke Indonesia untuk query scview_scpolis
         $hariMap = [
@@ -266,13 +277,13 @@ new class extends Component {
         // Admin prices dari master dokter — booking selalu klaim 'JM' (BPJS) + pass_status 'O',
         // jadi pakai poli_price_bpjs & rj_admin 0 (selain pass_status N). Konsisten dengan
         // recomputeAdminPrices() di daftar-rj-actions agar DB header tidak NULL/0 saat checkin.
-        $adminPrices = $this->fetchAdminPricesBpjsBooking($cekQuota->dr_id);
+        $adminPrices = $this->fetchAdminPricesBpjsBooking($cekQuota->dr_id, $bookingUmum);
 
         $rjNo = null;
         try {
             // Atomic: insert rjhdrs + update referensi dalam 1 transaction, di bawah lock
             // yang sama dengan simpan Daftar RJ (lock:rjno-seq) agar loket & checkin mengantre.
-            $rjNo = Cache::lock('lock:rjno-seq', 15)->block(5, fn() => DB::transaction(function () use ($nobooking, $row, $cekQuota, $noAntrian, $nomorAntrean, $rjDateStr, $shift, $now, $adminPrices) {
+            $rjNo = Cache::lock('lock:rjno-seq', 15)->block(5, fn() => DB::transaction(function () use ($nobooking, $row, $cekQuota, $noAntrian, $nomorAntrean, $rjDateStr, $shift, $now, $adminPrices, $bookingUmum) {
                 // Re-check status di dalam transaction (race-safe)
                 $freshRow = DB::table('referensi_mobilejkn_bpjs')
                     ->where('nobooking', $nobooking)
@@ -301,7 +312,7 @@ new class extends Component {
                     'reg_no' => strtoupper($row->norm),
                     'nobooking' => $nobooking,
                     'no_antrian' => $noAntrian,
-                    'klaim_id' => 'JM',
+                    'klaim_id' => $bookingUmum ? 'UM' : 'JM',
                     'poli_id' => $cekQuota->poli_id,
                     'dr_id' => $cekQuota->dr_id,
                     'shift' => $shift,
@@ -341,8 +352,8 @@ new class extends Component {
             try {
                 $dataAntrian = [
                     'kodebooking' => $nobooking,
-                    'jenispasien' => 'JKN',
-                    'nomorkartu' => $row->nomorkartu,
+                    'jenispasien' => $bookingUmum ? 'NON JKN' : 'JKN',
+                    'nomorkartu' => $bookingUmum ? '' : $row->nomorkartu,
                     'nik' => $row->nik,
                     'nohp' => $row->nohp,
                     'kodepoli' => $row->kodepoli,
@@ -417,21 +428,21 @@ new class extends Component {
     }
 
     /**
-     * Ambil admin prices untuk pasien BPJS-booking (klaim JM, pass_status O).
-     * Mirror logic recomputeAdminPrices() di daftar-rj-actions, tapi disederhanakan
-     * karena booking BPJS sudah tahu klaimStatus=BPJS & passStatus=O.
+     * Ambil admin prices untuk pasien booking (pass_status O). Mirror logic
+     * recomputeAdminPrices() di daftar-rj-actions: booking JKN (klaim JM) → poli_price_bpjs,
+     * booking Pendaftaran Mandiri umum (klaim UM) → poli_price.
      */
-    private function fetchAdminPricesBpjsBooking(string $drId): array
+    private function fetchAdminPricesBpjsBooking(string $drId, bool $bookingUmum = false): array
     {
         $dokter = DB::table('rsmst_doctors')
-            ->select('rs_admin', 'poli_price_bpjs')
+            ->select('rs_admin', 'poli_price', 'poli_price_bpjs')
             ->where('dr_id', $drId)
             ->first();
 
         return [
             'rs_admin'   => (int) ($dokter->rs_admin ?? 0),
             'rj_admin'   => 0, // pass_status 'O' → tidak charge admin OB
-            'poli_price' => (int) ($dokter->poli_price_bpjs ?? 0),
+            'poli_price' => (int) ($bookingUmum ? ($dokter->poli_price ?? 0) : ($dokter->poli_price_bpjs ?? 0)),
         ];
     }
 
@@ -450,6 +461,22 @@ new class extends Component {
     public function konfirmasiBatal(): void
     {
         $this->validate(['batalKeterangan' => 'required|min:3'], [], ['batalKeterangan' => 'Keterangan Batal']);
+
+        // Booking umum belum dikirim ke BPJS sebelum check-in → batal cukup lokal.
+        $sumberBooking = DB::table('referensi_mobilejkn_bpjs')->where('nobooking', $this->batalNobooking)->value('daftardariapp');
+        if ($sumberBooking === BookingMandiriUmum::SUMBER) {
+            DB::table('referensi_mobilejkn_bpjs')
+                ->where('nobooking', $this->batalNobooking)
+                ->where('status', 'Belum')
+                ->update(['status' => 'Batal', 'keterangan_batal' => $this->batalKeterangan]);
+
+            $this->dispatch('close-modal', name: 'batal-booking');
+            $this->dispatch('toast', type: 'success', message: "Booking {$this->batalNobooking} berhasil dibatalkan.");
+            $this->batalNobooking = '';
+            $this->batalKeterangan = '';
+            unset($this->bookingData);
+            return;
+        }
 
         try {
             $result = AntrianTrait::batal_antrean($this->batalNobooking, $this->batalKeterangan);
@@ -518,6 +545,7 @@ new class extends Component {
                 'b.nomorantrean',
                 'b.angkaantrean',
                 'b.status',
+                'b.daftardariapp',
                 'b.keterangan_batal',
                 DB::raw("TO_CHAR(TO_DATE(b.tanggalbooking,'yyyy-mm-dd hh24:mi:ss'),'dd/mm/yyyy hh24:mi') AS tanggalbooking"),
                 'p.reg_name',
@@ -528,6 +556,12 @@ new class extends Component {
 
         if (!empty($this->filterStatus)) {
             $query->where('b.status', $this->filterStatus);
+        }
+
+        if ($this->filterSumber === 'UMUM') {
+            $query->where('b.daftardariapp', BookingMandiriUmum::SUMBER);
+        } elseif ($this->filterSumber === 'JKN') {
+            $query->whereRaw("NVL(b.daftardariapp, '-') != ?", [BookingMandiriUmum::SUMBER]);
         }
 
         if ($this->filterMode === 'bulan' && !empty($this->filterBulan)) {
@@ -641,6 +675,16 @@ new class extends Component {
                             @foreach ($statusOptions as $opt)
                                 <option value="{{ $opt['id'] }}">{{ $opt['label'] }}</option>
                             @endforeach
+                        </x-select-input>
+                    </div>
+
+                    {{-- Sumber booking --}}
+                    <div class="w-full sm:w-auto">
+                        <x-input-label value="Sumber" />
+                        <x-select-input wire:model.live="filterSumber" class="w-full mt-1 sm:w-40">
+                            <option value="">Semua</option>
+                            <option value="JKN">Mobile JKN</option>
+                            <option value="UMUM">Mandiri Umum</option>
                         </x-select-input>
                     </div>
 
@@ -801,6 +845,9 @@ new class extends Component {
                                         <div class="flex flex-wrap items-center gap-2">
                                             <span class="font-mono text-xs text-muted dark:text-gray-400">{{ $row->nobooking }}</span>
                                             <x-badge :variant="$statusVariant">{{ $row->status }}</x-badge>
+                                            @if (($row->daftardariapp ?? '') === \App\Support\BookingMandiriUmum::SUMBER)
+                                                <x-badge variant="purple">Mandiri Umum</x-badge>
+                                            @endif
                                             @if (!empty($row->nomorantrean))
                                                 <x-badge variant="alternative">{{ $row->nomorantrean }}</x-badge>
                                             @endif

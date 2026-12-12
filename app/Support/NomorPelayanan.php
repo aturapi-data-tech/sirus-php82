@@ -23,6 +23,8 @@ class NomorPelayanan
 {
     public const LAYANAN_RJ = 'RJ';
     public const LAYANAN_JKN = 'JKN';
+    /** Booking Pendaftaran Mandiri pasien umum — tabel sama dengan JKN (App\Support\BookingMandiriUmum). */
+    public const LAYANAN_BOOKING_UMUM = 'BU';
     public const LAYANAN_UGD = 'UGD';
     public const LAYANAN_RI = 'RI';
 
@@ -37,6 +39,7 @@ class NomorPelayanan
     private const TABEL_LAYANAN = [
         self::LAYANAN_RJ => 'rstxn_rjhdrs',
         self::LAYANAN_JKN => 'referensi_mobilejkn_bpjs',
+        self::LAYANAN_BOOKING_UMUM => 'referensi_mobilejkn_bpjs',
         self::LAYANAN_UGD => 'rstxn_ugdhdrs',
         self::LAYANAN_RI => 'rstxn_rihdrs',
     ];
