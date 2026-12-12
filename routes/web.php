@@ -26,6 +26,27 @@ Route::livewire('/rekam-medis-saya', 'pages::rekam-medis-saya.permintaan-akses.p
 Route::livewire('/rekam-medis-saya/{token}', 'pages::rekam-medis-saya.lihat-rekam-medis.lihat-rekam-medis')
     ->where('token', '[0-9a-f]{64}')
     ->name('rekam-medis-saya.lihat');
+// Berkas radiologi (bacaan/foto) untuk pasien — HANYA selama link AKTIF di browser yang membukanya, dan hanya
+// pemeriksaan milik pasien pemilik link. Tidak memakai files.show (butuh login petugas). Setiap buka dicatat di log.
+Route::get('/rekam-medis-saya/{token}/berkas/{layanan}/{txnNoDtl}/{jenis}', function (string $token, string $layanan, string $txnNoDtl, string $jenis) {
+    $rowAkses = \App\Support\AksesRekamMedisPasien::rowAksesDariToken($token);
+    abort_unless(\App\Support\AksesRekamMedisPasien::keadaanAkses($rowAkses) === 'AKTIF', 403, 'Link tidak aktif.');
+
+    $berkas = \App\Support\AksesRekamMedisPasien::berkasRadiologi((string) $rowAkses->reg_no, $layanan, $txnNoDtl, $jenis);
+    abort_if($berkas === null, 404, 'Berkas tidak ditemukan.');
+
+    \App\Support\AksesRekamMedisPasien::catatLog(\App\Support\AksesRekamMedisPasien::LOG_BERKAS_DIBUKA, [
+        'akses_no' => $rowAkses->akses_no,
+        'reg_no' => $rowAkses->reg_no,
+        'keterangan' => ($jenis === 'foto' ? 'Foto' : 'Bacaan') . ' radiologi: ' . $berkas['pemeriksaan'] . ' (' . $layanan . ' ' . $txnNoDtl . ')',
+    ]);
+
+    return \Illuminate\Support\Facades\Storage::disk($berkas['disk'])->response($berkas['path'], $berkas['namaFile'], [
+        'Cache-Control' => 'no-store, private',
+        'X-Robots-Tag' => 'noindex, nofollow',
+    ], 'inline');
+})->where(['token' => '[0-9a-f]{64}', 'layanan' => 'RJ|UGD|RI', 'txnNoDtl' => '[0-9]+', 'jenis' => 'bacaan|foto'])
+    ->name('rekam-medis-saya.berkas');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('/dashboard', 'dashboard')->name('dashboard');
