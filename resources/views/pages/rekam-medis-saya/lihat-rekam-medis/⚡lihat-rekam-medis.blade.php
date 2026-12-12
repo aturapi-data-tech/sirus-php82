@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use App\Support\AksesRekamMedisPasien;
 use App\Support\OracleLob;
+use App\Support\EresepJson;
 use App\Support\HasilLab;
 use App\Support\KategoriNilaiRujukanLab;
 use Carbon\Carbon;
@@ -43,20 +44,20 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
     private const BAGIAN = [
         'rangkuman' => 'Rangkuman',
+        'kunjungan' => 'Riwayat Kunjungan',
         'diagnosis' => 'Diagnosis',
         'obat' => 'Obat',
         'laboratorium' => 'Laboratorium',
         'radiologi' => 'Radiologi',
-        'kunjungan' => 'Riwayat Kunjungan',
         'akses' => 'Riwayat Akses',
     ];
 
     private const PENUNJANG_TERBARU = 20;
 
     /**
-     * Bagian Diagnosis & Obat lintas kunjungan dibaca dari TABEL RELASIONAL (rstxn_*dtls, *obats,
-     * imtxn_sls*), bukan CLOB EMR, dan dibatasi sekian kunjungan terakhir — supaya tetap ringan.
-     * CLOB EMR hanya dibaca untuk 1 kunjungan terakhir (Rangkuman) & halaman aktif Riwayat Kunjungan.
+     * Bagian Diagnosis lintas kunjungan dibaca dari TABEL RELASIONAL (rstxn_*dtls), bukan CLOB EMR,
+     * dan dibatasi sekian kunjungan terakhir — supaya tetap ringan. CLOB EMR hanya dibaca untuk
+     * 1 kunjungan terakhir (Rangkuman) & halaman aktif Obat / Riwayat Kunjungan (5 per halaman).
      */
     private const KUNJUNGAN_TERAKHIR = 20;
     private const RIWAYAT_AKSES_TERAKHIR = 30;
@@ -267,7 +268,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
     }
 
     /** CLOB hanya dibaca untuk kunjungan di halaman aktif (pola OracleLob::readMany). */
-    private function ringkasanHalaman($kunjunganList): array
+    /** JSON EMR kunjungan di halaman aktif saja (OracleLob::readMany) → [layanan-nomor => array]. */
+    private function dataDaftarHalaman($kunjunganList): array
     {
         $sumberJson = [
             'RJ' => ['rstxn_rjhdrs', 'rj_no', 'datadaftarpolirj_json'],
@@ -275,7 +277,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'RI' => ['rstxn_rihdrs', 'rihdr_no', 'datadaftarri_json'],
         ];
 
-        $ringkasan = [];
+        $dataPerKunjungan = [];
         foreach ($sumberJson as $layanan => [$tabel, $kolomKunci, $kolomJson]) {
             $nomorList = collect($kunjunganList->items())->where('layanan_status', $layanan)->pluck('txn_no')->all();
             if (empty($nomorList)) {
@@ -284,11 +286,92 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
             foreach (OracleLob::readMany($tabel, $kolomKunci, $nomorList, $kolomJson) as $nomor => $json) {
                 $dataDaftar = json_decode($json ?: '[]', true);
-                $ringkasan[$layanan . '-' . $nomor] = $this->ringkasanKunjungan($layanan, is_array($dataDaftar) ? $dataDaftar : []);
+                $dataPerKunjungan[$layanan . '-' . $nomor] = is_array($dataDaftar) ? $dataDaftar : [];
             }
         }
 
+        return $dataPerKunjungan;
+    }
+
+    private function ringkasanHalaman($kunjunganList): array
+    {
+        $ringkasan = [];
+        foreach ($this->dataDaftarHalaman($kunjunganList) as $kunci => $dataDaftar) {
+            $ringkasan[$kunci] = $this->ringkasanKunjungan(explode('-', $kunci, 2)[0], $dataDaftar);
+        }
+
         return $ringkasan;
+    }
+
+    /**
+     * E-resep DOKTER per kunjungan di halaman aktif (keputusan user 12/12: bukan obat yang diproses
+     * apotek). RJ/UGD satu lembar, RI bisa banyak lembar — diseragamkan EresepJson::lembar().
+     */
+    private function eresepHalaman($kunjunganList): array
+    {
+        return $this->susunEresep($this->dataDaftarHalaman($kunjunganList));
+    }
+
+    /** @param array<string, array> $dataPerKunjungan [layanan-nomor => JSON EMR] */
+    private function susunEresep(array $dataPerKunjungan): array
+    {
+        $eresepPerKunjungan = [];
+        foreach ($dataPerKunjungan as $kunci => $dataDaftar) {
+            $lembarList = [];
+            foreach (EresepJson::lembar($dataDaftar) as $lembar) {
+                $nonRacikanList = collect($lembar['nonRacikan'])
+                    ->filter(fn($obat) => filled($obat['productName'] ?? ''))
+                    ->map(fn($obat) => [
+                        'nama' => trim((string) $obat['productName']),
+                        'jumlah' => trim((string) ($obat['qty'] ?? '')),
+                        'aturanPakai' => $this->aturanPakai($obat),
+                    ])
+                    ->values()
+                    ->all();
+
+                $racikanList = [];
+                foreach ($lembar['racikan'] as $noRacikan => $bahanList) {
+                    // Jumlah, takar & signa racikan ditulis di baris bahan yang ber-qty (pola cetak e-resep).
+                    $barisInduk = collect($bahanList)->first(fn($bahan) => filled($bahan['qty'] ?? '')) ?? [];
+                    $racikanList[] = [
+                        'nomor' => (string) $noRacikan,
+                        'bahanList' => collect($bahanList)
+                            ->filter(fn($bahan) => filled($bahan['productName'] ?? ''))
+                            ->map(fn($bahan) => trim(trim((string) $bahan['productName']) . (filled($bahan['dosis'] ?? '') ? ' — ' . trim((string) $bahan['dosis']) : '')))
+                            ->values()
+                            ->all(),
+                        'jumlah' => trim(trim((string) ($barisInduk['qty'] ?? '')) . ' ' . trim((string) ($barisInduk['takar'] ?? ''))),
+                        'aturanPakai' => trim(trim((string) ($barisInduk['catatanKhusus'] ?? '')) . (filled($barisInduk['catatan'] ?? '') ? ' (' . trim((string) $barisInduk['catatan']) . ')' : '')),
+                    ];
+                }
+
+                if (!empty($nonRacikanList) || !empty($racikanList)) {
+                    $lembarList[] = [
+                        'tglResep' => trim((string) ($lembar['resepDate'] ?? '')),
+                        'nonRacikanList' => $nonRacikanList,
+                        'racikanList' => $racikanList,
+                    ];
+                }
+            }
+
+            $eresepPerKunjungan[$kunci] = $lembarList;
+        }
+
+        return $eresepPerKunjungan;
+    }
+
+    /** Signa non-racikan "S 2dd1" dibaca pasien sebagai "2 x sehari, 1 Tablet" + catatan khusus. */
+    private function aturanPakai(array $obat): string
+    {
+        $kaliSehari = trim((string) ($obat['signaX'] ?? ''));
+        $takaran = trim((string) ($obat['signaHari'] ?? ''));
+        $catatanKhusus = trim((string) ($obat['catatanKhusus'] ?? ''));
+
+        $aturan = $kaliSehari !== '' && $takaran !== ''
+            ? $kaliSehari . ' x sehari, ' . $takaran . ' ' . trim((string) ($obat['takar'] ?? ''))
+            : '';
+
+        return trim(trim($aturan) . ($catatanKhusus !== '' ? ($aturan !== '' ? ' · ' : '') . $catatanKhusus : ''));
     }
 
     /** Batasi query penunjang ke kunjungan di halaman aktif: (kolom layanan, kolom nomor) per jalur. */
@@ -549,62 +632,6 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         return $this->susunPerKunjungan($kunjunganList, $diagnosisPerKunjungan);
     }
 
-    /**
-     * Obat per kunjungan dari tabel relasional: RJ rstxn_rjobats, UGD rstxn_ugdobats, RI resep apotek
-     * imtxn_slshdrs/slsdtls (tanpa penjualan batal). Racikan tidak masuk (tabel terpisah) — isi lengkap
-     * resep tetap terlihat di Riwayat Kunjungan (teks terapi EMR).
-     */
-    private function riwayatObat(string $regNo): array
-    {
-        $kunjunganList = $this->kunjunganTerakhir($regNo, self::KUNJUNGAN_TERAKHIR);
-        $obatPerKunjungan = [];
-
-        foreach (['RJ' => ['rstxn_rjobats', 'rj'], 'UGD' => ['rstxn_ugdobats', 'ugd']] as $layanan => [$tabel, $awalan]) {
-            $nomorList = $kunjunganList->where('layanan_status', $layanan)->pluck('txn_no')->all();
-            if (empty($nomorList)) {
-                continue;
-            }
-
-            $rows = DB::table($tabel . ' as ob')
-                ->join('immst_products as pr', 'pr.product_id', '=', 'ob.product_id')
-                ->whereIn('ob.rj_no', $nomorList)
-                ->select('ob.rj_no as nomor', 'pr.product_name', 'ob.qty', 'ob.' . $awalan . '_carapakai as carapakai', 'ob.' . $awalan . '_kapsul as kapsul', 'ob.' . $awalan . '_takar as takar')
-                ->orderBy('ob.rjobat_dtl')
-                ->get();
-            foreach ($rows as $row) {
-                $obatPerKunjungan[$layanan . '-' . $row->nomor][] = $this->barisObat($row);
-            }
-        }
-
-        $nomorRiList = $kunjunganList->where('layanan_status', 'RI')->pluck('txn_no')->all();
-        if (!empty($nomorRiList)) {
-            $rows = DB::table('imtxn_slshdrs as sh')
-                ->join('imtxn_slsdtls as sd', 'sd.sls_no', '=', 'sh.sls_no')
-                ->join('immst_products as pr', 'pr.product_id', '=', 'sd.product_id')
-                ->whereIn('sh.rihdr_no', $nomorRiList)
-                ->where('sh.reg_no', $regNo)
-                ->whereRaw("nvl(sh.status, 'A') <> 'F'")
-                ->select('sh.rihdr_no as nomor', 'pr.product_name', 'sd.qty', 'sd.resep_carapakai as carapakai', 'sd.resep_kapsul as kapsul', 'sd.resep_takar as takar')
-                ->orderBy('sh.sls_date')
-                ->orderBy('sd.sls_dtl')
-                ->get();
-            foreach ($rows as $row) {
-                $obatPerKunjungan['RI-' . $row->nomor][] = $this->barisObat($row);
-            }
-        }
-
-        return $this->susunPerKunjungan($kunjunganList, $obatPerKunjungan);
-    }
-
-    private function barisObat(object $row): array
-    {
-        $aturanPakai = trim((string) $row->carapakai) !== '' && trim((string) $row->kapsul) !== ''
-            ? trim($row->carapakai . ' x ' . $row->kapsul . ' ' . $row->takar)
-            : '';
-
-        return ['nama' => trim((string) $row->product_name), 'jumlah' => trim((string) $row->qty), 'aturanPakai' => $aturanPakai];
-    }
-
     /** Gabungkan isi per kunjungan dengan identitas kunjungannya; kunjungan tanpa isi dilewati. */
     private function susunPerKunjungan($kunjunganList, array $isiPerKunjungan): array
     {
@@ -733,9 +760,6 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             $data['riwayatList'] = $this->riwayatDiagnosis($regNo);
         }
 
-        if ($bagian === 'obat') {
-            $data['riwayatList'] = $this->riwayatObat($regNo);
-        }
 
         if ($bagian === 'laboratorium' || $bagian === 'radiologi') {
             $data['hasilPenunjang'] = $this->hasilPenunjangTerbaru($regNo);
@@ -745,7 +769,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             $data['riwayatAksesList'] = $this->riwayatAkses($regNo);
         }
 
-        if ($bagian === 'kunjungan') {
+        if ($bagian === 'obat' || $bagian === 'kunjungan') {
             $kunjunganList = DB::table('rsview_ermstatus')
                 ->select('txn_no', 'layanan_status', 'poli', DB::raw("to_char(txn_date, 'dd/mm/yyyy hh24:mi') as tgl_kunjungan"))
                 ->where('reg_no', $regNo)
@@ -755,6 +779,14 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 ->paginate(self::KUNJUNGAN_PER_HALAMAN);
 
             $data['kunjunganList'] = $kunjunganList;
+        }
+
+        if ($bagian === 'obat') {
+            $data['eresepPerKunjungan'] = $this->eresepHalaman($data['kunjunganList']);
+        }
+
+        if ($bagian === 'kunjungan') {
+            $kunjunganList = $data['kunjunganList'];
             $data['ringkasanPerKunjungan'] = $this->ringkasanHalaman($kunjunganList);
             $data['hasilLabPerKunjungan'] = $this->hasilLabHalaman($kunjunganList, $regNo);
             $data['radiologiPerKunjungan'] = $this->radiologiHalaman($kunjunganList, $regNo);
@@ -767,23 +799,13 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
 <div class="relative min-h-screen bg-surface-soft">
     <div class="w-full px-4 py-6 lg:px-8">
-        <div class="flex flex-wrap items-center gap-3 mb-6">
+        {{-- Saat AKTIF di layar lebar, logo & judul pindah ke kolom kiri (satu kesatuan sidebar). --}}
+        <div @class(['flex flex-wrap items-center gap-3 mb-6', 'lg:hidden' => $keadaan === 'AKTIF'])>
             <img src="{{ asset('images/Logo Persegi.png') }}" alt="Logo rumah sakit" class="w-auto h-14 shrink-0">
             <div class="flex-1">
                 <h1 class="text-xl font-bold leading-tight text-brand-green">Rekam Medis Saya</h1>
                 <div class="mt-1.5 h-0.5 w-24 bg-brand-lime"></div>
             </div>
-
-            @if ($keadaan === 'AKTIF')
-                {{-- Hitung mundur hanya tampilan; batas sebenarnya dicek server di setiap request. --}}
-                <div wire:key="hitung-mundur" x-data="{ sisa: {{ (int) $sisaDetik }} }"
-                    x-init="const pewaktu = setInterval(() => { if (sisa > 0) { sisa--; } if (sisa === 0) { clearInterval(pewaktu); $wire.$refresh(); } }, 1000)"
-                    class="px-3 py-1.5 text-sm font-semibold rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
-                    Sisa waktu
-                    <span class="font-mono"
-                        x-text="String(Math.floor(sisa / 60)).padStart(2, '0') + ':' + String(sisa % 60).padStart(2, '0')"></span>
-                </div>
-            @endif
         </div>
 
         @if ($keadaan === 'SIAP_DIBUKA')
@@ -812,29 +834,49 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 $namaLayananList = ['RJ' => 'Rawat Jalan', 'UGD' => 'Gawat Darurat', 'RI' => 'Rawat Inap'];
                 $warnaLayananList = ['RJ' => 'info', 'UGD' => 'danger', 'RI' => 'purple'];
             @endphp
-            {{-- Nama disamarkan (pola SSRME): layar bisa terlihat/terfoto orang lain. --}}
-            <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 mb-4 p-4 border shadow-sm bg-canvas border-hairline rounded-2xl">
-                <div class="text-lg font-semibold tracking-wide text-ink">{{ $namaTersamar ?: '-' }}</div>
-                <div class="text-sm text-muted">
-                    No RM <span class="font-mono">{{ $pasien->reg_no ?? '-' }}</span>
-                    · Tgl lahir {{ $pasien->tgl_lahir ?? '-' }}
-                </div>
-            </div>
-
             <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
-                {{-- Menu bagian: daftar kiri di layar lebar, baris geser di HP. --}}
-                <nav class="flex gap-1 p-2 overflow-x-auto border shadow-sm lg:flex-col lg:w-56 shrink-0 bg-canvas border-hairline rounded-2xl">
-                    @foreach ($bagianList as $kodeBagian => $labelBagian)
-                        <button type="button" wire:click="pilihBagian('{{ $kodeBagian }}')" wire:key="menu-{{ $kodeBagian }}"
-                            @class([
-                                'px-3 py-2 text-sm text-left rounded-lg whitespace-nowrap',
-                                'font-semibold bg-brand-green text-white' => $bagianAktif === $kodeBagian,
-                                'text-body hover:bg-surface-soft' => $bagianAktif !== $kodeBagian,
-                            ])>
-                            {{ $labelBagian }}
-                        </button>
-                    @endforeach
-                </nav>
+                {{-- Kolom kiri menempel saat digulir: identitas (nama disamarkan, pola SSRME — layar bisa
+                     terlihat/terfoto orang lain) + sisa waktu + menu bagian, supaya area isi di kanan
+                     selebar & setinggi mungkin. Di HP jadi pita atas yang menempel. --}}
+                <aside class="sticky top-0 z-20 space-y-2 lg:top-4 lg:w-72 xl:w-80 shrink-0">
+                    <div class="items-center hidden gap-3 px-1 pb-2 lg:flex">
+                        <img src="{{ asset('images/Logo Persegi.png') }}" alt="Logo rumah sakit" class="w-auto h-12 shrink-0">
+                        <div>
+                            <div class="text-xl font-bold leading-tight text-brand-green">Rekam Medis Saya</div>
+                            <div class="mt-1 h-0.5 w-16 bg-brand-lime"></div>
+                        </div>
+                    </div>
+
+                    <div class="p-3 space-y-1 border shadow-sm lg:p-4 bg-canvas border-hairline rounded-2xl">
+                        <div class="text-base font-semibold tracking-wide break-words lg:text-lg text-ink">{{ $namaTersamar ?: '-' }}</div>
+                        <div class="text-sm lg:text-base text-muted">
+                            No RM <span class="font-mono">{{ $pasien->reg_no ?? '-' }}</span>
+                        </div>
+                        <div class="text-sm lg:text-base text-muted">Tgl lahir {{ $pasien->tgl_lahir ?? '-' }}</div>
+                        {{-- Hitung mundur hanya tampilan; batas sebenarnya dicek server di setiap request. --}}
+                        <div wire:key="hitung-mundur" x-data="{ sisa: {{ (int) $sisaDetik }} }"
+                            x-init="const pewaktu = setInterval(() => { if (sisa > 0) { sisa--; } if (sisa === 0) { clearInterval(pewaktu); $wire.$refresh(); } }, 1000)"
+                            class="flex items-center justify-between px-3 py-1.5 mt-2 text-sm lg:text-base font-semibold rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
+                            Sisa waktu
+                            <span class="font-mono"
+                                x-text="String(Math.floor(sisa / 60)).padStart(2, '0') + ':' + String(sisa % 60).padStart(2, '0')"></span>
+                        </div>
+                    </div>
+
+                    {{-- Menu bagian: daftar di layar lebar, baris geser di HP. --}}
+                    <nav class="flex overflow-x-auto border divide-x shadow-sm lg:overflow-hidden lg:flex-col lg:divide-x-0 lg:divide-y divide-hairline bg-canvas border-hairline rounded-2xl">
+                        @foreach ($bagianList as $kodeBagian => $labelBagian)
+                            <button type="button" wire:click="pilihBagian('{{ $kodeBagian }}')" wire:key="menu-{{ $kodeBagian }}"
+                                @class([
+                                    'px-4 py-2.5 text-sm lg:py-3 lg:text-base text-left whitespace-nowrap',
+                                    'font-semibold bg-brand-green text-white' => $bagianAktif === $kodeBagian,
+                                    'text-body hover:bg-surface-soft' => $bagianAktif !== $kodeBagian,
+                                ])>
+                                {{ $labelBagian }}
+                            </button>
+                        @endforeach
+                    </nav>
+                </aside>
 
                 <div class="flex-1 min-w-0" wire:loading.class="opacity-50" wire:target="pilihBagian">
                     @if ($bagianAktif === 'rangkuman')
@@ -899,7 +941,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                         @else
                             <div class="mt-4 text-sm text-center p-4 border shadow-sm bg-canvas border-hairline rounded-2xl text-muted">Belum ada data kunjungan.</div>
                         @endif
-                    @elseif ($bagianAktif === 'diagnosis' || $bagianAktif === 'obat')
+                    @elseif ($bagianAktif === 'diagnosis')
                         <div class="space-y-3 text-sm">
                             @forelse ($riwayatList as $kunjungan)
                                 <div wire:key="{{ $bagianAktif }}-{{ $kunjungan['kunci'] }}" class="p-4 border shadow-sm bg-canvas border-hairline rounded-2xl">
@@ -908,31 +950,71 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                                         <span class="font-mono text-muted">{{ $kunjungan['tglKunjungan'] }}</span>
                                         <span class="font-semibold text-ink">{{ $kunjungan['poli'] ?: '-' }}</span>
                                     </div>
-                                    @if ($bagianAktif === 'diagnosis')
-                                        @foreach ($kunjungan['isiList'] as $diagnosis)
-                                            <div class="text-body"><span class="font-mono">{{ $diagnosis['kode'] }}</span> {{ $diagnosis['nama'] }}</div>
-                                        @endforeach
-                                    @else
-                                        <ul class="divide-y divide-hairline">
-                                            @foreach ($kunjungan['isiList'] as $obat)
-                                                <li class="flex flex-wrap gap-x-3 py-1">
-                                                    <span class="flex-1 text-body">{{ $obat['nama'] }}</span>
-                                                    <span class="text-muted">{{ $obat['aturanPakai'] }}</span>
-                                                    <span class="font-mono text-muted">Jml {{ $obat['jumlah'] }}</span>
-                                                </li>
-                                            @endforeach
-                                        </ul>
-                                    @endif
+                                    @foreach ($kunjungan['isiList'] as $diagnosis)
+                                        <div class="text-body"><span class="font-mono">{{ $diagnosis['kode'] }}</span> {{ $diagnosis['nama'] }}</div>
+                                    @endforeach
                                 </div>
                             @empty
                                 <div class="text-center p-4 border shadow-sm bg-canvas border-hairline rounded-2xl text-muted">Belum ada data.</div>
                             @endforelse
-                            <div class="text-xs text-muted">
-                                Dari {{ $bagianAktif === 'obat' ? 'resep' : 'catatan diagnosis' }} kunjungan terakhir.
-                                @if ($bagianAktif === 'obat')
-                                    Obat racikan dan rincian resep lengkap ada di Riwayat Kunjungan.
-                                @endif
-                            </div>
+                            <div class="text-xs text-muted">Dari catatan diagnosis kunjungan terakhir.</div>
+                        </div>
+                    @elseif ($bagianAktif === 'obat')
+                        {{-- E-resep dokter, 5 kunjungan per halaman (CLOB hanya halaman aktif). --}}
+                        <div class="space-y-3 text-sm">
+                            @forelse ($kunjunganList as $row)
+                                @php
+                                    $kunciKunjungan = $row->layanan_status . '-' . $row->txn_no;
+                                    $lembarList = $eresepPerKunjungan[$kunciKunjungan] ?? [];
+                                @endphp
+                                <div wire:key="obat-{{ $kunciKunjungan }}" class="p-4 border shadow-sm bg-canvas border-hairline rounded-2xl">
+                                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                                        <x-badge variant="{{ $warnaLayananList[$row->layanan_status] ?? 'gray' }}">{{ $namaLayananList[$row->layanan_status] ?? $row->layanan_status }}</x-badge>
+                                        <span class="font-mono text-muted">{{ $row->tgl_kunjungan }}</span>
+                                        <span class="font-semibold text-ink">{{ $row->poli ?: '-' }}</span>
+                                    </div>
+                                    @forelse ($lembarList as $lembar)
+                                        <div @class(['pt-2 mt-2 border-t border-hairline' => !$loop->first])>
+                                            @if ($lembar['tglResep'] !== '' && count($lembarList) > 1)
+                                                <div class="mb-1 text-xs font-semibold text-muted">Resep {{ $lembar['tglResep'] }}</div>
+                                            @endif
+                                            <ul class="divide-y divide-hairline">
+                                                @foreach ($lembar['nonRacikanList'] as $obat)
+                                                    <li class="flex flex-wrap py-1.5 gap-x-3">
+                                                        <span class="flex-1 font-semibold text-body">{{ $obat['nama'] }}</span>
+                                                        @if ($obat['jumlah'] !== '')
+                                                            <span class="font-mono text-muted">Jml {{ $obat['jumlah'] }}</span>
+                                                        @endif
+                                                        <span class="w-full text-muted">{{ $obat['aturanPakai'] ?: '-' }}</span>
+                                                    </li>
+                                                @endforeach
+                                                @foreach ($lembar['racikanList'] as $racikan)
+                                                    <li class="py-1.5">
+                                                        <div class="flex flex-wrap gap-x-3">
+                                                            <span class="flex-1 font-semibold text-body">Racikan {{ $racikan['nomor'] }}</span>
+                                                            @if ($racikan['jumlah'] !== '')
+                                                                <span class="font-mono text-muted">Jml {{ $racikan['jumlah'] }}</span>
+                                                            @endif
+                                                        </div>
+                                                        <ul class="ml-4 list-disc list-inside text-body">
+                                                            @foreach ($racikan['bahanList'] as $bahan)
+                                                                <li>{{ $bahan }}</li>
+                                                            @endforeach
+                                                        </ul>
+                                                        <div class="text-muted">{{ $racikan['aturanPakai'] ?: '-' }}</div>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        </div>
+                                    @empty
+                                        <div class="text-muted">Tidak ada e-resep pada kunjungan ini.</div>
+                                    @endforelse
+                                </div>
+                            @empty
+                                <div class="text-center p-4 border shadow-sm bg-canvas border-hairline rounded-2xl text-muted">Belum ada data kunjungan.</div>
+                            @endforelse
+                            <div class="text-xs text-muted">Resep yang ditulis dokter. Obat yang Anda terima dari apotek bisa berbeda merek atau jumlah.</div>
+                            <div>{{ $kunjunganList->links() }}</div>
                         </div>
                     @elseif ($bagianAktif === 'laboratorium')
                         <div class="text-sm p-4 border shadow-sm bg-canvas border-hairline rounded-2xl">
