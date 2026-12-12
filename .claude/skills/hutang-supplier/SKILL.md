@@ -108,7 +108,16 @@ total opname, disengaja. **Menu Keuangan → Kartu DP Supplier `/keuangan/kartu-
 
 ## Pola UI
 
-Mengikuti Pembayaran Piutang Pasien: daftar kiri–kanan dengan tab **Belum Lunas | Lunas · tahun** (Lunas =
+**Penerimaan (sejak 2026-12-12) = pola Administrasi RJ/UGD/RI**: kepala nota + Grand Total di atas, tab
+**Barang | Pembayaran**. Tidak ada keranjang di memori: barang pertama (Enter di ED) membuat kepala nota status **A**
+lalu tiap baris langsung insert/update/delete `receivedtls`; perubahan kepala (tanggal/supplier/keterangan) dan
+diskon/PPN/materai/akun kas/shift ditulis ke kepala nota A lewat hook `updated*`. Bayar awal hanya dibaca saat
+**Posting** (A→H/L): kepala dikunci, grand total dihitung ulang dari baris DB, ditolak bila sudah ada
+`receivepayments`/`cashoutdtls`; baris barang TIDAK ditulis ulang. Harga master: ditulis saat barangnya tersimpan.
+Medis/non-medis beda hanya di blok konstanta (`MEDIS`, `T_*`, `PREFIX`, label) + 4 atribut `#[On]` — non-medis dibuat
+dengan menyalin berkas medis lalu mengganti blok itu; `diff` keduanya harus ±18 baris.
+
+Pembayaran Hutang mengikuti Pembayaran Piutang Pasien: daftar kiri–kanan dengan tab **Belum Lunas | Lunas · tahun** (Lunas =
 nota L yang punya `receivepayments` tahun ini, computed `lunasList`), tombol **Riwayat** per nota (belum lunas
 bila sudah dicicil, dan semua nota Lunas) → event `hutang-*.openRiwayatNota` → modal `riwayat-hutang-*`
 (`modeRiwayat` + `kepalaNota`). Tabel riwayat per nota = partial bersama

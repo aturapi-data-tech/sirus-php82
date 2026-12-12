@@ -46,22 +46,26 @@ default bulan berjalan (filter **Bulan** `mm/yyyy`) dan bisa difilter **Status**
 |---|---|---|---|
 | **Hutang** | Diposting, belum lunas | Sudah masuk gudang | Sisa tercatat sebagai hutang supplier |
 | **Lunas** | Diposting dan sudah dibayar penuh | Sudah masuk gudang | Tidak ada |
-| **Daftar Tunggu** | Posting dibatalkan, menunggu perbaikan | **Belum** masuk | Tidak ada |
+| **Daftar Tunggu** | Nota sedang diisi / belum diposting, atau posting dibatalkan | **Belum** masuk | Tidak ada |
 | **Batal** | Dibatalkan permanen | Tidak masuk | Tidak ada |
 
 ![Daftar Obat dari PBF dengan filter Bulan & Status](img/gdg-01-daftar-penerimaan.jpg)
 
-### 2.1 Data Penerimaan & keranjang
+### 2.1 Kepala nota & tab Barang
 
-Klik **Tambah Obat dari PBF**. Kotak kiri **Data Penerimaan**:
+Layarnya mengikuti pola **Administrasi RJ/UGD/RI**: kepala nota di atas (dengan **Grand Total** di kanan), lalu dua
+tab — **Barang** dan **Pembayaran**. Setiap isian **langsung tersimpan**; tidak ada keranjang yang hilang bila jendela
+tertutup.
+
+Klik **Tambah Obat dari PBF**. Isi kepala nota:
 
 | Kolom | Isi | Catatan |
 |---|---|---|
 | **Tanggal \*** | `dd/mm/yyyy hh:mm:ss`, otomatis sekarang | Tanggal stok masuk & tanggal kas keluar bila dibayar di muka |
-| **Supplier** | Pilih PBF | Wajib — keranjang baru muncul setelah supplier dipilih |
-| **Keterangan** | Mis. nomor faktur PBF | Muncul di daftar & bisa dicari |
+| **Supplier** | Pilih PBF | Wajib — tab Barang baru bisa diisi setelah supplier dipilih |
+| **Keterangan** | Mis. nomor faktur PBF | Muncul di daftar & bisa dicari. Enter → pindah ke isian Barang |
 
-Lalu isi barang di **Tambah Barang / Keranjang** satu per satu:
+Lalu isi barang di tab **Barang** satu per satu:
 
 | Kolom | Isi | Aturan dari aplikasi |
 |---|---|---|
@@ -73,8 +77,13 @@ Lalu isi barang di **Tambah Barang / Keranjang** satu per satu:
 | **Batch** | Nomor batch dari faktur | Wajib, maks. 25 karakter |
 | **ED** | Tanggal kedaluwarsa `dd/mm/yyyy` | Wajib — *"Format Exp. Date harus dd/mm/yyyy."* |
 
-Tekan **Enter** di kolom **ED** untuk memasukkan barang ke keranjang (*"Barang ditambahkan ke keranjang."*). Obat yang
-sama dimasukkan dua kali **menimpa** baris lama, tidak menambah baris baru.
+Tekan **Enter** di kolom **ED** untuk menyimpan barang ke nota. Barang **pertama** sekaligus membuat nota berstatus
+**Daftar Tunggu** (*"Barang tersimpan di nota #…"*). Obat yang sama dimasukkan dua kali **memperbarui** baris lama
+(*"Barang sudah ada di nota — barisnya diperbarui."*). Ikon **×** mengosongkan isian; ikon tempat sampah merah di
+baris menghapus barang itu dari nota.
+
+Nota Daftar Tunggu **belum menambah stok** dan belum menjadi hutang. Jendela boleh ditutup; buka lagi dari daftar
+(**Ubah Data**) untuk melanjutkan.
 
 ![Form Tambah Obat dari PBF — Data Penerimaan dan baris entri Barang/Qty/Harga/Disc/Batch/ED](img/gdg-02-form-penerimaan.jpg)
 
@@ -82,15 +91,16 @@ sama dimasukkan dua kali **menimpa** baris lama, tidak menambah baris baru.
 dari Rp … menjadi Rp …"* (atau TURUN) dan kotak kuning *"Update harga di master barang?"* → **Ya, Update** / **Tidak**.
 
 Bila setelan **Update harga beli** di **Master Identitas** = *Otomatis* (nilai bawaan data produksi), kotak tanya tidak
-muncul dan harga baru langsung dicatat: *"Harga master … akan diperbarui saat penerimaan disimpan."*
+muncul dan harga baru langsung dicatat: *"Harga master … akan diperbarui saat barang disimpan."*
 
-**Ya, Update** (atau setelan otomatis) baru mengubah harga beli di Master Obat **saat penerimaan
-disimpan** — bila penerimaan tidak jadi disimpan atau barangnya dihapus dari keranjang, harga master tetap. Harga
+**Ya, Update** (atau setelan otomatis) mengubah harga beli di Master Obat **saat barang itu tersimpan di nota**
+(Enter di ED). Bila barangnya sudah tersimpan lebih dulu, **Ya, Update** langsung mengubah master. Harga
 **jual** tidak ikut berubah; tinjau harga jual di [Bagian 17](17-master-obat.md).
 
-### 2.2 Proses Pembayaran & posting
+### 2.2 Tab Pembayaran & posting
 
-Klik **Proses Pembayaran** (aktif bila keranjang berisi). Jendela **Pembayaran** dikerjakan berurutan:
+Buka tab **Pembayaran** (atau tekan **Enter** di kolom Barang yang kosong). Isian dikerjakan berurutan; Diskon, PPN,
+Materai, Akun Kas, dan Shift ikut tersimpan di nota Daftar Tunggu:
 
 | # | Isian | Keterangan |
 |---|---|---|
@@ -106,9 +116,9 @@ Rumus: **Grand Total = (total barang setelah Disc 1 & 2 − Diskon) + PPN + Mate
 > ⚠️ Bayar ke supplier **tidak ada kembalian**. Nominal di atas grand total ditandai merah *"Melebihi grand total Rp …
 > — bayar ke supplier tidak ada kembalian."* dan tidak bisa diposting.
 
-Klik **Simpan & Posting** → dialog **Konfirmasi Posting** menampilkan Supplier, Jumlah item, Grand total, Dibayar
+Klik **Posting** → dialog **Konfirmasi Posting** menampilkan Supplier, Jumlah item, Grand total, Dibayar
 sekarang, akun kas · shift, dan status **LUNAS** atau **HUTANG Rp …**. Periksa, lalu **Ya, posting**:
-*"Obat dari PBF — status Hutang, disimpan & diposting."* (atau *"— lunas, …"*).
+*"Obat dari PBF #… — status Hutang, diposting."* (atau *"— lunas, diposting."*).
 
 ![Jendela Pembayaran — Diskon, PPN, Materai, Bayar, Akun Kas, Shift](img/gdg-03-pembayaran-penerimaan.jpg)
 
@@ -123,8 +133,8 @@ sekarang, akun kas · shift, dan status **LUNAS** atau **HUTANG Rp …**. Periks
 | **Kas** | Bila **Bayar** > 0: satu kas keluar *"Angsuran Awal, Atas Nama … Nota No …"* dari akun kas terpilih |
 | **Jurnal** | Persediaan gudang (D) ↔ hutang supplier (K); diskon, PPN, materai di jurnal terpisah; angsuran awal = hutang (D) ↔ kas (K) |
 
-Setelah diposting nota **hanya bisa dilihat** (*"Transaksi sudah diposting — data hanya bisa dilihat. Gunakan
-"Batalkan Transaksi" kalau perlu revisi."*).
+Setelah diposting nota **hanya bisa dilihat** (*"Sudah diposting — hanya bisa dilihat. Gunakan "Batalkan
+Transaksi" kalau perlu revisi."*).
 
 ---
 
@@ -137,7 +147,8 @@ Hanya role yang berhak (bawaan **Admin** dan **Tu**). Buka nota → tombol merah
 | **Hutang / Lunas** | Stok nota ditarik dari gudang, angsuran awal (bila ada) dihapus dari kas, status kembali **Daftar Tunggu** |
 | **Daftar Tunggu** | Status menjadi **Batal** (permanen) |
 
-Nota yang kembali ke **Daftar Tunggu** bisa dibuka lagi (**Ubah Data**), diperbaiki, lalu **Proses Pembayaran** ulang.
+Batal posting dari dalam nota langsung membuka nota itu kembali sebagai **Daftar Tunggu** — perbaiki barangnya, lalu
+**Posting** ulang di tab Pembayaran. Dari daftar: **Ubah Data**.
 
 Batal posting **ditolak** bila:
 
@@ -155,9 +166,10 @@ Batal posting **ditolak** bila:
 
 ## 4. Penerimaan barang non-medis
 
-Menu **Gudang → Barang dari Supplier (Non-Medis)** → **Tambah Barang Non-Medis dari Supplier**. Layar, isian, Batch/ED
-wajib, pembayaran, posting, dan Batalkan Transaksi **sama persis** dengan §2–§3, tetapi:
+Menu **Gudang → Barang dari Supplier (Non-Medis)** → **Tambah Barang Non-Medis dari Supplier**. Layar (kepala nota +
+tab Barang/Pembayaran), isian, pembayaran, posting, dan Batalkan Transaksi **sama persis** dengan §2–§3, tetapi:
 
+- tidak ada kolom **Batch**, dan **ED** boleh kosong (banyak barang non-medis tak ber-ED);
 - barang dipilih dari master barang non-medis, stok masuk **Gudang Non-Medis**;
 - pelunasan sisanya di menu **Pembayaran Hutang Non-Medis**.
 
@@ -287,8 +299,8 @@ diubah. Bila sama: *"Stock fisik sama dengan catatan — tidak ada selisih untuk
 
 ## 7. Ringkas
 
-1. Obat datang: **Obat dari PBF** → Supplier + Keterangan (no. faktur) → barang, Batch, ED → **Proses Pembayaran** →
-   Diskon/PPN/Materai/Bayar/Akun Kas → **Simpan & Posting** → stok gudang bertambah, sisa jadi hutang.
+1. Obat datang: **Obat dari PBF** → Supplier + Keterangan (no. faktur) → tab Barang: barang, Batch, ED (Enter = tersimpan)
+   → tab **Pembayaran**: Diskon/PPN/Materai/Bayar/Akun Kas → **Posting** → stok gudang bertambah, sisa jadi hutang.
 2. Salah input: **Batalkan Transaksi** (Admin/Tu) → Daftar Tunggu → perbaiki → posting ulang.
 3. Obat ke apotek/ruangan: **Transfer Stok Medis** → tab sumber → **Ke** → obat + qty → **Proses Stok**.
 4. Cek & cocokkan: **Kartu Stock** → pilih obat → **Stock Opname** bila fisik berbeda.
