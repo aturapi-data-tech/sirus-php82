@@ -244,7 +244,24 @@ Kode status yang muncul:
 | Apotek | **RJ** Rawat Jalan · **UGD** · **RI** Resep RI · **RTN** Retur · **TRF-I/TRF-O** · **BBN** · **SO+ / SO−** |
 | Non-Medis | **RCV** · **TRF-I/TRF-O** · **SO+ / SO−** |
 
-### 6.1 Stock opname
+### 6.1 Unduh Excel dari Kartu Stock
+
+Di sebelah judul **History Mutasi** ada tombol **Unduh Excel** untuk pengecekan pemakaian atau mutasi satu obat:
+
+1. Pilih obat di daftar kiri, lalu tekan **Unduh Excel**.
+2. Isi **Dari Tanggal** dan **Sampai Tanggal** (`dd/mm/yyyy`; satu hari = tanggal yang sama di kedua kolom).
+3. Tekan **Unduh Excel** di modal. Berkas `.csv` langsung terunduh dan bisa dibuka di Excel.
+
+| Kartu | Isi berkas (per kelompok, masing-masing dengan subtotal) |
+|---|---|
+| **Apotek** (juga **Kartu Stock OKT — Apotek**) | **Rawat Jalan · UGD · Resep / Rawat Inap**: Tgl Pelayanan, No Pelayanan, No Reg, Pasien, Dokter, Harga, Jml, Total, lalu Total Semua |
+| **Gudang** (juga **Kartu Stock OKT — Gudang**) | **Penerimaan PBF · Retur ke PBF · Transfer Keluar · Transfer Masuk · Beban**: Tanggal, Supplier/Lokasi/Keterangan, No Faktur, Harga, Jml, Total |
+
+Yang dihitung hanya transaksi yang sudah selesai, sama dengan kolom **Masuk/Keluar** di kartu stok, jadi jumlahnya bisa
+dicocokkan langsung. Total penerimaan PBF = setelah diskon per baris, **sebelum** diskon faktur dan PPN. Transfer
+tidak berharga, dan stock opname tidak ikut.
+
+### 6.2 Stock opname
 
 Kotak **Stock Opname** di kanan bawah, hanya untuk yang berhak (Gudang Medis & Apotek: **Admin, Apoteker**;
 Non-Medis: **Admin, Tu**) dan hanya **tahun berjalan**.

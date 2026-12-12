@@ -76,7 +76,8 @@ Buka **Rawat Jalan → Booking Rawat Jalan**. Booking mandiri umum masuk ke daft
 | **Sumber** | **Semua**, **Mobile JKN**, atau **Mandiri Umum** |
 | **Dokter** | Batasi ke satu dokter |
 
-Booking dari Pendaftaran Mandiri bertanda badge ungu **Mandiri Umum** di sebelah status. Kode bookingnya berakhiran
+Booking dari Pendaftaran Mandiri bertanda badge ungu **Mandiri Umum** di sebelah status. Label **RUJUKAN** di bawah
+nama pasien hanya untuk booking Mobile JKN, tidak untuk booking Mandiri Umum. Kode bookingnya berakhiran
 **BU**. Nomor antreannya satu deret dengan loket dan Mobile JKN, jadi tidak ada nomor kembar.
 
 ---
@@ -113,8 +114,8 @@ Booking Mobile JKN tetap berjalan seperti sebelumnya (klaim **JM**, tarif BPJS).
 Tekan **Batal** pada baris booking, isi keterangan, lalu konfirmasi.
 
 Booking **Mandiri Umum** belum pernah dikirim ke BPJS sebelum checkin. Karena itu pembatalannya langsung tercatat
-di SIRUS tanpa menunggu jawaban BPJS. Tombol **Cek Status BPJS** juga tidak berguna untuk booking Mandiri Umum
-yang belum di-checkin.
+di SIRUS tanpa menunggu jawaban BPJS. Karena itu juga, tombol **Cek** (status BPJS) tidak tampil pada booking
+Mandiri Umum yang masih **Belum**; tombol itu baru muncul setelah Checkin.
 
 Pasien **tidak** bisa membatalkan sendiri dari HP. Bila pasien berhalangan, ia menghubungi rumah sakit dan petugas
 membatalkannya. Setelah dibatalkan, pasien bisa membuat booking baru.

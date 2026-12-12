@@ -509,6 +509,13 @@ new class extends Component {
      =============================== */
     public function cekStatusBpjs(string $nobooking): void
     {
+        // Booking Pendaftaran Mandiri umum baru dikirim ke BPJS (NON JKN) saat Checkin.
+        $booking = DB::table('referensi_mobilejkn_bpjs')->where('nobooking', $nobooking)->first(['status', 'daftardariapp']);
+        if ($booking && $booking->daftardariapp === BookingMandiriUmum::SUMBER && $booking->status === 'Belum') {
+            $this->dispatch('toast', type: 'warning', message: 'Booking Mandiri Umum belum dikirim ke BPJS — dikirim saat Checkin.');
+            return;
+        }
+
         try {
             $result = AntrianTrait::antrean_per_kodebooking($nobooking);
             $body = json_decode($result->getContent(), true);
@@ -598,7 +605,7 @@ new class extends Component {
     {{-- ═══════════ PAGE HEADER ═══════════ --}}
     <x-page-title
         title="Booking Rawat Jalan"
-        subtitle="Daftar pasien booking layanan rawat jalan via Mobile JKN" />
+        subtitle="Daftar booking rawat jalan dari Mobile JKN dan Pendaftaran Mandiri pasien umum" />
 
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-800">
         <div class="flex flex-col flex-1 min-h-0 px-6 pt-2 pb-6">
@@ -764,6 +771,8 @@ new class extends Component {
                                     $dateChanged = $prevDate !== $row->tanggalperiksa;
                                     $dokterChanged = $dateChanged || $prevDokter !== $row->kodedokter;
                                     $tanggalLabel = $row->tanggalperiksa;
+                                    // Booking Pendaftaran Mandiri umum: bukan rujukan BPJS & belum ada di BPJS sebelum Checkin.
+                                    $bookingUmum = ($row->daftardariapp ?? '') === \App\Support\BookingMandiriUmum::SUMBER;
                                 @endphp
 
                                 @if ($dateChanged)
@@ -829,7 +838,7 @@ new class extends Component {
                                             @if ($row->pasienbaru === '1')
                                                 · <span class="text-amber-600 dark:text-amber-400 font-semibold">BARU</span>
                                             @endif
-                                            @if ($row->jeniskunjungan == 1)
+                                            @if ($row->jeniskunjungan == 1 && !$bookingUmum)
                                                 · <span class="text-brand dark:text-emerald-400 font-semibold">RUJUKAN</span>
                                             @endif
                                         </div>
@@ -845,7 +854,7 @@ new class extends Component {
                                         <div class="flex flex-wrap items-center gap-2">
                                             <span class="font-mono text-xs text-muted dark:text-gray-400">{{ $row->nobooking }}</span>
                                             <x-badge :variant="$statusVariant">{{ $row->status }}</x-badge>
-                                            @if (($row->daftardariapp ?? '') === \App\Support\BookingMandiriUmum::SUMBER)
+                                            @if ($bookingUmum)
                                                 <x-badge variant="purple">Mandiri Umum</x-badge>
                                             @endif
                                             @if (!empty($row->nomorantrean))
@@ -866,7 +875,8 @@ new class extends Component {
                                     <td class="px-3 py-1.5 align-middle">
                                         <div class="flex items-center justify-center gap-1">
 
-                                            {{-- Cek BPJS --}}
+                                            {{-- Cek BPJS — booking Mandiri Umum baru ada di BPJS setelah Checkin --}}
+                                            @if (!($bookingUmum && $row->status === 'Belum'))
                                             <button type="button"
                                                 wire:click="cekStatusBpjs('{{ $row->nobooking }}')"
                                                 wire:loading.attr="disabled"
@@ -882,6 +892,7 @@ new class extends Component {
                                                 </svg>
                                                 Cek
                                             </button>
+                                            @endif
 
                                             @if ($row->status !== 'Belum' && auth()->user()->can('rj.booking.ubah'))
                                                 <button type="button"
