@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Support;
+
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Akses rekam medis oleh pasien tanpa login (tabel RSTXN_AKSES_RM_PASIENS, DDL
+ * docs/ddl-akses-rekam-medis-pasien.sql).
+ *
+ * Alur: permintaan publik (NIK + tgl lahir + nomor WA) → Manager Medis menyetujui → link
+ * disalin petugas ke WA pasien → pasien mengetik ulang tgl lahir dan menekan "Lihat" → aktif
+ * MENIT_AKTIF menit, terikat ke browser itu → kedaluwarsa permanen.
+ *
+ * Pengaman yang SENGAJA ada (jangan dilonggarkan tanpa keputusan user):
+ *  - Link dikirim ke nomor di RSMST_PASIENS, bukan nomor yang diketik peminta.
+ *  - Jawaban halaman permintaan selalu sama, cocok atau tidak (tidak membocorkan siapa pasien RS).
+ *  - Token hanya disimpan sebagai hash; link tidak bisa ditampilkan ulang, hanya dibuat ulang.
+ *  - Timer 10 menit mulai saat tombol ditekan (POST), bukan saat URL dibuka: pratinjau link
+ *    WhatsApp hanya melakukan GET dan tidak menghabiskan link.
+ *  - No RM selalu dibaca ulang dari baris akses di server, tidak pernah dari klien.
+ */
+class AksesRekamMedisPasien
+{
+    public const TABEL = 'rstxn_akses_rm_pasiens';
+
+    public const MENIT_AKTIF = 10;
+
+    public const JAM_BATAS_LINK = 24;
+
+    public const STATUS_TIDAK_COCOK = 'TIDAK_COCOK';
+    public const STATUS_MENUNGGU = 'MENUNGGU';
+    public const STATUS_DISETUJUI = 'DISETUJUI';
+    public const STATUS_DITOLAK = 'DITOLAK';
+    public const STATUS_DIBUKA = 'DIBUKA';
+    public const STATUS_DICABUT = 'DICABUT';
+
+    public const TABEL_LOG = 'rstxn_log_akses_rms';
+
+    /* Kejadian log (kolom KEJADIAN, maks 30 karakter). */
+    public const LOG_PERMINTAAN_COCOK = 'PERMINTAAN_COCOK';
+    public const LOG_PERMINTAAN_TIDAK_COCOK = 'PERMINTAAN_TIDAK_COCOK';
+    public const LOG_PERMINTAAN_DIBATASI = 'PERMINTAAN_DIBATASI';
+    public const LOG_DISETUJUI = 'DISETUJUI';
+    public const LOG_DITOLAK = 'DITOLAK';
+    public const LOG_LINK_DIBUAT_ULANG = 'LINK_DIBUAT_ULANG';
+    public const LOG_DICABUT = 'DICABUT';
+    public const LOG_SALAH_TGL_LAHIR = 'SALAH_TGL_LAHIR';
+    public const LOG_BUKA_DIBATASI = 'BUKA_DIBATASI';
+    public const LOG_DIBUKA = 'DIBUKA';
+    public const LOG_LINK_KEDALUWARSA = 'LINK_KEDALUWARSA';
+    public const LOG_LINK_PERANGKAT_LAIN = 'LINK_PERANGKAT_LAIN';
+    public const LOG_LINK_TIDAK_DIKENAL = 'LINK_TIDAK_DIKENAL';
+
+    /** Label tampil kejadian log (urutan = urutan pilihan filter). */
+    public const LABEL_LOG = [
+        self::LOG_PERMINTAAN_COCOK => 'Permintaan cocok',
+        self::LOG_PERMINTAAN_TIDAK_COCOK => 'Permintaan tidak cocok',
+        self::LOG_PERMINTAAN_DIBATASI => 'Permintaan kena batas percobaan',
+        self::LOG_DISETUJUI => 'Disetujui',
+        self::LOG_DITOLAK => 'Ditolak',
+        self::LOG_LINK_DIBUAT_ULANG => 'Link dibuat ulang',
+        self::LOG_DICABUT => 'Akses dicabut',
+        self::LOG_SALAH_TGL_LAHIR => 'Salah tgl lahir di link',
+        self::LOG_BUKA_DIBATASI => 'Link dicabut otomatis (salah tgl lahir)',
+        self::LOG_DIBUKA => 'Link dibuka',
+        self::LOG_LINK_KEDALUWARSA => 'Link kedaluwarsa dicoba',
+        self::LOG_LINK_PERANGKAT_LAIN => 'Link dicoba di perangkat lain',
+        self::LOG_LINK_TIDAK_DIKENAL => 'Link tidak dikenal / dicabut',
+    ];
+
+    /** Kejadian yang patut dicurigai (ditandai merah di halaman log). */
+    public const LOG_MENCURIGAKAN = [
+        self::LOG_PERMINTAAN_DIBATASI,
+        self::LOG_SALAH_TGL_LAHIR,
+        self::LOG_BUKA_DIBATASI,
+        self::LOG_LINK_PERANGKAT_LAIN,
+        self::LOG_LINK_TIDAK_DIKENAL,
+    ];
+
+    private static ?bool $logTerpasang = null;
+
+    /** Kunci session browser pembuka; nilainya kunci acak yang hash-nya ada di BUKA_SESI_HASH. */
+    public const KUNCI_SESI = 'akses_rekam_medis_pasien';
+
+    public static function tabelTerpasang(): bool
+    {
+        try {
+            return (int) DB::selectOne("SELECT COUNT(*) AS jumlah FROM user_tables WHERE table_name = 'RSTXN_AKSES_RM_PASIENS'")->jumlah > 0;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Nomor HP → bentuk baku "08…" hanya angka. "+62 812-3456-789", "62812…", "812…" → "0812…".
+     * Hasil kosong bila tidak tampak seperti nomor HP Indonesia.
+     */
+    public static function seragamkanNomorWa(?string $nomor): string
+    {
+        $angka = preg_replace('/\D+/', '', (string) $nomor);
+
+        if (str_starts_with($angka, '62')) {
+            $angka = '0' . substr($angka, 2);
+        } elseif (str_starts_with($angka, '8')) {
+            $angka = '0' . $angka;
+        }
+
+        return preg_match('/^08\d{7,12}$/', $angka) ? $angka : '';
+    }
+
+    /**
+     * Kolom phone master bisa berisi lebih dari satu nomor ("0812… / 0857…"): cocok bila
+     * salah satunya sama dengan nomor yang diketik.
+     */
+    public static function nomorWaCocok(string $nomorIsianSeragam, ?string $phoneMaster): bool
+    {
+        if ($nomorIsianSeragam === '') {
+            return false;
+        }
+
+        foreach (preg_split('#[/,;|]+#', (string) $phoneMaster) as $potongan) {
+            if (self::seragamkanNomorWa($potongan) === $nomorIsianSeragam) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Pasien dengan NIK + tgl lahir (dd/mm/yyyy) tersebut: kolom reg_no, reg_name, phone. */
+    public static function cariPasien(string $nik, string $tglLahir): Collection
+    {
+        return DB::table('rsmst_pasiens')
+            ->select('reg_no', 'reg_name', 'phone')
+            ->where('nik_bpjs', $nik)
+            ->whereRaw("trunc(birth_date) = to_date(?, 'dd/mm/yyyy')", [$tglLahir])
+            ->get();
+    }
+
+    /** dd/mm/yyyy dan tanggalnya ada di kalender. */
+    public static function tanggalValid(string $tanggal): bool
+    {
+        return (bool) preg_match('#^(\d{2})/(\d{2})/(\d{4})$#', $tanggal, $bagian)
+            && checkdate((int) $bagian[2], (int) $bagian[1], (int) $bagian[3]);
+    }
+
+    public static function buatToken(): string
+    {
+        return bin2hex(random_bytes(32));
+    }
+
+    public static function hash(string $nilai): string
+    {
+        return hash('sha256', $nilai);
+    }
+
+    public static function sekarang(): Carbon
+    {
+        return Carbon::now(config('app.timezone'));
+    }
+
+    /**
+     * Status tampil, termasuk KEDALUWARSA yang tidak disimpan di tabel.
+     * $row butuh: status, token_batas_date, buka_batas_date (format Y-m-d H:i:s).
+     */
+    public static function statusTampil(object $row): string
+    {
+        $sekarang = self::sekarang();
+
+        if ($row->status === self::STATUS_DISETUJUI && filled($row->token_batas_date) && Carbon::parse($row->token_batas_date)->lte($sekarang)) {
+            return 'KEDALUWARSA';
+        }
+
+        if ($row->status === self::STATUS_DIBUKA && filled($row->buka_batas_date) && Carbon::parse($row->buka_batas_date)->lte($sekarang)) {
+            return 'KEDALUWARSA';
+        }
+
+        return $row->status;
+    }
+
+    public static function logTerpasang(): bool
+    {
+        if (self::$logTerpasang === null) {
+            try {
+                self::$logTerpasang = (int) DB::selectOne("SELECT COUNT(*) AS jumlah FROM user_tables WHERE table_name = 'RSTXN_LOG_AKSES_RMS'")->jumlah > 0;
+            } catch (\Throwable) {
+                self::$logTerpasang = false;
+            }
+        }
+
+        return self::$logTerpasang;
+    }
+
+    /**
+     * Catat satu kejadian ke RSTXN_LOG_AKSES_RMS. TIDAK PERNAH melempar galat: log gagal /
+     * tabel belum ada tidak boleh menggagalkan alur pasien maupun petugas.
+     *
+     * @param  array{akses_no?: int|null, reg_no?: string|null, nik?: string|null, keterangan?: string|null}  $data
+     */
+    public static function catatLog(string $kejadian, array $data = []): void
+    {
+        if (!self::logTerpasang()) {
+            return;
+        }
+
+        try {
+            $pengguna = auth()->user();
+            $nomorLog = (int) DB::selectOne('SELECT SEQ_LOG_AKSES_RMS.NEXTVAL AS nomor FROM DUAL')->nomor;
+
+            DB::table(self::TABEL_LOG)->insert([
+                'log_no' => $nomorLog,
+                'log_date' => self::sekarang(),
+                'kejadian' => self::potong($kejadian, 30),
+                'akses_no' => $data['akses_no'] ?? null,
+                'reg_no' => self::potong($data['reg_no'] ?? null, 20),
+                'nik' => self::potong($data['nik'] ?? null, 20),
+                'keterangan' => self::potong($data['keterangan'] ?? null, 300),
+                'user_name' => self::potong($pengguna ? ($pengguna->myuser_name ?: $pengguna->name) : null, 100),
+                'ip_address' => self::potong(request()->ip(), 45),
+                'user_agent' => self::potong(request()->userAgent(), 300),
+            ]);
+        } catch (\Throwable $galat) {
+            Log::warning('Akses rekam medis pasien: gagal mencatat log ' . $kejadian . ' — ' . $galat->getMessage());
+        }
+    }
+
+    public static function potong(?string $teks, int $panjang): ?string
+    {
+        return $teks === null ? null : mb_substr($teks, 0, $panjang);
+    }
+}

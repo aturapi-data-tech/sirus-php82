@@ -19,6 +19,14 @@ Route::livewire('/display/jadwal-poli', 'pages::display.jadwal-poli.jadwal-poli'
 Route::livewire('/display/antrian-poli-rj', 'pages::display.antrian-poli-rj.antrian-poli-rj')
     ->name('display.antrian-poli-rj');
 
+// Rekam medis oleh pasien — PUBLIK tanpa login. Permintaan (NIK + tgl lahir + WA) disetujui Manager Medis
+// di casemix.akses-rekam-medis-pasien; link aktif 10 menit setelah dibuka. Aturan: App\Support\AksesRekamMedisPasien.
+Route::livewire('/rekam-medis-saya', 'pages::rekam-medis-saya.permintaan-akses.permintaan-akses')
+    ->name('rekam-medis-saya');
+Route::livewire('/rekam-medis-saya/{token}', 'pages::rekam-medis-saya.lihat-rekam-medis.lihat-rekam-medis')
+    ->where('token', '[0-9a-f]{64}')
+    ->name('rekam-medis-saya.lihat');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('/dashboard', 'dashboard')->name('dashboard');
 });
@@ -343,6 +351,10 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/casemix/kronis-rj', 'pages::transaksi.casemix.rekap-kronis-rj.rekap-kronis-rj')
         ->name('casemix.kronis-rj');
 
+    // Persetujuan permintaan pasien melihat rekam medisnya (halaman publik /rekam-medis-saya).
+    Route::livewire('/casemix/akses-rekam-medis-pasien', 'pages::transaksi.casemix.akses-rekam-medis-pasien.akses-rekam-medis-pasien')
+        ->name('casemix.akses-rekam-medis-pasien');
+
     // Unduh hasil Gabung Berkas Massal Kronis RJ (ZIP, dibuat proses latar casemix:gabung-berkas-kronis-rj).
     Route::get('/casemix/kronis-rj/gabung-massal/{periode}', function (string $periode) {
         \Illuminate\Support\Facades\Gate::authorize('rj.daftar-bulanan.bukaBerkasBpjs');
@@ -655,6 +667,9 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
 
     Route::livewire('/database-monitor/log-cetak', 'pages::database-monitor.log-cetak.log-cetak')
         ->name('database-monitor.log-cetak');
+
+    Route::livewire('/database-monitor/log-akses-rekam-medis-pasien', 'pages::database-monitor.log-akses-rekam-medis-pasien.log-akses-rekam-medis-pasien')
+        ->name('database-monitor.log-akses-rekam-medis-pasien');
 
     Route::livewire('/database-monitor/monitor-server', 'pages::database-monitor.monitor-server.monitor-server')
         ->name('database-monitor.monitor-server');

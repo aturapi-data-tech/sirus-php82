@@ -17,5 +17,6 @@ return [
     'program' => [
         'CasemixKlaim',
         'ObatKronisRawatJalan',
+        'AksesRekamMedisPasien',
     ],
 ];
