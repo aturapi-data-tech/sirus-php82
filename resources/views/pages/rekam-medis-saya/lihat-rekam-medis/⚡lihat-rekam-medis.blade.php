@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use App\Support\AksesRekamMedisPasien;
 use App\Support\OracleLob;
+use App\Support\HasilLab;
+use App\Support\KategoriNilaiRujukanLab;
 use Carbon\Carbon;
 
 /*
@@ -200,7 +202,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         $this->resetPage();
     }
 
-    /** Ringkasan satu kunjungan dari JSON EMR — hanya field yang ditampilkan ke pasien. */
+    /** Ringkasan satu kunjungan dari JSON EMR — hanya field yang ditampilkan ke pasien (acuan: section Resume Medis SATUSEHAT). */
     private function ringkasanKunjungan(string $layanan, array $dataDaftar): array
     {
         $diagnosisList = collect($dataDaftar['diagnosis'] ?? [])
@@ -212,6 +214,13 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             ->values()
             ->all();
 
+        $tindakanList = collect($dataDaftar['procedure'] ?? [])
+            ->filter(fn($tindakan) => is_array($tindakan) && filled($tindakan['procedureDesc'] ?? ''))
+            ->map(fn($tindakan) => trim((string) $tindakan['procedureDesc']))
+            ->unique()
+            ->values()
+            ->all();
+
         $resumeMedis = '';
         if ($layanan === 'RI') {
             $resumeHtml = (string) data_get($dataDaftar, 'resumeMedis', '');
@@ -219,16 +228,45 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             $resumeMedis = trim(preg_replace("/\n{3,}/", "\n\n", html_entity_decode(strip_tags($resumeHtml), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
         }
 
+        $alergi = trim((string) data_get($dataDaftar, 'anamnesa.alergi.alergi', ''));
+        if ($alergi === '' && data_get($dataDaftar, 'anamnesa.alergi.adaAlergi') === 'Tidak') {
+            $alergi = 'Tidak ada';
+        }
+
+        $tindakLanjut = trim((string) data_get($dataDaftar, 'perencanaan.tindakLanjut.tindakLanjut', ''));
+        $keteranganTindakLanjut = trim((string) data_get($dataDaftar, 'perencanaan.tindakLanjut.keteranganTindakLanjut', ''));
+
         return [
-            'dokter' => (string) ($dataDaftar['drDesc'] ?? ''),
             'keluhanUtama' => trim((string) data_get($dataDaftar, 'anamnesa.keluhanUtama.keluhanUtama', '')),
+            'alergi' => $alergi,
+            'tandaVitalList' => $this->tandaVital($dataDaftar),
             'diagnosisList' => $diagnosisList,
             'diagnosisFreeText' => trim((string) ($dataDaftar['diagnosisFreeText'] ?? '')),
+            'tindakanList' => $tindakanList,
             'terapi' => $layanan === 'RI' ? '' : trim((string) data_get($dataDaftar, 'perencanaan.terapi.terapi', '')),
-            'tindakLanjut' => $layanan === 'RI' ? trim((string) data_get($dataDaftar, 'perencanaan.tindakLanjut.tindakLanjut', '')) : '',
+            'tindakLanjut' => trim($tindakLanjut . ($keteranganTindakLanjut !== '' && $keteranganTindakLanjut !== $tindakLanjut ? ' — ' . $keteranganTindakLanjut : '')),
             'tglPulang' => $layanan === 'RI' ? trim((string) data_get($dataDaftar, 'perencanaan.tindakLanjut.tglPulang', '')) : '',
             'resumeMedis' => $resumeMedis,
         ];
+    }
+
+    /** Tanda vital & antropometri yang terisi: [label => nilai bersatuan]. */
+    private function tandaVital(array $dataDaftar): array
+    {
+        $nilai = fn(string $jalur) => trim((string) data_get($dataDaftar, $jalur, ''));
+
+        $sistolik = $nilai('pemeriksaan.tandaVital.sistolik');
+        $diastolik = $nilai('pemeriksaan.tandaVital.distolik');
+
+        return array_filter([
+            'Tekanan Darah' => $sistolik !== '' && $diastolik !== '' ? $sistolik . '/' . $diastolik . ' mmHg' : '',
+            'Nadi' => $nilai('pemeriksaan.tandaVital.frekuensiNadi') !== '' ? $nilai('pemeriksaan.tandaVital.frekuensiNadi') . ' x/menit' : '',
+            'Napas' => $nilai('pemeriksaan.tandaVital.frekuensiNafas') !== '' ? $nilai('pemeriksaan.tandaVital.frekuensiNafas') . ' x/menit' : '',
+            'Suhu' => $nilai('pemeriksaan.tandaVital.suhu') !== '' ? $nilai('pemeriksaan.tandaVital.suhu') . ' °C' : '',
+            'SpO2' => $nilai('pemeriksaan.tandaVital.spo') !== '' ? $nilai('pemeriksaan.tandaVital.spo') . ' %' : '',
+            'Berat Badan' => $nilai('pemeriksaan.nutrisi.bb') !== '' ? $nilai('pemeriksaan.nutrisi.bb') . ' kg' : '',
+            'Tinggi Badan' => $nilai('pemeriksaan.nutrisi.tb') !== '' ? $nilai('pemeriksaan.nutrisi.tb') . ' cm' : '',
+        ], fn($teks) => $teks !== '');
     }
 
     /** CLOB hanya dibaca untuk kunjungan di halaman aktif (pola OracleLob::readMany). */
@@ -254,6 +292,120 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         }
 
         return $ringkasan;
+    }
+
+    /** Batasi query penunjang ke kunjungan di halaman aktif: (kolom layanan, kolom nomor) per jalur. */
+    private function saringKunjunganHalaman($query, $kunjunganList, string $kolomLayanan, string $kolomNomor): void
+    {
+        $nomorPerLayanan = collect($kunjunganList->items())->groupBy('layanan_status')->map(fn($kunjungan) => $kunjungan->pluck('txn_no')->all());
+
+        $query->where(function ($subQuery) use ($nomorPerLayanan, $kolomLayanan, $kolomNomor) {
+            foreach ($nomorPerLayanan as $layanan => $nomorList) {
+                $subQuery->orWhere(fn($jalur) => $jalur->where($kolomLayanan, $layanan)->whereIn($kolomNomor, $nomorList));
+            }
+        });
+    }
+
+    /**
+     * Hasil lab per kunjungan — HANYA pemeriksaan berstatus 'H' (Selesai/divalidasi) dan item yang
+     * sudah berhasil; yang masih proses tidak ditampilkan ke pasien. Status Tinggi/Rendah dari
+     * lab_result_status (rentang normal), sama dengan display RM; ambang kritis tidak ditampilkan.
+     */
+    private function hasilLabHalaman($kunjunganList, string $regNo): array
+    {
+        if (empty($kunjunganList->items())) {
+            return [];
+        }
+
+        $query = DB::table('lbtxn_checkuphdrs as hd')
+            ->join('lbtxn_checkupdtls as dt', 'dt.checkup_no', '=', 'hd.checkup_no')
+            ->join('lbmst_clabitems as it', 'it.clabitem_id', '=', 'dt.clabitem_id')
+            ->join('lbmst_clabs as kl', 'kl.clab_id', '=', 'it.clab_id')
+            ->join('rsmst_pasiens as ps', 'ps.reg_no', '=', 'hd.reg_no')
+            ->select(
+                'hd.checkup_no', 'hd.status_rjri', 'hd.ref_no', 'kl.clab_desc', 'kl.app_seq', 'it.item_seq',
+                'it.clabitem_id', 'it.clabitem_desc', 'dt.lab_result', 'dt.lab_result_status',
+                'it.unit_desc', 'it.unit_convert', 'it.lowhigh_status', 'it.normal_m', 'it.normal_f',
+                'it.low_limit_m', 'it.low_limit_f', 'it.high_limit_m', 'it.high_limit_f', 'ps.sex',
+                DB::raw("to_char(hd.checkup_date, 'dd/mm/yyyy hh24:mi') as tgl_periksa"),
+            )
+            ->where('hd.reg_no', $regNo)
+            ->where('hd.checkup_status', 'H')
+            ->whereRaw("nvl(it.hidden_status, 'N') = 'N'")
+            ->whereNotNull('dt.lab_result');
+        $this->saringKunjunganHalaman($query, $kunjunganList, 'hd.status_rjri', 'hd.ref_no');
+
+        $hasilPerKunjungan = [];
+        foreach ($query->orderBy('hd.checkup_no')->orderBy('kl.app_seq')->orderBy('it.item_seq')->get() as $row) {
+            $perempuan = strtoupper((string) $row->sex) === 'P';
+            $status = strtoupper(trim((string) $row->lab_result_status));
+
+            $keterangan = match (true) {
+                ($row->lowhigh_status ?? '') === KategoriNilaiRujukanLab::JENIS => KategoriNilaiRujukanLab::labelHasil((string) $row->clabitem_id, (string) $row->lab_result),
+                in_array($status, ['H', 'HH', 'HIGH'], true) => 'Tinggi',
+                in_array($status, ['L', 'LL', 'LOW'], true) => 'Rendah',
+                $status === 'R' => 'Abnormal',
+                $status === 'B' => 'Borderline',
+                default => '',
+            };
+
+            $hasilPerKunjungan[$row->status_rjri . '-' . $row->ref_no][] = [
+                'kelompok' => trim((string) $row->clab_desc),
+                'tglPeriksa' => $row->tgl_periksa,
+                'pemeriksaan' => ltrim(trim((string) $row->clabitem_desc), '*'),
+                'hasil' => trim(HasilLab::teksTampil($row->lab_result, $row->unit_convert, $row->lowhigh_status) . ' ' . $row->unit_desc),
+                'nilaiRujukan' => $this->nilaiRujukanLab($row, $perempuan),
+                'keterangan' => $keterangan,
+                'diLuarNormal' => in_array($keterangan, ['Tinggi', 'Rendah', 'Abnormal'], true),
+            ];
+        }
+
+        return $hasilPerKunjungan;
+    }
+
+    private function nilaiRujukanLab(object $row, bool $perempuan): string
+    {
+        $batasBawah = (string) ($perempuan ? $row->low_limit_f : $row->low_limit_m);
+        $batasAtas = (string) ($perempuan ? $row->high_limit_f : $row->high_limit_m);
+        $satuan = (string) $row->unit_desc;
+
+        if (($row->lowhigh_status ?? '') === 'Y' && ($batasBawah !== '' || $batasAtas !== '')) {
+            $tampil = fn(string $batas) => HasilLab::teksTampil($batas, $row->unit_convert, $row->lowhigh_status);
+
+            return trim(match (true) {
+                $batasBawah !== '' && $batasAtas !== '' => $tampil($batasBawah) . ' – ' . $tampil($batasAtas),
+                $batasBawah === '' => '< ' . $tampil($batasAtas),
+                default => '> ' . $tampil($batasBawah),
+            } . ' ' . $satuan);
+        }
+
+        $teks = trim((string) ($perempuan ? $row->normal_f : $row->normal_m));
+
+        return $teks !== '' ? trim($teks . ' ' . $satuan) : '-';
+    }
+
+    /** Pemeriksaan radiologi per kunjungan: nama pemeriksaan + apakah hasil bacaan sudah ada. */
+    private function radiologiHalaman($kunjunganList, string $regNo): array
+    {
+        if (empty($kunjunganList->items())) {
+            return [];
+        }
+
+        $query = DB::table('rsview_rads')
+            ->select('rad_rjri', 'txn_no', 'txn_no_dtl', 'rad_desc', 'rad_upload_pdf', DB::raw("to_char(rad_date, 'dd/mm/yyyy hh24:mi') as tgl_periksa"))
+            ->where('reg_no', $regNo);
+        $this->saringKunjunganHalaman($query, $kunjunganList, 'rad_rjri', 'txn_no');
+
+        $radiologiPerKunjungan = [];
+        foreach ($query->orderBy('rad_date')->get() as $row) {
+            $radiologiPerKunjungan[$row->rad_rjri . '-' . $row->txn_no][] = [
+                'pemeriksaan' => trim((string) $row->rad_desc),
+                'tglPeriksa' => $row->tgl_periksa,
+                'hasilAda' => filled($row->rad_upload_pdf),
+            ];
+        }
+
+        return $radiologiPerKunjungan;
     }
 
     public function with(): array
@@ -286,6 +438,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'pasien' => $pasien,
             'kunjunganList' => $kunjunganList,
             'ringkasanPerKunjungan' => $this->ringkasanHalaman($kunjunganList),
+            'hasilLabPerKunjungan' => $this->hasilLabHalaman($kunjunganList, (string) $rowAkses->reg_no),
+            'radiologiPerKunjungan' => $this->radiologiHalaman($kunjunganList, (string) $rowAkses->reg_no),
             'sisaDetik' => max(0, (int) AksesRekamMedisPasien::sekarang()->diffInSeconds(Carbon::parse($rowAkses->buka_batas_date, config('app.timezone')), false)),
         ];
     }
@@ -293,8 +447,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 ?>
 
 <div class="relative min-h-screen bg-surface-soft">
-    <div class="w-full max-w-3xl px-4 py-6 mx-auto">
-        <div class="flex items-center gap-3 mb-6">
+    <div class="w-full px-4 py-6 lg:px-8">
+        <div class="flex flex-wrap items-center gap-3 mb-6">
             <img src="{{ asset('images/Logo Persegi.png') }}" alt="Logo rumah sakit" class="w-auto h-14 shrink-0">
             <div class="flex-1">
                 <h1 class="text-xl font-bold leading-tight text-brand-green">Rekam Medis Saya</h1>
@@ -335,7 +489,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 </form>
             </div>
         @elseif ($keadaan === 'AKTIF')
-            <div class="p-4 mb-4 border shadow-sm bg-canvas border-hairline rounded-2xl">
+            <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 p-4 mb-4 border shadow-sm bg-canvas border-hairline rounded-2xl">
                 <div class="text-lg font-semibold text-ink">{{ $pasien->reg_name ?? '-' }}</div>
                 <div class="text-sm text-muted">
                     No RM <span class="font-mono">{{ $pasien->reg_no ?? '-' }}</span>
@@ -343,10 +497,13 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 </div>
             </div>
 
-            <div class="space-y-3">
+            <div class="space-y-4">
                 @forelse ($kunjunganList as $row)
                     @php
-                        $ringkasan = $ringkasanPerKunjungan[$row->layanan_status . '-' . $row->txn_no] ?? [];
+                        $kunciKunjungan = $row->layanan_status . '-' . $row->txn_no;
+                        $ringkasan = $ringkasanPerKunjungan[$kunciKunjungan] ?? [];
+                        $hasilLabList = $hasilLabPerKunjungan[$kunciKunjungan] ?? [];
+                        $radiologiList = $radiologiPerKunjungan[$kunciKunjungan] ?? [];
                         $namaLayanan = match ($row->layanan_status) {
                             'RJ' => 'Rawat Jalan',
                             'UGD' => 'Gawat Darurat',
@@ -354,69 +511,154 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                             default => $row->layanan_status,
                         };
                     @endphp
-                    <div wire:key="kunjungan-{{ $row->layanan_status }}-{{ $row->txn_no }}"
-                        class="p-4 border shadow-sm bg-canvas border-hairline rounded-2xl">
-                        <div class="flex flex-wrap items-center gap-2 mb-3">
+                    <div wire:key="kunjungan-{{ $kunciKunjungan }}"
+                        class="border shadow-sm bg-canvas border-hairline rounded-2xl">
+                        {{-- Kepala kunjungan: kolom poli dari rsview_ermstatus sudah memuat "dokter / poli". --}}
+                        <div class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-hairline">
                             <x-badge variant="{{ $row->layanan_status === 'RI' ? 'purple' : ($row->layanan_status === 'UGD' ? 'danger' : 'info') }}">
                                 {{ $namaLayanan }}
                             </x-badge>
                             <span class="font-mono text-sm text-muted">{{ $row->tgl_kunjungan }}</span>
                             <span class="text-sm font-semibold text-ink">{{ $row->poli ?: '-' }}</span>
-                            @if (filled($ringkasan['dokter'] ?? ''))
-                                <span class="text-sm text-body">· {{ $ringkasan['dokter'] }}</span>
-                            @endif
                         </div>
 
-                        <dl class="space-y-2 text-sm">
-                            @if (filled($ringkasan['keluhanUtama'] ?? ''))
+                        <div class="grid grid-cols-1 gap-4 p-4 text-sm lg:grid-cols-3">
+                            {{-- Anamnesis & pemeriksaan --}}
+                            <div class="space-y-3">
                                 <div>
-                                    <dt class="font-semibold text-ink">Keluhan Utama</dt>
-                                    <dd class="whitespace-pre-line text-body">{{ $ringkasan['keluhanUtama'] }}</dd>
+                                    <div class="font-semibold text-ink">Keluhan Utama</div>
+                                    <div class="whitespace-pre-line text-body">{{ ($ringkasan['keluhanUtama'] ?? '') ?: '-' }}</div>
                                 </div>
-                            @endif
-
-                            <div>
-                                <dt class="font-semibold text-ink">Diagnosis</dt>
-                                <dd class="text-body">
-                                    @forelse ($ringkasan['diagnosisList'] ?? [] as $diagnosis)
-                                        <div><span class="font-mono">{{ $diagnosis['kode'] }}</span> {{ $diagnosis['nama'] }}</div>
-                                    @empty
-                                        @if (blank($ringkasan['diagnosisFreeText'] ?? ''))
-                                            <span class="text-muted">-</span>
-                                        @endif
-                                    @endforelse
-                                    @if (filled($ringkasan['diagnosisFreeText'] ?? ''))
-                                        <div class="whitespace-pre-line">{{ $ringkasan['diagnosisFreeText'] }}</div>
-                                    @endif
-                                </dd>
+                                <div>
+                                    <div class="font-semibold text-ink">Alergi</div>
+                                    <div class="whitespace-pre-line text-body">{{ ($ringkasan['alergi'] ?? '') ?: '-' }}</div>
+                                </div>
+                                @if (!empty($ringkasan['tandaVitalList']))
+                                    <div>
+                                        <div class="font-semibold text-ink">Tanda Vital</div>
+                                        <dl class="grid grid-cols-2 gap-x-4 gap-y-1 mt-1">
+                                            @foreach ($ringkasan['tandaVitalList'] as $labelTandaVital => $nilaiTandaVital)
+                                                <div>
+                                                    <dt class="text-xs text-muted">{{ $labelTandaVital }}</dt>
+                                                    <dd class="font-mono text-body">{{ $nilaiTandaVital }}</dd>
+                                                </div>
+                                            @endforeach
+                                        </dl>
+                                    </div>
+                                @endif
                             </div>
 
-                            @if (filled($ringkasan['terapi'] ?? ''))
+                            {{-- Diagnosis & tindakan --}}
+                            <div class="space-y-3">
                                 <div>
-                                    <dt class="font-semibold text-ink">Terapi</dt>
-                                    <dd class="break-words whitespace-pre-line text-body">{{ $ringkasan['terapi'] }}</dd>
-                                </div>
-                            @endif
-
-                            @if (filled($ringkasan['tindakLanjut'] ?? ''))
-                                <div>
-                                    <dt class="font-semibold text-ink">Tindak Lanjut</dt>
-                                    <dd class="text-body">
-                                        {{ $ringkasan['tindakLanjut'] }}
-                                        @if (filled($ringkasan['tglPulang'] ?? ''))
-                                            — {{ $ringkasan['tglPulang'] }}
+                                    <div class="font-semibold text-ink">Diagnosis</div>
+                                    <div class="text-body">
+                                        @forelse ($ringkasan['diagnosisList'] ?? [] as $diagnosis)
+                                            <div><span class="font-mono">{{ $diagnosis['kode'] }}</span> {{ $diagnosis['nama'] }}</div>
+                                        @empty
+                                            @if (blank($ringkasan['diagnosisFreeText'] ?? ''))
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        @endforelse
+                                        @if (filled($ringkasan['diagnosisFreeText'] ?? ''))
+                                            <div class="whitespace-pre-line">{{ $ringkasan['diagnosisFreeText'] }}</div>
                                         @endif
-                                    </dd>
+                                    </div>
                                 </div>
-                            @endif
+                                @if (!empty($ringkasan['tindakanList']))
+                                    <div>
+                                        <div class="font-semibold text-ink">Tindakan</div>
+                                        <ul class="list-disc list-inside text-body">
+                                            @foreach ($ringkasan['tindakanList'] as $namaTindakan)
+                                                <li>{{ $namaTindakan }}</li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                @endif
+                            </div>
 
-                            @if (filled($ringkasan['resumeMedis'] ?? ''))
+                            {{-- Obat & tindak lanjut --}}
+                            <div class="space-y-3">
+                                @if ($row->layanan_status !== 'RI')
+                                    <div>
+                                        <div class="font-semibold text-ink">Obat / Terapi</div>
+                                        <div class="break-words whitespace-pre-line text-body">{{ ($ringkasan['terapi'] ?? '') ?: '-' }}</div>
+                                    </div>
+                                @endif
                                 <div>
-                                    <dt class="font-semibold text-ink">Resume Medis</dt>
-                                    <dd class="break-words whitespace-pre-line text-body">{{ $ringkasan['resumeMedis'] }}</dd>
+                                    <div class="font-semibold text-ink">Tindak Lanjut</div>
+                                    <div class="text-body">
+                                        {{ ($ringkasan['tindakLanjut'] ?? '') ?: '-' }}
+                                        @if (filled($ringkasan['tglPulang'] ?? ''))
+                                            <div class="text-muted">Pulang {{ $ringkasan['tglPulang'] }}</div>
+                                        @endif
+                                    </div>
                                 </div>
-                            @endif
-                        </dl>
+                            </div>
+                        </div>
+
+                        @if (filled($ringkasan['resumeMedis'] ?? ''))
+                            <div class="px-4 pb-4 text-sm">
+                                <div class="font-semibold text-ink">Resume Medis</div>
+                                <div class="p-3 mt-1 break-words whitespace-pre-line border rounded-lg text-body border-hairline bg-surface-soft">{{ $ringkasan['resumeMedis'] }}</div>
+                            </div>
+                        @endif
+
+                        @if (!empty($hasilLabList))
+                            <div class="px-4 pb-4 text-sm">
+                                <div class="mb-1 font-semibold text-ink">Hasil Laboratorium</div>
+                                <div class="overflow-x-auto border rounded-lg border-hairline">
+                                    <table class="w-full min-w-[36rem]">
+                                        <thead class="text-xs text-left uppercase bg-surface-soft text-muted">
+                                            <tr>
+                                                <th class="px-3 py-2 w-[40%]">Pemeriksaan</th>
+                                                <th class="px-3 py-2 w-[20%]">Hasil</th>
+                                                <th class="px-3 py-2 w-[25%]">Nilai Rujukan</th>
+                                                <th class="px-3 py-2 w-[15%]">Keterangan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-hairline">
+                                            @foreach (collect($hasilLabList)->groupBy('kelompok') as $namaKelompok => $hasilKelompokList)
+                                                <tr class="bg-surface-soft">
+                                                    <td colspan="4" class="px-3 py-1.5 text-xs font-semibold uppercase text-body">
+                                                        {{ $namaKelompok }}
+                                                        <span class="font-normal normal-case text-muted">· {{ $hasilKelompokList->first()['tglPeriksa'] }}</span>
+                                                    </td>
+                                                </tr>
+                                                @foreach ($hasilKelompokList as $hasilLab)
+                                                    <tr>
+                                                        <td class="px-3 py-1.5 text-body">{{ $hasilLab['pemeriksaan'] }}</td>
+                                                        <td @class(['px-3 py-1.5 font-mono', 'font-bold text-red-700' => $hasilLab['diLuarNormal'], 'text-ink' => !$hasilLab['diLuarNormal']])>{{ $hasilLab['hasil'] }}</td>
+                                                        <td class="px-3 py-1.5 text-muted">{{ $hasilLab['nilaiRujukan'] }}</td>
+                                                        <td @class(['px-3 py-1.5', 'font-semibold text-red-700' => $hasilLab['diLuarNormal'], 'text-body' => !$hasilLab['diLuarNormal']])>{{ $hasilLab['keterangan'] }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="mt-1 text-xs text-muted">Hanya hasil yang sudah selesai diperiksa. Konsultasikan arti hasil dengan dokter Anda.</div>
+                            </div>
+                        @endif
+
+                        @if (!empty($radiologiList))
+                            <div class="px-4 pb-4 text-sm">
+                                <div class="mb-1 font-semibold text-ink">Pemeriksaan Radiologi</div>
+                                <ul class="space-y-1">
+                                    @foreach ($radiologiList as $radiologi)
+                                        <li class="flex flex-wrap items-center gap-2">
+                                            <span class="text-body">{{ $radiologi['pemeriksaan'] }}</span>
+                                            <span class="font-mono text-xs text-muted">{{ $radiologi['tglPeriksa'] }}</span>
+                                            @if ($radiologi['hasilAda'])
+                                                <x-badge variant="success">Hasil sudah ada</x-badge>
+                                            @else
+                                                <x-badge variant="gray">Dalam proses</x-badge>
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
                     </div>
                 @empty
                     <div class="p-6 text-sm text-center border bg-canvas border-hairline rounded-2xl text-muted">
