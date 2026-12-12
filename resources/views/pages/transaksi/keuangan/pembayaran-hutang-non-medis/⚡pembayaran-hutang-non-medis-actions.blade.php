@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Database\QueryException;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Support\Keuangan\SaldoDpSupplier;
+use App\Support\Keuangan\RiwayatBayarHutang;
 
 new class extends Component {
     use WithRenderVersioningTrait;
@@ -558,62 +559,15 @@ new class extends Component {
     }
 
     /**
-     * Riwayat pembayaran satu nota dari receivepayments (sumber titipan), terbaru di atas.
-     * Akun kas & shift diambil dari cashout pasangannya (cashoutdtls rcv_no + cashout_date sama);
-     * pembayaran lama tanpa pasangan tetap tampil dengan akun "-".
+     * Riwayat pembayaran satu nota (data dari App\Support\Keuangan\RiwayatBayarHutang — sumber yang
+     * sama dengan tab Pembayaran di Penerimaan) + hak hapus salah bayar per baris.
      */
     protected function ambilRiwayatBayar(string $rcvNo): array
     {
-        $bayar = DB::table('imtxn_receivepaymentsnon as p')
-            ->leftJoin('immst_employers as e', 'p.emp_id', '=', 'e.emp_id')
-            ->select([
-                'p.rcvp_no', 'p.rcvp_value',
-                DB::raw("to_char(p.rcvp_date,'dd/mm/yyyy hh24:mi:ss') as tgl"),
-                'e.emp_name',
-            ])
-            ->where('p.rcv_no', $rcvNo)
-            ->orderByDesc('p.rcvp_date')
-            ->orderByDesc('p.rcvp_no')
-            ->get();
-
-        $cashout = DB::table('imtxn_cashoutdtlsnon as d')
-            ->join('imtxn_cashouthdrsnon as h', 'h.cashout_no', '=', 'd.cashout_no')
-            ->leftJoin('acmst_accounts as a', 'a.acc_id', '=', 'h.acc_id')
-            ->select([
-                DB::raw("to_char(h.cashout_date,'dd/mm/yyyy hh24:mi:ss') as tgl"),
-                'h.cashout_no', 'h.shift', 'h.acc_id', 'a.acc_name', 'h.cashout_desc',
-                DB::raw('NVL(h.cashout_value_topup,0) as nilai_dp'),
-            ])
-            ->where('d.rcv_no', $rcvNo)
-            ->get()
-            ->groupBy('tgl');
-
-        // Nota lain yang ikut ditutup kas keluar yang sama — untuk pesan konfirmasi hapus.
-        $notaSekas = DB::table('imtxn_cashoutdtlsnon')
-            ->whereIn('cashout_no', $cashout->flatten()->pluck('cashout_no')->unique()->all() ?: [-1])
-            ->get(['cashout_no', 'rcv_no'])
-            ->groupBy('cashout_no')
-            ->map(fn ($baris) => $baris->pluck('rcv_no')->map(fn ($no) => (string) $no)->unique()->values()->all());
-
-        return $bayar->map(function ($row) use ($cashout, $notaSekas) {
-            $pasangan = $cashout->get($row->tgl)?->first();
-            $cashoutNo = (string) ($pasangan->cashout_no ?? '');
-
-            return [
-                'id'        => (int) $row->rcvp_no,
-                'tgl'       => (string) $row->tgl,
-                'nominal'   => (int) round((float) $row->rcvp_value),
-                'petugas'   => (string) ($row->emp_name ?? ''),
-                'cashoutNo' => (string) ($pasangan->cashout_no ?? ''),
-                'shift'     => (string) ($pasangan->shift ?? ''),
-                'accId'     => (float) ($pasangan->nilai_dp ?? 0) > 0 ? '' : (string) ($pasangan->acc_id ?? ''),
-                'accName'   => (float) ($pasangan->nilai_dp ?? 0) > 0 ? 'Saldo DP' : (string) ($pasangan->acc_name ?? ''),
-                'notaSekas' => $cashoutNo !== '' ? ($notaSekas[$cashoutNo] ?? []) : [],
-                'angsuranAwal' => str_starts_with((string) ($pasangan->cashout_desc ?? ''), 'Angsuran Awal'),
-                'bolehHapus' => $cashoutNo !== ''
-                    && $this->bolehHapusPembayaran((string) $row->tgl, (string) ($pasangan->cashout_desc ?? '')),
-            ];
-        })->all();
+        return array_map(fn (array $row) => $row + [
+            'bolehHapus' => $row['cashoutNo'] !== ''
+                && $this->bolehHapusPembayaran($row['tgl'], $row['keterangan']),
+        ], RiwayatBayarHutang::nota(SaldoDpSupplier::JENIS_NON_MEDIS, $rcvNo));
     }
 
     protected function bolehHapusPembayaran(string $tanggal, string $keterangan): bool

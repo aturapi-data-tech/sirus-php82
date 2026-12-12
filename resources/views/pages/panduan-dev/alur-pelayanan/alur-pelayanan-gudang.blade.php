@@ -13,10 +13,10 @@
                         <div class="ds-card-outline mb-6" style="padding:20px">
                             @include('pages.panduan-dev.alur-pelayanan.partial-pipeline', ['steps' => [
                                 ['chip' => null, 'judul' => 'Barang + faktur datang', 'sub' => 'dari PBF / supplier'],
-                                ['chip' => 'Gudang', 'judul' => 'Entri penerimaan', 'sub' => 'supplier · item · qty · harga beli', 'chipWarna' => 'sky'],
+                                ['chip' => 'Gudang', 'judul' => 'Entri penerimaan', 'sub' => 'nota Daftar Tunggu · tiap baris langsung tersimpan', 'chipWarna' => 'sky'],
                                 ['chip' => 'cek', 'judul' => 'Harga vs master', 'sub' => 'beda? tawarkan update master', 'chipWarna' => 'amber'],
                                 ['chip' => null, 'judul' => 'Hitung total', 'sub' => 'Diskon → PPN → Materai → Bayar'],
-                                ['chip' => 'posting', 'judul' => 'Simpan & Posting', 'sub' => 'Lunas / Hutang', 'chipWarna' => 'sky'],
+                                ['chip' => 'posting', 'judul' => 'Posting', 'sub' => 'tab Pembayaran · Lunas / Hutang', 'chipWarna' => 'sky'],
                                 ['chip' => 'stok +', 'judul' => 'Masuk gudang', 'sub' => 'siap ditransfer', 'chipWarna' => 'green'],
                             ]])
                         </div>
