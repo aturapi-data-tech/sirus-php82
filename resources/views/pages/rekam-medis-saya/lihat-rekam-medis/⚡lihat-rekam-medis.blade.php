@@ -44,11 +44,11 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
     private const BAGIAN = [
         'rangkuman' => 'Rangkuman',
+        'kunjungan' => 'Riwayat Kunjungan',
         'diagnosis' => 'Diagnosis',
         'obat' => 'Obat',
         'laboratorium' => 'Laboratorium',
         'radiologi' => 'Radiologi',
-        'kunjungan' => 'Riwayat Kunjungan',
         'akses' => 'Riwayat Akses',
     ];
 
@@ -805,17 +805,6 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 <h1 class="text-xl font-bold leading-tight text-brand-green">Rekam Medis Saya</h1>
                 <div class="mt-1.5 h-0.5 w-24 bg-brand-lime"></div>
             </div>
-
-            @if ($keadaan === 'AKTIF')
-                {{-- Hitung mundur hanya tampilan; batas sebenarnya dicek server di setiap request. --}}
-                <div wire:key="hitung-mundur" x-data="{ sisa: {{ (int) $sisaDetik }} }"
-                    x-init="const pewaktu = setInterval(() => { if (sisa > 0) { sisa--; } if (sisa === 0) { clearInterval(pewaktu); $wire.$refresh(); } }, 1000)"
-                    class="px-3 py-1.5 text-sm font-semibold rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
-                    Sisa waktu
-                    <span class="font-mono"
-                        x-text="String(Math.floor(sisa / 60)).padStart(2, '0') + ':' + String(sisa % 60).padStart(2, '0')"></span>
-                </div>
-            @endif
         </div>
 
         @if ($keadaan === 'SIAP_DIBUKA')
@@ -844,29 +833,41 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 $namaLayananList = ['RJ' => 'Rawat Jalan', 'UGD' => 'Gawat Darurat', 'RI' => 'Rawat Inap'];
                 $warnaLayananList = ['RJ' => 'info', 'UGD' => 'danger', 'RI' => 'purple'];
             @endphp
-            {{-- Nama disamarkan (pola SSRME): layar bisa terlihat/terfoto orang lain. --}}
-            <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 mb-4 p-4 border shadow-sm bg-canvas border-hairline rounded-2xl">
-                <div class="text-lg font-semibold tracking-wide text-ink">{{ $namaTersamar ?: '-' }}</div>
-                <div class="text-sm text-muted">
-                    No RM <span class="font-mono">{{ $pasien->reg_no ?? '-' }}</span>
-                    · Tgl lahir {{ $pasien->tgl_lahir ?? '-' }}
-                </div>
-            </div>
-
             <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
-                {{-- Menu bagian: daftar kiri di layar lebar, baris geser di HP. --}}
-                <nav class="flex gap-1 p-2 overflow-x-auto border shadow-sm lg:flex-col lg:w-56 shrink-0 bg-canvas border-hairline rounded-2xl">
-                    @foreach ($bagianList as $kodeBagian => $labelBagian)
-                        <button type="button" wire:click="pilihBagian('{{ $kodeBagian }}')" wire:key="menu-{{ $kodeBagian }}"
-                            @class([
-                                'px-3 py-2 text-sm text-left rounded-lg whitespace-nowrap',
-                                'font-semibold bg-brand-green text-white' => $bagianAktif === $kodeBagian,
-                                'text-body hover:bg-surface-soft' => $bagianAktif !== $kodeBagian,
-                            ])>
-                            {{ $labelBagian }}
-                        </button>
-                    @endforeach
-                </nav>
+                {{-- Kolom kiri menempel saat digulir: identitas (nama disamarkan, pola SSRME — layar bisa
+                     terlihat/terfoto orang lain) + sisa waktu + menu bagian, supaya area isi di kanan
+                     selebar & setinggi mungkin. Di HP jadi pita atas yang menempel. --}}
+                <aside class="sticky top-0 z-20 space-y-2 lg:top-4 lg:w-64 shrink-0">
+                    <div class="p-3 space-y-1 border shadow-sm lg:p-4 bg-canvas border-hairline rounded-2xl">
+                        <div class="text-base font-semibold tracking-wide break-words text-ink">{{ $namaTersamar ?: '-' }}</div>
+                        <div class="text-sm text-muted">
+                            No RM <span class="font-mono">{{ $pasien->reg_no ?? '-' }}</span>
+                        </div>
+                        <div class="text-sm text-muted">Tgl lahir {{ $pasien->tgl_lahir ?? '-' }}</div>
+                        {{-- Hitung mundur hanya tampilan; batas sebenarnya dicek server di setiap request. --}}
+                        <div wire:key="hitung-mundur" x-data="{ sisa: {{ (int) $sisaDetik }} }"
+                            x-init="const pewaktu = setInterval(() => { if (sisa > 0) { sisa--; } if (sisa === 0) { clearInterval(pewaktu); $wire.$refresh(); } }, 1000)"
+                            class="flex items-center justify-between px-3 py-1.5 mt-2 text-sm font-semibold rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
+                            Sisa waktu
+                            <span class="font-mono"
+                                x-text="String(Math.floor(sisa / 60)).padStart(2, '0') + ':' + String(sisa % 60).padStart(2, '0')"></span>
+                        </div>
+                    </div>
+
+                    {{-- Menu bagian: daftar di layar lebar, baris geser di HP. --}}
+                    <nav class="flex gap-1 p-2 overflow-x-auto border shadow-sm lg:flex-col bg-canvas border-hairline rounded-2xl">
+                        @foreach ($bagianList as $kodeBagian => $labelBagian)
+                            <button type="button" wire:click="pilihBagian('{{ $kodeBagian }}')" wire:key="menu-{{ $kodeBagian }}"
+                                @class([
+                                    'px-3 py-2 text-sm text-left rounded-lg whitespace-nowrap',
+                                    'font-semibold bg-brand-green text-white' => $bagianAktif === $kodeBagian,
+                                    'text-body hover:bg-surface-soft' => $bagianAktif !== $kodeBagian,
+                                ])>
+                                {{ $labelBagian }}
+                            </button>
+                        @endforeach
+                    </nav>
+                </aside>
 
                 <div class="flex-1 min-w-0" wire:loading.class="opacity-50" wire:target="pilihBagian">
                     @if ($bagianAktif === 'rangkuman')
