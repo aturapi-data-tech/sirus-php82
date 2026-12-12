@@ -131,6 +131,18 @@ class AksesRekamMedisPasien
         return false;
     }
 
+    /** Kolom phone master berisi setidaknya satu nomor HP yang sah (bukan kosong / "-" / sampah). */
+    public static function punyaNomorHp(?string $phoneMaster): bool
+    {
+        foreach (preg_split('#[/,;|]+#', (string) $phoneMaster) as $potongan) {
+            if (self::seragamkanNomorWa($potongan) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Pasien dengan NIK + tgl lahir (dd/mm/yyyy) tersebut: kolom reg_no, reg_name, phone. */
     public static function cariPasien(string $nik, string $tglLahir): Collection
     {

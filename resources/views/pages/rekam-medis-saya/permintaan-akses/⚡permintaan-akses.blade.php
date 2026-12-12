@@ -141,7 +141,13 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         if ($pasienList->isEmpty()) {
             $keterangan = 'NIK + tgl lahir tidak ditemukan di master pasien';
         } elseif ($pasienCocokList->isEmpty()) {
-            $keterangan = 'Nomor WA berbeda dengan master pasien (No RM ' . $pasienList->pluck('reg_no')->implode(', ') . ')';
+            // Dibedakan untuk PETUGAS saja (layar pasien tetap sama): nomor kosong = hampir pasti pasien
+            // asli yang datanya belum lengkap; nomor berbeda = patut dicurigai.
+            [$tanpaNomorList, $nomorBedaList] = $pasienList->partition(fn($pasien) => !AksesRekamMedisPasien::punyaNomorHp($pasien->phone));
+            $keterangan = collect([
+                $tanpaNomorList->isNotEmpty() ? 'Nomor HP di master pasien kosong (No RM ' . $tanpaNomorList->pluck('reg_no')->implode(', ') . ')' : null,
+                $nomorBedaList->isNotEmpty() ? 'Nomor WA berbeda dengan master pasien (No RM ' . $nomorBedaList->pluck('reg_no')->implode(', ') . ')' : null,
+            ])->filter()->implode(' · ');
         } elseif ($pasienCocokList->count() > 1) {
             $keterangan = 'Data pasien ganda, No RM ' . $pasienCocokList->pluck('reg_no')->implode(', ');
         } else {
