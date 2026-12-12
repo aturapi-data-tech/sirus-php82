@@ -799,7 +799,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
 <div class="relative min-h-screen bg-surface-soft">
     <div class="w-full px-4 py-6 lg:px-8">
-        <div class="flex flex-wrap items-center gap-3 mb-6">
+        {{-- Saat AKTIF di layar lebar, logo & judul pindah ke kolom kiri (satu kesatuan sidebar). --}}
+        <div @class(['flex flex-wrap items-center gap-3 mb-6', 'lg:hidden' => $keadaan === 'AKTIF'])>
             <img src="{{ asset('images/Logo Persegi.png') }}" alt="Logo rumah sakit" class="w-auto h-14 shrink-0">
             <div class="flex-1">
                 <h1 class="text-xl font-bold leading-tight text-brand-green">Rekam Medis Saya</h1>
@@ -837,17 +838,25 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 {{-- Kolom kiri menempel saat digulir: identitas (nama disamarkan, pola SSRME — layar bisa
                      terlihat/terfoto orang lain) + sisa waktu + menu bagian, supaya area isi di kanan
                      selebar & setinggi mungkin. Di HP jadi pita atas yang menempel. --}}
-                <aside class="sticky top-0 z-20 space-y-2 lg:top-4 lg:w-64 shrink-0">
+                <aside class="sticky top-0 z-20 space-y-2 lg:top-4 lg:w-72 xl:w-80 shrink-0">
+                    <div class="items-center hidden gap-3 px-1 pb-2 lg:flex">
+                        <img src="{{ asset('images/Logo Persegi.png') }}" alt="Logo rumah sakit" class="w-auto h-12 shrink-0">
+                        <div>
+                            <div class="text-xl font-bold leading-tight text-brand-green">Rekam Medis Saya</div>
+                            <div class="mt-1 h-0.5 w-16 bg-brand-lime"></div>
+                        </div>
+                    </div>
+
                     <div class="p-3 space-y-1 border shadow-sm lg:p-4 bg-canvas border-hairline rounded-2xl">
-                        <div class="text-base font-semibold tracking-wide break-words text-ink">{{ $namaTersamar ?: '-' }}</div>
-                        <div class="text-sm text-muted">
+                        <div class="text-base font-semibold tracking-wide break-words lg:text-lg text-ink">{{ $namaTersamar ?: '-' }}</div>
+                        <div class="text-sm lg:text-base text-muted">
                             No RM <span class="font-mono">{{ $pasien->reg_no ?? '-' }}</span>
                         </div>
-                        <div class="text-sm text-muted">Tgl lahir {{ $pasien->tgl_lahir ?? '-' }}</div>
+                        <div class="text-sm lg:text-base text-muted">Tgl lahir {{ $pasien->tgl_lahir ?? '-' }}</div>
                         {{-- Hitung mundur hanya tampilan; batas sebenarnya dicek server di setiap request. --}}
                         <div wire:key="hitung-mundur" x-data="{ sisa: {{ (int) $sisaDetik }} }"
                             x-init="const pewaktu = setInterval(() => { if (sisa > 0) { sisa--; } if (sisa === 0) { clearInterval(pewaktu); $wire.$refresh(); } }, 1000)"
-                            class="flex items-center justify-between px-3 py-1.5 mt-2 text-sm font-semibold rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
+                            class="flex items-center justify-between px-3 py-1.5 mt-2 text-sm lg:text-base font-semibold rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
                             Sisa waktu
                             <span class="font-mono"
                                 x-text="String(Math.floor(sisa / 60)).padStart(2, '0') + ':' + String(sisa % 60).padStart(2, '0')"></span>
@@ -855,11 +864,11 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                     </div>
 
                     {{-- Menu bagian: daftar di layar lebar, baris geser di HP. --}}
-                    <nav class="flex gap-1 p-2 overflow-x-auto border shadow-sm lg:flex-col bg-canvas border-hairline rounded-2xl">
+                    <nav class="flex overflow-x-auto border divide-x shadow-sm lg:overflow-hidden lg:flex-col lg:divide-x-0 lg:divide-y divide-hairline bg-canvas border-hairline rounded-2xl">
                         @foreach ($bagianList as $kodeBagian => $labelBagian)
                             <button type="button" wire:click="pilihBagian('{{ $kodeBagian }}')" wire:key="menu-{{ $kodeBagian }}"
                                 @class([
-                                    'px-3 py-2 text-sm text-left rounded-lg whitespace-nowrap',
+                                    'px-4 py-2.5 text-sm lg:py-3 lg:text-base text-left whitespace-nowrap',
                                     'font-semibold bg-brand-green text-white' => $bagianAktif === $kodeBagian,
                                     'text-body hover:bg-surface-soft' => $bagianAktif !== $kodeBagian,
                                 ])>
