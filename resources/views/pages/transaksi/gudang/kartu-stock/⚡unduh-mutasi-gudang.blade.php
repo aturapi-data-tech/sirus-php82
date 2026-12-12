@@ -14,7 +14,8 @@
  * Filter = view TKVIEW_IOSTOCKWHS, sehingga jumlahnya sejalan dgn kolom Masuk/Keluar kartu stok.
  * Opname (SOD/SOK) tidak ikut. Nomor transaksi internal (rcv_no, trf_no, beban_no) TIDAK ditulis;
  * penerimaan & retur memakai No Faktur.
- * Berkas = CSV siap-Excel (App\Support\Casemix\UnduhCsv).
+ * Berkas = CSV siap-Excel (App\Support\Casemix\UnduhCsv). Untuk pengecekan: tanpa kop RS & baris TANGGAL,
+ * baris pertama nama obat, tanggal selalu jadi kolom pertama (sama dgn unduhan Apotek).
  */
 
 use Livewire\Component;
@@ -122,15 +123,8 @@ new class extends Component {
         }
 
         $satuHari = $dari->equalTo($sampai);
-        $periode = $satuHari ? $this->tanggalDari : $this->tanggalDari . ' s/d ' . $this->tanggalSampai;
         $namaBerkas = 'mutasi-gudang-' . $this->productId . '-' . $dari->format('Ymd') . ($satuHari ? '' : '-' . $sampai->format('Ymd')) . '.csv';
-        $identitasRs = DB::table('rsmst_identitases')->select('int_name', 'int_address', 'int_city', 'int_phone1', 'int_phone2')->first();
-
-        return UnduhCsv::kirim(
-            $namaBerkas,
-            [$identitasRs->int_name ?? ''],
-            $this->barisLaporan($identitasRs, $periode, $namaObat, $mutasiPerKelompok, $satuHari),
-        );
+        return UnduhCsv::kirim($namaBerkas, [$namaObat], $this->barisLaporan($mutasiPerKelompok));
     }
 
     private function penerimaanPbf(array $rentang): Collection
@@ -236,21 +230,9 @@ new class extends Component {
             ->get();
     }
 
-    /** Baris CSV per kelompok + subtotal; kolom Tanggal hanya bila rentang lebih dari sehari. */
-    private function barisLaporan(?object $identitasRs, string $periode, string $namaObat, array $mutasiPerKelompok, bool $satuHari): \Generator
+    /** Baris CSV per kelompok + subtotal — setelah baris nama obat yang jadi kepala berkas. */
+    private function barisLaporan(array $mutasiPerKelompok): \Generator
     {
-        $telepon = collect([$identitasRs->int_phone1 ?? '', $identitasRs->int_phone2 ?? ''])->map(fn($nomor) => trim((string) $nomor))->filter()->implode(' - ');
-        yield [trim((string) ($identitasRs->int_address ?? ''))];
-        if ($telepon !== '') {
-            yield ['Telp. ' . $telepon];
-        }
-        yield [strtoupper(trim((string) ($identitasRs->int_city ?? '')))];
-        yield [''];
-        yield ['MUTASI GUDANG · TANGGAL : ' . $periode];
-        yield [$namaObat];
-
-        $kolomTanggal = $satuHari ? [] : ['Tanggal'];
-        $kosongTanggal = $satuHari ? [] : [''];
 
         foreach (self::KELOMPOK as $kode => $judulKelompok) {
             $judulKeterangan = match ($kode) {
@@ -263,7 +245,7 @@ new class extends Component {
 
             yield [''];
             yield [$judulKelompok];
-            yield [...$kolomTanggal, $judulKeterangan, 'No Faktur', ...($berharga ? ['Harga', 'Jml', 'Total'] : ['', 'Jml'])];
+            yield ['Tanggal', $judulKeterangan, 'No Faktur', ...($berharga ? ['Harga', 'Jml', 'Total'] : ['', 'Jml'])];
 
             $jumlahKelompok = 0;
             $totalKelompok = 0;
@@ -273,14 +255,14 @@ new class extends Component {
                 $totalKelompok += (float) ($row->total ?? 0);
 
                 yield [
-                    ...($satuHari ? [] : [$row->tanggal]),
+                    $row->tanggal,
                     (string) ($row->keterangan ?? ''),
                     (string) ($row->faktur ?? ''),
                     ...($berharga ? [(float) $row->harga, $jumlah, round((float) $row->total, 2)] : ['', $jumlah]),
                 ];
             }
 
-            yield [...$kosongTanggal, 'TOTAL ' . $judulKelompok . ' :', '', ...($berharga ? ['', $jumlahKelompok, round($totalKelompok, 2)] : ['', $jumlahKelompok])];
+            yield ['', 'TOTAL ' . $judulKelompok . ' :', '', ...($berharga ? ['', $jumlahKelompok, round($totalKelompok, 2)] : ['', $jumlahKelompok])];
         }
     }
 };

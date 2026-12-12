@@ -3,8 +3,9 @@
 /**
  * Unduh Pemakaian Obat per pasien — tombol di header History Mutasi Kartu Stock Apotek
  * (juga Kartu Stock OKT — Apotek). Meniru laporan 6i "TANGGAL : dd/mm/yyyy · NAMA OBAT":
- * dikelompokkan RAWAT JALAN / UGD / RESEP RAWAT INAP, kolom No Pelayanan · No Reg · Pasien · Dokter · Harga · Jml · Total,
- * subtotal tiap kelompok lalu total semua. No Pelayanan = kolom nobooking (bukan PK rj_no/sls_no, yang tak boleh
+ * dikelompokkan RAWAT JALAN / UGD / RESEP RAWAT INAP, kolom Tgl Pelayanan · No Pelayanan · No Reg · Pasien · Dokter · Harga · Jml · Total,
+ * subtotal tiap kelompok lalu total semua. Untuk pengecekan (keputusan user 12/12/2026): tanpa kop RS &
+ * baris TANGGAL — baris pertama nama obat, tanggal selalu jadi kolom pertama, sebelum No Pelayanan. No Pelayanan = kolom nobooking (bukan PK rj_no/sls_no, yang tak boleh
  * keluar dari aplikasi); resep RI memakai nomor pelayanan rawat inapnya (rstxn_rihdrs).
  *
  * Sumber = tabel detail yang sama dgn view TKVIEW_IOSTOCKAPTS (status L), sehingga jumlahnya
@@ -113,15 +114,8 @@ new class extends Component {
         }
 
         $satuHari = $dari->equalTo($sampai);
-        $periode = $satuHari ? $this->tanggalDari : $this->tanggalDari . ' s/d ' . $this->tanggalSampai;
         $namaBerkas = 'pemakaian-' . $this->productId . '-' . $dari->format('Ymd') . ($satuHari ? '' : '-' . $sampai->format('Ymd')) . '.csv';
-        $identitasRs = DB::table('rsmst_identitases')->select('int_name', 'int_address', 'int_city', 'int_phone1', 'int_phone2')->first();
-
-        return UnduhCsv::kirim(
-            $namaBerkas,
-            [$identitasRs->int_name ?? ''],
-            $this->barisLaporan($identitasRs, $periode, $namaObat, $pemakaianPerKelompok, $satuHari),
-        );
+        return UnduhCsv::kirim($namaBerkas, [$namaObat], $this->barisLaporan($pemakaianPerKelompok));
     }
 
     /** RJ & UGD: satu baris per kunjungan + harga (struktur header/obat kedua jalur sama). */
@@ -175,27 +169,16 @@ new class extends Component {
             ->get();
     }
 
-    /** Baris CSV mengikuti tata letak laporan kertas; kolom Tgl Pelayanan (setelah No Pelayanan) hanya bila rentang lebih dari sehari. */
-    private function barisLaporan(?object $identitasRs, string $periode, string $namaObat, array $pemakaianPerKelompok, bool $satuHari): \Generator
+    /** Baris CSV per kelompok (tata letak laporan kertas) — setelah baris nama obat yang jadi kepala berkas. */
+    private function barisLaporan(array $pemakaianPerKelompok): \Generator
     {
-        $telepon = collect([$identitasRs->int_phone1 ?? '', $identitasRs->int_phone2 ?? ''])->map(fn($nomor) => trim((string) $nomor))->filter()->implode(' - ');
-        yield [trim((string) ($identitasRs->int_address ?? ''))];
-        if ($telepon !== '') {
-            yield ['Telp. ' . $telepon];
-        }
-        yield [strtoupper(trim((string) ($identitasRs->int_city ?? '')))];
-        yield [''];
-        yield ['TANGGAL : ' . $periode];
-        yield [$namaObat];
-
-        $kolomTanggal = $satuHari ? [] : ['Tgl Pelayanan'];
         $jumlahSemua = 0;
         $totalSemua = 0;
 
         foreach (self::KELOMPOK as $kode => $judulKelompok) {
             yield [''];
             yield [$judulKelompok];
-            yield ['No Pelayanan', ...$kolomTanggal, 'No Reg', 'Pasien', 'Dokter', 'Harga', 'Jml', 'Total'];
+            yield ['Tgl Pelayanan', 'No Pelayanan', 'No Reg', 'Pasien', 'Dokter', 'Harga', 'Jml', 'Total'];
 
             $jumlahKelompok = 0;
             $totalKelompok = 0;
@@ -205,16 +188,16 @@ new class extends Component {
                 $jumlahKelompok += $jumlah;
                 $totalKelompok += $harga * $jumlah;
 
-                yield [(string) ($row->no_pelayanan ?? ''), ...($satuHari ? [] : [$row->tanggal]), $row->reg_no, $row->reg_name ?? '', $row->dr_name ?? '', $harga, $jumlah, $harga * $jumlah];
+                yield [$row->tanggal, (string) ($row->no_pelayanan ?? ''), $row->reg_no, $row->reg_name ?? '', $row->dr_name ?? '', $harga, $jumlah, $harga * $jumlah];
             }
 
-            yield [...($satuHari ? [] : ['']), '', '', '', 'TOTAL ' . $judulKelompok . ' :', '', $jumlahKelompok, $totalKelompok];
+            yield ['', '', '', '', 'TOTAL ' . $judulKelompok . ' :', '', $jumlahKelompok, $totalKelompok];
             $jumlahSemua += $jumlahKelompok;
             $totalSemua += $totalKelompok;
         }
 
         yield [''];
-        yield [...($satuHari ? [] : ['']), '', '', '', 'TOTAL SEMUA :', '', $jumlahSemua, $totalSemua];
+        yield ['', '', '', '', 'TOTAL SEMUA :', '', $jumlahSemua, $totalSemua];
     }
 };
 ?>
