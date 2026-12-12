@@ -52,6 +52,17 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         'akses' => 'Riwayat Akses',
     ];
 
+    /** Keterangan di bawah judul bagian (area kanan atas, sejajar logo di kolom kiri). */
+    private const KETERANGAN_BAGIAN = [
+        'rangkuman' => 'Ringkasan kondisi dan kunjungan terakhir Anda.',
+        'kunjungan' => 'Catatan dokter per kunjungan, terbaru di atas.',
+        'diagnosis' => 'Diagnosis dari kunjungan-kunjungan terakhir.',
+        'obat' => 'Resep yang ditulis dokter per kunjungan.',
+        'laboratorium' => 'Hasil pemeriksaan laboratorium yang sudah selesai.',
+        'radiologi' => 'Pemeriksaan radiologi beserta hasil bacaan dan fotonya.',
+        'akses' => 'Catatan kapan rekam medis Anda diminta dan dibuka.',
+    ];
+
     private const PENUNJANG_TERBARU = 20;
 
     /**
@@ -251,7 +262,12 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
     /** Tanda vital & antropometri yang terisi: [label => nilai bersatuan]. */
     private function tandaVital(array $dataDaftar): array
     {
-        $nilai = fn(string $jalur) => trim((string) data_get($dataDaftar, $jalur, ''));
+        // Angka 0 = form tidak diisi (BB/TB 0 kg/cm muncul di data nyata), diperlakukan kosong.
+        $nilai = function (string $jalur) use ($dataDaftar) {
+            $teks = trim((string) data_get($dataDaftar, $jalur, ''));
+
+            return is_numeric($teks) && (float) $teks == 0.0 ? '' : $teks;
+        };
 
         $sistolik = $nilai('pemeriksaan.tandaVital.sistolik');
         $diastolik = $nilai('pemeriksaan.tandaVital.distolik');
@@ -746,6 +762,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'keadaan' => $keadaan,
             'bagianAktif' => $bagian,
             'bagianList' => self::BAGIAN,
+            'keteranganBagian' => self::KETERANGAN_BAGIAN[$bagian] ?? '',
             'namaTersamar' => AksesRekamMedisPasien::samarkanNama($pasien->reg_name ?? ''),
             'pasien' => $pasien,
             'panelTampil' => $this->panelTampil($regNo),
@@ -879,6 +896,11 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 </aside>
 
                 <div class="flex-1 min-w-0" wire:loading.class="opacity-50" wire:target="pilihBagian">
+                    {{-- Judul bagian aktif; tinggi di layar lebar disamakan baris logo kiri supaya kartu sejajar. --}}
+                    <div class="flex flex-col justify-end mb-4 lg:h-14 lg:mb-2">
+                        <h2 class="text-xl font-bold leading-tight text-ink">{{ $bagianList[$bagianAktif] ?? '' }}</h2>
+                        <div class="text-sm text-muted">{{ $keteranganBagian }}</div>
+                    </div>
                     @if ($bagianAktif === 'rangkuman')
                         @php
                             $kunjunganAkhir = $rangkuman['kunjunganAkhir'];
