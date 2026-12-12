@@ -182,8 +182,12 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             return ['langkah' => 'verifikasi'];
         }
 
-        $pasien = DB::table('rsmst_pasiens')->where('reg_no', $regNo)->value('reg_name');
-        $data = ['namaTersamar' => AksesRekamMedisPasien::samarkanNama($pasien)];
+        // Identitas lengkap (keputusan user 12/12/2026) supaya pasien yakin booking untuk dirinya.
+        $pasien = DB::table('rsmst_pasiens')
+            ->select('reg_no', 'reg_name', DB::raw("to_char(birth_date, 'dd/mm/yyyy') as tgl_lahir"))
+            ->where('reg_no', $regNo)
+            ->first();
+        $data = ['pasien' => $pasien];
 
         // Booking yang menunggu check-in (sumber apa pun) → tampilkan buktinya, bukan form baru.
         $bookingAktif = BookingMandiriUmum::bookingAktif($regNo);
@@ -244,9 +248,9 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                         </x-primary-button>
                     </form>
                 @elseif ($langkah === 'pilih')
-                    <div class="flex items-center justify-between gap-3 mb-4">
-                        <div class="font-semibold tracking-wide text-ink">{{ $namaTersamar }}</div>
-                        <button type="button" wire:click="keluar" class="text-sm font-semibold text-brand-green hover:underline">Bukan saya</button>
+                    <div class="flex items-start justify-between gap-3 p-3 mb-4 rounded-lg bg-surface-soft">
+                        @include('pages.pendaftaran-mandiri.identitas-pasien')
+                        <button type="button" wire:click="keluar" class="text-sm font-semibold shrink-0 text-brand-green hover:underline">Bukan saya</button>
                     </div>
 
                     <form wire:submit="simpanBooking" class="space-y-4">
@@ -316,7 +320,9 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                     </form>
                 @else
                     <div class="space-y-4 text-sm">
-                        <div class="font-semibold tracking-wide text-ink">{{ $namaTersamar }}</div>
+                        <div class="p-3 rounded-lg bg-surface-soft">
+                            @include('pages.pendaftaran-mandiri.identitas-pasien')
+                        </div>
                         @if ($bukti)
                             <div class="p-4 text-center border-2 border-dashed rounded-xl border-brand-green/40">
                                 <div class="text-xs font-semibold uppercase text-muted">Kode Booking</div>
