@@ -47,8 +47,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'tglLahir' => [
                 'required',
                 function (string $attribute, mixed $value, \Closure $fail) {
-                    if (!AksesRekamMedisPasien::tanggalValid((string) $value)) {
-                        $fail(':attribute harus berformat dd/mm/yyyy, contoh 31/01/1980.');
+                    if (!AksesRekamMedisPasien::tanggalValid(self::tanggalBergaris((string) $value))) {
+                        $fail(':attribute harus 8 angka ddmmyyyy, contoh 31011980.');
                     }
                 },
             ],
@@ -68,6 +68,17 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         return ['nik' => 'NIK', 'tglLahir' => 'Tanggal lahir'];
     }
 
+    /**
+     * Pasien mengetik tgl lahir 8 angka tanpa garis miring (ddmmyyyy, keputusan user 12/12/2026);
+     * diubah ke dd/mm/yyyy untuk validasi & query. Isian bergaris (tempelan) tetap terbaca.
+     */
+    private static function tanggalBergaris(string $tanggal): string
+    {
+        $angka = preg_replace('/\D+/', '', $tanggal);
+
+        return strlen($angka) === 8 ? substr($angka, 0, 2) . '/' . substr($angka, 2, 2) . '/' . substr($angka, 4) : $tanggal;
+    }
+
     /** No RM terverifikasi di sesi ini, null bila belum / kedaluwarsa. */
     private function regNoSesi(): ?string
     {
@@ -82,7 +93,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
     public function verifikasi(): void
     {
         $this->nik = preg_replace('/\D+/', '', $this->nik);
-        $this->tglLahir = trim($this->tglLahir);
+        $this->tglLahir = preg_replace('/\D+/', '', $this->tglLahir);
 
         if ($this->situsWeb !== '') {
             return;
@@ -112,7 +123,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         $pasienList = DB::table('rsmst_pasiens')
             ->select('reg_no')
             ->where('nik_bpjs', $this->nik)
-            ->whereRaw("trunc(birth_date) = to_date(?, 'dd/mm/yyyy')", [$this->tglLahir])
+            ->whereRaw("trunc(birth_date) = to_date(?, 'dd/mm/yyyy')", [self::tanggalBergaris($this->tglLahir)])
             ->get();
 
         if ($pasienList->count() !== 1) {
@@ -245,8 +256,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                         </div>
                         <div>
                             <x-input-label for="tglLahir" value="Tanggal Lahir" />
-                            <x-text-input id="tglLahir" wire:model="tglLahir" inputmode="numeric" maxlength="10"
-                                autocomplete="off" placeholder="dd/mm/yyyy" class="mt-1" />
+                            <x-text-input id="tglLahir" wire:model="tglLahir" inputmode="numeric" maxlength="8"
+                                autocomplete="off" placeholder="ddmmyyyy, contoh 31011980" class="mt-1" />
                             <x-input-error :messages="$errors->get('tglLahir')" class="mt-1" />
                         </div>
                         {{-- Jebakan bot: disembunyikan dari manusia & pembaca layar. --}}

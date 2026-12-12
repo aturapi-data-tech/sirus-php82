@@ -19,7 +19,7 @@ dikirim ke **nomor WhatsApp yang terdaftar di rumah sakit**, dan link hanya bisa
 | 1. Mengisi permintaan: NIK, tanggal lahir, nomor WhatsApp | Pasien | Halaman publik `/rekam-medis-saya` |
 | 2. Memeriksa permintaan, lalu **Setujui** atau **Tolak** | Manager Medis | **Casemix → Akses Rekam Medis Pasien** |
 | 3. **Salin Link** dan kirim lewat WhatsApp ke nomor master pasien | Manager Medis / MR | WhatsApp rumah sakit |
-| 4. Membuka link, mengetik ulang tanggal lahir, menekan **Lihat** | Pasien | Link dari WhatsApp |
+| 4. Membuka link, mengetik ulang tanggal lahir, menekan **Lihat Rekam Medis** | Pasien | Link dari WhatsApp |
 | 5. Memantau percobaan yang mencurigakan | Manager Medis / Admin | **Sistem → Log Akses Rekam Medis Pasien** |
 
 Halaman publik belum ditautkan dari halaman depan SIRUS. Alamatnya dibagikan langsung ke pasien
@@ -54,7 +54,7 @@ sakit. Setelah batas tercapai, pasien diminta mencoba besok atau datang ke loket
 
 Buka **Casemix → Akses Rekam Medis Pasien**. Bawaan filter **Status** adalah **MENUNGGU**.
 
-<!-- GAMBAR MENYUSUL: rms-01-antrean.jpg — daftar permintaan MENUNGGU -->
+![Antrean permintaan berstatus MENUNGGU](img/rms-01-antrean.jpg)
 
 | Kolom | Isi |
 |---|---|
@@ -70,6 +70,8 @@ Sebelum menyetujui, pastikan:
 3. tidak ada tanda aneh di **Log Akses** (mis. NIK yang sama dicoba berkali-kali dari jaringan berbeda).
 
 Lalu tekan **Setujui** dan konfirmasi. Link langsung tampil di bagian atas halaman.
+
+![Link tampil setelah disetujui](img/rms-02-link.jpg)
 
 > **Link hanya ditampilkan sekali.** Sistem hanya menyimpan sidik (hash) link, bukan link-nya. Tekan **Salin
 > Link** dan kirim saat itu juga. Bila link terlanjur hilang, gunakan **Buat Ulang Link**: link lama otomatis
@@ -93,11 +95,13 @@ Control). Petugas **MR** dapat melihat antrean.
 ## 4. Aturan link yang perlu dijelaskan ke pasien
 
 - Link berlaku **24 jam** sejak disetujui untuk **mulai dibuka**.
-- Saat membuka link, pasien **mengetik ulang tanggal lahir** lalu menekan **Lihat**. Sejak tombol itu ditekan,
+- Saat membuka link, pasien **mengetik ulang tanggal lahir** lalu menekan **Lihat Rekam Medis**. Sejak tombol itu ditekan,
   rekam medis bisa dilihat **10 menit**, lalu link **habis selamanya**.
 - Link terikat ke **browser/HP yang pertama membukanya**. Dibuka di HP lain tidak akan bisa.
 - **Salah tanggal lahir 3 kali**, link **dicabut otomatis**.
-- Pratinjau link di WhatsApp **tidak** menghabiskan link. Waktu baru berjalan setelah pasien menekan **Lihat**.
+- Pratinjau link di WhatsApp **tidak** menghabiskan link. Waktu baru berjalan setelah pasien menekan **Lihat Rekam Medis**.
+
+![Halaman pembuka link: pasien mengetik ulang tanggal lahir](img/rms-03-buka-link.jpg)
 
 Bila pasien perlu melihat lagi, ia cukup mengirim permintaan baru dari halaman `/rekam-medis-saya`.
 
@@ -105,7 +109,9 @@ Bila pasien perlu melihat lagi, ia cukup mengirim permintaan baru dari halaman `
 
 ## 5. Isi yang dilihat pasien
 
-Halaman pasien memakai menu samping (mengikuti gaya SATUSEHAT Mobile):
+Halaman pasien memakai menu samping (mengikuti gaya SATUSEHAT Mobile). Sisa waktu 10 menit tampil di kartu identitas.
+
+![Halaman Rekam Medis Saya, bagian Rangkuman](img/rms-04-rangkuman.jpg)
 
 | Bagian | Isi |
 |---|---|
@@ -126,6 +132,8 @@ ditampilkan.
 
 **Sistem → Log Akses Rekam Medis Pasien** mencatat setiap kejadian: permintaan cocok/tidak cocok, persetujuan,
 penolakan, link dibuat ulang, pencabutan, link dibuka, berkas radiologi dibuka, dan percobaan yang gagal.
+
+![Log Akses Rekam Medis Pasien](img/rms-05-log.jpg)
 
 Kejadian berikut **ditandai merah** dan perlu diperhatikan:
 

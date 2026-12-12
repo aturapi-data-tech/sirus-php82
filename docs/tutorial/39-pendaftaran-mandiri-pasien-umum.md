@@ -29,9 +29,10 @@ adalah **kode booking** dan **nomor antrean**. Pada hari periksa, pasien datang 
 Halaman publik: `/pendaftaran-mandiri`. Belum ditautkan dari halaman depan SIRUS; alamatnya dibagikan langsung
 ke pasien.
 
-<!-- GAMBAR MENYUSUL: pdm-01-verifikasi.jpg, pdm-02-pilih.jpg, pdm-03-bukti.jpg -->
+1. **Verifikasi.** Pasien mengisi **NIK** dan **tanggal lahir** sebagai 8 angka tanpa garis miring (ddmmyyyy, mis. `31011980`).
 
-1. **Verifikasi.** Pasien mengisi **NIK** dan **tanggal lahir**.
+   ![Form verifikasi Pendaftaran Mandiri](img/pdm-01-verifikasi.jpg)
+
    - Data tidak ditemukan: diminta daftar di loket bila pasien baru.
    - Data ganda: diminta menghubungi petugas.
 2. **Pilih jadwal.** Di atas form tampil identitas: nama **tersamar**, **No RM**, **tanggal lahir**, dan
@@ -40,9 +41,14 @@ ke pasien.
    - **Poli** (hanya poli spesialis);
    - **Tanggal periksa**: paling cepat **H+1**, paling lambat **H+35**, hanya hari yang ada jadwal praktek;
    - **Dokter**: tampil jam praktek dan **sisa kuota**. Dokter yang kuotanya habis bertanda **Penuh**.
+
+   ![Memilih poli, tanggal, dan dokter](img/pdm-02-pilih-jadwal.jpg)
+
 3. **Buat Booking.** Muncul **bukti booking**: kode booking, nomor antrean, poli, dokter, tanggal, jam praktek,
    dan perkiraan jam dilayani. Pasien diminta **menyimpan layar ini (screenshot)** dan datang ke loket
    **30 menit sebelum jam praktek**.
+
+   ![Bukti booking untuk di-screenshot pasien](img/pdm-03-bukti-booking.jpg)
 
 Selama booking belum di-checkin, pasien **tidak bisa membuat booking kedua**. Bila membuka halaman lagi, yang
 tampil adalah bukti booking yang masih aktif.
@@ -60,7 +66,7 @@ mencoba besok atau daftar di loket.
 
 Buka **Rawat Jalan → Booking Rawat Jalan**. Booking mandiri umum masuk ke daftar yang sama dengan Mobile JKN.
 
-<!-- GAMBAR MENYUSUL: pdm-04-booking-rj.jpg — filter Sumber + badge Mandiri Umum -->
+![Booking Rawat Jalan dengan filter Sumber: Mandiri Umum](img/pdm-04-booking-rj.jpg)
 
 | Penyaring | Kegunaan |
 |---|---|
