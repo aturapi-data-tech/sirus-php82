@@ -16,6 +16,7 @@
  * penerimaan & retur memakai No Faktur.
  * Berkas = CSV siap-Excel (App\Support\Casemix\UnduhCsv). Untuk pengecekan: tanpa kop RS & baris TANGGAL,
  * baris pertama nama obat, tanggal selalu jadi kolom pertama (sama dgn unduhan Apotek).
+ * PDF dari data yang sama (rekapKelompok) → pages.components.gudang.kartu-stock.cetak-kartu-stock-gudang-print.
  */
 
 use Livewire\Component;
@@ -24,6 +25,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use App\Support\Casemix\UnduhCsv;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 new class extends Component {
     /** Obat yang sedang dibuka di kartu stok; komponen dipasang ulang (wire:key) saat obat berganti. */
@@ -76,16 +78,39 @@ new class extends Component {
         $this->tanggalDari = $hariIni;
         $this->tanggalSampai = $hariIni;
         $this->resetValidation();
-        $this->dispatch('open-modal', name: 'unduh-mutasi-gudang');
+        $this->dispatch('open-modal', name: 'kartu-stock-gudang-unduh');
     }
 
     public function tutupModal(): void
     {
         $this->resetValidation();
-        $this->dispatch('close-modal', name: 'unduh-mutasi-gudang');
+        $this->dispatch('close-modal', name: 'kartu-stock-gudang-unduh');
     }
 
-    public function unduh(): mixed
+    public function unduhExcel(): mixed
+    {
+        $laporan = $this->ambilLaporan();
+        if ($laporan === null) {
+            return null;
+        }
+
+        return UnduhCsv::kirim($laporan['namaBerkas'] . '.csv', [$laporan['namaObat']], $this->barisLaporan($laporan['kelompokList']));
+    }
+
+    public function unduhPdf(): mixed
+    {
+        $laporan = $this->ambilLaporan();
+        if ($laporan === null) {
+            return null;
+        }
+
+        $pdf = Pdf::loadView('pages.components.gudang.kartu-stock.cetak-kartu-stock-gudang-print', ['data' => $laporan])->setPaper('A4', 'portrait');
+
+        return response()->streamDownload(fn() => print $pdf->output(), $laporan['namaBerkas'] . '.pdf');
+    }
+
+    /** Validasi tanggal + ambil mutasi per kelompok; null = gagal (error/toast sudah dikirim). */
+    private function ambilLaporan(): ?array
     {
         $this->tanggalDari = trim($this->tanggalDari);
         $this->tanggalSampai = trim($this->tanggalSampai);
@@ -123,8 +148,46 @@ new class extends Component {
         }
 
         $satuHari = $dari->equalTo($sampai);
-        $namaBerkas = 'mutasi-gudang-' . $this->productId . '-' . $dari->format('Ymd') . ($satuHari ? '' : '-' . $sampai->format('Ymd')) . '.csv';
-        return UnduhCsv::kirim($namaBerkas, [$namaObat], $this->barisLaporan($mutasiPerKelompok));
+
+        return [
+            'namaObat' => $namaObat,
+            'kodeObat' => $this->productId,
+            'periode' => $satuHari ? $this->tanggalDari : $this->tanggalDari . ' s/d ' . $this->tanggalSampai,
+            'namaBerkas' => 'mutasi-gudang-' . $this->productId . '-' . $dari->format('Ymd') . ($satuHari ? '' : '-' . $sampai->format('Ymd')),
+            'kelompokList' => $this->rekapKelompok($mutasiPerKelompok),
+        ];
+    }
+
+    /** Baris + subtotal per kelompok — satu sumber untuk Excel dan PDF. Transfer tak berharga (berharga=false). */
+    private function rekapKelompok(array $mutasiPerKelompok): array
+    {
+        $kelompokList = [];
+        foreach (self::KELOMPOK as $kode => $judulKelompok) {
+            $rows = $mutasiPerKelompok[$kode]->map(fn($row) => [
+                'tanggal' => $row->tanggal,
+                'keterangan' => (string) ($row->keterangan ?? ''),
+                'faktur' => (string) ($row->faktur ?? ''),
+                'harga' => (float) ($row->harga ?? 0),
+                'jumlah' => (float) $row->jumlah,
+                'total' => round((float) ($row->total ?? 0), 2),
+            ])->all();
+
+            $kelompokList[] = [
+                'judul' => $judulKelompok,
+                'judulKeterangan' => match ($kode) {
+                    'RCV', 'RTN' => 'Supplier',
+                    'TRF_OUT' => 'Tujuan',
+                    'TRF_IN' => 'Asal',
+                    default => 'Keterangan',
+                },
+                'berharga' => !in_array($kode, ['TRF_OUT', 'TRF_IN'], true),
+                'rows' => $rows,
+                'jumlah' => array_sum(array_column($rows, 'jumlah')),
+                'total' => round(array_sum(array_column($rows, 'total')), 2),
+            ];
+        }
+
+        return $kelompokList;
     }
 
     private function penerimaanPbf(array $rentang): Collection
@@ -231,38 +294,17 @@ new class extends Component {
     }
 
     /** Baris CSV per kelompok + subtotal — setelah baris nama obat yang jadi kepala berkas. */
-    private function barisLaporan(array $mutasiPerKelompok): \Generator
+    private function barisLaporan(array $kelompokList): \Generator
     {
-
-        foreach (self::KELOMPOK as $kode => $judulKelompok) {
-            $judulKeterangan = match ($kode) {
-                'RCV', 'RTN' => 'Supplier',
-                'TRF_OUT' => 'Tujuan',
-                'TRF_IN' => 'Asal',
-                default => 'Keterangan',
-            };
-            $berharga = !in_array($kode, ['TRF_OUT', 'TRF_IN'], true);
-
+        foreach ($kelompokList as $kelompok) {
+            $berharga = $kelompok['berharga'];
             yield [''];
-            yield [$judulKelompok];
-            yield ['Tanggal', $judulKeterangan, 'No Faktur', ...($berharga ? ['Harga', 'Jml', 'Total'] : ['', 'Jml'])];
-
-            $jumlahKelompok = 0;
-            $totalKelompok = 0;
-            foreach ($mutasiPerKelompok[$kode] as $row) {
-                $jumlah = (float) $row->jumlah;
-                $jumlahKelompok += $jumlah;
-                $totalKelompok += (float) ($row->total ?? 0);
-
-                yield [
-                    $row->tanggal,
-                    (string) ($row->keterangan ?? ''),
-                    (string) ($row->faktur ?? ''),
-                    ...($berharga ? [(float) $row->harga, $jumlah, round((float) $row->total, 2)] : ['', $jumlah]),
-                ];
+            yield [$kelompok['judul']];
+            yield ['Tanggal', $kelompok['judulKeterangan'], 'No Faktur', ...($berharga ? ['Harga', 'Jml', 'Total'] : ['', 'Jml'])];
+            foreach ($kelompok['rows'] as $row) {
+                yield [$row['tanggal'], $row['keterangan'], $row['faktur'], ...($berharga ? [$row['harga'], $row['jumlah'], $row['total']] : ['', $row['jumlah']])];
             }
-
-            yield ['', 'TOTAL ' . $judulKelompok . ' :', '', ...($berharga ? ['', $jumlahKelompok, round($totalKelompok, 2)] : ['', $jumlahKelompok])];
+            yield ['', 'TOTAL ' . $kelompok['judul'] . ' :', '', ...($berharga ? ['', $kelompok['jumlah'], $kelompok['total']] : ['', $kelompok['jumlah']])];
         }
     }
 };
@@ -270,43 +312,55 @@ new class extends Component {
 
 <div>
     <x-outline-button type="button" wire:click="bukaModal" class="!px-3"
-        title="Unduh mutasi gudang obat ini (penerimaan, retur, transfer, beban) sebagai Excel">
+        title="Unduh mutasi gudang obat ini (penerimaan, retur, transfer, beban) sebagai Excel atau PDF">
         <x-ikon nama="unduh" />
-        Unduh Excel
+        Unduh
     </x-outline-button>
 
-    <x-modal name="unduh-mutasi-gudang" size="md" focusable>
-        <x-modul-dokumen.header judul="Unduh Mutasi Gudang" tutup="tutupModal"
-            ikon="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3">
-            Penerimaan PBF, retur ke PBF, transfer keluar/masuk, dan beban
-        </x-modul-dokumen.header>
+    <x-modal name="kartu-stock-gudang-unduh" size="md" height="auto" focusable>
+        <form wire:submit="unduhExcel" class="flex flex-col min-h-0">
+            {{-- HEADER --}}
+            <x-modul-dokumen.header judul="Unduh Mutasi Gudang" tutup="tutupModal"
+                ikon="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4">
+                PBF, retur, transfer, beban
+            </x-modul-dokumen.header>
 
-        <form wire:submit="unduh" class="p-6 space-y-4">
-            <div class="grid grid-cols-2 gap-3">
-                <div>
-                    <x-input-label for="tanggalDariGudang" value="Dari Tanggal" />
-                    <x-text-input id="tanggalDariGudang" wire:model="tanggalDari" inputmode="numeric" maxlength="10"
-                        autocomplete="off" placeholder="dd/mm/yyyy" class="mt-1" />
-                    <x-input-error :messages="$errors->get('tanggalDari')" class="mt-1" />
+            {{-- BODY --}}
+            <div class="flex-1 px-6 py-5 bg-surface-soft dark:bg-gray-950/20">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <x-input-label for="tanggalDariGudang" value="Dari Tanggal" />
+                        <x-text-input id="tanggalDariGudang" wire:model="tanggalDari" inputmode="numeric" maxlength="10"
+                            autocomplete="off" placeholder="dd/mm/yyyy" class="mt-1" />
+                        <x-input-error :messages="$errors->get('tanggalDari')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label for="tanggalSampaiGudang" value="Sampai Tanggal" />
+                        <x-text-input id="tanggalSampaiGudang" wire:model="tanggalSampai" inputmode="numeric" maxlength="10"
+                            autocomplete="off" placeholder="dd/mm/yyyy" class="mt-1" />
+                        <x-input-error :messages="$errors->get('tanggalSampai')" class="mt-1" />
+                    </div>
                 </div>
-                <div>
-                    <x-input-label for="tanggalSampaiGudang" value="Sampai Tanggal" />
-                    <x-text-input id="tanggalSampaiGudang" wire:model="tanggalSampai" inputmode="numeric" maxlength="10"
-                        autocomplete="off" placeholder="dd/mm/yyyy" class="mt-1" />
-                    <x-input-error :messages="$errors->get('tanggalSampai')" class="mt-1" />
-                </div>
+                <p class="mt-3 text-xs text-muted dark:text-gray-400">
+                    Total penerimaan = setelah diskon per baris, sebelum diskon faktur &amp; PPN. Stock opname tidak ikut.
+                </p>
             </div>
-            <p class="text-xs text-muted dark:text-gray-400">
-                Satu hari: isi tanggal yang sama di kedua kolom. Total penerimaan = setelah diskon per baris, sebelum
-                diskon faktur &amp; PPN. Stock opname tidak ikut.
-            </p>
 
-            <div class="flex justify-end gap-2 pt-2">
-                <x-secondary-button type="button" wire:click="tutupModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
-                <x-primary-button type="submit" wire:loading.attr="disabled" wire:target="unduh">
-                    <x-ikon nama="unduh" wire:loading.class="animate-pulse" wire:target="unduh" />
-                    Unduh Excel
-                </x-primary-button>
+            {{-- FOOTER --}}
+            <div class="sticky bottom-0 z-10 px-6 py-4 mt-auto border-t bg-surface-soft border-hairline dark:bg-gray-900 dark:border-gray-700">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <p class="text-xs text-muted dark:text-gray-400">
+                        Satu hari: isi tanggal yang sama.
+                    </p>
+                    <div class="flex justify-end gap-2 ml-auto">
+                        <x-secondary-button type="button" wire:click="tutupModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
+                        <x-cetak-button type="button" wire:click="unduhPdf" label="Unduh PDF" />
+                        <x-primary-button type="submit" wire:loading.attr="disabled" wire:target="unduhExcel">
+                            <x-ikon nama="unduh" wire:loading.class="animate-pulse" wire:target="unduhExcel" />
+                            Unduh Excel
+                        </x-primary-button>
+                    </div>
+                </div>
             </div>
         </form>
     </x-modal>

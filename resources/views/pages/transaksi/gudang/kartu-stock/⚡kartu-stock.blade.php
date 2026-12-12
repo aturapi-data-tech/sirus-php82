@@ -594,8 +594,8 @@ new class extends Component {
                                 </p>
                             </div>
                             {{-- Unduh mutasi gudang per kelompok (PBF/retur/transfer/beban) — dipasang ulang tiap ganti obat --}}
-                            <livewire:pages::transaksi.gudang.kartu-stock.unduh-mutasi-gudang
-                                :productId="$productId" wire:key="unduh-mutasi-gudang-{{ $productId }}" />
+                            <livewire:pages::transaksi.gudang.kartu-stock.kartu-stock-gudang-unduh
+                                :productId="$productId" wire:key="kartu-stock-gudang-unduh-{{ $productId }}" />
                         </div>
 
                         <div class="overflow-x-auto max-h-[calc(100dvh-380px)] overflow-y-auto lg:flex-1 lg:min-h-0 lg:max-h-none">

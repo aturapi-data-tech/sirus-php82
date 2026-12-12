@@ -244,13 +244,14 @@ Kode status yang muncul:
 | Apotek | **RJ** Rawat Jalan · **UGD** · **RI** Resep RI · **RTN** Retur · **TRF-I/TRF-O** · **BBN** · **SO+ / SO−** |
 | Non-Medis | **RCV** · **TRF-I/TRF-O** · **SO+ / SO−** |
 
-### 6.1 Unduh Excel dari Kartu Stock
+### 6.1 Unduh Excel / PDF dari Kartu Stock
 
-Di sebelah judul **History Mutasi** ada tombol **Unduh Excel** untuk pengecekan pemakaian atau mutasi satu obat:
+Di sebelah judul **History Mutasi** ada tombol **Unduh** untuk pengecekan pemakaian atau mutasi satu obat:
 
-1. Pilih obat di daftar kiri, lalu tekan **Unduh Excel**.
+1. Pilih obat di daftar kiri, lalu tekan **Unduh**.
 2. Isi **Dari Tanggal** dan **Sampai Tanggal** (`dd/mm/yyyy`; satu hari = tanggal yang sama di kedua kolom).
-3. Tekan **Unduh Excel** di modal. Berkas `.csv` langsung terunduh dan bisa dibuka di Excel.
+3. Tekan **Unduh Excel** (berkas `.csv`, tanpa kop, untuk diolah di Excel) atau **Unduh PDF** (berkop rumah sakit,
+   siap cetak). Isi keduanya sama.
 
 | Kartu | Isi berkas (per kelompok, masing-masing dengan subtotal) |
 |---|---|
