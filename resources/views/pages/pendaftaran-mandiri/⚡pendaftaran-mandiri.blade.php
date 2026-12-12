@@ -47,8 +47,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'tglLahir' => [
                 'required',
                 function (string $attribute, mixed $value, \Closure $fail) {
-                    if (!AksesRekamMedisPasien::tanggalValid((string) $value)) {
-                        $fail(':attribute harus berformat dd/mm/yyyy, contoh 31/01/1980.');
+                    if (!AksesRekamMedisPasien::tanggalValid(AksesRekamMedisPasien::tanggalBergaris((string) $value))) {
+                        $fail(':attribute harus 8 angka ddmmyyyy, contoh 31011980.');
                     }
                 },
             ],
@@ -82,7 +82,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
     public function verifikasi(): void
     {
         $this->nik = preg_replace('/\D+/', '', $this->nik);
-        $this->tglLahir = trim($this->tglLahir);
+        $this->tglLahir = preg_replace('/\D+/', '', $this->tglLahir);
 
         if ($this->situsWeb !== '') {
             return;
@@ -112,7 +112,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         $pasienList = DB::table('rsmst_pasiens')
             ->select('reg_no')
             ->where('nik_bpjs', $this->nik)
-            ->whereRaw("trunc(birth_date) = to_date(?, 'dd/mm/yyyy')", [$this->tglLahir])
+            ->whereRaw("trunc(birth_date) = to_date(?, 'dd/mm/yyyy')", [AksesRekamMedisPasien::tanggalBergaris($this->tglLahir)])
             ->get();
 
         if ($pasienList->count() !== 1) {
@@ -182,12 +182,23 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             return ['langkah' => 'verifikasi'];
         }
 
-        // Identitas lengkap (keputusan user 12/12/2026) supaya pasien yakin booking untuk dirinya.
-        $pasien = DB::table('rsmst_pasiens')
-            ->select('reg_no', 'reg_name', DB::raw("to_char(birth_date, 'dd/mm/yyyy') as tgl_lahir"))
-            ->where('reg_no', $regNo)
+        // Identitas untuk meyakinkan pasien (keputusan user 12/12/2026): nama TERSAMAR, No RM,
+        // tgl lahir, dan wilayah (desa + kecamatan saja — jalan/RT/RW tidak ditampilkan, karena
+        // halaman ini cukup dibuka dengan NIK + tgl lahir).
+        $pasien = DB::table('rsmst_pasiens as ps')
+            ->leftJoin('rsmst_desas as ds', 'ds.des_id', '=', 'ps.des_id')
+            ->leftJoin('rsmst_kecamatans as kc', 'kc.kec_id', '=', 'ps.kec_id')
+            ->select('ps.reg_no', 'ps.reg_name', 'ds.des_name', 'kc.kec_name', DB::raw("to_char(ps.birth_date, 'dd/mm/yyyy') as tgl_lahir"))
+            ->where('ps.reg_no', $regNo)
             ->first();
-        $data = ['pasien' => $pasien];
+        $data = [
+            'pasien' => $pasien,
+            'namaTersamar' => AksesRekamMedisPasien::samarkanNama($pasien->reg_name ?? ''),
+            'wilayah' => collect([$pasien->des_name ?? '', filled($pasien->kec_name ?? '') ? 'Kec. ' . $pasien->kec_name : ''])
+                ->map(fn($bagian) => trim((string) $bagian))
+                ->filter()
+                ->implode(', '),
+        ];
 
         // Booking yang menunggu check-in (sumber apa pun) → tampilkan buktinya, bukan form baru.
         $bookingAktif = BookingMandiriUmum::bookingAktif($regNo);
@@ -234,8 +245,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                         </div>
                         <div>
                             <x-input-label for="tglLahir" value="Tanggal Lahir" />
-                            <x-text-input id="tglLahir" wire:model="tglLahir" inputmode="numeric" maxlength="10"
-                                autocomplete="off" placeholder="dd/mm/yyyy" class="mt-1" />
+                            <x-text-input id="tglLahir" wire:model="tglLahir" inputmode="numeric" maxlength="8"
+                                autocomplete="off" placeholder="ddmmyyyy, contoh 31011980" class="mt-1" />
                             <x-input-error :messages="$errors->get('tglLahir')" class="mt-1" />
                         </div>
                         {{-- Jebakan bot: disembunyikan dari manusia & pembaca layar. --}}

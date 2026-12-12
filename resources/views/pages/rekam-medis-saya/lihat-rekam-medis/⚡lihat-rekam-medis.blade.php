@@ -104,8 +104,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'tglLahirUlang' => [
                 'required',
                 function (string $attribute, mixed $value, \Closure $fail) {
-                    if (!AksesRekamMedisPasien::tanggalValid((string) $value)) {
-                        $fail(':attribute harus berformat dd/mm/yyyy.');
+                    if (!AksesRekamMedisPasien::tanggalValid(AksesRekamMedisPasien::tanggalBergaris((string) $value))) {
+                        $fail(':attribute harus 8 angka ddmmyyyy, contoh 31011980.');
                     }
                 },
             ],
@@ -140,7 +140,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             return;
         }
 
-        $this->tglLahirUlang = trim($this->tglLahirUlang);
+        $this->tglLahirUlang = preg_replace('/\D+/', '', $this->tglLahirUlang);
         $this->validate();
 
         // Penghitung hidup selama umur link (24 jam); batasnya ditegakkan lewat status DICABUT di
@@ -151,12 +151,12 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             ->where('reg_no', $rowAkses->reg_no)
             ->value(DB::raw("to_char(birth_date, 'dd/mm/yyyy')"));
 
-        if ($tglLahirMaster === null || $tglLahirMaster !== $this->tglLahirUlang) {
+        if ($tglLahirMaster === null || $tglLahirMaster !== AksesRekamMedisPasien::tanggalBergaris($this->tglLahirUlang)) {
             $percobaanKe = RateLimiter::hit($kunciPercobaan, AksesRekamMedisPasien::JAM_BATAS_LINK * 3600);
             AksesRekamMedisPasien::catatLog(AksesRekamMedisPasien::LOG_SALAH_TGL_LAHIR, [
                 'akses_no' => $rowAkses->akses_no,
                 'reg_no' => $rowAkses->reg_no,
-                'keterangan' => 'Diketik ' . $this->tglLahirUlang . ' · salah ke-' . $percobaanKe . ' dari ' . self::BATAS_SALAH_TGL,
+                'keterangan' => 'Diketik ' . AksesRekamMedisPasien::tanggalBergaris($this->tglLahirUlang) . ' · salah ke-' . $percobaanKe . ' dari ' . self::BATAS_SALAH_TGL,
             ]);
 
             if ($percobaanKe >= self::BATAS_SALAH_TGL) {
@@ -835,8 +835,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                     </p>
                     <div>
                         <x-input-label for="tglLahirUlang" value="Tanggal Lahir" />
-                        <x-text-input id="tglLahirUlang" wire:model="tglLahirUlang" inputmode="numeric" maxlength="10"
-                            autocomplete="off" placeholder="dd/mm/yyyy" class="mt-1" />
+                        <x-text-input id="tglLahirUlang" wire:model="tglLahirUlang" inputmode="numeric" maxlength="8"
+                            autocomplete="off" placeholder="ddmmyyyy, contoh 31011980" class="mt-1" />
                         <x-input-error :messages="$errors->get('tglLahirUlang')" class="mt-1" />
                     </div>
                     <x-primary-button type="submit" class="w-full justify-center" wire:loading.attr="disabled"

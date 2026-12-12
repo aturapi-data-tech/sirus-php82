@@ -583,14 +583,19 @@ new class extends Component {
 
                     {{-- HISTORY MUTASI (kiri dlm panel kanan) --}}
                     <div class="lg:col-span-8 lg:flex lg:flex-col lg:min-h-0 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-                        <div class="px-5 py-4 border-b border-hairline dark:border-gray-700">
-                            <h3 class="text-base font-semibold text-ink dark:text-gray-100">
-                                History Mutasi {{ $year }}
-                            </h3>
-                            <p class="mt-1 text-xs text-muted dark:text-gray-400">
-                                Saldo Awal: <span class="font-mono text-body dark:text-gray-300">{{ number_format($this->saldo['awal']) }}</span>
-                                &middot; Total Mutasi: {{ $this->mutations->count() }} transaksi
-                            </p>
+                        <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-hairline dark:border-gray-700">
+                            <div>
+                                <h3 class="text-base font-semibold text-ink dark:text-gray-100">
+                                    History Mutasi {{ $year }}
+                                </h3>
+                                <p class="mt-1 text-xs text-muted dark:text-gray-400">
+                                    Saldo Awal: <span class="font-mono text-body dark:text-gray-300">{{ number_format($this->saldo['awal']) }}</span>
+                                    &middot; Total Mutasi: {{ $this->mutations->count() }} transaksi
+                                </p>
+                            </div>
+                            {{-- Unduh mutasi gudang per kelompok (PBF/retur/transfer/beban) — dipasang ulang tiap ganti obat --}}
+                            <livewire:pages::transaksi.gudang.kartu-stock.unduh-mutasi-gudang
+                                :productId="$productId" wire:key="unduh-mutasi-gudang-{{ $productId }}" />
                         </div>
 
                         <div class="overflow-x-auto max-h-[calc(100dvh-380px)] overflow-y-auto lg:flex-1 lg:min-h-0 lg:max-h-none">

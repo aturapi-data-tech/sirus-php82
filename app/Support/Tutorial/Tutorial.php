@@ -47,12 +47,12 @@ final class Tutorial
     public const SESI = [
         ['judul' => 'Mulai di Sini', 'untuk' => 'Semua petugas', 'bagian' => ['00']],
         ['judul' => 'Sesi 0 · Persiapan Data (Master)', 'untuk' => 'Admin, IT, kepala unit (sekali di awal) · Down Time: semua unit · Bagian 35: Admin/IT', 'bagian' => ['13', '14', '15', '16', '17', '18', '19', '33', '35']],
-        ['judul' => 'Sesi 1 · Rawat Jalan', 'untuk' => 'Pendaftaran, perawat & dokter poli', 'bagian' => ['01', '02', '03']],
+        ['judul' => 'Sesi 1 · Rawat Jalan', 'untuk' => 'Pendaftaran, perawat & dokter poli', 'bagian' => ['01', '39', '02', '03']],
         ['judul' => 'Sesi 2 · Penunjang', 'untuk' => 'Laboratorium, radiologi, dokter', 'bagian' => ['04', '05']],
         ['judul' => 'Sesi 3 · UGD', 'untuk' => 'Pendaftaran, perawat & dokter UGD', 'bagian' => ['06', '07']],
         ['judul' => 'Sesi 4 · Rawat Inap', 'untuk' => 'Admisi, perawat ruangan, DPJP, gizi', 'bagian' => ['08', '09', '10', '30']],
         ['judul' => 'Sesi 5 · Kamar Operasi & Transfer', 'untuk' => 'Tim OK, petugas RJ/UGD/RI', 'bagian' => ['11', '12']],
-        ['judul' => 'Dokumen & Arsip Rekam Medis', 'untuk' => 'Dokter, perawat/bidan RJ/UGD/RI, MR', 'bagian' => ['37']],
+        ['judul' => 'Dokumen & Arsip Rekam Medis', 'untuk' => 'Dokter, perawat/bidan RJ/UGD/RI, MR · Bagian 38: Manager Medis & MR', 'bagian' => ['37', '38']],
         ['judul' => 'Sesi 6 · Apotek', 'untuk' => 'Apoteker & asisten apoteker', 'bagian' => ['20', '21', '31']],
         ['judul' => 'Sesi 7 · Kasir', 'untuk' => 'Kasir RJ, UGD & rawat inap', 'bagian' => ['22', '23']],
         ['judul' => 'Sesi 8 · Gudang & Hutang Supplier', 'untuk' => 'Gudang farmasi/umum, keuangan', 'bagian' => ['24', '25']],
@@ -110,6 +110,8 @@ final class Tutorial
         '35' => [],
         '36' => ['mr', 'dokter', 'perawat'],
         '37' => ['dokter', 'perawat', 'mr'],
+        '38' => ['mr'],
+        '39' => ['mr', 'tu', 'supervisor tu'],
     ];
 
     /** @return list<string> role user yang login (huruf kecil, trim — ada nama role bertrailing spasi) */
