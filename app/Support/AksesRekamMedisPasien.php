@@ -157,6 +157,18 @@ class AksesRekamMedisPasien
     }
 
     /** dd/mm/yyyy dan tanggalnya ada di kalender. */
+    /**
+     * Pasien mengetik tgl lahir 8 angka tanpa garis miring (ddmmyyyy, keputusan user 12/12/2026) di halaman
+     * publik (Rekam Medis Saya & Pendaftaran Mandiri); diubah ke dd/mm/yyyy untuk validasi, query & simpan.
+     * Isian bergaris (tempelan) tetap terbaca; selain 8 angka dikembalikan apa adanya (gagal di tanggalValid).
+     */
+    public static function tanggalBergaris(string $tanggal): string
+    {
+        $angka = preg_replace('/\D+/', '', $tanggal);
+
+        return strlen($angka) === 8 ? substr($angka, 0, 2) . '/' . substr($angka, 2, 2) . '/' . substr($angka, 4) : trim($tanggal);
+    }
+
     public static function tanggalValid(string $tanggal): bool
     {
         return (bool) preg_match('#^(\d{2})/(\d{2})/(\d{4})$#', $tanggal, $bagian)

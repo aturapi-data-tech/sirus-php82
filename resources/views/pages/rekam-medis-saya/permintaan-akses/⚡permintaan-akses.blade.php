@@ -41,8 +41,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'tglLahir' => [
                 'required',
                 function (string $attribute, mixed $value, \Closure $fail) {
-                    if (!AksesRekamMedisPasien::tanggalValid((string) $value)) {
-                        $fail(':attribute harus berformat dd/mm/yyyy, contoh 31/01/1980.');
+                    if (!AksesRekamMedisPasien::tanggalValid(AksesRekamMedisPasien::tanggalBergaris((string) $value))) {
+                        $fail(':attribute harus 8 angka ddmmyyyy, contoh 31011980.');
                     }
                 },
             ],
@@ -77,7 +77,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
     public function kirimPermintaan(): void
     {
         $this->nik = preg_replace('/\D+/', '', $this->nik);
-        $this->tglLahir = trim($this->tglLahir);
+        $this->tglLahir = preg_replace('/\D+/', '', $this->tglLahir);
 
         if ($this->situsWeb !== '') {
             $this->selesai();
@@ -102,7 +102,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         if ($batasTerlewati->isNotEmpty()) {
             AksesRekamMedisPasien::catatLog(AksesRekamMedisPasien::LOG_PERMINTAAN_DIBATASI, [
                 'nik' => $this->nik,
-                'keterangan' => 'Lewat batas ' . $batasTerlewati->implode(' & ') . ' · tgl lahir ' . $this->tglLahir . ' · WA ' . $this->nomorWa,
+                'keterangan' => 'Lewat batas ' . $batasTerlewati->implode(' & ') . ' · tgl lahir ' . AksesRekamMedisPasien::tanggalBergaris($this->tglLahir) . ' · WA ' . $this->nomorWa,
             ]);
             $this->addError('nik', 'Batas permintaan hari ini sudah tercapai. Silakan coba lagi besok, atau datang ke loket pendaftaran dengan membawa KTP.');
             return;
@@ -131,7 +131,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
     private function catatPermintaan(): void
     {
         $nomorWaSeragam = AksesRekamMedisPasien::seragamkanNomorWa($this->nomorWa);
-        $pasienList = AksesRekamMedisPasien::cariPasien($this->nik, $this->tglLahir);
+        $pasienList = AksesRekamMedisPasien::cariPasien($this->nik, AksesRekamMedisPasien::tanggalBergaris($this->tglLahir));
         $pasienCocokList = $pasienList->filter(fn($pasien) => AksesRekamMedisPasien::nomorWaCocok($nomorWaSeragam, $pasien->phone))->values();
 
         $status = AksesRekamMedisPasien::STATUS_TIDAK_COCOK;
@@ -175,7 +175,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'akses_no' => $nomorAkses,
             'minta_date' => AksesRekamMedisPasien::sekarang(),
             'nik' => $this->nik,
-            'tgl_lahir' => $this->tglLahir,
+            'tgl_lahir' => AksesRekamMedisPasien::tanggalBergaris($this->tglLahir),
             'no_wa_isian' => AksesRekamMedisPasien::potong($nomorWaSeragam ?: $this->nomorWa, 30),
             'reg_no' => $regNo,
             'status' => $status,
@@ -248,8 +248,8 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
                         <div>
                             <x-input-label for="tglLahir" value="Tanggal Lahir" />
-                            <x-text-input id="tglLahir" wire:model="tglLahir" inputmode="numeric" maxlength="10"
-                                autocomplete="off" placeholder="dd/mm/yyyy" class="mt-1" />
+                            <x-text-input id="tglLahir" wire:model="tglLahir" inputmode="numeric" maxlength="8"
+                                autocomplete="off" placeholder="ddmmyyyy, contoh 31011980" class="mt-1" />
                             <x-input-error :messages="$errors->get('tglLahir')" class="mt-1" />
                         </div>
 

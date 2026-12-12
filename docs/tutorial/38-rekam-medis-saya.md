@@ -29,7 +29,7 @@ Halaman publik belum ditautkan dari halaman depan SIRUS. Alamatnya dibagikan lan
 
 ## 2. Yang dilihat pasien saat meminta
 
-Pasien mengisi **NIK**, **tanggal lahir**, dan **nomor WhatsApp**. Apa pun hasil pencocokannya, layar pasien
+Pasien mengisi **NIK**, **tanggal lahir** (8 angka tanpa garis miring, ddmmyyyy, mis. `31011980`), dan **nomor WhatsApp**. Apa pun hasil pencocokannya, layar pasien
 **selalu sama**: *"Permintaan diterima. Jika data sesuai, permintaan akan diperiksa petugas…"*. Ini disengaja,
 supaya halaman tidak bisa dipakai menebak siapa yang menjadi pasien rumah sakit.
 

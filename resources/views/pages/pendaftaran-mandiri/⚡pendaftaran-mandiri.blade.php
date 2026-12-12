@@ -47,7 +47,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'tglLahir' => [
                 'required',
                 function (string $attribute, mixed $value, \Closure $fail) {
-                    if (!AksesRekamMedisPasien::tanggalValid(self::tanggalBergaris((string) $value))) {
+                    if (!AksesRekamMedisPasien::tanggalValid(AksesRekamMedisPasien::tanggalBergaris((string) $value))) {
                         $fail(':attribute harus 8 angka ddmmyyyy, contoh 31011980.');
                     }
                 },
@@ -66,17 +66,6 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
     protected function validationAttributes(): array
     {
         return ['nik' => 'NIK', 'tglLahir' => 'Tanggal lahir'];
-    }
-
-    /**
-     * Pasien mengetik tgl lahir 8 angka tanpa garis miring (ddmmyyyy, keputusan user 12/12/2026);
-     * diubah ke dd/mm/yyyy untuk validasi & query. Isian bergaris (tempelan) tetap terbaca.
-     */
-    private static function tanggalBergaris(string $tanggal): string
-    {
-        $angka = preg_replace('/\D+/', '', $tanggal);
-
-        return strlen($angka) === 8 ? substr($angka, 0, 2) . '/' . substr($angka, 2, 2) . '/' . substr($angka, 4) : $tanggal;
     }
 
     /** No RM terverifikasi di sesi ini, null bila belum / kedaluwarsa. */
@@ -123,7 +112,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         $pasienList = DB::table('rsmst_pasiens')
             ->select('reg_no')
             ->where('nik_bpjs', $this->nik)
-            ->whereRaw("trunc(birth_date) = to_date(?, 'dd/mm/yyyy')", [self::tanggalBergaris($this->tglLahir)])
+            ->whereRaw("trunc(birth_date) = to_date(?, 'dd/mm/yyyy')", [AksesRekamMedisPasien::tanggalBergaris($this->tglLahir)])
             ->get();
 
         if ($pasienList->count() !== 1) {
