@@ -32,6 +32,7 @@ new class extends Component {
                 s.sls_no, s.rihdr_no, s.dr_id, s.reg_no,
                 TO_CHAR(s.sls_date,'DD/MM/YYYY HH24:MI:SS') AS sls_date,
                 r.klaim_id,
+                r.nobooking,
                 rm.room_name,
                 bg.bangsal_name
             FROM imtxn_slshdrs s
@@ -69,11 +70,20 @@ new class extends Component {
             return null;
         }
 
+        // No. Pelayanan per lembar resep = nomor kunjungan RI (kolom nobooking, acuan; JSON hanya
+        // salinan) + "-" + resepNo. resepNo diberikan sekali saat resep dibuat dan tidak dinomori
+        // ulang; sls_no tidak dipakai karena berganti bila TTD dokter dibatalkan lalu diulang.
+        $noKunjunganRI = trim((string) ($hdr->nobooking ?? '')) ?: trim((string) ($dataRI['noBooking'] ?? ''));
+        $resepNo = $eresep['resepNo'] ?? null;
+        $noPelayananResep = $noKunjunganRI !== ''
+            ? $noKunjunganRI . (filled($resepNo) ? '-' . $resepNo : '')
+            : null;
+
         // Build $dataDaftarPoliRJ-shaped payload utk reuse RJ-style template
         $payload = [
             'rjNo' => $slsNo,                                                 // alias untuk template
             'rjDate' => $hdr->sls_date,                                       // tanggal cetak
-            'noBooking' => $dataRI['noBooking'] ?? null,                      // nomor pelayanan kunjungan RI
+            'noBooking' => $noPelayananResep,                                 // nomor kunjungan RI + "-" + resepNo
             'entryDate' => $dataRI['entryDate'] ?? null,                      // tanggal pelayanan (masuk RI)
             'klaimId' => $hdr->klaim_id,
             'klaimStatus' => null,                                            // diisi dari klaim row di bawah
