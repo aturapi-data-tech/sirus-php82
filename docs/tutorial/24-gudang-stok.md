@@ -49,7 +49,7 @@ default bulan berjalan (filter **Bulan** `mm/yyyy`) dan bisa difilter **Status**
 | **Daftar Tunggu** | Nota sedang diisi / belum diposting, atau posting dibatalkan | **Belum** masuk | Tidak ada |
 | **Batal** | Dibatalkan permanen | Tidak masuk | Tidak ada |
 
-![Daftar Obat dari PBF dengan filter Bulan & Status](img/gdg-01-daftar-penerimaan.jpg)
+![Daftar Obat dari PBF — nota baru berstatus Daftar Tunggu, tombol Ubah Data untuk melanjutkan](img/gdg-01-daftar-penerimaan.jpg)
 
 ### 2.1 Kepala nota & tab Barang
 
@@ -65,7 +65,8 @@ Klik **Tambah Obat dari PBF**. Isi kepala nota:
 | **Supplier** | Pilih PBF | Wajib — tab Barang baru bisa diisi setelah supplier dipilih |
 | **Keterangan** | Mis. nomor faktur PBF | Muncul di daftar & bisa dicari. Enter → pindah ke isian Barang |
 
-Lalu isi barang di tab **Barang** satu per satu:
+Lalu isi barang di tab **Barang** satu per satu. Isian ada di **kiri**, daftar barang yang sudah tersimpan di **kanan**
+(seperti tab di Administrasi Rawat Inap):
 
 | Kolom | Isi | Aturan dari aplikasi |
 |---|---|---|
@@ -79,13 +80,13 @@ Lalu isi barang di tab **Barang** satu per satu:
 
 Tekan **Enter** di kolom **ED** untuk menyimpan barang ke nota. Barang **pertama** sekaligus membuat nota berstatus
 **Daftar Tunggu** (*"Barang tersimpan di nota #…"*). Obat yang sama dimasukkan dua kali **memperbarui** baris lama
-(*"Barang sudah ada di nota — barisnya diperbarui."*). Ikon **×** mengosongkan isian; ikon tempat sampah merah di
-baris menghapus barang itu dari nota.
+(*"Barang sudah ada di nota — barisnya diperbarui."*). Ikon **×** mengosongkan isian. Tombol tempat sampah merah di
+baris membuka konfirmasi *"Hapus … dari nota?"* → **Ya, Hapus** untuk mengeluarkan barang itu dari nota.
 
 Nota Daftar Tunggu **belum menambah stok** dan belum menjadi hutang. Jendela boleh ditutup; buka lagi dari daftar
 (**Ubah Data**) untuk melanjutkan.
 
-![Form Tambah Obat dari PBF — Data Penerimaan dan baris entri Barang/Qty/Harga/Disc/Batch/ED](img/gdg-02-form-penerimaan.jpg)
+![Nota Daftar Tunggu — kepala nota + Grand Total di atas; tab Barang: kiri isian barang kedua (tinggal Enter di ED), kanan Daftar Barang berisi baris pertama](img/gdg-02-form-penerimaan.jpg)
 
 **Harga beli berubah?** Setelah Enter di kolom Harga, SIRUS membandingkan dengan harga master: muncul *"Harga … NAIK,
 dari Rp … menjadi Rp …"* (atau TURUN) dan kotak kuning *"Update harga di master barang?"* → **Ya, Update** / **Tidak**.
@@ -99,13 +100,14 @@ muncul dan harga baru langsung dicatat: *"Harga master … akan diperbarui saat 
 
 ### 2.2 Tab Pembayaran & posting
 
-Buka tab **Pembayaran** (atau tekan **Enter** di kolom Barang yang kosong). Isian dikerjakan berurutan; Diskon, PPN,
-Materai, Akun Kas, dan Shift ikut tersimpan di nota Daftar Tunggu:
+Buka tab **Pembayaran** (atau tekan **Enter** di kolom Barang yang kosong). Kiri **Perhitungan Tagihan**, kanan
+**Pembayaran**; semuanya muat satu layar. Panduan singkat ada di tombol **Cara Pakai** di kanan baris tab. Isian
+dikerjakan berurutan; Diskon, PPN, Materai, Akun Kas, dan Shift ikut tersimpan di nota Daftar Tunggu:
 
 | # | Isian | Keterangan |
 |---|---|---|
 | 1 | **Diskon (Rp)** | Diskon faktur, mengurangi total barang |
-| 2 | **Faktur kena PPN** (Ya / Bebas PPN) + **PPN (%)** | Bawaan diambil dari identitas RS. Bebas PPN = PPN 0. Maks. 100% |
+| 2 | Saklar **Kena PPN / Bebas PPN** + **PPN (%)** | Satu baris; nilai PPN dalam rupiah tampil di sebelah saklar. Bawaan diambil dari identitas RS. Bebas PPN = PPN 0. Maks. 100% |
 | 3 | **Materai (Rp)** | Ditambahkan ke grand total |
 | 4 | **Bayar (Rp)** | Yang dibayar **sekarang** (angsuran awal). 0 = seluruhnya jadi hutang |
 | 5 | **Cara Bayar (Akun Kas)** | Wajib — *"Cara bayar wajib dipilih."* |
@@ -120,7 +122,7 @@ Klik **Posting** → dialog **Konfirmasi Posting** menampilkan Supplier, Jumlah 
 sekarang, akun kas · shift, dan status **LUNAS** atau **HUTANG Rp …**. Periksa, lalu **Ya, posting**:
 *"Obat dari PBF #… — status Hutang, diposting."* (atau *"— lunas, diposting."*).
 
-![Jendela Pembayaran — Diskon, PPN, Materai, Bayar, Akun Kas, Shift](img/gdg-03-pembayaran-penerimaan.jpg)
+![Tab Pembayaran — kiri Diskon, PPN, Materai sampai Grand Total; kanan Bayar, sisa jadi hutang, Akun Kas + Shift, tombol Posting](img/gdg-03-pembayaran-penerimaan.jpg)
 
 ![Dialog Konfirmasi Posting dengan badge HUTANG](img/gdg-04-konfirmasi-posting.jpg)
 
@@ -135,6 +137,26 @@ sekarang, akun kas · shift, dan status **LUNAS** atau **HUTANG Rp …**. Periks
 
 Setelah diposting nota **hanya bisa dilihat** (*"Sudah diposting — hanya bisa dilihat. Gunakan "Batalkan
 Transaksi" kalau perlu revisi."*).
+
+### 2.4 Melihat pembayaran nota yang sudah diposting
+
+Buka nota Hutang/Lunas → tab **Pembayaran**. Kartu kanan berganti menjadi **Pembayaran Nota Ini**, khusus nota yang
+sedang dibuka:
+
+| Baris | Isi |
+|---|---|
+| **Grand Total Nota** | Total tagihan nota |
+| **Sudah dibayar (…x)** | Jumlah semua pembayaran **untuk nota ini** — bayar saat posting + pelunasan dari menu Pembayaran Hutang |
+| **Sisa Hutang** | Grand total − sudah dibayar. Badge **Belum Lunas** / **Lunas** di pojok kartu |
+
+Di bawahnya rincian per pembayaran: tanggal, *Bayar saat posting* atau *Pelunasan* + shift, **Dibayar dari** (akun kas
+atau **Saldo DP**), dan nominal. Bila satu kas keluar sekaligus melunasi beberapa nota, yang tampil hanya bagian
+nota ini. Pelunasan berikutnya dan hapus salah bayar tetap di [Bagian 25](25-hutang-supplier.md).
+
+Nota **Lunas** data lama (sistem lama) bisa tanpa rincian pembayaran: Sisa Hutang tetap **Rp 0** dengan catatan
+*"sebagian pembayarannya tercatat di sistem lama"*.
+
+![Nota Hutang dibuka di tab Pembayaran — kartu Pembayaran Nota Ini: Grand Total, Sudah dibayar 2x, Sisa Hutang merah, lalu rincian pembayarannya](img/gdg-04b-pembayaran-nota-diposting.jpg)
 
 ---
 

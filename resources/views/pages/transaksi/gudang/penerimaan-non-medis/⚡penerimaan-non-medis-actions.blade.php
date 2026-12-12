@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Database\QueryException;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Stock\StockBalanceTrait;
+use App\Support\Keuangan\RiwayatBayarHutang;
+use App\Support\Keuangan\SaldoDpSupplier;
 
 /*
  | Penerimaan dari supplier — pola Administrasi RJ/UGD/RI:
@@ -1151,6 +1153,22 @@ new class extends Component {
     /* ══════════════════════════════
      | CLOSE & RESET
      ══════════════════════════════ */
+    /**
+     * Riwayat pembayaran nota ini — angsuran awal saat posting + pelunasan dari menu Pembayaran Hutang.
+     * Hanya tampilan (tanpa hapus). Nota Daftar Tunggu belum punya pembayaran → tak perlu query.
+     */
+    public function riwayatBayarNota(): array
+    {
+        if (empty($this->rcvNo) || !in_array($this->rcvStatus, ['H', 'L'], true)) {
+            return [];
+        }
+
+        return RiwayatBayarHutang::nota(
+            self::MEDIS ? SaldoDpSupplier::JENIS_PBF : SaldoDpSupplier::JENIS_NON_MEDIS,
+            (string) $this->rcvNo,
+        );
+    }
+
     public function closeModal(): void
     {
         $adaNota = $this->rcvNo !== null;
@@ -1258,8 +1276,8 @@ new class extends Component {
             </div>
 
             {{-- ═══════════ BODY: TAB BARANG | PEMBAYARAN ═══════════ --}}
-            <div class="flex-1 px-4 py-4 overflow-y-auto bg-surface-soft/70 dark:bg-gray-950/20">
-                <div x-data="{ tab: @entangle('activeTab') }"
+            <div class="flex-1 px-4 py-3 overflow-y-auto bg-surface-soft/70 dark:bg-gray-950/20">
+                <div x-data="{ tab: @entangle('activeTab'), panduan: false }"
                     x-on:penerimaan-goto-tab.window="
                         document.activeElement?.blur();
                         tab = $event.detail.tab;
@@ -1267,22 +1285,50 @@ new class extends Component {
                     "
                     class="bg-canvas border border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
 
-                    <x-tabs variant="underline" class="flex-wrap p-2">
-                        <x-tab active-expr="tab === 'Barang'" x-on:click="tab = 'Barang'">
-                            Barang ({{ count($details) }})
-                        </x-tab>
-                        <x-tab active-expr="tab === 'Pembayaran'" x-on:click="tab = 'Pembayaran'">
-                            Pembayaran
-                        </x-tab>
-                    </x-tabs>
+                    <div class="relative">
+                        <x-tabs variant="underline" class="flex-wrap p-2 pr-36">
+                            <x-tab active-expr="tab === 'Barang'" x-on:click="tab = 'Barang'">
+                                Barang ({{ count($details) }})
+                            </x-tab>
+                            <x-tab active-expr="tab === 'Pembayaran'" x-on:click="tab = 'Pembayaran'">
+                                Pembayaran
+                            </x-tab>
+                        </x-tabs>
+                        {{-- Panduan biru dipindah ke baris tab supaya isi tab Pembayaran muat tanpa scroll --}}
+                        <button type="button" x-on:click="panduan = !panduan"
+                            class="absolute flex items-center gap-1.5 -translate-y-1/2 top-1/2 right-3 px-3 py-1.5 text-xs font-semibold text-blue-900 border border-blue-200 rounded-xl bg-blue-50 hover:bg-blue-100 dark:text-blue-200 dark:bg-blue-900/20 dark:border-blue-700 dark:hover:bg-blue-900/30">
+                            <svg class="w-4 h-4 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Cara Pakai
+                            <svg class="w-3.5 h-3.5 text-blue-600 transition-transform" :class="panduan ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+                    </div>
 
-                    {{-- ─────────── TAB BARANG ─────────── --}}
-                    <div x-show="tab === 'Barang'" x-cloak class="min-h-[300px]"
+                    {{-- PANDUAN (biru-info, default tertutup) — Cara Pakai — Nota, Posting & Batal Penerimaan --}}
+                    <div x-show="panduan" x-collapse x-cloak
+                        class="px-4 py-3 mx-3 mb-1 text-xs text-blue-900 border border-blue-200 rounded-2xl bg-blue-50 dark:bg-blue-900/20 dark:border-blue-700 dark:text-blue-200">
+                        <p class="mb-1 font-semibold">Cara Pakai — Nota, Posting &amp; Batal Penerimaan</p>
+                        <ul class="ml-4 space-y-1 list-disc">
+                            <li>Nota tersimpan sebagai <strong>Daftar Tunggu</strong> begitu barang pertama disimpan; setiap baris barang dan isian diskon/PPN/materai/akun kas/shift langsung tersimpan. Boleh ditutup lalu dilanjutkan dari daftar.</li>
+                            <li>Nota Daftar Tunggu <strong>belum menambah stok</strong> dan belum tercatat sebagai hutang — baru setelah <strong>Posting</strong>.</li>
+                            <li>Urutan: Diskon → PPN → Materai → Bayar → Akun Kas → Shift → <strong>Posting</strong> → periksa dialog konfirmasi.</li>
+                            <li>Bayar sekarang (angsuran awal) <strong>tidak boleh melebihi grand total</strong> — bayar ke supplier tidak ada kembalian. Bayar 0 / sebagian = HUTANG, dilunasi di menu {{ self::MENU_HUTANG }} (bisa memakai Saldo DP).</li>
+                            <li>Shift kas keluar mengikuti jam Tanggal Penerimaan, bukan jam tombol ditekan.</li>
+                            <li>Setelah diposting, nota tidak bisa diubah. Untuk revisi: <strong>Batalkan Transaksi</strong> (Admin/TU) → nota kembali ke Daftar Tunggu dan langsung bisa diubah.</li>
+                            <li>Batal posting <strong>ditolak</strong> bila: nota tahun lalu; stok {{ self::KATA_BARANG }} sudah terpakai/ditransfer; sudah ada pelunasan dari menu {{ self::MENU_HUTANG }}; atau pembayarannya satu transaksi dengan nota lain.</li>
+                        </ul>
+                    </div>
+
+                    {{-- ─────────── TAB BARANG — kiri: isian · kanan: daftar barang (pola Administrasi RI) ─────────── --}}
+                    <div x-show="tab === 'Barang'" x-cloak class="p-3 min-h-[300px]"
                         x-on:focus-entry-product.window="$nextTick(() => setTimeout(() => $refs.entryProductWrapper?.querySelector('input:not([disabled])')?.focus(), 150))"
                         x-on:focus-entry-qty.window="$nextTick(() => setTimeout(() => $refs.inputEntryQty?.focus(), 150))">
 
                         @if (empty($suppId))
-                            <div class="flex flex-col items-center justify-center gap-2 py-12 m-4 text-center border border-dashed rounded-2xl border-gray-300 bg-surface-soft/60 dark:bg-gray-800/30 dark:border-gray-700">
+                            <div class="flex flex-col items-center justify-center gap-2 py-12 text-center border border-dashed rounded-2xl border-gray-300 bg-surface-soft/60 dark:bg-gray-800/30 dark:border-gray-700">
                                 <svg class="w-10 h-10 text-muted-soft" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                                 </svg>
@@ -1291,70 +1337,79 @@ new class extends Component {
                                 </p>
                             </div>
                         @else
-                            @if (!$isReadOnly)
-                                @can($hakEntri)
-                                <div class="p-4" wire:key="entry-section-{{ $renderVersions['entry'] ?? 0 }}">
-                                    <div class="grid grid-cols-2 gap-3 items-start {{ self::MEDIS ? 'sm:grid-cols-[2.5fr_0.7fr_repeat(5,1fr)_auto]' : 'sm:grid-cols-[2.5fr_0.7fr_repeat(4,1fr)_auto]' }}">
-                                        {{-- Barang — Enter di LOV kosong → lompat ke tab Pembayaran --}}
-                                        <div class="col-span-2 sm:col-span-1" x-ref="entryProductWrapper"
-                                            x-on:keydown.enter="if (!$event.target.value?.trim()) $dispatch('penerimaan-goto-tab', { tab: 'Pembayaran', focus: 'focus-input-diskon-rcv' })">
-                                            @if (self::MEDIS)
-                                                <livewire:lov.product.lov-product target="product-rcv" label="Barang"
-                                                    :initialProductId="$entryProductId"
-                                                    wire:key="lov-prod-{{ $rcvNo ?? 'new' }}-{{ $renderVersions['entry'] ?? 0 }}" />
-                                            @else
-                                                <livewire:lov.product-non.lov-product-non target="product-rcv" label="Barang"
-                                                    :initialProductId="$entryProductId"
-                                                    wire:key="lov-prod-{{ $rcvNo ?? 'new' }}-{{ $renderVersions['entry'] ?? 0 }}" />
-                                            @endif
-                                            <x-input-error :messages="$errors->get('entryProductId')" class="mt-1" />
-                                        </div>
-                                        <div>
-                                            <x-input-label value="Qty" />
-                                            <x-text-input-number wire:model="entryQty" x-ref="inputEntryQty"
-                                                :error="$errors->has('entryQty')"
-                                                x-on:keydown.enter.prevent="$el.blur(); $nextTick(() => $refs.inputEntryCost?.focus())" />
-                                            <x-input-error :messages="$errors->get('entryQty')" class="mt-1" />
-                                        </div>
-                                        <div>
-                                            <x-input-label value="Harga" />
-                                            <x-text-input-number wire:model="entryCostPrice" x-ref="inputEntryCost"
-                                                :error="$errors->has('entryCostPrice')"
-                                                x-on:keydown.enter.prevent="$el.blur(); $nextTick(() => { $wire.cekHargaBeliEntry(); $refs.inputEntryDisc1?.focus() })" />
-                                            <x-input-error :messages="$errors->get('entryCostPrice')" class="mt-1" />
-                                        </div>
-                                        <div>
-                                            <x-input-label value="Disc 1" />
-                                            <x-text-input type="text" wire:model="entryDiscount1" class="w-full mt-1"
-                                                placeholder="10% / 5000" :error="$errors->has('entryDiscount1')" x-ref="inputEntryDisc1"
-                                                x-on:keydown.enter.prevent="$refs.inputEntryDisc2?.focus()" />
-                                            <x-input-error :messages="$errors->get('entryDiscount1')" class="mt-1" />
-                                        </div>
-                                        <div>
-                                            <x-input-label value="Disc 2" />
-                                            <x-text-input type="text" wire:model="entryDiscount2" class="w-full mt-1"
-                                                placeholder="5% / 1000" :error="$errors->has('entryDiscount2')" x-ref="inputEntryDisc2"
-                                                x-on:keydown.enter.prevent="($refs.inputEntryBatch ?? $refs.inputEntryEd)?.focus()" />
-                                            <x-input-error :messages="$errors->get('entryDiscount2')" class="mt-1" />
-                                        </div>
-                                        @if (self::MEDIS)
-                                            <div>
-                                                <x-input-label value="Batch" />
-                                                <x-text-input type="text" wire:model="entryRcvBath" class="w-full mt-1"
-                                                    placeholder="Batch" :error="$errors->has('entryRcvBath')" x-ref="inputEntryBatch"
-                                                    x-on:keydown.enter.prevent="$refs.inputEntryEd?.focus()" />
-                                                <x-input-error :messages="$errors->get('entryRcvBath')" class="mt-1" />
+                            <div class="grid items-start grid-cols-1 gap-3 {{ $isReadOnly ? '' : 'lg:grid-cols-5' }}">
+
+                                {{-- ══ KIRI: isian barang — Enter di ED = tersimpan ══ --}}
+                                @if (!$isReadOnly)
+                                    <div class="p-4 border lg:col-span-2 border-hairline rounded-2xl bg-surface-soft dark:border-gray-700 dark:bg-gray-800/40"
+                                        wire:key="entry-section-{{ $renderVersions['entry'] ?? 0 }}">
+                                        <div class="grid grid-cols-4 gap-3">
+                                            {{-- Barang — Enter di LOV kosong → lompat ke tab Pembayaran --}}
+                                            <div class="col-span-4" x-ref="entryProductWrapper"
+                                                x-on:keydown.enter="if (!$event.target.value?.trim()) $dispatch('penerimaan-goto-tab', { tab: 'Pembayaran', focus: 'focus-input-diskon-rcv' })">
+                                                @if (self::MEDIS)
+                                                    <livewire:lov.product.lov-product target="product-rcv" label="Barang"
+                                                        :initialProductId="$entryProductId"
+                                                        wire:key="lov-prod-{{ $rcvNo ?? 'new' }}-{{ $renderVersions['entry'] ?? 0 }}" />
+                                                @else
+                                                    <livewire:lov.product-non.lov-product-non target="product-rcv" label="Barang"
+                                                        :initialProductId="$entryProductId"
+                                                        wire:key="lov-prod-{{ $rcvNo ?? 'new' }}-{{ $renderVersions['entry'] ?? 0 }}" />
+                                                @endif
+                                                <x-input-error :messages="$errors->get('entryProductId')" class="mt-1" />
                                             </div>
-                                        @endif
-                                        <div>
-                                            <x-input-label :value="self::MEDIS ? 'ED' : 'ED (opsional)'" />
-                                            <x-text-input type="text" wire:model="entryRcvEd" class="w-full mt-1"
-                                                placeholder="dd/mm/yyyy" :error="$errors->has('entryRcvEd')" x-ref="inputEntryEd"
-                                                x-on:keydown.enter.prevent="$wire.tambahBarang()" />
-                                            <x-input-error :messages="$errors->get('entryRcvEd')" class="mt-1" />
+                                            <div>
+                                                <x-input-label value="Qty" />
+                                                <x-text-input-number wire:model="entryQty" x-ref="inputEntryQty"
+                                                    :error="$errors->has('entryQty')"
+                                                    x-on:keydown.enter.prevent="$el.blur(); $nextTick(() => $refs.inputEntryCost?.focus())" />
+                                                <x-input-error :messages="$errors->get('entryQty')" class="mt-1" />
+                                            </div>
+                                            <div>
+                                                <x-input-label value="Harga" />
+                                                <x-text-input-number wire:model="entryCostPrice" x-ref="inputEntryCost"
+                                                    :error="$errors->has('entryCostPrice')"
+                                                    x-on:keydown.enter.prevent="$el.blur(); $nextTick(() => { $wire.cekHargaBeliEntry(); $refs.inputEntryDisc1?.focus() })" />
+                                                <x-input-error :messages="$errors->get('entryCostPrice')" class="mt-1" />
+                                            </div>
+                                            <div>
+                                                <x-input-label value="Disc 1" />
+                                                <x-text-input type="text" wire:model="entryDiscount1" class="mt-1"
+                                                    placeholder="10% / 5000" :error="$errors->has('entryDiscount1')" x-ref="inputEntryDisc1"
+                                                    x-on:keydown.enter.prevent="$refs.inputEntryDisc2?.focus()" />
+                                                <x-input-error :messages="$errors->get('entryDiscount1')" class="mt-1" />
+                                            </div>
+                                            <div>
+                                                <x-input-label value="Disc 2" />
+                                                <x-text-input type="text" wire:model="entryDiscount2" class="mt-1"
+                                                    placeholder="5% / 1000" :error="$errors->has('entryDiscount2')" x-ref="inputEntryDisc2"
+                                                    x-on:keydown.enter.prevent="($refs.inputEntryBatch ?? $refs.inputEntryEd)?.focus()" />
+                                                <x-input-error :messages="$errors->get('entryDiscount2')" class="mt-1" />
+                                            </div>
+                                            @if (self::MEDIS)
+                                                <div class="col-span-2">
+                                                    <x-input-label value="Batch" />
+                                                    <x-text-input type="text" wire:model="entryRcvBath" class="mt-1"
+                                                        placeholder="Batch" :error="$errors->has('entryRcvBath')" x-ref="inputEntryBatch"
+                                                        x-on:keydown.enter.prevent="$refs.inputEntryEd?.focus()" />
+                                                    <x-input-error :messages="$errors->get('entryRcvBath')" class="mt-1" />
+                                                </div>
+                                            @endif
+                                            <div class="{{ self::MEDIS ? 'col-span-2' : 'col-span-4' }}">
+                                                <x-input-label :value="self::MEDIS ? 'ED' : 'ED (opsional)'" />
+                                                <x-text-input type="text" wire:model="entryRcvEd" class="mt-1"
+                                                    placeholder="dd/mm/yyyy" :error="$errors->has('entryRcvEd')" x-ref="inputEntryEd"
+                                                    x-on:keydown.enter.prevent="$wire.tambahBarang()" />
+                                                <x-input-error :messages="$errors->get('entryRcvEd')" class="mt-1" />
+                                            </div>
                                         </div>
-                                        {{-- Batal — ikon ×, BUKAN tombol Tambah --}}
-                                        <div class="flex items-end h-full pb-0.5">
+
+                                        <div class="flex items-start justify-between gap-3 mt-3">
+                                            <p class="text-xs text-muted dark:text-gray-400">
+                                                Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
+                                                di kolom <strong>ED</strong> untuk menyimpan barang ke nota. Enter di kolom Barang yang kosong → tab Pembayaran.
+                                            </p>
+                                            {{-- Batal — ikon ×, BUKAN tombol Tambah --}}
                                             <x-icon-button color="gray" type="button" wire:click.prevent="resetEntryForm"
                                                 title="Batal — kosongkan form entri">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1362,123 +1417,114 @@ new class extends Component {
                                                 </svg>
                                             </x-icon-button>
                                         </div>
-                                    </div>
 
-                                    <p class="mt-3 text-xs text-muted dark:text-gray-400">
-                                        Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
-                                        di kolom <strong>ED</strong> untuk menyimpan barang ke nota. Enter di kolom Barang yang kosong → tab Pembayaran.
-                                    </p>
-                                </div>
-
-                                {{-- KONFIRMASI UPDATE HARGA (amber = warning) --}}
-                                @if (!empty($pendingPriceUpdate))
-                                    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 mx-4 mb-4 border border-amber-300 rounded-xl bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700">
-                                        <div class="flex-1 min-w-0 text-sm text-amber-800 dark:text-amber-200">
-                                            Harga <strong>{{ $pendingPriceUpdate['product_name'] }}</strong> berubah
-                                            (Rp {{ number_format($pendingPriceUpdate['old_price']) }} &rarr; Rp
-                                            {{ number_format($pendingPriceUpdate['new_price']) }}).
-                                            Update harga di master barang?
-                                        </div>
-                                        <div class="flex gap-2 shrink-0">
-                                            <x-primary-button type="button" wire:click="confirmUpdateHarga" class="!py-1 !px-3 text-sm">
-                                                <x-ikon nama="simpan" /> Ya, Update
-                                            </x-primary-button>
-                                            <x-secondary-button type="button" wire:click="skipUpdateHarga" class="!py-1 !px-3 text-sm">
-                                                <x-ikon nama="batal" /> Tidak
-                                            </x-secondary-button>
-                                        </div>
+                                        {{-- KONFIRMASI UPDATE HARGA (amber = warning) --}}
+                                        @if (!empty($pendingPriceUpdate))
+                                            <div class="px-3 py-2.5 mt-3 border border-amber-300 rounded-xl bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700">
+                                                <div class="text-sm text-amber-800 dark:text-amber-200">
+                                                    Harga <strong>{{ $pendingPriceUpdate['product_name'] }}</strong> berubah
+                                                    (Rp {{ number_format($pendingPriceUpdate['old_price']) }} &rarr; Rp
+                                                    {{ number_format($pendingPriceUpdate['new_price']) }}).
+                                                    Update harga di master barang?
+                                                </div>
+                                                <div class="flex gap-2 mt-2">
+                                                    <x-primary-button type="button" wire:click="confirmUpdateHarga" class="!py-1 !px-3 text-sm">
+                                                        <x-ikon nama="simpan" /> Ya, Update
+                                                    </x-primary-button>
+                                                    <x-secondary-button type="button" wire:click="skipUpdateHarga" class="!py-1 !px-3 text-sm">
+                                                        <x-ikon nama="batal" /> Tidak
+                                                    </x-secondary-button>
+                                                </div>
+                                            </div>
+                                        @endif
                                     </div>
                                 @endif
-                                @endcan
-                            @endif
 
-                            {{-- TABEL BARIS NOTA --}}
-                            <div class="overflow-x-auto border-t border-hairline dark:border-gray-700">
-                                <table class="min-w-full text-sm">
-                                    <thead class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase bg-surface-soft dark:bg-gray-800 dark:text-gray-300">
-                                        <tr class="text-left">
-                                            <th class="px-3 py-2 font-semibold">#</th>
-                                            <th class="px-3 py-2 font-semibold">Barang</th>
-                                            <th class="px-3 py-2 font-semibold text-right">Qty</th>
-                                            <th class="px-3 py-2 font-semibold text-right">Harga</th>
-                                            <th class="px-3 py-2 font-semibold text-right">Diskon</th>
-                                            <th class="px-3 py-2 font-semibold text-right">Total</th>
-                                            @if (self::MEDIS)
-                                                <th class="px-3 py-2 font-semibold">Batch</th>
-                                            @endif
-                                            <th class="px-3 py-2 font-semibold">ED</th>
-                                            @if (!$isReadOnly)
-                                                <th class="px-3 py-2 font-semibold"></th>
-                                            @endif
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-hairline dark:divide-gray-700">
-                                        @forelse($details as $i => $dtl)
-                                            <tr wire:key="dtl-{{ $dtl['rcv_dtl'] }}" class="hover:bg-surface-soft dark:hover:bg-gray-800/50">
-                                                <td class="px-3 py-1.5 text-muted-soft">{{ $i + 1 }}</td>
-                                                <td class="px-3 py-1.5">
-                                                    <div class="font-medium text-ink dark:text-gray-100">{{ $dtl['product_name'] ?? '-' }}</div>
-                                                    <div class="text-xs text-muted-soft">{{ $dtl['product_id'] }}</div>
-                                                </td>
-                                                <td class="px-3 py-1.5 font-mono text-right">{{ number_format($dtl['qty'] ?? 0) }}</td>
-                                                <td class="px-3 py-1.5 font-mono text-right">{{ number_format($dtl['cost_price'] ?? 0) }}</td>
-                                                <td class="px-3 py-1.5 text-right">
-                                                    <div>{{ $dtl['dsp_discount'] ?? '-' }}</div>
-                                                    @if (!empty($dtl['dsp_discount1']))
-                                                        <div class="text-xs text-muted-soft">{{ $dtl['dsp_discount1'] }}</div>
+                                {{-- ══ KANAN: daftar barang ══ --}}
+                                <div class="overflow-hidden border bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900 {{ $isReadOnly ? '' : 'lg:col-span-3' }}">
+                                    <div class="flex items-center justify-between px-4 py-2.5 border-b border-hairline dark:border-gray-700">
+                                        <h3 class="text-sm font-semibold text-body dark:text-gray-300">Daftar Barang</h3>
+                                        <x-badge variant="gray">{{ count($details) }} item</x-badge>
+                                    </div>
+                                    <div class="overflow-x-auto">
+                                        <table class="min-w-full text-sm">
+                                            <thead class="text-xs font-semibold tracking-wide text-left text-gray-600 uppercase bg-surface-soft dark:bg-gray-800 dark:text-gray-300">
+                                                <tr>
+                                                    <th class="px-3 py-2">#</th>
+                                                    <th class="px-3 py-2">Barang</th>
+                                                    <th class="px-3 py-2 text-right">Qty</th>
+                                                    <th class="px-3 py-2 text-right">Harga · Disc</th>
+                                                    <th class="px-3 py-2 text-right">Total</th>
+                                                    <th class="px-3 py-2">{{ self::MEDIS ? 'Batch · ED' : 'ED' }}</th>
+                                                    @if (!$isReadOnly)
+                                                        <th class="px-3 py-2"></th>
                                                     @endif
-                                                </td>
-                                                <td class="px-3 py-1.5 font-mono font-semibold text-right text-brand dark:text-brand-lime">
-                                                    Rp {{ number_format($dtl['vtotal'] ?? 0) }}</td>
-                                                @if (self::MEDIS)
-                                                    <td class="px-3 py-1.5">{{ $dtl['rcv_bath'] ?? '-' }}</td>
-                                                @endif
-                                                <td class="px-3 py-1.5">{{ $dtl['rcv_ed'] ?: '-' }}</td>
-                                                @if (!$isReadOnly)
-                                                    <td class="px-3 py-1.5 text-right">
-                                                        @can($hakEntri)
-                                                        <x-outline-button type="button"
-                                                            wire:click.prevent="hapusBarang({{ $dtl['rcv_dtl'] }})"
-                                                            wire:confirm="Hapus {{ $dtl['product_name'] ?? 'barang ini' }} dari nota?"
-                                                            wire:loading.attr="disabled"
-                                                            class="!text-red-600 !bg-red-50 !border-red-200 hover:!bg-red-100 hover:!text-red-700 hover:!border-red-300 dark:!text-red-400 dark:!bg-red-900/20 dark:!border-red-800/30 dark:hover:!bg-red-900/30 dark:hover:!text-red-300 !px-2 !py-1"
-                                                            title="Hapus dari nota">
-                                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                            </svg>
-                                                        </x-outline-button>
-                                                        @endcan
-                                                    </td>
-                                                @endif
-                                            </tr>
-                                        @empty
-                                            <tr>
-                                                <td colspan="{{ (self::MEDIS ? 8 : 7) + ($isReadOnly ? 0 : 1) }}"
-                                                    class="px-4 py-8 text-sm text-center text-muted-soft">
-                                                    Belum ada barang{{ $isReadOnly ? '.' : '. Tambahkan di atas — tiap baris langsung tersimpan.' }}
-                                                </td>
-                                            </tr>
-                                        @endforelse
-                                    </tbody>
-                                    @if (count($details) > 0)
-                                        <tfoot class="bg-surface-soft dark:bg-gray-800">
-                                            <tr>
-                                                <td colspan="2" class="px-3 py-2 font-semibold text-right text-muted dark:text-gray-300">Total Barang</td>
-                                                <td class="px-3 py-2 font-mono font-semibold text-right">{{ number_format($totalQty) }}</td>
-                                                <td colspan="2"></td>
-                                                <td class="px-3 py-2 font-mono font-bold text-right text-brand dark:text-brand-lime">Rp {{ number_format($totalBarang) }}</td>
-                                                <td colspan="{{ (self::MEDIS ? 2 : 1) + ($isReadOnly ? 0 : 1) }}"></td>
-                                            </tr>
-                                        </tfoot>
-                                    @endif
-                                </table>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-hairline dark:divide-gray-700">
+                                                @forelse($details as $i => $dtl)
+                                                    <tr wire:key="dtl-{{ $dtl['rcv_dtl'] }}" class="hover:bg-surface-soft dark:hover:bg-gray-800/50">
+                                                        <td class="px-3 py-1.5 text-muted-soft">{{ $i + 1 }}</td>
+                                                        <td class="px-3 py-1.5">
+                                                            <div class="font-medium text-ink dark:text-gray-100">{{ $dtl['product_name'] ?? '-' }}</div>
+                                                            <div class="text-xs text-muted-soft">{{ $dtl['product_id'] }}</div>
+                                                        </td>
+                                                        <td class="px-3 py-1.5 font-mono text-right">{{ number_format($dtl['qty'] ?? 0) }}</td>
+                                                        <td class="px-3 py-1.5 text-right">
+                                                            <div class="font-mono">{{ number_format($dtl['cost_price'] ?? 0) }}</div>
+                                                            @if (!empty($dtl['dsp_discount']) || !empty($dtl['dsp_discount1']))
+                                                                <div class="text-xs text-amber-700 dark:text-amber-400">
+                                                                    {{ collect([$dtl['dsp_discount'] ?? null, $dtl['dsp_discount1'] ?? null])->filter()->implode(' + ') }}
+                                                                </div>
+                                                            @endif
+                                                        </td>
+                                                        <td class="px-3 py-1.5 font-mono font-semibold text-right whitespace-nowrap text-brand dark:text-brand-lime">
+                                                            Rp {{ number_format($dtl['vtotal'] ?? 0) }}</td>
+                                                        <td class="px-3 py-1.5 whitespace-nowrap">
+                                                            @if (self::MEDIS)
+                                                                <div>{{ $dtl['rcv_bath'] ?? '-' }}</div>
+                                                                <div class="text-xs text-muted-soft">{{ $dtl['rcv_ed'] ?: '-' }}</div>
+                                                            @else
+                                                                {{ $dtl['rcv_ed'] ?: '-' }}
+                                                            @endif
+                                                        </td>
+                                                        @if (!$isReadOnly)
+                                                            <td class="px-3 py-1.5 text-right">
+                                                                {{-- Tombol hapus baku: dialog konfirmasi modal, tinggi standar 40px --}}
+                                                                <x-hapus-button :action="'hapusBarang(' . (int) $dtl['rcv_dtl'] . ')'"
+                                                                    title="Hapus dari nota"
+                                                                    :message="'Hapus ' . ($dtl['product_name'] ?? 'barang ini') . ' dari nota?'" />
+                                                            </td>
+                                                        @endif
+                                                    </tr>
+                                                @empty
+                                                    <tr>
+                                                        <td colspan="{{ $isReadOnly ? 6 : 7 }}" class="px-4 py-10 text-sm text-center text-muted-soft">
+                                                            Belum ada barang{{ $isReadOnly ? '.' : ' — isi di kiri, tiap baris langsung tersimpan.' }}
+                                                        </td>
+                                                    </tr>
+                                                @endforelse
+                                            </tbody>
+                                            @if (count($details) > 0)
+                                                <tfoot class="border-t border-hairline bg-surface-soft dark:bg-gray-800 dark:border-gray-700">
+                                                    <tr>
+                                                        <td colspan="2" class="px-3 py-2 font-semibold text-right text-muted dark:text-gray-300">Total Barang</td>
+                                                        <td class="px-3 py-2 font-mono font-semibold text-right">{{ number_format($totalQty) }}</td>
+                                                        <td></td>
+                                                        <td class="px-3 py-2 font-mono font-bold text-right whitespace-nowrap text-brand dark:text-brand-lime">Rp {{ number_format($totalBarang) }}</td>
+                                                        <td colspan="{{ $isReadOnly ? 1 : 2 }}"></td>
+                                                    </tr>
+                                                </tfoot>
+                                            @endif
+                                        </table>
+                                    </div>
+                                </div>
                             </div>
                         @endif
                     </div>
 
-                    {{-- ─────────── TAB PEMBAYARAN ─────────── --}}
-                    <div x-show="tab === 'Pembayaran'" x-cloak class="p-4 min-h-[300px]"
+                    {{-- ─────────── TAB PEMBAYARAN — ringkas, muat satu layar tanpa scroll ─────────── --}}
+                    <div x-show="tab === 'Pembayaran'" x-cloak class="px-3 pt-2 pb-3"
                         wire:key="{{ $this->renderKey('bayar', [$rcvNo ?? 'new']) }}"
                         x-data="{
                             fokusKe(ref) {
@@ -1505,184 +1551,233 @@ new class extends Component {
                         x-on:focus-btn-posting-rcv.window="fokusKe('btnPostingRcv')"
                         x-on:focus-input-diskon-rcv.window="fokusKe('inputDiskonRcv')">
 
-                        {{-- PANDUAN (biru-info, collapsible, default tertutup) --}}
-                        <div x-data="{ open: false }"
-                            class="w-full mx-auto mb-4 overflow-hidden border max-w-6xl rounded-2xl bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700">
-                            <button type="button" @click="open = !open"
-                                class="flex items-center justify-between w-full px-3 py-2 text-sm font-semibold text-blue-900 transition-colors hover:bg-blue-100 dark:text-blue-200 dark:hover:bg-blue-900/30">
-                                <span class="flex items-center gap-2">
-                                    <svg class="w-4 h-4 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                    </svg>
-                                    Cara Pakai — Nota, Posting &amp; Batal Penerimaan
-                                </span>
-                                <svg class="w-4 h-4 text-blue-600 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                </svg>
-                            </button>
-                            <div x-show="open" x-collapse class="px-3 pb-3 text-xs text-blue-900 dark:text-blue-200">
-                                <ul class="ml-4 space-y-1 list-disc">
-                                    <li>Nota tersimpan sebagai <strong>Daftar Tunggu</strong> begitu barang pertama disimpan; setiap baris barang dan isian diskon/PPN/materai/akun kas/shift langsung tersimpan. Boleh ditutup lalu dilanjutkan dari daftar.</li>
-                                    <li>Nota Daftar Tunggu <strong>belum menambah stok</strong> dan belum tercatat sebagai hutang — baru setelah <strong>Posting</strong>.</li>
-                                    <li>Urutan: Diskon → PPN → Materai → Bayar → Akun Kas → Shift → <strong>Posting</strong> → periksa dialog konfirmasi.</li>
-                                    <li>Bayar sekarang (angsuran awal) <strong>tidak boleh melebihi grand total</strong> — bayar ke supplier tidak ada kembalian. Bayar 0 / sebagian = HUTANG, dilunasi di menu {{ self::MENU_HUTANG }} (bisa memakai Saldo DP).</li>
-                                    <li>Shift kas keluar mengikuti jam Tanggal Penerimaan, bukan jam tombol ditekan.</li>
-                                    <li>Setelah diposting, nota tidak bisa diubah. Untuk revisi: <strong>Batalkan Transaksi</strong> (Admin/TU) → nota kembali ke Daftar Tunggu dan langsung bisa diubah.</li>
-                                    <li>Batal posting <strong>ditolak</strong> bila: nota tahun lalu; stok {{ self::KATA_BARANG }} sudah terpakai/ditransfer; sudah ada pelunasan dari menu {{ self::MENU_HUTANG }}; atau pembayarannya satu transaksi dengan nota lain.</li>
-                                </ul>
-                            </div>
-                        </div>
-
                         @if ($rcvStatus === 'F')
                             <div class="p-6 text-sm text-center border rounded-2xl text-muted border-hairline dark:border-gray-700 dark:text-gray-400">
                                 Transaksi dibatalkan — tidak ada pembayaran.
                             </div>
                         @else
-                            <div class="grid items-start w-full grid-cols-1 gap-6 mx-auto max-w-6xl lg:grid-cols-2">
+                            @php
+                                // Baris ringkas: label text-sm, angka text-base — muat satu layar tanpa scroll.
+                                $baris = 'flex items-center justify-between gap-3 py-1.5';
+                                $barisIsi = 'flex items-center justify-between gap-3 py-1 px-2 -mx-2 rounded-lg bg-amber-50/70 dark:bg-amber-900/10';
+                                $angka = 'text-base font-bold tabular-nums text-ink dark:text-gray-100';
+                                // Nota sudah diposting → kartu kanan = Riwayat Pembayaran (pola kasir Administrasi RJ):
+                                // angsuran awal + pelunasan dari menu hutang. Nota Daftar Tunggu tak di-query.
+                                $sudahPosting = in_array($rcvStatus, ['H', 'L'], true);
+                                $riwayatBayar = $sudahPosting ? $this->riwayatBayarNota() : [];
+                                $sudahDibayar = (int) collect($riwayatBayar)->sum('nominal');
+                                // Status nota yang jadi patokan (sama dengan menu hutang): L = lunas → sisa 0.
+                                // Banyak nota L data lama (Forms/Cash Out) tanpa receivepayments → rincian tak lengkap.
+                                $sisaHutang = $rcvStatus === 'L' ? 0 : max(0, $grandTotal - $sudahDibayar);
+                                $rincianTakLengkap = $rcvStatus === 'L' && $sudahDibayar < $grandTotal;
+                            @endphp
+                            <div class="grid items-start w-full grid-cols-1 gap-4 mx-auto max-w-6xl lg:grid-cols-2">
 
                                 {{-- ══ KIRI: perhitungan tagihan ══ --}}
-                                <div class="p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-canvas dark:bg-gray-900">
-                                    <h3 class="flex items-center gap-2 mb-2 text-sm font-semibold tracking-wide text-blue-700 uppercase dark:text-blue-300">
+                                <div class="px-4 py-3 border border-hairline rounded-2xl dark:border-gray-700 bg-canvas dark:bg-gray-900">
+                                    <h3 class="flex items-center gap-2 mb-1 text-xs font-semibold tracking-wide text-blue-700 uppercase dark:text-blue-300">
                                         <span class="inline-block w-2 h-2 bg-blue-500 rounded-full"></span>
                                         Perhitungan Tagihan
                                     </h3>
-                                    <dl class="divide-y divide-hairline dark:divide-gray-700">
-                                        <div class="flex items-center justify-between gap-4 py-2.5">
-                                            <dt class="text-base text-muted dark:text-gray-400">Total Barang</dt>
-                                            <dd class="text-2xl font-bold text-ink dark:text-gray-100">Rp {{ number_format($totalBarang) }}</dd>
+                                    <dl class="text-sm divide-y divide-hairline dark:divide-gray-700">
+                                        <div class="{{ $baris }}">
+                                            <dt class="text-muted dark:text-gray-400">Total Barang</dt>
+                                            <dd class="{{ $angka }}">Rp {{ number_format($totalBarang) }}</dd>
                                         </div>
 
-                                        <div class="flex items-center justify-between gap-4 py-2.5 px-3 -mx-3 rounded-lg bg-amber-50/70 dark:bg-amber-900/10">
-                                            <dt class="text-base font-semibold text-amber-700 dark:text-amber-400">
-                                                Diskon <span class="text-xs font-normal opacity-70">(Rp)</span>
-                                            </dt>
-                                            <dd class="w-48 text-right">
+                                        <div class="{{ $barisIsi }}">
+                                            <dt class="font-semibold text-amber-700 dark:text-amber-400">Diskon <span class="text-xs font-normal opacity-70">(Rp)</span></dt>
+                                            <dd class="text-right">
                                                 @if ($isReadOnly)
-                                                    <span class="text-2xl font-bold text-amber-700 dark:text-amber-300">&minus; Rp {{ number_format($rcvDiskon ?? 0) }}</span>
+                                                    <span class="text-base font-bold tabular-nums text-amber-700 dark:text-amber-300">&minus; Rp {{ number_format($rcvDiskon ?? 0) }}</span>
                                                 @else
-                                                    <x-text-input-number wire:model="rcvDiskon" placeholder="0" x-ref="inputDiskonRcv"
-                                                        class="text-2xl font-bold" :error="$errors->has('rcvDiskon')"
-                                                        x-on:keydown.enter.prevent="$el.blur(); fokusKe('inputPpnRcv')" />
+                                                    <div class="w-40">
+                                                        <x-text-input-number wire:model="rcvDiskon" placeholder="0" x-ref="inputDiskonRcv"
+                                                            :error="$errors->has('rcvDiskon')"
+                                                            x-on:keydown.enter.prevent="$el.blur(); fokusKe('inputPpnRcv')" />
+                                                    </div>
                                                     <x-input-error :messages="$errors->get('rcvDiskon')" class="mt-1 text-right" />
                                                 @endif
                                             </dd>
                                         </div>
 
-                                        <div class="flex items-center justify-between gap-4 py-2.5">
-                                            <dt class="text-base text-muted dark:text-gray-400">Setelah Diskon</dt>
-                                            <dd class="text-2xl font-bold text-ink dark:text-gray-100">Rp {{ number_format($totalSetelahDiskon) }}</dd>
+                                        <div class="{{ $baris }}">
+                                            <dt class="text-muted dark:text-gray-400">Setelah Diskon</dt>
+                                            <dd class="{{ $angka }}">Rp {{ number_format($totalSetelahDiskon) }}</dd>
                                         </div>
 
-                                        {{-- Saklar status PPN (rcv_ppn_status). Dimatikan → persen dinolkan,
-                                             dinyalakan → ambil PPN_VALUE dari identitas RS. --}}
-                                        <div class="flex items-center justify-between gap-4 py-2.5 px-3 -mx-3">
-                                            <dt class="text-base text-muted dark:text-gray-400">Faktur kena PPN</dt>
-                                            <dd>
+                                        {{-- Saklar status PPN (rcv_ppn_status) + persen dalam satu baris.
+                                             Dimatikan → persen dinolkan; dinyalakan → ambil PPN_VALUE dari identitas RS. --}}
+                                        <div class="{{ $barisIsi }}">
+                                            <dt class="flex items-center gap-3 font-semibold text-amber-700 dark:text-amber-400">
+                                                <span>PPN <span class="text-xs font-normal opacity-70">(%)</span></span>
                                                 @if ($isReadOnly)
-                                                    <span class="text-sm font-semibold text-ink dark:text-gray-100">{{ $rcvPpnStatus === '1' ? 'Ya' : 'Bebas PPN' }}</span>
+                                                    <span class="text-xs font-normal text-muted dark:text-gray-400">{{ $rcvPpnStatus === '1' ? 'Kena PPN' : 'Bebas PPN' }}</span>
                                                 @else
                                                     <x-toggle wire:model="rcvPpnStatus" trueValue="1" falseValue="0"
-                                                        :label="$rcvPpnStatus === '1' ? 'Ya' : 'Bebas PPN'" />
+                                                        :label="$rcvPpnStatus === '1' ? 'Kena PPN' : 'Bebas PPN'" />
                                                 @endif
-                                            </dd>
-                                        </div>
-
-                                        <div class="flex items-center justify-between gap-4 py-2.5 px-3 -mx-3 rounded-lg bg-amber-50/70 dark:bg-amber-900/10">
-                                            <dt class="text-base font-semibold text-amber-700 dark:text-amber-400">
-                                                PPN <span class="text-xs font-normal opacity-70">(%)</span>
+                                                <span class="text-xs font-normal text-muted dark:text-gray-400 tabular-nums">= Rp {{ number_format($ppnNominal) }}</span>
                                             </dt>
-                                            <dd class="w-48 text-right">
+                                            <dd class="text-right">
                                                 @if ($isReadOnly)
-                                                    <span class="text-2xl font-bold text-ink dark:text-gray-100">{{ $rcvPpn ?? 0 }}%</span>
+                                                    <span class="{{ $angka }}">{{ $rcvPpn ?? 0 }}%</span>
                                                 @else
                                                     {{-- PPN persen: input biasa, BUKAN x-text-input-number — komponen itu
                                                          mengirim integer bersih, sedangkan $rcvPpn float (mis. 11,5%).
                                                          Huruf disaring di input supaya ?float tidak TypeError sebelum validasi. --}}
-                                                    <x-text-input type="text" inputmode="decimal" wire:model.blur="rcvPpn"
-                                                        placeholder="0" x-ref="inputPpnRcv" class="w-full text-2xl font-bold text-right"
-                                                        :error="$errors->has('rcvPpn')" :disabled="$rcvPpnStatus === '0'"
-                                                        x-on:input="$el.value = $el.value.replace(/[^0-9.,]/g, '').replace(',', '.')"
-                                                        x-on:keydown.enter.prevent="$el.blur(); fokusKe('inputMateraiRcv')" />
+                                                    <div class="w-40">
+                                                        <x-text-input type="text" inputmode="decimal" wire:model.blur="rcvPpn"
+                                                            placeholder="0" x-ref="inputPpnRcv" class="text-right tabular-nums"
+                                                            :error="$errors->has('rcvPpn')" :disabled="$rcvPpnStatus === '0'"
+                                                            x-on:input="$el.value = $el.value.replace(/[^0-9.,]/g, '').replace(',', '.')"
+                                                            x-on:keydown.enter.prevent="$el.blur(); fokusKe('inputMateraiRcv')" />
+                                                    </div>
                                                     <x-input-error :messages="$errors->get('rcvPpn')" class="mt-1 text-right" />
                                                 @endif
                                             </dd>
                                         </div>
 
-                                        <div class="flex items-center justify-between gap-4 py-2.5">
-                                            <dt class="text-base text-muted dark:text-gray-400">Nilai PPN</dt>
-                                            <dd class="text-2xl font-bold text-ink dark:text-gray-100">Rp {{ number_format($ppnNominal) }}</dd>
-                                        </div>
-
-                                        <div class="flex items-center justify-between gap-4 py-2.5 px-3 -mx-3 rounded-lg bg-amber-50/70 dark:bg-amber-900/10">
-                                            <dt class="text-base font-semibold text-amber-700 dark:text-amber-400">
-                                                Materai <span class="text-xs font-normal opacity-70">(Rp)</span>
-                                            </dt>
-                                            <dd class="w-48 text-right">
+                                        <div class="{{ $barisIsi }}">
+                                            <dt class="font-semibold text-amber-700 dark:text-amber-400">Materai <span class="text-xs font-normal opacity-70">(Rp)</span></dt>
+                                            <dd class="text-right">
                                                 @if ($isReadOnly)
-                                                    <span class="text-2xl font-bold text-ink dark:text-gray-100">Rp {{ number_format($rcvMaterai ?? 0) }}</span>
+                                                    <span class="{{ $angka }}">Rp {{ number_format($rcvMaterai ?? 0) }}</span>
                                                 @else
-                                                    <x-text-input-number wire:model="rcvMaterai" placeholder="0"
-                                                        x-ref="inputMateraiRcv" class="text-2xl font-bold" :error="$errors->has('rcvMaterai')"
-                                                        x-on:keydown.enter.prevent="$el.blur(); fokusKe('inputBayarRcv')" />
+                                                    <div class="w-40">
+                                                        <x-text-input-number wire:model="rcvMaterai" placeholder="0"
+                                                            x-ref="inputMateraiRcv" :error="$errors->has('rcvMaterai')"
+                                                            x-on:keydown.enter.prevent="$el.blur(); fokusKe('inputBayarRcv')" />
+                                                    </div>
                                                     <x-input-error :messages="$errors->get('rcvMaterai')" class="mt-1 text-right" />
                                                 @endif
                                             </dd>
                                         </div>
 
-                                        <div class="flex items-center justify-between gap-4 py-2.5 px-3 -mx-3 rounded-lg bg-blue-50 dark:bg-blue-900/15">
-                                            <dt class="text-base font-bold text-blue-700 dark:text-blue-300">Grand Total</dt>
-                                            <dd class="text-2xl font-bold text-blue-700 dark:text-blue-300">Rp {{ number_format($grandTotal) }}</dd>
+                                        <div class="flex items-center justify-between gap-3 px-2 py-1 -mx-2 rounded-lg bg-blue-50 dark:bg-blue-900/15">
+                                            <dt class="font-bold text-blue-700 dark:text-blue-300">Grand Total</dt>
+                                            <dd class="text-lg font-bold text-blue-700 tabular-nums dark:text-blue-300">Rp {{ number_format($grandTotal) }}</dd>
                                         </div>
                                     </dl>
                                 </div>
 
+                                @if ($sudahPosting)
+                                {{-- ══ KANAN (nota diposting): pembayaran NOTA INI saja — ringkasan dulu, lalu rinciannya.
+                                     Nominal = bagian untuk nota ini (receivepayments), bukan total kas keluar gabungan. ══ --}}
+                                <div class="px-4 py-3 border border-hairline rounded-2xl dark:border-gray-700 bg-canvas dark:bg-gray-900">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <h3 class="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase text-emerald-700 dark:text-emerald-300">
+                                            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+                                            Pembayaran Nota Ini
+                                        </h3>
+                                        @if ($sisaHutang > 0)
+                                            <x-badge variant="danger">Belum Lunas</x-badge>
+                                        @else
+                                            <x-badge variant="success">Lunas</x-badge>
+                                        @endif
+                                    </div>
+                                    <dl class="text-sm divide-y divide-hairline dark:divide-gray-700">
+                                        <div class="{{ $baris }}">
+                                            <dt class="font-bold text-blue-700 dark:text-blue-300">Grand Total Nota</dt>
+                                            <dd class="text-lg font-bold text-blue-700 tabular-nums dark:text-blue-300">Rp {{ number_format($grandTotal) }}</dd>
+                                        </div>
+                                        <div class="{{ $baris }}">
+                                            <dt class="text-muted dark:text-gray-400">Sudah dibayar <span class="text-xs">({{ count($riwayatBayar) }}x)</span></dt>
+                                            <dd class="text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-300">Rp {{ number_format($sudahDibayar) }}</dd>
+                                        </div>
+                                        <div class="{{ $baris }} px-2 -mx-2 rounded-lg {{ $sisaHutang > 0 ? 'bg-rose-50 dark:bg-rose-900/15' : 'bg-emerald-50 dark:bg-emerald-900/15' }}">
+                                            <dt class="font-bold {{ $sisaHutang > 0 ? 'text-error dark:text-rose-400' : 'text-success' }}">Sisa Hutang</dt>
+                                            <dd class="text-base font-bold tabular-nums {{ $sisaHutang > 0 ? 'text-error dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300' }}">Rp {{ number_format($sisaHutang) }}</dd>
+                                        </div>
+                                    </dl>
+
+                                    {{-- Rincian: tiap baris = bagian pembayaran untuk nota ini --}}
+                                    <div class="mt-1.5 overflow-auto border max-h-40 border-hairline rounded-xl dark:border-gray-700">
+                                        <table class="w-full text-sm">
+                                            <thead class="sticky top-0 text-xs text-left text-muted bg-surface-soft dark:bg-gray-800 dark:text-gray-300">
+                                                <tr>
+                                                    <th class="px-3 py-1.5 font-semibold">Tanggal</th>
+                                                    <th class="px-3 py-1.5 font-semibold">Dibayar dari</th>
+                                                    <th class="px-3 py-1.5 font-semibold text-right">Nominal</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-hairline dark:divide-gray-700">
+                                                @forelse ($riwayatBayar as $row)
+                                                    <tr wire:key="bayar-nota-{{ $row['id'] }}">
+                                                        <td class="px-3 py-1.5 whitespace-nowrap">
+                                                            <div class="text-ink dark:text-gray-200">{{ $row['tgl'] }}</div>
+                                                            <div class="text-xs text-muted dark:text-gray-400">
+                                                                {{ $row['angsuranAwal'] ? 'Bayar saat posting' : 'Pelunasan' }} · Shift {{ $row['shift'] ?: '-' }}
+                                                            </div>
+                                                        </td>
+                                                        <td class="px-3 py-1.5 text-ink dark:text-gray-200">{{ $row['accName'] ?: '-' }}</td>
+                                                        <td class="px-3 py-1.5 font-semibold text-right tabular-nums whitespace-nowrap text-ink dark:text-gray-100">Rp {{ number_format($row['nominal']) }}</td>
+                                                    </tr>
+                                                @empty
+                                                    <tr>
+                                                        <td colspan="3" class="px-3 py-4 text-sm text-center text-muted-soft dark:text-gray-500">
+                                                            {{ $rcvStatus === 'L' ? 'Rincian pembayaran tidak tercatat (data lama).' : 'Belum ada pembayaran — seluruh nota masih hutang.' }}
+                                                        </td>
+                                                    </tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p class="mt-1.5 text-xs text-muted dark:text-gray-400">
+                                        @if ($rincianTakLengkap)
+                                            Nota sudah lunas; sebagian pembayarannya tercatat di sistem lama sehingga tidak tampil rinci di sini.
+                                        @else
+                                            Pelunasan berikutnya &amp; hapus salah bayar ada di menu {{ self::MENU_HUTANG }}.
+                                        @endif
+                                    </p>
+                                </div>
+                                @else
                                 {{-- ══ KANAN: pembayaran ══ --}}
-                                <div class="p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-canvas dark:bg-gray-900">
-                                    <h3 class="flex items-center gap-2 mb-2 text-sm font-semibold tracking-wide uppercase text-emerald-700 dark:text-emerald-300">
+                                <div class="px-4 py-3 border border-hairline rounded-2xl dark:border-gray-700 bg-canvas dark:bg-gray-900">
+                                    <h3 class="flex items-center gap-2 mb-1 text-xs font-semibold tracking-wide uppercase text-emerald-700 dark:text-emerald-300">
                                         <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
                                         {{ $isReadOnly ? 'Pembayaran Awal' : 'Pembayaran' }}
                                     </h3>
-                                    <dl class="divide-y divide-hairline dark:divide-gray-700">
-                                        <div class="flex items-center justify-between gap-4 py-2.5">
-                                            <dt class="text-base font-bold text-blue-700 dark:text-blue-300">Grand Total</dt>
-                                            <dd class="text-2xl font-bold text-blue-700 dark:text-blue-300">Rp {{ number_format($grandTotal) }}</dd>
-                                        </div>
-
-                                        <div class="flex items-center justify-between gap-4 py-2.5 px-3 -mx-3 rounded-lg bg-amber-50/70 dark:bg-amber-900/10">
-                                            <dt class="text-base font-bold text-amber-700 dark:text-amber-400">
-                                                Bayar <span class="text-xs font-normal opacity-70">(Rp)</span>
-                                            </dt>
-                                            <dd class="w-48 text-right">
+                                    {{-- Grand Total tidak diulang di sini — sudah sejajar di kartu kiri & kepala nota;
+                                         ruangnya dipakai baris info LOV kas supaya tab tetap tanpa scroll. --}}
+                                    <dl class="text-sm divide-y divide-hairline dark:divide-gray-700">
+                                        <div class="{{ $barisIsi }}">
+                                            <dt class="font-bold text-amber-700 dark:text-amber-400">Bayar <span class="text-xs font-normal opacity-70">(Rp)</span></dt>
+                                            <dd class="text-right">
                                                 @if ($isReadOnly)
-                                                    <span class="text-2xl font-bold text-ink dark:text-gray-100">Rp {{ number_format($bayar ?? 0) }}</span>
+                                                    <span class="{{ $angka }}">Rp {{ number_format($bayar ?? 0) }}</span>
                                                 @else
-                                                    <x-text-input-number wire:model="bayar" placeholder="0" x-ref="inputBayarRcv"
-                                                        class="text-2xl font-bold" :error="$errors->has('bayar')"
-                                                        x-on:keydown.enter.prevent="$el.blur(); $dispatch('focus-lov-kas-rcv')" />
-                                                    <x-input-error :messages="$errors->get('bayar')" class="mt-1 text-right" />
+                                                    <div class="w-40">
+                                                        <x-text-input-number wire:model="bayar" placeholder="0" x-ref="inputBayarRcv"
+                                                            :error="$errors->has('bayar')"
+                                                            x-on:keydown.enter.prevent="$el.blur(); $dispatch('focus-lov-kas-rcv')" />
+                                                    </div>
                                                 @endif
                                             </dd>
                                         </div>
 
-                                        {{-- Hasil: kurang / pas / lebih --}}
-                                        @if ($isReadOnly || (int) ($bayar ?? 0) > 0)
-                                            <div class="flex items-center justify-between gap-4 py-2.5 px-3 -mx-3 rounded-lg {{ $sisa < 0 ? 'bg-rose-50 dark:bg-rose-900/15' : 'bg-emerald-50 dark:bg-emerald-900/15' }}">
-                                                @if ($sisa < 0)
-                                                    <dt class="text-base font-bold text-error dark:text-rose-400">{{ $isReadOnly ? 'Sisa saat posting' : 'Sisa / Kurang (jadi hutang)' }}</dt>
-                                                    <dd class="text-2xl font-bold text-error dark:text-rose-300">Rp {{ number_format(abs($sisa)) }}</dd>
-                                                @elseif ($sisa === 0)
-                                                    <dt class="text-base font-bold text-success dark:text-success">Pas — Lunas</dt>
-                                                    <dd class="text-2xl font-bold text-emerald-700 dark:text-emerald-300">Rp 0</dd>
-                                                @else
-                                                    <dt class="text-base font-bold text-error dark:text-rose-400">Melebihi Grand Total</dt>
-                                                    <dd class="text-2xl font-bold text-error dark:text-rose-300">Rp {{ number_format($sisa) }}</dd>
-                                                @endif
-                                            </div>
-                                        @endif
+                                        {{-- Hasil: kurang / pas / lebih — selalu satu baris supaya tinggi kartu tetap --}}
+                                        @php $adaBayar = $isReadOnly || (int) ($bayar ?? 0) > 0; @endphp
+                                        <div class="{{ $baris }} px-2 -mx-2 rounded-lg {{ !$adaBayar ? '' : ($sisa < 0 ? 'bg-rose-50 dark:bg-rose-900/15' : 'bg-emerald-50 dark:bg-emerald-900/15') }}">
+                                            @if (!$adaBayar)
+                                                <dt class="text-muted dark:text-gray-400">Belum dibayar — seluruhnya jadi hutang</dt>
+                                                <dd class="{{ $angka }}">Rp {{ number_format($grandTotal) }}</dd>
+                                            @elseif ($sisa < 0)
+                                                <dt class="font-bold text-error dark:text-rose-400">{{ $isReadOnly ? 'Sisa saat posting' : 'Sisa (jadi hutang)' }}</dt>
+                                                <dd class="text-base font-bold tabular-nums text-error dark:text-rose-300">Rp {{ number_format(abs($sisa)) }}</dd>
+                                            @elseif ($sisa === 0)
+                                                <dt class="font-bold text-success dark:text-success">Pas — Lunas</dt>
+                                                <dd class="text-base font-bold text-emerald-700 dark:text-emerald-300">Rp 0</dd>
+                                            @else
+                                                <dt class="font-bold text-error dark:text-rose-400">Melebihi Grand Total</dt>
+                                                <dd class="text-base font-bold tabular-nums text-error dark:text-rose-300">Rp {{ number_format($sisa) }}</dd>
+                                            @endif
+                                        </div>
                                     </dl>
+                                    <x-input-error :messages="$errors->get('bayar')" class="mt-1 text-right" />
 
                                     @if ($isReadOnly)
-                                        <dl class="pt-4 mt-4 space-y-2 text-sm border-t border-hairline dark:border-gray-700">
+                                        <dl class="pt-2 mt-2 space-y-1.5 text-sm border-t border-hairline dark:border-gray-700">
                                             <div class="flex justify-between gap-3">
                                                 <dt class="text-muted dark:text-gray-400">Akun kas</dt>
                                                 <dd class="font-medium text-ink dark:text-gray-100">{{ $accName ?: ($accId ?: '-') }}</dd>
@@ -1694,39 +1789,39 @@ new class extends Component {
                                             <p class="text-xs text-muted dark:text-gray-400">Pelunasan berikutnya ada di menu {{ self::MENU_HUTANG }}.</p>
                                         </dl>
                                     @else
-                                        {{-- Cara Bayar — langkah TERAKHIR sebelum posting --}}
-                                        <div class="pt-4 mt-4 border-t border-hairline dark:border-gray-700" x-ref="lovKasRcv">
-                                            <livewire:lov.kas.lov-kas target="kas-rcv" tipe="" label="Cara Bayar (Akun Kas)"
-                                                :initialAccId="$accId"
-                                                wire:key="lov-kas-rcv-{{ $rcvNo ?? 'new' }}-{{ $renderVersions['bayar'] ?? 0 }}" />
-                                            <x-input-error :messages="$errors->get('accId')" class="mt-1" />
-                                        </div>
-
-                                        {{-- Shift kas keluar — otomatis dari jam Tanggal Penerimaan, tetap bisa dipilih manual --}}
-                                        <div class="mt-4">
-                                            <x-input-label value="Shift" :required="true" />
-                                            <x-select-input wire:model.live="shift" class="w-full mt-1" :error="$errors->has('shift')">
-                                                <option value="">-- Shift --</option>
-                                                <option value="1">Shift 1</option>
-                                                <option value="2">Shift 2</option>
-                                                <option value="3">Shift 3</option>
-                                            </x-select-input>
-                                            <x-input-error :messages="$errors->get('shift')" class="mt-1" />
-                                            <p class="mt-1 text-xs text-muted dark:text-gray-400">Diisi otomatis dari jam Tanggal Penerimaan.</p>
-                                        </div>
-
-                                        @can($hakEntri)
-                                            <div class="flex justify-end pt-4 mt-4 border-t border-hairline dark:border-gray-700">
-                                                <x-primary-button type="button" wire:click="siapkanPosting" wire:loading.attr="disabled"
-                                                    wire:target="siapkanPosting" x-ref="btnPostingRcv"
-                                                    :disabled="count($details) === 0 || (int) ($bayar ?? 0) > $grandTotal">
-                                                    <span wire:loading.remove wire:target="siapkanPosting" class="inline-flex items-center gap-2"><x-ikon nama="proses" /> Posting</span>
-                                                    <span wire:loading wire:target="siapkanPosting"><x-loading /> Memeriksa...</span>
-                                                </x-primary-button>
+                                        {{-- Akun Kas + Shift sebaris — langkah TERAKHIR sebelum posting --}}
+                                        <div class="grid grid-cols-3 gap-3 pt-3 mt-2 border-t border-hairline dark:border-gray-700">
+                                            <div class="col-span-2" x-ref="lovKasRcv">
+                                                <livewire:lov.kas.lov-kas target="kas-rcv" tipe="" label="Cara Bayar (Akun Kas)"
+                                                    :initialAccId="$accId"
+                                                    wire:key="lov-kas-rcv-{{ $rcvNo ?? 'new' }}-{{ $renderVersions['bayar'] ?? 0 }}" />
+                                                <x-input-error :messages="$errors->get('accId')" class="mt-1" />
                                             </div>
-                                        @endcan
+                                            {{-- Shift kas keluar — otomatis dari jam Tanggal Penerimaan, tetap bisa dipilih manual --}}
+                                            <div title="Diisi otomatis dari jam Tanggal Penerimaan">
+                                                <x-input-label value="Shift" :required="true" />
+                                                <x-select-input wire:model.live="shift" class="mt-1" :error="$errors->has('shift')">
+                                                    <option value="">-- Shift --</option>
+                                                    <option value="1">Shift 1</option>
+                                                    <option value="2">Shift 2</option>
+                                                    <option value="3">Shift 3</option>
+                                                </x-select-input>
+                                                <x-input-error :messages="$errors->get('shift')" class="mt-1" />
+                                            </div>
+                                        </div>
+
+                                        <div class="flex items-center justify-between gap-3 mt-3">
+                                            <p class="text-xs text-muted dark:text-gray-400">Shift otomatis dari jam Tanggal Penerimaan.</p>
+                                            <x-primary-button type="button" wire:click="siapkanPosting" wire:loading.attr="disabled"
+                                                wire:target="siapkanPosting" x-ref="btnPostingRcv"
+                                                :disabled="count($details) === 0 || (int) ($bayar ?? 0) > $grandTotal">
+                                                <span wire:loading.remove wire:target="siapkanPosting" class="inline-flex items-center gap-2"><x-ikon nama="proses" /> Posting</span>
+                                                <span wire:loading wire:target="siapkanPosting"><x-loading /> Memeriksa...</span>
+                                            </x-primary-button>
+                                        </div>
                                     @endif
                                 </div>
+                                @endif
                             </div>
                         @endif
                     </div>

@@ -121,7 +121,7 @@ Pembayaran Hutang mengikuti Pembayaran Piutang Pasien: daftar kiri–kanan denga
 nota L yang punya `receivepayments` tahun ini, computed `lunasList`), tombol **Riwayat** per nota (belum lunas
 bila sudah dicicil, dan semua nota Lunas) → event `hutang-*.openRiwayatNota` → modal `riwayat-hutang-*`
 (`modeRiwayat` + `kepalaNota`). Tabel riwayat per nota = partial bersama
-`keuangan/pembayaran-hutang-riwayat-tabel.blade.php`, dirender hanya di modal yang aktif (`@unless/@if modeRiwayat`,
+`keuangan/pembayaran-hutang-riwayat-tabel.blade.php` (data SATU sumber `App\Support\Keuangan\RiwayatBayarHutang::nota(jenis, rcvNo)`; layar hutang menambah `bolehHapus` sendiri; tab Pembayaran Penerimaan nota H/L memakai data yang sama untuk kartu "Pembayaran Nota Ini": Grand Total · Sudah dibayar · Sisa Hutang + rincian per nota, hanya lihat), dirender hanya di modal yang aktif (`@unless/@if modeRiwayat`,
 cegah wire:key kembar). Riwayat per supplier (kas keluar) sudah dicabut. Lalu modal dengan shift + dialog konfirmasi
 (`pratinjau` array, kosong = tertutup) + riwayat per nota (klik baris) + `x-hapus-button` ber-message
 yang menyebut nota lain dan dampak kas/DP. Panel panduan biru "Cara Pakai —" ada di keenam layar.
