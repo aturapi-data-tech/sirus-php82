@@ -182,12 +182,23 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             return ['langkah' => 'verifikasi'];
         }
 
-        // Identitas lengkap (keputusan user 12/12/2026) supaya pasien yakin booking untuk dirinya.
-        $pasien = DB::table('rsmst_pasiens')
-            ->select('reg_no', 'reg_name', DB::raw("to_char(birth_date, 'dd/mm/yyyy') as tgl_lahir"))
-            ->where('reg_no', $regNo)
+        // Identitas untuk meyakinkan pasien (keputusan user 12/12/2026): nama TERSAMAR, No RM,
+        // tgl lahir, dan wilayah (desa + kecamatan saja — jalan/RT/RW tidak ditampilkan, karena
+        // halaman ini cukup dibuka dengan NIK + tgl lahir).
+        $pasien = DB::table('rsmst_pasiens as ps')
+            ->leftJoin('rsmst_desas as ds', 'ds.des_id', '=', 'ps.des_id')
+            ->leftJoin('rsmst_kecamatans as kc', 'kc.kec_id', '=', 'ps.kec_id')
+            ->select('ps.reg_no', 'ps.reg_name', 'ds.des_name', 'kc.kec_name', DB::raw("to_char(ps.birth_date, 'dd/mm/yyyy') as tgl_lahir"))
+            ->where('ps.reg_no', $regNo)
             ->first();
-        $data = ['pasien' => $pasien];
+        $data = [
+            'pasien' => $pasien,
+            'namaTersamar' => AksesRekamMedisPasien::samarkanNama($pasien->reg_name ?? ''),
+            'wilayah' => collect([$pasien->des_name ?? '', filled($pasien->kec_name ?? '') ? 'Kec. ' . $pasien->kec_name : ''])
+                ->map(fn($bagian) => trim((string) $bagian))
+                ->filter()
+                ->implode(', '),
+        ];
 
         // Booking yang menunggu check-in (sumber apa pun) → tampilkan buktinya, bukan form baru.
         $bookingAktif = BookingMandiriUmum::bookingAktif($regNo);
