@@ -21,6 +21,11 @@ Route::livewire('/display/antrian-poli-rj', 'pages::display.antrian-poli-rj.antr
 
 // Rekam medis oleh pasien — PUBLIK tanpa login. Permintaan (NIK + tgl lahir + WA) disetujui Manager Medis
 // di casemix.akses-rekam-medis-pasien; link aktif 10 menit setelah dibuka. Aturan: App\Support\AksesRekamMedisPasien.
+// Pendaftaran Mandiri pasien UMUM (booking poli spesialis tanpa login, alur meniru Mobile JKN;
+// check-in oleh petugas di Booking RJ). Belum ditautkan dari home. Aturan: App\Support\BookingMandiriUmum.
+Route::livewire('/pendaftaran-mandiri', 'pages::pendaftaran-mandiri.pendaftaran-mandiri')
+    ->name('pendaftaran-mandiri');
+
 Route::livewire('/rekam-medis-saya', 'pages::rekam-medis-saya.permintaan-akses.permintaan-akses')
     ->name('rekam-medis-saya');
 Route::livewire('/rekam-medis-saya/{token}', 'pages::rekam-medis-saya.lihat-rekam-medis.lihat-rekam-medis')
