@@ -129,6 +129,8 @@ tampil.
 | **Waktu Apotek** | **Masuk Apotek** · **Keluar Apotek** |
 | **Aksi** | **TaskId6** · **TaskId7** · **Telaah Resep & Obat** · **Cetak E-Resep** · **Administrasi** |
 
+Tombol **Resep Manual** di kanan toolbar untuk resep kertas dokter — lihat §9.
+
 Lembar CITO yang belum Selesai berlatar merah dan berada paling atas.
 
 ---
@@ -216,7 +218,49 @@ membatalkan transaksi ini? Bon Inap (jika ada) akan dihapus."* → *"Transaksi b
 
 ---
 
-## 9. Display antrian apotek UGD & RI
+## 9. Resep RI — Resep Manual (resep kertas dokter)
+
+Kadang dokter rawat inap tidak membuat e-resep, tetapi menulis **resep kertas** yang ditebus keluarga pasien ke
+apotek. Agar obatnya tetap tercatat di tagihan pasien, petugas apotek membuat **Resep Manual** dari Antrian Apotek
+RI. Hak: **Tambah** pada halaman Antrian Apotek RI (awalnya Admin dan Apoteker).
+
+> ℹ️ Resep Manual hanya membuat **transaksi apotek**. **E-resep dokter di EMR RI tidak diubah**, karena e-resep
+> adalah dokumen dokter dan petugas apotek tidak berwenang menulisnya. Akibatnya resep manual **tidak punya Telaah
+> Resep & Obat** dan **tidak punya Cetak E-Resep**.
+
+**Langkah 1 — pilih pasien.** Klik **Resep Manual** di kanan toolbar. Jendela **Tambah Resep Manual Rawat Inap**
+langsung menampilkan pasien yang **masih dirawat** (No Inap terbaru di atas). Ketik No Inap / No RM / nama pasien
+untuk menyaring, lalu klik **Pilih** pada baris pasien.
+
+![Jendela Tambah Resep Manual Rawat Inap — daftar pasien rawat inap aktif dengan tombol Pilih](img/aptri-09-resep-manual-pasien.jpg)
+
+**Langkah 2 — dokter penulis resep.** Kartu pasien terpilih tampil dengan tombol **Ganti Pasien** (atau **Kembali ke Daftar** di kaki jendela). **Dokter Penulis
+Resep** terisi otomatis dengan **DPJP** rawat inap; klik **Ubah** bila resep ditulis dokter lain (dokter konsul,
+dokter jaga). Klik **Simpan & Lanjut Entri Obat**.
+
+![Langkah 2 — kartu pasien, Dokter Penulis Resep, dan tombol Simpan & Lanjut Entri Obat](img/aptri-10-resep-manual-dokter.jpg)
+
+**Langkah 3 — entri obat.** Muncul *"Resep manual dibuat — lanjut entri obat."* dan jendela **Administrasi Resep
+Rawat Inap** terbuka di tab **Obat**. Masukkan obat sesuai kertas resep seperti §7: **Cari Obat** → **Qty**,
+**x/Hari**, **Per Minum**, **Takar**, **Exp. Date**, **Etiket** → **Enter**.
+
+![Administrasi Resep Rawat Inap — obat dari resep kertas sudah masuk tab Obat](img/aptri-11-resep-manual-obat.jpg)
+
+Di **Antrian Apotek RI** baris ini berlabel **Resep Manual** (kuning), tanpa titik Telaah dan tanpa tombol Telaah /
+Cetak E-Resep. Selebihnya sama dengan lembar e-resep: **TaskId6**, **TaskId7**, **Print Etiket**, dan
+**Administrasi → Kasir** untuk **Post Transaksi** (§8).
+
+![Baris Resep Manual di Antrian Apotek RI, dengan tombol Resep Manual di toolbar](img/aptri-12-resep-manual-antrian.jpg)
+
+| Pertanyaan | Jawaban |
+|---|---|
+| Pasien tidak muncul di daftar | Hanya pasien berstatus **Dirawat**. Pasien yang sudah pulang tidak bisa diberi resep manual. |
+| Salah pilih pasien / resep tidak jadi | Hapus semua obatnya di tab Obat; bila sudah diposting, **Batal Transaksi** dulu (§8). |
+| Tagihannya masuk ke mana? | Sama dengan lembar e-resep: dibayar per lembar di tab **Kasir** atau masuk **Bon Inap**, dan ikut tagihan pulang RI. |
+
+---
+
+## 10. Display antrian apotek UGD & RI
 
 | Halaman | Isi |
 |---|---|
@@ -247,6 +291,7 @@ berkala agar datanya baru.
 3. **Administrasi → Obat**: lengkapi racikan / pengganti, cetak **Etiket**
 4. Antar obat → **TaskId7**
 5. **Administrasi → Kasir**: Bayar + Akun Kas → **Post Transaksi** (lunas / Bon Inap)
+6. Resep kertas dokter: **Resep Manual** → Pilih pasien → dokter → **Simpan & Lanjut Entri Obat** → entri obat
 
 ## Ceklis
 
@@ -258,5 +303,7 @@ berkala agar datanya baru.
 - [ ] Komponen racikan UGD & RI dimasukkan ke tab Obat.
 - [ ] Lembar resep RI di-**TaskId7** sebelum di-**Post Transaksi**.
 - [ ] Bon Inap dicek sebelum pasien dipulangkan.
+- [ ] Role Control: **Tambah** di Antrian Apotek RI hanya untuk petugas yang mengentri resep kertas.
+- [ ] Resep kertas dokter RI dibuat sebagai **Resep Manual** dengan dokter penulis yang benar.
 
 Berikutnya: [Bagian 22 — Kasir Rawat Jalan & UGD](22-kasir-rj-ugd.md).
