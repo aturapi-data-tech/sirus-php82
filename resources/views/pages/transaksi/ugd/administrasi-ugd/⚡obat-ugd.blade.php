@@ -35,8 +35,8 @@ new class extends Component {
         'productId' => '',
         'productName' => '',
         'price' => '',
-        'qty' => 1,
-        'carapakai' => 1,
+        'qty' => null,
+        'carapakai' => null,
         'kapsul' => 1,
         'takar' => 'Tablet',
         'ket' => '',
@@ -414,8 +414,8 @@ new class extends Component {
     public function resetFormEntry(): void
     {
         $this->reset(['formEntryObat']);
-        $this->formEntryObat['qty'] = 1;
-        $this->formEntryObat['carapakai'] = 1;
+        $this->formEntryObat['qty'] = null;
+        $this->formEntryObat['carapakai'] = null;
         $this->formEntryObat['kapsul'] = 1;
         $this->formEntryObat['takar'] = 'Tablet';
         $this->formEntryObat['catatanKhusus'] = '-';
@@ -506,7 +506,7 @@ new class extends Component {
                 <div class="flex flex-wrap items-end gap-2">
                     <div class="w-20">
                         <x-input-label value="Qty" class="mb-1" />
-                        <x-text-input wire:model.live.debounce.150ms="formEntryObat.qty" placeholder="Qty"
+                        <x-text-input wire:model.live.debounce.150ms="formEntryObat.qty" placeholder="0"
                             class="w-full text-sm" x-ref="inputQty"
                             x-on:keyup.enter="$nextTick(() => $refs.inputHarga?.focus())" />
                         <x-input-error :messages="$errors->get('formEntryObat.qty')" class="mt-1" />
@@ -520,7 +520,7 @@ new class extends Component {
                     </div>
                     <div class="w-16">
                         <x-input-label value="x/Hari" class="mb-1" />
-                        <x-text-input wire:model="formEntryObat.carapakai" placeholder="1" class="w-full text-sm"
+                        <x-text-input wire:model="formEntryObat.carapakai" placeholder="0" class="w-full text-sm"
                             x-ref="inputCarapakai" x-on:keyup.enter="$nextTick(() => $refs.inputKapsul?.focus())" />
                         <x-input-error :messages="$errors->get('formEntryObat.carapakai')" class="mt-1" />
                     </div>

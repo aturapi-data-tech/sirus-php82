@@ -40,8 +40,8 @@ new class extends Component {
         'productId' => '',
         'productName' => '',
         'price' => '',
-        'qty' => 1,
-        'carapakai' => 1,
+        'qty' => null,
+        'carapakai' => null,
         'kapsul' => 1,
         'takar' => 'Tablet',
         'ket' => '',
@@ -235,7 +235,9 @@ new class extends Component {
             ],
             [
                 'formEntryObat.productId.required' => 'Obat wajib dipilih.',
+                'formEntryObat.qty.required' => 'Qty wajib diisi.',
                 'formEntryObat.qty.min' => 'Qty minimal 1.',
+                'formEntryObat.carapakai.required' => 'x/Hari wajib diisi.',
                 'formEntryObat.price.min' => 'Harga tidak valid.',
                 'formEntryObat.expDate.required' => 'Exp Date wajib diisi.',
                 'formEntryObat.expDate.date_format' => 'Exp Date harus format dd/mm/yyyy.',
@@ -659,8 +661,8 @@ new class extends Component {
     public function resetFormEntry(): void
     {
         $this->reset(['formEntryObat']);
-        $this->formEntryObat['qty'] = 1;
-        $this->formEntryObat['carapakai'] = 1;
+        $this->formEntryObat['qty'] = null;
+        $this->formEntryObat['carapakai'] = null;
         $this->formEntryObat['kapsul'] = 1;
         $this->formEntryObat['takar'] = 'Tablet';
         $this->formEntryObat['etiketStatus'] = 0;
@@ -826,7 +828,7 @@ new class extends Component {
                                     <div class="flex flex-wrap items-end gap-2">
                                         <div class="w-20">
                                             <x-input-label value="Qty" class="mb-1" />
-                                            <x-text-input wire:model="formEntryObat.qty" class="w-full text-sm text-right"
+                                            <x-text-input wire:model="formEntryObat.qty" placeholder="0" class="w-full text-sm text-right"
                                                 x-ref="inputQtyRi"
                                                 x-on:keyup.enter="$nextTick(() => $refs.inputHargaRi?.focus())" />
                                             <x-input-error :messages="$errors->get('formEntryObat.qty')" class="mt-1" />
@@ -840,9 +842,10 @@ new class extends Component {
                                         </div>
                                         <div class="w-16">
                                             <x-input-label value="x/Hari" class="mb-1" />
-                                            <x-text-input wire:model="formEntryObat.carapakai"
+                                            <x-text-input wire:model="formEntryObat.carapakai" placeholder="0"
                                                 class="w-full text-sm text-center" x-ref="inputCarapakaiRi"
                                                 x-on:keyup.enter="$nextTick(() => $refs.inputKapsulRi?.focus())" />
+                                            <x-input-error :messages="$errors->get('formEntryObat.carapakai')" class="mt-1" />
                                         </div>
                                         <div class="w-20">
                                             <x-input-label value="Per Minum" class="mb-1" />
