@@ -87,6 +87,12 @@ new class extends Component {
         $this->dispatch('ri-resep-antrian.telaah.open', slsNo: $slsNo);
     }
 
+    #[Authorize('ri-resep.antrian.tambah')]
+    public function openResepManual(): void
+    {
+        $this->dispatch('ri-resep-manual.open');
+    }
+
     #[Authorize('ri-resep.antrian.bukaAdministrasi')]
     public function openAdministrasi(int $slsNo, ?string $tab = null): void
     {
@@ -249,6 +255,8 @@ new class extends Component {
 
             // Resep info (dari eresepHdr — dokter)
             $row->resep_no = $eresepHdr['resepNo'] ?? null;
+            // Tanpa pasangan eresepHdr = resep manual (dibuat apotek dari resep kertas, komponen resep-manual).
+            $row->resep_manual = $eresepHdr === null;
             $row->cito = ($eresepHdr['cito'] ?? '0') === '1';
             $row->cito_aktif = $row->cito && strtoupper($row->status ?? 'A') !== 'L';
             $row->jenis_resep = !empty($eresepHdr['eresepRacikan']) ? 'racikan' : 'non racikan';
@@ -418,6 +426,14 @@ new class extends Component {
 
                     {{-- RIGHT ACTIONS — Refresh + Reset standar (komponen, seragam daftar-ri/antrian-kasir) --}}
                     <x-toolbar-refresh-reset class="ml-auto" />
+
+                    {{-- Resep Manual — resep kertas dokter yang ditebus ke apotek (tidak menyentuh e-resep dokter) --}}
+                    @can('ri-resep.antrian.tambah')
+                        <x-primary-button type="button" wire:click="openResepManual" class="whitespace-nowrap">
+                            <x-ikon nama="tambah" ukuran="w-5 h-5" class="mr-1" />
+                            Resep Manual
+                        </x-primary-button>
+                    @endcan
                 </div>
 
                 <div class="mt-1 text-sm text-muted">
@@ -499,6 +515,9 @@ new class extends Component {
                                         @if ($row->cito)
                                             <x-badge variant="danger" class="font-bold" title="Ditandai CITO oleh dokter — dahulukan">CITO</x-badge>
                                         @endif
+                                        @if ($row->resep_manual)
+                                            <x-badge variant="warning" title="Resep kertas dokter, obat dientri apotek — tanpa e-resep">Resep Manual</x-badge>
+                                        @endif
                                         <div class="text-sm text-body dark:text-gray-300">
                                             {{ $row->dr_name ?? '-' }}
                                         </div>
@@ -522,7 +541,8 @@ new class extends Component {
                                             {{ $row->status_text }}
                                         </x-badge>
 
-                                        <div class="space-y-1 text-sm">
+                                        {{-- Resep manual tak punya telaah — indikator disembunyikan agar tak terkesan tertunda --}}
+                                        <div @class(['space-y-1 text-sm', 'hidden' => $row->resep_manual])>
                                             <div class="flex items-center gap-1.5">
                                                 <span
                                                     class="w-2 h-2 rounded-full {{ $row->telaah_resep_done ? 'bg-emerald-500' : 'bg-gray-300' }}"></span>
@@ -603,8 +623,10 @@ new class extends Component {
                                                 @endcan
                                             </div>
 
-                                            {{-- Telaah Resep & Obat --}}
-                                            @if ($row->telaah_resep_done && $row->telaah_obat_done)
+                                            {{-- Telaah Resep & Obat — resep manual tak punya e-resep untuk ditelaah (modal telaah membaca eresepHdr) --}}
+                                            @if ($row->resep_manual)
+                                                <div></div>
+                                            @elseif ($row->telaah_resep_done && $row->telaah_obat_done)
                                                 <x-secondary-button wire:click="openTelaah({{ $row->sls_no }})"
                                                     class="text-sm whitespace-nowrap justify-center !opacity-60"
                                                     title="Telaah Resep & Obat sudah ditelaah, klik untuk lihat detail">
@@ -706,6 +728,10 @@ new class extends Component {
 
         <livewire:pages::transaksi.ri-resep.administrasi-ri-resep.administrasi-ri-resep
             wire:key="ri-resep-administrasi-modal" />
+
+        @can('ri-resep.antrian.tambah')
+            <livewire:pages::transaksi.ri-resep.resep-manual.resep-manual wire:key="ri-resep-manual-modal" />
+        @endcan
 
         {{-- PDF dispatcher (listen 'cetak-kwitansi-ri-obat.open') --}}
         <livewire:pages::components.modul-dokumen.ri.kwitansi.cetak-kwitansi-ri-obat
