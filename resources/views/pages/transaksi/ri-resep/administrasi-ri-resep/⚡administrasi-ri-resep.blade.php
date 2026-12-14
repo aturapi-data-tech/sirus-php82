@@ -22,6 +22,14 @@ new class extends Component {
     public ?int $slsNo = null;
     public ?int $rihdrNo = null;
 
+    /**
+     * Pintu pembuka modal: 'apotek' (Antrian Apotek RI / Resep Manual) atau 'kasir' (Kasir → Resep Inap).
+     * Satu komponen untuk dua pintu (pola Administrasi RJ); hak posting/batal/ubah jasa tetap per pintu:
+     * apotek.resepRi.* vs kasir.resepRi.*.
+     */
+    #[Locked]
+    public string $dari = 'apotek';
+
     public ?string $riStatus = null;
     public ?string $slsDateDisplay = null;
     public ?string $status = null;       // A | L
@@ -66,9 +74,15 @@ new class extends Component {
      =============================== */
     #[On('ri-resep-administrasi.open')]
     #[Authorize('pintu.ri-resep-administrasi.open')]
-    public function open(int $slsNo, ?string $tab = null): void
+    public function open(int $slsNo, ?string $tab = null, ?string $dari = null): void
     {
+        $dari = $dari === 'kasir' ? 'kasir' : 'apotek';
+        // Pintu gabungan di #[Authorize] meloloskan pemegang salah satu pintu; di sini dipastikan
+        // pemanggil memang berhak atas pintu yang ia sebut (hak aksinya mengikuti pintu itu).
+        abort_unless(auth()->user()->can($dari === 'kasir' ? 'kasir.antrian-ri.bukaAdministrasi' : 'ri-resep.antrian.bukaAdministrasi'), 403);
+
         $this->resetForm();
+        $this->dari = $dari;
         $this->slsNo = $slsNo;
         $this->loadData();
 
@@ -178,10 +192,22 @@ new class extends Component {
         return $this->status === 'L';
     }
 
+    /** Hak aksi kasir resep menurut pintu pembuka: apotek.resepRi.* atau kasir.resepRi.*. */
+    #[Computed]
+    public function hakAksi(): array
+    {
+        $user = auth()->user();
+        return [
+            'posting' => $user->can("{$this->dari}.resepRi.posting"),
+            'batal' => $user->can("{$this->dari}.resepRi.batal"),
+            'ubahJasa' => $user->can("{$this->dari}.resepRi.ubahJasa"),
+        ];
+    }
+
     #[Computed]
     public function canEditJasa(): bool
     {
-        return !$this->isKasirPosted && auth()->user()->can('apotek.resepRi.ubahJasa');
+        return !$this->isKasirPosted && $this->hakAksi['ubahJasa'];
     }
 
     /** Nilai Jasa Karyawan dari klien hanya diterima bila boleh ubah jasa (kolomnya disembunyikan bagi yang tak berhak, tapi wire:model tetap bisa dikirim dari console). */
@@ -433,7 +459,7 @@ new class extends Component {
 
     public function postTransaksi(): void
     {
-        if (!auth()->user()->can('apotek.resepRi.posting')) {
+        if (!$this->hakAksi['posting']) {
             $this->dispatch('toast', type: 'error', message: 'Anda tidak memiliki akses untuk memproses kasir.');
             return;
         }
@@ -541,7 +567,7 @@ new class extends Component {
 
     public function batalTransaksi(): void
     {
-        if (!auth()->user()->can('apotek.resepRi.batal')) {
+        if (!$this->hakAksi['batal']) {
             $this->dispatch('toast', type: 'error', message: 'Anda tidak memiliki akses untuk membatalkan transaksi.');
             return;
         }
@@ -1303,7 +1329,7 @@ new class extends Component {
                                 <div class="space-y-3">
                                     <div class="flex items-center justify-between">
                                         <p class="text-sm italic text-muted-soft dark:text-gray-600">Form input dinonaktifkan.</p>
-                                        @can('apotek.resepRi.batal')
+                                        @if ($this->hakAksi['batal'])
                                             @if (strtoupper($riStatus ?? '') !== 'P')
                                                 <x-confirm-button variant="danger" :action="'batalTransaksi()'"
                                                     title="Batal Transaksi"
@@ -1313,7 +1339,7 @@ new class extends Component {
                                                     Batal Transaksi
                                                 </x-confirm-button>
                                             @endif
-                                        @endcan
+                                        @endif
                                     </div>
 
                                     @if ($sisaTagihan > 0)
@@ -1371,14 +1397,14 @@ new class extends Component {
                                     </div>
 
                                     <div class="flex gap-2">
-                                        @can('apotek.resepRi.posting')
+                                        @if ($this->hakAksi['posting'])
                                             @if (strtoupper($riStatus ?? '') !== 'P')
                                                 <x-primary-button wire:click="postTransaksi" wire:loading.attr="disabled" wire:target="postTransaksi" x-ref="btnPostRi">
                                                     <span wire:loading.remove wire:target="postTransaksi" class="inline-flex items-center gap-2"><x-ikon nama="kirim" /> Post Transaksi</span>
                                                     <span wire:loading wire:target="postTransaksi"><x-loading /></span>
                                                 </x-primary-button>
                                             @endif
-                                        @endcan
+                                        @endif
                                     </div>
                                 </div>
 
