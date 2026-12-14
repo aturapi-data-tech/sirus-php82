@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Stock\StockBalanceTrait;
+use App\Support\RacikanEresep;
 
 new class extends Component {
     use EmrUGDTrait, WithRenderVersioningTrait, StockBalanceTrait;
@@ -30,6 +31,11 @@ new class extends Component {
     #[Locked] // kunci record — tak boleh diubah dari klien (celah ID)
     public ?int $editingDtl = null;
     public array $editRow = [];
+
+    /** Bahan racikan e-resep kunjungan ini untuk "Ambil dari Racikan" (App\Support\RacikanEresep). */
+    public array $racikanEresep = [];
+    /** Qty yang akan diambil per bahan, kunci = rstxn_ugdobatracikans.rjobat_dtl (awalnya = qty usulan). */
+    public array $qtyAmbilRacikan = [];
 
     public array $formEntryObat = [
         'productId' => '',
@@ -99,6 +105,154 @@ new class extends Component {
                 ],
             )
             ->toArray();
+
+        $this->muatRacikanEresep($rjNo);
+    }
+
+    /* ===============================
+     | RACIKAN E-RESEP → AMBIL KE ADMINISTRASI OBAT
+     =============================== */
+
+    /** Penanda "sudah diambil" = rstxn_ugdobatracikans.admin_rjobat_dtl (lihat App\Support\RacikanEresep). */
+    private function racikanSiap(): bool
+    {
+        return RacikanEresep::strukturSiap('rstxn_ugdobatracikans', 'admin_rjobat_dtl');
+    }
+
+    private function muatRacikanEresep(int $rjNo): void
+    {
+        $this->racikanEresep = [];
+
+        if (!$this->racikanSiap()) {
+            return;
+        }
+
+        $rows = DB::table('rstxn_ugdobatracikans')
+            ->select('rjobat_dtl', 'product_id', 'product_name', 'no_racikan', 'dosis', 'qty', 'catatan', 'admin_rjobat_dtl')
+            ->where('rj_no', $rjNo)
+            ->orderBy('rjobat_dtl')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return;
+        }
+
+        // Signa & productId racikan lama hanya ada di JSON e-resep.
+        $entriJson = collect($this->findDataUGD($rjNo)['eresepRacikan'] ?? [])->keyBy(fn($entri) => (string) ($entri['rjObatDtl'] ?? ''));
+
+        $this->racikanEresep = RacikanEresep::susun(
+            $rows
+                ->map(function ($row) use ($entriJson) {
+                    $entri = $entriJson[(string) $row->rjobat_dtl] ?? [];
+                    return [
+                        'kunci' => (int) $row->rjobat_dtl,
+                        'noRacikan' => $row->no_racikan,
+                        'productId' => $row->product_id ?: ($entri['productId'] ?? null),
+                        'productName' => $row->product_name,
+                        'dosis' => $row->dosis,
+                        'qty' => $row->qty,
+                        'catatan' => $row->catatan,
+                        'signaX' => $entri['signaX'] ?? '',
+                        'signaHari' => $entri['signaHari'] ?? '',
+                        'sudahDiambil' => !empty($row->admin_rjobat_dtl),
+                    ];
+                })
+                ->all(),
+        );
+
+        foreach ($this->racikanEresep as $bahan) {
+            if (!$bahan['sudahDiambil'] && !array_key_exists($bahan['kunci'], $this->qtyAmbilRacikan)) {
+                $this->qtyAmbilRacikan[$bahan['kunci']] = $bahan['qtyUsulan'];
+            }
+        }
+    }
+
+    public function ambilRacikan(int $kunci): void
+    {
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang, transaksi terkunci.');
+            return;
+        }
+
+        $racikan = collect($this->racikanEresep)->firstWhere('kunci', $kunci);
+        if (!$racikan || !$this->racikanSiap()) {
+            return;
+        }
+        if ($racikan['sudahDiambil']) {
+            $this->dispatch('toast', type: 'info', message: 'Komponen racikan ini sudah diambil.');
+            return;
+        }
+        if (!$racikan['productId']) {
+            $this->dispatch('toast', type: 'error', message: 'Kode obat "' . $racikan['productName'] . '" tak dikenali — tambahkan manual lewat Cari Obat.');
+            return;
+        }
+
+        $kunciQty = 'qtyAmbilRacikan.' . $kunci;
+        $this->resetErrorBag($kunciQty);
+        $qty = RacikanEresep::qtyValid($this->qtyAmbilRacikan[$kunci] ?? null);
+        if ($qty === null) {
+            $this->addError($kunciQty, 'Qty 1–999.');
+            $this->dispatch('toast', type: 'error', message: 'Isi qty ' . $racikan['productName'] . ' dulu (1–999).');
+            return;
+        }
+
+        $policy = $this->terapkanKebijakanStok(self::SL_CODE_APOTEK, (string) $racikan['productId'], (float) $qty);
+        if (!$policy['boleh']) {
+            $stokDisplay = rtrim(rtrim(number_format($policy['tersedia'], 2, ',', '.'), '0'), ',');
+            $this->dispatch('toast', type: 'error', message: 'Stok ' . $this->namaLokasi(self::SL_CODE_APOTEK) . ' hanya ' . $stokDisplay . ' — tidak cukup.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($racikan, $qty) {
+                $this->lockUGDRow($this->rjNo);
+
+                // Cek ulang di DB — tab/pengguna lain bisa saja baru mengambilnya.
+                $sudahDiambil = DB::table('rstxn_ugdobatracikans')->where('rj_no', $this->rjNo)->where('rjobat_dtl', $racikan['kunci'])->value('admin_rjobat_dtl');
+                if ($sudahDiambil) {
+                    throw new \RuntimeException('Komponen racikan ini sudah diambil.');
+                }
+
+                $last = DB::table('rstxn_ugdobats')->select(DB::raw('nvl(max(rjobat_dtl)+1,1) as rjobat_dtl_max'))->first();
+                $rjDate = DB::table('rstxn_ugdhdrs')->where('rj_no', $this->rjNo)->value('rj_date');
+                $expDate = ($rjDate ? Carbon::parse($rjDate) : Carbon::now())->addDays(30)->startOfDay()->format('Y-m-d H:i:s');
+
+                DB::table('rstxn_ugdobats')->insert([
+                    'rjobat_dtl' => $last->rjobat_dtl_max,
+                    'rj_no' => $this->rjNo,
+                    'product_id' => $racikan['productId'],
+                    'qty' => $qty,
+                    'price' => $racikan['price'],
+                    'ugd_carapakai' => mb_substr($racikan['signaX'] !== '' ? $racikan['signaX'] : '1', 0, 25),
+                    'ugd_kapsul' => mb_substr($racikan['signaHari'] !== '' ? $racikan['signaHari'] : '1', 0, 25),
+                    'ugd_takar' => RacikanEresep::takaran($racikan),
+                    'ugd_ket' => 'RACIKAN ' . $racikan['noRacikan'],
+                    'catatan_khusus' => '-',
+                    'exp_date' => DB::raw("to_date('" . $expDate . "','yyyy-mm-dd hh24:mi:ss')"),
+                    // Etiket racikan dicetak per racikan, bukan per bahan
+                    'etiket_status' => 0,
+                ]);
+
+                DB::table('rstxn_ugdobatracikans')->where('rj_no', $this->rjNo)->where('rjobat_dtl', $racikan['kunci'])->update(['admin_rjobat_dtl' => $last->rjobat_dtl_max]);
+
+                $this->appendAdminLogUGD($this->rjNo, 'Ambil Racikan ' . $racikan['noRacikan'] . ': ' . $racikan['productName'] . ' x' . $qty);
+            });
+
+            if (!$policy['cukup']) {
+                $stokDisplay = rtrim(rtrim(number_format($policy['tersedia'], 2, ',', '.'), '0'), ',');
+                $this->dispatch('toast', type: 'warning', message: 'Stok ' . $this->namaLokasi(self::SL_CODE_APOTEK) . ' hanya ' . $stokDisplay . ' — perlu dilengkapi dari gudang sebelum diserahkan.');
+            }
+
+            unset($this->qtyAmbilRacikan[$kunci]);
+            $this->loadData($this->rjNo);
+            $this->dispatch('administrasi-ugd.updated');
+            $this->dispatch('toast', type: 'success', message: $racikan['productName'] . ' x' . $qty . ' diambil dari racikan.');
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+            $this->loadData($this->rjNo);
+        } catch (\Exception $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal: ' . $e->getMessage());
+        }
     }
 
     /* ===============================
@@ -354,12 +508,17 @@ new class extends Component {
             DB::transaction(function () use ($rjobatDtl) {
                 $this->lockUGDRow($this->rjNo);
                 DB::table('rstxn_ugdobats')->where('rjobat_dtl', $rjobatDtl)->where('rj_no', $this->rjNo)->delete();
+                // Baris hasil "Ambil dari Racikan" dihapus → bahan racikannya bisa diambil lagi.
+                if ($this->racikanSiap()) {
+                    DB::table('rstxn_ugdobatracikans')->where('rj_no', $this->rjNo)->where('admin_rjobat_dtl', $rjobatDtl)->update(['admin_rjobat_dtl' => null]);
+                }
                 $this->rjObat = collect($this->rjObat)->where('rjobatDtl', '!=', $rjobatDtl)->values()->toArray();
                 $this->appendAdminLogUGD($this->rjNo, 'Hapus Obat #' . $rjobatDtl);
             });
             if ($this->editingDtl === $rjobatDtl) {
                 $this->cancelEdit();
             }
+            $this->muatRacikanEresep($this->rjNo);
             $this->dispatch('administrasi-ugd.updated');
             $this->dispatch('toast', type: 'success', message: 'Obat berhasil dihapus.');
         } catch (\RuntimeException $e) {
@@ -443,8 +602,10 @@ new class extends Component {
 
     {{-- Kiri: form entri · Kanan: daftar data --}}
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-5 items-start">
+        {{-- Kolom kiri: form entri + racikan dari e-resep --}}
+        <div class="lg:col-span-2 space-y-4">
         {{-- FORM INPUT --}}
-        <div class="lg:col-span-2 p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-surface-soft dark:bg-gray-800/40" x-data
+        <div class="p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-surface-soft dark:bg-gray-800/40" x-data
             x-on:focus-lov-obat-ugd.window="$nextTick(() => {
                 const fokus = () => {
                     const el = $refs.lovObatUgd?.querySelector('input');
@@ -582,6 +743,12 @@ new class extends Component {
                 </p>
             @endif
         </div>
+
+        {{-- RACIKAN DARI E-RESEP — bahan racikan tak ikut tagihan/stok sampai diambil ke daftar obat --}}
+        @unless ($isFormLocked)
+            <x-racikan-eresep.panel-ambil :racikanList="$racikanEresep" kunciWire="racikan-ugd-{{ $rjNo }}" />
+        @endunless
+        </div>{{-- /kolom kiri --}}
 
         {{-- TABEL DATA --}}
         <div class="lg:col-span-3 overflow-hidden bg-canvas border border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">

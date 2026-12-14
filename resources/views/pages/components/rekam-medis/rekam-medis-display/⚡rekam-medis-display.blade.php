@@ -195,6 +195,7 @@ new class extends Component {
                         DB::table('rstxn_rjobatracikans')->insert([
                             'rjobat_dtl' => $maxDtlRacikan,
                             'rj_no' => $this->rjNoRefCopyTo,
+                            'product_id' => ($item['productId'] ?? null) ?: null,
                             'product_name' => $item['productName'],
                             'sedia' => $item['sedia'],
                             'dosis' => $item['dosis'] ?? '',

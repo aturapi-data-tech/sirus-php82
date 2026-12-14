@@ -216,6 +216,8 @@ new class extends Component {
                 DB::table('rstxn_rjobatracikans')->insert([
                     'rjobat_dtl' => $lastInserted->rjobat_dtl_max,
                     'rj_no' => $this->rjNo,
+                    // Kode obat ikut disimpan — dipakai "Ambil dari Racikan" di Administrasi Obat RJ
+                    'product_id' => $this->formEresepRacikan['productId'] ?: null,
                     'product_name' => $this->formEresepRacikan['productName'],
                     'sedia' => $this->formEresepRacikan['sedia'],
                     'dosis' => $this->formEresepRacikan['dosis'],
