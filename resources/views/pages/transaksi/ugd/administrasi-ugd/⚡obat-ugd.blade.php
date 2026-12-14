@@ -127,36 +127,32 @@ new class extends Component {
             return;
         }
 
-        $rows = DB::table('rstxn_ugdobatracikans')
-            ->select('rjobat_dtl', 'product_id', 'product_name', 'no_racikan', 'dosis', 'qty', 'catatan', 'admin_rjobat_dtl')
-            ->where('rj_no', $rjNo)
-            ->orderBy('rjobat_dtl')
-            ->get();
-
-        if ($rows->isEmpty()) {
+        // Bahan racikan dibaca dari JSON e-resep (sama seperti RI). Qty usulan hanya awal —
+        // apoteker bebas mengubah qty / mengganti obat di baris Administrasi Obat.
+        $bahanJson = collect($this->findDataUGD($rjNo)['eresepRacikan'] ?? [])->filter(fn($entri) => !empty($entri['rjObatDtl']))->values();
+        if ($bahanJson->isEmpty()) {
             return;
         }
 
-        // Signa & productId racikan lama hanya ada di JSON e-resep.
-        $entriJson = collect($this->findDataUGD($rjNo)['eresepRacikan'] ?? [])->keyBy(fn($entri) => (string) ($entri['rjObatDtl'] ?? ''));
+        // Penanda "sudah diambil" tetap di tabel racikan (kolom admin_rjobat_dtl), kunci = rjObatDtl.
+        $sudahDiambil = DB::table('rstxn_ugdobatracikans')->where('rj_no', $rjNo)->whereNotNull('admin_rjobat_dtl')->pluck('rjobat_dtl')->map(fn($kunci) => (int) $kunci)->all();
 
         $this->racikanEresep = RacikanEresep::susun(
-            $rows
-                ->map(function ($row) use ($entriJson) {
-                    $entri = $entriJson[(string) $row->rjobat_dtl] ?? [];
-                    return [
-                        'kunci' => (int) $row->rjobat_dtl,
-                        'noRacikan' => $row->no_racikan,
-                        'productId' => $row->product_id ?: ($entri['productId'] ?? null),
-                        'productName' => $row->product_name,
-                        'dosis' => $row->dosis,
-                        'qty' => $row->qty,
-                        'catatan' => $row->catatan,
+            $bahanJson
+                ->map(
+                    fn($entri) => [
+                        'kunci' => (int) $entri['rjObatDtl'],
+                        'noRacikan' => $entri['noRacikan'] ?? '',
+                        'productId' => $entri['productId'] ?? null,
+                        'productName' => $entri['productName'] ?? '',
+                        'dosis' => $entri['dosis'] ?? '',
+                        'qty' => $entri['qty'] ?? '',
+                        'catatan' => $entri['catatan'] ?? '',
                         'signaX' => $entri['signaX'] ?? '',
                         'signaHari' => $entri['signaHari'] ?? '',
-                        'sudahDiambil' => !empty($row->admin_rjobat_dtl),
-                    ];
-                })
+                        'sudahDiambil' => in_array((int) $entri['rjObatDtl'], $sudahDiambil, true),
+                    ],
+                )
                 ->all(),
         );
 
@@ -233,7 +229,11 @@ new class extends Component {
                     'etiket_status' => 0,
                 ]);
 
-                DB::table('rstxn_ugdobatracikans')->where('rj_no', $this->rjNo)->where('rjobat_dtl', $racikan['kunci'])->update(['admin_rjobat_dtl' => $last->rjobat_dtl_max]);
+                $ditandai = DB::table('rstxn_ugdobatracikans')->where('rj_no', $this->rjNo)->where('rjobat_dtl', $racikan['kunci'])->update(['admin_rjobat_dtl' => $last->rjobat_dtl_max]);
+                if ($ditandai !== 1) {
+                    // Tanpa baris tabel penanda tak tersimpan → batalkan supaya tak bisa diambil dobel.
+                    throw new \RuntimeException('Bahan racikan tak ditemukan di tabel e-resep — tambahkan manual lewat Cari Obat.');
+                }
 
                 $this->appendAdminLogUGD($this->rjNo, 'Ambil Racikan ' . $racikan['noRacikan'] . ': ' . $racikan['productName'] . ' x' . $qty);
             });

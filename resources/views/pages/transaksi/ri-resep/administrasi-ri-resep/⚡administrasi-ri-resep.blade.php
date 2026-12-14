@@ -301,6 +301,8 @@ new class extends Component {
                     'sls_no' => $this->slsNo,
                     'sls_dtl' => $maxDtl,
                 ]);
+
+                $this->catatLogObatRI('Ambil Racikan ' . $racikan['noRacikan'] . ': ' . $racikan['productName'] . ' x' . $qty);
             });
 
             unset($this->qtyAmbilRacikan[$kunci]);
@@ -381,6 +383,20 @@ new class extends Component {
     /* ===============================
      | INSERT OBAT
      =============================== */
+    /**
+     * Log Aktivitas RI (AdministrasiRI.userLogs) — sama seperti log obat RJ/UGD.
+     * Satu rawat inap bisa punya banyak resep, jadi nomor resep (SLS) ikut ditulis.
+     * Dipanggil di dalam DB::transaction, sesudah lockSlshdrAndGuard().
+     */
+    private function catatLogObatRI(string $keterangan): void
+    {
+        if (!$this->rihdrNo) {
+            return;
+        }
+        $this->lockRIRow($this->rihdrNo);
+        $this->appendAdminLogRI((int) $this->rihdrNo, $keterangan . ' (SLS ' . $this->slsNo . ')');
+    }
+
     public function insertObat(): void
     {
         if ($this->isObatLocked) {
@@ -429,6 +445,8 @@ new class extends Component {
                     'resep_ket' => $this->formEntryObat['ket'] ?: null,
                     'etiket_status' => $this->formEntryObat['etiketStatus'],
                 ]);
+
+                $this->catatLogObatRI('Tambah Obat: ' . $this->formEntryObat['productName'] . ' x' . $this->formEntryObat['qty']);
             });
 
             $this->loadItems();
@@ -514,6 +532,8 @@ new class extends Component {
                         'exp_date' => DB::raw("to_date('{$expFormatted}','yyyy-mm-dd hh24:mi:ss')"),
                         'etiket_status' => $this->editRow['etiketStatus'],
                     ]);
+
+                $this->catatLogObatRI('Edit Obat #' . $this->editingDtl);
             });
 
             $this->loadItems();
@@ -547,6 +567,8 @@ new class extends Component {
                 if ($this->racikanSiap()) {
                     DB::table('rstxn_riobatracikan_ambils')->where('sls_no', $this->slsNo)->where('sls_dtl', $slsDtl)->delete();
                 }
+
+                $this->catatLogObatRI('Hapus Obat #' . $slsDtl);
             });
 
             $this->loadItems();

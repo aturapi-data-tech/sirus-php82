@@ -50,14 +50,15 @@ Urutan baris: CITO aktif → punya nomor antrian apotek (nomor terbesar dulu) �
 |---|---|---|
 | Resep mulai dikerjakan | **TaskId6** | Tidak perlu TaskId5. Pasien mendapat nomor antrian apotek UGD (urut per hari). *"Berhasil masuk apotek pada …."* Klik ulang: *"TaskId6 sudah dicatat pada …."* — tidak ada yang berubah |
 | Telaah | **Telaah Resep & Obat** | Sama persis dengan RJ: 15 butir telaah resep, 4 butir telaah obat, **Simpan Telaah**, **TTD-E** khusus Apoteker, **Buka Kunci** oleh Admin/Manager |
-| Obat | **Administrasi** → tab **Obat** | Sama dengan RJ (§5 Bagian 20): obat non-racikan dari E-Resep sudah ada, komponen racikan & obat pengganti dimasukkan apotek, cek **Stok Apotek**, **Etiket** per baris. Tanpa sakelar Kronis/Iter |
+| Obat | **Administrasi** → tab **Obat** | Sama dengan RJ (§5 Bagian 20): obat non-racikan dari E-Resep sudah ada, bahan racikan di-**Ambil** dari kotak **Racikan dari e-Resep**, obat pengganti dimasukkan apotek, cek **Stok Apotek**, **Etiket** per baris. Tanpa sakelar Kronis/Iter |
 | Status pengambilan | **Status Pengambilan Obat** · **Keterangan Pasien** · **Administrasi Selesai** | Sama dengan RJ |
 | Cetak | **Cetak E-Resep** | PDF E-Resep UGD beserta hasil telaah |
 | Obat diserahkan | **TaskId7** | *"Berhasil keluar apotek pada …."* Syarat TaskId6: *"TaskId6 (Masuk Apotek) harus dilakukan terlebih dahulu."* |
 
 ![Jendela Telaah Resep & Obat pasien UGD](img/aptri-02-telaah-ugd.jpg)
 
-> ⚠️ Sama seperti RJ: racikan dan obat pengganti hanya tertagih dan memotong stok bila dimasukkan ke tab **Obat**.
+> ⚠️ Sama seperti RJ: racikan dan obat pengganti hanya tertagih dan memotong stok bila sudah ada di tabel **Obat**
+> (racikan: klik **Ambil** di kotak Racikan dari e-Resep).
 > E-Resep dokter tidak ikut berubah. Setelah kasir UGD memposting, tab Obat terkunci
 > (*"Pasien sudah pulang, transaksi terkunci."*).
 
@@ -72,7 +73,8 @@ E-Resep UGD ditulis dokter dari EMR ([Bagian 7 §9](07-emr-ugd.md)). Yang perlu 
 
 - Sakelar **CITO — didahulukan apotek** di kepala jendela E-Resep langsung tersimpan (badge **CITO** merah). Di
   antrian apotek, resep CITO naik ke paling atas.
-- Obat **Non Racikan** langsung masuk tab Obat Administrasi; **Racikan** hanya tercatat sebagai resep (§2).
+- Obat **Non Racikan** langsung masuk tab Obat Administrasi; **Racikan** tampil di kotak **Racikan dari e-Resep**
+  dan baru tertagih setelah apotek menekan **Ambil** (§2).
 - Tombol **Simpan** di E-Resep menyalin daftar obat menjadi teks Terapi di EMR. Bila EMR sudah dikunci:
   *"EMR sudah terkunci, terapi tidak dapat disimpan."*
 - Setelah kunjungan dibayar, E-Resep terbuka baca-saja.
@@ -166,9 +168,12 @@ Inap** berisi ringkasan **Subtotal Obat · Jasa Karyawan · Total Tagihan · Dib
 Tab **Obat** bekerja seperti tab Obat RJ: **Cari Obat** → **Qty**, **Harga**, **x/Hari**, **Per Minum**, **Takar**,
 **Keterangan**, **Exp. Date** (terisi +12 bulan), **Etiket** → **Enter** untuk menyimpan
 (*"Obat berhasil ditambahkan."*). Baris bisa diedit (pensil) atau dihapus (*"Hapus obat ini?"*); tombol **Etiket**
-mencetak etiket per obat. Kolom tabel: **Kode · Nama Obat · Qty · Harga · Total · Signa · Etiket · Aksi**.
+mencetak etiket per obat. Kolom tabel: **Obat · Qty · Harga · Total · Signa · Etiket · Aksi**.
 
-- **Racikan** dari resep dokter tidak tersalin — masukkan komponennya di sini.
+- **Racikan** dari resep dokter tidak tersalin otomatis. Bahannya tampil di kotak **Racikan dari e-Resep** di bawah
+  Cari Obat — cek qty usulan lalu **Ambil**, sama seperti RJ (§5.2 Bagian 20).
+- Tambah, ubah, hapus obat, dan Ambil Racikan tercatat di **Log Aktivitas** rawat inap pasien beserta nomor
+  resepnya, mis. *Ambil Racikan R1: ALPARA TAB x5 (SLS 277124)*.
 - **Ganti obat**: hapus baris lama, tambah pengganti, tulis alasannya di **Keterangan**. Resep dokter
   (eresep di EMR RI) tidak berubah.
 - Di RI tidak ada peringatan stok saat menambah obat — periksa badge **Stok** di jendela Telaah.
@@ -280,7 +285,7 @@ berkala agar datanya baru.
 
 1. **Apotek → Antrian Apotek** tab UGD — dahulukan baris **CITO** merah
 2. **TaskId6** → **Telaah Resep & Obat** (TTD-E Apoteker)
-3. **Administrasi → Obat**: racikan, ganti obat + Keterangan, Etiket → **Administrasi Selesai**
+3. **Administrasi → Obat**: **Ambil** racikan, ganti obat + Keterangan, Etiket → **Administrasi Selesai**
 4. Serahkan obat → **TaskId7** → pasien ke kasir UGD
 5. Obat bawaan: **Pelayanan UGD → ⋯ → Rekonsiliasi Obat** → **Sudah direkonsiliasi**
 
@@ -288,7 +293,7 @@ berkala agar datanya baru.
 
 1. **Apotek → Antrian Apotek** tab Rawat Inap → **TaskId6** (nomor antrian)
 2. **Telaah Resep & Obat** — perhatikan **Stok (kurang)**
-3. **Administrasi → Obat**: lengkapi racikan / pengganti, cetak **Etiket**
+3. **Administrasi → Obat**: **Ambil** racikan, pengganti, cetak **Etiket**
 4. Antar obat → **TaskId7**
 5. **Administrasi → Kasir**: Bayar + Akun Kas → **Post Transaksi** (lunas / Bon Inap)
 6. Resep kertas dokter: **Resep Manual** → Pilih pasien → dokter → **Simpan & Lanjut Entri Obat** → entri obat
@@ -300,7 +305,7 @@ berkala agar datanya baru.
 - [ ] Akun yang memposting resep RI punya akses kas dan **EMP ID**.
 - [ ] Resep **CITO** dikerjakan lebih dulu.
 - [ ] Setiap pasien UGD dengan obat bawaan direkonsiliasi, dan sakelar **Sudah direkonsiliasi** dinyalakan.
-- [ ] Komponen racikan UGD & RI dimasukkan ke tab Obat.
+- [ ] Bahan racikan UGD & RI bertanda **Sudah diambil** di kotak Racikan dari e-Resep.
 - [ ] Lembar resep RI di-**TaskId7** sebelum di-**Post Transaksi**.
 - [ ] Bon Inap dicek sebelum pasien dipulangkan.
 - [ ] Role Control: **Tambah** di Antrian Apotek RI hanya untuk petugas yang mengentri resep kertas.
