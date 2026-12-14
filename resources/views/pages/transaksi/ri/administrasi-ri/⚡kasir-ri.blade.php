@@ -89,14 +89,6 @@ new class extends Component {
     /* ===============================
      | LISTENER
      =============================== */
-    #[On('administrasi-kasir-ri.updated')]
-    public function onAdministrasiKasirUpdated(): void
-    {
-        if ($this->riHdrNo) {
-            $this->loadKasirRI($this->riHdrNo);
-        }
-    }
-
     /**
      * Biaya diubah di tab lain (Hari/tarif di tab Kamar, tindakan, obat, …) — dulu Kasir Pulang
      * tidak mendengarnya, jadi totalnya basi sampai modal dibuka ulang. Hanya hitung ulang;
