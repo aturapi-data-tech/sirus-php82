@@ -27,9 +27,15 @@ use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
+use App\Http\Traits\Stock\StockBalanceTrait;
 
 new class extends Component {
-    use WithPagination;
+    use WithPagination, StockBalanceTrait;
+
+    /** sl_code lokasi kartu stock ini di StockBalanceTrait::LEDGER_CONFIG. */
+    private const LOKASI_STOK = '02';
 
     public string $year;
     public string $searchProduct = '';      // filter master list (kode/nama)
@@ -40,6 +46,9 @@ new class extends Component {
     /* ── Stock Opname (port Oracle Forms edit_saldo flow) ── */
     public string $editSaldo = '0';
     public ?int $stockFisik = null;
+
+    /** '1' = daftar hanya obat ber-stok 0 / minus, urut paling lama habis (tahun berjalan saja). */
+    public string $filterStokHabis = '0';
 
     /** true = Kartu Stock OKT: daftar obat hanya yang ada di rsmst_okts. */
     #[Locked]
@@ -57,8 +66,26 @@ new class extends Component {
 
     public function updatedYear(): void
     {
-        unset($this->mutations, $this->saldo, $this->productList);
+        if (!$this->tahunBerjalan()) {
+            $this->filterStokHabis = '0';
+        }
+        unset($this->mutations, $this->saldo, $this->productList, $this->stokHabisTerpilih);
         $this->resetPage();
+    }
+
+    public function updatedFilterStokHabis(): void
+    {
+        // Tiap kali filter dinyalakan, hitung ulang dari ledger (cache hanya utk pindah halaman / klik obat)
+        if ($this->filterStokHabis === '1') {
+            $this->lupakanStokHabis(self::LOKASI_STOK);
+        }
+        $this->resetPage();
+        unset($this->productList);
+    }
+
+    protected function tahunBerjalan(): bool
+    {
+        return $this->year === (string) Carbon::now()->year;
     }
 
     public function updatedSearchProduct(): void
@@ -77,7 +104,7 @@ new class extends Component {
         $this->productId = $productId;
         $this->loadProduct();
         $this->reset(['editSaldo', 'stockFisik']);
-        unset($this->mutations, $this->mutationsWithBalance, $this->saldo);
+        unset($this->mutations, $this->mutationsWithBalance, $this->saldo, $this->stokHabisTerpilih);
     }
 
     public function clearProduct(): void
@@ -104,6 +131,10 @@ new class extends Component {
     #[Computed]
     public function productList()
     {
+        if ($this->filterStokHabis === '1' && $this->tahunBerjalan()) {
+            return $this->productListStokHabis();
+        }
+
         $query = DB::table('immst_products as p')
             ->select([
                 'p.product_id',
@@ -114,19 +145,7 @@ new class extends Component {
             ])
             ->where('p.active_status', '1');
 
-        if ($this->hanyaOkt) {
-            $query->whereExists(fn ($subQuery) => $subQuery->select(DB::raw(1))
-                ->from('rsmst_okts as o')
-                ->whereColumn('o.product_id', 'p.product_id'));
-        }
-
-        if ($this->searchProduct !== '') {
-            $keyword = mb_strtoupper(trim($this->searchProduct));
-            $query->where(function ($subQuery) use ($keyword) {
-                $subQuery->whereRaw('UPPER(p.product_id) LIKE ?', ["%{$keyword}%"])
-                    ->orWhereRaw('UPPER(p.product_name) LIKE ?', ["%{$keyword}%"]);
-            });
-        }
+        $this->saringProduk($query);
 
         $halaman = $query->orderBy('p.product_name')->paginate($this->itemsPerPage);
 
@@ -162,6 +181,96 @@ new class extends Component {
         });
 
         return $halaman;
+    }
+
+    /** Saringan daftar obat yang sama utk mode biasa & mode stok habis: OKT + kata kunci. */
+    protected function saringProduk($query): void
+    {
+        if ($this->hanyaOkt) {
+            $query->whereExists(fn ($subQuery) => $subQuery->select(DB::raw(1))
+                ->from('rsmst_okts as o')
+                ->whereColumn('o.product_id', 'p.product_id'));
+        }
+
+        if ($this->searchProduct !== '') {
+            $keyword = mb_strtoupper(trim($this->searchProduct));
+            $query->where(function ($subQuery) use ($keyword) {
+                $subQuery->whereRaw('UPPER(p.product_id) LIKE ?', ["%{$keyword}%"])
+                    ->orWhereRaw('UPPER(p.product_name) LIKE ?', ["%{$keyword}%"]);
+            });
+        }
+    }
+
+    /**
+     * Mode filter Stok 0 / Minus: obat ber-saldo ≤ 0 + sejak kapan habis (StockBalanceTrait::daftarStokHabis),
+     * urut paling lama habis. Daftarnya sudah kecil (ratusan) → dipaginasi di PHP.
+     */
+    protected function productListStokHabis(): LengthAwarePaginator
+    {
+        $stokHabisList = $this->daftarStokHabis(self::LOKASI_STOK);
+
+        $rows = collect();
+        foreach ($stokHabisList->keys()->chunk(1000) as $potongan) {
+            $query = DB::table('immst_products as p')
+                ->select(['p.product_id', 'p.product_name', 'p.qty_box', 'p.limit_stock'])
+                ->whereIn('p.product_id', $potongan->all());
+            $this->saringProduk($query);
+            $rows = $rows->concat($query->get());
+        }
+
+        $rows = $rows->map(function ($row) use ($stokHabisList) {
+            $stokHabis = $stokHabisList[$row->product_id];
+            $row->saldo_akhir = $stokHabis['saldo'];
+            foreach ($this->keteranganStokHabis($stokHabis) as $kunci => $nilai) {
+                $row->{$kunci} = $nilai;
+            }
+            return $row;
+        })->sortBy([['lamaHabis', 'desc'], ['product_name', 'asc']])->values();
+
+        $halaman = $this->getPage();
+
+        return new LengthAwarePaginator(
+            $rows->forPage($halaman, $this->itemsPerPage)->values(),
+            $rows->count(),
+            $this->itemsPerPage,
+            $halaman,
+            ['path' => Paginator::resolveCurrentPath()],
+        );
+    }
+
+    /**
+     * Teks tampilan satu entri daftarStokHabis().
+     *
+     * @return array{habisSejakTeks: string, lamaHabis: int, lamaHabisTeks: string, opnameTeks: ?string}
+     */
+    protected function keteranganStokHabis(array $stokHabis): array
+    {
+        // sejakAwalTahun: sudah ≤ 0 sejak saldo awal — ledger tahun lalu tidak ditelusuri, jadi lamanya "≥"
+        $lamaHabis = (int) self::lamaHabisHari($stokHabis['habisSejak']);
+        $sejakAwalTahun = $stokHabis['sejakAwalTahun'];
+
+        return [
+            'habisSejakTeks' => Carbon::parse($stokHabis['habisSejak'])->format('d/m/Y') . ($sejakAwalTahun ? ' (awal tahun)' : ''),
+            'lamaHabis' => $lamaHabis,
+            'lamaHabisTeks' => $lamaHabis === 0 && !$sejakAwalTahun ? 'hari ini' : ($sejakAwalTahun ? '≥ ' : '') . number_format($lamaHabis) . ' hari',
+            'opnameTeks' => $stokHabis['opnameTerakhir'] ? Carbon::parse($stokHabis['opnameTerakhir'])->format('d/m/Y') : null,
+        ];
+    }
+
+    /**
+     * Keterangan habis utk obat terpilih (panel kanan). null = stok > 0 / bukan tahun berjalan.
+     * ['tidakBeredar' => true] = saldo 0 tapi tak ada mutasi tahun ini.
+     */
+    #[Computed]
+    public function stokHabisTerpilih(): ?array
+    {
+        if (!$this->productId || !$this->tahunBerjalan() || $this->saldo['akhir'] > 0) {
+            return null;
+        }
+
+        $stokHabis = $this->daftarStokHabis(self::LOKASI_STOK, self::KATEGORI_MEDIS, $this->productId)->first();
+
+        return $stokHabis ? $this->keteranganStokHabis($stokHabis) : ['tidakBeredar' => true];
     }
 
     /* ── Stock Opname (port Oracle Forms NEW logic) ──
@@ -251,7 +360,8 @@ new class extends Component {
 
             $this->stockFisik = null;
             $this->editSaldo = '0';
-            unset($this->saldo, $this->mutations, $this->mutationsWithBalance);
+            $this->lupakanStokHabis(self::LOKASI_STOK);
+            unset($this->saldo, $this->mutations, $this->mutationsWithBalance, $this->productList, $this->stokHabisTerpilih);
         } catch (\Exception $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal simpan opname: ' . $e->getMessage());
         }
@@ -493,6 +603,16 @@ new class extends Component {
                             <option value="100">100</option>
                         </x-select-input>
                     </div>
+                    <div>
+                        <x-input-label value="Filter" />
+                        {{-- Hanya tahun berjalan: lama habis dihitung sampai hari ini --}}
+                        <div class="mt-2" title="{{ $year !== (string) now()->year ? 'Hanya untuk tahun berjalan' : 'Obat ber-stok 0 / minus, urut paling lama habis' }}">
+                            <x-toggle wire:model.live="filterStokHabis" trueValue="1" falseValue="0" onColor="bg-error"
+                                :disabled="$year !== (string) now()->year">
+                                Stok 0 / Minus
+                            </x-toggle>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -507,7 +627,11 @@ new class extends Component {
                             {{ $hanyaOkt ? 'Daftar Obat OKT' : 'Daftar Obat' }}
                         </h3>
                         <p class="mt-1 text-xs text-muted dark:text-gray-400">
-                            Klik baris untuk lihat detail kartu stock {{ $year }}
+                            @if ($filterStokHabis === '1')
+                                Stok 0 / minus, urut paling lama habis. Hari dihitung sejak saldo menyentuh 0 — opname tidak mereset hitungan.
+                            @else
+                                Klik baris untuk lihat detail kartu stock {{ $year }}
+                            @endif
                         </p>
                     </div>
 
@@ -532,7 +656,20 @@ new class extends Component {
                                         <td class="px-3 py-2">
                                             <div class="font-medium text-ink dark:text-gray-100 line-clamp-1">{{ $row->product_name }}</div>
                                             <div class="font-mono text-xs text-muted-soft">{{ $row->product_id }}</div>
-                                            @if ($hanyaOkt)
+                                            @if (isset($row->habisSejakTeks))
+                                                {{-- Mode filter Stok 0 / Minus --}}
+                                                <div class="text-xs text-error dark:text-rose-400">
+                                                    Habis sejak {{ $row->habisSejakTeks }}
+                                                    · <span class="font-semibold">{{ $row->lamaHabisTeks }}</span>
+                                                </div>
+                                                <div class="mt-0.5">
+                                                    @if ($row->opnameTeks)
+                                                        <span class="px-1.5 py-0.5 text-[10px] whitespace-nowrap rounded-full bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300">Opname {{ $row->opnameTeks }}</span>
+                                                    @else
+                                                        <span class="px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">Belum opname</span>
+                                                    @endif
+                                                </div>
+                                            @elseif ($hanyaOkt)
                                                 {{-- Rekap OKT langsung di daftar: tak perlu klik obat satu per satu --}}
                                                 <div class="font-mono text-xs text-muted dark:text-gray-400">
                                                     Awal {{ number_format($row->saldo_awal) }}
@@ -553,7 +690,7 @@ new class extends Component {
                                 @empty
                                     <tr>
                                         <td colspan="2" class="px-4 py-12 text-center text-muted dark:text-gray-400">
-                                            Tidak ada produk yang cocok.
+                                            {{ $filterStokHabis === '1' ? 'Tidak ada obat ber-stok 0 / minus.' : 'Tidak ada produk yang cocok.' }}
                                         </td>
                                     </tr>
                                 @endforelse
@@ -755,6 +892,30 @@ new class extends Component {
                                 @if (($product['limit_stock'] ?? 0) > 0 && $this->saldo['akhir'] < $product['limit_stock'])
                                     <div class="px-3 py-2 text-xs border rounded-lg border-rose-200 bg-rose-50 text-error dark:bg-rose-950/30 dark:border-rose-700 dark:text-rose-400">
                                         ⚠ Stock di bawah minimum ({{ number_format($product['limit_stock']) }})
+                                    </div>
+                                @endif
+                                @if ($this->stokHabisTerpilih)
+                                    @php $stokHabis = $this->stokHabisTerpilih; @endphp
+                                    {{-- Sejak kapan habis: dihitung dari saldo berjalan ledger, bukan dari opname terakhir --}}
+                                    <div class="px-3 py-2 space-y-1 text-xs border rounded-lg border-rose-200 bg-rose-50 text-error dark:bg-rose-950/30 dark:border-rose-700 dark:text-rose-400">
+                                        @if (!empty($stokHabis['tidakBeredar']))
+                                            Stok habis — tidak ada mutasi tahun ini.
+                                        @else
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span>Habis sejak</span>
+                                                <span class="font-mono font-semibold">{{ $stokHabis['habisSejakTeks'] }}</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span>Lama habis</span>
+                                                <span class="font-semibold">{{ $stokHabis['lamaHabisTeks'] }}</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span>Opname sejak habis</span>
+                                                <span class="font-semibold {{ $stokHabis['opnameTeks'] ? 'text-purple-800 dark:text-purple-300' : 'text-amber-800 dark:text-amber-300' }}">
+                                                    {{ $stokHabis['opnameTeks'] ?? 'Belum' }}
+                                                </span>
+                                            </div>
+                                        @endif
                                     </div>
                                 @endif
                             </div>
