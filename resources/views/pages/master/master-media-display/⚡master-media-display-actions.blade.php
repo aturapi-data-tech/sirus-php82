@@ -285,40 +285,40 @@ new class extends Component {
 
             <div class="flex-1 px-4 py-4 bg-surface-soft dark:bg-gray-950/20">
                 <x-border-form title="Data Media">
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
-                        <div class="md:col-span-8">
+                    {{-- Baris 1: Judul selebar form · Baris 2: Urutan, Durasi, Tayang mulai, Tayang sampai --}}
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div class="sm:col-span-2 lg:col-span-4">
                             <x-input-label value="Judul" :required="true" />
                             <x-text-input wire:model="form.judul" maxlength="200"
                                 placeholder="mis. Video Profil RS, Info Jadwal Libur"
                                 :error="$errors->has('form.judul')" class="w-full mt-1" />
                             <x-input-error :messages="$errors->get('form.judul')" class="mt-1" />
                         </div>
-                        <div class="md:col-span-2">
+                        <div>
                             <x-input-label value="Urutan" :required="true" />
                             <x-text-input wire:model="form.urutan" type="number" min="0"
                                 :error="$errors->has('form.urutan')" class="w-full mt-1" />
                             <x-input-error :messages="$errors->get('form.urutan')" class="mt-1" />
                         </div>
-                        <div class="md:col-span-2">
+                        <div>
                             <x-input-label value="Durasi foto (detik)" :required="true" />
                             <x-text-input wire:model="form.durasiDetik" type="number" min="1" max="600"
                                 :error="$errors->has('form.durasiDetik')" class="w-full mt-1" />
                             <x-input-error :messages="$errors->get('form.durasiDetik')" class="mt-1" />
                         </div>
-
-                        <div class="md:col-span-3">
+                        <div>
                             <x-input-label value="Tayang mulai (opsional)" />
                             <x-text-input wire:model="form.tglMulai" type="date"
                                 :error="$errors->has('form.tglMulai')" class="w-full mt-1" />
                             <x-input-error :messages="$errors->get('form.tglMulai')" class="mt-1" />
                         </div>
-                        <div class="md:col-span-3">
+                        <div>
                             <x-input-label value="Tayang sampai (opsional)" />
                             <x-text-input wire:model="form.tglSelesai" type="date"
                                 :error="$errors->has('form.tglSelesai')" class="w-full mt-1" />
                             <x-input-error :messages="$errors->get('form.tglSelesai')" class="mt-1" />
                         </div>
-                        <div class="flex items-end md:col-span-6">
+                        <div class="sm:col-span-2 lg:col-span-4">
                             <label class="inline-flex items-center gap-2 text-sm cursor-pointer text-body dark:text-gray-200">
                                 <input type="checkbox" wire:model="form.activeStatus"
                                     class="w-4 h-4 rounded text-brand-green border-hairline focus:ring-brand-green">
@@ -326,7 +326,7 @@ new class extends Component {
                             </label>
                         </div>
 
-                        <div class="md:col-span-12">
+                        <div class="sm:col-span-2 lg:col-span-4">
                             <x-file-upload name="fileMedia"
                                 :label="$formMode === 'edit'
                                     ? 'Ganti berkas (opsional) — video MP4/WEBM maks. ' . (MediaDisplay::MAKS_VIDEO_KB / 1024) . ' MB, foto JPG/PNG/WEBP maks. ' . (MediaDisplay::MAKS_FOTO_KB / 1024) . ' MB'
