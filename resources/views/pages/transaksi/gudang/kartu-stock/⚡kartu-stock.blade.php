@@ -645,7 +645,7 @@ new class extends Component {
                                                 {{-- Mode filter Stok 0 / Minus --}}
                                                 <div class="text-xs text-error dark:text-rose-400">
                                                     Habis sejak {{ $row->habisSejakTeks }}
-                                                    · <span class="font-semibold">{{ $row->lamaHabisTeks }}</span>
+                                                    · <span class="font-semibold whitespace-nowrap">{{ $row->lamaHabisTeks }}</span>
                                                 </div>
                                                 <div class="mt-0.5">
                                                     @if ($row->opnameTeks)

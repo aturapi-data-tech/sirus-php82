@@ -938,11 +938,10 @@ new class extends Component {
                                         <thead
                                             class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
                                             <tr>
-                                                <th class="px-3 py-3">Kode</th>
-                                                <th class="px-3 py-3">Nama Obat</th>
-                                                <th class="px-3 py-3 text-right w-20">Qty</th>
-                                                <th class="px-3 py-3 text-right w-24">Harga</th>
-                                                <th class="px-3 py-3 text-right w-28">Total</th>
+                                                <th class="px-3 py-3">Obat</th>
+                                                <th class="px-3 py-3 text-right">Qty</th>
+                                                <th class="px-3 py-3 text-right">Harga</th>
+                                                <th class="px-3 py-3 text-right">Total</th>
                                                 <th class="px-3 py-3">Signa</th>
                                                 <th class="px-3 py-3 text-center w-24">
                                                     <div class="flex items-center justify-center gap-2">
@@ -969,7 +968,7 @@ new class extends Component {
                                                     {{-- BARIS EDIT — tata letaknya dibuat sama dengan form entri --}}
                                                     <tr wire:key="kasir-ri-obat-{{ $item['slsDtl'] }}-edit"
                                                         class="bg-blue-50 dark:bg-blue-900/20 transition">
-                                                        <td colspan="{{ $this->isObatLocked ? 7 : 8 }}" class="px-3 py-3">
+                                                        <td colspan="{{ $this->isObatLocked ? 6 : 7 }}" class="px-3 py-3">
 
                                                             {{-- Identitas obat — sejajar dengan form entri --}}
                                                             <div class="flex flex-wrap items-center mb-3 gap-x-3 gap-y-1">
@@ -1058,27 +1057,30 @@ new class extends Component {
                                                 @else
                                                     <tr wire:key="kasir-ri-obat-{{ $item['slsDtl'] ?? $loop->index }}"
                                                         class="hover:bg-surface-soft dark:hover:bg-gray-800/40 transition">
-                                                        <td class="px-3 py-1.5 font-mono text-sm text-muted">
-                                                            {{ $item['productId'] }}</td>
-                                                        <td class="px-3 py-1.5 uppercase">{{ $item['productName'] }}</td>
+                                                        {{-- Kode kecil di atas nama (satu kolom, hemat tempat — sama dgn Administrasi RJ/UGD) --}}
+                                                        <td class="px-3 py-1.5">
+                                                            <div class="font-mono text-xs text-muted dark:text-gray-400">{{ $item['productId'] }}</div>
+                                                            <div class="uppercase text-ink dark:text-gray-200">{{ $item['productName'] }}</div>
+                                                        </td>
                                                         <td class="px-3 py-1.5 font-mono text-right">{{ $item['qty'] }}</td>
                                                         <td class="px-3 py-1.5 font-mono text-sm text-right">
                                                             {{ number_format($item['price']) }}</td>
                                                         <td class="px-3 py-1.5 font-mono text-sm font-semibold text-right">
                                                             {{ number_format($item['total']) }}</td>
 
-                                                        {{-- Signa = aturan pakai + takaran + ket, exp. date --}}
+                                                        {{-- Signa = urutan etiket obat RI (cetak-etiket-obat-print): "1 X SEHARI 1 Tablet",
+                                                             "( KET )", lalu ED --}}
                                                         <td class="px-3 py-1.5">
-                                                            <div class="flex flex-col leading-tight">
-                                                                <span class="text-body dark:text-gray-300">
-                                                                    S{{ $item['carapakai'] ?? '-' }}dd{{ $item['kapsul'] ?? '-' }}
-                                                                    {{ $item['takar'] ?? '' }}
-                                                                    @if (!empty($item['ket']) && $item['ket'] !== '-')
-                                                                        <span class="text-muted dark:text-gray-400">&middot; {{ $item['ket'] }}</span>
-                                                                    @endif
-                                                                </span>
-                                                                <span class="text-xs text-muted dark:text-gray-400">
-                                                                    Exp. {{ $item['expDateDisplay'] ?? '-' }}
+                                                            @php
+                                                                $aturanPakai = trim((trim((string) ($item['carapakai'] ?? '')) !== '' ? trim((string) $item['carapakai']) . ' X SEHARI ' : '') . trim(($item['kapsul'] ?? '') . ' ' . ($item['takar'] ?? '')));
+                                                            @endphp
+                                                            <div class="flex flex-col gap-0.5 leading-tight">
+                                                                <span class="font-semibold whitespace-nowrap text-ink dark:text-gray-100">{{ $aturanPakai !== '' ? $aturanPakai : '-' }}</span>
+                                                                @if (!empty($item['ket']) && $item['ket'] !== '-')
+                                                                    <span class="font-medium uppercase text-body-strong dark:text-gray-200">( {{ $item['ket'] }} )</span>
+                                                                @endif
+                                                                <span class="whitespace-nowrap text-body dark:text-gray-300">
+                                                                    <span class="text-muted dark:text-gray-400">ED :</span> {{ $item['expDateDisplay'] ?? '-' }}
                                                                 </span>
                                                             </div>
                                                         </td>
@@ -1119,7 +1121,7 @@ new class extends Component {
                                                 @endif
                                             @empty
                                                 <tr>
-                                                    <td colspan="8" class="px-3 py-8 text-center text-muted-soft">Belum
+                                                    <td colspan="7" class="px-3 py-8 text-center text-muted-soft">Belum
                                                         ada obat.</td>
                                                 </tr>
                                             @endforelse
@@ -1128,11 +1130,11 @@ new class extends Component {
                                             <tfoot
                                                 class="bg-surface-soft dark:bg-gray-800/50 border-t border-hairline dark:border-gray-700">
                                                 <tr>
-                                                    <td colspan="6" class="px-3 py-2 text-right text-xs font-semibold">
+                                                    <td colspan="3" class="px-3 py-2 text-right text-xs font-semibold">
                                                         Subtotal</td>
-                                                    <td class="px-3 py-2 text-right font-mono font-bold">Rp
+                                                    <td class="px-3 py-2 text-right font-mono font-bold whitespace-nowrap">Rp
                                                         {{ number_format($this->subtotal) }}</td>
-                                                    <td></td>
+                                                    <td colspan="3"></td>
                                                 </tr>
                                             </tfoot>
                                         @endif

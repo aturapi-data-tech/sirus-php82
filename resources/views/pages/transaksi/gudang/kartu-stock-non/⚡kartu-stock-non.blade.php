@@ -576,7 +576,7 @@ new class extends Component {
                 <div class="lg:col-span-3 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
                     <div class="px-5 py-4 border-b border-hairline dark:border-gray-700">
                         <h3 class="text-base font-semibold text-ink dark:text-gray-100">
-                            Daftar Obat
+                            Daftar Barang
                         </h3>
                         <p class="mt-1 text-xs text-muted dark:text-gray-400">
                             @if ($filterStokHabis === '1')
@@ -612,7 +612,7 @@ new class extends Component {
                                                 {{-- Mode filter Stok 0 / Minus --}}
                                                 <div class="text-xs text-error dark:text-rose-400">
                                                     Habis sejak {{ $row->habisSejakTeks }}
-                                                    · <span class="font-semibold">{{ $row->lamaHabisTeks }}</span>
+                                                    · <span class="font-semibold whitespace-nowrap">{{ $row->lamaHabisTeks }}</span>
                                                 </div>
                                                 <div class="mt-0.5">
                                                     @if ($row->opnameTeks)

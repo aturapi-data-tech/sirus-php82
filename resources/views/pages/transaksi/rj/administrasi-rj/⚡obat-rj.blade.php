@@ -1127,17 +1127,20 @@ new class extends Component {
                                     </td>
                                     {{-- Signa = aturan pakai + takaran + ket, exp. date & catatan --}}
                                     <td class="px-3 py-1.5">
-                                        <div class="flex flex-col leading-tight">
+                                        {{-- Signa = urutan etiket obat (cetak-etiket-obat-print): "1 X SEHARI 1 Tablet",
+                                             "( KET )", lalu ED. Catatan khusus (tak ada di etiket) ikut baris ED. --}}
+                                        @php
+                                            $aturanPakai = trim((trim((string) $item['carapakai']) !== '' ? trim((string) $item['carapakai']) . ' X SEHARI ' : '') . trim($item['kapsul'] . ' ' . $item['takar']));
+                                        @endphp
+                                        <div class="flex flex-col gap-0.5 leading-tight">
+                                            <span class="font-semibold whitespace-nowrap text-ink dark:text-gray-100">{{ $aturanPakai !== '' ? $aturanPakai : '-' }}</span>
+                                            @if (!empty($item['ket']) && $item['ket'] !== '-')
+                                                <span class="font-medium uppercase text-body-strong dark:text-gray-200">( {{ $item['ket'] }} )</span>
+                                            @endif
                                             <span class="text-body dark:text-gray-300">
-                                                {{ $item['carapakai'] }}x{{ $item['kapsul'] }} {{ $item['takar'] }}
-                                                @if (!empty($item['ket']) && $item['ket'] !== '-')
-                                                    <span class="text-muted dark:text-gray-400">&middot; {{ $item['ket'] }}</span>
-                                                @endif
-                                            </span>
-                                            <span class="text-xs text-muted dark:text-gray-400">
-                                                Exp. {{ $item['expDateDisplay'] ?? '-' }}
+                                                <span class="whitespace-nowrap"><span class="text-muted dark:text-gray-400">ED :</span> {{ $item['expDateDisplay'] ?? '-' }}</span>
                                                 @if (!empty($item['catatanKhusus']) && $item['catatanKhusus'] !== '-')
-                                                    &middot; {{ $item['catatanKhusus'] }}
+                                                    <span class="font-medium text-amber-800 dark:text-amber-300">&middot;&nbsp;{{ $item['catatanKhusus'] }}</span>
                                                 @endif
                                             </span>
                                         </div>
