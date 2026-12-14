@@ -319,20 +319,31 @@ new class extends Component {
                             <x-input-error :messages="$errors->get('form.tglSelesai')" class="mt-1" />
                         </div>
                         <div class="sm:col-span-2 lg:col-span-4">
-                            <label class="inline-flex items-center gap-2 text-sm cursor-pointer text-body dark:text-gray-200">
-                                <input type="checkbox" wire:model="form.activeStatus"
-                                    class="w-4 h-4 rounded text-brand-green border-hairline focus:ring-brand-green">
-                                Tayangkan di layar
-                            </label>
+                            <x-toggle wire:model="form.activeStatus" :trueValue="true" :falseValue="false" label="Tayangkan di layar" />
                         </div>
 
-                        <div class="sm:col-span-2 lg:col-span-4">
+                        {{-- Progres unggah dari event livewire-upload-* (video besar bisa makan waktu) --}}
+                        <div class="sm:col-span-2 lg:col-span-4"
+                            x-data="{ mengunggah: false, persen: 0 }"
+                            x-on:livewire-upload-start="mengunggah = true; persen = 0"
+                            x-on:livewire-upload-progress="persen = $event.detail.progress"
+                            x-on:livewire-upload-finish="mengunggah = false"
+                            x-on:livewire-upload-error="mengunggah = false"
+                            x-on:livewire-upload-cancel="mengunggah = false">
                             <x-file-upload name="fileMedia"
                                 :label="$formMode === 'edit'
                                     ? 'Ganti berkas (opsional) — video MP4/WEBM maks. ' . (MediaDisplay::MAKS_VIDEO_KB / 1024) . ' MB, foto JPG/PNG/WEBP maks. ' . (MediaDisplay::MAKS_FOTO_KB / 1024) . ' MB'
                                     : 'Berkas — video MP4/WEBM maks. ' . (MediaDisplay::MAKS_VIDEO_KB / 1024) . ' MB, foto JPG/PNG/WEBP maks. ' . (MediaDisplay::MAKS_FOTO_KB / 1024) . ' MB'"
                                 accept="video/mp4,video/webm,image/jpeg,image/png,image/webp"
-                                :required="$formMode === 'create'" loading-style="bar" />
+                                :required="$formMode === 'create'" loading-text="" />
+                            <div x-show="mengunggah" x-cloak class="mt-2">
+                                <div class="flex items-center justify-between text-xs text-muted dark:text-gray-400">
+                                    <span class="inline-flex items-center gap-1.5"><x-loading size="xs" /> Mengunggah berkas… jangan tutup jendela ini</span>
+                                    <span class="font-mono font-semibold text-brand-green" x-text="persen + '%'"></span>
+                                </div>
+                                <progress max="100" :value="persen"
+                                    class="w-full h-2 mt-1 overflow-hidden rounded-full appearance-none bg-brand-green/20 [&::-webkit-progress-bar]:bg-brand-green/20 [&::-webkit-progress-value]:bg-brand-green [&::-webkit-progress-value]:transition-all [&::-moz-progress-bar]:bg-brand-green"></progress>
+                            </div>
                             <p class="mt-1 text-xs text-muted dark:text-gray-400">
                                 Durasi foto hanya berlaku untuk foto; video selalu diputar sampai habis.
                                 Disarankan video MP4 (H.264) resolusi 1920×1080.
@@ -359,8 +370,8 @@ new class extends Component {
                     <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" /> Batal</x-secondary-button>
                     <x-primary-button type="button" wire:click="save" wire:loading.attr="disabled" wire:target="save,fileMedia">
                         <span wire:loading.remove wire:target="save,fileMedia" class="inline-flex items-center gap-2"><x-ikon nama="simpan" /> Simpan</span>
-                        <span wire:loading wire:target="fileMedia">Mengunggah...</span>
-                        <span wire:loading wire:target="save">Menyimpan...</span>
+                        <span wire:loading.inline-flex wire:target="fileMedia" class="items-center gap-2"><x-loading /> Mengunggah...</span>
+                        <span wire:loading.inline-flex wire:target="save" class="items-center gap-2"><x-loading /> Menyimpan...</span>
                     </x-primary-button>
                 </div>
             </div>
