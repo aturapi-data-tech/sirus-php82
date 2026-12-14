@@ -93,13 +93,14 @@ new class extends Component {
     #[Authorize('kasir.antrian-ri.bukaAdministrasi')]
     public function openAdministrasi(int $slsNo, ?string $tab = null): void
     {
-        $this->dispatch('administrasi-kasir-ri.open', slsNo: $slsNo, tab: $tab);
+        $this->dispatch('ri-resep-administrasi.open', slsNo: $slsNo, tab: $tab, dari: 'kasir');
     }
 
     /* -------------------------
      | Refresh setelah child save
      * ------------------------- */
     #[On('refresh-after-antrian-kasir-ri.saved')]
+    #[On('ri-resep-refresh-after-antrian.saved')] // dari Administrasi Resep RI (komponen bersama apotek & kasir)
     public function refreshAfterSaved(): void
     {
         $this->incrementVersion('antrian-kasir-ri-toolbar');
@@ -597,7 +598,8 @@ new class extends Component {
         </div>{{-- end auto-refresh wrapper --}}
 
         {{-- Child action components --}}
-        <livewire:pages::transaksi.kasir.administrasi-kasir-ri.administrasi-kasir-ri
+        {{-- Administrasi resep RI — komponen yang sama dengan Antrian Apotek RI, dibuka dgn dari: 'kasir' --}}
+        <livewire:pages::transaksi.ri-resep.administrasi-ri-resep.administrasi-ri-resep
             wire:key="administrasi-kasir-ri-modal" />
 
         {{-- Ubah tanggal & shift resep (listen 'open-ubah-data-resep-ri') --}}

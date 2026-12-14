@@ -24,9 +24,9 @@ return [
         'apotek.resepRi.ubahJasa' => ['label' => 'Apotek Resep: ubah jasa karyawan', 'roles' => AksiRole::APOTEK_RESEP_RI_UBAH_JASA],
     ],
     'pintu' => [
-        'administrasi-kasir-ri.open' => ['kasir.antrian-ri.bukaAdministrasi'],
-        'ri-resep-administrasi.open' => ['ri-resep.antrian.bukaAdministrasi'],
-        'cetak-kwitansi-ri-obat.open' => ['pintu:administrasi-kasir-ri.open', 'pintu:ri-resep-administrasi.open'],
+        // Satu komponen Administrasi Resep RI untuk dua pintu (Apotek & Kasir); hak aksinya per pintu.
+        'ri-resep-administrasi.open' => ['ri-resep.antrian.bukaAdministrasi', 'kasir.antrian-ri.bukaAdministrasi'],
+        'cetak-kwitansi-ri-obat.open' => ['pintu:ri-resep-administrasi.open'],
         'open-ubah-data-resep-ri' => ['ri.ubahDataResep'],
     ],
 ];

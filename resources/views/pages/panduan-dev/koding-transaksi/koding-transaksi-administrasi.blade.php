@@ -97,7 +97,7 @@
 
                         <div class="ds-card-dark mt-4" style="padding:0; overflow:hidden">
                             <div class="px-4 py-2.5" style="background:var(--surface-dark-soft)">
-                                <span class="ds-caption-up" style="color:var(--on-dark-soft)">Posting bayar — administrasi-kasir-ri</span>
+                                <span class="ds-caption-up" style="color:var(--on-dark-soft)">Posting bayar — administrasi-ri-resep (pintu kasir)</span>
                             </div>
                             <pre class="ds-code" style="margin:0; padding:20px 24px; color:var(--on-dark-soft); overflow-x:auto; line-height:1.7">{{ $snip['kasir-post'] }}</pre>
                         </div>

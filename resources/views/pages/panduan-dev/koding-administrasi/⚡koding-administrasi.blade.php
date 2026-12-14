@@ -216,7 +216,7 @@ DB::transaction(function () {
 TXT,
 
 'batal-sls' => <<<'TXT'
-// BATAL TRANSAKSI APOTEK RI (administrasi-ri-resep / administrasi-kasir-ri::batalTransaksi).
+// BATAL TRANSAKSI APOTEK RI (administrasi-ri-resep::batalTransaksi — pintu Apotek & Kasir).
 // Membatalkan PEMBAYARAN RESEP. Header resep = imtxn_slshdrs (bukan rstxn_*hdrs).
 // Status resep cuma 2: 'A' belum diproses kasir | 'L' sudah.
 

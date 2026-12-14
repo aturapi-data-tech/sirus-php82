@@ -99,12 +99,12 @@
                         <div class="ds-card-outline mt-6" style="padding:16px 20px">
                             <span class="ds-spike" style="vertical-align:middle"></span>
                             <span class="ds-body-sm" style="color:var(--body-strong)">
-                                <strong>Dua komponen kembar.</strong>
-                                <span class="ds-code">administrasi-ri-resep</span> (dibuka dari Antrian RI-Resep di
-                                halaman Apotek) dan <span class="ds-code">administrasi-kasir-ri</span> (dari Antrian
-                                Kasir RI) punya judul modal yang sama persis tapi file &amp; nama event berbeda.
-                                Rolenya pun beda: Apoteker|Admin|Tu vs Admin|Manager Umum|Supervisor Tu. Kalau
-                                menyalin pola dari satu ke yang lain, cek ulang nama event LOV-nya.
+                                <strong>Satu komponen, dua pintu.</strong>
+                                <span class="ds-code">administrasi-ri-resep</span> dibuka dari Antrian Apotek RI
+                                (<span class="ds-code">dari: 'apotek'</span>) dan dari Kasir → Resep Inap
+                                (<span class="ds-code">dari: 'kasir'</span>). Hak posting/batal/ubah jasa mengikuti
+                                pintunya: <span class="ds-code">apotek.resepRi.*</span> (Apoteker|Admin|Tu) vs
+                                <span class="ds-code">kasir.resepRi.*</span> (Admin|Manager Umum|Supervisor Tu).
                             </span>
                         </div>
                     </section>

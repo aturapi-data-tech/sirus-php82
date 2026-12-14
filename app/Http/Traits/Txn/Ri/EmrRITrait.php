@@ -427,7 +427,7 @@ trait EmrRITrait
             // RESEP LUNAS — porsi resep yang sudah dibayar tunai di apotek.
             // Kasir apotek membelah tiap nota: yang dibayar tinggal di sls_bayar,
             // sisanya di-insert ke rstxn_ribonobats sebagai bon (lihat
-            // administrasi-ri-resep & administrasi-kasir-ri). Jadi berlaku
+            // administrasi-ri-resep, dipakai Apotek RI & Kasir). Jadi berlaku
             // sls_total = sls_bayar + ribon_price, dan menjumlah sls_bayar TIDAK
             // menggandakan 'bonResep' maupun 'obatPinjam'.
             // Hanya nota ter-post (status 'L') yang dihitung; status 'A' masih draft.

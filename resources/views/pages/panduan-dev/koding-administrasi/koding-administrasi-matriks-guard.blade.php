@@ -22,8 +22,8 @@
                             <span class="ds-spike" style="vertical-align:middle"></span>
                             <span class="ds-body-sm" style="color:var(--body-strong)">
                                 <strong>Apotek RI belum punya lapis kedua.</strong>
-                                <span class="ds-code">administrasi-ri-resep</span> &amp;
-                                <span class="ds-code">administrasi-kasir-ri</span> hanya punya Batal Transaksi
+                                <span class="ds-code">administrasi-ri-resep</span> (pintu Apotek &amp; Kasir)
+                                hanya punya Batal Transaksi
                                 (pembayaran). Resep yang terlanjur salah dan belum dibayar harus dihapus obat per obat
                                 lewat <span class="ds-code">removeObat()</span> — header
                                 <span class="ds-code">imtxn_slshdrs</span> tetap ada dan tetap muncul di antrian.
