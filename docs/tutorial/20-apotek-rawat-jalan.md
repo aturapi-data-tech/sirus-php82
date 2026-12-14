@@ -182,9 +182,32 @@ Menekan **Enter** pada kotak Cari Obat yang masih kosong melompat ke tab **Labor
 
 ### 5.2 Racikan
 
-Racikan di E-Resep dokter **tidak masuk tagihan dan tidak memotong stok** — ia hanya tampil sebagai instruksi di
-jendela Telaah dan di cetakan E-Resep. Apoteker memasukkan **komponen racikan** (obat, qty yang benar-benar dipakai)
-satu per satu lewat **Cari Obat** di tab Obat, supaya biaya dan stoknya tercatat.
+Racikan di E-Resep dokter **belum masuk tagihan dan belum memotong stok**. Bahan racikan baru tertagih setelah
+diambil ke tabel obat lewat kotak **Racikan dari e-Resep** di bawah **Cari Obat**. Kotak ini hanya muncul bila
+resep punya racikan.
+
+![Kotak Racikan dari e-Resep — bahan per racikan dengan qty usulan dan tombol Ambil](img/apt-09-racikan-eresep.jpg)
+
+Bahan dikelompokkan per nomor racikan: **R1**, jumlah racikan (mis. *12 puyer*), dan signa. Tiap bahan
+menampilkan kode, nama, dosis dari dokter, isian **Qty**, dan tombol **Ambil**.
+
+1. Periksa **Qty**. Isinya **qty usulan** = dosis ÷ kekuatan obat × jumlah racikan, dibulatkan ke atas.
+   Contoh: Mucera 30 mg, dosis *1/3*, 12 puyer → 1/3 × 12 = **4** tablet; Sanmol 500 mg, dosis *200* (mg),
+   15 puyer → 200 ÷ 500 × 15 = **6** tablet.
+2. Ubah qty bila perlu. Isian dibiarkan **kosong** bila dosis tak bisa dihitung (mis. nama obat tanpa kekuatan
+   mg) — isi sendiri.
+3. Klik **Ambil** (atau **Enter** di isian Qty) → *"… diambil dari racikan."* Bahan masuk tabel obat dengan
+   signa racikan, takaran *puyer/kapsul*, Keterangan **RACIKAN R1**, dan **Etiket mati** (etiket racikan dicetak per
+   racikan, bukan per bahan).
+4. Bahan yang sudah diambil berganti tanda hijau **Sudah diambil**, sehingga tidak bisa masuk dua kali.
+
+- Setelah diambil, qty atau obatnya tetap boleh diubah di tabel (pensil) seperti obat lain. Resep dokter tidak
+  ikut berubah.
+- Baris hasil Ambil dihapus → bahannya bisa diambil lagi.
+- Bahan bertuliskan **Tambah manual / lewat Cari Obat** tidak dikenali di master obat — tambahkan lewat
+  **Cari Obat** (§5.1).
+- Ambil tercatat di **Log Aktivitas** (*Ambil Racikan R1: … x4*).
+- Stok apotek kurang tidak memblokir — sama dengan §5.1, muncul peringatan stok.
 
 ### 5.3 Ganti obat (stok kosong / sediaan lain)
 
@@ -295,7 +318,7 @@ Obat terbuka kembali.
 1. **Apotek → Antrian Apotek** (tab Rawat Jalan) — filter Belum Diserahkan
 2. **TaskId6** → nomor antrian apotek
 3. **Telaah Resep & Obat** → isi butir → **TTD-E Telaah Resep** + **TTD-E Telaah Obat & Selesai** (Apoteker)
-4. **Administrasi → Obat**: masukkan komponen racikan, ganti obat + Keterangan, Kronis/Iter, cetak **Etiket**
+4. **Administrasi → Obat**: **Ambil** bahan racikan (kotak Racikan dari e-Resep), ganti obat + Keterangan, Kronis/Iter, cetak **Etiket**
 5. **Status Pengambilan Obat** → **Administrasi Selesai**
 6. **Cetak E-Resep** bila perlu → serahkan obat → **TaskId7**
 7. Pasien ke kasir — setelah Post Transaksi, obat terkunci dan stok berkurang
@@ -306,7 +329,7 @@ Obat terbuka kembali.
 - [ ] Role Control: **Catat TaskID 6/7** dan **Buka Administrasi** dicentang untuk petugas apotek.
 - [ ] Setiap resep pasien di-**TaskId6** saat mulai dikerjakan dan **TaskId7** saat diserahkan.
 - [ ] Telaah Resep dan Telaah Obat ditandatangani apoteker (titik hijau di daftar).
-- [ ] Komponen racikan dimasukkan ke tab Obat — tidak ada racikan yang hanya tercatat di E-Resep.
+- [ ] Semua bahan racikan bertanda **Sudah diambil** di kotak Racikan dari e-Resep — tidak ada racikan yang hanya tercatat di E-Resep.
 - [ ] Obat pengganti diberi Keterangan alasannya.
 - [ ] Baris berstok **(kurang)** dilengkapi dari gudang sebelum diserahkan.
 - [ ] TV ruang tunggu menampilkan /display/antrian-apotek-rj dan dimuat ulang berkala.
