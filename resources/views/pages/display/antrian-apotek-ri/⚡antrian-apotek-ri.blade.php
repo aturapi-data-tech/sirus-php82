@@ -334,7 +334,7 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep Rawat Inap')] cla
                     const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
                     if (mql.matches) return;
                     this.running = true;
-                    if (window.Livewire) Livewire.hook('morph.updated', () => this.restart());
+                    // Poll 15 dtk TIDAK me-reset gulir: posisi dipertahankan sampai bawah, baru kembali ke atas.
                     this.scrollLoop(true);
                 },
                 restart() { this.pause(); const el = this.$refs.scroller; if (el) el.scrollTop = 0; this.resume(true); },

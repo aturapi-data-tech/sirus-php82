@@ -357,10 +357,7 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep Rawat Jalan')] cl
                     const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
                     if (mql.matches) return; // hormati prefers-reduced-motion
                     this.running = true;
-                    // restart kalau ada update Livewire (mis. dari livewire navigate atau dispatch lain)
-                    if (window.Livewire) {
-                        Livewire.hook('morph.updated', () => this.restart());
-                    }
+                    // Poll 15 dtk TIDAK me-reset gulir: posisi dipertahankan sampai bawah, baru kembali ke atas.
                     this.scrollLoop(true);
                 },
 

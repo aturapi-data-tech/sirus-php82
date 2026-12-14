@@ -481,7 +481,7 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Jadwal Poli Hari Ini')] class e
                         const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
                         if (mql.matches) return;
                         this.running = true;
-                        if (window.Livewire) Livewire.hook('morph.updated', () => this.restart());
+                        // Poll 15 dtk TIDAK me-reset gulir: posisi dipertahankan sampai bawah, baru kembali ke atas.
                         this.scrollLoop(true);
                     },
                     restart() {
