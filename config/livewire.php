@@ -130,7 +130,9 @@ return [
 
     'temporary_file_upload' => [
         'disk' => env('LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK'), // Example: 'local', 's3'             | Default: 'default'
-        'rules' => null,                                      // Example: ['file', 'mimes:png,jpg'] | Default: ['required', 'file', 'max:12288'] (12MB)
+        // Dinaikkan dari bawaan 12 MB agar video Media Display bisa diunggah (App\Support\MediaDisplay::MAKS_VIDEO_KB).
+        // Batas sebenarnya tetap aturan validasi tiap komponen (berkas scan 10 MB, dll.).
+        'rules' => ['required', 'file', 'max:204800'],         // Example: ['file', 'mimes:png,jpg'] | Default: ['required', 'file', 'max:12288'] (12MB)
         'directory' => null,                                  // Example: 'tmp'                     | Default: 'livewire-tmp'
         'middleware' => null,                                 // Example: 'throttle:5,1'            | Default: 'throttle:60,1'
         'preview_mimes' => [                                  // Supported file types for temporary pre-signed file URLs...

@@ -432,3 +432,104 @@ document.addEventListener("alpine:init", () => {
         };
     });
 });
+
+// Alpine.data factory untuk <x-display.pemutar-media> — playlist video & foto (panel layar antrian TV
+// dan pratinjau /master/media-display),
+// diputar berulang. Daftar terbaru diambil dari urlDaftar (route display.media.daftar) tiap 60 detik
+// dan baru dipakai saat pindah media, supaya video yang sedang tayang tidak terputus.
+// Suara: browser menolak autoplay bersuara sebelum ada klik → lanjut tanpa suara + tombol "Nyalakan Suara".
+document.addEventListener("alpine:init", () => {
+    window.Alpine.data("pemutarMedia", ({ playlistAwal = [], urlDaftar, bisuAwal = false }) => ({
+        daftar: playlistAwal,
+        playlistBaru: null,
+        indeks: -1,
+        aktif: null,
+        suaraMati: bisuAwal,
+        perluKlikSuara: bisuAwal,
+        timerFoto: null,
+        timerDaftar: null,
+
+        init() {
+            this.berikutnya();
+            this.timerDaftar = setInterval(() => this.muatUlangDaftar(), 60000);
+        },
+
+        destroy() {
+            clearInterval(this.timerDaftar);
+            clearTimeout(this.timerFoto);
+        },
+
+        async muatUlangDaftar() {
+            try {
+                const respons = await fetch(urlDaftar, { headers: { Accept: "application/json" } });
+                if (!respons.ok) return;
+                this.playlistBaru = await respons.json();
+                // Layar kosong menunggu media → langsung mulai, tak perlu menunggu pergantian.
+                if (!this.aktif) this.berikutnya();
+            } catch (galat) {
+                // Server/jaringan putus sesaat: tetap putar daftar lama.
+            }
+        },
+
+        // Daftar baru dipakai saat pergantian; posisi dilanjutkan dari media yang sedang tampil.
+        terapkanDaftarBaru() {
+            if (this.playlistBaru === null) return;
+            const nomorAktif = this.aktif ? this.aktif.no : null;
+            this.daftar = this.playlistBaru;
+            this.playlistBaru = null;
+            this.indeks = this.daftar.findIndex((media) => media.no === nomorAktif);
+        },
+
+        berikutnya() {
+            clearTimeout(this.timerFoto);
+            this.terapkanDaftarBaru();
+            if (!this.daftar.length) {
+                this.aktif = null;
+                this.hentikanVideo();
+                return;
+            }
+            this.indeks = (this.indeks + 1) % this.daftar.length;
+            this.aktif = this.daftar[this.indeks];
+            this.putar(this.aktif);
+        },
+
+        putar(media) {
+            const video = this.$refs.video;
+            if (media.jenis === "VIDEO") {
+                this.$refs.foto.removeAttribute("src");
+                video.src = media.url;
+                video.muted = this.suaraMati;
+                video.play().catch(() => {
+                    this.suaraMati = true;
+                    this.perluKlikSuara = true;
+                    video.muted = true;
+                    video.play().catch(() => this.lewati());
+                });
+                return;
+            }
+            this.hentikanVideo();
+            this.$refs.foto.src = media.url;
+            this.timerFoto = setTimeout(() => this.berikutnya(), media.durasi * 1000);
+        },
+
+        hentikanVideo() {
+            const video = this.$refs.video;
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+        },
+
+        // Berkas rusak / tak bisa dimuat: lanjut ke media berikutnya (jeda supaya tak berputar cepat).
+        lewati() {
+            clearTimeout(this.timerFoto);
+            this.timerFoto = setTimeout(() => this.berikutnya(), 2000);
+        },
+
+        nyalakanSuara() {
+            this.suaraMati = false;
+            this.perluKlikSuara = false;
+            this.$refs.video.muted = false;
+            this.$refs.video.play().catch(() => {});
+        },
+    }));
+});

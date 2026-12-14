@@ -2,10 +2,13 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Title;
 use Illuminate\Support\Facades\DB;
+use App\Support\MediaDisplay;
 use Carbon\Carbon;
 
-new #[Layout('layouts.app-fullscreen')] class extends Component {
+new #[Layout('layouts.app-fullscreen')] #[Title('Jadwal Poli Hari Ini')] class extends Component {
     /**
      * ════════════════════════════════════════════════════════════════════════
      *  DISPLAY PUBLIK — JADWAL POLI HARI INI + COUNTER PASIEN
@@ -70,6 +73,15 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
      * ════════════════════════════════════════════════════════════════════════
      */
     public string $myTitle = 'Jadwal Poli Hari Ini';
+
+    /** Panel video & foto (Media Display) di kanan; matikan per layar dengan ?media=0 di URL. */
+    #[Locked]
+    public bool $tampilMedia = true;
+
+    public function mount(): void
+    {
+        $this->tampilMedia = request()->query('media') !== '0';
+    }
 
     public function placeholder(): string
     {
@@ -173,12 +185,14 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'totalJadwal' => $jadwal->count(),
             'hariIni' => $now->locale('id')->isoFormat('dddd, D MMMM YYYY'),
             'jamNow' => $now->format('H:i:s'),
+            'playlistMedia' => $this->tampilMedia ? MediaDisplay::playlist() : [],
         ];
     }
 };
 ?>
 
-    <div class="relative overflow-hidden bg-canvas h-screen">
+    {{-- Diperbarui tiap 15 detik (angka pasien, status BUKA/TUTUP, jam) — sama dengan Antrian Poli RJ --}}
+    <div class="relative overflow-hidden bg-canvas h-screen" wire:poll.15s.keep-alive>
 
         {{-- Watermark logogram brand (pola welcome) --}}
         <div class="absolute inset-0 z-0 overflow-hidden pointer-events-none">
@@ -246,8 +260,9 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 </div>
             </div>
 
-            {{-- Grid cards — flow ke kanan supaya tampil dalam 1 layar --}}
-            <div class="flex-1 min-h-0 overflow-auto" x-ref="scroller" x-on:mouseenter="pause()"
+            {{-- Grid cards (kiri) · panel media (kanan, bila ada media tayang) --}}
+            <div class="flex flex-1 min-h-0 gap-3">
+            <div class="flex-1 min-w-0 min-h-0 overflow-auto" x-ref="scroller" x-on:mouseenter="pause()"
                 x-on:mouseleave="resume()">
 
                 @if ($jadwal->isEmpty())
@@ -255,7 +270,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                         Tidak ada jadwal poli untuk hari ini.
                     </div>
                 @else
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2">
+                    <div class="grid gap-2 {{ $playlistMedia !== [] ? 'grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5' }}">
                         @foreach ($jadwal as $it)
                             @php
                                 $sesiClass = match ($it['sesi']) {
@@ -418,12 +433,15 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
             </div>
 
+            <x-display.panel-media :playlist="$playlistMedia" />
+            </div>
+
             {{-- Footer — garis hairline + segmen lime kiri (Graphic Standard Manual) --}}
             <div class="relative h-px bg-hairline mt-2">
                 <div class="absolute left-0 -top-px h-0.5 w-20 bg-brand-lime"></div>
             </div>
             <div class="mt-1.5 flex items-center justify-between text-[11px] text-muted-soft">
-                <span>SIRus · Jadwal Poli RJ</span>
+                <span>SIRus · Jadwal Poli RJ · diperbarui tiap 15 detik</span>
                 <span>© {{ date('Y') }} RSI Madinah</span>
             </div>
         </div>
