@@ -64,7 +64,7 @@ new class extends Component {
 
         $this->muatDariDokumen($data);
 
-        $this->isFormLocked = $this->checkRIStatus($riHdrNo);
+        $this->isFormLocked = $this->checkEmrRIStatus($riHdrNo);
         $this->setWaktuPengeluaran(); // set default waktu
         $this->incrementVersion('modal-pengeluaran-cairan-ri');
     }
