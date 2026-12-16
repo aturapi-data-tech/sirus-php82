@@ -219,6 +219,67 @@ new class extends Component {
         }
     }
 
+    /*
+     | ── DUA LAYAR DALAM MODAL (pola modul dokumen) ──
+     | Kartu di tab EMR = riwayat baca saja; isi & hapus ada di modal penuh.
+     | Simpan = formulir dikosongkan dan modal ditutup.
+     */
+    public string $layar = 'daftar';
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka EMR tetap ringan. */
+    public bool $modalTerbuka = false;
+
+    public function diForm(): bool
+    {
+        return !$this->isFormLocked && $this->layar === 'form';
+    }
+
+    public function namaModal(): string
+    {
+        return 'observasi-lanjutan-ugd-' . ($this->rjNo ?? 'init');
+    }
+
+    public function openModal(): void
+    {
+        if (empty($this->rjNo)) {
+            return;
+        }
+        // Dibaca ulang dari DB: petugas lain bisa saja sudah menambah observasi sejak EMR dibuka.
+        $this->openObservasi($this->rjNo);
+        $this->modalTerbuka = true;
+        $this->dispatch('open-modal', name: $this->namaModal());
+    }
+
+    /** Dipanggil peringatan "belum disimpan" & tombol Tutup; isian yang tersisa sengaja dibuang. */
+    public function closeModal(): void
+    {
+        $this->kembaliKeDaftar();
+        $this->dispatch('close-modal', name: $this->namaModal());
+    }
+
+    public function tambahEntri(): void
+    {
+        if ($this->isFormLocked) {
+            return;
+        }
+        $this->kosongkanFormulir();
+        $this->layar = 'form';
+    }
+
+    public function kembaliKeDaftar(): void
+    {
+        $this->kosongkanFormulir();
+        $this->layar = 'daftar';
+    }
+
+    private function kosongkanFormulir(): void
+    {
+        $this->reset(['observasiLanjutan', 'ewsPratinjau']);
+        $this->resetValidation();
+        $this->setWaktuPemeriksaan();
+        $this->incrementVersion('modal-observasi-ugd');
+        $this->dispatch('observasi-lanjutan-ugd-bersih');
+    }
+
     /* ===============================
      | OPEN
      =============================== */
@@ -390,9 +451,7 @@ new class extends Component {
             });
 
             // 8. Reset form + notify — di luar transaksi
-            $this->resetObservasiForm();
-            $this->setWaktuPemeriksaan();
-            $this->incrementVersion('modal-observasi-ugd');
+            $this->closeModal();   // riwayat terbaru langsung terlihat di kartu tab EMR
             // Segarkan display pasien (badge EWS terakhir) — komponen ini sendiri kebal karena regNo sudah terisi.
             $this->dispatch('refresh-after-ugd.saved');
             $pesan = 'Observasi Lanjutan berhasil ditambahkan.';
@@ -474,12 +533,6 @@ new class extends Component {
     /* ===============================
      | HELPERS
      =============================== */
-    private function resetObservasiForm(): void
-    {
-        $this->reset(['observasiLanjutan', 'ewsPratinjau']);
-        $this->resetValidation();
-    }
-
     private function generateIds(string $prefix): void
     {
         foreach ($this->daftarTandaVital as &$item) {
@@ -491,6 +544,7 @@ new class extends Component {
     protected function resetForm(): void
     {
         $this->resetVersion();
+        $this->layar = 'daftar';
         $this->isFormLocked = false;
         $this->daftarTandaVital = [];
         $this->regNoPasien = null;
@@ -499,28 +553,40 @@ new class extends Component {
 };
 ?>
 
-<div>
-    <div class="flex flex-col w-full" wire:key="{{ $this->renderKey('modal-observasi-ugd', [$rjNo ?? 'new']) }}">
-        <div
-            class="w-full p-4 space-y-6 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700">
+{{-- Pola dua layar seperti modul dokumen: kartu riwayat di tab → modal penuh (daftar ⇄ formulir).
+     Isian di modal ditahan di sini supaya tidak menandai tab EMR "belum disimpan": simpannya di modal. --}}
+<div x-on:input.stop x-on:change.stop>
+    <x-modul-dokumen.kartu judul="Observasi Lanjutan" :jumlah="count($daftarTandaVital)" satuan="observasi"
+        tombol="Buka Observasi" :nonaktif="blank($regNoPasien)">
+        <x-slot:deskripsi>Tanda vital berkala dan skor EWS selama pasien di UGD.</x-slot:deskripsi>
+        <x-observasi-lanjutan.tabel :daftar="$daftarTandaVital" kartu />
+    </x-modul-dokumen.kartu>
 
-            @if ($isFormLocked)
-                <div
-                    class="flex items-center gap-2 px-4 py-2.5 text-base font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl dark:bg-amber-900/20 dark:border-amber-600 dark:text-amber-300">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
-                    EMR terkunci — data tidak dapat diubah.
+    <x-modal :name="$this->namaModal()" size="full" height="full" focusable>
+        @if ($modalTerbuka)
+            <x-tabbed-dirty-modal-content :name="$this->namaModal()" :wireKey="$this->namaModal() . '-isi'" wrapperClass="flex flex-col min-h-full"
+                :tabs="[['key' => 'formulir', 'label' => 'Observasi Lanjutan', 'saveEvent' => 'save-rm-observasi-ugd']]">
+
+                {{-- Server memberi tahu formulir sudah tersimpan / dikosongkan → penanda "belum disimpan" dicabut --}}
+                <div class="hidden" x-on:observasi-lanjutan-ugd-bersih.window="markClean('formulir')"></div>
+
+                <x-modul-dokumen.header judul="Observasi Lanjutan"
+                    ikon="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
+                    jalur="UGD" :jumlah="count($daftarTandaVital)" :readOnly="$isFormLocked" tutupAlpine="tryClose()">
+                    {{ $this->diForm() ? 'Isi satu pemeriksaan, lalu Simpan.' : 'Klik baris untuk melihat rincian skor EWS.' }}
+                </x-modul-dokumen.header>
+
+                <div class="px-4 pt-2">
+                    <livewire:pages::transaksi.ugd.display-pasien-ugd.display-pasien-ugd :rjNo="$rjNo" wire:key="observasi-lanjutan-display-pasien-{{ $rjNo }}" />
                 </div>
-            @endif
 
-            @if (filled($regNoPasien))
-
+                @if ($this->diForm())
+                    <div class="flex-1 p-4" wire:key="{{ $this->renderKey('modal-observasi-ugd', [$rjNo ?? 'new']) }}"
+                        x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
                 {{-- FORM INPUT --}}
                 @if (!$isFormLocked)
-                    <div
-                        class="p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-surface-soft dark:bg-gray-800/40">
+                    {{-- Tiap kelompok isian dibingkai x-border-form berjudul --}}
+                    <div class="space-y-3">
 
                         {{-- BARIS EWS: parameter tambahan varian aktif (dari master, bukan hard-code) — skor dihitung
                              otomatis saat Tambah. Enter di dalam baris ini pindah ke field berikutnya; di field terakhir turun ke baris TTV.
@@ -553,7 +619,8 @@ new class extends Component {
                                     default => 'grid-cols-2 md:grid-cols-4 xl:grid-cols-6',
                                 };
                                 @endphp
-                            <div class="pb-3 mb-3 border-b border-hairline dark:border-gray-700"
+                            <x-border-form title="Skor EWS" padding="p-3" titleClass="!mb-2">
+                            <div
                                 x-on:keydown.enter.prevent="
                                     const sel = 'input:not([type=hidden]), select';
                                     if (!$event.target.matches(sel)) return;
@@ -561,8 +628,7 @@ new class extends Component {
                                     const i = els.indexOf($event.target);
                                     if (i > -1 && i < els.length - 1) { els[i + 1].focus() } else { $refs.olWaktu?.focus() }">
                                 <div class="flex flex-wrap items-center gap-2 mb-2">
-                                    <span class="text-sm font-semibold text-body dark:text-gray-300">Skor EWS</span>
-                                    <x-select-input wire:model.live="ewsVarian" class="!w-auto">
+                                    <x-select-input wire:model.live="ewsVarian" class="!w-auto" aria-label="Varian EWS">
                                         @foreach ($this->ewsVarianList() as $kode => $label)
                                             <option value="{{ $kode }}">{{ EwsDefault::labelVarianLengkap($kode) }}</option>
                                         @endforeach
@@ -588,11 +654,11 @@ new class extends Component {
                                     @if ($acuanNafas)
                                         <x-badge variant="info">Nafas normal {{ EwsDefault::labelRentang($acuanNafas['batas_bawah'], $acuanNafas['batas_atas']) }} x/mnt</x-badge>
                                     @endif
-                                    <span class="text-xs text-muted-soft">Skor, frekuensi pantau & respon dihitung otomatis saat Tambah.</span>
+                                    <span class="text-xs text-muted-soft">Skor, frekuensi pantau & respon dihitung otomatis saat Simpan.</span>
                                 </div>
-                                <div class="grid gap-2 items-stretch {{ $ewsGridKelas }}">
+                                <div class="grid gap-x-2 gap-y-1 {{ $ewsGridKelas }}">
                                     @foreach ($ewsParamTambahan as $kode => $param)
-                                        <div class="flex flex-col {{ ($ewsLebar[$kode] ?? 1) === 2 ? 'col-span-2' : '' }}"
+                                        <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0 {{ ($ewsLebar[$kode] ?? 1) === 2 ? 'col-span-2' : '' }}"
                                             wire:key="ews-field-{{ $ewsVarian }}-{{ $kode }}">
                                             <x-input-label class="mb-1">{{ $param['param_desc'] }}{{ ($param['wajib'] ?? '1') === '1' ? ' *' : '' }}</x-input-label>
                                             @if ($param['tipe'] === 'PILIHAN')
@@ -608,10 +674,10 @@ new class extends Component {
                                                     placeholder="{{ $param['satuan'] ?? '' }}" class="w-full mt-auto"
                                                     :error="$errors->has('observasiLanjutan.' . $kode)" :id="$loop->first ? 'ews-ugd-first' : null" />
                                             @endif
-                                            <x-input-error :messages="$errors->get('observasiLanjutan.' . $kode)" class="mt-1" />
+                                            <x-input-error :messages="$errors->get('observasiLanjutan.' . $kode)" class="mt-1 mb-2" />
                                         </div>
                                         @if ($kode === 'oksigen')
-                                            <div class="flex flex-col" wire:key="ews-field-{{ $ewsVarian }}-alatOksigen">
+                                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0" wire:key="ews-field-{{ $ewsVarian }}-alatOksigen">
                                                 <x-input-label class="mb-1">Alat O₂ / lpm</x-input-label>
                                                 <x-text-input wire:model="observasiLanjutan.alatOksigen" placeholder="NRBM 10 lpm" class="w-full mt-auto" />
                                             </div>
@@ -635,228 +701,115 @@ new class extends Component {
                                     </div>
                                 @endif
                             </div>
+                            </x-border-form>
                         @endif
 
                         {{-- SATU BARIS (disamakan dengan Observasi Lanjutan RI): Waktu Pemeriksaan, Cairan, Tetesan, lalu semua nilai numerik.
                              15 kolom di layar lebar (waktu 3 + cairan 2 + tetesan 2 + 8 field @1) — di layar sempit membungkus.
-                             Tiap sel flex-col + input mt-auto: label boleh 1 atau 2 baris, kotak input tetap rata bawah.
+                             Tiap sel = 3 baris subgrid (label, input, pesan error): label 2 baris atau error aktif tidak menggeser kotak input.
                              Enter-chain (pola e-resep): waktu → cairan → tetesan → sistolik → ... → gcs → simpan (tanpa tombol Tambah). --}}
-                        <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-[repeat(15,minmax(0,1fr))] gap-2 items-stretch">
-                            <div class="flex flex-col col-span-2 xl:col-span-3">
+                        <x-border-form title="Waktu, Cairan & Tanda Vital" padding="p-3" titleClass="!mb-2">
+                        <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-[repeat(15,minmax(0,1fr))] gap-x-2 gap-y-1">
+                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0 col-span-2 xl:col-span-3">
                                 <x-input-label value="Waktu Pemeriksaan *" class="mb-1" />
                                 <div class="flex items-center gap-1 mt-auto">
-                                    <x-text-input wire:model="observasiLanjutan.waktuPemeriksaan"
+                                    <x-text-input wire:model="observasiLanjutan.waktuPemeriksaan" :error="$errors->has('observasiLanjutan.waktuPemeriksaan')"
                                         placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="olWaktu"
                                         x-init="$nextTick(() => (document.getElementById('ews-ugd-first') ?? $el).focus())"
                                         x-on:keydown.enter.prevent="$refs.olCairan.focus()" />
                                     <x-now-button wire:click.prevent="setWaktuPemeriksaan" />
                                 </div>
-                                <x-input-error :messages="$errors->get('observasiLanjutan.waktuPemeriksaan')" class="mt-1" />
+                                <x-input-error :messages="$errors->get('observasiLanjutan.waktuPemeriksaan')" class="mt-1 mb-2" />
                             </div>
-                            <div class="flex flex-col col-span-2 xl:col-span-2">
+                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0 col-span-2 xl:col-span-2">
                                 <x-input-label value="Cairan" class="mb-1" />
                                 <x-text-input wire:model="observasiLanjutan.cairan" placeholder="Jenis cairan"
                                     class="w-full mt-auto" x-ref="olCairan"
                                     x-on:keydown.enter.prevent="$refs.olTetesan.focus()" />
-                                <x-input-error :messages="$errors->get('observasiLanjutan.cairan')" class="mt-1" />
+                                <x-input-error :messages="$errors->get('observasiLanjutan.cairan')" class="mt-1 mb-2" />
                             </div>
-                            <div class="flex flex-col xl:col-span-2">
+                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0 xl:col-span-2">
                                 <x-input-label class="mb-1">Tetesan<br>(tetes/menit)</x-input-label>
                                 <x-text-input wire:model="observasiLanjutan.tetesan" placeholder="Tetesan/menit"
                                     class="w-full mt-auto" x-ref="olTetesan"
                                     x-on:keydown.enter.prevent="$refs.olSistolik.focus()" />
-                                <x-input-error :messages="$errors->get('observasiLanjutan.tetesan')" class="mt-1" />
+                                <x-input-error :messages="$errors->get('observasiLanjutan.tetesan')" class="mt-1 mb-2" />
                             </div>
-                            <div class="flex flex-col">
+                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0">
                                 <x-input-label class="mb-1">Sistolik<br>(mmHg)</x-input-label>
                                 <x-text-input wire:model.blur="observasiLanjutan.sistolik" type="number"
                                     class="w-full mt-auto" x-ref="olSistolik"
                                     :error="$errors->has('observasiLanjutan.sistolik')"
                                     x-on:keydown.enter.prevent="$refs.olDistolik.focus()" />
-                                <x-input-error :messages="$errors->get('observasiLanjutan.sistolik')" class="mt-1" />
+                                <x-input-error :messages="$errors->get('observasiLanjutan.sistolik')" class="mt-1 mb-2" />
                             </div>
-                            <div class="flex flex-col">
+                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0">
                                 <x-input-label class="mb-1">Diastolik<br>(mmHg)</x-input-label>
                                 <x-text-input wire:model.blur="observasiLanjutan.distolik" type="number"
                                     class="w-full mt-auto" x-ref="olDistolik"
                                     :error="$errors->has('observasiLanjutan.distolik')"
                                     x-on:keydown.enter.prevent="$refs.olNadi.focus()" />
-                                <x-input-error :messages="$errors->get('observasiLanjutan.distolik')" class="mt-1" />
+                                <x-input-error :messages="$errors->get('observasiLanjutan.distolik')" class="mt-1 mb-2" />
                             </div>
-                            <div class="flex flex-col">
+                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0">
                                 <x-input-label class="mb-1">Nadi<br>(x/mnt)</x-input-label>
                                 <x-text-input wire:model.blur="observasiLanjutan.frekuensiNadi" type="number"
                                     class="w-full mt-auto" x-ref="olNadi"
                                     :error="$errors->has('observasiLanjutan.frekuensiNadi')"
                                     x-on:keydown.enter.prevent="$refs.olNafas.focus()" />
-                                <x-input-error :messages="$errors->get('observasiLanjutan.frekuensiNadi')" class="mt-1" />
+                                <x-input-error :messages="$errors->get('observasiLanjutan.frekuensiNadi')" class="mt-1 mb-2" />
                             </div>
-                            <div class="flex flex-col">
+                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0">
                                 <x-input-label class="mb-1">Nafas<br>(x/mnt)</x-input-label>
                                 <x-text-input wire:model.blur="observasiLanjutan.frekuensiNafas" type="number"
                                     class="w-full mt-auto" x-ref="olNafas"
                                     :error="$errors->has('observasiLanjutan.frekuensiNafas')"
                                     x-on:keydown.enter.prevent="$refs.olSuhu.focus()" />
-                                <x-input-error :messages="$errors->get('observasiLanjutan.frekuensiNafas')" class="mt-1" />
+                                <x-input-error :messages="$errors->get('observasiLanjutan.frekuensiNafas')" class="mt-1 mb-2" />
                             </div>
-                            <div class="flex flex-col">
+                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0">
                                 <x-input-label class="mb-1">Suhu<br>(°C)</x-input-label>
                                 <x-text-input wire:model.blur="observasiLanjutan.suhu" type="number"
                                     step="0.1"
                                     class="w-full mt-auto" x-ref="olSuhu"
                                     :error="$errors->has('observasiLanjutan.suhu')"
                                     x-on:keydown.enter.prevent="$refs.olSpo2.focus()" />
-                                <x-input-error :messages="$errors->get('observasiLanjutan.suhu')" class="mt-1" />
+                                <x-input-error :messages="$errors->get('observasiLanjutan.suhu')" class="mt-1 mb-2" />
                             </div>
-                            <div class="flex flex-col">
+                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0">
                                 <x-input-label class="mb-1">SpO₂<br>(%)</x-input-label>
                                 <x-text-input wire:model.blur="observasiLanjutan.spo2" type="number"
                                     class="w-full mt-auto" x-ref="olSpo2"
                                     :error="$errors->has('observasiLanjutan.spo2')"
                                     x-on:keydown.enter.prevent="$refs.olGda.focus()" />
-                                <x-input-error :messages="$errors->get('observasiLanjutan.spo2')" class="mt-1" />
+                                <x-input-error :messages="$errors->get('observasiLanjutan.spo2')" class="mt-1 mb-2" />
                             </div>
-                            <div class="flex flex-col">
+                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0">
                                 <x-input-label class="mb-1">GDA<br>(mg/dL)</x-input-label>
                                 <x-text-input wire:model.blur="observasiLanjutan.gda" type="number"
                                     step="0.1"
                                     class="w-full mt-auto" x-ref="olGda"
                                     :error="$errors->has('observasiLanjutan.gda')"
                                     x-on:keydown.enter.prevent="$refs.olGcs.focus()" />
-                                <x-input-error :messages="$errors->get('observasiLanjutan.gda')" class="mt-1" />
+                                <x-input-error :messages="$errors->get('observasiLanjutan.gda')" class="mt-1 mb-2" />
                             </div>
-                            <div class="flex flex-col">
+                            <div class="grid grid-cols-1 grid-rows-subgrid row-span-3 gap-y-0">
                                 <x-input-label class="mb-1">GCS<br>&nbsp;</x-input-label>
                                 <x-text-input wire:model.blur="observasiLanjutan.gcs" type="number"
                                     class="w-full mt-auto" x-ref="olGcs"
                                     :error="$errors->has('observasiLanjutan.gcs')"
                                     x-on:keydown.enter.prevent="$el.blur(); $wire.addObservasiLanjutan()" />
-                                <x-input-error :messages="$errors->get('observasiLanjutan.gcs')" class="mt-1" />
+                                <x-input-error :messages="$errors->get('observasiLanjutan.gcs')" class="mt-1 mb-2" />
                             </div>
                         </div>
+                        </x-border-form>
 
                     </div>
                 @endif
-
-                {{-- TABEL DATA --}}
-                @php
-                    $tandaVitalData = $daftarTandaVital;
-                    $sortedTtv = collect($tandaVitalData)
-                        ->sortByDesc(
-                            fn($item) => \Carbon\Carbon::createFromFormat(
-                                'd/m/Y H:i:s',
-                                $item['waktuPemeriksaan'] ?? '01/01/2000 00:00:00',
-                            )->timestamp,
-                        )
-                        ->values();
-                @endphp
-
-                <div
-                    class="overflow-hidden bg-canvas border border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-                    <div
-                        class="flex items-center justify-between px-4 py-3 border-b border-hairline dark:border-gray-700">
-                        <h3 class="text-base font-semibold text-body dark:text-gray-300">Daftar Observasi Lanjutan
-                        </h3>
-                        <x-badge variant="gray">{{ count($tandaVitalData) }} item</x-badge>
                     </div>
-
-                    <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-                        <table class="min-w-full text-sm">
-                            <thead class="bg-surface-card dark:bg-gray-800">
-                                <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">No</th>
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Waktu / Pemeriksa</th>
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Tanda Vital</th>
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">EWS / Pantau Ulang</th>
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Cairan / Tetesan</th>
-                                    @if (!$isFormLocked)
-                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center w-20">Hapus</th>
-                                    @endif
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse ($sortedTtv as $obs)
-                                    @php
-                                        $ewsItem = is_array($obs['ews'] ?? null) && !empty($obs['ews']['tersedia']) ? $obs['ews'] : null;
-                                        $ewsRinci = $ewsItem
-                                            ? collect($ewsItem['per'] ?? [])->map(fn($p) => $p['desc'] . ': ' . ($p['skor'] ?? '-'))->implode(' · ')
-                                            : '';
-                                        $ewsSkorSel = function (string $kode) use ($ewsItem): string {
-                                            if (!$ewsItem || !array_key_exists($kode, $ewsItem['per'] ?? [])) {
-                                                return '';
-                                            }
-                                            $skor = $ewsItem['per'][$kode]['skor'];
-                                            return '<span class="ml-1 inline-block px-1 rounded text-xs font-semibold ' . EwsSkor::skorKelas($skor) . '" title="skor EWS ' . e($ewsItem['per'][$kode]['desc']) . '">' . ($skor ?? '?') . '</span>';
-                                        };
-                                    @endphp
-                                    <tr wire:key="ttv-{{ $obs['id'] ?? $obs['waktuPemeriksaan'] }}"
-                                        class="border-b border-hairline dark:border-gray-700 hover:bg-surface-soft dark:hover:bg-gray-800/60">
-                                        <td class="px-4 py-3 text-muted dark:text-gray-400">{{ $loop->iteration }}
-                                        </td>
-                                        <td class="px-4 py-3 whitespace-nowrap">
-                                            <div class="font-medium text-ink dark:text-gray-100 text-sm">
-                                                {{ $obs['waktuPemeriksaan'] ?? '-' }}</div>
-                                            <div class="text-sm text-muted-soft">{{ $obs['pemeriksa'] ?? '-' }}</div>
-                                        </td>
-                                        {{-- Tanda vital dalam satu sel: atas TD · Nadi · Nafas; bawah Suhu · SpO₂/O₂ · GDA · GCS/Kesadaran. Badge kecil = skor EWS per parameter. --}}
-                                        <td class="px-4 py-3 text-left whitespace-nowrap text-body dark:text-gray-300">
-                                            <div class="flex flex-wrap items-center gap-x-3">
-                                                <span>Tekanan darah <b>{{ $obs['sistolik'] ?? '-' }}/{{ $obs['distolik'] ?? '-' }}</b> <span class="text-sm text-muted-soft">mmHg</span>{!! $ewsSkorSel('sistolik') !!}{!! $ewsSkorSel('distolik') !!}</span>
-                                                <span>Nadi <b>{{ $obs['frekuensiNadi'] ?? '-' }}</b> <span class="text-sm text-muted-soft">x/mnt</span>{!! $ewsSkorSel('frekuensiNadi') !!}</span>
-                                                <span>Nafas <b>{{ $obs['frekuensiNafas'] ?? '-' }}</b> <span class="text-sm text-muted-soft">x/mnt</span>{!! $ewsSkorSel('frekuensiNafas') !!}</span>
-                                            </div>
-                                            <div class="flex flex-wrap items-center gap-x-3">
-                                                <span>Suhu <b>{{ $obs['suhu'] ?? '-' }}</b> <span class="text-sm text-muted-soft">°C</span>{!! $ewsSkorSel('suhu') !!}</span>
-                                                <span>SpO₂ <b>{{ $obs['spo2'] ?? '-' }}</b> <span class="text-sm text-muted-soft">%</span>@if (filled($obs['spo2Skala2'] ?? null)) <span title="SpO₂ skala 2">(S2 {{ $obs['spo2Skala2'] }})</span>@endif{!! $ewsSkorSel('spo2') !!}{!! $ewsSkorSel('spo2Skala2') !!}
-                                                    · @if (($obs['oksigen'] ?? '') === 'O2') O₂ {{ $obs['alatOksigen'] ?? '' }} @elseif (($obs['oksigen'] ?? '') === 'ROOM_AIR') Room air @else - @endif{!! $ewsSkorSel('oksigen') !!}</span>
-                                                <span>GDA <b>{{ filled($obs['gda'] ?? null) ? $obs['gda'] : '-' }}</b> <span class="text-sm text-muted-soft">mg/dL</span></span>
-                                                <span>GCS <b>{{ filled($obs['gcs'] ?? null) ? $obs['gcs'] : '-' }}</b> · {{ filled($obs['kesadaran'] ?? null) ? $obs['kesadaran'] : '-' }}{!! $ewsSkorSel('kesadaran') !!}</span>
-                                            </div>
-                                        </td>
-                                        <td class="px-4 py-3 whitespace-nowrap">
-                                            @if ($ewsItem)
-                                                <span class="inline-flex items-center justify-center min-w-8 h-7 px-2 rounded font-bold {{ EwsSkor::warnaKelas($ewsItem['warna'] ?? null) }}"
-                                                    title="{{ $ewsRinci }}">{{ $ewsItem['total'] }}</span>
-                                                <span class="text-sm text-muted-soft">{{ $ewsItem['kategori'] ?? '-' }}{{ ($ewsItem['varian'] ?? '') !== 'DEWASA' ? ' · ' . $ewsItem['varian'] : '' }}</span>
-                                                @if (!empty($ewsItem['pantauUlang']))
-                                                    <div class="text-sm text-muted-soft">ulang <span class="font-mono">{{ $ewsItem['pantauUlang'] }}</span> ({{ $ewsItem['frekuensi'] ?? '' }})</div>
-                                                @endif
-                                                @if (empty($ewsItem['lengkap']))
-                                                    <div class="text-sm text-warning-deep" title="{{ implode(', ', $ewsItem['kurang'] ?? []) }}">belum lengkap</div>
-                                                @endif
-                                            @else
-                                                -
-                                            @endif
-                                        </td>
-                                        <td class="px-4 py-3 whitespace-nowrap text-body dark:text-gray-300">
-                                            <div>{{ $obs['cairan'] ?? '-' }} <span class="text-sm">ml</span></div>
-                                            <div class="text-sm text-muted-soft">{{ $obs['tetesan'] ?? '-' }} gtt/mnt
-                                            </div>
-                                        </td>
-                                        @if (!$isFormLocked)
-                                            <td class="px-4 py-3 text-center">
-                                                <x-hapus-button wire:click.prevent="removeObservasiLanjutan('{{ $obs['waktuPemeriksaan'] }}')" confirm="Hapus data observasi ini?" />
-                                            </td>
-                                        @endif
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="{{ $isFormLocked ? 5 : 6 }}"
-                                            class="px-4 py-8 text-center text-muted-soft">
-                                            <svg class="w-8 h-8 mx-auto mb-2 opacity-40" fill="none"
-                                                stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round"
-                                                    stroke-width="1.5"
-                                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                            </svg>
-                                            Belum ada data observasi
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                @else
+                    <div class="flex-1 p-4 space-y-4" wire:key="observasi-lanjutan-daftar-{{ $rjNo }}">
+                        <x-observasi-lanjutan.tabel :daftar="$daftarTandaVital" :hapus="$isFormLocked ? null : 'removeObservasiLanjutan'" />
 
                 {{-- KETERANGAN SKOR EWS — tabel respon varian aktif (dari master), tertutup secara bawaan --}}
                 @if ($this->ewsTersedia())
@@ -894,9 +847,9 @@ new class extends Component {
                 @endif
 
                 {{-- GRAFIK --}}
-                @if (!empty($tandaVitalData))
+                @if (!empty($daftarTandaVital))
                     @php
-                        $sortedForChart = collect($tandaVitalData)
+                        $sortedForChart = collect($daftarTandaVital)
                             ->sortBy(
                                 fn($item) => Carbon::createFromFormat(
                                     'd/m/Y H:i:s',
@@ -913,6 +866,7 @@ new class extends Component {
                             ->toArray();
                     @endphp
                     <div class="p-4 bg-canvas border border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900"
+                        wire:key="observasi-ugd-grafik-{{ $rjNo }}-{{ count($daftarTandaVital) }}"
                         x-data="{
                             chart: null,
                             initChart() {
@@ -954,16 +908,26 @@ new class extends Component {
                         </div>
                     </div>
                 @endif
-            @else
-                <div class="flex flex-col items-center justify-center py-16 text-gray-300 dark:text-gray-600">
-                    <svg class="w-10 h-10 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    <p class="text-base font-medium">Data UGD belum dimuat</p>
-                </div>
-            @endif
+                    </div>
+                @endif
 
-        </div>
-    </div>
+                <div class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
+                    <div class="flex flex-wrap items-center justify-end gap-3">
+                        @if ($this->diForm())
+                            <p class="mr-auto text-sm text-muted dark:text-gray-400">Enter pindah ke isian berikutnya; Enter di isian terakhir menyimpan dan menutup.</p>
+                            <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" ukuran="w-5 h-5" /> Tutup</x-secondary-button>
+                            <x-primary-button type="button" wire:click="addObservasiLanjutan" wire:target="addObservasiLanjutan"
+                                wire:loading.attr="disabled" class="gap-1.5 min-w-[150px] justify-center"><x-ikon nama="simpan" ukuran="w-5 h-5" /> Simpan</x-primary-button>
+                        @else
+                            <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" ukuran="w-5 h-5" /> Tutup</x-secondary-button>
+                            @if (!$isFormLocked)
+                                <x-primary-button type="button" wire:click="tambahEntri" wire:target="tambahEntri" wire:loading.attr="disabled"
+                                    class="gap-1.5 min-w-[150px] justify-center"><x-ikon nama="tambah" ukuran="w-5 h-5" /> Isi Observasi Baru</x-primary-button>
+                            @endif
+                        @endif
+                    </div>
+                </div>
+            </x-tabbed-dirty-modal-content>
+        @endif
+    </x-modal>
 </div>

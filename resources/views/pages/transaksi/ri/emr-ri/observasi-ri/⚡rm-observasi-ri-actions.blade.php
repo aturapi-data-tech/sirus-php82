@@ -121,7 +121,7 @@ new class extends Component {
             'pengeluaran' => 'save-rm-pengeluaran-cairan-ri',
             'oksigen' => 'save-rm-pemakaian-oksigen-ri',
             'alat-invasif' => 'save-rm-alat-invasif-ri',
-            'ttv' => 'save-rm-observasi-lanjutan-ri',
+            // 'ttv' (Observasi Lanjutan) disimpan di modalnya sendiri
         ];
 
         $targets = array_keys(array_filter($this->subDirty));
@@ -198,7 +198,7 @@ new class extends Component {
         "
         x-on:input="markDirty()"
         x-on:change="markDirty()"
-        x-effect="if (typeof saveMap !== 'undefined' && saveMap.observasi) saveMap.observasi.label = saveLabels[tab]">
+        x-effect="if (typeof saveMap !== 'undefined' && saveMap.observasi) { saveMap.observasi.label = saveLabels[tab]; saveMap.observasi.tanpaSimpan = tab === 'ttv' }">
 
         {{-- Tab header --}}
         <div class="border-b border-hairline dark:border-gray-700">
