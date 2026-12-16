@@ -5,6 +5,7 @@ use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
+use App\Support\Options\JenisCairanKeluarOptions;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Livewire\Attributes\On;
@@ -40,6 +41,18 @@ new class extends Component {
     {
         $this->daftarPengeluaranCairan = $data['observasi']['pengeluaranCairan']['pengeluaranCairan'] ?? [];
     }
+
+    /** Pilihan Jenis Output: daftar baku + jenis lain yang sudah dicatat pada pasien ini. */
+    private function pilihanJenisOutput(): array
+    {
+        return JenisCairanKeluarOptions::denganTercatat(array_column($this->daftarPengeluaranCairan, 'jenisOutput'));
+    }
+
+    public function with(): array
+    {
+        return ['pilihanJenisOutput' => $this->pilihanJenisOutput()];
+    }
+
     protected array $renderAreas = ['modal-pengeluaran-cairan-ri'];
 
     public function mount(): void
@@ -64,7 +77,7 @@ new class extends Component {
 
         $this->muatDariDokumen($data);
 
-        $this->isFormLocked = $this->checkRIStatus($riHdrNo);
+        $this->isFormLocked = $this->checkEmrRIStatus($riHdrNo);
         $this->setWaktuPengeluaran(); // set default waktu
         $this->incrementVersion('modal-pengeluaran-cairan-ri');
     }
@@ -83,6 +96,7 @@ new class extends Component {
             return;
         }
 
+        $this->formEntryPengeluaran['jenisOutput'] = JenisCairanKeluarOptions::seragamkan((string) ($this->formEntryPengeluaran['jenisOutput'] ?? ''), $this->pilihanJenisOutput());
         $this->formEntryPengeluaran['pemeriksa'] = auth()->user()->myuser_name ?? '';
         $this->validateWithToast(
             [
@@ -228,18 +242,19 @@ new class extends Component {
                                 <x-text-input wire:model="formEntryPengeluaran.waktuPengeluaran"
                                     placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="pcWaktu"
                                     x-init="$nextTick(() => $el.focus())"
-                                    x-on:keydown.enter.prevent="$refs.pcJenis.focus()" />
+                                    x-on:keydown.enter.prevent="document.getElementById('pengeluaran-jenis-output-ri')?.focus()" />
                                 <x-now-button wire:click.prevent="setWaktuPengeluaran" />
                             </div>
                             <x-input-error :messages="$errors->get('formEntryPengeluaran.waktuPengeluaran')" class="mt-1" />
                         </div>
 
-                        {{-- Jenis Output --}}
-                        <div class="w-40">
+                        {{-- Jenis Output — pilih dari daftar atau ketik jenis lain --}}
+                        <div class="w-56">
                             <x-input-label value="Jenis Output *" class="mb-1" />
-                            <x-text-input wire:model="formEntryPengeluaran.jenisOutput"
-                                placeholder="Urine / Feses / dll" class="w-full"
-                                x-ref="pcJenis" x-on:keydown.enter.prevent="$refs.pcVolume.focus()" />
+                            <x-combobox wireModel="formEntryPengeluaran.jenisOutput" :options="$pilihanJenisOutput"
+                                placeholder="Pilih / ketik jenis" inputId="pengeluaran-jenis-output-ri"
+                                enterAction="$refs.pcVolume.focus()" maxlength="50" judulDaftar="jenis output"
+                                :error="$errors->has('formEntryPengeluaran.jenisOutput')" />
                             <x-input-error :messages="$errors->get('formEntryPengeluaran.jenisOutput')" class="mt-1" />
                         </div>
 

@@ -2,10 +2,13 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Title;
 use Illuminate\Support\Facades\DB;
+use App\Support\MediaDisplay;
 use Carbon\Carbon;
 
-new #[Layout('layouts.app-fullscreen')] class extends Component {
+new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep Rawat Jalan')] class extends Component {
     /**
      * ════════════════════════════════════════════════════════════════════════
      *  DISPLAY PUBLIK — ANTRIAN APOTEK RAWAT JALAN
@@ -58,6 +61,15 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
      */
     public string $myTitle = 'Antrian Resep Rawat Jalan';
     public string $mySnipt = 'Antrian Apotek — Pasien Rawat Jalan';
+
+    /** Panel video & foto (Media Display) di kanan; matikan per layar dengan ?media=0 di URL. */
+    #[Locked]
+    public bool $tampilMedia = true;
+
+    public function mount(): void
+    {
+        $this->tampilMedia = request()->query('media') !== '0';
+    }
 
     public function placeholder(): string
     {
@@ -138,12 +150,14 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'rowsAntri' => $rows->filter(fn($r) => $r->rj_status === 'A')->sortBy($sorter)->values(),
             'rowsLunas' => $rows->filter(fn($r) => $r->rj_status === 'L')->sortByDesc($sorter)->values(),
             'refDateTime' => Carbon::now(config('app.timezone'))->format('d-m-Y H:i:s'),
+            'playlistMedia' => $this->tampilMedia ? MediaDisplay::playlist() : [],
         ];
     }
 };
 ?>
 
-<div class="relative overflow-hidden bg-canvas h-screen">
+{{-- Diperbarui tiap 15 detik — resep yang selesai pindah ke kolom "Sudah Selesai" tanpa refresh manual --}}
+<div class="relative overflow-hidden bg-canvas h-screen" wire:poll.15s.keep-alive>
 
     <style>
         @keyframes flash-pulse {
@@ -192,15 +206,21 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             <strong>Kami akan menginformasikan saat obat siap diambil.</strong>
         </div>
 
+        {{-- Tabel antrian (kiri) · panel media (kanan, bila ada media tayang) --}}
+        <div class="flex flex-1 min-h-0 gap-3">
+        <div class="flex flex-col flex-1 min-w-0 min-h-0">
+
         {{-- Headers 2-kolom --}}
         <div class="grid grid-cols-2 gap-3 mb-2">
             <div class="px-4 py-2 rounded-lg bg-error-tint border border-error/30">
-                <h2 class="text-base font-bold text-error-deep">🕐 Proses Resep
+                <h2 class="inline-flex items-center gap-1.5 text-base font-bold text-error-deep">
+                    <x-ikon nama="waktu" ukuran="w-5 h-5" /> Proses Resep
                     <span class="ml-1 text-sm font-mono text-error-deep/70">({{ $rowsAntri->count() }})</span>
                 </h2>
             </div>
             <div class="px-4 py-2 rounded-lg bg-brand-green/10 border border-brand-green/30">
-                <h2 class="text-base font-bold text-brand-green">✅ Sudah Selesai
+                <h2 class="inline-flex items-center gap-1.5 text-base font-bold text-brand-green">
+                    <x-ikon nama="setujui" ukuran="w-5 h-5" /> Sudah Selesai
                     <span class="ml-1 text-sm font-mono text-brand-green/70">({{ $rowsLunas->count() }})</span>
                 </h2>
             </div>
@@ -307,13 +327,17 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             @endif
 
         </div>
+        </div>
+
+        <x-display.panel-media :playlist="$playlistMedia" />
+        </div>
 
         {{-- Footer brand — garis hairline + segmen lime kiri (Graphic Standard Manual) --}}
         <div class="relative h-px bg-hairline mt-2">
             <div class="absolute left-0 -top-px h-0.5 w-20 bg-brand-lime"></div>
         </div>
         <div class="mt-1.5 flex items-center justify-between text-[11px] text-muted-soft">
-            <span>SIRus · Antrian Apotek RJ</span>
+            <span>SIRus · Antrian Apotek RJ · diperbarui tiap 15 detik</span>
             <span>© {{ date('Y') }} RSI Madinah</span>
         </div>
 
@@ -333,10 +357,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                     const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
                     if (mql.matches) return; // hormati prefers-reduced-motion
                     this.running = true;
-                    // restart kalau ada update Livewire (mis. dari livewire navigate atau dispatch lain)
-                    if (window.Livewire) {
-                        Livewire.hook('morph.updated', () => this.restart());
-                    }
+                    // Poll 15 dtk TIDAK me-reset gulir: posisi dipertahankan sampai bawah, baru kembali ke atas.
                     this.scrollLoop(true);
                 },
 

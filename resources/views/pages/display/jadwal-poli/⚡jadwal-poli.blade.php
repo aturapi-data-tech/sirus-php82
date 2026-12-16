@@ -2,10 +2,13 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Title;
 use Illuminate\Support\Facades\DB;
+use App\Support\MediaDisplay;
 use Carbon\Carbon;
 
-new #[Layout('layouts.app-fullscreen')] class extends Component {
+new #[Layout('layouts.app-fullscreen')] #[Title('Jadwal Poli Hari Ini')] class extends Component {
     /**
      * ════════════════════════════════════════════════════════════════════════
      *  DISPLAY PUBLIK — JADWAL POLI HARI INI + COUNTER PASIEN
@@ -70,6 +73,15 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
      * ════════════════════════════════════════════════════════════════════════
      */
     public string $myTitle = 'Jadwal Poli Hari Ini';
+
+    /** Panel video & foto (Media Display) di kanan; matikan per layar dengan ?media=0 di URL. */
+    #[Locked]
+    public bool $tampilMedia = true;
+
+    public function mount(): void
+    {
+        $this->tampilMedia = request()->query('media') !== '0';
+    }
 
     public function placeholder(): string
     {
@@ -173,12 +185,14 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'totalJadwal' => $jadwal->count(),
             'hariIni' => $now->locale('id')->isoFormat('dddd, D MMMM YYYY'),
             'jamNow' => $now->format('H:i:s'),
+            'playlistMedia' => $this->tampilMedia ? MediaDisplay::playlist() : [],
         ];
     }
 };
 ?>
 
-    <div class="relative overflow-hidden bg-canvas h-screen">
+    {{-- Diperbarui tiap 15 detik (angka pasien, status BUKA/TUTUP, jam) — sama dengan Antrian Poli RJ --}}
+    <div class="relative overflow-hidden bg-canvas h-screen" wire:poll.15s.keep-alive>
 
         {{-- Watermark logogram brand (pola welcome) --}}
         <div class="absolute inset-0 z-0 overflow-hidden pointer-events-none">
@@ -246,8 +260,9 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 </div>
             </div>
 
-            {{-- Grid cards — flow ke kanan supaya tampil dalam 1 layar --}}
-            <div class="flex-1 min-h-0 overflow-auto" x-ref="scroller" x-on:mouseenter="pause()"
+            {{-- Grid cards (kiri) · panel media (kanan, bila ada media tayang) --}}
+            <div class="flex flex-1 min-h-0 gap-3">
+            <div class="flex-1 min-w-0 min-h-0 overflow-auto" x-ref="scroller" x-on:mouseenter="pause()"
                 x-on:mouseleave="resume()">
 
                 @if ($jadwal->isEmpty())
@@ -255,7 +270,18 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                         Tidak ada jadwal poli untuk hari ini.
                     </div>
                 @else
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2">
+                    @php
+                        // Saat panel media tampil: satu kolom, kartu mendatar & huruf besar (terbaca dari jauh).
+                        $kartuBesar = $playlistMedia !== [];
+                        $kelasPoli = $kartuBesar ? 'text-base' : 'text-[11px]';
+                        $kelasSesi = $kartuBesar ? 'px-2.5 py-1 text-xs' : 'px-1.5 py-0.5 text-[9px]';
+                        $kelasDokter = $kartuBesar ? 'text-2xl line-clamp-2' : 'text-sm truncate';
+                        $kelasJam = $kartuBesar ? 'text-lg mt-1' : 'text-[11px] mt-0.5';
+                        $kelasLabel = $kartuBesar ? 'text-xs' : 'text-[10px]';
+                        $kelasAngka = $kartuBesar ? 'text-4xl' : 'text-lg';
+                        $kelasSubteks = $kartuBesar ? 'text-xs' : 'text-[10px]';
+                    @endphp
+                    <div class="grid {{ $kartuBesar ? 'grid-cols-1 gap-3' : 'gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5' }}">
                         @foreach ($jadwal as $it)
                             @php
                                 $sesiClass = match ($it['sesi']) {
@@ -289,38 +315,45 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                             @endphp
                             <div class="rounded-lg border {{ $cardBg }} overflow-hidden flex flex-col">
                                 {{-- Header card: poli + sesi --}}
-                                <div class="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-hairline-soft">
-                                    <h3 class="text-[11px] font-bold uppercase tracking-wide text-body-strong truncate"
+                                <div class="flex items-center justify-between gap-2 border-b border-hairline-soft {{ $kartuBesar ? 'px-4 py-2' : 'px-3 py-1.5' }}">
+                                    <h3 class="{{ $kelasPoli }} font-bold uppercase tracking-wide text-body-strong truncate"
                                         title="{{ $it['poli_desc'] }}">
                                         {{ $it['poli_desc'] ?: 'POLI -' }}
                                     </h3>
                                     <span
-                                        class="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider {{ $sesiClass }}">
+                                        class="shrink-0 rounded font-bold tracking-wider {{ $kelasSesi }} {{ $sesiClass }}">
                                         {{ $sesiLabel }}
                                     </span>
                                 </div>
 
-                                {{-- Body card --}}
-                                <div class="px-3 py-2 flex flex-col gap-1.5 flex-1">
+                                {{-- Body card: kartu besar = mendatar (dokter kiri · angka kanan) --}}
+                                <div class="flex flex-1 {{ $kartuBesar ? 'flex-row items-center gap-6 px-4 py-3' : 'flex-col gap-1.5 px-3 py-2' }}">
+                                    <div class="{{ $kartuBesar ? 'w-2/5 min-w-0 flex flex-col gap-2' : 'contents' }}">
                                     {{-- Dokter + jam --}}
                                     <div>
-                                        <div class="text-sm font-semibold leading-tight truncate {{ $dim ? 'text-muted' : 'text-ink' }}"
+                                        <div class="{{ $kelasDokter }} font-semibold leading-tight {{ $dim ? 'text-muted' : 'text-ink' }}"
                                             title="{{ $it['dr_name'] }}">
                                             {{ $it['dr_name'] }}
                                         </div>
-                                        <div class="text-[11px] font-mono text-muted mt-0.5">
+                                        <div class="{{ $kelasJam }} font-mono text-muted">
                                             {{ $it['mulai'] }} – {{ $it['selesai_jam'] }}
                                         </div>
                                     </div>
 
                                     {{-- Progress bar + terdaftar --}}
                                     <div class="flex items-center gap-1.5">
-                                        <div class="flex-1 bg-surface-soft rounded-full h-1.5 min-w-[40px]">
-                                            <div class="{{ $occBar }} h-1.5 rounded-full transition-all"
+                                        <div class="flex-1 bg-surface-soft rounded-full min-w-[40px] {{ $kartuBesar ? 'h-2.5' : 'h-1.5' }}">
+                                            <div class="{{ $occBar }} rounded-full transition-all {{ $kartuBesar ? 'h-2.5' : 'h-1.5' }}"
                                                 style="width: {{ min(100, $it['occ']) }}%"></div>
                                         </div>
                                         <span
-                                            class="text-[10px] font-mono font-bold {{ $occCls }} shrink-0">{{ $it['occ'] }}%</span>
+                                            class="{{ $kartuBesar ? 'text-sm' : 'text-[10px]' }} font-mono font-bold {{ $occCls }} shrink-0">{{ $it['occ'] }}%</span>
+                                    </div>
+                                    @if ($kartuBesar)
+                                        <div class="text-xs text-muted-soft">
+                                            Kuota: <span class="font-mono font-semibold text-muted">{{ $it['kuota'] }}</span>
+                                        </div>
+                                    @endif
                                     </div>
 
                                     {{-- 4 counter row: Booking · Proses · Selesai · Sisa
@@ -334,20 +367,20 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                                                 ? "Sisa kuota: {$it['sisa']} · Estimasi setelah {$it['booking_belum']} booking masuk: {$sisaEfektif}"
                                                 : 'Slot kuota yang masih tersedia';
                                     @endphp
-                                    <div class="grid grid-cols-4 gap-0.5 mt-1 pt-1.5 border-t border-hairline-soft">
+                                    <div class="grid grid-cols-4 gap-0.5 {{ $kartuBesar ? 'flex-1' : 'mt-1 pt-1.5 border-t border-hairline-soft' }}">
 
                                         {{-- Booking Layanan --}}
                                         <div class="flex flex-col items-center justify-between text-center min-h-[4rem] py-0.5"
                                             title="Pasien daftar online via aplikasi JKN — Belum datang: {{ $it['booking_belum'] }} · Sudah checkin: {{ $it['booking_checkin'] }}">
                                             <div
-                                                class="text-[10px] uppercase tracking-wider text-info-deep/80 font-bold leading-tight">
+                                                class="{{ $kelasLabel }} uppercase tracking-wider text-info-deep/80 font-bold leading-tight">
                                                 <span class="block">Booking</span><span class="block">Layanan</span>
                                             </div>
                                             <div
-                                                class="my-2 text-lg font-bold font-mono leading-none {{ $it['booking'] > 0 ? 'text-info' : 'text-muted-soft' }}">
+                                                class="my-2 {{ $kelasAngka }} font-bold font-mono leading-none {{ $it['booking'] > 0 ? 'text-info' : 'text-muted-soft' }}">
                                                 {{ $it['booking'] }}
                                             </div>
-                                            <div class="text-[10px] text-info/80 leading-tight whitespace-nowrap">
+                                            <div class="{{ $kelasSubteks }} text-info/80 leading-tight whitespace-nowrap">
                                                 @if ($it['booking_belum'] > 0)
                                                     {{ $it['booking_belum'] }} blm dtg
                                                 @else
@@ -360,42 +393,42 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                                         <div class="flex flex-col items-center justify-between text-center min-h-[4rem] py-0.5 border-l border-hairline-soft"
                                             title="Proses Dilayani — sedang antri di poli atau sedang diperiksa dokter">
                                             <div
-                                                class="text-[10px] uppercase tracking-wider text-error-deep/70 font-bold leading-tight">
+                                                class="{{ $kelasLabel }} uppercase tracking-wider text-error-deep/70 font-bold leading-tight">
                                                 <span class="block">Proses</span><span class="block">Dilayani</span>
                                             </div>
                                             <div
-                                                class="my-2 text-lg font-bold font-mono leading-none {{ $it['antri'] > 0 ? 'text-error-deep' : 'text-muted-soft' }}">
+                                                class="my-2 {{ $kelasAngka }} font-bold font-mono leading-none {{ $it['antri'] > 0 ? 'text-error-deep' : 'text-muted-soft' }}">
                                                 {{ $it['antri'] }}
                                             </div>
-                                            <div class="text-[10px] leading-tight">&nbsp;</div>
+                                            <div class="{{ $kelasSubteks }} leading-tight">&nbsp;</div>
                                         </div>
 
                                         {{-- Selesai Pelayanan --}}
                                         <div class="flex flex-col items-center justify-between text-center min-h-[4rem] py-0.5 border-l border-hairline-soft"
                                             title="Pasien yang sudah keluar ruang periksa (selesai diperiksa atau sudah lunas)">
                                             <div
-                                                class="text-[10px] uppercase tracking-wider text-brand-green/80 font-bold leading-tight">
+                                                class="{{ $kelasLabel }} uppercase tracking-wider text-brand-green/80 font-bold leading-tight">
                                                 <span class="block">Selesai</span><span class="block">Pelayanan</span>
                                             </div>
                                             <div
-                                                class="my-2 text-lg font-bold font-mono leading-none {{ $it['selesai'] > 0 ? 'text-brand-green' : 'text-muted-soft' }}">
+                                                class="my-2 {{ $kelasAngka }} font-bold font-mono leading-none {{ $it['selesai'] > 0 ? 'text-brand-green' : 'text-muted-soft' }}">
                                                 {{ $it['selesai'] }}
                                             </div>
-                                            <div class="text-[10px] leading-tight">&nbsp;</div>
+                                            <div class="{{ $kelasSubteks }} leading-tight">&nbsp;</div>
                                         </div>
 
                                         {{-- Sisa Kuota --}}
                                         <div class="flex flex-col items-center justify-between text-center min-h-[4rem] py-0.5 border-l border-hairline-soft"
                                             title="{{ $tooltipSisa }}">
                                             <div
-                                                class="text-[10px] uppercase tracking-wider text-muted font-bold leading-tight">
+                                                class="{{ $kelasLabel }} uppercase tracking-wider text-muted font-bold leading-tight">
                                                 <span class="block">Sisa</span><span class="block">Kuota</span>
                                             </div>
                                             <div
-                                                class="my-2 text-lg font-bold font-mono leading-none {{ $it['sisa'] <= 5 ? 'text-warning-deep' : 'text-body-strong' }}">
+                                                class="my-2 {{ $kelasAngka }} font-bold font-mono leading-none {{ $it['sisa'] <= 5 ? 'text-warning-deep' : 'text-body-strong' }}">
                                                 {{ $it['sisa'] }}
                                             </div>
-                                            <div class="text-[10px] text-muted-soft leading-tight whitespace-nowrap">
+                                            <div class="{{ $kelasSubteks }} text-muted-soft leading-tight whitespace-nowrap">
                                                 @if ($it['booking_belum'] > 0)
                                                     ≈ {{ $sisaEfektif }} efektif
                                                 @else
@@ -405,11 +438,13 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                                         </div>
                                     </div>
 
-                                    {{-- Kuota footer --}}
-                                    <div class="text-[9px] text-muted-soft text-right mt-auto pt-1">
-                                        Kuota: <span
-                                            class="font-mono font-semibold text-muted">{{ $it['kuota'] }}</span>
-                                    </div>
+                                    {{-- Kuota footer (kartu besar: kuota sudah di kolom kiri) --}}
+                                    @unless ($kartuBesar)
+                                        <div class="text-[9px] text-muted-soft text-right mt-auto pt-1">
+                                            Kuota: <span
+                                                class="font-mono font-semibold text-muted">{{ $it['kuota'] }}</span>
+                                        </div>
+                                    @endunless
                                 </div>
                             </div>
                         @endforeach
@@ -418,12 +453,15 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
             </div>
 
+            <x-display.panel-media :playlist="$playlistMedia" />
+            </div>
+
             {{-- Footer — garis hairline + segmen lime kiri (Graphic Standard Manual) --}}
             <div class="relative h-px bg-hairline mt-2">
                 <div class="absolute left-0 -top-px h-0.5 w-20 bg-brand-lime"></div>
             </div>
             <div class="mt-1.5 flex items-center justify-between text-[11px] text-muted-soft">
-                <span>SIRus · Jadwal Poli RJ</span>
+                <span>SIRus · Jadwal Poli RJ · diperbarui tiap 15 detik</span>
                 <span>© {{ date('Y') }} RSI Madinah</span>
             </div>
         </div>
@@ -443,7 +481,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                         const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
                         if (mql.matches) return;
                         this.running = true;
-                        if (window.Livewire) Livewire.hook('morph.updated', () => this.restart());
+                        // Poll 15 dtk TIDAK me-reset gulir: posisi dipertahankan sampai bawah, baru kembali ke atas.
                         this.scrollLoop(true);
                     },
                     restart() {

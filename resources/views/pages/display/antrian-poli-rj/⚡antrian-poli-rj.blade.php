@@ -2,11 +2,14 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Title;
 use Illuminate\Support\Facades\DB;
 use App\Support\OracleLob;
+use App\Support\MediaDisplay;
 use Carbon\Carbon;
 
-new #[Layout('layouts.app-fullscreen')] class extends Component {
+new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Poli Rawat Jalan')] class extends Component {
     /**
      * ════════════════════════════════════════════════════════════════════════
      *  DISPLAY PUBLIK — ANTRIAN POLI RAWAT JALAN HARI INI
@@ -40,6 +43,15 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
      * ════════════════════════════════════════════════════════════════════════
      */
     public string $myTitle = 'Antrian Poli Rawat Jalan';
+
+    /** Panel video & foto (Media Display) di kanan; matikan per layar dengan ?media=0 di URL. */
+    #[Locked]
+    public bool $tampilMedia = true;
+
+    public function mount(): void
+    {
+        $this->tampilMedia = request()->query('media') !== '0';
+    }
 
     public function placeholder(): string
     {
@@ -160,6 +172,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             'totalSelesai' => $pasienList->where('tahap', 'selesai')->count(),
             'hariIni' => $now->locale('id')->isoFormat('dddd, D MMMM YYYY'),
             'jamNow' => $now->format('H:i:s'),
+            'playlistMedia' => $this->tampilMedia ? MediaDisplay::playlist() : [],
         ];
     }
 };
@@ -213,15 +226,16 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
             </div>
         </div>
 
-        {{-- Grid kartu per poli + dokter --}}
-        <div class="flex-1 min-h-0 overflow-auto" x-ref="scroller" x-on:mouseenter="pause()" x-on:mouseleave="resume()">
+        {{-- Grid kartu per poli + dokter (kiri) · panel media (kanan, bila ada media tayang) --}}
+        <div class="flex flex-1 min-h-0 gap-3">
+        <div class="flex-1 min-w-0 min-h-0 overflow-auto" x-ref="scroller" x-on:mouseenter="pause()" x-on:mouseleave="resume()">
 
             @if ($kartuList->isEmpty())
                 <div class="w-full p-8 text-center text-sm text-muted">
                     Belum ada pasien terdaftar di poli hari ini.
                 </div>
             @else
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2">
+                <div class="grid gap-2 {{ $playlistMedia !== [] ? 'grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5' }}">
                     @foreach ($kartuList as $kartu)
                         @php
                             $semuaSelesai = $kartu['n_menunggu'] + $kartu['n_diperiksa'] === 0;
@@ -324,6 +338,9 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 </div>
             @endif
 
+        </div>
+
+        <x-display.panel-media :playlist="$playlistMedia" />
         </div>
 
         {{-- Footer --}}

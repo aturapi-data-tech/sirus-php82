@@ -18,6 +18,21 @@ Route::livewire('/display/jadwal-poli', 'pages::display.jadwal-poli.jadwal-poli'
     ->name('display.jadwal-poli');
 Route::livewire('/display/antrian-poli-rj', 'pages::display.antrian-poli-rj.antrian-poli-rj')
     ->name('display.antrian-poli-rj');
+// Media Display (video & foto, dikelola di /master/media-display) tampil sebagai panel di layar antrian.
+// Aturan: App\Support\MediaDisplay.
+// Daftar media tayang (JSON) — diambil pemutar <x-display.pemutar-media> tiap 60 detik.
+Route::get('/display/media/daftar', fn() => response()->json(\App\Support\MediaDisplay::playlist())
+    ->header('Cache-Control', 'no-store'))->name('display.media.daftar');
+// Berkas media untuk layar publik — HANYA media yang sedang tayang. response()->file mendukung Range (video bisa di-seek).
+Route::get('/display/media/berkas/{mediaNo}', function (int $mediaNo) {
+    $berkas = \App\Support\MediaDisplay::pathBerkasTayang($mediaNo);
+    abort_if($berkas === null, 404, 'Media tidak ditemukan.');
+
+    return response()->file($berkas['path'], [
+        'Content-Type' => $berkas['mime'],
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+})->whereNumber('mediaNo')->name('display.media.berkas');
 
 // Rekam medis oleh pasien — PUBLIK tanpa login. Permintaan (NIK + tgl lahir + WA) disetujui Manager Medis
 // di casemix.akses-rekam-medis-pasien; link aktif 10 menit setelah dibuka. Aturan: App\Support\AksesRekamMedisPasien.
@@ -228,6 +243,23 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     // ===========================================
     Route::livewire('/master/identitas', 'pages::master.master-identitas.master-identitas')
         ->name('master.identitas');
+
+    // Playlist video & foto untuk panel media di layar antrian TV publik
+    Route::livewire('/master/media-display', 'pages::master.master-media-display.master-media-display')
+        ->name('master.media-display');
+    // Pratinjau berkas di backoffice — semua media (termasuk nonaktif), berbeda dgn display.media.berkas yang publik.
+    Route::get('/master/media-display/berkas/{mediaNo}', function (int $mediaNo) {
+        $row = \Illuminate\Support\Facades\DB::table(\App\Support\MediaDisplay::TABEL)
+            ->where('media_no', $mediaNo)->select('nama_berkas', 'mime_type')->first();
+        abort_if(!$row || !\App\Support\MediaDisplay::namaBerkasValid((string) $row->nama_berkas), 404, 'Media tidak ditemukan.');
+
+        $relatif = \App\Support\MediaDisplay::FOLDER_UPLOAD . '/' . $row->nama_berkas;
+        abort_unless(\Illuminate\Support\Facades\Storage::disk('local')->exists($relatif), 404, 'Berkas tidak ditemukan.');
+
+        return response()->file(\Illuminate\Support\Facades\Storage::disk('local')->path($relatif), [
+            'Content-Type' => (string) ($row->mime_type ?: 'application/octet-stream'),
+        ]);
+    })->whereNumber('mediaNo')->name('master.media-display.berkas');
 
     // ===========================================
     // MASTER TERMINOLOGI SATUSEHAT (LOINC & SNOMED CT)

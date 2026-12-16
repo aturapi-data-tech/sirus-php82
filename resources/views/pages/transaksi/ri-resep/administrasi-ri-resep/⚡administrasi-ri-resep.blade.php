@@ -71,6 +71,13 @@ new class extends Component {
     public ?string $accId = null;
     public ?string $accName = null;
 
+    /** Daftar Master Signa Catatan untuk kolom Keterangan — sama dengan Catatan Khusus e-resep dokter. */
+    #[Computed]
+    public function signaCatatanOptions(): array
+    {
+        return DB::table('rsmst_signa_catatans')->where('active_status', '1')->orderBy('catatan')->pluck('catatan')->all();
+    }
+
     public function mount(): void
     {
         $this->registerAreas($this->renderAreas);
@@ -412,6 +419,7 @@ new class extends Component {
                 'formEntryObat.carapakai' => 'required|max:25',
                 'formEntryObat.kapsul' => 'required|max:25',
                 'formEntryObat.takar' => 'required|string',
+                'formEntryObat.ket' => 'nullable|string|max:100',
                 'formEntryObat.expDate' => 'required|date_format:d/m/Y',
             ],
             [
@@ -420,6 +428,7 @@ new class extends Component {
                 'formEntryObat.qty.min' => 'Qty minimal 1.',
                 'formEntryObat.carapakai.required' => 'x/Hari wajib diisi.',
                 'formEntryObat.price.min' => 'Harga tidak valid.',
+                'formEntryObat.ket.max' => 'Keterangan maksimal 100 huruf.',
                 'formEntryObat.expDate.required' => 'Exp Date wajib diisi.',
                 'formEntryObat.expDate.date_format' => 'Exp Date harus format dd/mm/yyyy.',
             ],
@@ -505,11 +514,13 @@ new class extends Component {
                 'editRow.carapakai' => 'required|max:25',
                 'editRow.kapsul' => 'required|max:25',
                 'editRow.takar' => 'required|string',
+                'editRow.ket' => 'nullable|string|max:100',
                 'editRow.expDate' => 'required|date_format:d/m/Y',
             ],
             [
                 'editRow.qty.required' => 'Qty wajib diisi.',
                 'editRow.qty.min' => 'Qty minimal 1.',
+                'editRow.ket.max' => 'Keterangan maksimal 100 huruf.',
                 'editRow.expDate.required' => 'Exp Date wajib diisi.',
             ],
         );
@@ -1050,25 +1061,26 @@ new class extends Component {
                                         <div class="w-28">
                                             <x-input-label value="Takar" class="mb-1" />
                                             <x-select-input wire:model="formEntryObat.takar" x-ref="inputTakarRi"
-                                                x-on:keyup.enter="$nextTick(() => $refs.inputKetRi?.focus())"
+                                                x-on:keyup.enter="$nextTick(() => document.getElementById('ket-obat-ri')?.focus())"
                                                 class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                                                 @foreach (\App\Support\Options\TakarObatOptions::DAFTAR as $opsiTakar)
                                                     <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
                                                 @endforeach
                                             </x-select-input>
                                         </div>
-                                        <div class="flex-1 min-w-[7rem]">
+                                        <div class="flex-1 min-w-[14rem]">
                                             <x-input-label value="Keterangan" class="mb-1" />
-                                            <x-text-input wire:model="formEntryObat.ket" placeholder="Ket."
-                                                class="w-full text-sm" x-ref="inputKetRi"
-                                                x-on:keyup.enter="$nextTick(() => $refs.inputExpDateRi?.focus())" />
+                                            <x-catatan-signa-combobox wireModel="formEntryObat.ket" :options="$this->signaCatatanOptions"
+                                                inputId="ket-obat-ri" placeholder="Pilih / ketik keterangan" :maxlength="100" class="text-sm"
+                                                enterAction="$nextTick(() => $refs.inputExpDateRi?.focus())" />
+                                            <x-input-error :messages="$errors->get('formEntryObat.ket')" class="mt-1" />
                                         </div>
                                         <div class="w-36">
                                             <x-input-label value="Exp. Date" class="mb-1" />
                                             <x-text-input wire:model="formEntryObat.expDate" placeholder="dd/mm/yyyy"
                                                 inputmode="numeric" maxlength="10" class="w-full text-sm"
                                                 x-ref="inputExpDateRi"
-                                                x-on:keyup.enter="$nextTick(() => $refs.inputEtiketRi?.focus())" />
+                                                x-on:keydown.enter.prevent="$nextTick(() => $refs.inputEtiketRi?.focus())" />
                                             <x-input-error :messages="$errors->get('formEntryObat.expDate')" class="mt-1" />
                                         </div>
                                         <div class="w-24">
@@ -1184,17 +1196,18 @@ new class extends Component {
                                                                 <div class="w-28">
                                                                     <x-input-label value="Takar" class="mb-1" />
                                                                     <x-select-input wire:model="editRow.takar" x-ref="editTakarRi"
-                                                                        x-on:keyup.enter="$nextTick(() => $refs.editKetRi?.focus())"
+                                                                        x-on:keyup.enter="$nextTick(() => document.getElementById('edit-ket-obat-ri')?.focus())"
                                                                         class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                                                                         @foreach (\App\Support\Options\TakarObatOptions::denganNilai($editRow['takar'] ?? null) as $opsiTakar)
                                                                             <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
                                                                         @endforeach
                                                                     </x-select-input>
                                                                 </div>
-                                                                <div class="flex-1 min-w-[7rem]">
+                                                                <div class="flex-1 min-w-[14rem]">
                                                                     <x-input-label value="Keterangan" class="mb-1" />
-                                                                    <x-text-input wire:model="editRow.ket" placeholder="Ket." x-ref="editKetRi"
-                                                                        class="w-full text-sm" />
+                                                                    <x-catatan-signa-combobox wireModel="editRow.ket" :options="$this->signaCatatanOptions"
+                                                                        inputId="edit-ket-obat-ri" placeholder="Pilih / ketik keterangan" :maxlength="100" class="text-sm" />
+                                                                    <x-input-error :messages="$errors->get('editRow.ket')" class="mt-1" />
                                                                 </div>
                                                                 <div class="w-36">
                                                                     <x-input-label value="Exp. Date" class="mb-1" />

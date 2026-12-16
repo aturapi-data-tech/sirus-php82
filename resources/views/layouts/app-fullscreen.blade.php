@@ -5,7 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>{{ config('app.name', 'Laravel') }}</title>
+    {{-- #[Title] halaman (mis. layar antrian TV) bila ada, selain itu nama aplikasi --}}
+    <title>{{ $title ?? config('app.name', 'Laravel') }}</title>
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     {{-- Display board (TV lobi) pakai font brand Source Sans 3 + JetBrains Mono (angka) --}}

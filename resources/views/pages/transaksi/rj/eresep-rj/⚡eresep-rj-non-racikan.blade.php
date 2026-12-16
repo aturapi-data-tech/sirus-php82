@@ -198,9 +198,10 @@ new class extends Component {
                 'formEresep.signaHari' => 'required',
                 'formEresep.qty' => 'required|integer|min:1|max:999',
                 'formEresep.productPrice' => 'required|numeric',
-                'formEresep.catatanKhusus' => 'nullable|string|max:255',
+                'formEresep.catatanKhusus' => 'nullable|string|max:100',
             ],
             [
+                'formEresep.catatanKhusus.max' => 'Catatan Khusus maksimal 100 huruf.',
                 'formEresep.signaX.required' => 'Signa harus diisi.',
                 'formEresep.signaHari.required' => 'Hari harus diisi.',
                 'formEresep.qty.required' => 'Jumlah harus diisi.',
@@ -272,8 +273,8 @@ new class extends Component {
             'qty' => 'required|integer|min:1|max:999',
             'signaX' => 'required',
             'signaHari' => 'required',
-            'catatanKhusus' => 'nullable|string|max:255',
-        ]);
+            'catatanKhusus' => 'nullable|string|max:100',
+        ], ['catatanKhusus.max' => 'Catatan Khusus maksimal 100 huruf.']);
 
         if ($validator->fails()) {
             $this->dispatch('toast', type: 'error', message: $validator->errors()->first());
@@ -472,7 +473,7 @@ new class extends Component {
                                             :disabled="$isFormLocked"
                                             inputId="formEresep.catatanKhusus"
                                             placeholder="Catatan Khusus"
-                                            :maxlength="255"
+                                            :maxlength="100"
                                             enterAction="$wire.insertProduct()" />
                                     </div>
                                 </div>
@@ -571,7 +572,7 @@ new class extends Component {
                                                                 :disabled="$isFormLocked"
                                                                 inputId="eresep-rj-catatan-{{ $key }}"
                                                                 placeholder="Catatan Khusus"
-                                                                :maxlength="255"
+                                                                :maxlength="100"
                                                                 enterAction="$wire.updateProduct(
                                                                     '{{ $eresep['rjObatDtl'] }}',
                                                                     $wire.eresep[{{ $key }}].qty,

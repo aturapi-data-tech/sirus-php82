@@ -503,7 +503,7 @@
                         <x-secondary-button x-on:click="tryClose()"><x-ikon nama="batal" /> Tutup</x-secondary-button>
 
                         @if (!$isFormLocked)
-                            <template x-if="saveMap[activeTab]">
+                            <template x-if="saveMap[activeTab] && !saveMap[activeTab].tanpaSimpan">
                                 <x-primary-button type="button" class="min-w-[120px]"
                                     x-data="{ cpptEditing: false, sbarEditing: false }"
                                     x-on:cppt-edit-mode.window="cpptEditing = $event.detail?.editing ?? false"

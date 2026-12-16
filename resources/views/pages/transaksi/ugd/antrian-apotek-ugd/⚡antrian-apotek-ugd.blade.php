@@ -87,6 +87,13 @@ new class extends Component {
         $this->dispatch('antrian-apotek.telaah-resep.open', rjNo: $rjNo);
     }
 
+    /** Rekam medis kunjungan ini, baca saja (viewer + Cetak PDF, bukan form EMR). */
+    #[Authorize('ugd.antrian-apotek.bukaRekamMedis')]
+    public function openRekamMedis(string $rjNo): void
+    {
+        $this->dispatch('cetak-rekam-medis-ugd.open', rjNo: (int) $rjNo);
+    }
+
     #[Authorize('ugd.antrian-apotek.bukaAdministrasi')]
     public function openAdministrasiPasien(string $rjNo): void
     {
@@ -686,6 +693,25 @@ new class extends Component {
                                                         Mencetak...
                                                     </span>
                                                 </x-secondary-button>
+
+                                                {{-- Rekam Medis kunjungan ini — baca saja --}}
+                                                @can('ugd.antrian-apotek.bukaRekamMedis')
+                                                    <x-secondary-button type="button" wire:click="openRekamMedis('{{ $row->rj_no }}')"
+                                                        wire:loading.attr="disabled" wire:target="openRekamMedis('{{ $row->rj_no }}')"
+                                                        class="text-sm whitespace-nowrap justify-center"
+                                                        title="Lihat rekam medis pasien (baca saja)">
+                                                        <span wire:loading.remove wire:target="openRekamMedis('{{ $row->rj_no }}')"
+                                                            class="flex items-center gap-1">
+                                                            <x-ikon nama="lihat" />
+                                                            Rekam Medis
+                                                        </span>
+                                                        <span wire:loading wire:target="openRekamMedis('{{ $row->rj_no }}')"
+                                                            class="flex items-center gap-1">
+                                                            <x-loading />
+                                                            Memuat...
+                                                        </span>
+                                                    </x-secondary-button>
+                                                @endcan
                                             </div>
 
                                         </div>
@@ -733,6 +759,12 @@ new class extends Component {
 
         <livewire:pages::transaksi.ugd.antrian-apotek-ugd.antrian-apotek-ugd-actions
             wire:key="antrian-apotek-ugd-actions" />
+
+        {{-- Viewer Rekam Medis baca saja (listen 'cetak-rekam-medis-ugd.open') --}}
+        @can('ugd.antrian-apotek.bukaRekamMedis')
+            <livewire:pages::components.rekam-medis.ugd.cetak-rekam-medis.cetak-rekam-medis-open
+                wire:key="antrian-apotek-ugd-lihat-rekam-medis" />
+        @endcan
 
         <livewire:pages::transaksi.ugd.emr-ugd.log-aktivitas.log-aktivitas-ugd wire:key="log-aktivitas-ugd" />
         <livewire:pages::transaksi.ugd.administrasi-ugd.administrasi-ugd wire:key="administrasi-ugd-actions" />
