@@ -12,6 +12,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
@@ -326,7 +327,8 @@ new class extends Component {
     /** Volume keluar per jenis per jam (dijumlahkan), plus jumlah & kumulatif. */
     private function susunCairanKeluar(array $pengeluaran): array
     {
-        // jenisOutput diketik bebas → dikelompokkan ke baris formulir; sisanya tetap tampil di "Lain-lain".
+        // jenisOutput boleh diketik bebas → dikelompokkan ke baris formulir; jenis lain jadi baris
+        // tersendiri dengan namanya sendiri, dan "Lain-lain" menampung entri lama tanpa jenis.
         $polaJenis = [
             'Muntah' => '/muntah|vomit/i',
             'NGT' => '/\bngt\b|residu|lambung/i',
@@ -336,9 +338,10 @@ new class extends Component {
         $baris = ['Muntah' => [], 'Urine' => [], 'NGT' => [], 'Drain' => [], 'Lain-lain' => []];
         $jumlah = [];
         foreach ($pengeluaran as $entri) {
-            $jenis = 'Lain-lain';
+            $jenisTertulis = trim((string) ($entri['jenisOutput'] ?? ''));
+            $jenis = $jenisTertulis === '' ? 'Lain-lain' : Str::limit(mb_strtoupper(mb_substr($jenisTertulis, 0, 1)) . mb_strtolower(mb_substr($jenisTertulis, 1)), 40);
             foreach ($polaJenis as $namaJenis => $pola) {
-                if (preg_match($pola, (string) ($entri['jenisOutput'] ?? ''))) {
+                if (preg_match($pola, $jenisTertulis)) {
                     $jenis = $namaJenis;
                     break;
                 }
