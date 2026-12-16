@@ -109,19 +109,20 @@ Bila pasien perlu melihat lagi, ia cukup mengirim permintaan baru dari halaman `
 
 ## 5. Isi yang dilihat pasien
 
-Halaman pasien memakai menu samping (mengikuti gaya SATUSEHAT Mobile). Sisa waktu 10 menit tampil di kartu identitas.
+Susunannya mengikuti penampil rekam medis SATUSEHAT: **daftar kunjungan di kiri** (terbaru di atas) dan **isi
+kunjungan yang dipilih di kanan**, dibagi dalam tab. Saat dibuka, kunjungan terbaru langsung terpilih. Di HP, daftar
+kunjungan menjadi baris kartu yang digeser ke samping. Sisa waktu 10 menit tampil di kartu identitas.
 
-![Halaman Rekam Medis Saya, bagian Rangkuman](img/rms-04-rangkuman.jpg)
+Daftar kunjungan bisa disaring per **bulan awal** dan **bulan akhir**. Pilihan **Semua Kunjungan** di paling atas
+menggabungkan isi semua kunjungan pada periode itu.
 
-| Bagian | Isi |
-|---|---|
-| **Rangkuman** | Kunjungan terakhir, tanda vital terakhir, dan hitungan ringkas |
-| **Riwayat Kunjungan** | 20 kunjungan terakhir RJ, UGD, dan RI |
-| **Diagnosis** | Diagnosis ICD-10 per kunjungan |
-| **Obat** | **E-resep dokter** per kunjungan, termasuk racikan dan aturan pakai |
-| **Laboratorium** | Hasil lab terbaru, bisa dibuka detailnya |
-| **Radiologi** | Bacaan radiologi dan berkas/foto yang diunggah petugas radiologi |
-| **Riwayat Akses** | Kapan rekam medisnya diminta, disetujui, dan dibuka |
+| Tab | Isi untuk satu kunjungan | Isi untuk Semua Kunjungan |
+|---|---|---|
+| **Ringkasan** | Tanda vital, diagnosis, keluhan, alergi, tindakan, terapi, tindak lanjut, resume medis (rawat inap) | Jumlah kunjungan/lab/radiologi dan diagnosis 20 kunjungan terakhir |
+| **Obat** | **E-resep dokter**, termasuk racikan dan aturan pakai | E-resep per kunjungan, 5 per halaman |
+| **Laboratorium** | Daftar pemeriksaan yang sudah selesai, hasilnya dibuka lewat **Lihat Hasil** | 20 pemeriksaan terbaru, bisa dibuka detailnya |
+| **Radiologi** | Daftar pemeriksaan dengan tombol **Lihat Bacaan** dan **Lihat Foto**; tombol redup bila berkasnya belum diunggah petugas radiologi | 20 pemeriksaan terbaru |
+| **Riwayat Akses** | Kapan rekam medisnya diminta, disetujui, dan dibuka (per pasien, sama untuk semua pilihan) | Sama |
 
 Nama pasien ditampilkan tersamar (mis. `RU****`). Nomor transaksi internal (No RJ, No RI, dan sebagainya) tidak
 ditampilkan.
