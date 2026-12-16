@@ -4,18 +4,20 @@
 // "Monitoring Harian" Rawat Inap (berkas pendukung klaim): tombol → modal lihat → Cetak.
 // Isi modal = blade cetak yang sama (A3 mendatar, 2 halaman, satu lembar per hari observasi).
 // Hari observasi = 07:00 s/d 06:59 besoknya (kolom jam 7 … 24, 1 … 6), mengikuti formulir kertas
-// "Monitoring Harian Intensive". Hanya MEMBACA data Observasi; baris yang belum ada isiannya di
-// EMR (CVP, EKG, posisi, pupil, kekuatan motorik, ventilator) dicetak kosong untuk ditulis tangan.
+// "Monitoring Harian Intensive". Hanya MEMBACA data Observasi. Baris khusus intensif (CVP, EKG,
+// posisi, pupil, motorik, ventilator) hanya tampil bila hari itu punya entri Jenis Observasi INTENSIF.
 
 use Livewire\Component;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Support\DpjpUtamaRI;
+use App\Support\Options\ObservasiIntensifOptions;
 
 new class extends Component {
     use EmrRITrait, MasterPasienTrait;
@@ -81,7 +83,8 @@ new class extends Component {
 
         // Gambar kop memakai path berkas (kebutuhan dompdf) → diubah jadi URL untuk browser.
         $html = str_replace(public_path(), '', view(self::VIEW_CETAK, $dataCetak)->render());
-        $gayaLayar = '<style>body{width:1530px;margin:16px;background:#fff}.kaki{display:none}.halaman-baru{margin-top:36px}</style>'
+        $gayaLayar = '<style>body{width:1530px;margin:16px;background:#fff}.kaki{display:none}.halaman-baru{margin-top:36px}'
+            . '.baris-belum-ada td{background:#fff7ed}.belum-ada{display:inline;margin-left:6px;padding:1px 5px;border-radius:4px;background:#ffedd5;color:#9a3412;font-size:9px;font-weight:bold}</style>'
             . '<script>addEventListener("DOMContentLoaded",()=>{const pas=()=>{document.body.style.zoom=Math.max(0.8,innerWidth/1580)};pas();addEventListener("resize",pas)})</script>';
 
         return str_replace('</head>', $gayaLayar . '</head>', $html);
@@ -145,6 +148,7 @@ new class extends Component {
             'perawatan' => $this->susunPerawatan((int) $this->riHdrNo, $dataDaftarRi, $selesai),
             'grafik' => $this->gambarGrafik($tandaVital, $mulai),
             'barisTandaVital' => $this->susunTandaVital($tandaVital),
+            'intensif' => $this->susunIntensif($tandaVital),
             'barisCairanMasuk' => $this->susunCairanMasuk($tandaVital),
             'cairanKeluar' => $this->susunCairanKeluar($this->entriDalamHari($observasi['pengeluaranCairan']['pengeluaranCairan'] ?? [], 'waktuPengeluaran', $mulai, $selesai)),
             'barisNyeri' => $this->susunNyeri($this->entriDalamHari($dataDaftarRi['penilaian']['nyeri'] ?? [], 'tglPenilaian', $mulai, $selesai)),
@@ -249,6 +253,10 @@ new class extends Component {
                 'gcs' => $angkaTerisi('gcs'),
                 'spo2' => $angkaTerisi('spo2Skala2') ?: $angkaTerisi('spo2'),
             ];
+            // E/V/M diisi tapi totalnya kosong (terintubasi) → jangan sisakan total dari entri sebelumnya di jam itu.
+            if (!empty($entri['intensif']['gcs']) && blank($nilaiList['gcs'])) {
+                unset($baris['gcs'][$kolom]);
+            }
             foreach ($nilaiList as $kunci => $nilai) {
                 if (filled($nilai)) {
                     $baris[$kunci][$kolom] = $nilai;
@@ -257,6 +265,46 @@ new class extends Component {
         }
 
         return $baris;
+    }
+
+    /**
+     * Isian khusus intensif per jam (yang TERAKHIR dalam satu jam dipakai), kunci baris datar
+     * ("ventilator.peep"). Null = hari ini tidak punya entri INTENSIF → barisnya tidak dicetak.
+     */
+    private function susunIntensif(array $tandaVital): ?array
+    {
+        $entriIntensif = array_filter($tandaVital, fn(array $entri) => ($entri['jenisObservasi'] ?? '') === ObservasiIntensifOptions::INTENSIF);
+        if ($entriIntensif === []) {
+            return null;
+        }
+
+        $baris = [];
+        $catatanEkg = [];
+        foreach ($entriIntensif as $entri) {
+            $isian = $entri['intensif'] ?? [];
+            $nilaiList = Arr::dot(Arr::only($isian, ['motorik', 'posisi', 'cvp', 'ventilator']));
+            if (!empty($isian['gcs'])) {
+                $nilaiList['gcsRinci'] = implode('-', array_map(fn(string $komponen) => $isian['gcs'][$komponen] ?? '?', ['e', 'v', 'm']));
+            }
+            foreach (['kanan', 'kiri'] as $sisi) {
+                $nilaiList["pupil.{$sisi}"] = trim(($isian['pupil']["{$sisi}Ukuran"] ?? '') . ' ' . ($isian['pupil']["{$sisi}Reaksi"] ?? ''));
+            }
+            // Teks EKG panjang tidak muat di kolom jam → ditulis utuh di halaman 2.
+            $ekg = $isian['ekg'] ?? '';
+            if (mb_strlen($ekg) > 16) {
+                $catatanEkg[] = ['waktu' => $entri['_waktu']->format('H:i'), 'isi' => $ekg];
+                $ekg = '*';
+            }
+            $nilaiList['ekg'] = $ekg;
+
+            foreach ($nilaiList as $kunci => $nilai) {
+                if ((string) $nilai !== '') {
+                    $baris[$kunci][$entri['_kolom']] = $nilai;
+                }
+            }
+        }
+
+        return ['baris' => $baris, 'catatanEkg' => $catatanEkg];
     }
 
     /** Cairan infus dari Observasi Lanjutan: satu baris per nama cairan, isi sel = tetesan apa adanya. */
@@ -477,8 +525,16 @@ new class extends Component {
 };
 ?>
 
-<div>
-    <x-lihat-button wire:click="lihat" label="Monitoring Harian" title="Lihat dan cetak Monitoring Harian (A3)" />
+{{-- input/change dihentikan di sini: memilih tanggal bukan isian, jangan sampai menandai tab Observasi "belum disimpan" --}}
+<div x-on:input.stop x-on:change.stop>
+    <x-tab variant="underline" wire:click="lihat" wire:loading.attr="disabled" wire:target="lihat"
+        class="inline-flex items-center gap-2" title="Lihat dan cetak Monitoring Harian (A3)">
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        Monitoring Harian
+    </x-tab>
 
     @php
         $namaModal = "monitoring-harian-ri-{$riHdrNo}";
@@ -490,7 +546,7 @@ new class extends Component {
             <x-modul-dokumen.header judul="Monitoring Harian Rawat Inap"
                 ikon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                 :namaModal="$namaModal">
-                Satu lembar = pukul 07:00 sampai 06:59 besoknya. Isi di layar sama dengan hasil cetak.
+                Satu lembar = pukul 07:00 sampai 06:59 besoknya. Tanda oranye tidak ikut tercetak.
             </x-modul-dokumen.header>
 
             <div class="relative flex-1 min-h-0 p-3 bg-gray-100 dark:bg-gray-950/40">

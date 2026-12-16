@@ -155,14 +155,6 @@ new class extends Component {
         </div>
     @endif
 
-    {{-- Monitoring Harian: lihat & cetak — di luar x-data tab supaya memilih tanggal tidak dianggap isian baru --}}
-    @if ($riHdrNo)
-        <div class="flex justify-end mb-3">
-            <livewire:pages::components.modul-dokumen.ri.monitoring-harian-ri.monitoring-harian-ri :riHdrNo="$riHdrNo"
-                wire:key="{{ $this->renderKey('modal-observasi-ri', ['monitoring-harian', $riHdrNo]) }}" />
-        </div>
-    @endif
-
     {{-- ══ 4 TAB OBSERVASI ══ --}}
     <div x-data="{
         sectionDirty: false,
@@ -268,6 +260,12 @@ new class extends Component {
                         @endif
                     </x-tab>
                 @endforeach
+
+                {{-- Monitoring Harian: bertampilan tab, tapi membuka modal lihat & cetak (tab aktif tidak berpindah) --}}
+                @if ($riHdrNo)
+                    <livewire:pages::components.modul-dokumen.ri.monitoring-harian-ri.monitoring-harian-ri :riHdrNo="$riHdrNo"
+                        wire:key="{{ $this->renderKey('modal-observasi-ri', ['monitoring-harian', $riHdrNo]) }}" />
+                @endif
             </div>
         </div>
 

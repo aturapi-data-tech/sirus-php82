@@ -34,6 +34,8 @@
         .tebal { font-weight: bold; }
         .kecil { font-size: 8px; }
         .pudar { color: #6b7280; }
+        /* Pengingat baris yang belum punya isian di SIRUS: hanya terlihat di modal (gaya layar di komponen), tidak di PDF */
+        .belum-ada { display: none; }
         .warna-nafas { color: #15803d; }
         .warna-suhu { color: #1d4ed8; }
         .warna-nadi { color: #dc2626; }
@@ -167,8 +169,8 @@
                     </tr>
                     <tr><td class="judul">BALANCE CAIRAN (cc)</td></tr>
                     @foreach (['Input' => null, 'Output' => $cairanKeluar['total'], 'Exces' => null, 'Defisit' => null] as $labelBalance => $nilaiBalance)
-                        <tr>
-                            <td class="tinggi-24 kotak">{{ $labelBalance }} : <span class="font-bold">{{ $nilaiBalance === null ? '' : $angka($nilaiBalance) }}</span></td>
+                        <tr class="{{ $labelBalance === 'Output' ? '' : 'baris-belum-ada' }}">
+                            <td class="tinggi-24 kotak">{{ $labelBalance }} : <span class="font-bold">{{ $nilaiBalance === null ? '' : $angka($nilaiBalance) }}</span>@if ($labelBalance !== 'Output') <span class="belum-ada">belum ada isiannya</span> @endif</td>
                         </tr>
                     @endforeach
                 </table>
@@ -213,29 +215,43 @@
                     @endforeach
 
                     <tr><td colspan="29" class="judul">PENUNJANG</td></tr>
-                    @foreach ([['CVP', null], ['MAP (mmHg)', 'map'], ['EKG', null], ['Gula darah acak (mg/dL)', 'gulaDarah']] as [$labelBaris, $kunciBaris])
+                    @foreach ([
+                        ['CVP (cmH2O)', 'cvp', true],
+                        ['MAP (mmHg)', 'map', false],
+                        ['EKG (* = catatan di halaman 2)', 'ekg', true],
+                        ['Gula darah acak (mg/dL)', 'gulaDarah', false],
+                    ] as [$labelBaris, $kunciBaris, $khususIntensif])
+                        @continue($khususIntensif && !$intensif)
                         <tr>
                             <td colspan="5" class="label">{{ $labelBaris }}</td>
                             @foreach ($daftarJam as $kolom => $jam)
-                                <td class="sel">{{ $kunciBaris ? $angka($barisTandaVital[$kunciBaris][$kolom] ?? '') : '' }}</td>
+                                <td class="sel {{ $kunciBaris === 'ekg' ? 'kecil' : '' }}">{{ $khususIntensif ? $intensif['baris'][$kunciBaris][$kolom] ?? '' : $angka($barisTandaVital[$kunciBaris][$kolom] ?? '') }}</td>
                             @endforeach
                         </tr>
                     @endforeach
 
                     <tr><td colspan="29" class="judul">RESPON PASIEN</td></tr>
-                    @foreach ([
-                        ['GCS', 'gcs'],
-                        ['Posisi: 1. Miring kanan  2. Miring kiri  3. Telentang', null],
-                        ['Ukuran dan reaksi pupil kanan', null],
-                        ['Ukuran dan reaksi pupil kiri', null],
-                    ] as [$labelBaris, $kunciBaris])
-                        <tr>
-                            <td colspan="5" class="label">{{ $labelBaris }}</td>
-                            @foreach ($daftarJam as $kolom => $jam)
-                                <td class="sel">{{ $kunciBaris ? $angka($barisTandaVital[$kunciBaris][$kolom] ?? '') : '' }}</td>
-                            @endforeach
-                        </tr>
-                    @endforeach
+                    <tr>
+                        <td colspan="5" class="label">GCS</td>
+                        @foreach ($daftarJam as $kolom => $jam)
+                            <td class="sel">{{ $angka($barisTandaVital['gcs'][$kolom] ?? '') }}</td>
+                        @endforeach
+                    </tr>
+                    @if ($intensif)
+                        @foreach ([
+                            'GCS rinci E-V-M (T = terintubasi)' => 'gcsRinci',
+                            'Posisi: 1. Miring kanan  2. Miring kiri  3. Telentang' => 'posisi',
+                            'Ukuran (mm) dan reaksi pupil kanan' => 'pupil.kanan',
+                            'Ukuran (mm) dan reaksi pupil kiri' => 'pupil.kiri',
+                        ] as $labelBaris => $kunciBaris)
+                            <tr>
+                                <td colspan="5" class="label">{{ $labelBaris }}</td>
+                                @foreach ($daftarJam as $kolom => $jam)
+                                    <td class="sel">{{ $intensif['baris'][$kunciBaris][$kolom] ?? '' }}</td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    @endif
 
                     <tr>
                         <td class="judul">CAIRAN MASUK: KOLOID / KRISTALOID</td>
@@ -261,8 +277,8 @@
                         </tr>
                     @endfor
                     @foreach (['Oral (cc)', 'NGT / Sonde (cc)', 'Jumlah masuk (cc)', 'Kumulatif masuk (cc)'] as $labelBaris)
-                        <tr>
-                            <td colspan="5" class="label">{{ $labelBaris }}</td>
+                        <tr class="baris-belum-ada">
+                            <td colspan="5" class="label">{{ $labelBaris }} <span class="belum-ada">belum ada isiannya</span></td>
                             @foreach ($daftarJam as $jam)
                                 <td class="sel"></td>
                             @endforeach
@@ -318,17 +334,19 @@
                     <td class="sel kecil">{{ $barisNyeri[$kolom] ?? '' }}</td>
                 @endforeach
             </tr>
-            @foreach (['Ekstremitas superior', 'Ekstremitas inferior'] as $ekstremitas)
-                @foreach (['Kanan', 'Kiri'] as $sisi)
-                    <tr>
-                        <td class="label">Kekuatan motorik: {{ $ekstremitas }}</td>
-                        <td class="sel">{{ $sisi }}</td>
-                        @foreach ($daftarJam as $jam)
-                            <td class="sel"></td>
-                        @endforeach
-                    </tr>
+            @if ($intensif)
+                @foreach (['superior', 'inferior'] as $ekstremitas)
+                    @foreach (['Kanan', 'Kiri'] as $sisi)
+                        <tr>
+                            <td class="label">Kekuatan motorik: Ekstremitas {{ $ekstremitas }}</td>
+                            <td class="sel">{{ $sisi }}</td>
+                            @foreach ($daftarJam as $kolom => $jam)
+                                <td class="sel">{{ $intensif['baris']["motorik.{$ekstremitas}{$sisi}"][$kolom] ?? '' }}</td>
+                            @endforeach
+                        </tr>
+                    @endforeach
                 @endforeach
-            @endforeach
+            @endif
             @foreach (['Terapi oksigen: cara pemberian' => 'alat', 'Terapi oksigen: aliran per menit' => 'aliran'] as $labelBaris => $kunciBaris)
                 <tr>
                     <td colspan="2" class="label">{{ $labelBaris }}</td>
@@ -338,15 +356,36 @@
                 </tr>
             @endforeach
 
-            <tr><td colspan="26" class="judul">PARAMETER VENTILATOR</td></tr>
-            @foreach (['SpO2 (%)', 'Modus ventilasi', 'FiO2', 'Tidal volume / flow rate', 'PEEP', 'Rate', 'I : E ratio', 'VTe (volume tidal ekspirasi)', 'MV (minute volume)', 'Ftot (frekuensi total)'] as $urutan => $labelBaris)
+            @if ($intensif)
+                <tr><td colspan="26" class="judul">PARAMETER VENTILATOR</td></tr>
+            @endif
+            <tr>
+                <td colspan="2" class="label">SpO2 (%)</td>
+                @foreach ($daftarJam as $kolom => $jam)
+                    <td class="sel">{{ $angka($barisTandaVital['spo2'][$kolom] ?? '') }}</td>
+                @endforeach
+            </tr>
+            @if ($intensif)
+                @foreach (\App\Support\Options\ObservasiIntensifOptions::VENTILATOR as $kunciBaris => $isian)
+                    <tr>
+                        <td colspan="2" class="label">{{ $isian['label'] }}{{ $isian['satuan'] !== '' ? ' (' . $isian['satuan'] . ')' : '' }}</td>
+                        @foreach ($daftarJam as $kolom => $jam)
+                            <td class="sel {{ isset($isian['min']) ? '' : 'kecil' }}">{{ $intensif['baris']["ventilator.{$kunciBaris}"][$kolom] ?? '' }}</td>
+                        @endforeach
+                    </tr>
+                @endforeach
+            @endif
+
+            @if (!empty($intensif['catatanEkg']))
                 <tr>
-                    <td colspan="2" class="label">{{ $labelBaris }}</td>
-                    @foreach ($daftarJam as $kolom => $jam)
-                        <td class="sel">{{ $urutan === 0 ? $angka($barisTandaVital['spo2'][$kolom] ?? '') : '' }}</td>
-                    @endforeach
+                    <td colspan="2" class="label">Catatan EKG (* di halaman 1)</td>
+                    <td colspan="24" class="label kecil">
+                        @foreach ($intensif['catatanEkg'] as $catatan)
+                            <span class="font-bold">{{ $catatan['waktu'] }}</span> {{ $catatan['isi'] }}{{ $loop->last ? '' : ' · ' }}
+                        @endforeach
+                    </td>
                 </tr>
-            @endforeach
+            @endif
 
             <tr>
                 <td class="judul">OBAT-OBATAN (nama dan rute)</td>

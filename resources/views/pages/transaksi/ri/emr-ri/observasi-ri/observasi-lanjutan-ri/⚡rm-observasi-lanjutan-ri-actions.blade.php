@@ -8,7 +8,9 @@ use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Support\Ews\EwsDefault;
 use App\Support\Ews\EwsMaster;
 use App\Support\Ews\EwsSkor;
+use App\Support\Options\ObservasiIntensifOptions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Carbon\Carbon;
 use Livewire\Attributes\On;
 
@@ -65,6 +67,16 @@ new class extends Component {
     /** Kunci entri yang BUKAN parameter EWS (dirender di baris TTV, bukan baris EWS). */
     private const KUNCI_TTV = ['cairan', 'tetesan', 'sistolik', 'distolik', 'frekuensiNafas', 'frekuensiNadi', 'suhu', 'spo2', 'gda', 'gcs', 'waktuPemeriksaan', 'pemeriksa', 'alatOksigen'];
 
+    /*
+     | ── JENIS OBSERVASI ──
+     | UMUM = isian bawaan semua unit; INTENSIF menambah bagian khusus (GCS E/V/M, pupil, motorik,
+     | ventilator, dst.). Disimpan PER ENTRI, jadi catatan ICU tetap utuh saat pasien pindah kamar.
+     | Isian intensif sengaja di properti sendiri: updatedEwsVarian() mengosongkan kunci non-TTV
+     | di $formEntryObservasi.
+     */
+    public string $jenisObservasi = ObservasiIntensifOptions::UMUM;
+    public array $formIntensif = [];
+
     public string $ewsVarian = 'DEWASA';
     public ?int $umurHari = null;
     public ?int $umurBulan = null;
@@ -76,6 +88,7 @@ new class extends Component {
     public function mount(): void
     {
         $this->registerAreas(['modal-observasi-lanjutan-ri']);
+        $this->formIntensif = ObservasiIntensifOptions::kosong();
     }
 
     /*
@@ -188,6 +201,158 @@ new class extends Component {
         $this->hitungPratinjauEws();
     }
 
+    /** Pilihan awal = jenis pada entri terbaru pasien ini; belum ada entri → UMUM. */
+    private function jenisObservasiTerakhir(): string
+    {
+        $terakhir = collect($this->daftarObservasiLanjutan)
+            ->sortByDesc(fn($entri) => strtotime(str_replace('/', '-', $entri['waktuPemeriksaan'] ?? '')) ?: 0)
+            ->first();
+        $jenis = (string) ($terakhir['jenisObservasi'] ?? '');
+
+        return array_key_exists($jenis, ObservasiIntensifOptions::JENIS) ? $jenis : ObservasiIntensifOptions::UMUM;
+    }
+
+    public function updatedJenisObservasi(string $jenis): void
+    {
+        if (!array_key_exists($jenis, ObservasiIntensifOptions::JENIS)) {
+            $this->jenisObservasi = ObservasiIntensifOptions::UMUM;
+        }
+        $this->formIntensif = ObservasiIntensifOptions::kosong();
+        $this->resetValidation();
+    }
+
+    /** E/V/M berubah → kotak GCS (total) ikut; V = T atau belum lengkap → total dikosongkan. */
+    public function updatedFormIntensif(mixed $nilai, ?string $kunci = null): void
+    {
+        if (str_starts_with((string) $kunci, 'gcs.')) {
+            $this->formEntryObservasi['gcs'] = (string) (ObservasiIntensifOptions::totalGcs($this->formIntensif['gcs']) ?? '');
+            $this->hitungPratinjauEws();
+        }
+    }
+
+    public function gcsDariKomponen(): bool
+    {
+        return $this->jenisObservasi === ObservasiIntensifOptions::INTENSIF
+            && ObservasiIntensifOptions::hanyaTerisi($this->formIntensif['gcs'] ?? []) !== [];
+    }
+
+    /** Setelan ventilator dari entri terbaru yang mengisinya (urut waktu pemeriksaan, bukan urutan simpan). */
+    private function ventilatorTerakhir(): ?array
+    {
+        $entri = collect($this->daftarObservasiLanjutan)
+            ->filter(fn($entri) => !empty($entri['intensif']['ventilator']))
+            ->sortByDesc(fn($entri) => strtotime(str_replace('/', '-', $entri['waktuPemeriksaan'] ?? '')) ?: 0)
+            ->first();
+
+        return $entri === null ? null : ['waktu' => $entri['waktuPemeriksaan'] ?? '-', 'setelan' => $entri['intensif']['ventilator']];
+    }
+
+    public function waktuVentilatorTerakhir(): ?string
+    {
+        return $this->ventilatorTerakhir()['waktu'] ?? null;
+    }
+
+    public function salinVentilatorTerakhir(): void
+    {
+        $terakhir = $this->ventilatorTerakhir();
+        if ($this->isFormLocked || $terakhir === null) {
+            return;
+        }
+        $kosong = ObservasiIntensifOptions::kosong()['ventilator'];
+        $this->formIntensif['ventilator'] = array_merge($kosong, array_intersect_key($terakhir['setelan'], $kosong));
+        $this->dispatch('toast', type: 'info', message: 'Setelan ventilator disalin dari ' . $terakhir['waktu'] . '. Periksa lagi sebelum Simpan.');
+    }
+
+    /** Aturan & label isian khusus intensif — semuanya opsional, hanya dicek bentuk & batasnya. */
+    private function aturanIntensif(): array
+    {
+        if ($this->jenisObservasi !== ObservasiIntensifOptions::INTENSIF) {
+            return [[], []];
+        }
+
+        $rules = [
+            'formIntensif.pupil.kananUkuran' => 'nullable|numeric|between:1,10',
+            'formIntensif.pupil.kiriUkuran' => 'nullable|numeric|between:1,10',
+            'formIntensif.pupil.kananReaksi' => ['nullable', Rule::in(array_keys(ObservasiIntensifOptions::REAKSI_PUPIL))],
+            'formIntensif.pupil.kiriReaksi' => ['nullable', Rule::in(array_keys(ObservasiIntensifOptions::REAKSI_PUPIL))],
+            'formIntensif.posisi' => ['nullable', Rule::in(array_keys(ObservasiIntensifOptions::POSISI))],
+            'formIntensif.cvp' => 'nullable|numeric|between:-20,60',
+            'formIntensif.ekg' => 'nullable|string|max:100',
+        ];
+        $attributes = [
+            'formIntensif.pupil.kananUkuran' => 'Ukuran pupil kanan',
+            'formIntensif.pupil.kiriUkuran' => 'Ukuran pupil kiri',
+            'formIntensif.pupil.kananReaksi' => 'Reaksi pupil kanan',
+            'formIntensif.pupil.kiriReaksi' => 'Reaksi pupil kiri',
+            'formIntensif.posisi' => 'Posisi',
+            'formIntensif.cvp' => 'CVP',
+            'formIntensif.ekg' => 'EKG',
+        ];
+        foreach (ObservasiIntensifOptions::GCS as $kode => $komponen) {
+            // Salah satu E/V/M diisi → ketiganya wajib, supaya totalnya tidak setengah jadi.
+            $rules["formIntensif.gcs.{$kode}"] = [$this->gcsDariKomponen() ? 'required' : 'nullable', Rule::in(array_keys($komponen['pilihan']))];
+            $attributes["formIntensif.gcs.{$kode}"] = $komponen['label'];
+        }
+        foreach (ObservasiIntensifOptions::MOTORIK as $kode => $label) {
+            $rules["formIntensif.motorik.{$kode}"] = ['nullable', Rule::in(ObservasiIntensifOptions::KEKUATAN_MOTORIK)];
+            $attributes["formIntensif.motorik.{$kode}"] = 'Motorik ' . strtolower($label);
+        }
+        foreach (ObservasiIntensifOptions::VENTILATOR as $kode => $isian) {
+            $rules["formIntensif.ventilator.{$kode}"] = isset($isian['min'])
+                ? "nullable|numeric|between:{$isian['min']},{$isian['max']}"
+                : 'nullable|string|max:30';
+            $attributes["formIntensif.ventilator.{$kode}"] = $isian['label'];
+        }
+
+        return [$rules, $attributes];
+    }
+
+    protected function rules(): array
+    {
+        return [
+            'jenisObservasi' => ['required', Rule::in(array_keys(ObservasiIntensifOptions::JENIS))],
+            'formEntryObservasi.waktuPemeriksaan' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryObservasi.sistolik' => 'required|numeric',
+            'formEntryObservasi.distolik' => 'required|numeric',
+            'formEntryObservasi.frekuensiNafas' => 'required|numeric',
+            'formEntryObservasi.frekuensiNadi' => 'required|numeric',
+            'formEntryObservasi.suhu' => 'required|numeric',
+            'formEntryObservasi.spo2' => 'required|numeric',
+            'formEntryObservasi.spo2Skala2' => 'nullable|numeric',
+            ...$this->aturanEws()[0],
+            ...$this->aturanIntensif()[0],
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'required' => ':attribute wajib diisi.',
+            'numeric' => ':attribute harus berupa angka.',
+            'date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'between' => ':attribute harus antara :min dan :max.',
+            'max' => ':attribute maksimal :max karakter.',
+            'in' => ':attribute tidak dikenal.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'jenisObservasi' => 'Jenis Observasi',
+            'formEntryObservasi.waktuPemeriksaan' => 'Waktu Pemeriksaan',
+            'formEntryObservasi.sistolik' => 'Sistolik',
+            'formEntryObservasi.distolik' => 'Diastolik',
+            'formEntryObservasi.frekuensiNafas' => 'Frekuensi Nafas',
+            'formEntryObservasi.frekuensiNadi' => 'Frekuensi Nadi',
+            'formEntryObservasi.suhu' => 'Suhu',
+            'formEntryObservasi.spo2' => 'SpO₂',
+            'formEntryObservasi.spo2Skala2' => 'SpO₂ skala 2',
+            ...$this->aturanEws()[1],
+            ...$this->aturanIntensif()[1],
+        ];
+    }
+
     /** Aturan validasi parameter EWS wajib untuk varian aktif — dari master, bukan hard-code. */
     private function aturanEws(): array
     {
@@ -223,6 +388,7 @@ new class extends Component {
         $this->muatDariDokumen($data);
 
         $this->isFormLocked = $this->checkEmrRIStatus($riHdrNo);
+        $this->jenisObservasi = $this->jenisObservasiTerakhir();
         $this->tentukanUmurDanVarian($data['regNo'] ?? null);
         $this->setWaktuPemeriksaan();
         $this->incrementVersion('modal-observasi-lanjutan-ri');
@@ -243,36 +409,14 @@ new class extends Component {
         }
 
         $this->formEntryObservasi['pemeriksa'] = auth()->user()->myuser_name ?? '';
-        [$aturanEws, $atributEws] = $this->aturanEws();
-        $this->validateWithToast(
-            [
-                'formEntryObservasi.waktuPemeriksaan' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryObservasi.sistolik' => 'required|numeric',
-                'formEntryObservasi.distolik' => 'required|numeric',
-                'formEntryObservasi.frekuensiNafas' => 'required|numeric',
-                'formEntryObservasi.frekuensiNadi' => 'required|numeric',
-                'formEntryObservasi.suhu' => 'required|numeric',
-                'formEntryObservasi.spo2' => 'required|numeric',
-                'formEntryObservasi.spo2Skala2' => 'nullable|numeric',
-                ...$aturanEws,
-            ],
-            [
-                'required' => ':attribute wajib diisi.',
-                'numeric' => ':attribute harus berupa angka.',
-                'date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
-            ],
-            [
-                'formEntryObservasi.waktuPemeriksaan' => 'Waktu Pemeriksaan',
-                'formEntryObservasi.sistolik' => 'Sistolik',
-                'formEntryObservasi.distolik' => 'Diastolik',
-                'formEntryObservasi.frekuensiNafas' => 'Frekuensi Nafas',
-                'formEntryObservasi.frekuensiNadi' => 'Frekuensi Nadi',
-                'formEntryObservasi.suhu' => 'Suhu',
-                'formEntryObservasi.spo2' => 'SpO₂',
-                'formEntryObservasi.spo2Skala2' => 'SpO₂ skala 2',
-                ...$atributEws,
-            ],
-        );
+        $this->validateWithToast();
+
+        $intensif = $this->jenisObservasi === ObservasiIntensifOptions::INTENSIF
+            ? ObservasiIntensifOptions::hanyaTerisi($this->formIntensif)
+            : [];
+        if (isset($intensif['gcs'])) {
+            $this->formEntryObservasi['gcs'] = (string) (ObservasiIntensifOptions::totalGcs($intensif['gcs']) ?? '');
+        }
 
         // Skor EWS dihitung SEKALI di sini dan disimpan bersama entri.
         $hasilEws = $this->ewsTersedia()
@@ -284,7 +428,7 @@ new class extends Component {
         }
 
         try {
-            DB::transaction(function () use ($hasilEws) {
+            DB::transaction(function () use ($hasilEws, $intensif) {
                 // 1. Lock row
                 $this->lockRIRow($this->riHdrNo);
 
@@ -316,6 +460,8 @@ new class extends Component {
                     'spo2Skala2' => $this->formEntryObservasi['spo2Skala2'] === '' ? null : (int) $this->formEntryObservasi['spo2Skala2'],
                     'ewsVarian' => $this->ewsVarian,
                     'ews' => $hasilEws,
+                    'jenisObservasi' => $this->jenisObservasi,
+                    ...($intensif === [] ? [] : ['intensif' => $intensif]),
                 ]);
 
                 // 6. Simpan JSON
@@ -328,6 +474,7 @@ new class extends Component {
             });
 
             $this->reset(['formEntryObservasi', 'ewsPratinjau']);
+            $this->formIntensif = ObservasiIntensifOptions::kosong();
             $this->setWaktuPemeriksaan();
             $this->incrementVersion('modal-observasi-lanjutan-ri');
             $this->dispatch('refresh-after-ri.saved', tab: 'observasi', subTab: 'ttv');
@@ -386,6 +533,7 @@ new class extends Component {
         $this->isFormLocked = false;
         $this->daftarObservasiLanjutan = [];
         $this->reset(['formEntryObservasi', 'ewsPratinjau']);
+        $this->formIntensif = ObservasiIntensifOptions::kosong();
     }
 };
 ?>
@@ -410,6 +558,17 @@ new class extends Component {
             {{-- FORM INPUT --}}
             @if (!$isFormLocked)
                 <div class="p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-surface-soft dark:bg-gray-800/40">
+                    {{-- JENIS OBSERVASI: dipilih perawat; pilihan awal mengikuti entri terakhir. INTENSIF memunculkan bagian khusus di bawah TTV. --}}
+                    <div class="flex flex-wrap items-center gap-2 pb-3 mb-3 border-b border-hairline dark:border-gray-700">
+                        <span class="text-sm font-semibold text-body dark:text-gray-300">Jenis Observasi</span>
+                        <x-select-input wire:model.live="jenisObservasi" class="!w-auto" aria-label="Jenis Observasi">
+                            @foreach (ObservasiIntensifOptions::JENIS as $kodeJenis => $labelJenis)
+                                <option value="{{ $kodeJenis }}">{{ $labelJenis }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <span class="text-xs text-muted dark:text-gray-400">Pilih Intensif untuk menampilkan isian tambahan.</span>
+                    </div>
+
                     {{-- BARIS EWS: parameter tambahan varian aktif (dari master, bukan hard-code) — skor dihitung
                          otomatis saat Simpan. Enter di dalam baris ini pindah ke field berikutnya; di field terakhir turun ke baris TTV.
                          Tidak tampil bila master EWS belum ada di environment (DDL belum jalan) — TTV tetap bisa disimpan. --}}
@@ -607,11 +766,119 @@ new class extends Component {
                         <div class="flex flex-col">
                             <x-input-label class="mb-1">GCS<br>&nbsp;</x-input-label>
                             <x-text-input wire:model.blur="formEntryObservasi.gcs" type="number"
-                                class="w-full mt-auto" x-ref="olGcs"
-                                x-on:keydown.enter.prevent="$el.blur(); $wire.addObservasiLanjutan()" />
+                                class="w-full mt-auto" x-ref="olGcs" :disabled="$this->gcsDariKomponen()"
+                                x-on:keydown.enter.prevent="const intensif = document.getElementById('intensif-ri-first'); if (intensif) { intensif.focus() } else { $el.blur(); $wire.addObservasiLanjutan() }" />
                             <x-input-error :messages="$errors->get('formEntryObservasi.gcs')" class="mt-1" />
                         </div>
                     </div>
+
+                    {{-- KHUSUS INTENSIF: semua opsional. Enter pindah ke isian berikutnya; di isian terakhir = Simpan. --}}
+                    @if ($jenisObservasi === ObservasiIntensifOptions::INTENSIF)
+                        <div class="pt-3 mt-3 space-y-3 border-t border-hairline dark:border-gray-700" wire:key="observasi-intensif-ri"
+                            x-on:keydown.enter.prevent="
+                                const sel = 'input:not([type=hidden]), select';
+                                if (!$event.target.matches(sel)) return;
+                                const els = [...$el.querySelectorAll(sel)].filter(x => !x.disabled && x.offsetParent !== null);
+                                const i = els.indexOf($event.target);
+                                if (i > -1 && i < els.length - 1) { els[i + 1].focus() } else { $event.target.blur(); $wire.addObservasiLanjutan() }">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-semibold text-body dark:text-gray-300">Khusus Intensif</span>
+                                <span class="text-xs text-muted dark:text-gray-400">Isi yang diperiksa saja. E, V, M terisi: GCS dihitung otomatis; V = T (terintubasi): total GCS dikosongkan.</span>
+                            </div>
+
+                            <div class="grid items-stretch grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
+                                @foreach (ObservasiIntensifOptions::GCS as $kode => $komponen)
+                                    <div class="flex flex-col" wire:key="intensif-gcs-{{ $kode }}">
+                                        <x-input-label class="mb-1" :value="$komponen['label']" />
+                                        <x-select-input wire:model.live="formIntensif.gcs.{{ $kode }}" class="w-full mt-auto"
+                                            :error="$errors->has('formIntensif.gcs.' . $kode)" :id="$loop->first ? 'intensif-ri-first' : null">
+                                            <option value="">—</option>
+                                            @foreach ($komponen['pilihan'] as $nilaiPilihan => $labelPilihan)
+                                                <option value="{{ $nilaiPilihan }}">{{ $labelPilihan }}</option>
+                                            @endforeach
+                                        </x-select-input>
+                                        <x-input-error :messages="$errors->get('formIntensif.gcs.' . $kode)" class="mt-1" />
+                                    </div>
+                                @endforeach
+                                @foreach (['kanan' => 'Pupil kanan', 'kiri' => 'Pupil kiri'] as $sisi => $labelSisi)
+                                    <div class="flex flex-col" wire:key="intensif-pupil-ukuran-{{ $sisi }}">
+                                        <x-input-label class="mb-1" :value="$labelSisi . ' (mm)'" />
+                                        <x-text-input wire:model="formIntensif.pupil.{{ $sisi }}Ukuran" type="number" step="0.5"
+                                            class="w-full mt-auto" :error="$errors->has('formIntensif.pupil.' . $sisi . 'Ukuran')" />
+                                        <x-input-error :messages="$errors->get('formIntensif.pupil.' . $sisi . 'Ukuran')" class="mt-1" />
+                                    </div>
+                                    <div class="flex flex-col" wire:key="intensif-pupil-reaksi-{{ $sisi }}">
+                                        <x-input-label class="mb-1" :value="'Reaksi ' . $sisi" />
+                                        <x-select-input wire:model="formIntensif.pupil.{{ $sisi }}Reaksi" class="w-full mt-auto"
+                                            :error="$errors->has('formIntensif.pupil.' . $sisi . 'Reaksi')">
+                                            <option value="">—</option>
+                                            @foreach (ObservasiIntensifOptions::REAKSI_PUPIL as $nilaiPilihan => $labelPilihan)
+                                                <option value="{{ $nilaiPilihan }}">{{ $labelPilihan }}</option>
+                                            @endforeach
+                                        </x-select-input>
+                                        <x-input-error :messages="$errors->get('formIntensif.pupil.' . $sisi . 'Reaksi')" class="mt-1" />
+                                    </div>
+                                @endforeach
+                                <div class="flex flex-col">
+                                    <x-input-label class="mb-1" value="Posisi" />
+                                    <x-select-input wire:model="formIntensif.posisi" class="w-full mt-auto" :error="$errors->has('formIntensif.posisi')">
+                                        <option value="">—</option>
+                                        @foreach (ObservasiIntensifOptions::POSISI as $nilaiPilihan => $labelPilihan)
+                                            <option value="{{ $nilaiPilihan }}">{{ $labelPilihan }}</option>
+                                        @endforeach
+                                    </x-select-input>
+                                    <x-input-error :messages="$errors->get('formIntensif.posisi')" class="mt-1" />
+                                </div>
+                                @foreach (ObservasiIntensifOptions::MOTORIK as $kode => $labelMotorik)
+                                    <div class="flex flex-col" wire:key="intensif-motorik-{{ $kode }}">
+                                        <x-input-label class="mb-1" :value="'Motorik ' . strtolower($labelMotorik)" />
+                                        <x-select-input wire:model="formIntensif.motorik.{{ $kode }}" class="w-full mt-auto"
+                                            :error="$errors->has('formIntensif.motorik.' . $kode)">
+                                            <option value="">—</option>
+                                            @foreach (ObservasiIntensifOptions::KEKUATAN_MOTORIK as $nilaiPilihan)
+                                                <option value="{{ $nilaiPilihan }}">{{ $nilaiPilihan }}</option>
+                                            @endforeach
+                                        </x-select-input>
+                                        <x-input-error :messages="$errors->get('formIntensif.motorik.' . $kode)" class="mt-1" />
+                                    </div>
+                                @endforeach
+                                <div class="flex flex-col">
+                                    <x-input-label class="mb-1" value="CVP (cmH₂O)" />
+                                    <x-text-input wire:model="formIntensif.cvp" type="number" step="0.5" class="w-full mt-auto"
+                                        :error="$errors->has('formIntensif.cvp')" />
+                                    <x-input-error :messages="$errors->get('formIntensif.cvp')" class="mt-1" />
+                                </div>
+                                <div class="flex flex-col col-span-2 xl:col-span-3">
+                                    <x-input-label class="mb-1" value="EKG" />
+                                    <x-text-input wire:model="formIntensif.ekg" maxlength="100" placeholder="Irama / gambaran EKG" class="w-full mt-auto"
+                                        :error="$errors->has('formIntensif.ekg')" />
+                                    <x-input-error :messages="$errors->get('formIntensif.ekg')" class="mt-1" />
+                                </div>
+                            </div>
+
+                            @php $waktuVentilatorTerakhir = $this->waktuVentilatorTerakhir(); @endphp
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-semibold text-body dark:text-gray-300">Ventilator</span>
+                                @if ($waktuVentilatorTerakhir)
+                                    <x-secondary-button type="button" wire:click.prevent="salinVentilatorTerakhir" wire:loading.attr="disabled"
+                                        wire:target="salinVentilatorTerakhir">
+                                        Salin setelan {{ $waktuVentilatorTerakhir }}
+                                    </x-secondary-button>
+                                @endif
+                            </div>
+                            <div class="grid items-stretch grid-cols-2 gap-2 md:grid-cols-5 xl:grid-cols-9">
+                                @foreach (ObservasiIntensifOptions::VENTILATOR as $kode => $isian)
+                                    <div class="flex flex-col" wire:key="intensif-ventilator-{{ $kode }}">
+                                        <x-input-label class="mb-1" :value="$isian['label']" />
+                                        <x-text-input wire:model="formIntensif.ventilator.{{ $kode }}" :type="isset($isian['min']) ? 'number' : 'text'"
+                                            step="0.1" maxlength="30" :placeholder="$isian['satuan']" class="w-full mt-auto"
+                                            :error="$errors->has('formIntensif.ventilator.' . $kode)" />
+                                        <x-input-error :messages="$errors->get('formIntensif.ventilator.' . $kode)" class="mt-1" />
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
 
                 </div>
             @endif
@@ -672,6 +939,9 @@ new class extends Component {
                                     <td class="px-4 py-3 whitespace-nowrap">
                                         <div class="font-mono">{{ $item['waktuPemeriksaan'] ?? '-' }}</div>
                                         <div class="text-xs text-muted-soft">{{ $item['pemeriksa'] ?? '-' }}</div>
+                                        @if (($item['jenisObservasi'] ?? '') === ObservasiIntensifOptions::INTENSIF)
+                                            <x-badge variant="info">Intensif</x-badge>
+                                        @endif
                                     </td>
                                     <td class="px-4 py-3 whitespace-nowrap">
                                         <div>{{ filled($item['cairan'] ?? null) ? $item['cairan'] : '-' }}</div>
@@ -691,6 +961,9 @@ new class extends Component {
                                             <span>GDA <b>{{ filled($item['gda'] ?? null) ? $item['gda'] : '-' }}</b> <span class="text-xs text-muted-soft">mg/dL</span></span>
                                             <span>GCS <b>{{ filled($item['gcs'] ?? null) ? $item['gcs'] : '-' }}</b> · {{ filled($item['kesadaran'] ?? null) ? $item['kesadaran'] : '-' }}{!! $ewsSkorSel('kesadaran') !!}</span>
                                         </div>
+                                        @foreach (ObservasiIntensifOptions::ringkas($item['intensif'] ?? null) as $judulRingkas => $isiRingkas)
+                                            <div class="max-w-3xl text-sm whitespace-normal"><span class="text-muted dark:text-gray-400">{{ $judulRingkas }}</span> {{ $isiRingkas }}</div>
+                                        @endforeach
                                     </td>
                                     <td class="px-4 py-3 whitespace-nowrap">
                                         @if ($ewsItem)
