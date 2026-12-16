@@ -183,6 +183,8 @@ dicatat di bagian **Implementasi & Evaluasi**; semuanya terlihat di **Riwayat As
 
 Tab **Observasi** punya sub-tab **Pemberian Obat & Cairan**, **Pengeluaran Cairan**, **Pemakaian Oksigen**,
 **Alat Invasif & Tirah Baring**, dan **Observasi Lanjutan**. Angka hijau di samping nama sub-tab = jumlah catatan.
+Tab paling kanan, **Monitoring Harian**, membuka lembar per jam siap cetak (A3) yang tersusun dari catatan-catatan ini —
+lihat [Bagian 40](40-observasi-intensif-monitoring-harian.md).
 
 Cara mengisi empat sub-tab pertama sama:
 
@@ -252,6 +254,9 @@ Kolom **Lama** = jumlah hari kalender (hari pemasangan = hari ke-1); tertulis *(
 #### Observasi Lanjutan & EWS
 
 Di **Observasi Lanjutan** perawat mencatat tanda vital berkala, dan SIRUS memberi **skor peringatan dini (EWS)**.
+
+> 💡 Pasien ICU / PICU / HCU: pilih **Jenis Observasi** = *Intensif* untuk menampilkan isian GCS E/V/M, pupil, motorik,
+> CVP, EKG, dan ventilator. Cara lengkapnya di [Bagian 40](40-observasi-intensif-monitoring-harian.md).
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|

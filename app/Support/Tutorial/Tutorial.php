@@ -50,7 +50,7 @@ final class Tutorial
         ['judul' => 'Sesi 1 · Rawat Jalan', 'untuk' => 'Pendaftaran, perawat & dokter poli', 'bagian' => ['01', '39', '02', '03']],
         ['judul' => 'Sesi 2 · Penunjang', 'untuk' => 'Laboratorium, radiologi, dokter', 'bagian' => ['04', '05']],
         ['judul' => 'Sesi 3 · UGD', 'untuk' => 'Pendaftaran, perawat & dokter UGD', 'bagian' => ['06', '07']],
-        ['judul' => 'Sesi 4 · Rawat Inap', 'untuk' => 'Admisi, perawat ruangan, DPJP, gizi', 'bagian' => ['08', '09', '10', '30']],
+        ['judul' => 'Sesi 4 · Rawat Inap', 'untuk' => 'Admisi, perawat ruangan, DPJP, gizi', 'bagian' => ['08', '09', '40', '10', '30']],
         ['judul' => 'Sesi 5 · Kamar Operasi & Transfer', 'untuk' => 'Tim OK, petugas RJ/UGD/RI', 'bagian' => ['11', '12']],
         ['judul' => 'Dokumen & Arsip Rekam Medis', 'untuk' => 'Dokter, perawat/bidan RJ/UGD/RI, MR · Bagian 38: Manager Medis & MR', 'bagian' => ['37', '38']],
         ['judul' => 'Sesi 6 · Apotek', 'untuk' => 'Apoteker & asisten apoteker', 'bagian' => ['20', '21', '31']],
@@ -111,6 +111,7 @@ final class Tutorial
         '37' => ['dokter', 'perawat', 'mr'],
         '38' => ['mr'],
         '39' => ['mr', 'tu', 'supervisor tu'],
+        '40' => ['perawat', 'dokter', 'casemix'],
     ];
 
     /** @return list<string> role user yang login (huruf kecil, trim — ada nama role bertrailing spasi) */
