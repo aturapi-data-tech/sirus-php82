@@ -176,7 +176,7 @@ new class extends Component {
             </div>
 
             {{-- BODY --}}
-            <div class="flex-1 px-4 py-4 bg-surface-soft dark:bg-gray-950/20">
+            <div class="flex-1 px-4 py-3 bg-surface-soft dark:bg-gray-950/20">
                 <div class="max-w-full mx-auto">
                     <div
                         class="p-4 space-y-6 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700">
@@ -184,7 +184,7 @@ new class extends Component {
                         {{-- TAB NAVIGATOR --}}
                         <div x-data="{ activeTab: @js($tabAwal) }">
 
-                            <div class="border-b border-hairline dark:border-gray-700 mb-4">
+                            <div class="border-b border-hairline dark:border-gray-700 mb-3">
                                 <div class="flex flex-wrap gap-1 -mb-px">
 
                                     {{-- Surat Keterangan --}}
@@ -570,7 +570,7 @@ new class extends Component {
 
             {{-- FOOTER --}}
             <div
-                class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
+                class="sticky bottom-0 z-10 px-6 py-2.5 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
                 <div class="flex justify-end gap-3">
                     <x-secondary-button wire:click="closeModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
                     {{-- @if (!$isFormLocked)

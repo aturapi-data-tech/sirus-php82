@@ -180,7 +180,7 @@ Kartu setiap modul multi-entri memakai satu bentuk tabel, acuannya
 
 `kartu` = kotak gulir `max-h-[32rem]` (semua entri tampil, kartu tidak memanjang). `:kolom` = label berurutan; berkunci teks = label ⇒ kelas tambahan (`text-center`, `w-64`); label `''` =
 kolom panah rincian (`w-8 px-2`). Slot `atas` = baris tombol di atas tabel di dalam kartu (Catatan Terapi
-Neonatal). `baris-kosong`: `:kolom` (colspan) + `pesan` (default "Belum ada data tersimpan"). Case Manager
+Neonatal). `baris-kosong`: `:kolom` (colspan) + `pesan` (default "Belum ada data"). Case Manager
 dikecualikan (Form B bersarang di baris Form A). Tabel bersarang di baris rincian tetap ditulis biasa. Disapu ke 63 modul dua layar pada 2026-09-08 (commit 81f60f88,
 eab5fdbe, 8a941775). Kalau membuat modul baru, salin dari sana; jangan bikin varian.
 
@@ -203,6 +203,10 @@ eab5fdbe, 8a941775). Kalau membuat modul baru, salin dari sana; jangan bikin var
   `:nama` wajib `?? ''` bila kuncinya bisa tak ada (prop dievaluasi langsung, bukan di dalam @if).
   `status-entri`: `labelDraft` (Identifikasi Bayi "Belum TTD"). Pengecualian yang sengaja ditulis tangan:
   Pelaporan ESO (baris "dibuat: …" di bawah badge) & Formulir Penjaminan (kode petugas).
+- **Tab berisi banyak formulir = `<x-modul-dokumen.kelompok-formulir>`** (2026-12-17; Pelayanan Bedah RJ/UGD/RI,
+  VK / Kebidanan UGD/RI): menu formulir di kiri, kartu + tabel di kanan. Prop `formulir` (key, label, fase, pengisi,
+  ket, icon) + `alur`; slot `caraIsi` (butir `<li>` panduan); slot bawaan = `<div x-show="subTab === '{key}'">`
+  per formulir. Formulir baru = tambah satu baris daftar + satu panel, jangan menyalin menunya.
 - **Aksi = komponen `<x-modul-dokumen.aksi-entri>`** (BAKU 2026-09-15, 64 titik) — jangan tulis tombol
   sendiri. Aturan di bawah sudah ada di dalamnya:
 

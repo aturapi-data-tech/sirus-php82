@@ -42,78 +42,18 @@ new class extends Component {
         ['key' => 'identifikasiBayi', 'label' => 'Identifikasi Bayi', 'fase' => 'Neonatal', 'pengisi' => 'Perawat / Bidan', 'ket' => 'Gelang bayi, identitas ibu-bayi, serah-terima', 'icon' => $iconBaby],
         ['key' => 'catatanTerapiNeonatal', 'label' => 'Catatan Terapi & Perencanaan', 'fase' => 'Neonatal', 'pengisi' => 'Dokter / Perawat', 'ket' => 'Terapi dokter + perencanaan & tindakan keperawatan', 'icon' => $iconTbl],
     ];
-
-    $infoMap = collect($subForms)->keyBy('key')->map(fn($s) => ['label' => $s['label'], 'fase' => $s['fase'], 'pengisi' => $s['pengisi'], 'ket' => $s['ket']]);
 @endphp
 
-<div x-data="{ subTab: 'pengkajianObstetri', showGuide: false, info: @js($infoMap) }">
-
-    {{-- ══ PANDUAN PENGISIAN (collapsible) ══ --}}
-    <div class="mb-4 overflow-hidden border border-blue-200 rounded-2xl bg-blue-50 dark:bg-blue-900/20 dark:border-blue-700">
-        <button type="button" x-on:click="showGuide = !showGuide"
-            class="flex items-center justify-between w-full px-4 py-2.5 text-left transition-colors hover:bg-blue-100 dark:hover:bg-blue-900/30">
-            <span class="flex items-center gap-2 text-base font-semibold text-blue-900 dark:text-blue-200">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Panduan Pengisian — Alur Kebidanan
-            </span>
-            <svg class="w-4 h-4 text-blue-600 transition-transform" :class="showGuide && 'rotate-180'" fill="none"
-                stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-        </button>
-
-        <div x-show="showGuide" x-collapse style="display:none" class="px-4 pb-4 space-y-3">
-            <div>
-                <p class="mb-1.5 text-sm font-semibold text-ink dark:text-gray-200">Urutan pengisian (alur kebidanan):</p>
-                <ol class="space-y-1 text-sm text-body dark:text-gray-300 list-decimal pl-5">
-                    @foreach ($subForms as $sf)
-                        <li>
-                            <button type="button" x-on:click="subTab = '{{ $sf['key'] }}'; showGuide = false"
-                                class="font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">{{ $sf['label'] }}</button>
-                            <span class="text-muted dark:text-gray-400"> — {{ $sf['pengisi'] }} · <em>{{ $sf['fase'] }}</em>: {{ $sf['ket'] }}</span>
-                        </li>
-                    @endforeach
-                </ol>
-            </div>
-            <div class="pt-2 border-t border-blue-200/60 dark:border-blue-700/60">
-                <p class="mb-1.5 text-sm font-semibold text-ink dark:text-gray-200">Cara isi tiap form:</p>
-                <ul class="space-y-1 text-sm text-body dark:text-gray-300 list-disc pl-5">
-                    <li>Klik <b>Buka Formulir</b> pada form yang dipilih.</li>
-                    <li>Isi kolom wajib; untuk tanggal/jam gunakan tombol <b>jam</b> agar terisi waktu sekarang.</li>
-                    <li>Klik <b>Simpan Draft</b> untuk menyicil. Satu pasien bisa punya beberapa entri (mis. observasi berulang).</li>
-                    <li>Setelah lengkap, klik <b>TTD Saya</b> — entri ditandatangani atas nama Anda sekaligus <b>terkunci</b>.</li>
-                    <li>Entri terkunci bisa di-<b>Lihat</b> (read-only) & di-<b>Cetak</b> (PDF) dari tabel di bawah form.</li>
-                    <li>Salah TTD? <b>Buka Kunci</b> (Admin / Manager) mencabut TTD & mengembalikan entri ke Draft — tercatat di log rekam medis.</li>
-                    <li>Jika EMR sudah <b>terkunci</b> (Read Only), form hanya bisa dilihat & dicetak.</li>
-                </ul>
-            </div>
-        </div>
-    </div>
-
-    {{-- ══ SUB-NAV (urut alur) — x-tabs variant chip ══ --}}
-    <x-tabs variant="chip" class="flex-wrap mb-3">
-        @foreach ($subForms as $sf)
-            <x-tab active-expr="subTab === '{{ $sf['key'] }}'" x-on:click="subTab = '{{ $sf['key'] }}'"
-                class="inline-flex items-center gap-2">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="{{ $sf['icon'] }}" />
-                </svg>
-                {{ $sf['label'] }}
-            </x-tab>
-        @endforeach
-    </x-tabs>
-
-    {{-- ══ HINT FORM AKTIF ══ --}}
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 mb-4 text-sm rounded-lg bg-surface-soft border border-hairline text-muted dark:bg-gray-800/60 dark:border-gray-700 dark:text-gray-400">
-        <svg class="w-4 h-4 shrink-0 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <span class="font-semibold text-ink dark:text-gray-200" x-text="info[subTab]?.label"></span>
-        <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300" x-text="info[subTab]?.fase"></span>
-        <span class="w-full sm:w-auto sm:before:content-['·'] sm:before:mr-2" x-text="info[subTab]?.ket"></span>
-    </div>
+<x-modul-dokumen.kelompok-formulir :formulir="$subForms" alur="alur kebidanan">
+    <x-slot:caraIsi>
+        <li>Pilih form di menu kiri, lalu klik <b>Isi Formulir Baru</b>.</li>
+        <li>Isi kolom wajib; untuk tanggal/jam gunakan tombol <b>jam</b> agar terisi waktu sekarang.</li>
+        <li>Klik <b>Simpan Draft</b> untuk menyicil. Satu pasien bisa punya beberapa entri (mis. observasi berulang).</li>
+        <li>Setelah lengkap, klik <b>TTD Saya</b> — entri ditandatangani atas nama Anda sekaligus <b>terkunci</b>.</li>
+        <li>Entri terkunci bisa di-<b>Lihat</b> (read-only) & di-<b>Cetak</b> (PDF) dari tabel di kartunya.</li>
+        <li>Salah TTD? <b>Buka Kunci</b> (bagi yang berwenang) mencabut TTD & mengembalikan entri ke Draft — tercatat di log rekam medis.</li>
+        <li>Jika EMR sudah <b>terkunci</b> (Read Only), form hanya bisa dilihat & dicetak.</li>
+    </x-slot:caraIsi>
 
     {{-- ══ KONTEN PER SUB-TAB ══ --}}
 
@@ -170,5 +110,4 @@ new class extends Component {
         <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.catatan-terapi-neonatal-ri.rm-catatan-terapi-neonatal-ri-actions
             :riHdrNo="$riHdrNo" :disabled="$disabled" wire:key="vk-catatan-terapi-neonatal-{{ $riHdrNo ?? 'init' }}" />
     </div>
-
-</div>
+</x-modul-dokumen.kelompok-formulir>
