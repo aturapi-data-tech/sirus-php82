@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
+use App\Support\TtdUser;
 
 new class extends Component {
     use EmrRITrait, MasterPasienTrait;
@@ -59,6 +60,8 @@ new class extends Component {
 
         $data = array_merge($pasien, [
             'pindah' => $pindah,
+            'ttdPengirimPath' => TtdUser::pathBerkasDariKode($pindah['petugasPengirimCode'] ?? null),
+            'ttdPenerimaPath' => TtdUser::pathBerkasDariKode($pindah['petugasPenerimaCode'] ?? null),
             'dataRI' => $dataRI,
             'identitasRs' => $identitasRs,
             'tglCetak' => Carbon::now(config('app.timezone'))->translatedFormat('d F Y'),
