@@ -67,7 +67,7 @@
                                 <x-border-form :title="__('Darah')" :align="__('start')" :bgcolor="__('bg-surface-soft')">
                                     <div class="grid grid-cols-2 gap-4">
                                         <div>
-                                            <x-input-label value="Hb" class="whitespace-nowrap" />
+                                            <x-input-label value="Hb (g/dL)" class="whitespace-nowrap" />
                                             <x-text-input wire:model.live="newForm.hb" :error="$errors->has('newForm.hb')" class="w-full mt-1" />
                                         </div>
                                         <div>

@@ -780,15 +780,15 @@ new class extends Component {
                                             <div class="md:col-span-2">
                                                 <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Status Umum & TTV</dt>
                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                    KU: {{ ($entry['keadaanUmum'] ?? '') ?: '-' }} · TD: {{ filled($entry['sistolik'] ?? '') || filled($entry['diastolik'] ?? '') ? ($entry['sistolik'] ?? '-') . '/' . ($entry['diastolik'] ?? '-') : (($entry['td'] ?? '') ?: '-') }} · Nadi: {{ ($entry['nadi'] ?? '') ?: '-' }} · RR: {{ ($entry['respirasi'] ?? '') ?: '-' }} ·
-                                                    Suhu Rectal: {{ ($entry['suhuRectal'] ?? '') ?: '-' }} · Axiler: {{ ($entry['suhuAxiler'] ?? '') ?: '-' }} ·
+                                                    KU: {{ ($entry['keadaanUmum'] ?? '') ?: '-' }} · TD: {{ filled($entry['sistolik'] ?? '') || filled($entry['diastolik'] ?? '') ? (($entry['sistolik'] ?? '') ?: '-') . '/' . (($entry['diastolik'] ?? '') ?: '-') . ' mmHg' : \App\Support\NilaiBersatuan::teks($entry['td'] ?? '', 'mmHg') }} · Nadi: {{ \App\Support\NilaiBersatuan::teks($entry['nadi'] ?? '', 'x/mnt') }} · RR: {{ \App\Support\NilaiBersatuan::teks($entry['respirasi'] ?? '', 'x/mnt') }} ·
+                                                    Suhu Rectal: {{ \App\Support\NilaiBersatuan::teks($entry['suhuRectal'] ?? '', '°C') }} · Axiler: {{ \App\Support\NilaiBersatuan::teks($entry['suhuAxiler'] ?? '', '°C') }} ·
                                                     Conjungtiva: {{ ($entry['conjungtiva'] ?? '') ?: '-' }} · Edema: {{ ($entry['edema'] ?? '') ?: '-' }} · Cor: {{ ($entry['cor'] ?? '') ?: '-' }} · Pulmo: {{ ($entry['pulmo'] ?? '') ?: '-' }}
                                                 </dd>
                                             </div>
                                             <div class="md:col-span-2">
                                                 <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Status Obstetri (Pemeriksaan Luar)</dt>
                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                    TFU: {{ ($entry['tfu'] ?? '') ?: '-' }} · Letak: {{ ($entry['letakJanin'] ?? '') ?: '-' }} · His: {{ ($entry['his'] ?? '') ?: '-' }} · DJJ: {{ ($entry['djj'] ?? '') ?: '-' }} · TBJ: {{ ($entry['tbj'] ?? '') ?: '-' }}
+                                                    TFU: {{ \App\Support\NilaiBersatuan::teks($entry['tfu'] ?? '', 'cm') }} · Letak: {{ ($entry['letakJanin'] ?? '') ?: '-' }} · His: {{ ($entry['his'] ?? '') ?: '-' }} · DJJ: {{ \App\Support\NilaiBersatuan::teks($entry['djj'] ?? '', 'x/mnt') }} · TBJ: {{ \App\Support\NilaiBersatuan::teks($entry['tbj'] ?? '', 'gr') }}
                                                 </dd>
                                             </div>
                                             <div class="md:col-span-2">

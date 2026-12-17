@@ -637,7 +637,7 @@ new class extends Component {
                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['lamaOperasi'] ?: '-' }} / {{ $entry['lamaAnestesi'] ?: '-' }}</dd>
                                             </div>
                                             <div>
-                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">TB / BB</dt>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">TB (cm) / BB (kg)</dt>
                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['tb'] ?: '-' }} / {{ $entry['bb'] ?: '-' }}</dd>
                                             </div>
                                             <div>
@@ -645,11 +645,11 @@ new class extends Component {
                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['golDarah'] ?: '-' }}</dd>
                                             </div>
                                             <div>
-                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tensi / Nadi</dt>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tensi (mmHg) / Nadi (x/mnt)</dt>
                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['tensi'] ?: '-' }} / {{ $entry['nadi'] ?: '-' }}</dd>
                                             </div>
                                             <div>
-                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Suhu / Hb</dt>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Suhu (°C) / Hb (g/dL)</dt>
                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['suhu'] ?: '-' }} / {{ $entry['hb'] ?: '-' }}</dd>
                                             </div>
                                             <div>
@@ -819,21 +819,21 @@ new class extends Component {
                                     <x-input-error :messages="$errors->get('newForm.jenisAnestesi')" class="mt-1" />
                                 </div>
                                 <div class="grid grid-cols-2 gap-4">
-                                    <div><x-input-label value="Lama Operasi" class="mb-1" /><x-text-input wire:model.live="newForm.lamaOperasi" :error="$errors->has('newForm.lamaOperasi')" class="w-full" /></div>
-                                    <div><x-input-label value="Lama Anestesi" class="mb-1" /><x-text-input wire:model.live="newForm.lamaAnestesi" :error="$errors->has('newForm.lamaAnestesi')" class="w-full" /></div>
+                                    <div><x-input-label value="Lama Operasi" class="mb-1" /><x-text-input wire:model.live="newForm.lamaOperasi" :error="$errors->has('newForm.lamaOperasi')" placeholder="cth: 2 jam" class="w-full" /></div>
+                                    <div><x-input-label value="Lama Anestesi" class="mb-1" /><x-text-input wire:model.live="newForm.lamaAnestesi" :error="$errors->has('newForm.lamaAnestesi')" placeholder="cth: 2 jam" class="w-full" /></div>
                                 </div>
                             </section>
 
                             <section class="pt-6 border-t border-hairline dark:border-gray-700">
                                 <h3 class="mb-3 text-base font-semibold text-ink dark:text-gray-200">Keadaan Pra Bedah</h3>
                                 <div class="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-7">
-                                    <div><x-input-label value="TB" class="mb-1" /><x-text-input wire:model.live="newForm.tb" :error="$errors->has('newForm.tb')" class="w-full" /></div>
-                                    <div><x-input-label value="BB" class="mb-1" /><x-text-input wire:model.live="newForm.bb" :error="$errors->has('newForm.bb')" class="w-full" /></div>
+                                    <div><x-input-label value="TB (cm)" class="mb-1" /><x-text-input wire:model.live="newForm.tb" :error="$errors->has('newForm.tb')" class="w-full" /></div>
+                                    <div><x-input-label value="BB (kg)" class="mb-1" /><x-text-input wire:model.live="newForm.bb" :error="$errors->has('newForm.bb')" class="w-full" /></div>
                                     <div><x-input-label value="Gol. Darah" class="mb-1" /><x-text-input wire:model.live="newForm.golDarah" :error="$errors->has('newForm.golDarah')" class="w-full" /></div>
-                                    <div><x-input-label value="Tensi" class="mb-1" /><x-text-input wire:model.live="newForm.tensi" :error="$errors->has('newForm.tensi')" class="w-full" /></div>
-                                    <div><x-input-label value="Nadi" class="mb-1" /><x-text-input wire:model.live="newForm.nadi" :error="$errors->has('newForm.nadi')" class="w-full" /></div>
-                                    <div><x-input-label value="Suhu" class="mb-1" /><x-text-input wire:model.live="newForm.suhu" :error="$errors->has('newForm.suhu')" class="w-full" /></div>
-                                    <div><x-input-label value="Hb" class="mb-1" /><x-text-input wire:model.live="newForm.hb" :error="$errors->has('newForm.hb')" class="w-full" /></div>
+                                    <div><x-input-label value="Tensi (mmHg)" class="mb-1" /><x-text-input wire:model.live="newForm.tensi" :error="$errors->has('newForm.tensi')" class="w-full" /></div>
+                                    <div><x-input-label value="Nadi (x/mnt)" class="mb-1" /><x-text-input wire:model.live="newForm.nadi" :error="$errors->has('newForm.nadi')" class="w-full" /></div>
+                                    <div><x-input-label value="Suhu (°C)" class="mb-1" /><x-text-input wire:model.live="newForm.suhu" :error="$errors->has('newForm.suhu')" class="w-full" /></div>
+                                    <div><x-input-label value="Hb (g/dL)" class="mb-1" /><x-text-input wire:model.live="newForm.hb" :error="$errors->has('newForm.hb')" class="w-full" /></div>
                                 </div>
                             </section>
 

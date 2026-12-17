@@ -765,7 +765,7 @@ new class extends Component {
                                             </div>
                                             <div>
                                                 <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tanda Vital</dt>
-                                                <dd class="mt-0.5 text-ink dark:text-gray-200">TD {{ filled($entry['sistolik'] ?? '') || filled($entry['diastolik'] ?? '') ? ($entry['sistolik'] ?? '-') . '/' . ($entry['diastolik'] ?? '-') : (($entry['td'] ?? '') ?: '-') }} · N {{ ($entry['nadi'] ?? '') ?: '-' }} · RR {{ ($entry['respirasi'] ?? '') ?: '-' }} · S(R) {{ ($entry['suhuRectal'] ?? '') ?: '-' }} · S(Ax) {{ ($entry['suhuAxiler'] ?? '') ?: '-' }}</dd>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">TD {{ filled($entry['sistolik'] ?? '') || filled($entry['diastolik'] ?? '') ? (($entry['sistolik'] ?? '') ?: '-') . '/' . (($entry['diastolik'] ?? '') ?: '-') . ' mmHg' : \App\Support\NilaiBersatuan::teks($entry['td'] ?? '', 'mmHg') }} · N {{ \App\Support\NilaiBersatuan::teks($entry['nadi'] ?? '', 'x/mnt') }} · RR {{ \App\Support\NilaiBersatuan::teks($entry['respirasi'] ?? '', 'x/mnt') }} · S(R) {{ \App\Support\NilaiBersatuan::teks($entry['suhuRectal'] ?? '', '°C') }} · S(Ax) {{ \App\Support\NilaiBersatuan::teks($entry['suhuAxiler'] ?? '', '°C') }}</dd>
                                             </div>
                                             <div>
                                                 <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Conjungtiva / Edema</dt>

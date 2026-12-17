@@ -92,7 +92,7 @@
                                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['bb'] ?: '-' }} kg / {{ $entry['tb'] ?: '-' }} cm / {{ ($entry['imt'] ?? '') ?: '-' }} kg/m²</dd>
                                                             </div>
                                                             <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Hb</dt>
+                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Hb (g/dL)</dt>
                                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['hb'] ?: '-' }}</dd>
                                                             </div>
                                                             <div>

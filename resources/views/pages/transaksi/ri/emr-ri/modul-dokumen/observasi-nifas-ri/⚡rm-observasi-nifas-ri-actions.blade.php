@@ -898,9 +898,9 @@ new class extends Component {
                                                         <th class="whitespace-nowrap ds-c w-10">No</th>
                                                         <th class="whitespace-nowrap">Tgl / Jam</th>
                                                         <th class="whitespace-nowrap">TD (mmHg)</th>
-                                                        <th class="whitespace-nowrap">Nadi</th>
-                                                        <th class="whitespace-nowrap">RR</th>
-                                                        <th class="whitespace-nowrap">Suhu</th>
+                                                        <th class="whitespace-nowrap">Nadi (x/mnt)</th>
+                                                        <th class="whitespace-nowrap">RR (x/mnt)</th>
+                                                        <th class="whitespace-nowrap">Suhu (°C)</th>
                                                         <th class="whitespace-nowrap">EWS</th>
                                                         <th class="whitespace-nowrap">TFU</th>
                                                         <th class="whitespace-nowrap">Kontraksi</th>
@@ -1019,9 +1019,9 @@ new class extends Component {
                                                 <th class="ds-c w-10">No</th>
                                                 <th class="w-44">Tgl / Jam</th>
                                                 <th class="w-28">TD (mmHg)</th>
-                                                <th class="w-16">Nadi</th>
-                                                <th class="w-16">RR</th>
-                                                <th class="w-16">Suhu</th>
+                                                <th class="w-16">Nadi (x/mnt)</th>
+                                                <th class="w-16">RR (x/mnt)</th>
+                                                <th class="w-16">Suhu (°C)</th>
                                                 <th class="w-16">EWS</th>
                                                 <th class="w-32">TFU</th>
                                                 <th class="w-28">Kontraksi</th>

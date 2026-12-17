@@ -695,7 +695,7 @@ new class extends Component {
                                             </div>
                                             <div>
                                                 <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Pernafasan (B1)</dt>
-                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['b1Pernafasan'] ?: '-' }} · RR {{ $entry['b1FrekuensiNafas'] ?: '-' }} · {{ collect($entry['b1SuaraNafas'] ?? [])->filter()->implode(', ') ?: '-' }}</dd>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['b1Pernafasan'] ?: '-' }} · RR {{ \App\Support\NilaiBersatuan::teks($entry['b1FrekuensiNafas'] ?? '', 'x/mnt') }} · {{ collect($entry['b1SuaraNafas'] ?? [])->filter()->implode(', ') ?: '-' }}</dd>
                                             </div>
                                             <div>
                                                 <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Skala Nyeri NIPS</dt>

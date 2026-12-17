@@ -1044,11 +1044,11 @@ new class extends Component {
                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">{{ ($entry['lukaVagina'] ?? '') ?: '-' }} / {{ ($entry['lukaServiks'] ?? '') ?: '-' }}</dd>
                                             </div>
                                             <div>
-                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kala IV — Hb / Suhu</dt>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kala IV — Hb (g/dL) / Suhu (°C)</dt>
                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">{{ ($entry['kalaIvHb'] ?? '') ?: '-' }} / {{ ($entry['kalaIvSuhu'] ?? '') ?: '-' }}</dd>
                                             </div>
                                             <div>
-                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kala IV — TD / Nadi / RR</dt>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kala IV — TD (mmHg) / Nadi / RR (x/mnt)</dt>
                                                 <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $this->tdKalaIv($entry) }} / {{ ($entry['kalaIvNadi'] ?? '') ?: '-' }} / {{ ($entry['kalaIvRr'] ?? '') ?: '-' }}</dd>
                                             </div>
                                             <div>
@@ -1411,7 +1411,7 @@ new class extends Component {
                         {{-- 7. Kala IV --}}
                         <x-border-form title="7. Kala IV">
                             <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                                <div><x-input-label value="Hb" /><x-text-input type="number" wire:model="newForm.kalaIvHb" class="w-full mt-1" /></div>
+                                <div><x-input-label value="Hb (g/dL)" /><x-text-input type="number" wire:model="newForm.kalaIvHb" class="w-full mt-1" /></div>
                                 <div><x-input-label value="Suhu (°C)" /><x-text-input type="number" wire:model="newForm.kalaIvSuhu" class="w-full mt-1" /></div>
                                 <div><x-input-label value="Sistolik (mmHg)" /><x-text-input type="number" wire:model="newForm.kalaIvSistolik" class="w-full mt-1" placeholder="120" /></div>
                                 <div><x-input-label value="Diastolik (mmHg)" /><x-text-input type="number" wire:model="newForm.kalaIvDiastolik" class="w-full mt-1" placeholder="80" /></div>

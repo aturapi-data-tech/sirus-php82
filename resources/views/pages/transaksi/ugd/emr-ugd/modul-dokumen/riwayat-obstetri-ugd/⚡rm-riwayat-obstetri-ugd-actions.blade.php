@@ -74,6 +74,7 @@ new class extends Component {
             'barisUmurAnak.max' => ':attribute maksimal :max karakter.',
             'barisKeterangan.max' => ':attribute maksimal :max karakter.',
             'barisBbl.numeric' => ':attribute harus berupa angka.',
+            'barisBbl.min' => ':attribute tidak boleh kurang dari 0.',
         ];
     }
 
@@ -212,10 +213,11 @@ new class extends Component {
         $this->barisKeterangan = '';
     }
 
-    public function tambahBaris(): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function tambahBaris(): bool
     {
         if ($this->isFormLocked || $this->viewOnly) {
-            return;
+            return false;
         }
 
         // validate() didahulukan supaya field yang kosong tetap ditandai merah.
@@ -229,7 +231,7 @@ new class extends Component {
                 'barisJenisKelaminAnak' => ['nullable', 'string', 'max:10'],
                 'barisKeadaanAnak' => ['nullable', 'string', 'max:20'],
                 'barisUmurAnak' => ['nullable', 'string', 'max:50'],
-                'barisBbl' => ['nullable', 'numeric'],
+                'barisBbl' => ['nullable', 'numeric', 'min:0'],
                 'barisKeterangan' => ['nullable', 'string', 'max:200'],
             ],
             [],
@@ -247,8 +249,7 @@ new class extends Component {
             ],
         );
 
-        $daftarBaris = $this->normalizeRows($this->newForm);
-        $daftarBaris[] = array_replace($this->emptyRow(), [
+        $barisBaru = array_replace($this->emptyRow(), [
             'kehamilan' => $this->barisKehamilan,
             'caraPersalinan' => $this->barisCaraPersalinan,
             'tempat' => $this->barisTempat,
@@ -262,9 +263,17 @@ new class extends Component {
             'petugas' => auth()->user()->myuser_name ?? '',
             'petugasCode' => auth()->user()->myuser_code ?? '',
         ]);
-        $this->newForm['rows'] = $daftarBaris;
 
-        $this->resetBarisInput();
+        $tersimpan = $this->simpanPerubahanBaris(
+            fn(array $rows) => [...$rows, $barisBaru],
+            'Tambah kehamilan ' . $this->barisKehamilan,
+            'Riwayat kehamilan tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->resetBarisInput();
+        }
+
+        return $tersimpan;
     }
 
     public function hapusBaris(int $index): void
@@ -272,9 +281,52 @@ new class extends Component {
         if ($this->isFormLocked || $this->viewOnly) {
             return;
         }
-        $daftarBaris = $this->normalizeRows($this->newForm);
-        unset($daftarBaris[$index]);
-        $this->newForm['rows'] = array_values($daftarBaris);
+        $barisDihapus = $this->normalizeRows($this->newForm)[$index] ?? null;
+        if (!$barisDihapus) {
+            return;
+        }
+
+        // Dicocokkan lewat ISI baris, bukan nomor urut: petugas lain bisa baru saja mengubah daftarnya.
+        $this->simpanPerubahanBaris(
+            function (array $rows) use ($barisDihapus) {
+                $posisi = array_search($barisDihapus, $rows);
+                if ($posisi !== false) {
+                    unset($rows[$posisi]);
+                }
+                return array_values($rows);
+            },
+            'Hapus kehamilan ' . (($barisDihapus['kehamilan'] ?? '') ?: '-'),
+            'Riwayat kehamilan dihapus.',
+        );
+    }
+
+    /** Tambah/hapus baris langsung tersimpan sebagai draft; G/P/A di formulir ikut tersimpan. */
+    private function simpanPerubahanBaris(callable $ubahRows, string $logVerb, string $pesan): bool
+    {
+        $key = $this->editingKey ?: Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+
+        try {
+            $this->persistEntry($key, false, $logVerb, $ubahRows);
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+            return false;
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan riwayat kehamilan: ' . $e->getMessage());
+            return false;
+        }
+
+        $this->editingKey = $key;
+        $this->dispatch('riwayat-obstetri-ugd-bersih');
+        $this->dispatch('toast', type: 'success', message: $pesan);
+
+        return true;
+    }
+
+    /** Tombol × di kotak isian. */
+    public function batalBaris(): void
+    {
+        $this->resetBarisInput();
+        $this->resetValidation();
     }
 
     /* ===============================
@@ -313,11 +365,13 @@ new class extends Component {
     }
 
     // Simpan entri (add/update by createdAt) dengan status $finalized. Dipakai draft & kunci.
-    private function persistEntry(string $key, bool $finalized, string $logVerb): void
+    // Baris kehamilan SELALU diambil dari DB (bukan dari layar) lalu diubah lewat $ubahRows, supaya
+    // baris yang baru ditambahkan petugas lain di lembar yang sama tidak tertimpa.
+    private function persistEntry(string $key, bool $finalized, string $logVerb, ?callable $ubahRows = null): void
     {
         $entry = $this->buildEntry($key, $finalized);
 
-        DB::transaction(function () use ($entry, $key, $logVerb) {
+        DB::transaction(function () use ($entry, $key, $logVerb, $ubahRows) {
             $this->lockUGDRow($this->rjNo);
 
             $fresh = $this->findDataUGD($this->rjNo) ?: [];
@@ -330,6 +384,11 @@ new class extends Component {
 
             $list = $fresh[$this->jsonKey];
             $idx = collect($list)->search(fn($it) => ($it['createdAt'] ?? '') === $key);
+            if ($idx === false && $this->editingKey) {
+                throw new \RuntimeException('Lembar ini sudah dihapus petugas lain, simpan dibatalkan.');
+            }
+            $rowsTersimpan = $idx === false ? [] : $this->normalizeRows($list[$idx]);
+            $entry['rows'] = $ubahRows ? $ubahRows($rowsTersimpan) : $rowsTersimpan;
             if ($idx === false) {
                 $list[] = $entry;
             } else {
@@ -342,6 +401,7 @@ new class extends Component {
 
             $this->updateJsonUGD((int) $this->rjNo, $fresh);
             $this->muatDariDokumen($fresh);
+            $this->newForm['rows'] = $entry['rows'];
 
             $gpa = 'G' . (($entry['gravida'] ?? '') ?: '-') . 'P' . (($entry['para'] ?? '') ?: '-') . 'A' . (($entry['abortus'] ?? '') ?: '-');
             $this->appendAdminLogUGD((int) $this->rjNo, $logVerb . ' Riwayat Obstetri — ' . $gpa . ' (' . $key . ')', 'MR');
@@ -376,7 +436,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaIsiInti()) {
@@ -408,7 +468,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaIsiInti()) {
@@ -760,39 +820,30 @@ new class extends Component {
                                                 <dt class="mb-1 text-xs font-semibold tracking-wide uppercase text-muted-soft">Riwayat Kehamilan / Persalinan Yang Lalu</dt>
                                                 <dd class="mt-0.5">
                                                     @if (!empty($entry['rows']))
-                                                        <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-                                                            <table class="min-w-full text-sm">
-                                                                <thead class="bg-surface-card dark:bg-gray-800">
-                                                                    <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center">No</th>
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Kehamilan</th>
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Cara Persalinan</th>
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Tempat</th>
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Penolong</th>
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Komplikasi</th>
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">JK</th>
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Keadaan</th>
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Umur</th>
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">BBL</th>
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Keterangan</th>
-                                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Petugas</th>
+                                                        <div class="overflow-x-auto rounded-2xl">
+                                                            <table class="ds-table">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th class="ds-c w-10">No</th>
+                                                                        <th class="w-40">Kehamilan &amp; Petugas</th>
+                                                                        <th>Persalinan</th>
+                                                                        <th>Komplikasi</th>
+                                                                        <th>Anak</th>
+                                                                        <th>Keterangan</th>
                                                                     </tr>
                                                                 </thead>
                                                                 <tbody>
                                                                     @foreach ($entry['rows'] as $nomorRiwayat => $barisRiwayat)
-                                                                        <tr class="border-b border-hairline dark:border-gray-700 hover:bg-surface-soft dark:hover:bg-gray-800/60">
-                                                                            <td class="px-4 py-3 text-center">{{ $nomorRiwayat + 1 }}</td>
-                                                                            <td class="px-4 py-3">{{ ($barisRiwayat['kehamilan'] ?? '') ?: '-' }}</td>
-                                                                            <td class="px-4 py-3">{{ ($barisRiwayat['caraPersalinan'] ?? '') ?: '-' }}</td>
-                                                                            <td class="px-4 py-3">{{ ($barisRiwayat['tempat'] ?? '') ?: '-' }}</td>
-                                                                            <td class="px-4 py-3">{{ ($barisRiwayat['penolong'] ?? '') ?: '-' }}</td>
-                                                                            <td class="px-4 py-3">{{ ($barisRiwayat['komplikasi'] ?? '') ?: '-' }}</td>
-                                                                            <td class="px-4 py-3">{{ ($barisRiwayat['jenisKelaminAnak'] ?? '') ?: '-' }}</td>
-                                                                            <td class="px-4 py-3">{{ ($barisRiwayat['keadaanAnak'] ?? '') ?: '-' }}</td>
-                                                                            <td class="px-4 py-3">{{ ($barisRiwayat['umurAnak'] ?? '') ?: '-' }}</td>
-                                                                            <td class="px-4 py-3">{{ ($barisRiwayat['bbl'] ?? '') ?: '-' }}</td>
-                                                                            <td class="px-4 py-3">{{ ($barisRiwayat['keterangan'] ?? '') ?: '-' }}</td>
-                                                                            <td class="px-4 py-3">{{ ($barisRiwayat['petugas'] ?? '') ?: '-' }}</td>
+                                                                        <tr>
+                                                                            <td class="ds-c ds-td-meta">{{ $nomorRiwayat + 1 }}</td>
+                                                                            <td>
+                                                                                <div class="ds-td-strong !text-base">{{ ($barisRiwayat['kehamilan'] ?? '') ?: '-' }}</div>
+                                                                                <div class="ds-td-meta !text-sm">{{ ($barisRiwayat['petugas'] ?? '') ?: '-' }}</div>
+                                                                            </td>
+                                                                            <td><x-modul-dokumen.nilai-berlabel :isi="['Cara' => $barisRiwayat['caraPersalinan'] ?? '', 'Tempat' => $barisRiwayat['tempat'] ?? '', 'Penolong' => $barisRiwayat['penolong'] ?? '']" /></td>
+                                                                            <td class="!text-base">{{ ($barisRiwayat['komplikasi'] ?? '') ?: '-' }}</td>
+                                                                            <td><x-modul-dokumen.nilai-berlabel :isi="['JK' => $barisRiwayat['jenisKelaminAnak'] ?? '', 'Keadaan' => $barisRiwayat['keadaanAnak'] ?? '', 'Umur' => $barisRiwayat['umurAnak'] ?? '', 'BBL' => [$barisRiwayat['bbl'] ?? '', 'gr']]" /></td>
+                                                                            <td class="!text-base">{{ ($barisRiwayat['keterangan'] ?? '') ?: '-' }}</td>
                                                                         </tr>
                                                                     @endforeach
                                                                 </tbody>
@@ -860,7 +911,7 @@ new class extends Component {
                     @endif
 
                     {{-- ── FORM ENTRI ── --}}
-                    <fieldset @disabled($formReadOnly) class="space-y-4">
+                    <fieldset @disabled($formReadOnly) class="min-w-0 space-y-4">
 
                         {{-- 1. Status Obstetri (G-P-A) --}}
                         <x-border-form title="1. Status Obstetri">
@@ -871,118 +922,119 @@ new class extends Component {
                             </div>
                         </x-border-form>
 
-                        {{-- 2. Tabel Riwayat Kehamilan Lalu — isi field di atas, klik Tambah, hasil masuk tabel --}}
+                        {{-- 2. Tabel Riwayat Kehamilan Lalu — kotak isian di atas, tabel hanya berisi baris tersimpan --}}
                         <x-border-form title="2. Riwayat Kehamilan / Persalinan Yang Lalu">
-                            <div class="space-y-2">
+                            <div class="space-y-3">
+                                @if (!$formReadOnly)
+                                    <x-modul-dokumen.kotak-entri simpan="tambahBaris" batal="batalBaris" wire:key="riwayat-obstetri-baris-entri"
+                                        class="grid-cols-2 sm:grid-cols-4 min-[1360px]:grid-cols-[repeat(4,7.5rem)_minmax(0,1fr)_4.5rem_7.5rem_5.5rem_5.5rem_minmax(0,1fr)_auto]">
+                                        <div>
+                                            <x-input-label value="Kehamilan" required class="whitespace-nowrap" />
+                                            <x-select-input wire:model="barisKehamilan" :error="$errors->has('barisKehamilan')" class="mt-1 !pl-2 !pr-8">
+                                                <option value="">— pilih —</option>
+                                                <option value="Aterm">Aterm</option>
+                                                <option value="Prematur">Prematur</option>
+                                                <option value="Imatur">Imatur</option>
+                                                <option value="Abortus">Abortus</option>
+                                            </x-select-input>
+                                            <x-input-error :messages="$errors->get('barisKehamilan')" class="mt-1" />
+                                        </div>
+                                        <div>
+                                            <x-input-label value="Cara Persalinan" class="whitespace-nowrap" />
+                                            <x-select-input wire:model="barisCaraPersalinan" :error="$errors->has('barisCaraPersalinan')" class="mt-1 !pl-2 !pr-8">
+                                                <option value="">— pilih —</option>
+                                                <option value="Spontan">Spontan</option>
+                                                <option value="Tindakan">Tindakan</option>
+                                                <option value="Operasi">Operasi</option>
+                                            </x-select-input>
+                                        </div>
+                                        <div>
+                                            <x-input-label value="Tempat" class="whitespace-nowrap" />
+                                            <x-select-input wire:model="barisTempat" :error="$errors->has('barisTempat')" class="mt-1 !pl-2 !pr-8">
+                                                <option value="">— pilih —</option>
+                                                <option value="Rumah">Rumah</option>
+                                                <option value="PKM">PKM</option>
+                                                <option value="Klinik">Klinik</option>
+                                                <option value="RS">RS</option>
+                                            </x-select-input>
+                                        </div>
+                                        <div>
+                                            <x-input-label value="Penolong" class="whitespace-nowrap" />
+                                            <x-select-input wire:model="barisPenolong" :error="$errors->has('barisPenolong')" class="mt-1 !pl-2 !pr-8">
+                                                <option value="">— pilih —</option>
+                                                <option value="Dukun">Dukun</option>
+                                                <option value="Bidan">Bidan</option>
+                                                <option value="Perawat">Perawat</option>
+                                                <option value="Dokter">Dokter</option>
+                                                <option value="Lain">Lain</option>
+                                            </x-select-input>
+                                        </div>
+                                        <div class="col-span-2 min-[1360px]:col-span-1">
+                                            <x-input-label value="Komplikasi" class="whitespace-nowrap" />
+                                            <x-text-input placeholder="Perdarahan, dll." wire:model="barisKomplikasi" :error="$errors->has('barisKomplikasi')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div>
+                                            <x-input-label value="JK Anak" class="whitespace-nowrap" />
+                                            <x-select-input wire:model="barisJenisKelaminAnak" :error="$errors->has('barisJenisKelaminAnak')" class="mt-1 !pl-2 !pr-8">
+                                                <option value="">—</option>
+                                                <option value="L">L</option>
+                                                <option value="P">P</option>
+                                            </x-select-input>
+                                        </div>
+                                        <div>
+                                            <x-input-label value="Keadaan Anak" class="whitespace-nowrap" />
+                                            <x-select-input wire:model="barisKeadaanAnak" :error="$errors->has('barisKeadaanAnak')" class="mt-1 !pl-2 !pr-8">
+                                                <option value="">— pilih —</option>
+                                                <option value="Hidup">Hidup</option>
+                                                <option value="Mati">Mati</option>
+                                            </x-select-input>
+                                        </div>
+                                        <div>
+                                            <x-input-label value="Umur Anak" class="whitespace-nowrap" />
+                                            <x-text-input placeholder="th/bl" wire:model="barisUmurAnak" :error="$errors->has('barisUmurAnak')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div>
+                                            <x-input-label value="BBL (gr)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" placeholder="3000" wire:model="barisBbl" :error="$errors->has('barisBbl')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="col-span-2 min-[1360px]:col-span-1">
+                                            <x-input-label value="Keterangan" class="whitespace-nowrap" />
+                                            <x-text-input placeholder="opsional" wire:model="barisKeterangan" :error="$errors->has('barisKeterangan')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <x-slot:petunjuk>
+                                            <strong>Enter</strong> = pindah kolom. Panah atas / bawah = ganti pilihan. <strong>Enter</strong> di kolom Keterangan = langsung tersimpan beserta nama petugasnya.
+                                        </x-slot:petunjuk>
+                                    </x-modul-dokumen.kotak-entri>
+                                @endif
+
                                 <div class="overflow-x-auto bg-canvas border rounded-2xl border-hairline dark:border-gray-700">
-                                    <table class="ds-table ds-table-entri min-w-[1280px]">
+                                    <table class="ds-table ds-table-entri min-w-[1000px]">
                                         <thead>
                                             <tr>
                                                 <th class="ds-c w-10">No</th>
-                                                <th class="w-32">Kehamilan</th>
-                                                <th class="w-36">Cara Persalinan</th>
-                                                <th class="w-28">Tempat</th>
-                                                <th class="w-32">Penolong</th>
-                                                <th class="w-48">Komplikasi</th>
-                                                <th class="w-20">JK Anak</th>
-                                                <th class="w-28">Keadaan</th>
-                                                <th class="w-24">Umur</th>
-                                                <th class="w-24">BBL (gr)</th>
-                                                <th class="w-56">Keterangan</th>
-                                                <th class="w-36">Petugas</th>
+                                                <th class="w-40">Kehamilan &amp; Petugas</th>
+                                                <th>Persalinan</th>
+                                                <th>Komplikasi</th>
+                                                <th>Anak</th>
+                                                <th>Keterangan</th>
                                                 <th class="ds-c w-24">Aksi</th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            @if (!$formReadOnly)
-                                                {{-- Baris ENTRI: sejajar kolom tabel, sekali Tambah langsung masuk daftar --}}
-                                                <tr class="align-top bg-surface-soft/70 dark:bg-gray-800/40">
-                                                    <td class="ds-c ds-td-meta">+</td>
-                                                    <td>
-                                                        <x-select-input wire:model="barisKehamilan" :error="$errors->has('barisKehamilan')" class="w-full px-1">
-                                                            <option value="">— pilih —</option>
-                                                            <option value="Aterm">Aterm</option>
-                                                            <option value="Prematur">Prematur</option>
-                                                            <option value="Imatur">Imatur</option>
-                                                            <option value="Abortus">Abortus</option>
-                                                        </x-select-input>
-                                                        <x-input-error :messages="$errors->get('barisKehamilan')" class="mt-1" />
-                                                    </td>
-                                                    <td>
-                                                        <x-select-input wire:model="barisCaraPersalinan" :error="$errors->has('barisCaraPersalinan')" class="w-full px-1">
-                                                            <option value="">— pilih —</option>
-                                                            <option value="Spontan">Spontan</option>
-                                                            <option value="Tindakan">Tindakan</option>
-                                                            <option value="Operasi">Operasi</option>
-                                                        </x-select-input>
-                                                    </td>
-                                                    <td>
-                                                        <x-select-input wire:model="barisTempat" :error="$errors->has('barisTempat')" class="w-full px-1">
-                                                            <option value="">— pilih —</option>
-                                                            <option value="Rumah">Rumah</option>
-                                                            <option value="PKM">PKM</option>
-                                                            <option value="Klinik">Klinik</option>
-                                                            <option value="RS">RS</option>
-                                                        </x-select-input>
-                                                    </td>
-                                                    <td>
-                                                        <x-select-input wire:model="barisPenolong" :error="$errors->has('barisPenolong')" class="w-full px-1">
-                                                            <option value="">— pilih —</option>
-                                                            <option value="Dukun">Dukun</option>
-                                                            <option value="Bidan">Bidan</option>
-                                                            <option value="Perawat">Perawat</option>
-                                                            <option value="Dokter">Dokter</option>
-                                                            <option value="Lain">Lain</option>
-                                                        </x-select-input>
-                                                    </td>
-                                                    <td><x-text-input wire:model="barisKomplikasi" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisKomplikasi')" class="w-full px-2" placeholder="Perdarahan, dll." /></td>
-                                                    <td>
-                                                        <x-select-input wire:model="barisJenisKelaminAnak" :error="$errors->has('barisJenisKelaminAnak')" class="w-full px-1">
-                                                            <option value="">—</option>
-                                                            <option value="L">L</option>
-                                                            <option value="P">P</option>
-                                                        </x-select-input>
-                                                    </td>
-                                                    <td>
-                                                        <x-select-input wire:model="barisKeadaanAnak" :error="$errors->has('barisKeadaanAnak')" class="w-full px-1">
-                                                            <option value="">— pilih —</option>
-                                                            <option value="Hidup">Hidup</option>
-                                                            <option value="Mati">Mati</option>
-                                                        </x-select-input>
-                                                    </td>
-                                                    <td><x-text-input wire:model="barisUmurAnak" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisUmurAnak')" class="w-full px-1" placeholder="th/bl" /></td>
-                                                    <td><x-text-input type="number" wire:model="barisBbl" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisBbl')" class="w-full px-1" placeholder="3000" /></td>
-                                                    <td><x-text-input wire:model="barisKeterangan" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisKeterangan')" class="w-full px-2" placeholder="Keterangan tambahan" /></td>
-                                                    <td class="ds-td-meta">{{ auth()->user()->myuser_name ?? '-' }}</td>
-                                                    <td class="ds-c">
-                                                        <x-primary-button type="button" wire:click="tambahBaris" wire:loading.attr="disabled" wire:target="tambahBaris" class="justify-center gap-1 w-full">
-                                                            <span wire:loading.remove wire:target="tambahBaris" class="flex items-center gap-1">
-                                                                <x-ikon nama="tambah" />
-                                                                Tambah
-                                                            </span>
-                                                            <span wire:loading wire:target="tambahBaris"><x-loading class="w-4 h-4" /></span>
-                                                        </x-primary-button>
-                                                    </td>
-                                                </tr>
-                                            @endif
-
                                             @forelse ($newForm['rows'] ?? [] as $nomor => $baris)
                                                 <tr wire:key="ro-row-{{ $nomor }}">
                                                     <td class="ds-c ds-td-meta">{{ $nomor + 1 }}</td>
-                                                    <td class="ds-td-strong">{{ ($baris['kehamilan'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['caraPersalinan'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['tempat'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['penolong'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['komplikasi'] ?? '') ?: '-' }}</td>
-                                                    <td class="ds-c">{{ ($baris['jenisKelaminAnak'] ?? '') ?: '-' }}</td>
-                                                    <td class="ds-c">{{ ($baris['keadaanAnak'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['umurAnak'] ?? '') ?: '-' }}</td>
-                                                    <td class="ds-c">{{ ($baris['bbl'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['keterangan'] ?? '') ?: '-' }}</td>
-                                                    <td class="ds-td-meta">{{ ($baris['petugas'] ?? '') ?: '-' }}</td>
+                                                    <td>
+                                                        <div class="ds-td-strong !text-base">{{ ($baris['kehamilan'] ?? '') ?: '-' }}</div>
+                                                        <div class="ds-td-meta !text-sm">{{ ($baris['petugas'] ?? '') ?: '-' }}</div>
+                                                    </td>
+                                                    <td><x-modul-dokumen.nilai-berlabel :isi="['Cara' => $baris['caraPersalinan'] ?? '', 'Tempat' => $baris['tempat'] ?? '', 'Penolong' => $baris['penolong'] ?? '']" /></td>
+                                                    <td class="!text-base">{{ ($baris['komplikasi'] ?? '') ?: '-' }}</td>
+                                                    <td><x-modul-dokumen.nilai-berlabel :isi="['JK' => $baris['jenisKelaminAnak'] ?? '', 'Keadaan' => $baris['keadaanAnak'] ?? '', 'Umur' => $baris['umurAnak'] ?? '', 'BBL' => [$baris['bbl'] ?? '', 'gr']]" /></td>
+                                                    <td class="!text-base">{{ ($baris['keterangan'] ?? '') ?: '-' }}</td>
                                                     <td class="ds-c">
                                                         @if (!$formReadOnly)
-                                                            <x-hapus-button :action="'hapusBaris(' . $nomor . ')'" title="Hapus Baris" :message="'Yakin hapus riwayat kehamilan ke-' . ($nomor + 1) . ' dari daftar?'" />
+                                                            <x-hapus-button :action="'hapusBaris(' . $nomor . ')'" title="Hapus Baris" :message="'Yakin hapus riwayat kehamilan ke-' . ($nomor + 1) . '? Baris langsung terhapus dari lembar tersimpan.'" />
                                                         @else
                                                             <span class="text-muted-soft">—</span>
                                                         @endif
@@ -990,15 +1042,12 @@ new class extends Component {
                                                 </tr>
                                             @empty
                                                 <tr>
-                                                    <td colspan="13" class="ds-c italic text-muted-soft">Belum ada riwayat kehamilan.</td>
+                                                    <td colspan="7" class="ds-c italic text-muted-soft">Belum ada riwayat kehamilan.</td>
                                                 </tr>
                                             @endforelse
                                         </tbody>
                                     </table>
                                 </div>
-                                @if (!$formReadOnly)
-                                    <p class="text-xs text-muted-soft">Isi baris paling atas lalu klik <strong>Tambah</strong> (atau tekan Enter). Petugas penambah baris ikut tercatat.</p>
-                                @endif
                             </div>
                         </x-border-form>
 
