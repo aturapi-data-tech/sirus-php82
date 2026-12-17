@@ -341,7 +341,7 @@ new class extends Component {
     protected function rules(): array
     {
         $rules = [
-            'form.bangsalUnit' => 'required|string|max:150',
+            'form.bangsalUnit' => 'required|string|max:200',
             'form.diagnosaKlinis' => 'required|string|max:500',
             'form.jenisDarah' => 'required|string|max:100',
             'form.mulaiTransfusi' => 'required|date_format:d/m/Y H:i:s',
@@ -822,8 +822,9 @@ new class extends Component {
 
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
                             <div>
-                                <x-input-label value="Bangsal / Unit" required />
-                                <x-text-input wire:model="form.bangsalUnit" :disabled="$formReadOnly" :error="$errors->has('form.bangsalUnit')" maxlength="150" class="w-full mt-1" />
+                                <x-input-label value="Bangsal / Unit" required class="mb-1" />
+                                <x-ruangan-combobox wireModelNama="form.bangsalUnit" sumber="semua" :disabled="$formReadOnly"
+                                    placeholder="Ketik nama ruangan / unit…" :error="$errors->has('form.bangsalUnit')" />
                                 <x-input-error :messages="$errors->get('form.bangsalUnit')" class="mt-1" />
                             </div>
                             <div class="xl:col-span-4">

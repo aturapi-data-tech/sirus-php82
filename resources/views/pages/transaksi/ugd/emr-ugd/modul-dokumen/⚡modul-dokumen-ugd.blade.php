@@ -7,6 +7,7 @@ use Livewire\Attributes\On;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Support\BerkasLuar;
+use App\Support\KematianUgd;
 
 new class extends Component {
     use EmrUGDTrait, WithRenderVersioningTrait;
@@ -26,7 +27,7 @@ new class extends Component {
     public bool $adaBedah = false;
     public bool $adaObstetriNeonatal = false;
     public bool $adaSuratKematianFinal = false;
-    public string $triaseSaran = '';
+    public bool $pasienMeninggal = false;
     public int $jumlahInformConsent = 0;
     public int $jumlahPenjaminan = 0;
     public int $jumlahPenundaan = 0;
@@ -47,7 +48,7 @@ new class extends Component {
         $this->adaTrfUgd = !empty($data['trfUgd']['petugasPengirim']);
         $this->adaGeneralConsent = !empty($data['generalConsentPasienUGD']['signature']);
         $this->adaSuratKematianFinal = !empty($data['suratKematianUGD']['isFinal']);
-        $this->triaseSaran = (string) ($data['screening']['triaseSaran'] ?? '');
+        $this->pasienMeninggal = KematianUgd::dasar($data) !== '';
         $this->jumlahInformConsent = count($data['informConsentPasienUGD'] ?? []);
         $this->jumlahPenjaminan = count($data['formPenjaminanOrientasiKamar'] ?? []);
         $this->jumlahPenundaan = count($data['penundaanPelayananUGD'] ?? []);
@@ -148,7 +149,7 @@ new class extends Component {
         $this->tabAwal = 'suket';
         $this->reset([
             'rjNo', 'adaSuket', 'adaTrfUgd', 'adaGeneralConsent', 'adaBedah', 'adaObstetriNeonatal',
-            'adaSuratKematianFinal', 'triaseSaran', 'jumlahInformConsent', 'jumlahPenjaminan',
+            'adaSuratKematianFinal', 'pasienMeninggal', 'jumlahInformConsent', 'jumlahPenjaminan',
             'jumlahPenundaan', 'jumlahPenolakanObat', 'jumlahPenolakanResusitasi', 'jumlahPulangAps',
             'jumlahSecondOpinion', 'jumlahEso', 'jumlahReaksiTransfusi', 'jumlahAkhirHayat', 'jumlahPermintaanRawatInap', 'jumlahBerkasLuar',
         ]);
@@ -437,9 +438,9 @@ new class extends Component {
                                         @endif
                                     </x-tab>
 
-                                    {{-- Surat Keterangan Kematian — tab hanya muncul bila Screening UGD
-                                         menyimpulkan P0, supaya tak jadi tab permanen di tiap pasien. --}}
-                                    @if ($triaseSaran === 'P0')
+                                    {{-- Surat Keterangan Kematian — tab hanya muncul bila pasien meninggal
+                                         (Screening P0 atau Tindak Lanjut Meninggal), supaya tak jadi tab permanen di tiap pasien. --}}
+                                    @if ($pasienMeninggal)
                                         <x-tab variant="underline" active-expr="activeTab === 'surat-kematian'"
                                             x-on:click="activeTab = 'surat-kematian'"
                                             class="inline-flex items-center gap-2">
@@ -575,7 +576,7 @@ new class extends Component {
                             </div>
 
                             {{-- Panel: Surat Keterangan Kematian --}}
-                            @if ($triaseSaran === 'P0')
+                            @if ($pasienMeninggal)
                                 <div x-show="activeTab === 'surat-kematian'" x-transition.opacity.duration.300ms>
                                     <livewire:pages::transaksi.ugd.emr-ugd.modul-dokumen.surat-kematian-ugd.rm-surat-kematian-ugd-actions
                                         :rjNo="$rjNo" :disabled="$isFormLocked"

@@ -9,6 +9,7 @@ use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Support\Clause\SuratKematianClause;
+use App\Support\KematianUgd;
 use App\Support\NomorSuratKematian;
 
 new class extends Component {
@@ -23,8 +24,10 @@ new class extends Component {
     public bool $sudahAda = false;
     public bool $isFinal = false;
 
-    /** Data screening yang jadi dasar surat — read-only, dipakai prefill & gate P0. */
+    /** Data screening — read-only, dipakai prefill pasien yang sudah meninggal saat datang. */
     public array $screening = [];
+    /** Dasar surat (App\Support\KematianUgd); kosong = pasien tidak meninggal. */
+    public string $dasarKematian = '';
 
     public array $renderVersions = [];
     protected array $renderAreas = ['modal-surat-kematian-ugd'];
@@ -53,6 +56,7 @@ new class extends Component {
         }
 
         $this->screening = $data['screening'] ?? [];
+        $this->dasarKematian = KematianUgd::dasar($data);
 
         $tersimpan = $data['suratKematianUGD'] ?? [];
         $this->sudahAda = !empty($tersimpan);
@@ -72,17 +76,13 @@ new class extends Component {
     }
 
     /* ===============================
-     | GATE P0
+     | SYARAT: PASIEN MENINGGAL
      =============================== */
 
-    /**
-     * Surat kematian hanya relevan bila screening menyimpulkan P0. Gate-nya dibaca dari
-     * hasil tersimpan (triaseSaran), BUKAN dihitung ulang di sini — logika triase tetap
-     * satu sumber di form Screening (hitungTriase()).
-     */
+    /** Meninggal saat datang (Screening P0) ATAU meninggal di UGD (Tindak Lanjut dokter "Meninggal"). */
     public function isPasienMeninggal(): bool
     {
-        return ($this->screening['triaseSaran'] ?? '') === 'P0';
+        return $this->dasarKematian !== '';
     }
 
     /* ===============================
@@ -159,7 +159,7 @@ new class extends Component {
         }
 
         if (!$this->isPasienMeninggal()) {
-            $this->dispatch('toast', type: 'error', message: 'Surat kematian hanya untuk pasien dengan hasil screening P0.');
+            $this->dispatch('toast', type: 'error', message: 'Surat kematian hanya untuk pasien dengan Screening P0 atau Tindak Lanjut Meninggal.');
             return;
         }
 
@@ -178,7 +178,7 @@ new class extends Component {
         }
 
         if (!$this->isPasienMeninggal()) {
-            $this->dispatch('toast', type: 'error', message: 'Surat kematian hanya untuk pasien dengan hasil screening P0.');
+            $this->dispatch('toast', type: 'error', message: 'Surat kematian hanya untuk pasien dengan Screening P0 atau Tindak Lanjut Meninggal.');
             return;
         }
 
@@ -293,11 +293,11 @@ new class extends Component {
             @endif
         </x-slot:tombolLain>
         @if (!$this->isPasienMeninggal())
-            {{-- Gate P0: jelaskan KENAPA tak bisa, jangan cuma sembunyikan tombolnya --}}
+            {{-- Jelaskan KENAPA tak bisa, jangan cuma sembunyikan tombolnya --}}
             <p class="text-base text-muted dark:text-gray-400">
                 Surat keterangan kematian hanya dapat dibuat bila hasil <strong>Screening UGD</strong> adalah
-                <strong>P0 (Meninggal)</strong> — yaitu ada tanda henti jantung-nafas dan dokter sudah mengisi
-                pernyataan meninggal di form Screening.
+                <strong>P0 (Meninggal)</strong>, atau dokter sudah memilih Tindak Lanjut
+                <strong>Meninggal</strong> di Perencanaan.
             </p>
         @else
             <p class="text-base text-muted dark:text-gray-400">
@@ -364,12 +364,17 @@ new class extends Component {
                         {{-- Ringkasan dari Screening (read-only) --}}
                         <div
                             class="px-3 py-2 text-base border rounded-lg bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-200">
-                            Dasar surat ini: hasil Screening UGD <strong>P0 — Meninggal</strong>.
-                            @if (!empty($screening['waktuMeninggal']))
-                                Waktu meninggal tercatat <strong>{{ $screening['waktuMeninggal'] }}</strong>.
-                            @endif
-                            @if (!empty($screening['dokterPenyataMeninggal']))
-                                Dinyatakan oleh <strong>{{ $screening['dokterPenyataMeninggal'] }}</strong>.
+                            @if ($dasarKematian === \App\Support\KematianUgd::DI_UGD)
+                                Dasar surat ini: Tindak Lanjut <strong>Meninggal</strong> di Perencanaan. Isi tanggal dan jam
+                                meninggal sesuai pernyataan dokter.
+                            @else
+                                Dasar surat ini: hasil Screening UGD <strong>P0 — Meninggal</strong>.
+                                @if (!empty($screening['waktuMeninggal']))
+                                    Waktu meninggal tercatat <strong>{{ $screening['waktuMeninggal'] }}</strong>.
+                                @endif
+                                @if (!empty($screening['dokterPenyataMeninggal']))
+                                    Dinyatakan oleh <strong>{{ $screening['dokterPenyataMeninggal'] }}</strong>.
+                                @endif
                             @endif
                         </div>
 

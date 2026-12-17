@@ -23,7 +23,7 @@ class ReaksiTransfusiOptions
         'nomorKantongBenar' => 'No. kantong darah benar?',
     ];
 
-    /** Gejala & tanda klinis, urutan mengikuti formulir kertas (per kolom). */
+    /** Gejala & tanda klinis, urutan mengikuti formulir kertas (per kolom). "BAK merah" di kertas tertulis "BAK biru" (salah tulis). */
     public const GEJALA = [
         'demam' => 'Demam',
         'menggigil' => 'Menggigil',
@@ -33,7 +33,7 @@ class ReaksiTransfusiOptions
         'cemas' => 'Cemas',
         'sakitKepala' => 'Sakit kepala',
         'kulitBiru' => 'Kulit biru',
-        'bakBiru' => 'BAK biru',
+        'bakMerah' => 'BAK merah / kecoklatan',
         'sesakNafas' => 'Sesak nafas',
         'perdarahanLuka' => 'Perdarahan dari luka',
     ];
