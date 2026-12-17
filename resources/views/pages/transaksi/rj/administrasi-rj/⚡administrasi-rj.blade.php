@@ -27,8 +27,11 @@ new class extends Component {
     private function muatDariDokumen(array $data): void
     {
         $this->administrasiRj = $data['AdministrasiRj'] ?? [];
+        $this->statusPRB = !empty($data['statusPRB']['penanggungJawab']['statusPRB']);
         $this->dokumenTermuat = true;
     }
+    /** Dinyalakan dokter di E-Resep; memunculkan Cetak Salinan Resep PRB. */
+    public bool $statusPRB = false;
     public array $renderVersions = [];
     public string $statusKronisHdr = 'N'; // sync dari rstxn_rjhdrs.status_kronis
     public string $statusIterHdr = 'N'; // sync dari rstxn_rjhdrs.status_iter
@@ -485,6 +488,14 @@ new class extends Component {
         $this->dispatch('cetak-resep-iter-rj.open', rjNo: $this->rjNo);
     }
 
+    public function cetakSalinanResepPRB(): void
+    {
+        if (!$this->rjNo) {
+            return;
+        }
+        $this->dispatch('cetak-salinan-resep-prb-rj.open', rjNo: $this->rjNo);
+    }
+
     /* ===============================
      | HELPERS
      =============================== */
@@ -502,6 +513,7 @@ new class extends Component {
         $this->statusKronisHdr = 'N';
         $this->statusIterHdr = 'N';
         $this->statusUlanganIter = null;
+        $this->statusPRB = false;
         $this->rjStatus = 'A';
     }
 
@@ -813,6 +825,11 @@ new class extends Component {
                             <x-cetak-button wire:click="cetakResepIter" label="Cetak Resep Iter" />
                         @endif
 
+                        {{-- Salinan Resep PRB — dibawa pasien rujuk balik ke puskesmas/klinik --}}
+                        @if ($statusPRB)
+                            <x-cetak-button wire:click="cetakSalinanResepPRB" label="Cetak Salinan Resep PRB" />
+                        @endif
+
                         {{-- Cetak Kwitansi --}}
                         <x-cetak-button wire:click="cetakKwitansi" label="Cetak Kwitansi" />
                     @endif
@@ -832,4 +849,5 @@ new class extends Component {
     <livewire:pages::components.modul-dokumen.rj.kwitansi.cetak-kwitansi-rj wire:key="cetak-kwitansi-rj" />
     <livewire:pages::components.modul-dokumen.rj.kwitansi.cetak-kwitansi-rj-obat wire:key="cetak-kwitansi-rj-obat" />
     <livewire:pages::components.modul-dokumen.rj.resep-iter.cetak-resep-iter-rj wire:key="cetak-resep-iter-rj" />
+    <livewire:pages::components.modul-dokumen.rj.salinan-resep-prb.cetak-salinan-resep-prb-rj wire:key="cetak-salinan-resep-prb-rj" />
 </div>

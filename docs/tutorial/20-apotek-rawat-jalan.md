@@ -231,6 +231,10 @@ Klik ikon pensil di baris → isian berubah menjadi form → **Simpan** (atau **
 Obat kronis memunculkan tombol **Cetak Kwitansi BPJS** dan **Cetak Obat Kronis** di kaki Administrasi; obat iter
 memunculkan **Cetak Resep Iter** — semuanya setelah kasir memposting.
 
+Pasien yang **Status PRB**-nya dinyalakan dokter mendapat tombol **Cetak Salinan Resep PRB**: daftar obat yang
+diserahkan (termasuk racikan), ditandatangani apoteker, lalu dibawa pasien ke puskesmas/klinik sebagai acuan
+resep berikutnya. Kertas ini bukan untuk mengambil obat ulang di apotek rumah sakit.
+
 ### 5.5 Etiket
 
 Tombol **Etiket** di setiap baris mencetak etiket obat itu (nama pasien, umur, nama obat, aturan pakai, Exp. Date).

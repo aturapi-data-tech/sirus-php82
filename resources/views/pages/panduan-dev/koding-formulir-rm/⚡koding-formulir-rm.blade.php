@@ -93,6 +93,7 @@ new class extends Component {
             'RM-07.02' => 'Resep Iterasi',
             'RM-07.03' => 'Riwayat Pengobatan',
             'RM-07.04' => 'Pelaporan Efek Samping Obat',
+            'RM-07.05' => 'Salinan Resep PRB',
 
             'RM-08.01' => 'Transfer Pasien Gawat Darurat ke Rawat Inap',
             'RM-08.02' => 'Pemindahan Pasien Antar Ruang',

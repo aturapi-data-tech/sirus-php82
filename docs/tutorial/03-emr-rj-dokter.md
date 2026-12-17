@@ -167,6 +167,8 @@ Di atas jendela ada dua sakelar:
   dikosongkan lagi (hanya bila isinya masih PRB).
 - Di samping sakelar tertulis siapa yang menyalakan dan kapan.
 - Cetakan e-resep diberi tanda merah **PRB**, dan rekam medis pasien menampilkan badge **PRB**.
+- Setelah kasir memposting, kaki Administrasi menampilkan **Cetak Salinan Resep PRB** untuk dibawa pasien ke
+  puskesmas/klinik.
 - Sakelar terkunci bila kunjungan sudah tidak aktif.
 
 > 💡 Status PRB **tidak** sama dengan obat kronis. Pemisahan obat kronis BPJS (badge **KRONIS** di antrean apotek)

@@ -252,6 +252,7 @@ atau Batal).
 | **Cetak Kwitansi BPJS** (RJ) | Kwitansi penuh dikurangi obat kronis — *KWITANSI BPJS (InaCBG)* | Kunjungan punya obat bagian kronis |
 | **Cetak Obat Kronis** (RJ) | Obat porsi kronis saja | Sama |
 | **Cetak Resep Iter** (RJ) | Resep yang boleh ditebus ulang | Ada obat iter |
+| **Cetak Salinan Resep PRB** (RJ) | Salinan resep untuk dibawa pasien ke puskesmas/klinik | Dokter menyalakan **Status PRB** di E-Resep |
 
 ![Footer Administrasi RJ dengan deretan tombol cetak](img/ksr-06-tombol-cetak.jpg)
 
