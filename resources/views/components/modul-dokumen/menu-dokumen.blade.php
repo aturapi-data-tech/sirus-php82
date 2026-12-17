@@ -65,7 +65,7 @@
         },
     }"
     x-init="bukaKelompokAktif()" x-intersect.once="setTimeout(() => gulirKe(aktif()), 400)"
-    {{ $attributes->class('flex flex-col max-h-80 border rounded-2xl border-hairline bg-canvas lg:sticky lg:top-3 lg:max-h-[calc(100vh-12rem)] dark:bg-gray-800/60 dark:border-gray-700') }}>
+    {{ $attributes->class('flex flex-col max-h-80 border rounded-2xl border-hairline bg-surface-elevated lg:sticky lg:top-3 lg:max-h-[calc(100vh-12rem)] dark:bg-gray-800/60 dark:border-gray-700') }}>
 
     <div class="p-2 border-b border-hairline dark:border-gray-700">
         <x-text-input type="search" x-model="kataKunci" x-on:keydown.enter.prevent="pilihPertama()"
@@ -78,31 +78,33 @@
                 x-show="!mencari() || hasil($el).length > 0">
                 <button type="button" x-on:click="bukaTutup(@js($namaBagian), $el.parentElement)"
                     x-bind:aria-expanded="terbuka(@js($namaBagian))"
-                    x-bind:class="@js($daftarDokumen->map(fn($dokumen) => $dokumen['tab'] . '/' . $dokumen['subTab'])->values()).includes(activeTab + '/' + subTab) ? 'text-brand dark:text-brand-lime' : 'text-ink dark:text-gray-200'"
-                    class="flex items-center w-full gap-2 px-3 py-2 text-base font-semibold text-left transition-colors rounded-md hover:bg-surface-soft dark:hover:bg-gray-700">
+                    x-bind:class="@js($daftarDokumen->map(fn($dokumen) => $dokumen['tab'] . '/' . $dokumen['subTab'])->values()).includes(activeTab + '/' + subTab) ? 'bg-brand text-white' : 'bg-surface-strong text-ink hover:bg-brand-green-pale dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600'"
+                    class="flex items-center w-full gap-2 px-3 py-2 text-base font-semibold text-left transition-colors rounded-lg">
                     <svg class="w-3.5 h-3.5 transition-transform shrink-0" x-bind:class="terbuka(@js($namaBagian)) && 'rotate-90'"
                         fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                     </svg>
                     <span class="flex-1">{{ $namaBagian }}</span>
-                    <span x-show="!mencari()" class="font-medium text-muted dark:text-gray-400">{{ $daftarDokumen->count() }}</span>
+                    <span x-show="!mencari()" class="font-medium">{{ $daftarDokumen->count() }}</span>
                 </button>
 
-                <div x-show="terbuka(@js($namaBagian))">
+                <div x-show="terbuka(@js($namaBagian))" class="my-1 ml-2">
                     @foreach ($daftarDokumen as $dokumen)
                         <div wire:key="menu-dokumen-{{ $dokumen['key'] }}" class="py-0.5 border-b border-hairline dark:border-gray-700" data-teks="{{ $dokumen['teks'] }}"
                             data-dokumen="{{ $dokumen['tab'] }}/{{ $dokumen['subTab'] }}" x-show="cocok($el.dataset.teks)">
-                            <x-tab variant="pill" active-expr="activeTab === '{{ $dokumen['tab'] }}' && subTab === '{{ $dokumen['subTab'] }}'"
-                                x-on:click="pilih('{{ $dokumen['tab'] }}', '{{ $dokumen['subTab'] }}')"
-                                class="flex items-center w-full gap-2 text-left min-h-10 !px-3 !text-base !whitespace-normal">
-                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <button type="button" x-on:click="pilih('{{ $dokumen['tab'] }}', '{{ $dokumen['subTab'] }}')"
+                                x-bind:class="activeTab === '{{ $dokumen['tab'] }}' && subTab === '{{ $dokumen['subTab'] }}'
+                                    ? 'border-brand bg-brand/10 font-semibold text-brand-green-active dark:border-brand-lime dark:bg-brand-lime/10 dark:text-brand-lime'
+                                    : 'border-transparent font-medium text-ink hover:bg-surface-soft dark:text-gray-200 dark:hover:bg-gray-700'"
+                                class="flex items-center w-full gap-2 px-2.5 py-2 text-base text-left transition-colors border-l-4 rounded-r-lg min-h-10">
+                                <svg class="w-4 h-4 shrink-0 text-brand-green-soft dark:text-brand-lime" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="{{ $dokumen['ikon'] }}" />
                                 </svg>
                                 <span class="flex-1">{{ $dokumen['label'] }}</span>
                                 @if ($dokumen['jumlah'] > 0)
                                     <x-badge variant="success">{{ $dokumen['jumlah'] }}</x-badge>
                                 @endif
-                            </x-tab>
+                            </button>
                         </div>
                     @endforeach
                 </div>
