@@ -464,6 +464,7 @@ new class extends Component {
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Observasi Persalinan (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     /** Baris di kolom entri yang belum ditambahkan ke tabel — hilang kalau modal ditutup sesudah simpan. */
@@ -728,6 +729,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Observasi Persalinan — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             // Jika entri yang dihapus sedang di form, kosongkan form.
             if ($this->editingKey === $createdAt) {

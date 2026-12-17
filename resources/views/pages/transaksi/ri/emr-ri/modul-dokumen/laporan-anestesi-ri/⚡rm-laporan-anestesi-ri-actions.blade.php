@@ -276,6 +276,7 @@ new class extends Component {
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Laporan Anestesi — ' . ($entry['jenisAnestesi'] ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     /* ===============================
@@ -502,6 +503,7 @@ new class extends Component {
                 $this->muatDariDokumen($fresh);
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Laporan Anestesi — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             if ($this->editingKey === $createdAt) {
                 $this->cancelEdit();

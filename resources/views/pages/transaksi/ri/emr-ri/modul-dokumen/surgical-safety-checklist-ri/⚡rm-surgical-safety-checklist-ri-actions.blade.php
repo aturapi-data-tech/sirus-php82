@@ -392,6 +392,7 @@ new class extends Component {
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Surgical Safety Checklist — ' . ($entry['tindakan'] ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     #[On('simpan-surgical-safety-checklist-ri')]
@@ -655,6 +656,7 @@ new class extends Component {
                 $this->muatDariDokumen($fresh);
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Surgical Safety Checklist — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             if ($this->editingKey === $createdAt) {
                 $this->cancelEdit();

@@ -379,6 +379,7 @@ new class extends Component {
 
             $this->appendAdminLogRJ((int) $this->rjNo, $logVerb . ' Monitoring Pasca Anestesi — Aldrete ' . ($entry['totalAldrete'] ?? '-') . '/10 — ' . ($entry['jamMasuk'] ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
     }
 
     /** Baris di kolom entri yang belum ditambahkan ke tabel — hilang kalau modal ditutup sesudah simpan. */
@@ -682,6 +683,7 @@ new class extends Component {
 
                 $this->appendAdminLogRJ((int) $this->rjNo, 'Hapus Monitoring Pasca Anestesi — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
 
             // Jika entri yang dihapus sedang di form, kosongkan form.
             if ($this->editingKey === $createdAt) {

@@ -333,6 +333,7 @@ new class extends Component {
 
             $this->appendAdminLogUGD((int) $this->rjNo, $logVerb . ' Surat Pernyataan Pulang APS UGD — oleh "' . ($entry['pembuatNama'] ?: '-') . '" (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
     }
 
     /* ===============================
@@ -580,6 +581,7 @@ new class extends Component {
                 $this->muatDariDokumen($data);
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Hapus Surat Pernyataan Pulang APS — TTD ' . $signatureDate, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             $this->incrementVersion('modal-pulang-aps-ugd');
             $this->dispatch('toast', type: 'success', message: 'Surat pernyataan pulang APS berhasil dihapus.');

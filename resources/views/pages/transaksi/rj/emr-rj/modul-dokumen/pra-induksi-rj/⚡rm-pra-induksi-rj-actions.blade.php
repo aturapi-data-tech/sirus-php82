@@ -456,6 +456,7 @@ new class extends Component {
 
             $this->appendAdminLogRJ((int) $this->rjNo, $logVerb . ' Asesmen Pra Induksi — ASA ' . ($entry['klasifikasiAsa'] ?: '-') . ' — ' . ($entry['tanggal'] ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
     }
 
     /** Baris di kolom entri yang belum ditambahkan ke tabel — hilang kalau modal ditutup sesudah simpan. */
@@ -767,6 +768,7 @@ new class extends Component {
                 $this->muatDariDokumen($fresh);
                 $this->appendAdminLogRJ((int) $this->rjNo, 'Hapus Asesmen Pra Induksi — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
 
             // Jika entri yang dihapus sedang di form, kosongkan form.
             if ($this->editingKey === $createdAt) {

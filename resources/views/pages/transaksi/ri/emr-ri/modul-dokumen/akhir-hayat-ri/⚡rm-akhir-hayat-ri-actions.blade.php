@@ -529,6 +529,7 @@ new class extends Component {
                 'MR',
             );
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     /**
@@ -767,6 +768,7 @@ new class extends Component {
                     'MR',
                 );
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             if ($this->editingKey === $id) {
                 $this->cancelEdit();

@@ -276,6 +276,7 @@ new class extends Component {
 
             $this->appendAdminLogUGD((int) $this->rjNo, $logVerb . ' Laporan Anestesi — ' . ($entry['jenisAnestesi'] ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
     }
 
     /* ===============================
@@ -502,6 +503,7 @@ new class extends Component {
                 $this->muatDariDokumen($fresh);
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Hapus Laporan Anestesi — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             if ($this->editingKey === $createdAt) {
                 $this->cancelEdit();

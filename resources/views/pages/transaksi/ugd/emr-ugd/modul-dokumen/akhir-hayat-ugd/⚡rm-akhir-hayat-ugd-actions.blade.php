@@ -532,6 +532,7 @@ new class extends Component {
                 'MR',
             );
         });
+        $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
     }
 
     /**
@@ -770,6 +771,7 @@ new class extends Component {
                     'MR',
                 );
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             if ($this->editingKey === $id) {
                 $this->cancelEdit();

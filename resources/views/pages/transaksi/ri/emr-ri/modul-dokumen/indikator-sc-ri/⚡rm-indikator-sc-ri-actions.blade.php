@@ -252,6 +252,7 @@ new class extends Component {
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Indikator Proses SC — ' . (($entry['ttd'] ?? '') ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     /* ===============================
@@ -512,6 +513,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Indikator Proses SC — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             // Jika entri yang dihapus sedang di form, kosongkan form.
             if ($this->editingKey === $createdAt) {

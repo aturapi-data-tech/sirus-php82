@@ -308,6 +308,7 @@ new class extends Component {
 
             $this->appendAdminLogUGD((int) $this->rjNo, $logVerb . ' Second Opinion UGD — kategori "' . ($entry['kategori'] ?: '-') . '" (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
     }
 
     /* ===============================
@@ -501,6 +502,7 @@ new class extends Component {
 
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Hapus Second Opinion UGD — TTD ' . $signatureDate, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             $this->incrementVersion('modal-second-opinion-ugd');
             $this->dispatch('toast', type: 'success', message: 'Formulir second opinion berhasil dihapus.');

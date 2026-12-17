@@ -293,6 +293,7 @@ new class extends Component {
 
             $this->appendAdminLogUGD((int) $this->rjNo, $logVerb . ' Pengkajian Keperawatan Neonatal — ' . (($entry['ttd'] ?? '') ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
     }
 
     /* ===============================
@@ -541,6 +542,7 @@ new class extends Component {
 
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Hapus Pengkajian Keperawatan Neonatal — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             // Jika entri yang dihapus sedang di form, kosongkan form.
             if ($this->editingKey === $createdAt) {

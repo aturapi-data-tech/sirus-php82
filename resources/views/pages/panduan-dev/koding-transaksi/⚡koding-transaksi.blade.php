@@ -440,7 +440,7 @@ public function setPetugasPemeriksa(): void
     $this->validateWithToast($rulesLengkap, ...);
     // stempel: nama + myuser_code (ttdCode) + tanggal → isFormLocked = true
 
-    // Angka di tab ikut berubah sendiri: updateJsonRJ/UGD/RI yang mengabari (PenandaTabModulDokumen).
+    $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
 }
 
 // Teks klausul dokumen legal = VERSIONING (App\Support\*Clause) —

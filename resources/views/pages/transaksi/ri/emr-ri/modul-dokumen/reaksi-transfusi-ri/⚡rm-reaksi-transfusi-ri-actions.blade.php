@@ -460,6 +460,7 @@ new class extends Component {
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Laporan Reaksi Transfusi — kantong ' . ($form['nomorKantong'] ?: '-') . ' (' . $form['tglLaporan'] . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     #[On('simpan-reaksi-transfusi-ri')]
@@ -627,6 +628,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, "{$logVerb} — kantong {$nomorKantong} ({$tglLaporan}) oleh " . (auth()->user()->myuser_name ?? '-'), 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             $this->dispatch('toast', type: 'success', message: $pesan);
         } catch (\RuntimeException $e) {

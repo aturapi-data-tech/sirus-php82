@@ -333,6 +333,7 @@ new class extends Component {
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Surat Pernyataan Pulang APS RI — oleh "' . ($entry['pembuatNama'] ?: '-') . '" (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     /* ===============================
@@ -580,6 +581,7 @@ new class extends Component {
                 $this->muatDariDokumen($data);
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Surat Pernyataan Pulang APS — TTD ' . $signatureDate, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             $this->incrementVersion('modal-pulang-aps-ri');
             $this->dispatch('toast', type: 'success', message: 'Surat pernyataan pulang APS berhasil dihapus.');

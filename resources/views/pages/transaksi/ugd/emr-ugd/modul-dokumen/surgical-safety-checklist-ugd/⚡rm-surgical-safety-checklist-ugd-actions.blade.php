@@ -392,6 +392,7 @@ new class extends Component {
 
             $this->appendAdminLogUGD((int) $this->rjNo, $logVerb . ' Surgical Safety Checklist — ' . ($entry['tindakan'] ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
     }
 
     #[On('simpan-surgical-safety-checklist-ugd')]
@@ -655,6 +656,7 @@ new class extends Component {
                 $this->muatDariDokumen($fresh);
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Hapus Surgical Safety Checklist — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             if ($this->editingKey === $createdAt) {
                 $this->cancelEdit();

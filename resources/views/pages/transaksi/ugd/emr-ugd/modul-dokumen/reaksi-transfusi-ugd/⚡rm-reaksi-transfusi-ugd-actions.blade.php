@@ -460,6 +460,7 @@ new class extends Component {
 
             $this->appendAdminLogUGD((int) $this->rjNo, $logVerb . ' Laporan Reaksi Transfusi — kantong ' . ($form['nomorKantong'] ?: '-') . ' (' . $form['tglLaporan'] . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
     }
 
     #[On('simpan-reaksi-transfusi-ugd')]
@@ -627,6 +628,7 @@ new class extends Component {
 
                 $this->appendAdminLogUGD((int) $this->rjNo, "{$logVerb} — kantong {$nomorKantong} ({$tglLaporan}) oleh " . (auth()->user()->myuser_name ?? '-'), 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             $this->dispatch('toast', type: 'success', message: $pesan);
         } catch (\RuntimeException $e) {

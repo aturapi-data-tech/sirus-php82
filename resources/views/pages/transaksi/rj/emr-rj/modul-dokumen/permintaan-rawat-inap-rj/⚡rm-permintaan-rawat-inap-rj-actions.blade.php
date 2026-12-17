@@ -431,6 +431,7 @@ new class extends Component {
 
             $this->appendAdminLogRJ((int) $this->rjNo, $logVerb . ' Surat Permintaan Rawat Inap RJ — DPJP "' . ($entry['dpjpName'] ?: '-') . '" (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
     }
 
     /* ===============================
@@ -624,6 +625,7 @@ new class extends Component {
 
                 $this->appendAdminLogRJ((int) $this->rjNo, 'Hapus Surat Permintaan Rawat Inap RJ — ' . $signatureDate, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
 
             $this->incrementVersion('modal-permintaan-rawat-inap-rj');
             $this->dispatch('toast', type: 'success', message: 'Surat permintaan rawat inap berhasil dihapus.');

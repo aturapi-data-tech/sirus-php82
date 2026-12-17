@@ -438,6 +438,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, ($this->editingTglPindah === null ? 'Buat' : 'Update') . ' Form Pindah Antar Ruang — entri ' . ($this->newPindah['tglPindah'] ?: '-'), 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             $this->incrementVersion('modal-form-pindah-ri');
 
@@ -498,6 +499,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Form Pindah Antar Ruang — entri ' . ($tglPindah ?: '-'), 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             $this->incrementVersion('modal-form-pindah-ri');
             $this->dispatch('toast', type: 'success', message: 'Riwayat pindah berhasil dihapus.');

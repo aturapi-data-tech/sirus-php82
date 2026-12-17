@@ -431,6 +431,7 @@ new class extends Component {
 
             $this->appendAdminLogUGD((int) $this->rjNo, $logVerb . ' Surat Permintaan Rawat Inap UGD — DPJP "' . ($entry['dpjpName'] ?: '-') . '" (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
     }
 
     /* ===============================
@@ -624,6 +625,7 @@ new class extends Component {
 
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Hapus Surat Permintaan Rawat Inap UGD — ' . $signatureDate, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             $this->incrementVersion('modal-permintaan-rawat-inap-ugd');
             $this->dispatch('toast', type: 'success', message: 'Surat permintaan rawat inap berhasil dihapus.');

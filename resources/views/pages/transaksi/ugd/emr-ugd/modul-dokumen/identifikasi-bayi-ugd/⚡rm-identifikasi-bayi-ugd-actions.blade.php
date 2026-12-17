@@ -321,6 +321,7 @@ new class extends Component {
 
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Tambah Identifikasi Bayi — ' . ($entry['namaBayi'] ?? '-') . ' — ' . ($entry['ttd'] ?? '-') . ' — ' . $entry['createdAt'], 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             $this->incrementVersion('modal-identifikasi-bayi-ugd');
             $this->dispatch('toast', type: 'success', message: 'Identifikasi bayi berhasil disimpan.');
@@ -358,6 +359,7 @@ new class extends Component {
 
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Hapus Identifikasi Bayi — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             $this->incrementVersion('modal-identifikasi-bayi-ugd');
             $this->dispatch('toast', type: 'success', message: 'Entri dihapus.');

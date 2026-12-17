@@ -357,6 +357,7 @@ new class extends Component {
                 'MR',
             );
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
         $this->incrementVersion('modal-permintaan-darah-ri');
     }
@@ -416,6 +417,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Permintaan Darah — entri ' . $id, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             if ($this->editingKey === $id) {
                 $this->resetFormDarah();

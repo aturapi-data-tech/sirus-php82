@@ -681,9 +681,9 @@ Pola viewer read-only (Lihat = render blade cetak ke iframe) ada di
 
 ## 11. Penanda tab (badge "ada data")
 
-> **Penyegaran otomatis (sejak 2026-12-17):** `updateJsonRJ/UGD/RI` mengabari jendela Modul Dokumen lewat
-> `App\Support\PenandaTabModulDokumen`, jadi angka tab berubah begitu simpan/TTD/Buka Kunci/Hapus. Modul **jangan**
-> memancarkan `refresh-modul-dokumen-*-data` sendiri (event dobel). Induk tidak menggambar ulang bila angkanya sama.
+> **Angka tab langsung berubah:** tiap modul mengirim `$this->dispatch('refresh-modul-dokumen-<jalur>-data', …)`
+> tepat sesudah `DB::transaction` yang menambah atau menghapus entri (listener-nya di `modul-dokumen-<jalur>`).
+> Buka Kunci tidak perlu, jumlah entrinya tetap. Jangan dipusatkan di `updateJson*` (keputusan user 2026-12-17).
 
 Tiap `<x-tab>` di hub `modul-dokumen-<jalur>.blade.php` **wajib** menampilkan badge saat
 dokumennya sudah ada isi — supaya user tahu tab mana yang berisi tanpa membukanya. Hub sudah

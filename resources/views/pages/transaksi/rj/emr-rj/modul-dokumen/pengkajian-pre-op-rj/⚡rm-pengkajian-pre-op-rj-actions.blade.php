@@ -395,6 +395,7 @@ new class extends Component {
 
             $this->appendAdminLogRJ((int) $this->rjNo, $logVerb . ' Pengkajian Pre Operasi — ' . ($entry['rencanaOperasi'] ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
     }
 
     /** Baris di kolom entri yang belum ditambahkan ke tabel — hilang kalau modal ditutup sesudah simpan. */
@@ -760,6 +761,7 @@ new class extends Component {
 
                 $this->appendAdminLogRJ((int) $this->rjNo, 'Hapus Pengkajian Pre Operasi — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
 
             // Jika entri yang dihapus sedang di form, kosongkan form.
             if ($this->editingKey === $createdAt) {

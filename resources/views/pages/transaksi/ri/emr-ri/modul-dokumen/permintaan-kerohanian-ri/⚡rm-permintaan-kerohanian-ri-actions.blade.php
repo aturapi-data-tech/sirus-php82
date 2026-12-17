@@ -306,6 +306,7 @@ new class extends Component {
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Permintaan Pelayanan Kerohaniawan RI — pemohon "' . ($entry['pemohonNama'] ?: '-') . '" (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     /* ===============================
@@ -503,6 +504,7 @@ new class extends Component {
                 $this->muatDariDokumen($data);
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Permintaan Pelayanan Kerohaniawan — TTD ' . $signatureDate, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             $this->incrementVersion('modal-permintaan-kerohanian-ri');
             $this->dispatch('toast', type: 'success', message: 'Formulir permintaan kerohaniawan berhasil dihapus.');

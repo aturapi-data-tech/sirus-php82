@@ -319,6 +319,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Tambah Identifikasi Bayi — ' . ($entry['namaBayi'] ?? '-') . ' — ' . ($entry['ttd'] ?? '-') . ' — ' . $entry['createdAt'], 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             $this->incrementVersion('modal-identifikasi-bayi-ri');
             $this->dispatch('toast', type: 'success', message: 'Identifikasi bayi berhasil disimpan.');
@@ -356,6 +357,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Identifikasi Bayi — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             $this->incrementVersion('modal-identifikasi-bayi-ri');
             $this->dispatch('toast', type: 'success', message: 'Entri dihapus.');

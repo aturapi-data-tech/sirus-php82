@@ -274,6 +274,7 @@ new class extends Component {
 
                 $this->appendAdminLogUGD((int) $this->rjNo, ($isBaru ? 'Buat' : 'Update') . ' Form Transfer UGD→RI (pindah ke ' . ($data['trfUgd']['pindahKeRuangan'] ?: '-') . ', tgl pindah ' . ($data['trfUgd']['tglPindah'] ?: '-') . ')', 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             $this->incrementVersion('modal-trf-ugd-ri');
             $this->dispatch('toast', type: 'success', message: 'Data Transfer UGD berhasil disimpan.');

@@ -392,6 +392,7 @@ new class extends Component {
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Surat Penolakan Tindakan Resusitasi (DNR) RI — diagnosis "' . ($entry['diagnosis'] ?: '-') . '" oleh "' . ($entry['pembuatNama'] ?: '-') . '" (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     /* ===============================
@@ -643,6 +644,7 @@ new class extends Component {
                 $this->muatDariDokumen($data);
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Surat Penolakan Tindakan Resusitasi (DNR) — TTD ' . $signatureDate, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             $this->incrementVersion('modal-penolakan-resusitasi-ri');
             $this->dispatch('toast', type: 'success', message: 'Surat pernyataan penolakan resusitasi (DNR) berhasil dihapus.');

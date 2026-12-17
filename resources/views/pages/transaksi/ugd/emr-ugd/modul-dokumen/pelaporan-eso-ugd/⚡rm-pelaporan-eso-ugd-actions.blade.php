@@ -547,6 +547,7 @@ new class extends Component {
 
             $this->appendAdminLogUGD($this->rjNo, $logVerb . ' Pelaporan ESO — ' . ($entry['form']['tglLaporan'] ?? '-'), 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
     }
 
     /** Baris di kolom entri yang belum ditambahkan ke tabel — hilang kalau modal ditutup sesudah simpan. */
@@ -714,6 +715,7 @@ new class extends Component {
 
                 $this->appendAdminLogUGD($this->rjNo, 'Hapus Pelaporan ESO — ' . ($entriDihapus['form']['tglLaporan'] ?? '-'), 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             if ($this->editingKey === $id) {
                 $this->cancelEdit();

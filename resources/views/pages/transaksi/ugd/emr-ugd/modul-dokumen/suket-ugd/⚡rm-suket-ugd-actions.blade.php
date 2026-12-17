@@ -160,6 +160,7 @@ new class extends Component {
 
                 $this->appendAdminLogUGD((int) $this->rjNo, ($isBaru ? 'Buat' : 'Update') . ' Surat Keterangan UGD — mulai istirahat ' . ($data['suket']['suketIstirahat']['mulaiIstirahat'] ?? '-'), 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             // 4. Notify + increment — di luar transaksi
             $this->afterSave('Surat Keterangan berhasil disimpan.');

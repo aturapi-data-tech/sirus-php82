@@ -360,6 +360,7 @@ new class extends Component {
                 $this->consentList = $list;
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'TTD Dokter (menyusul) Inform Consent — entri ' . $signatureDate, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
             $this->incrementVersion('modal-inform-consent-ri');
             $this->dispatch('toast', type: 'success', message: 'TTD dokter berhasil ditambahkan.');
         } catch (\RuntimeException $e) {
@@ -525,6 +526,7 @@ new class extends Component {
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Inform Consent RI — tindakan "' . ($entry['tindakan'] ?: '-') . '" (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     /* ===============================
@@ -740,6 +742,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Inform Consent — entri ' . ($signatureDate ?: '-'), 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             $this->incrementVersion('modal-inform-consent-ri');
             $this->dispatch('toast', type: 'success', message: 'Inform Consent berhasil dihapus.');
