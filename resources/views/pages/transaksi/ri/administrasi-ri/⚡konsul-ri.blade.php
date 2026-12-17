@@ -288,15 +288,15 @@ new class extends Component {
                     </div>
                 @else
                     <div class="grid grid-cols-12 gap-3 items-start">
-                        <div class="col-span-3">
+                        <div class="col-span-12">
                             <x-input-label value="Dokter" class="mb-1" />
-                            <x-text-input wire:model="formEntry.drName" disabled title="{{ $formEntry['drName'] }}" class="w-full text-sm" />
+                            <x-text-input :value="trim($formEntry['drId'] . ' - ' . $formEntry['drName'], ' -')" :title="$formEntry['drName']" disabled class="w-full" />
                         </div>
-                        <div class="col-span-5">
+                        <div class="col-span-7">
                             <x-input-label value="Tanggal Konsul" class="mb-1" />
                             <div class="flex gap-1">
                                 <x-text-input wire:model="formEntry.konsulDate" :error="$errors->has('formEntry.konsulDate')" placeholder="dd/mm/yyyy hh:mm:ss"
-                                    class="flex-1 text-sm font-mono min-w-0"
+                                    class="flex-1 font-mono min-w-0"
                                     x-on:keyup.enter="$refs.inputKonsulPrice?.focus()" />
                                 <button type="button" wire:click="refreshKonsulDate" title="Waktu sekarang"
                                     class="shrink-0 px-2 text-muted-soft hover:text-brand-green dark:hover:text-brand-lime transition">
@@ -308,7 +308,7 @@ new class extends Component {
                             </div>
                             @error('formEntry.konsulDate') <x-input-error :messages="$message" class="mt-1" /> @enderror
                         </div>
-                        <div class="col-span-3">
+                        <div class="col-span-4">
                             <x-input-label value="Tarif" class="mb-1" />
                             <x-text-input-number wire:model="formEntry.konsulPrice" :error="$errors->has('formEntry.konsulPrice')"
                                 x-ref="inputKonsulPrice"

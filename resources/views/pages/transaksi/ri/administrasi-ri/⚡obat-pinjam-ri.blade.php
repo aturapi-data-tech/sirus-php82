@@ -282,7 +282,7 @@ new class extends Component {
                             <x-input-label value="Tanggal" class="mb-1" />
                             <div class="flex gap-1">
                                 <x-text-input wire:model="formEntry.riobatDate" placeholder="dd/mm/yyyy hh:mm:ss"
-                                    class="flex-1 text-sm font-mono min-w-0" />
+                                    class="flex-1 font-mono min-w-0" />
                                 <button type="button" wire:click="refreshRiobatDate" title="Waktu sekarang"
                                     class="shrink-0 px-2 text-muted-soft hover:text-blue-500 dark:hover:text-blue-400 transition">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -296,7 +296,7 @@ new class extends Component {
                         <div class="col-span-7">
                             <x-input-label value="Produk" class="mb-1" />
                             <x-text-input :value="trim($formEntry['productId'] . ' - ' . $formEntry['productName'], ' -')" :title="$formEntry['productName']" disabled
-                                class="w-full text-sm" />
+                                class="w-full" />
                         </div>
                         {{-- Harga --}}
                         <div class="col-span-5">

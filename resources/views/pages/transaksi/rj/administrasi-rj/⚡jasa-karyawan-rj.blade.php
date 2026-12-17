@@ -440,13 +440,13 @@ new class extends Component {
                     <div class="flex-1 min-w-[10rem]">
                         <x-input-label value="Jasa Karyawan" class="mb-1" />
                         <x-text-input :value="trim($formEntryJasaKaryawan['jasaKaryawanId'] . ' - ' . $formEntryJasaKaryawan['jasaKaryawanDesc'], ' -')" :title="$formEntryJasaKaryawan['jasaKaryawanDesc']"
-                            :error="$errors->hasAny(['formEntryJasaKaryawan.jasaKaryawanId', 'formEntryJasaKaryawan.jasaKaryawanDesc'])" disabled class="w-full text-sm" />
+                            :error="$errors->hasAny(['formEntryJasaKaryawan.jasaKaryawanId', 'formEntryJasaKaryawan.jasaKaryawanDesc'])" disabled class="w-full" />
                         <x-input-error :messages="$errors->first('formEntryJasaKaryawan.jasaKaryawanId') ?: $errors->first('formEntryJasaKaryawan.jasaKaryawanDesc')" class="mt-1" />
                     </div>
                     <div class="w-36" x-data x-init="$nextTick(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })">
                         <x-input-label value="Tarif" class="mb-1" />
                         <x-text-input-number wire:model="formEntryJasaKaryawan.jasaKaryawanPrice" :error="$errors->has('formEntryJasaKaryawan.jasaKaryawanPrice')" placeholder="Tarif"
-                            class="text-sm" x-ref="inputTarif"
+                            x-ref="inputTarif"
                             x-on:keydown.enter.prevent="$el.blur(); $wire.insertJasaKaryawan().then(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })" />
                         @error('formEntryJasaKaryawan.jasaKaryawanPrice')
                             <x-input-error :messages="$message" class="mt-1" />

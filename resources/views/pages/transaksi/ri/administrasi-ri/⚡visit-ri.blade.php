@@ -309,16 +309,16 @@ new class extends Component {
                 @else
                     <div class="grid grid-cols-12 gap-3 items-start">
                         {{-- Dokter --}}
-                        <div class="col-span-3">
+                        <div class="col-span-12">
                             <x-input-label value="Dokter" class="mb-1" />
-                            <x-text-input wire:model="formEntry.drName" disabled title="{{ $formEntry['drName'] }}" class="w-full text-sm" />
+                            <x-text-input :value="trim($formEntry['drId'] . ' - ' . $formEntry['drName'], ' -')" :title="$formEntry['drName']" disabled class="w-full" />
                         </div>
                         {{-- Tanggal --}}
-                        <div class="col-span-5">
+                        <div class="col-span-7">
                             <x-input-label value="Tanggal Kunjungan" class="mb-1" />
                             <div class="flex gap-1">
                                 <x-text-input wire:model="formEntry.visitDate" :error="$errors->has('formEntry.visitDate')" placeholder="dd/mm/yyyy hh:mm:ss"
-                                    class="flex-1 text-sm font-mono min-w-0"
+                                    class="flex-1 font-mono min-w-0"
                                     x-on:keyup.enter="$refs.inputVisitPrice?.focus()" />
                                 <button type="button" wire:click="refreshVisitDate" title="Waktu sekarang"
                                     class="shrink-0 px-2 text-muted-soft hover:text-brand-green dark:hover:text-brand-lime transition">
@@ -333,7 +333,7 @@ new class extends Component {
                         {{-- Tarif --}}
                         {{-- x-init TIDAK boleh dioper ke x-text-input-number: komponen sudah merender
                              x-init sendiri, atribut jadi ganda & yang menang milik komponen (autofokus mati). --}}
-                        <div class="col-span-3" x-data x-init="$nextTick(() => { $refs.inputVisitPrice?.focus(); $refs.inputVisitPrice?.select(); })">
+                        <div class="col-span-4" x-data x-init="$nextTick(() => { $refs.inputVisitPrice?.focus(); $refs.inputVisitPrice?.select(); })">
                             <x-input-label value="Tarif Kunjungan" class="mb-1" />
                             <x-text-input-number wire:model="formEntry.visitPrice" :error="$errors->has('formEntry.visitPrice')" x-ref="inputVisitPrice"
                                 x-on:keydown.enter.prevent="$el.blur(); $wire.insertVisit()" />

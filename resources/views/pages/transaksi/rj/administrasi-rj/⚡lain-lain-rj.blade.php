@@ -360,7 +360,7 @@ new class extends Component {
                     <div class="flex-1 min-w-[10rem]">
                         <x-input-label value="Lain-lain" class="mb-1" />
                         <x-text-input :value="trim($formEntryLainLain['lainLainId'] . ' - ' . $formEntryLainLain['lainLainDesc'], ' -')" :title="$formEntryLainLain['lainLainDesc']"
-                            :error="$errors->hasAny(['formEntryLainLain.lainLainId', 'formEntryLainLain.lainLainDesc'])" disabled class="w-full text-sm" />
+                            :error="$errors->hasAny(['formEntryLainLain.lainLainId', 'formEntryLainLain.lainLainDesc'])" disabled class="w-full" />
                         <x-input-error :messages="$errors->first('formEntryLainLain.lainLainId') ?: $errors->first('formEntryLainLain.lainLainDesc')" class="mt-1" />
                     </div>
 
@@ -369,7 +369,7 @@ new class extends Component {
                         x-init="$nextTick(() => { $refs.inputTarifLainLain?.focus(); $refs.inputTarifLainLain?.select(); })">
                         <x-input-label value="Tarif" class="mb-1" />
                         <x-text-input-number wire:model="formEntryLainLain.lainLainPrice" :error="$errors->has('formEntryLainLain.lainLainPrice')" placeholder="Tarif"
-                            class="text-sm" x-ref="inputTarifLainLain"
+                            x-ref="inputTarifLainLain"
                             x-on:keydown.enter.prevent="$el.blur(); $wire.insertLainLain()" />
                         @error('formEntryLainLain.lainLainPrice')
                             <x-input-error :messages="$message" class="mt-1" />

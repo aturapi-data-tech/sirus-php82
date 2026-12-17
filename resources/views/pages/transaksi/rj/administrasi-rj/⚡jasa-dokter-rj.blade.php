@@ -480,21 +480,20 @@ new class extends Component {
                 </div>
             @else
                 <div class="flex flex-wrap items-start gap-3">
-                    <div class="w-40">
+                    <div class="flex-[2] min-w-[8rem]">
                         <x-input-label value="Dokter" class="mb-1" />
-                        <x-text-input wire:model="formEntryJasaDokter.drName" placeholder="Dokter" disabled
-                            class="w-full text-sm" />
+                        <x-text-input :value="trim($formEntryJasaDokter['drId'] . ' - ' . $formEntryJasaDokter['drName'], ' -')" :title="$formEntryJasaDokter['drName']" disabled class="w-full" />
                     </div>
-                    <div class="flex-1 min-w-[8rem]">
+                    <div class="flex-[3] min-w-[8rem]">
                         <x-input-label value="Jasa Dokter" class="mb-1" />
                         <x-text-input :value="trim($formEntryJasaDokter['jasaDokterId'] . ' - ' . $formEntryJasaDokter['jasaDokterDesc'], ' -')" :title="$formEntryJasaDokter['jasaDokterDesc']"
-                            :error="$errors->hasAny(['formEntryJasaDokter.jasaDokterId', 'formEntryJasaDokter.jasaDokterDesc'])" disabled class="w-full text-sm" />
+                            :error="$errors->hasAny(['formEntryJasaDokter.jasaDokterId', 'formEntryJasaDokter.jasaDokterDesc'])" disabled class="w-full" />
                         <x-input-error :messages="$errors->first('formEntryJasaDokter.jasaDokterId') ?: $errors->first('formEntryJasaDokter.jasaDokterDesc')" class="mt-1" />
                     </div>
-                    <div class="w-36" x-data x-init="$nextTick(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })">
+                    <div class="w-32" x-data x-init="$nextTick(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })">
                         <x-input-label value="Tarif" class="mb-1" />
                         <x-text-input-number wire:model="formEntryJasaDokter.jasaDokterPrice" :error="$errors->has('formEntryJasaDokter.jasaDokterPrice')" placeholder="Tarif"
-                            class="text-sm" x-ref="inputTarif"
+                            x-ref="inputTarif"
                             x-on:keydown.enter.prevent="$el.blur(); $wire.insertJasaDokter().then(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })" />
                         @error('formEntryJasaDokter.jasaDokterPrice')
                             <x-input-error :messages="$message" class="mt-1" />
