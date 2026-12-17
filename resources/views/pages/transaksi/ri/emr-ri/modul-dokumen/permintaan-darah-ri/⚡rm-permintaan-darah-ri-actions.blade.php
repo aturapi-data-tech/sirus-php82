@@ -683,11 +683,7 @@ new class extends Component {
                                 </tr>
                             </tbody>
                         @empty
-                            <tbody>
-                                <tr>
-                                    <td colspan="6" class="px-3 py-6 text-center text-muted-soft">Belum ada permintaan darah.</td>
-                                </tr>
-                            </tbody>
+                            <x-modul-dokumen.baris-kosong :kolom="6" pesan="Belum ada permintaan darah." />
                         @endforelse
         </x-modul-dokumen.tabel-daftar>
 

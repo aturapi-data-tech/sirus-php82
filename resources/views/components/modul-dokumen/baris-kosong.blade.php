@@ -1,13 +1,14 @@
 @props([
     // Jumlah kolom tabel (colspan).
     'kolom' => 1,
-    'pesan' => 'Belum ada data tersimpan',
+    'pesan' => 'Belum ada data',
 ])
 
-{{-- Baris "belum ada data" tabel daftar modul dokumen — dipakai di @empty. --}}
+{{-- Baris "belum ada data" tabel daftar modul dokumen — dipakai di @empty. Tampilan = daftar Pelayanan RJ,
+     hanya jarak atas-bawahnya lebih rapat (py-7, bukan py-16) supaya kartu di tab muat tanpa scroll. --}}
 <tbody>
     <tr>
-        <td colspan="{{ $kolom }}" class="px-6 py-12">
+        <td colspan="{{ $kolom }}" class="px-6 py-7">
             <div class="flex flex-col items-center justify-center gap-3">
                 <svg class="w-12 h-12 text-muted-soft" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"

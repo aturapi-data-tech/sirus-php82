@@ -907,13 +907,7 @@ new class extends Component {
                                 </tr>
                             </tbody>
                         @empty
-                            <tbody>
-                                <tr>
-                                    <td colspan="7" class="italic ds-c text-muted-soft">
-                                    Belum ada laporan efek samping obat.
-                                    </td>
-                                </tr>
-                            </tbody>
+                            <x-modul-dokumen.baris-kosong :kolom="7" pesan="Belum ada laporan efek samping obat." />
                         @endforelse
         </x-modul-dokumen.tabel-daftar>
 
