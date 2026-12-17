@@ -10,7 +10,7 @@
      terisi per kelompok (kelompok yang semuanya terisi tidak tampil).
      Membaca & mengubah activeTab dan subTab milik pembungkusnya (x-data di modul-dokumen-{jalur}).
      Pencarian membaca data-teks dari elemennya, bukan dari x-data: x-data tidak ikut berubah saat menu
-     digambar ulang sesudah simpan. --}}
+     digambar ulang sesudah simpan. Gulir ke dokumen aktif menunggu animasi buka modal selesai. --}}
 @php
     $semuaDokumen = collect($kelompok)->flatMap(fn($satuKelompok) => collect($satuKelompok['dokumen'])->map(fn($dokumen) => [
         'key' => $dokumen['key'],
@@ -52,7 +52,7 @@
             if (this.mencari()) this.hasil(this.$root)[0]?.querySelector('button').click();
         },
     }"
-    x-init="bukaKelompokAktif()" x-intersect.once="aktif()?.scrollIntoView({ block: 'nearest' })"
+    x-init="bukaKelompokAktif()" x-intersect.once="setTimeout(() => aktif()?.scrollIntoView({ block: 'nearest' }), 400)"
     {{ $attributes->class('flex flex-col max-h-80 border rounded-2xl border-hairline bg-canvas lg:sticky lg:top-3 lg:max-h-[calc(100vh-12rem)] dark:bg-gray-800/60 dark:border-gray-700') }}>
 
     <div class="p-2 border-b border-hairline dark:border-gray-700">
