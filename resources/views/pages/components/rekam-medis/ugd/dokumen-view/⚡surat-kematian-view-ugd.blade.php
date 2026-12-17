@@ -1,6 +1,6 @@
 <?php
 // Viewer read-only "Surat Keterangan Kematian" — display Rekam Medis UGD (objek tunggal).
-// Hanya dirender bila pasien meninggal (App\Support\KematianUgd; gate ada di cetak-rekam-medis-open).
+// Hanya dirender bila suratnya sudah dibuat (gate ada di cetak-rekam-medis-open).
 
 use Livewire\Component;
 use Barryvdh\DomPDF\Facade\Pdf;

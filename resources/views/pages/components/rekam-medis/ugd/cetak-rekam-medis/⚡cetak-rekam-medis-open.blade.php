@@ -1000,9 +1000,9 @@ new class extends Component {
                     <livewire:pages::components.rekam-medis.ugd.dokumen-view.form-penjaminan-view-ugd :rjNo="$rjNo"
                         :entries="$dataDaftarTxn['formPenjaminanOrientasiKamar'] ?? []" wire:key="rm-view-penjaminan-ugd-{{ $rjNo }}" />
 
-                    {{-- ── Surat Keterangan Kematian — viewer; hanya untuk pasien meninggal, supaya tak
+                    {{-- ── Surat Keterangan Kematian — viewer; hanya bila suratnya ada, supaya tak
                          muncul kartu "belum ada" di rekam medis tiap pasien yang pulang sehat ── --}}
-                    @if (\App\Support\KematianUgd::dasar($dataDaftarTxn ?? []) !== '')
+                    @if (!empty($dataDaftarTxn['suratKematianUGD']))
                         <livewire:pages::components.rekam-medis.ugd.dokumen-view.surat-kematian-view-ugd :rjNo="$rjNo"
                             :surat="$dataDaftarTxn['suratKematianUGD'] ?? []" wire:key="rm-view-sk-ugd-{{ $rjNo }}" />
                     @endif

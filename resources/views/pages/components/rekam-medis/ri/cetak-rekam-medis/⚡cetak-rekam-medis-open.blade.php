@@ -542,9 +542,9 @@ new class extends Component {
                     <livewire:pages::components.rekam-medis.ri.dokumen-view.inform-consent-view-ri :riHdrNo="(string) $riHdrNo"
                         :entries="$ri['informConsentPasienRI'] ?? []" wire:key="rm-view-ic-ri-{{ $riHdrNo }}" />
 
-                    {{-- ── Surat Keterangan Kematian — viewer; hanya bila status pulang Meninggal
-                         (statusPulang BPJS 4), supaya tak muncul di rekam medis pasien yg pulang hidup ── --}}
-                    @if ((string) ($ri['perencanaan']['tindakLanjut']['statusPulang'] ?? '') === '4')
+                    {{-- ── Surat Keterangan Kematian — viewer; hanya bila suratnya ada, supaya tak
+                         muncul kartu "belum ada" di rekam medis tiap pasien ── --}}
+                    @if (!empty($ri['suratKematianRI']))
                         <livewire:pages::components.rekam-medis.ri.dokumen-view.surat-kematian-view-ri :riHdrNo="(string) $riHdrNo"
                             :surat="$ri['suratKematianRI'] ?? []" wire:key="rm-view-sk-ri-{{ $riHdrNo }}" />
                     @endif

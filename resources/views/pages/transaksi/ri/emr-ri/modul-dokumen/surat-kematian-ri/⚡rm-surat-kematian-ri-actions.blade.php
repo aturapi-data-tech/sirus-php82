@@ -19,13 +19,15 @@ new class extends Component {
     public ?string $riHdrNo = null;
     public bool $disabled = false;
     public bool $isFormLocked = false;
+    /** EMR-nya yang terkunci (bukan suratnya): Buka Kunci & Hapus ikut tertutup. */
+    public bool $emrTerkunci = false;
 
     /** Surat kematian = satu per kunjungan. */
     public array $newForm = [];
     public bool $sudahAda = false;
     public bool $isFinal = false;
 
-    /** Slice tindakLanjut Perencanaan — sumber gate, nomor surat, & tanggal meninggal. */
+    /** Slice tindakLanjut Perencanaan — sumber nomor surat & tanggal meninggal. */
     public array $tindakLanjut = [];
 
     public array $renderVersions = [];
@@ -62,22 +64,13 @@ new class extends Component {
 
         $this->newForm = array_replace($this->defaultForm(), is_array($tersimpan) ? $tersimpan : []);
 
-        $this->isFormLocked = $this->checkEmrRIStatus($this->riHdrNo) || $this->disabled || $this->isFinal;
+        $this->emrTerkunci = $this->checkEmrRIStatus($this->riHdrNo) || $this->disabled;
+        $this->isFormLocked = $this->emrTerkunci || $this->isFinal;
     }
 
     /* ===============================
-     | GATE + SUMBER DATA PERENCANAAN
+     | SUMBER DATA PERENCANAAN
      =============================== */
-
-    /**
-     * Gate RI BEDA dari UGD: tak ada triase P0 di rawat inap. Penanda meninggal di RI
-     * adalah status pulang BPJS 4 di Perencanaan (App\Support\Terminologi\DischargeDisposition:
-     * 'Meninggal' => tindakLanjutKode 419099009, tindakLanjutKodeBpjs 4).
-     */
-    public function isPasienMeninggal(): bool
-    {
-        return (string) ($this->tindakLanjut['statusPulang'] ?? '') === '4';
-    }
 
     /**
      * Nomor surat TIDAK dibuat ulang di sini — Perencanaan sudah memilikinya
@@ -157,9 +150,8 @@ new class extends Component {
 
         $this->validateWithToast();
 
-        if (!$this->perencanaanBelumLengkap()) {
-            $this->persist(false, 'Simpan draft');
-        }
+        // Draft boleh disimpan walau Perencanaan belum diisi; kelengkapannya baru diperiksa saat TTD.
+        $this->persist(false, 'Simpan draft');
     }
 
     public function ttdDokter(): void
@@ -202,11 +194,6 @@ new class extends Component {
             return true;
         }
 
-        if (!$this->isPasienMeninggal()) {
-            $this->dispatch('toast', type: 'error', message: 'Surat kematian hanya untuk pasien dengan status pulang Meninggal.');
-            return true;
-        }
-
         return false;
     }
 
@@ -219,6 +206,87 @@ new class extends Component {
 
         $this->dispatch('toast', type: 'error', message: 'Lengkapi No. Surat Keterangan Meninggal & Tanggal Meninggal di Perencanaan terlebih dahulu.');
         return true;
+    }
+
+    /* ===============================
+     | BUKA KUNCI & HAPUS
+     =============================== */
+    /** Mencabut kunci + TTD dokter; surat kembali draft untuk dikoreksi, nomor suratnya tetap. */
+    public function bukaKunci(string $createdAt): void
+    {
+        // Guard SERVER — guard blade saja bisa ditembus lewat wire:click.
+        if (!auth()->user()?->can('ri.dokumen.bukaKunci')) {
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berwenang membuka kunci.');
+            return;
+        }
+
+        $this->ubahSuratTersimpan(
+            $createdAt,
+            fn(array $surat) => array_replace($surat, ['isFinal' => false, 'dokterPenerang' => '', 'dokterPenerangCode' => '', 'dokterPenerangDate' => '']),
+            'Buka kunci (TTD dokter dicabut)',
+            'Kunci dibuka — surat kembali draft & TTD dokter dicabut.',
+        );
+    }
+
+    /** Membatalkan surat yang keliru dibuat. Yang sudah di-TTD wajib dibuka kuncinya dulu. */
+    public function hapus(string $createdAt): void
+    {
+        if (!auth()->user()?->can('ri.dokumen.hapus')) {
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berwenang menghapus surat.');
+            return;
+        }
+
+        $this->ubahSuratTersimpan(
+            $createdAt,
+            function (array $surat) {
+                if (!empty($surat['isFinal'])) {
+                    throw new \RuntimeException('Surat sudah ditandatangani. Buka kuncinya dulu sebelum menghapus.');
+                }
+                return null;
+            },
+            'Hapus',
+            'Surat kematian dihapus.',
+        );
+    }
+
+    /** $ubah menerima surat dari DB dan mengembalikan isi barunya; null = surat dihapus. */
+    private function ubahSuratTersimpan(string $createdAt, callable $ubah, string $aksi, string $pesan): void
+    {
+        if ($this->checkEmrRIStatus($this->riHdrNo) || $this->disabled) {
+            $this->dispatch('toast', type: 'error', message: 'EMR pasien terkunci, surat tidak dapat diubah.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($createdAt, $ubah, $aksi) {
+                $this->lockRIRow($this->riHdrNo);
+
+                $data = $this->findDataRI($this->riHdrNo) ?: [];
+                $surat = $data['suratKematianRI'] ?? [];
+                if (empty($surat) || ($surat['createdAt'] ?? '') !== $createdAt) {
+                    throw new \RuntimeException('Surat tidak ditemukan atau sudah diubah petugas lain. Muat ulang halaman.');
+                }
+
+                $suratBaru = $ubah($surat);
+                if ($suratBaru === null) {
+                    unset($data['suratKematianRI']);
+                } else {
+                    $data['suratKematianRI'] = $suratBaru;
+                }
+                $this->updateJsonRI((int) $this->riHdrNo, $data);
+                $this->appendAdminLogRI((int) $this->riHdrNo, 'Surat Keterangan Kematian — ' . $aksi . ' (No. ' . ($this->nomorSurat() ?: '-') . ') oleh ' . (auth()->user()->myuser_name ?? '-'), 'MR');
+            });
+
+            $this->muatData();
+            $this->resetValidation();
+            $this->incrementVersion('modal-surat-kematian-ri');
+            $this->dispatch('toast', type: 'success', message: $pesan);
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal: ' . $e->getMessage());
+        }
     }
 
     /* ===============================
@@ -235,11 +303,18 @@ new class extends Component {
                     throw new \RuntimeException('Data RI tidak ditemukan, simpan dibatalkan.');
                 }
 
+                if ($this->sudahAda && empty($data['suratKematianRI'])) {
+                    throw new \RuntimeException('Surat ini sudah dihapus petugas lain, simpan dibatalkan.');
+                }
                 if (!empty($data['suratKematianRI']['isFinal'])) {
                     throw new \RuntimeException('Surat sudah ditandatangani dan dikunci.');
                 }
 
                 $entry = $this->newForm;
+                if (!$final) {
+                    // Draft tidak boleh membawa stempel TTD.
+                    $entry = array_replace($entry, ['dokterPenerang' => '', 'dokterPenerangCode' => '', 'dokterPenerangDate' => '']);
+                }
                 $entry['isFinal'] = $final;
                 $entry['createdAt'] = $data['suratKematianRI']['createdAt'] ?? Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
                 $entry['clauseVersion'] = $data['suratKematianRI']['clauseVersion'] ?? SuratKematianClause::CURRENT;
@@ -342,12 +417,9 @@ new class extends Component {
 <div>
     {{-- ══ SUMMARY CARD (inline) ══ --}}
     <x-modul-dokumen.kartu judul="Surat Keterangan Kematian"
-        :nonaktif="$disabled || !$riHdrNo"
-        :tampilTombol="$this->isPasienMeninggal()">
+        :nonaktif="$disabled || !$riHdrNo">
         <x-slot:badge>
-            @if (!$this->isPasienMeninggal())
-                <x-badge class="shrink-0 whitespace-nowrap" variant="warning">Tidak berlaku</x-badge>
-            @elseif (!$sudahAda)
+            @if (!$sudahAda)
                 <x-badge class="shrink-0 whitespace-nowrap" variant="warning">Belum ada</x-badge>
             @elseif ($isFinal)
                 <x-badge class="shrink-0 whitespace-nowrap" variant="success">Ditandatangani</x-badge>
@@ -360,63 +432,63 @@ new class extends Component {
                 <x-cetak-button wire:click="cetak" label="Cetak" />
             @endif
         </x-slot:tombolLain>
-        @if (!$this->isPasienMeninggal())
-            <p class="text-base text-muted dark:text-gray-400">
-                Surat keterangan kematian hanya dapat dibuat bila status pulang pasien di
-                <strong>Perencanaan</strong> adalah <strong>Meninggal</strong>.
-            </p>
-        @else
-            <p class="text-base text-muted dark:text-gray-400">
-                Surat keterangan kematian yang diterbitkan rumah sakit untuk pasien meninggal saat rawat inap.
-                Nomor surat &amp; tanggal meninggal mengikuti <strong>Perencanaan</strong> (nomor yang sama dikirim
-                ke BPJS). Sekali ditandatangani, surat terkunci.
-            </p>
+        <p class="text-base text-muted dark:text-gray-400">
+            Surat keterangan kematian yang diterbitkan rumah sakit untuk pasien meninggal saat rawat inap.
+            Nomor surat &amp; tanggal meninggal mengikuti <strong>Perencanaan</strong> (nomor yang sama dikirim
+            ke BPJS). Sekali ditandatangani, surat terkunci.
+        </p>
 
-            @if (!$this->perencanaanLengkap())
-                <div
-                    class="flex items-start gap-2.5 px-3 py-2.5 text-base border rounded-lg bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-900/20 dark:border-amber-800 dark:text-amber-200">
-                    <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                        stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>
-                        <strong>No. Surat Keterangan Meninggal</strong> dan/atau <strong>Tanggal Meninggal</strong>
-                        belum diisi di <strong>Perencanaan</strong>. Keduanya dipakai surat ini dan dikirim ke BPJS,
-                        jadi harus diisi di sana lebih dulu.
-                    </span>
-                </div>
-            @endif
+        @if (!$this->perencanaanLengkap())
+            <div
+                class="flex items-start gap-2.5 px-3 py-2.5 text-base border rounded-lg bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-900/20 dark:border-amber-800 dark:text-amber-200">
+                <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>
+                    <strong>No. Surat Keterangan Meninggal</strong> dan/atau <strong>Tanggal Meninggal</strong>
+                    belum diisi di <strong>Perencanaan</strong>. Keduanya dipakai surat ini dan dikirim ke BPJS,
+                    jadi harus diisi di sana sebelum surat ditandatangani.
+                </span>
+            </div>
+        @endif
 
-            @if ($sudahAda)
-                <div class="overflow-x-auto">
-                    <h4 class="mb-2 text-sm font-semibold text-body dark:text-gray-300">Surat Tersimpan</h4>
-                    <table class="min-w-full text-sm border rounded-lg border-hairline dark:border-gray-700">
-                        <thead class="bg-surface-soft dark:bg-gray-800">
-                            <tr>
-                                <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">No. Surat</th>
-                                <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Tgl. Meninggal</th>
-                                <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Dokter</th>
-                                <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr class="border-t border-hairline dark:border-gray-700">
-                                <td class="px-3 py-2 text-body dark:text-gray-300">{{ $this->nomorSurat() ?: '-' }}</td>
-                                <td class="px-3 py-2 text-body dark:text-gray-300">{{ $this->tanggalMeninggal() ?: '-' }}</td>
-                                <td class="px-3 py-2 text-body dark:text-gray-300">{{ $newForm['dokterPenerang'] ?: '-' }}</td>
-                                <td class="px-3 py-2">
-                                    @if ($isFinal)
-                                        <x-badge variant="success">Ditandatangani</x-badge>
-                                    @else
-                                        <x-badge variant="warning">Draft</x-badge>
-                                    @endif
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            @endif
+        @if ($sudahAda)
+            <div class="overflow-x-auto">
+                <h4 class="mb-2 text-sm font-semibold text-body dark:text-gray-300">Surat Tersimpan</h4>
+                <table class="min-w-full text-sm border rounded-lg border-hairline dark:border-gray-700">
+                    <thead class="bg-surface-soft dark:bg-gray-800">
+                        <tr>
+                            <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">No. Surat</th>
+                            <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Tgl. Meninggal</th>
+                            <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Dokter</th>
+                            <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Status</th>
+                            <th class="px-3 py-2 font-semibold text-right text-body dark:text-gray-300">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="border-t border-hairline dark:border-gray-700">
+                            <td class="px-3 py-2 text-body dark:text-gray-300">{{ $this->nomorSurat() ?: '-' }}</td>
+                            <td class="px-3 py-2 text-body dark:text-gray-300">{{ $this->tanggalMeninggal() ?: '-' }}</td>
+                            <td class="px-3 py-2 text-body dark:text-gray-300">{{ $newForm['dokterPenerang'] ?: '-' }}</td>
+                            <td class="px-3 py-2">
+                                @if ($isFinal)
+                                    <x-badge variant="success">Ditandatangani</x-badge>
+                                @else
+                                    <x-badge variant="warning">Draft</x-badge>
+                                @endif
+                            </td>
+                            <td class="px-3 py-2">
+                                <x-modul-dokumen.aksi-entri jalur="ri" :kunci="$newForm['createdAt']" :final="$isFinal" :terkunci="$emrTerkunci"
+                                    lanjut="" lihat="" cetak="" :hapusHanyaDraft="true" judulBukaKunci="Buka Kunci Surat Kematian"
+                                    pesanBukaKunci="TTD dokter akan dicabut & surat kembali menjadi draft untuk dikoreksi. Lanjutkan?"
+                                    konfirmasiHapus="Yakin hapus surat kematian ini?" />
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         @endif
     </x-modul-dokumen.kartu>
 

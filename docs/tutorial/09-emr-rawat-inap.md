@@ -345,7 +345,7 @@ Tombol **Modul Dokumen** (di bawah EMR, atau ••• di Daftar Rawat Inap). Ta
 **General Consent**, **Inform Consent**, **Penundaan Pelayanan**, **Penolakan Obat**, **Penolakan Resusitasi
 (DNR)**, **Pulang APS**, **Second Opinion**, **Kerohanian**, **Akhir Hayat**, **Pelaporan ESO**, **Permintaan
 Darah**, **Reaksi Transfusi**, **Case Manager (MPP)**, **Edukasi Terintegrasi**, **Pindah Antar Ruang**, **Pelayanan Bedah**,
-**VK / Kebidanan**, **Surveilans HAIs**, **Berkas Scan Luar**. Tab **Surat Kematian** hanya muncul untuk pasien
+**VK / Kebidanan**, **Surveilans HAIs**, **Berkas Scan Luar**. Tab **Surat Kematian** selalu tampil, diisi hanya untuk pasien
 yang tindak lanjutnya *Meninggal* ([Bagian 10](10-pulang-rawat-inap.md)).
 
 ![Modul Dokumen rawat inap — deretan tab formulir](img/ri-13-modul-dokumen.jpg)
@@ -398,7 +398,7 @@ kunjungan. Angka di tab = jumlah entri (draft ikut dihitung); ✓ = sudah ada is
 | **VK / Kebidanan** | UGD RI | 12 formulir kebidanan & bayi baru lahir | **TTD Saya** (petugas) | Lihat di bawah |
 | **Surveilans HAIs** (11.01–11.05) | RI | 5 formulir surveilans infeksi | **TTD Saya** (IPCLN/perawat) | Lihat di bawah |
 | **Berkas Scan Luar** | RJ UGD RI | Unggah dokumen luar (rujukan, hasil lab luar, resume RS lain, identitas). Multi | Tanpa TTD | PDF/JPG/PNG maks. 10 MB, keterangan wajib |
-| **Surat Kematian** (09.04) | UGD RI | Surat keterangan kematian | **Dokter** saja; terkunci permanen | RI: tab tampil bila status pulang *Meninggal*; No. Surat & tanggal meninggal di Perencanaan diisi dulu |
+| **Surat Kematian** (09.04) | UGD RI | Surat keterangan kematian | **Dokter** saja, lalu terkunci | Diisi hanya untuk pasien meninggal (tab selalu tampil). RI: No. Surat & tanggal meninggal di Perencanaan wajib terisi sebelum TTD |
 
 > 📝 Selama panduan legalitas TTD elektronik pasien belum ada, Inform Consent **tetap ditandatangani basah**: cetak,
 > TTD basah, scan, lalu upload ke Berkas Scan Luar. Langkahnya di [Bagian 37](37-inform-consent-ttd-basah.md).
@@ -439,8 +439,8 @@ Lama pemakaian alat diambil dari **Observasi → Alat Invasif & Tirah Baring** (
 | **Buka Kunci** (cabut TTD petugas) | Admin, Manager Umum, Manager Medis |
 | **Hapus** entri | Admin, Manager Umum, Manager Medis |
 
-Buka Kunci ditolak bila pasien sudah pulang atau EMR terkunci. Form Transfer UGD → RI dan Surat Kematian tidak bisa
-dibuka kuncinya.
+Buka Kunci ditolak bila pasien sudah pulang atau EMR terkunci. Form Transfer UGD → RI tidak bisa
+dibuka kuncinya. Surat Kematian yang sudah ditandatangani harus dibuka kuncinya dulu sebelum bisa dihapus.
 
 ---
 
