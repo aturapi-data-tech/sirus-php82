@@ -11,100 +11,107 @@
 ])
 
 {{-- Daftar pemakaian antibiotik pada modul Surveilans HAIs.
-     Pola sama dengan Leveling Dokter: form tambah → tabel + hapus (bukan 5 baris tetap).
-     Komponen induk wajib punya method tambahAntibiotik() / hapusAntibiotik($index) /
+     Kotak isian di atas (Enter di kolom terakhir = langsung tersimpan), tabel hanya berisi baris tersimpan.
+     Komponen induk wajib punya method tambahAntibiotik(): bool / batalAntibiotik() / hapusAntibiotik($index) /
      setNowObat($field) dan properti $barisObat. --}}
-<div>
-    @if (count($barisList) > 0)
-        <div class="mb-3 overflow-x-auto">
-            <table class="w-full overflow-hidden text-sm border rounded-lg border-hairline dark:border-gray-700">
-                <thead class="uppercase bg-surface-soft dark:bg-gray-800 text-muted dark:text-gray-400">
-                    <tr>
-                        <th class="px-3 py-2 text-left">Nama Obat</th>
-                        <th class="px-3 py-2 text-left">Tgl Mulai</th>
-                        <th class="px-3 py-2 text-left">s/d Tgl</th>
-                        <th class="px-3 py-2 text-left">Dosis</th>
-                        <th class="px-3 py-2 text-left">Rute</th>
-                        <th class="px-3 py-2 text-left">Indikasi</th>
-                        @unless ($formReadOnly)
-                            <th class="px-3 py-2 text-center">Aksi</th>
-                        @endunless
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-hairline-soft dark:divide-gray-700">
-                    @foreach ($barisList as $indeks => $baris)
-                        <tr wire:key="obat-{{ $indeks }}" class="bg-canvas dark:bg-gray-900">
-                            <td class="px-3 py-2 font-medium text-ink dark:text-gray-100">{{ $baris['namaObat'] ?: '-' }}</td>
-                            <td class="px-3 py-2 font-mono text-muted">{{ $baris['tglMulai'] ?: '-' }}</td>
-                            <td class="px-3 py-2 font-mono text-muted">{{ $baris['tglSelesai'] ?: '-' }}</td>
-                            <td class="px-3 py-2 text-muted">{{ $baris['dosis'] ?: '-' }}</td>
-                            <td class="px-3 py-2 text-muted">{{ $opsiRute[$baris['rute'] ?? ''] ?? '-' }}</td>
-                            <td class="px-3 py-2 text-body dark:text-gray-300">{{ $opsiIndikasi[$baris['indikasi'] ?? ''] ?? '-' }}</td>
-                            @unless ($formReadOnly)
-                                <td class="px-3 py-2 text-center">
-                                    <x-hapus-button wire:click.prevent="hapusAntibiotik({{ $indeks }})" confirm="Hapus antibiotik ini dari daftar?" title="Hapus dari daftar" />
-                                </td>
-                            @endunless
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @else
-        <p class="mb-3 text-sm italic text-muted-soft">Belum ada antibiotik pada daftar.</p>
-    @endif
-
+<div class="space-y-3">
     @unless ($formReadOnly)
-        <div class="p-3 border border-dashed rounded-lg border-gray-300 dark:border-gray-600 bg-canvas dark:bg-gray-800/50">
-            <p class="mb-3 text-sm font-semibold tracking-wide uppercase text-ink dark:text-white">Tambah Antibiotik</p>
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                <div class="sm:col-span-3">
-                    <x-input-label value="Nama Obat" class="text-xs" />
-                    <x-text-input wire:model="barisObat.namaObat" class="w-full mt-1" placeholder="mis. Ceftriaxone" />
-                </div>
-                <div class="sm:col-span-2">
-                    <x-input-label value="Tgl Mulai" class="text-xs" />
-                    <div class="flex gap-1 mt-1">
-                        <x-text-input wire:model="barisObat.tglMulai" class="w-full" placeholder="dd/mm/yyyy HH:mm:ss" />
-                        <x-now-button wire:click="setNowObat('tglMulai')" />
-                    </div>
-                </div>
-                <div class="sm:col-span-2">
-                    <x-input-label value="s/d Tgl" class="text-xs" />
-                    <div class="flex gap-1 mt-1">
-                        <x-text-input wire:model="barisObat.tglSelesai" class="w-full" placeholder="dd/mm/yyyy HH:mm:ss" />
-                        <x-now-button wire:click="setNowObat('tglSelesai')" />
-                    </div>
-                </div>
-                <div class="sm:col-span-2">
-                    <x-input-label value="Dosis" class="text-xs" />
-                    <x-text-input wire:model="barisObat.dosis" class="w-full mt-1" placeholder="mis. 2 x 1 gr" />
-                </div>
-                <div class="sm:col-span-1">
-                    <x-input-label value="Rute" class="text-xs" />
-                    <x-select-input wire:model="barisObat.rute" class="w-full mt-1">
-                        <option value="">—</option>
-                        @foreach ($opsiRute as $key => $label)
-                            <option value="{{ $key }}">{{ $label }}</option>
-                        @endforeach
-                    </x-select-input>
-                </div>
-                <div class="sm:col-span-2">
-                    <x-input-label value="Indikasi" class="text-xs" />
-                    <x-select-input wire:model="barisObat.indikasi" class="w-full mt-1">
-                        <option value="">—</option>
-                        @foreach ($opsiIndikasi as $key => $label)
-                            <option value="{{ $key }}">{{ $label }}</option>
-                        @endforeach
-                    </x-select-input>
-                </div>
-                <div class="flex items-end justify-end sm:col-span-12">
-                    <x-primary-button type="button" wire:click="tambahAntibiotik" class="gap-1">
-                        <x-ikon nama="tambah" />
-                        Tambah
-                    </x-primary-button>
-                </div>
+        <x-modul-dokumen.kotak-entri simpan="tambahAntibiotik" batal="batalAntibiotik" wire:key="antibiotik-entri"
+            class="sm:grid-cols-2 min-[1360px]:grid-cols-[minmax(0,1fr)_15.5rem_15.5rem_9rem_8.5rem_9.5rem_auto]">
+            <div>
+                <x-input-label value="Nama Obat" required />
+                <x-text-input wire:model="barisObat.namaObat" :error="$errors->has('barisObat.namaObat')" class="w-full mt-1 !px-2" placeholder="mis. Ceftriaxone" />
+                <x-input-error :messages="$errors->get('barisObat.namaObat')" class="mt-1" />
             </div>
-        </div>
+            <div>
+                <x-input-label value="Tgl Mulai" class="whitespace-nowrap" />
+                <div class="flex gap-1 mt-1">
+                    <x-text-input wire:model="barisObat.tglMulai" x-on:keydown.enter="if (!$el.value.trim()) $wire.setNowObat('tglMulai')"
+                        placeholder="dd/mm/yyyy HH:mm:ss" :error="$errors->has('barisObat.tglMulai')" class="w-full !px-2" />
+                    <x-now-button wire:click="setNowObat('tglMulai')" x-on:click="fokus(2)" class="!p-2 shrink-0" />
+                </div>
+                <x-input-error :messages="$errors->get('barisObat.tglMulai')" class="mt-1" />
+            </div>
+            <div>
+                <x-input-label value="s/d Tgl" class="whitespace-nowrap" />
+                <div class="flex gap-1 mt-1">
+                    <x-text-input wire:model="barisObat.tglSelesai"
+                        placeholder="dd/mm/yyyy HH:mm:ss" :error="$errors->has('barisObat.tglSelesai')" class="w-full !px-2" />
+                    <x-now-button wire:click="setNowObat('tglSelesai')" x-on:click="fokus(3)" class="!p-2 shrink-0" />
+                </div>
+                <x-input-error :messages="$errors->get('barisObat.tglSelesai')" class="mt-1" />
+            </div>
+            <div>
+                <x-input-label value="Dosis" />
+                <x-text-input wire:model="barisObat.dosis" class="w-full mt-1 !px-2" placeholder="2 x 1 gr" />
+            </div>
+            <div>
+                <x-input-label value="Rute" />
+                <x-select-input wire:model="barisObat.rute" class="mt-1 !pl-2 !pr-8">
+                    <option value="">— pilih —</option>
+                    @foreach ($opsiRute as $key => $label)
+                        <option value="{{ $key }}">{{ $label }}</option>
+                    @endforeach
+                </x-select-input>
+            </div>
+            <div>
+                <x-input-label value="Indikasi" />
+                <x-select-input wire:model="barisObat.indikasi" class="mt-1 !pl-2 !pr-8">
+                    <option value="">— pilih —</option>
+                    @foreach ($opsiIndikasi as $key => $label)
+                        <option value="{{ $key }}">{{ $label }}</option>
+                    @endforeach
+                </x-select-input>
+            </div>
+            <x-slot:petunjuk>
+                <strong>Enter</strong> = pindah kolom (di Tgl Mulai yang kosong: isi waktu sekarang). Panah atas / bawah = ganti pilihan. <strong>Enter</strong> di kolom Indikasi = langsung tersimpan beserta nama petugasnya.
+            </x-slot:petunjuk>
+        </x-modul-dokumen.kotak-entri>
     @endunless
+
+    <div class="overflow-x-auto bg-canvas border rounded-2xl border-hairline dark:border-gray-700">
+        <table class="ds-table ds-table-entri">
+            <thead>
+                <tr>
+                    <th class="ds-c w-10">No</th>
+                    <th>Obat &amp; Petugas</th>
+                    <th>Waktu</th>
+                    <th>Pemberian</th>
+                    <th class="ds-c w-24">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse ($barisList as $indeks => $baris)
+                    <tr wire:key="obat-{{ $indeks }}">
+                        <td class="ds-c ds-td-meta">{{ $indeks + 1 }}</td>
+                        <td>
+                            <div class="ds-td-strong !text-base">{{ ($baris['namaObat'] ?? '') ?: '-' }}</div>
+                            <div class="ds-td-meta !text-sm">{{ ($baris['petugas'] ?? '') ?: '-' }}</div>
+                        </td>
+                        <td>
+                            <x-modul-dokumen.nilai-berlabel :isi="['Mulai' => $baris['tglMulai'] ?? '', 's/d' => $baris['tglSelesai'] ?? '']" />
+                        </td>
+                        <td>
+                            <x-modul-dokumen.nilai-berlabel :isi="[
+                                'Dosis' => $baris['dosis'] ?? '',
+                                'Rute' => $opsiRute[$baris['rute'] ?? ''] ?? '',
+                                'Indikasi' => $opsiIndikasi[$baris['indikasi'] ?? ''] ?? '',
+                            ]" />
+                        </td>
+                        <td class="ds-c">
+                            @if (!$formReadOnly)
+                                <x-hapus-button :action="'hapusAntibiotik(' . $indeks . ')'" title="Hapus Baris" message="Yakin hapus antibiotik ini? Baris langsung terhapus dari formulir tersimpan." />
+                            @else
+                                <span class="text-muted-soft">—</span>
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="5" class="ds-c italic text-muted-soft">Belum ada antibiotik pada daftar.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
 </div>

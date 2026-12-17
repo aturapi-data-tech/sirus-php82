@@ -253,11 +253,13 @@ new class extends Component {
         return $entry;
     }
 
-    private function persistEntry(string $key, bool $finalized, string $logVerb): void
+    // Semua daftar berbaris SELALU diambil dari DB (bukan dari layar); $daftar diubah lewat $ubahRows, supaya
+    // baris yang baru ditambahkan petugas lain di formulir yang sama tidak tertimpa.
+    private function persistEntry(string $key, bool $finalized, string $logVerb, string $daftar = '', ?callable $ubahRows = null): void
     {
         $entry = $this->buildEntry($key, $finalized);
 
-        DB::transaction(function () use ($entry, $key, $logVerb) {
+        DB::transaction(function () use ($entry, $key, $logVerb, $daftar, $ubahRows) {
             $this->lockRIRow($this->riHdrNo);
 
             $fresh = $this->findDataRI($this->riHdrNo) ?: [];
@@ -270,6 +272,13 @@ new class extends Component {
 
             $list = $fresh[$this->jsonKey];
             $indeks = collect($list)->search(fn($item) => ($item['createdAt'] ?? '') === $key);
+            if ($indeks === false && $this->editingKey) {
+                throw new \RuntimeException('Entri ini sudah dihapus petugas lain, simpan dibatalkan.');
+            }
+            foreach ($this->daftarBaris() as $namaDaftar) {
+                $tersimpan = $indeks === false ? [] : array_values((array) ($list[$indeks][$namaDaftar] ?? []));
+                $entry[$namaDaftar] = $ubahRows && $namaDaftar === $daftar ? $ubahRows($tersimpan) : $tersimpan;
+            }
             if ($indeks === false) {
                 $list[] = $entry;
             } else {
@@ -282,6 +291,9 @@ new class extends Component {
 
             $this->updateJsonRI((int) $this->riHdrNo, $fresh);
             $this->muatDariDokumen($fresh);
+            foreach ($this->daftarBaris() as $namaDaftar) {
+                $this->newForm[$namaDaftar] = $entry[$namaDaftar];
+            }
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Surveilans Pneumonia Non-Ventilator — ' . ($entry['tanggal'] ?: '-') . ' (' . $key . ')', 'MR');
         });
@@ -305,7 +317,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaIsiInti()) {
@@ -333,7 +345,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
 
@@ -546,20 +558,44 @@ new class extends Component {
         $this->barisKultur[$list]['tgl'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
     }
 
-    public function tambahKultur(string $list): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function tambahKultur(string $list): bool
     {
         if (!$this->kulturValid($list)) {
-            return;
+            return false;
         }
+
+        $kolomTgl = "barisKultur.{$list}.tgl";
+        $this->validateWithToast(
+            [$kolomTgl => ['nullable', 'date_format:d/m/Y H:i:s']],
+            [$kolomTgl . '.date_format' => ':attribute harus berformat dd/mm/yyyy HH:mm:ss.'],
+            [$kolomTgl => 'Tanggal'],
+        );
 
         $baris = $this->barisKultur[$list] ?? ['tgl' => '', 'hasil' => ''];
         if (!filled($baris['tgl'] ?? null) && !filled($baris['hasil'] ?? null)) {
             $this->dispatch('toast', type: 'error', message: 'Isi tanggal atau hasil terlebih dahulu.');
-            return;
+            return false;
         }
 
-        $this->newForm[$list][] = ['tgl' => $baris['tgl'] ?? '', 'hasil' => $baris['hasil'] ?? ''];
-        $this->barisKultur[$list] = ['tgl' => '', 'hasil' => ''];
+        $barisBaru = [
+            'tgl' => $baris['tgl'] ?? '',
+            'hasil' => $baris['hasil'] ?? '',
+            'petugas' => auth()->user()->myuser_name ?? '',
+            'petugasCode' => auth()->user()->myuser_code ?? '',
+        ];
+
+        $tersimpan = $this->simpanPerubahanBaris(
+            $list,
+            fn(array $rows) => [...$rows, $barisBaru],
+            'Tambah hasil pemeriksaan',
+            'Hasil pemeriksaan tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->barisKultur[$list] = ['tgl' => '', 'hasil' => ''];
+        }
+
+        return $tersimpan;
     }
 
     public function hapusKultur(string $list, int $index): void
@@ -567,12 +603,17 @@ new class extends Component {
         if (!$this->kulturValid($list)) {
             return;
         }
-        if (!isset($this->newForm[$list][$index])) {
+        $this->hapusBaris($list, $index, 'Hapus hasil pemeriksaan', 'Hasil pemeriksaan dihapus.');
+    }
+
+    /** Tombol × di kotak isian hasil pemeriksaan. */
+    public function batalKultur(string $list): void
+    {
+        if (!$this->kulturValid($list)) {
             return;
         }
-
-        unset($this->newForm[$list][$index]);
-        $this->newForm[$list] = array_values($this->newForm[$list]);
+        $this->barisKultur[$list] = ['tgl' => '', 'hasil' => ''];
+        $this->resetValidation();
     }
 
     /* ===============================
@@ -586,19 +627,49 @@ new class extends Component {
         $this->barisObat[$field] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
     }
 
-    public function tambahAntibiotik(): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function tambahAntibiotik(): bool
     {
         if ($this->isFormLocked || $this->viewOnly) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
-            return;
+            return false;
         }
-        if (!filled($this->barisObat['namaObat'] ?? null)) {
-            $this->dispatch('toast', type: 'error', message: 'Isi nama obat terlebih dahulu.');
-            return;
+        $this->validateWithToast(
+            [
+                'barisObat.namaObat' => ['required', 'string', 'max:200'],
+                'barisObat.tglMulai' => ['nullable', 'date_format:d/m/Y H:i:s'],
+                'barisObat.tglSelesai' => ['nullable', 'date_format:d/m/Y H:i:s'],
+            ],
+            [
+                'barisObat.namaObat.required' => ':attribute wajib diisi.',
+                'barisObat.namaObat.max' => ':attribute maksimal :max karakter.',
+                'barisObat.tglMulai.date_format' => ':attribute harus berformat dd/mm/yyyy HH:mm:ss.',
+                'barisObat.tglSelesai.date_format' => ':attribute harus berformat dd/mm/yyyy HH:mm:ss.',
+            ],
+            [
+                'barisObat.namaObat' => 'Nama Obat',
+                'barisObat.tglMulai' => 'Tgl Mulai',
+                'barisObat.tglSelesai' => 's/d Tgl',
+            ],
+        );
+
+        $barisBaru = [
+            ...array_replace($this->defaultBarisObat(), $this->barisObat),
+            'petugas' => auth()->user()->myuser_name ?? '',
+            'petugasCode' => auth()->user()->myuser_code ?? '',
+        ];
+
+        $tersimpan = $this->simpanPerubahanBaris(
+            'antibiotik',
+            fn(array $rows) => [...$rows, $barisBaru],
+            'Tambah antibiotik ' . $this->barisObat['namaObat'],
+            'Antibiotik tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->barisObat = $this->defaultBarisObat();
         }
 
-        $this->newForm['antibiotik'][] = $this->barisObat;
-        $this->barisObat = $this->defaultBarisObat();
+        return $tersimpan;
     }
 
     public function hapusAntibiotik(int $index): void
@@ -607,17 +678,72 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
         }
-        if (!isset($this->newForm['antibiotik'][$index])) {
-            return;
-        }
+        $this->hapusBaris('antibiotik', $index, 'Hapus antibiotik', 'Antibiotik dihapus.');
+    }
 
-        unset($this->newForm['antibiotik'][$index]);
-        $this->newForm['antibiotik'] = array_values($this->newForm['antibiotik']);
+    /** Tombol × di kotak isian antibiotik. */
+    public function batalAntibiotik(): void
+    {
+        $this->barisObat = $this->defaultBarisObat();
+        $this->resetValidation();
     }
 
     private function defaultBarisObat(): array
     {
         return ['namaObat' => '', 'tglMulai' => '', 'tglSelesai' => '', 'dosis' => '', 'rute' => '', 'indikasi' => ''];
+    }
+
+    /* ===============================
+     | SIMPAN PER BARIS (pemasangan, hasil pemeriksaan, antibiotik)
+     =============================== */
+    /** Semua daftar berbaris di formulir ini — selalu diambil dari DB saat menyimpan. */
+    private function daftarBaris(): array
+    {
+        return [...$this->daftarKultur, 'antibiotik'];
+    }
+
+    private function hapusBaris(string $daftar, int $index, string $logVerb, string $pesan): void
+    {
+        $barisDihapus = $this->newForm[$daftar][$index] ?? null;
+        if (!$barisDihapus) {
+            return;
+        }
+
+        // Dicocokkan lewat ISI baris, bukan nomor urut: petugas lain bisa baru saja mengubah daftarnya.
+        $this->simpanPerubahanBaris(
+            $daftar,
+            function (array $rows) use ($barisDihapus) {
+                $posisi = array_search($barisDihapus, $rows);
+                if ($posisi !== false) {
+                    unset($rows[$posisi]);
+                }
+                return array_values($rows);
+            },
+            $logVerb,
+            $pesan,
+        );
+    }
+
+    /** Tambah/hapus baris langsung tersimpan sebagai draft; isian lain di formulir ikut tersimpan. */
+    private function simpanPerubahanBaris(string $daftar, callable $ubahRows, string $logVerb, string $pesan): bool
+    {
+        $key = $this->editingKey ?: Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+
+        try {
+            $this->persistEntry($key, false, $logVerb, $daftar, $ubahRows);
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+            return false;
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan baris: ' . $e->getMessage());
+            return false;
+        }
+
+        $this->editingKey = $key;
+        $this->dispatch('surveilans-hap-ri-bersih');
+        $this->dispatch('toast', type: 'success', message: $pesan);
+
+        return true;
     }
 
     /* ===============================
@@ -831,8 +957,9 @@ new class extends Component {
         {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
         <div class="hidden" x-on:surveilans-hap-ri-bersih.window="markClean('formulir')"
             x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        {{-- Tanpa $editingKey: baris pertama yang tersimpan mengisinya, dan kunci yang berubah menggambar ulang modal. --}}
         <div class="flex flex-col flex-1"
-            wire:key="{{ $this->renderKey('modal-surveilans-hap-ri', [$riHdrNo ?? 'new', $editingKey ?? 'baru']) }}"
+            wire:key="{{ $this->renderKey('modal-surveilans-hap-ri', [$riHdrNo ?? 'new']) }}"
             x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
             <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Surveilans Pneumonia Non-Ventilator (HAP)"
                 ikon="M3 12h4l2 5 4-10 2 5h6"
@@ -914,7 +1041,7 @@ new class extends Component {
 
                     @php $formReadOnly = $isFormLocked || $viewOnly; @endphp
 
-                    <fieldset @disabled($formReadOnly) class="space-y-4">
+                    <fieldset @disabled($formReadOnly) class="min-w-0 space-y-4">
 
                         {{-- 1. DATA DASAR --}}
                         <x-border-form title="1. Data Dasar Surveilans" :collapsible="true" :open="true">

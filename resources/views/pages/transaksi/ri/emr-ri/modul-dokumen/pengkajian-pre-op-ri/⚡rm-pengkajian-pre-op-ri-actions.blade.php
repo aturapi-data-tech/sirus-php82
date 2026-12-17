@@ -345,11 +345,13 @@ new class extends Component {
     }
 
     // Simpan entri (add/update by createdAt) dengan status $finalized. Dipakai draft & kunci.
-    private function persistEntry(string $key, bool $finalized, string $logVerb): void
+    // Pre medikasi / cairan / obat SELALU diambil dari DB (bukan dari layar) lalu diubah lewat $ubahRows, supaya
+    // baris yang baru ditambahkan petugas lain di lembar yang sama tidak tertimpa.
+    private function persistEntry(string $key, bool $finalized, string $logVerb, ?callable $ubahRows = null): void
     {
         $entry = $this->buildEntry($key, $finalized);
 
-        DB::transaction(function () use ($entry, $key, $logVerb) {
+        DB::transaction(function () use ($entry, $key, $logVerb, $ubahRows) {
             $this->lockRIRow($this->riHdrNo);
 
             $fresh = $this->findDataRI($this->riHdrNo) ?: [];
@@ -362,6 +364,21 @@ new class extends Component {
 
             $list = $fresh[$this->jsonKey];
             $idx = collect($list)->search(fn($it) => ($it['createdAt'] ?? '') === $key);
+            if ($idx === false && $this->editingKey) {
+                throw new \RuntimeException('Lembar ini sudah dihapus petugas lain, simpan dibatalkan.');
+            }
+            $tersimpan = $idx === false ? [] : array_values($list[$idx]['persiapanObatCairan'] ?? []);
+            $entry['persiapanObatCairan'] = $ubahRows ? $ubahRows($tersimpan) : $tersimpan;
+            // Tambah/hapus baris tidak boleh menyentuh TTD: ketiga pihak menandatangani dari layar berbeda.
+            if ($ubahRows && $idx !== false) {
+                foreach (self::TTD_ROLES as $pihak) {
+                    foreach (['', 'Code', 'Date'] as $akhiran) {
+                        $kolomTtd = $pihak['field'] . $akhiran;
+                        $entry[$kolomTtd] = $list[$idx][$kolomTtd] ?? '';
+                        $this->newForm[$kolomTtd] = $entry[$kolomTtd];
+                    }
+                }
+            }
             if ($idx === false) {
                 $list[] = $entry;
             } else {
@@ -374,6 +391,7 @@ new class extends Component {
 
             $this->updateJsonRI((int) $this->riHdrNo, $fresh);
             $this->muatDariDokumen($fresh);
+            $this->newForm['persiapanObatCairan'] = $entry['persiapanObatCairan'];
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Pengkajian Pre Operasi — ' . ($entry['rencanaOperasi'] ?: '-') . ' (' . $key . ')', 'MR');
         });
@@ -396,7 +414,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaIntiPreOp()) {
@@ -441,7 +459,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         $info = self::TTD_ROLES[$role] ?? null;
@@ -807,10 +825,11 @@ new class extends Component {
         $this->persiapanTglJam = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
     }
 
-    public function addPersiapan(): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function addPersiapan(): bool
     {
         if ($this->isFormLocked || $this->viewOnly) {
-            return;
+            return false;
         }
 
         // validate() didahulukan supaya field yang kosong tetap ditandai merah.
@@ -818,9 +837,11 @@ new class extends Component {
             [
                 'persiapanJenis' => ['required', 'string'],
                 'persiapanNama' => ['required', 'string', 'max:200'],
-                'persiapanTglJam' => ['required', 'string'],
+                'persiapanTglJam' => ['required', 'date_format:d/m/Y H:i:s'],
             ],
-            [],
+            [
+                'persiapanTglJam.date_format' => ':attribute harus berformat dd/mm/yyyy HH:mm:ss.',
+            ],
             [
                 'persiapanJenis' => 'Jenis',
                 'persiapanNama' => 'Nama / Keterangan',
@@ -828,14 +849,28 @@ new class extends Component {
             ],
         );
 
-        $list = array_values($this->newForm['persiapanObatCairan'] ?? []);
-        $list[] = [
+        $barisBaru = [
             'jenis' => $this->persiapanJenis,
             'nama' => $this->persiapanNama,
             'tglJam' => $this->persiapanTglJam,
+            'petugas' => auth()->user()->myuser_name ?? '',
+            'petugasCode' => auth()->user()->myuser_code ?? '',
         ];
-        $this->newForm['persiapanObatCairan'] = $list;
 
+        $tersimpan = $this->simpanPerubahanBaris(
+            fn(array $rows) => [...$rows, $barisBaru],
+            'Tambah ' . $this->persiapanJenis . ' ' . $this->persiapanNama,
+            'Pre medikasi / cairan / obat tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->resetPersiapanInput();
+        }
+
+        return $tersimpan;
+    }
+
+    private function resetPersiapanInput(): void
+    {
         $this->persiapanJenis = '';
         $this->persiapanNama = '';
         $this->persiapanTglJam = '';
@@ -846,9 +881,52 @@ new class extends Component {
         if ($this->isFormLocked || $this->viewOnly) {
             return;
         }
-        $list = array_values($this->newForm['persiapanObatCairan'] ?? []);
-        unset($list[$index]);
-        $this->newForm['persiapanObatCairan'] = array_values($list);
+        $barisDihapus = array_values($this->newForm['persiapanObatCairan'] ?? [])[$index] ?? null;
+        if (!$barisDihapus) {
+            return;
+        }
+
+        // Dicocokkan lewat ISI baris, bukan nomor urut: petugas lain bisa baru saja mengubah daftarnya.
+        $this->simpanPerubahanBaris(
+            function (array $rows) use ($barisDihapus) {
+                $posisi = array_search($barisDihapus, $rows);
+                if ($posisi !== false) {
+                    unset($rows[$posisi]);
+                }
+                return array_values($rows);
+            },
+            'Hapus ' . ($barisDihapus['jenis'] ?? '') . ' ' . (($barisDihapus['nama'] ?? '') ?: '-'),
+            'Pre medikasi / cairan / obat dihapus.',
+        );
+    }
+
+    /** Tambah/hapus baris langsung tersimpan sebagai draft; isian lain di formulir ikut tersimpan. */
+    private function simpanPerubahanBaris(callable $ubahRows, string $logVerb, string $pesan): bool
+    {
+        $key = $this->editingKey ?: Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+
+        try {
+            $this->persistEntry($key, false, $logVerb, $ubahRows);
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+            return false;
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan pre medikasi / cairan / obat: ' . $e->getMessage());
+            return false;
+        }
+
+        $this->editingKey = $key;
+        $this->dispatch('pengkajian-pre-op-ri-bersih');
+        $this->dispatch('toast', type: 'success', message: $pesan);
+
+        return true;
+    }
+
+    /** Tombol × di kotak isian. */
+    public function batalPersiapan(): void
+    {
+        $this->resetPersiapanInput();
+        $this->resetValidation();
     }
 
     /* ===============================
@@ -982,7 +1060,7 @@ new class extends Component {
                         @endif
 
                         {{-- ── FORM ENTRI ── --}}
-                        <fieldset @disabled($formReadOnly) class="space-y-6">
+                        <fieldset @disabled($formReadOnly) class="min-w-0 space-y-6">
 
                             @include('pages.transaksi.ri.emr-ri.modul-dokumen.pengkajian-pre-op-ri.rm-pengkajian-pre-op-ri-data-operasi')
                             @include('pages.transaksi.ri.emr-ri.modul-dokumen.pengkajian-pre-op-ri.rm-pengkajian-pre-op-ri-keadaan-pra-bedah')

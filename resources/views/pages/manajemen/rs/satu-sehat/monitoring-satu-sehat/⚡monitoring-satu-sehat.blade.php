@@ -184,10 +184,9 @@ new class extends Component {
                     <x-input-label value="Cari (nama / No. RM / no. kunjungan)" class="mb-1" />
                     <x-text-input wire:model.live.debounce.400ms="searchKeyword" placeholder="Ketik untuk mencari..." class="w-full text-sm" />
                 </div>
-                <label class="flex items-center gap-2 pb-2 text-sm text-body dark:text-gray-300">
-                    <input type="checkbox" wire:model.live="filterBelumSaja" class="rounded border-hairline text-brand-green focus:ring-brand-green">
-                    Belum terkirim saja
-                </label>
+                <div class="pb-2">
+                    <x-toggle wire:model.live="filterBelumSaja" :trueValue="true" :falseValue="false" label="Belum terkirim saja" />
+                </div>
                 <x-secondary-button type="button" wire:click="resetFilters"><x-ikon nama="kembalikan" /> Reset</x-secondary-button>
             </div>
 

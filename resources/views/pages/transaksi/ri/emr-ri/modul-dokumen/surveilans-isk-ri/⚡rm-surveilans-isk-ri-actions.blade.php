@@ -261,11 +261,13 @@ new class extends Component {
         return $entry;
     }
 
-    private function persistEntry(string $key, bool $finalized, string $logVerb): void
+    // Semua daftar berbaris SELALU diambil dari DB (bukan dari layar); $daftar diubah lewat $ubahRows, supaya
+    // baris yang baru ditambahkan petugas lain di formulir yang sama tidak tertimpa.
+    private function persistEntry(string $key, bool $finalized, string $logVerb, string $daftar = '', ?callable $ubahRows = null): void
     {
         $entry = $this->buildEntry($key, $finalized);
 
-        DB::transaction(function () use ($entry, $key, $logVerb) {
+        DB::transaction(function () use ($entry, $key, $logVerb, $daftar, $ubahRows) {
             $this->lockRIRow($this->riHdrNo);
 
             $fresh = $this->findDataRI($this->riHdrNo) ?: [];
@@ -278,6 +280,13 @@ new class extends Component {
 
             $list = $fresh[$this->jsonKey];
             $indeks = collect($list)->search(fn($item) => ($item['createdAt'] ?? '') === $key);
+            if ($indeks === false && $this->editingKey) {
+                throw new \RuntimeException('Entri ini sudah dihapus petugas lain, simpan dibatalkan.');
+            }
+            foreach ($this->daftarBaris() as $namaDaftar) {
+                $tersimpan = $indeks === false ? [] : array_values((array) ($list[$indeks][$namaDaftar] ?? []));
+                $entry[$namaDaftar] = $ubahRows && $namaDaftar === $daftar ? $ubahRows($tersimpan) : $tersimpan;
+            }
             if ($indeks === false) {
                 $list[] = $entry;
             } else {
@@ -290,6 +299,9 @@ new class extends Component {
 
             $this->updateJsonRI((int) $this->riHdrNo, $fresh);
             $this->muatDariDokumen($fresh);
+            foreach ($this->daftarBaris() as $namaDaftar) {
+                $this->newForm[$namaDaftar] = $entry[$namaDaftar];
+            }
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Surveilans ISK — ' . ($entry['tanggal'] ?: '-') . ' (' . $key . ')', 'MR');
         });
@@ -314,7 +326,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaIsiInti()) {
@@ -342,7 +354,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
 
@@ -550,19 +562,49 @@ new class extends Component {
         $this->barisPasang[$field] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
     }
 
-    public function tambahPemasangan(): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function tambahPemasangan(): bool
     {
         if ($this->isFormLocked || $this->viewOnly) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
-            return;
+            return false;
         }
+        $this->validateWithToast(
+            [
+                'barisPasang.tglMulai' => ['nullable', 'date_format:d/m/Y H:i:s'],
+                'barisPasang.tglSelesai' => ['nullable', 'date_format:d/m/Y H:i:s'],
+            ],
+            [
+                'barisPasang.tglMulai.date_format' => ':attribute harus berformat dd/mm/yyyy HH:mm:ss.',
+                'barisPasang.tglSelesai.date_format' => ':attribute harus berformat dd/mm/yyyy HH:mm:ss.',
+            ],
+            [
+                'barisPasang.tglMulai' => 'Tgl Pasang',
+                'barisPasang.tglSelesai' => 's/d Tgl Lepas',
+            ],
+        );
         if (!filled($this->barisPasang['pasangKe'] ?? null) && !filled($this->barisPasang['tglMulai'] ?? null)) {
             $this->dispatch('toast', type: 'error', message: 'Isi keterangan pemasangan terlebih dahulu.');
-            return;
+            return false;
         }
 
-        $this->newForm['pemasangan'][] = array_replace($this->defaultBarisPasang(), $this->barisPasang);
-        $this->barisPasang = $this->defaultBarisPasang();
+        $barisBaru = [
+            ...array_replace($this->defaultBarisPasang(), $this->barisPasang),
+            'petugas' => auth()->user()->myuser_name ?? '',
+            'petugasCode' => auth()->user()->myuser_code ?? '',
+        ];
+
+        $tersimpan = $this->simpanPerubahanBaris(
+            'pemasangan',
+            fn(array $rows) => [...$rows, $barisBaru],
+            'Tambah pemasangan ' . ($this->barisPasang['pasangKe'] ?: '-'),
+            'Baris pemasangan tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->barisPasang = $this->defaultBarisPasang();
+        }
+
+        return $tersimpan;
     }
 
     public function hapusPemasangan(int $index): void
@@ -571,12 +613,14 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
         }
-        if (!isset($this->newForm['pemasangan'][$index])) {
-            return;
-        }
+        $this->hapusBaris('pemasangan', $index, 'Hapus pemasangan', 'Baris pemasangan dihapus.');
+    }
 
-        unset($this->newForm['pemasangan'][$index]);
-        $this->newForm['pemasangan'] = array_values($this->newForm['pemasangan']);
+    /** Tombol × di kotak isian pemasangan. */
+    public function batalPemasangan(): void
+    {
+        $this->barisPasang = $this->defaultBarisPasang();
+        $this->resetValidation();
     }
 
     /* ===============================
@@ -614,20 +658,44 @@ new class extends Component {
         $this->barisKultur[$list]['tgl'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
     }
 
-    public function tambahKultur(string $list): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function tambahKultur(string $list): bool
     {
         if (!$this->kulturValid($list)) {
-            return;
+            return false;
         }
+
+        $kolomTgl = "barisKultur.{$list}.tgl";
+        $this->validateWithToast(
+            [$kolomTgl => ['nullable', 'date_format:d/m/Y H:i:s']],
+            [$kolomTgl . '.date_format' => ':attribute harus berformat dd/mm/yyyy HH:mm:ss.'],
+            [$kolomTgl => 'Tanggal'],
+        );
 
         $baris = $this->barisKultur[$list] ?? ['tgl' => '', 'hasil' => ''];
         if (!filled($baris['tgl'] ?? null) && !filled($baris['hasil'] ?? null)) {
             $this->dispatch('toast', type: 'error', message: 'Isi tanggal atau hasil terlebih dahulu.');
-            return;
+            return false;
         }
 
-        $this->newForm[$list][] = ['tgl' => $baris['tgl'] ?? '', 'hasil' => $baris['hasil'] ?? ''];
-        $this->barisKultur[$list] = ['tgl' => '', 'hasil' => ''];
+        $barisBaru = [
+            'tgl' => $baris['tgl'] ?? '',
+            'hasil' => $baris['hasil'] ?? '',
+            'petugas' => auth()->user()->myuser_name ?? '',
+            'petugasCode' => auth()->user()->myuser_code ?? '',
+        ];
+
+        $tersimpan = $this->simpanPerubahanBaris(
+            $list,
+            fn(array $rows) => [...$rows, $barisBaru],
+            'Tambah hasil pemeriksaan',
+            'Hasil pemeriksaan tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->barisKultur[$list] = ['tgl' => '', 'hasil' => ''];
+        }
+
+        return $tersimpan;
     }
 
     public function hapusKultur(string $list, int $index): void
@@ -635,12 +703,17 @@ new class extends Component {
         if (!$this->kulturValid($list)) {
             return;
         }
-        if (!isset($this->newForm[$list][$index])) {
+        $this->hapusBaris($list, $index, 'Hapus hasil pemeriksaan', 'Hasil pemeriksaan dihapus.');
+    }
+
+    /** Tombol × di kotak isian hasil pemeriksaan. */
+    public function batalKultur(string $list): void
+    {
+        if (!$this->kulturValid($list)) {
             return;
         }
-
-        unset($this->newForm[$list][$index]);
-        $this->newForm[$list] = array_values($this->newForm[$list]);
+        $this->barisKultur[$list] = ['tgl' => '', 'hasil' => ''];
+        $this->resetValidation();
     }
 
     /* ===============================
@@ -654,19 +727,49 @@ new class extends Component {
         $this->barisObat[$field] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
     }
 
-    public function tambahAntibiotik(): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function tambahAntibiotik(): bool
     {
         if ($this->isFormLocked || $this->viewOnly) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
-            return;
+            return false;
         }
-        if (!filled($this->barisObat['namaObat'] ?? null)) {
-            $this->dispatch('toast', type: 'error', message: 'Isi nama obat terlebih dahulu.');
-            return;
+        $this->validateWithToast(
+            [
+                'barisObat.namaObat' => ['required', 'string', 'max:200'],
+                'barisObat.tglMulai' => ['nullable', 'date_format:d/m/Y H:i:s'],
+                'barisObat.tglSelesai' => ['nullable', 'date_format:d/m/Y H:i:s'],
+            ],
+            [
+                'barisObat.namaObat.required' => ':attribute wajib diisi.',
+                'barisObat.namaObat.max' => ':attribute maksimal :max karakter.',
+                'barisObat.tglMulai.date_format' => ':attribute harus berformat dd/mm/yyyy HH:mm:ss.',
+                'barisObat.tglSelesai.date_format' => ':attribute harus berformat dd/mm/yyyy HH:mm:ss.',
+            ],
+            [
+                'barisObat.namaObat' => 'Nama Obat',
+                'barisObat.tglMulai' => 'Tgl Mulai',
+                'barisObat.tglSelesai' => 's/d Tgl',
+            ],
+        );
+
+        $barisBaru = [
+            ...array_replace($this->defaultBarisObat(), $this->barisObat),
+            'petugas' => auth()->user()->myuser_name ?? '',
+            'petugasCode' => auth()->user()->myuser_code ?? '',
+        ];
+
+        $tersimpan = $this->simpanPerubahanBaris(
+            'antibiotik',
+            fn(array $rows) => [...$rows, $barisBaru],
+            'Tambah antibiotik ' . $this->barisObat['namaObat'],
+            'Antibiotik tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->barisObat = $this->defaultBarisObat();
         }
 
-        $this->newForm['antibiotik'][] = $this->barisObat;
-        $this->barisObat = $this->defaultBarisObat();
+        return $tersimpan;
     }
 
     public function hapusAntibiotik(int $index): void
@@ -675,17 +778,72 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
         }
-        if (!isset($this->newForm['antibiotik'][$index])) {
-            return;
-        }
+        $this->hapusBaris('antibiotik', $index, 'Hapus antibiotik', 'Antibiotik dihapus.');
+    }
 
-        unset($this->newForm['antibiotik'][$index]);
-        $this->newForm['antibiotik'] = array_values($this->newForm['antibiotik']);
+    /** Tombol × di kotak isian antibiotik. */
+    public function batalAntibiotik(): void
+    {
+        $this->barisObat = $this->defaultBarisObat();
+        $this->resetValidation();
     }
 
     private function defaultBarisObat(): array
     {
         return ['namaObat' => '', 'tglMulai' => '', 'tglSelesai' => '', 'dosis' => '', 'rute' => '', 'indikasi' => ''];
+    }
+
+    /* ===============================
+     | SIMPAN PER BARIS (pemasangan, hasil pemeriksaan, antibiotik)
+     =============================== */
+    /** Semua daftar berbaris di formulir ini — selalu diambil dari DB saat menyimpan. */
+    private function daftarBaris(): array
+    {
+        return [...$this->daftarKultur, 'antibiotik', 'pemasangan'];
+    }
+
+    private function hapusBaris(string $daftar, int $index, string $logVerb, string $pesan): void
+    {
+        $barisDihapus = $this->newForm[$daftar][$index] ?? null;
+        if (!$barisDihapus) {
+            return;
+        }
+
+        // Dicocokkan lewat ISI baris, bukan nomor urut: petugas lain bisa baru saja mengubah daftarnya.
+        $this->simpanPerubahanBaris(
+            $daftar,
+            function (array $rows) use ($barisDihapus) {
+                $posisi = array_search($barisDihapus, $rows);
+                if ($posisi !== false) {
+                    unset($rows[$posisi]);
+                }
+                return array_values($rows);
+            },
+            $logVerb,
+            $pesan,
+        );
+    }
+
+    /** Tambah/hapus baris langsung tersimpan sebagai draft; isian lain di formulir ikut tersimpan. */
+    private function simpanPerubahanBaris(string $daftar, callable $ubahRows, string $logVerb, string $pesan): bool
+    {
+        $key = $this->editingKey ?: Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+
+        try {
+            $this->persistEntry($key, false, $logVerb, $daftar, $ubahRows);
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+            return false;
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan baris: ' . $e->getMessage());
+            return false;
+        }
+
+        $this->editingKey = $key;
+        $this->dispatch('surveilans-isk-ri-bersih');
+        $this->dispatch('toast', type: 'success', message: $pesan);
+
+        return true;
     }
 
     /* ===============================
@@ -922,8 +1080,9 @@ new class extends Component {
         {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
         <div class="hidden" x-on:surveilans-isk-ri-bersih.window="markClean('formulir')"
             x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        {{-- Tanpa $editingKey: baris pertama yang tersimpan mengisinya, dan kunci yang berubah menggambar ulang modal. --}}
         <div class="flex flex-col flex-1"
-            wire:key="{{ $this->renderKey('modal-surveilans-isk-ri', [$riHdrNo ?? 'new', $editingKey ?? 'baru']) }}"
+            wire:key="{{ $this->renderKey('modal-surveilans-isk-ri', [$riHdrNo ?? 'new']) }}"
             x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
             <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Surveilans Infeksi Saluran Kemih"
                 ikon="M12 3l5.5 6.5a5.5 5.5 0 11-11 0L12 3z"
@@ -1006,7 +1165,7 @@ new class extends Component {
 
                     @php $formReadOnly = $isFormLocked || $viewOnly; @endphp
 
-                    <fieldset @disabled($formReadOnly) class="space-y-4">
+                    <fieldset @disabled($formReadOnly) class="min-w-0 space-y-4">
 
                         {{-- 1. DATA DASAR --}}
                         <x-border-form title="1. Data Dasar Surveilans" :collapsible="true" :open="true">
@@ -1090,96 +1249,94 @@ new class extends Component {
                                     </p>
                                 @endif
 
-                                @php $daftarPasang = $newForm['pemasangan'] ?? []; @endphp
-                                @if (count($daftarPasang) > 0)
-                                    <div class="mb-3 overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-                                        <table class="min-w-full text-sm">
-                                            <thead class="bg-surface-card dark:bg-gray-800">
-                                                <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Pemasangan</th>
-                                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Tgl Pasang</th>
-                                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">s/d Tgl Lepas</th>
-                                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Hari Ke</th>
-                                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Tanda Infeksi</th>
-                                                    @unless ($formReadOnly)
-                                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center">Aksi</th>
-                                                    @endunless
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach ($daftarPasang as $indeks => $baris)
-                                                    @php
-                                                        $tandaBaris = collect($opsiTanda ?: ($opsiTandaBalita + $opsiTandaDewasa))
-                                                            ->filter(fn($lbl, $k) => !empty($baris['tanda'][$k]))
-                                                            ->values()
-                                                            ->implode(', ');
-                                                    @endphp
-                                                    <tr wire:key="pasang-{{ $indeks }}" class="align-top border-b border-hairline dark:border-gray-700 hover:bg-surface-soft dark:hover:bg-gray-800/60">
-                                                        <td class="px-4 py-3 font-medium text-ink dark:text-gray-100">{{ $baris['pasangKe'] ?: '-' }}</td>
-                                                        <td class="px-4 py-3 font-mono text-muted">{{ $baris['tglMulai'] ?: '-' }}</td>
-                                                        <td class="px-4 py-3 font-mono text-muted">{{ $baris['tglSelesai'] ?: '-' }}</td>
-                                                        <td class="px-4 py-3 text-muted">{{ $baris['hariKe'] ?: '-' }}</td>
-                                                        <td class="px-4 py-3 text-body dark:text-gray-300">{{ $tandaBaris ?: '-' }}</td>
-                                                        @unless ($formReadOnly)
-                                                            <td class="px-4 py-3 text-center">
-                                                                <x-hapus-button wire:click.prevent="hapusPemasangan({{ $indeks }})" confirm="Hapus baris pemasangan ini dari daftar?" title="Hapus dari daftar" />
-                                                            </td>
-                                                        @endunless
-                                                    </tr>
-                                                @endforeach
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                @else
-                                    <p class="mb-3 text-sm italic text-muted-soft">Belum ada riwayat pemasangan pada daftar.</p>
-                                @endif
-
                                 @unless ($formReadOnly)
-                                    <div class="p-3 border border-dashed rounded-lg border-gray-300 dark:border-gray-600 bg-canvas dark:bg-gray-800/50">
-                                        <p class="mb-3 text-sm font-semibold tracking-wide uppercase text-ink dark:text-white">Tambah Baris Pemasangan</p>
-                                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                                            <div class="sm:col-span-4">
-                                                <x-input-label value="Pemasangan" class="text-xs" />
-                                                <x-text-input wire:model="barisPasang.pasangKe" class="w-full mt-1" placeholder="mis. pasang ke-1 (douer)" />
-                                            </div>
-                                            <div class="sm:col-span-3">
-                                                <x-input-label value="Tgl Pasang" class="text-xs" />
-                                                <div class="flex gap-1 mt-1">
-                                                    <x-text-input wire:model="barisPasang.tglMulai" class="w-full" placeholder="dd/mm/yyyy HH:mm:ss" />
-                                                    <x-now-button wire:click="setNowPasang('tglMulai')" />
-                                                </div>
-                                            </div>
-                                            <div class="sm:col-span-3">
-                                                <x-input-label value="s/d Tgl Lepas" class="text-xs" />
-                                                <div class="flex gap-1 mt-1">
-                                                    <x-text-input wire:model="barisPasang.tglSelesai" class="w-full" placeholder="dd/mm/yyyy HH:mm:ss" />
-                                                    <x-now-button wire:click="setNowPasang('tglSelesai')" />
-                                                </div>
-                                            </div>
-                                            <div class="sm:col-span-2">
-                                                <x-input-label value="Hari Ke" class="text-xs" />
-                                                <x-text-input wire:model="barisPasang.hariKe" class="w-full mt-1" placeholder="mis. 3" />
-                                            </div>
+                                    <x-modul-dokumen.kotak-entri simpan="tambahPemasangan" batal="batalPemasangan" wire:key="pemasangan-entri" class="mb-3 sm:grid-cols-2 min-[1360px]:grid-cols-[minmax(0,1fr)_16rem_16rem_5rem_auto]">
+                                        <div>
+                                            <x-input-label value="Pemasangan" class="whitespace-nowrap" />
+                                            <x-text-input wire:model="barisPasang.pasangKe" class="w-full mt-1 !px-2" placeholder="mis. pasang ke-1 (douer)" />
                                         </div>
-
+                                        <div>
+                                            <x-input-label value="Tgl Pasang" class="whitespace-nowrap" />
+                                            <div class="flex gap-1 mt-1">
+                                                <x-text-input wire:model="barisPasang.tglMulai" x-on:keydown.enter="if (!$el.value.trim()) $wire.setNowPasang('tglMulai')" placeholder="dd/mm/yyyy HH:mm:ss" :error="$errors->has('barisPasang.tglMulai')" class="w-full !px-2" />
+                                                <x-now-button wire:click="setNowPasang('tglMulai')" x-on:click="fokus(2)" class="!p-2 shrink-0" />
+                                            </div>
+                                            <x-input-error :messages="$errors->get('barisPasang.tglMulai')" class="mt-1" />
+                                        </div>
+                                        <div>
+                                            <x-input-label value="s/d Tgl Lepas" class="whitespace-nowrap" />
+                                            <div class="flex gap-1 mt-1">
+                                                <x-text-input wire:model="barisPasang.tglSelesai" placeholder="dd/mm/yyyy HH:mm:ss" :error="$errors->has('barisPasang.tglSelesai')" class="w-full !px-2" />
+                                                <x-now-button wire:click="setNowPasang('tglSelesai')" x-on:click="fokus(3)" class="!p-2 shrink-0" />
+                                            </div>
+                                            <x-input-error :messages="$errors->get('barisPasang.tglSelesai')" class="mt-1" />
+                                        </div>
+                                        <div>
+                                            <x-input-label value="Hari Ke" class="whitespace-nowrap" />
+                                            <x-text-input wire:model="barisPasang.hariKe" class="w-full mt-1 !px-2" placeholder="3" />
+                                        </div>
+                                        <x-slot:petunjuk>
+                                            <strong>Enter</strong> = pindah kolom (di Tgl Pasang yang kosong: isi waktu sekarang). Di tanda infeksi: <strong>Spasi</strong> = nyala / mati, <strong>Tab</strong> = tanda berikutnya. <strong>Enter</strong> di kolom terakhir = langsung tersimpan beserta nama petugasnya.
+                                        </x-slot:petunjuk>
                                         @if ($opsiTanda)
-                                            <div class="grid grid-cols-2 gap-2 pt-3 mt-3 border-t sm:grid-cols-3 lg:grid-cols-5 border-hairline dark:border-gray-700">
+                                            <x-slot:lanjutan class="grid grid-cols-2 gap-2 pt-3 border-t sm:grid-cols-3 lg:grid-cols-5 border-hairline dark:border-gray-700">
                                                 @foreach ($opsiTanda as $key => $label)
-                                                    <x-toggle wire:key="tanda-baru-{{ $key }}" wire:model="barisPasang.tanda.{{ $key }}"
-                                                        :current="(bool) ($barisPasang['tanda'][$key] ?? false)"
-                                                        :label="$label" :trueValue="true" :falseValue="false" />
+                                                    <x-toggle-alpine wire:key="tanda-baru-{{ $key }}" wire:model="barisPasang.tanda.{{ $key }}" :label="$label" />
                                                 @endforeach
-                                            </div>
+                                            </x-slot:lanjutan>
                                         @endif
-
-                                        <div class="flex justify-end mt-3">
-                                            <x-primary-button type="button" wire:click="tambahPemasangan" class="gap-1">
-                                                <x-ikon nama="tambah" />
-                                                Tambah
-                                            </x-primary-button>
-                                        </div>
-                                    </div>
+                                    </x-modul-dokumen.kotak-entri>
                                 @endunless
+
+                                <div class="overflow-x-auto bg-canvas border rounded-2xl border-hairline dark:border-gray-700">
+                                    <table class="ds-table ds-table-entri">
+                                        <thead>
+                                            <tr>
+                                                <th class="ds-c w-10">No</th>
+                                                <th>Pemasangan &amp; Petugas</th>
+                                                <th>Waktu</th>
+                                                <th>Tanda Infeksi</th>
+                                                <th class="ds-c w-24">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @forelse ($newForm['pemasangan'] ?? [] as $indeks => $baris)
+                                                @php
+                                                    $tandaBaris = collect($opsiTanda ?: ($opsiTandaBalita + $opsiTandaDewasa))
+                                                        ->filter(fn($lbl, $k) => !empty($baris['tanda'][$k]))
+                                                        ->values()
+                                                        ->implode(', ');
+                                                @endphp
+                                                <tr wire:key="pasang-{{ $indeks }}">
+                                                    <td class="ds-c ds-td-meta">{{ $indeks + 1 }}</td>
+                                                    <td>
+                                                        <div class="ds-td-strong !text-base">{{ ($baris['pasangKe'] ?? '') ?: '-' }}</div>
+                                                        <div class="ds-td-meta !text-sm">{{ ($baris['petugas'] ?? '') ?: '-' }}</div>
+                                                    </td>
+                                                    <td>
+                                                        <x-modul-dokumen.nilai-berlabel :isi="[
+                                                            'Pasang' => $baris['tglMulai'] ?? '',
+                                                            'Lepas' => $baris['tglSelesai'] ?? '',
+                                                            'Hari ke' => $baris['hariKe'] ?? '',
+                                                        ]" />
+                                                    </td>
+                                                    <td class="!text-base">{{ $tandaBaris ?: '-' }}</td>
+                                                    <td class="ds-c">
+                                                        @if (!$formReadOnly)
+                                                            <x-hapus-button :action="'hapusPemasangan(' . $indeks . ')'" title="Hapus Baris" message="Yakin hapus baris pemasangan ini? Baris langsung terhapus dari formulir tersimpan." />
+                                                        @else
+                                                            <span class="text-muted-soft">—</span>
+                                                        @endif
+                                                    </td>
+                                                </tr>
+                                            @empty
+                                                <tr>
+                                                    <td colspan="5" class="ds-c italic text-muted-soft">Belum ada baris pemasangan.</td>
+                                                </tr>
+                                            @endforelse
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
                         </x-border-form>
 

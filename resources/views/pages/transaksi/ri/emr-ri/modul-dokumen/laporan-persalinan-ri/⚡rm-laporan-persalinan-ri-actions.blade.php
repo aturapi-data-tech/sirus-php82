@@ -299,10 +299,11 @@ new class extends Component {
         return $this->normalizeBayi($entry);
     }
 
-    public function tambahBayi(): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function tambahBayi(): bool
     {
         if ($this->isFormLocked || $this->viewOnly) {
-            return;
+            return false;
         }
 
         // validate() didahulukan supaya kolom kosong tetap ditandai merah.
@@ -311,15 +312,15 @@ new class extends Component {
                 'bayiLahir' => ['required', 'string', 'date_format:d/m/Y H:i:s'],
                 'bayiJenisKelamin' => ['nullable', 'string', 'in:Laki-laki,Perempuan'],
                 'bayiKeadaan' => ['nullable', 'string', 'in:Hidup,Mati'],
-                'bayiBb' => ['nullable', 'numeric'],
-                'bayiPb' => ['nullable', 'numeric'],
+                'bayiBb' => ['nullable', 'numeric', 'min:0'],
+                'bayiPb' => ['nullable', 'numeric', 'min:0'],
                 'bayiApgar' => ['nullable', 'string', 'max:50'],
                 'bayiResusitasi' => ['nullable', 'string', 'in:Ya,Tidak'],
-                'bayiUkKepalaBt' => ['nullable', 'numeric'],
-                'bayiUkKepalaBp' => ['nullable', 'numeric'],
-                'bayiUkKepalaFo' => ['nullable', 'numeric'],
-                'bayiUkKepalaMo' => ['nullable', 'numeric'],
-                'bayiUkKepalaOb' => ['nullable', 'numeric'],
+                'bayiUkKepalaBt' => ['nullable', 'numeric', 'min:0'],
+                'bayiUkKepalaBp' => ['nullable', 'numeric', 'min:0'],
+                'bayiUkKepalaFo' => ['nullable', 'numeric', 'min:0'],
+                'bayiUkKepalaMo' => ['nullable', 'numeric', 'min:0'],
+                'bayiUkKepalaOb' => ['nullable', 'numeric', 'min:0'],
                 'bayiCaputSuksedanium' => ['nullable', 'string', 'max:100'],
                 'bayiCephalHematoma' => ['nullable', 'string', 'max:100'],
                 'bayiAtresiaAni' => ['nullable', 'string', 'max:100'],
@@ -332,12 +333,19 @@ new class extends Component {
                 'bayiKeadaan.in' => ':attribute tidak valid.',
                 'bayiResusitasi.in' => ':attribute tidak valid.',
                 'bayiBb.numeric' => ':attribute harus berupa angka.',
+                'bayiBb.min' => ':attribute tidak boleh kurang dari 0.',
                 'bayiPb.numeric' => ':attribute harus berupa angka.',
+                'bayiPb.min' => ':attribute tidak boleh kurang dari 0.',
                 'bayiUkKepalaBt.numeric' => ':attribute harus berupa angka.',
+                'bayiUkKepalaBt.min' => ':attribute tidak boleh kurang dari 0.',
                 'bayiUkKepalaBp.numeric' => ':attribute harus berupa angka.',
+                'bayiUkKepalaBp.min' => ':attribute tidak boleh kurang dari 0.',
                 'bayiUkKepalaFo.numeric' => ':attribute harus berupa angka.',
+                'bayiUkKepalaFo.min' => ':attribute tidak boleh kurang dari 0.',
                 'bayiUkKepalaMo.numeric' => ':attribute harus berupa angka.',
+                'bayiUkKepalaMo.min' => ':attribute tidak boleh kurang dari 0.',
                 'bayiUkKepalaOb.numeric' => ':attribute harus berupa angka.',
+                'bayiUkKepalaOb.min' => ':attribute tidak boleh kurang dari 0.',
                 'bayiApgar.max' => ':attribute maksimal :max karakter.',
                 'bayiCaputSuksedanium.max' => ':attribute maksimal :max karakter.',
                 'bayiCephalHematoma.max' => ':attribute maksimal :max karakter.',
@@ -364,8 +372,13 @@ new class extends Component {
             ],
         );
 
-        $bayi = $this->normalizeBayi($this->newForm);
-        $bayi[] = [
+        // Jam lahir saja belum berarti ada data bayi — jangan sampai baris kosong ikut tersimpan.
+        if (!$this->adaBarisBelumDitambahkan()) {
+            $this->dispatch('toast', type: 'error', message: 'Isi minimal satu data bayi selain waktu lahir.');
+            return false;
+        }
+
+        $bayiBaru = [
             'lahir'            => $this->bayiLahir,
             'jenisKelamin'     => $this->bayiJenisKelamin,
             'keadaan'          => $this->bayiKeadaan,
@@ -385,9 +398,17 @@ new class extends Component {
             'petugas'          => auth()->user()->myuser_name ?? '',
             'petugasCode'      => auth()->user()->myuser_code ?? '',
         ];
-        $this->newForm['bayi'] = array_values($bayi);
 
-        $this->resetBayiInput();
+        $tersimpan = $this->simpanPerubahanBaris(
+            fn(array $rows) => [...$rows, $bayiBaru],
+            'Tambah bayi lahir ' . $this->bayiLahir,
+            'Data bayi tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->resetBayiInput();
+        }
+
+        return $tersimpan;
     }
 
     public function hapusBayi(int $index): void
@@ -395,9 +416,52 @@ new class extends Component {
         if ($this->isFormLocked || $this->viewOnly) {
             return;
         }
-        $bayi = $this->normalizeBayi($this->newForm);
-        unset($bayi[$index]);
-        $this->newForm['bayi'] = array_values($bayi);
+        $barisDihapus = $this->normalizeBayi($this->newForm)[$index] ?? null;
+        if (!$barisDihapus) {
+            return;
+        }
+
+        // Dicocokkan lewat ISI baris, bukan nomor urut: petugas lain bisa baru saja mengubah daftarnya.
+        $this->simpanPerubahanBaris(
+            function (array $rows) use ($barisDihapus) {
+                $posisi = array_search($barisDihapus, $rows);
+                if ($posisi !== false) {
+                    unset($rows[$posisi]);
+                }
+                return array_values($rows);
+            },
+            'Hapus bayi lahir ' . (($barisDihapus['lahir'] ?? '') ?: '-'),
+            'Data bayi dihapus.',
+        );
+    }
+
+    /** Tambah/hapus baris langsung tersimpan sebagai draft; isian lain di formulir ikut tersimpan. */
+    private function simpanPerubahanBaris(callable $ubahRows, string $logVerb, string $pesan): bool
+    {
+        $key = $this->editingKey ?: Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+
+        try {
+            $this->persistEntry($key, false, $logVerb, $ubahRows);
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+            return false;
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan data bayi: ' . $e->getMessage());
+            return false;
+        }
+
+        $this->editingKey = $key;
+        $this->dispatch('laporan-persalinan-ri-bersih');
+        $this->dispatch('toast', type: 'success', message: $pesan);
+
+        return true;
+    }
+
+    /** Tombol × di kotak isian. */
+    public function batalBayi(): void
+    {
+        $this->resetBayiInput();
+        $this->resetValidation();
     }
 
     private function resetBayiInput(): void
@@ -418,15 +482,6 @@ new class extends Component {
         $this->bayiCephalHematoma = '';
         $this->bayiAtresiaAni = '';
         $this->bayiLain = '';
-    }
-
-    /** Ukuran kepala satu bayi dirangkum jadi satu string (dipakai detail expand). */
-    public function ringkasUkuranKepala(array $baris): string
-    {
-        return collect(['ukKepalaBt' => 'BT', 'ukKepalaBp' => 'BP', 'ukKepalaFo' => 'FO', 'ukKepalaMo' => 'MO', 'ukKepalaOb' => 'OB'])
-            ->filter(fn(string $label, string $field) => filled($baris[$field] ?? null))
-            ->map(fn(string $label, string $field) => $label . ' ' . $baris[$field] . ' cm')
-            ->implode(', ');
     }
 
     /**
@@ -526,11 +581,13 @@ new class extends Component {
     }
 
     // Simpan entri (add/update by createdAt) dengan status $finalized. Dipakai draft & kunci.
-    private function persistEntry(string $key, bool $finalized, string $logVerb): void
+    // Data bayi SELALU diambil dari DB (bukan dari layar) lalu diubah lewat $ubahRows, supaya
+    // baris yang baru ditambahkan petugas lain di lembar yang sama tidak tertimpa.
+    private function persistEntry(string $key, bool $finalized, string $logVerb, ?callable $ubahRows = null): void
     {
         $entry = $this->buildEntry($key, $finalized);
 
-        DB::transaction(function () use ($entry, $key, $logVerb) {
+        DB::transaction(function () use ($entry, $key, $logVerb, $ubahRows) {
             $this->lockRIRow($this->riHdrNo);
 
             $fresh = $this->findDataRI($this->riHdrNo) ?: [];
@@ -543,6 +600,11 @@ new class extends Component {
 
             $list = $fresh[$this->jsonKey];
             $idx = collect($list)->search(fn($it) => ($it['createdAt'] ?? '') === $key);
+            if ($idx === false && $this->editingKey) {
+                throw new \RuntimeException('Lembar ini sudah dihapus petugas lain, simpan dibatalkan.');
+            }
+            $tersimpan = $idx === false ? [] : $this->normalizeBayi($list[$idx]);
+            $entry['bayi'] = $ubahRows ? $ubahRows($tersimpan) : $tersimpan;
             if ($idx === false) {
                 $list[] = $entry;
             } else {
@@ -555,6 +617,7 @@ new class extends Component {
 
             $this->updateJsonRI((int) $this->riHdrNo, $fresh);
             $this->muatDariDokumen($fresh);
+            $this->newForm['bayi'] = $entry['bayi'];
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Laporan Persalinan — ' . (($entry['jenisPartus'] ?? '') ?: '-') . ' (' . $key . ')', 'MR');
         });
@@ -593,7 +656,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaIntiPersalinan()) {
@@ -625,7 +688,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaIntiPersalinan()) {
@@ -968,35 +1031,60 @@ new class extends Component {
                                             </div>
                                             <div class="md:col-span-2">
                                                 <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Bayi ({{ count($daftarBayi) }})</dt>
-                                                <dd class="mt-1 space-y-2">
-                                                    @forelse ($daftarBayi as $nomor => $baris)
-                                                        <div class="p-2 text-sm border rounded-lg border-hairline dark:border-gray-700">
-                                                            <div class="font-medium text-ink dark:text-gray-200">
-                                                                Bayi {{ $nomor + 1 }} — {{ ($baris['lahir'] ?? '') ?: '-' }} ·
-                                                                {{ ($baris['jenisKelamin'] ?? '') ?: '-' }} ·
-                                                                {{ ($baris['keadaan'] ?? '') ?: '-' }}
-                                                            </div>
-                                                            <div class="text-muted dark:text-gray-400">
-                                                                BB {{ ($baris['bb'] ?? '') ?: '-' }} gr / PB {{ ($baris['pb'] ?? '') ?: '-' }} cm ·
-                                                                APGAR {{ ($baris['apgar'] ?? '') ?: '-' }} ·
-                                                                Resusitasi {{ ($baris['resusitasi'] ?? '') ?: '-' }}
-                                                            </div>
-                                                            <div class="text-muted dark:text-gray-400">
-                                                                Ukuran kepala: {{ $this->ringkasUkuranKepala($baris) ?: '-' }}
-                                                            </div>
-                                                            <div class="text-muted dark:text-gray-400">
-                                                                Caput Suksedanium: {{ ($baris['caputSuksedanium'] ?? '') ?: '-' }} ·
-                                                                Cephal Hematoma: {{ ($baris['cephalHematoma'] ?? '') ?: '-' }} ·
-                                                                Atresia Ani: {{ ($baris['atresiaAni'] ?? '') ?: '-' }} ·
-                                                                Lain-lain: {{ ($baris['lain'] ?? '') ?: '-' }}
-                                                            </div>
-                                                            <div class="text-muted dark:text-gray-400">
-                                                                Petugas: {{ ($baris['petugas'] ?? '') ?: '-' }}
-                                                            </div>
-                                                        </div>
-                                                    @empty
-                                                        <span class="italic text-muted-soft">Belum ada data bayi.</span>
-                                                    @endforelse
+                                                <dd class="mt-1 overflow-x-auto rounded-2xl">
+                                                    <table class="ds-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th class="ds-c w-10">No</th>
+                                                                <th class="w-48">Lahir &amp; Petugas</th>
+                                                                <th>Kondisi Bayi</th>
+                                                                <th>Ukuran Kepala</th>
+                                                                <th>Temuan</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @forelse ($daftarBayi as $nomor => $baris)
+                                                                <tr>
+                                                                    <td class="ds-c ds-td-meta">{{ $nomor + 1 }}</td>
+                                                                    <td>
+                                                                        <div class="ds-td-strong !text-base">{{ ($baris['lahir'] ?? '') ?: '-' }}</div>
+                                                                        <div class="ds-td-meta !text-sm">{{ ($baris['petugas'] ?? '') ?: '-' }}</div>
+                                                                    </td>
+                                                                    <td>
+                                                                        <x-modul-dokumen.nilai-berlabel :isi="[
+                                                                            'JK' => $baris['jenisKelamin'] ?? '',
+                                                                            'Keadaan' => $baris['keadaan'] ?? '',
+                                                                            'BB' => [$baris['bb'] ?? '', 'gr'],
+                                                                            'PB' => [$baris['pb'] ?? '', 'cm'],
+                                                                            'APGAR' => $baris['apgar'] ?? '',
+                                                                            'Resusitasi' => $baris['resusitasi'] ?? '',
+                                                                        ]" />
+                                                                    </td>
+                                                                    <td>
+                                                                        <x-modul-dokumen.nilai-berlabel :isi="[
+                                                                            'BT' => [$baris['ukKepalaBt'] ?? '', 'cm'],
+                                                                            'BP' => [$baris['ukKepalaBp'] ?? '', 'cm'],
+                                                                            'FO' => [$baris['ukKepalaFo'] ?? '', 'cm'],
+                                                                            'MO' => [$baris['ukKepalaMo'] ?? '', 'cm'],
+                                                                            'OB' => [$baris['ukKepalaOb'] ?? '', 'cm'],
+                                                                        ]" />
+                                                                    </td>
+                                                                    <td>
+                                                                        <x-modul-dokumen.nilai-berlabel :isi="[
+                                                                            'Caput' => $baris['caputSuksedanium'] ?? '',
+                                                                            'Cephal' => $baris['cephalHematoma'] ?? '',
+                                                                            'Atresia Ani' => $baris['atresiaAni'] ?? '',
+                                                                            'Lain' => $baris['lain'] ?? '',
+                                                                        ]" />
+                                                                    </td>
+                                                                </tr>
+                                                            @empty
+                                                                <tr>
+                                                                    <td colspan="5" class="ds-c italic text-muted-soft">Belum ada data bayi.</td>
+                                                                </tr>
+                                                            @endforelse
+                                                        </tbody>
+                                                    </table>
                                                 </dd>
                                             </div>
                                             <div>
@@ -1145,7 +1233,7 @@ new class extends Component {
                     @endif
 
                     {{-- ── FORM ENTRI ── --}}
-                    <fieldset @disabled($formReadOnly) class="space-y-4">
+                    <fieldset @disabled($formReadOnly) class="min-w-0 space-y-4">
 
                         {{-- Uraian Tindakan — kotak bebas besar di atas formulir kertas (narasi jalannya tindakan persalinan) --}}
 
@@ -1175,101 +1263,97 @@ new class extends Component {
                             </div>
                         </x-border-form>
 
-                        {{-- 2. Bayi — entri berulang (kelahiran kembar / gemelli). Isian disusun grid 6 kolom di atas
-                             daftar, daftar diringkas 9 kolom — dulu satu tabel 19 kolom (min 1900px) yang menggeser ke kanan. --}}
+                        {{-- 2. Bayi — entri berulang (kelahiran kembar / gemelli). Kotak isian di atas,
+                             tabel hanya berisi bayi tersimpan. --}}
                         <x-border-form title="2. Bayi">
                             <div class="space-y-3">
                                 @if (!$formReadOnly)
-                                    {{-- ISIAN bayi baru: Tambah (atau Enter di isian teks) memasukkan ke daftar di bawah --}}
-                                    <div class="p-3 border rounded-2xl border-hairline bg-surface-soft/70 dark:bg-gray-800/40 dark:border-gray-700">
-                                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                                            {{-- Baris 1: Lahir · JK · Keadaan · BB · PB --}}
-                                            <div class="col-span-2 sm:col-span-2 lg:col-span-2">
-                                                <x-input-label value="Lahir (tgl & jam)" />
-                                                <div class="flex gap-1 mt-1">
-                                                    <x-text-input wire:model="bayiLahir" placeholder="dd/mm/yyyy HH:mm:ss" :error="$errors->has('bayiLahir')" class="w-full px-2" />
-                                                    <x-now-button wire:click="setNowBayiLahir" class="!p-2 shrink-0" />
-                                                </div>
-                                                <x-input-error :messages="$errors->get('bayiLahir')" class="mt-1" />
+                                    <x-modul-dokumen.kotak-entri simpan="tambahBayi" batal="batalBayi" wire:key="laporan-persalinan-bayi-entri"
+                                        class="grid-cols-2 sm:grid-cols-4 min-[1360px]:grid-cols-[repeat(24,minmax(0,1fr))]">
+                                        <div class="col-span-2 min-[1360px]:col-span-5">
+                                            <x-input-label value="Lahir (tgl & jam)" required class="whitespace-nowrap" />
+                                            <div class="flex gap-1 mt-1">
+                                                <x-text-input wire:model="bayiLahir" x-on:keydown.enter="if (!$el.value.trim()) $wire.setNowBayiLahir()" placeholder="dd/mm/yyyy HH:mm:ss" :error="$errors->has('bayiLahir')" class="w-full !px-2" />
+                                                <x-now-button wire:click="setNowBayiLahir" x-on:click="fokus(1)" class="!p-2 shrink-0" />
                                             </div>
-                                            <div>
-                                                <x-input-label value="Jenis Kelamin" />
-                                                <x-select-input wire:model="bayiJenisKelamin" :error="$errors->has('bayiJenisKelamin')" class="w-full mt-1">
-                                                    <option value="">—</option>
-                                                    <option value="Laki-laki">Laki-laki</option>
-                                                    <option value="Perempuan">Perempuan</option>
-                                                </x-select-input>
-                                            </div>
-                                            <div>
-                                                <x-input-label value="Keadaan" />
-                                                <x-select-input wire:model="bayiKeadaan" :error="$errors->has('bayiKeadaan')" class="w-full mt-1">
-                                                    <option value="">—</option>
-                                                    <option value="Hidup">Hidup</option>
-                                                    <option value="Mati">Mati</option>
-                                                </x-select-input>
-                                            </div>
-                                            <div>
-                                                <x-input-label value="BB (gr)" />
-                                                <x-text-input type="number" wire:model="bayiBb" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiBb')" class="w-full mt-1" />
-                                            </div>
-                                            <div>
-                                                <x-input-label value="PB (cm)" />
-                                                <x-text-input type="number" wire:model="bayiPb" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiPb')" class="w-full mt-1" />
-                                            </div>
-
-                                            {{-- Baris 2: APGAR · Resusitasi · Ukuran Kepala · Caput --}}
-                                            <div>
-                                                <x-input-label value="APGAR" />
-                                                <x-text-input wire:model="bayiApgar" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiApgar')" class="w-full mt-1" placeholder="7-8-9" />
-                                            </div>
-                                            <div>
-                                                <x-input-label value="Resusitasi" />
-                                                <x-select-input wire:model="bayiResusitasi" :error="$errors->has('bayiResusitasi')" class="w-full mt-1">
-                                                    <option value="">—</option>
-                                                    <option value="Ya">Ya</option>
-                                                    <option value="Tidak">Tidak</option>
-                                                </x-select-input>
-                                            </div>
-                                            <div class="col-span-2 sm:col-span-3 lg:col-span-3">
-                                                <x-input-label value="Ukuran Kepala (cm): BT · BP · FO · MO · OB" />
-                                                <div class="grid grid-cols-5 gap-1 mt-1">
-                                                    <x-text-input type="number" step="0.1" wire:model="bayiUkKepalaBt" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiUkKepalaBt')" class="w-full px-1" placeholder="BT" title="Bitemporalis" />
-                                                    <x-text-input type="number" step="0.1" wire:model="bayiUkKepalaBp" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiUkKepalaBp')" class="w-full px-1" placeholder="BP" title="Biparietalis" />
-                                                    <x-text-input type="number" step="0.1" wire:model="bayiUkKepalaFo" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiUkKepalaFo')" class="w-full px-1" placeholder="FO" title="Fronto-Occipitalis" />
-                                                    <x-text-input type="number" step="0.1" wire:model="bayiUkKepalaMo" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiUkKepalaMo')" class="w-full px-1" placeholder="MO" title="Mento-Occipitalis" />
-                                                    <x-text-input type="number" step="0.1" wire:model="bayiUkKepalaOb" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiUkKepalaOb')" class="w-full px-1" placeholder="OB" title="Sub-Occipito-Bregmatika" />
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <x-input-label value="Caput Suksedanium" />
-                                                <x-text-input wire:model="bayiCaputSuksedanium" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiCaputSuksedanium')" class="w-full mt-1" />
-                                            </div>
-
-                                            {{-- Baris 3: Cephal · Atresia · Lain-lain · Tambah --}}
-                                            <div>
-                                                <x-input-label value="Cephal Hematoma" />
-                                                <x-text-input wire:model="bayiCephalHematoma" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiCephalHematoma')" class="w-full mt-1" />
-                                            </div>
-                                            <div>
-                                                <x-input-label value="Atresia Ani" />
-                                                <x-text-input wire:model="bayiAtresiaAni" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiAtresiaAni')" class="w-full mt-1" />
-                                            </div>
-                                            <div class="col-span-2 sm:col-span-1 lg:col-span-3">
-                                                <x-input-label value="Lain-lain" />
-                                                <x-text-input wire:model="bayiLain" wire:keydown.enter.prevent="tambahBayi" :error="$errors->has('bayiLain')" class="w-full mt-1" />
-                                            </div>
-                                            <div class="flex items-end col-span-2 sm:col-span-3 lg:col-span-1">
-                                                <x-primary-button type="button" wire:click="tambahBayi" wire:loading.attr="disabled" wire:target="tambahBayi" class="justify-center w-full gap-1">
-                                                    <span wire:loading.remove wire:target="tambahBayi" class="flex items-center gap-1">
-                                                        <x-ikon nama="tambah" />
-                                                        Tambah Bayi
-                                                    </span>
-                                                    <span wire:loading wire:target="tambahBayi"><x-loading class="w-4 h-4" /></span>
-                                                </x-primary-button>
-                                            </div>
+                                            <x-input-error :messages="$errors->get('bayiLahir')" class="mt-1" />
                                         </div>
-                                        <p class="mt-2 text-xs text-muted-soft">Petugas penambah: <strong>{{ auth()->user()->myuser_name ?? '-' }}</strong> (tercatat per bayi). Untuk kelahiran kembar, tambahkan satu kali per bayi.</p>
-                                    </div>
+                                        <div class="min-[1360px]:col-span-4">
+                                            <x-input-label value="Jenis Kelamin" class="whitespace-nowrap" />
+                                            <x-select-input wire:model="bayiJenisKelamin" :error="$errors->has('bayiJenisKelamin')" class="mt-1 !pl-2 !pr-8">
+                                                <option value="">— pilih —</option>
+                                                <option value="Laki-laki">Laki-laki</option>
+                                                <option value="Perempuan">Perempuan</option>
+                                            </x-select-input>
+                                        </div>
+                                        <div class="min-[1360px]:col-span-3">
+                                            <x-input-label value="Keadaan" class="whitespace-nowrap" />
+                                            <x-select-input wire:model="bayiKeadaan" :error="$errors->has('bayiKeadaan')" class="mt-1 !pl-2 !pr-8">
+                                                <option value="">— pilih —</option>
+                                                <option value="Hidup">Hidup</option>
+                                                <option value="Mati">Mati</option>
+                                            </x-select-input>
+                                        </div>
+                                        <div class="min-[1360px]:col-span-3">
+                                            <x-input-label value="BB (gr)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" wire:model="bayiBb" :error="$errors->has('bayiBb')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="min-[1360px]:col-span-3">
+                                            <x-input-label value="PB (cm)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" wire:model="bayiPb" :error="$errors->has('bayiPb')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="min-[1360px]:col-span-3">
+                                            <x-input-label value="APGAR" class="whitespace-nowrap" />
+                                            <x-text-input placeholder="7-8-9" wire:model="bayiApgar" :error="$errors->has('bayiApgar')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="min-[1360px]:col-span-3">
+                                            <x-input-label value="Resusitasi" class="whitespace-nowrap" />
+                                            <x-select-input wire:model="bayiResusitasi" :error="$errors->has('bayiResusitasi')" class="mt-1 !pl-2 !pr-8">
+                                                <option value="">— pilih —</option>
+                                                <option value="Ya">Ya</option>
+                                                <option value="Tidak">Tidak</option>
+                                            </x-select-input>
+                                        </div>
+                                        <div class="min-[1360px]:col-span-2">
+                                            <x-input-label value="BT (cm)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" step="0.1" title="Ukuran kepala Bitemporalis" wire:model="bayiUkKepalaBt" :error="$errors->has('bayiUkKepalaBt')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="min-[1360px]:col-span-2">
+                                            <x-input-label value="BP (cm)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" step="0.1" title="Ukuran kepala Biparietalis" wire:model="bayiUkKepalaBp" :error="$errors->has('bayiUkKepalaBp')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="min-[1360px]:col-span-2">
+                                            <x-input-label value="FO (cm)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" step="0.1" title="Ukuran kepala Fronto-Occipitalis" wire:model="bayiUkKepalaFo" :error="$errors->has('bayiUkKepalaFo')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="min-[1360px]:col-span-2">
+                                            <x-input-label value="MO (cm)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" step="0.1" title="Ukuran kepala Mento-Occipitalis" wire:model="bayiUkKepalaMo" :error="$errors->has('bayiUkKepalaMo')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="min-[1360px]:col-span-2">
+                                            <x-input-label value="OB (cm)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" step="0.1" title="Ukuran kepala Sub-Occipito-Bregmatika" wire:model="bayiUkKepalaOb" :error="$errors->has('bayiUkKepalaOb')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="min-[1360px]:col-span-4">
+                                            <x-input-label value="Caput Suksedanium" class="whitespace-nowrap" />
+                                            <x-text-input title="Caput Suksedanium" wire:model="bayiCaputSuksedanium" :error="$errors->has('bayiCaputSuksedanium')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="min-[1360px]:col-span-3">
+                                            <x-input-label value="Cephal Hematoma" class="whitespace-nowrap" />
+                                            <x-text-input wire:model="bayiCephalHematoma" :error="$errors->has('bayiCephalHematoma')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="min-[1360px]:col-span-3">
+                                            <x-input-label value="Atresia Ani" class="whitespace-nowrap" />
+                                            <x-text-input wire:model="bayiAtresiaAni" :error="$errors->has('bayiAtresiaAni')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="min-[1360px]:col-span-3">
+                                            <x-input-label value="Lain-lain" class="whitespace-nowrap" />
+                                            <x-text-input wire:model="bayiLain" :error="$errors->has('bayiLain')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <x-slot:petunjuk>
+                                            <strong>Enter</strong> = pindah kolom (di Lahir yang kosong: isi waktu sekarang). <strong>Enter</strong> di kolom Lain-lain = langsung tersimpan beserta nama petugasnya. Bayi kembar: isi satu kali per bayi.
+                                        </x-slot:petunjuk>
+                                    </x-modul-dokumen.kotak-entri>
                                 @endif
 
                                 <div class="overflow-x-auto bg-canvas border rounded-2xl border-hairline dark:border-gray-700">
@@ -1277,38 +1361,51 @@ new class extends Component {
                                         <thead>
                                             <tr>
                                                 <th class="ds-c w-10">No</th>
-                                                <th>Lahir</th>
-                                                <th>JK / Keadaan</th>
-                                                <th>BB / PB</th>
-                                                <th>APGAR / Resusitasi</th>
+                                                <th class="w-48">Lahir &amp; Petugas</th>
+                                                <th>Kondisi Bayi</th>
                                                 <th>Ukuran Kepala</th>
                                                 <th>Temuan</th>
-                                                <th>Petugas</th>
-                                                <th class="ds-c w-16">Aksi</th>
+                                                <th class="ds-c w-24">Aksi</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             @forelse ($newForm['bayi'] ?? [] as $nomor => $bayi)
-                                                @php
-                                                    $temuanBayi = collect([
-                                                        'Caput' => $bayi['caputSuksedanium'] ?? '',
-                                                        'Cephal' => $bayi['cephalHematoma'] ?? '',
-                                                        'Atresia Ani' => $bayi['atresiaAni'] ?? '',
-                                                        'Lain' => $bayi['lain'] ?? '',
-                                                    ])->filter(fn($nilai) => filled($nilai))->map(fn($nilai, $label) => $label . ': ' . $nilai)->implode('; ');
-                                                @endphp
                                                 <tr wire:key="laporan-persalinan-bayi-{{ $nomor }}" class="align-top">
                                                     <td class="ds-c ds-td-meta">{{ $nomor + 1 }}</td>
-                                                    <td class="ds-td-strong whitespace-nowrap">{{ ($bayi['lahir'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($bayi['jenisKelamin'] ?? '') ?: '-' }}<div class="text-xs text-muted-soft">{{ ($bayi['keadaan'] ?? '') ?: '-' }}</div></td>
-                                                    <td class="whitespace-nowrap tabular-nums">{{ ($bayi['bb'] ?? '') ?: '-' }} gr<div class="text-xs text-muted-soft">{{ ($bayi['pb'] ?? '') ?: '-' }} cm</div></td>
-                                                    <td>{{ ($bayi['apgar'] ?? '') ?: '-' }}<div class="text-xs text-muted-soft">Resusitasi: {{ ($bayi['resusitasi'] ?? '') ?: '-' }}</div></td>
-                                                    <td class="text-xs">{{ $this->ringkasUkuranKepala($bayi) ?: '-' }}</td>
-                                                    <td class="text-xs">{{ $temuanBayi ?: '-' }}</td>
-                                                    <td class="ds-td-meta">{{ ($bayi['petugas'] ?? '') ?: '-' }}</td>
+                                                    <td>
+                                                        <div class="ds-td-strong !text-base">{{ ($bayi['lahir'] ?? '') ?: '-' }}</div>
+                                                        <div class="ds-td-meta !text-sm">{{ ($bayi['petugas'] ?? '') ?: '-' }}</div>
+                                                    </td>
+                                                    <td>
+                                                        <x-modul-dokumen.nilai-berlabel :isi="[
+                                                            'JK' => $bayi['jenisKelamin'] ?? '',
+                                                            'Keadaan' => $bayi['keadaan'] ?? '',
+                                                            'BB' => [$bayi['bb'] ?? '', 'gr'],
+                                                            'PB' => [$bayi['pb'] ?? '', 'cm'],
+                                                            'APGAR' => $bayi['apgar'] ?? '',
+                                                            'Resusitasi' => $bayi['resusitasi'] ?? '',
+                                                        ]" />
+                                                    </td>
+                                                    <td>
+                                                        <x-modul-dokumen.nilai-berlabel :isi="[
+                                                            'BT' => [$bayi['ukKepalaBt'] ?? '', 'cm'],
+                                                            'BP' => [$bayi['ukKepalaBp'] ?? '', 'cm'],
+                                                            'FO' => [$bayi['ukKepalaFo'] ?? '', 'cm'],
+                                                            'MO' => [$bayi['ukKepalaMo'] ?? '', 'cm'],
+                                                            'OB' => [$bayi['ukKepalaOb'] ?? '', 'cm'],
+                                                        ]" />
+                                                    </td>
+                                                    <td>
+                                                        <x-modul-dokumen.nilai-berlabel :isi="[
+                                                            'Caput' => $bayi['caputSuksedanium'] ?? '',
+                                                            'Cephal' => $bayi['cephalHematoma'] ?? '',
+                                                            'Atresia Ani' => $bayi['atresiaAni'] ?? '',
+                                                            'Lain' => $bayi['lain'] ?? '',
+                                                        ]" />
+                                                    </td>
                                                     <td class="ds-c">
                                                         @if (!$formReadOnly)
-                                                            <x-hapus-button :action="'hapusBayi(' . $nomor . ')'" title="Hapus Bayi" :message="'Yakin hapus data bayi ke-' . ($nomor + 1) . ' dari laporan ini?'" />
+                                                            <x-hapus-button :action="'hapusBayi(' . $nomor . ')'" title="Hapus Bayi" :message="'Yakin hapus data bayi ke-' . ($nomor + 1) . '? Data langsung terhapus dari laporan tersimpan.'" />
                                                         @else
                                                             <span class="text-muted-soft">—</span>
                                                         @endif
@@ -1316,7 +1413,7 @@ new class extends Component {
                                                 </tr>
                                             @empty
                                                 <tr>
-                                                    <td colspan="9" class="ds-c italic text-muted-soft">Belum ada data bayi. Untuk kelahiran kembar, tambahkan satu kali per bayi.</td>
+                                                    <td colspan="6" class="ds-c italic text-muted-soft">Belum ada data bayi.</td>
                                                 </tr>
                                             @endforelse
                                         </tbody>

@@ -59,7 +59,7 @@ new class extends Component {
 
     /**
      * Entri baris obat — pola "form entri di atas, daftar di bawah" seperti
-     * Rekonsiliasi Obat. Baris hanya masuk daftar lewat tombol Tambah, jadi tidak
+     * Rekonsiliasi Obat. Baris hanya masuk daftar lewat Enter di kolom terakhir, jadi tidak
      * ada baris kosong menggantung di tabel yang lolos sampai cetak.
      */
     public array $formEntryObat = [];
@@ -287,10 +287,11 @@ new class extends Component {
     /* ===============================
      | TABEL OBAT
      =============================== */
-    public function addBarisObat(): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function addBarisObat(): bool
     {
         if ($this->isFormLocked || $this->viewOnly) {
-            return;
+            return false;
         }
 
         // Yang WAJIB dipilih dari sudut pandang penilaian kausalitas ESO (WHO-UMC):
@@ -334,17 +335,36 @@ new class extends Component {
         );
 
         $namaObatBaru = strtolower(trim((string) $this->formEntryObat['namaObat']));
-        $sudahAda = collect($this->form['obat'] ?? [])
-            ->contains(fn($barisObat) => strtolower(trim((string) ($barisObat['namaObat'] ?? ''))) === $namaObatBaru);
-
-        if ($sudahAda) {
-            $this->dispatch('toast', type: 'error', message: 'Obat sudah ada dalam daftar.');
-            return;
-        }
 
         // array_replace_recursive: baris selalu berbentuk lengkap walau entri
         // kehilangan key (mis. setelah struktur EsoOptions bertambah).
-        $this->form['obat'][] = array_replace_recursive(EsoOptions::barisObatKosong(), $this->formEntryObat);
+        $barisBaru = [
+            ...array_replace_recursive(EsoOptions::barisObatKosong(), $this->formEntryObat),
+            'petugas' => auth()->user()->myuser_name ?? '',
+            'petugasCode' => auth()->user()->myuser_code ?? '',
+        ];
+
+        $tersimpan = $this->simpanPerubahanBaris(
+            function (array $rows) use ($barisBaru, $namaObatBaru) {
+                $sudahAda = collect($rows)
+                    ->contains(fn($barisObat) => strtolower(trim((string) ($barisObat['namaObat'] ?? ''))) === $namaObatBaru);
+                if ($sudahAda) {
+                    throw new \RuntimeException('Obat sudah ada dalam daftar.');
+                }
+                return [...$rows, $barisBaru];
+            },
+            'Tambah obat ' . $this->formEntryObat['namaObat'],
+            'Obat tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->resetBarisObatInput();
+        }
+
+        return $tersimpan;
+    }
+
+    private function resetBarisObatInput(): void
+    {
         $this->formEntryObat = EsoOptions::barisObatKosong();
     }
 
@@ -353,11 +373,57 @@ new class extends Component {
         if ($this->isFormLocked || $this->viewOnly) {
             return;
         }
-        if (!isset($this->form['obat'][$index])) {
+        $barisDihapus = array_values($this->form['obat'] ?? [])[$index] ?? null;
+        if (!$barisDihapus) {
             return;
         }
-        unset($this->form['obat'][$index]);
-        $this->form['obat'] = array_values($this->form['obat']);
+
+        // Dicocokkan lewat ISI baris, bukan nomor urut: petugas lain bisa baru saja mengubah daftarnya.
+        $this->simpanPerubahanBaris(
+            function (array $rows) use ($barisDihapus) {
+                $posisi = array_search($barisDihapus, $rows);
+                if ($posisi !== false) {
+                    unset($rows[$posisi]);
+                }
+                return array_values($rows);
+            },
+            'Hapus obat ' . (($barisDihapus['namaObat'] ?? '') ?: '-'),
+            'Obat dihapus.',
+        );
+    }
+
+    /** Tambah/hapus baris langsung tersimpan sebagai draft; isian lain di formulir ikut tersimpan. */
+    private function simpanPerubahanBaris(callable $ubahRows, string $logVerb, string $pesan): bool
+    {
+        if (empty($this->form['tglLaporan'])) {
+            $this->form['tglLaporan'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+        }
+        $this->snapshotIdentitasPenderita();
+
+        $key = $this->editingKey ?: (string) Str::uuid();
+
+        try {
+            $this->persistEntry($key, false, $logVerb, $ubahRows);
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+            return false;
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan obat: ' . $e->getMessage());
+            return false;
+        }
+
+        $this->editingKey = $key;
+        $this->dispatch('pelaporan-eso-ugd-bersih');
+        $this->dispatch('toast', type: 'success', message: $pesan);
+
+        return true;
+    }
+
+    /** Tombol × di kotak isian. */
+    public function batalBarisObat(): void
+    {
+        $this->resetBarisObatInput();
+        $this->resetValidation();
     }
 
     /** Toggle keanggotaan kondisi menyertai (multi-pilih). */
@@ -444,11 +510,13 @@ new class extends Component {
         ];
     }
 
-    private function persistEntry(string $id, bool $finalized, string $logVerb): void
+    // Daftar obat SELALU diambil dari DB (bukan dari layar) lalu diubah lewat $ubahRows, supaya
+    // obat yang baru ditambahkan petugas lain di laporan yang sama tidak tertimpa.
+    private function persistEntry(string $id, bool $finalized, string $logVerb, ?callable $ubahRows = null): void
     {
         $entry = $this->buildEntry($id, $finalized);
 
-        DB::transaction(function () use ($entry, $id, $logVerb) {
+        DB::transaction(function () use ($entry, $id, $logVerb, $ubahRows) {
             $this->lockUGDRow($this->rjNo);
 
             $fresh = $this->findDataUGD($this->rjNo) ?? [];
@@ -458,6 +526,11 @@ new class extends Component {
 
             $daftarEntri = $fresh['pelaporanEsoUGD'];
             $index = collect($daftarEntri)->search(fn($item) => ($item['id'] ?? null) === $id);
+            if ($index === false && $this->editingKey) {
+                throw new \RuntimeException('Laporan ini sudah dihapus petugas lain, simpan dibatalkan.');
+            }
+            $tersimpan = $index === false ? [] : array_values((array) data_get($daftarEntri[$index], 'form.obat', []));
+            $entry['form']['obat'] = $ubahRows ? $ubahRows($tersimpan) : $tersimpan;
             if ($index === false) {
                 $daftarEntri[] = $entry;
             } else {
@@ -470,6 +543,7 @@ new class extends Component {
 
             $this->updateJsonUGD($this->rjNo, $fresh);
             $this->daftarEso = $fresh['pelaporanEsoUGD'] ?? [];
+            $this->form['obat'] = $entry['form']['obat'];
 
             $this->appendAdminLogUGD($this->rjNo, $logVerb . ' Pelaporan ESO — ' . ($entry['form']['tglLaporan'] ?? '-'), 'MR');
         });
@@ -489,7 +563,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
 
@@ -519,7 +593,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
 
@@ -1153,113 +1227,76 @@ new class extends Component {
                     <div class="mt-3 space-y-4">
                         <x-input-error :messages="$errors->get('form.obat')" class="mb-1" />
 
-                        {{-- ── FORM ENTRI (atas) ── pola sama dgn Rekonsiliasi Obat:
-                             baris baru dirakit di sini lalu ditekan Tambah, bukan diketik
-                             langsung di tabel. --}}
+                        {{-- Kotak isian di atas, tabel hanya berisi obat tersimpan. --}}
                         @unless ($formReadOnly)
-                            <div class="p-3 space-y-3 border rounded-xl bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
-                                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-12">
-                                    <div class="lg:col-span-3">
-                                        <x-input-label value="Nama Obat" :required="true"
-                                            class="truncate whitespace-nowrap" />
-                                        <x-rekonsiliasi-obat-combobox wire-model="formEntryObat.namaObat"
-                                            enter-action="$wire.addBarisObat()" :error="$errors->has('formEntryObat.namaObat')"
-                                            placeholder="Nama dagang / generik / industri farmasi"
-                                            class="w-full px-2 mt-1" />
-                                        <x-input-error :messages="$errors->get('formEntryObat.namaObat')" class="mt-1" />
-                                    </div>
-
-                                    <div class="lg:col-span-2">
-                                        <x-input-label value="Bentuk Sediaan" class="truncate whitespace-nowrap" />
-                                        <x-select-input wire:model="formEntryObat.bentukSediaan"
-                                            :title="$formEntryObat['bentukSediaan'] ?: 'Bentuk sediaan'"
-                                            class="w-full px-2 mt-1">
-                                            <option value="">&mdash;</option>
-                                            @foreach ($bentukSediaanOptions as $opsiSediaan)
-                                                <option value="{{ $opsiSediaan }}">{{ $opsiSediaan }}</option>
-                                            @endforeach
-                                        </x-select-input>
-                                    </div>
-
-                                    <div class="lg:col-span-1">
-                                        <x-input-label value="No. Bets" class="truncate whitespace-nowrap" />
-                                        <x-text-input wire:model="formEntryObat.noBets"
-                                            wire:keydown.enter.prevent="addBarisObat" class="w-full px-2 mt-1" />
-                                    </div>
-
-                                    <div class="lg:col-span-1">
-                                        <x-input-label value="Cara" :required="true"
-                                            class="truncate whitespace-nowrap" />
-                                        <x-select-input wire:model="formEntryObat.cara" :title="$formEntryObat['cara'] ?: 'Cara pemberian'"
-                                            :error="$errors->has('formEntryObat.cara')" class="w-full px-2 mt-1">
-                                            <option value="">&mdash;</option>
-                                            @foreach ($caraPemberianOptions as $opsiCara)
-                                                <option value="{{ $opsiCara }}">{{ $opsiCara }}</option>
-                                            @endforeach
-                                        </x-select-input>
-                                        <x-input-error :messages="$errors->get('formEntryObat.cara')" class="mt-1" />
-                                    </div>
-
-                                    <div class="lg:col-span-1">
-                                        <x-input-label value="Dosis / Waktu" :required="true"
-                                            class="truncate whitespace-nowrap" />
-                                        <x-text-input wire:model="formEntryObat.dosisWaktu"
-                                            wire:keydown.enter.prevent="addBarisObat" placeholder="1x1 tab"
-                                            :error="$errors->has('formEntryObat.dosisWaktu')" class="w-full px-2 mt-1" />
-                                        <x-input-error :messages="$errors->get('formEntryObat.dosisWaktu')" class="mt-1" />
-                                    </div>
-
-                                    <div class="lg:col-span-2">
-                                        <x-input-label value="Tgl. Mula" :required="true"
-                                            class="truncate whitespace-nowrap" />
-                                        <x-text-input wire:model="formEntryObat.tglMula"
-                                            wire:keydown.enter.prevent="addBarisObat" placeholder="dd/mm/yyyy"
-                                            :error="$errors->has('formEntryObat.tglMula')" class="w-full px-2 mt-1" />
-                                        <x-input-error :messages="$errors->get('formEntryObat.tglMula')" class="mt-1" />
-                                    </div>
-
-                                    <div class="lg:col-span-2">
-                                        <x-input-label value="Tgl. Akhir" class="truncate whitespace-nowrap" />
-                                        <x-text-input wire:model="formEntryObat.tglAkhir"
-                                            wire:keydown.enter.prevent="addBarisObat" placeholder="dd/mm/yyyy"
-                                            class="w-full px-2 mt-1" :error="$errors->has('formEntryObat.tglAkhir')" />
-                                        <x-input-error :messages="$errors->get('formEntryObat.tglAkhir')" class="mt-1" />
-                                    </div>
+                            <x-modul-dokumen.kotak-entri simpan="addBarisObat" batal="batalBarisObat" wire:key="pelaporan-eso-obat-entri"
+                                class="grid-cols-2 sm:grid-cols-3 min-[1360px]:grid-cols-[repeat(24,minmax(0,1fr))]">
+                                <div class="min-[1360px]:col-span-8">
+                                    <x-input-label value="Nama Obat" required class="whitespace-nowrap" />
+                                    <x-rekonsiliasi-obat-combobox wire-model="formEntryObat.namaObat" :error="$errors->has('formEntryObat.namaObat')"
+                                        placeholder="Nama dagang / generik / industri farmasi" class="w-full px-2 mt-1" />
+                                    <x-input-error :messages="$errors->get('formEntryObat.namaObat')" class="mt-1" />
                                 </div>
-
-                                <div class="grid grid-cols-1 gap-2 lg:grid-cols-2">
-                                    <div>
-                                        <x-input-label value="Indikasi Penggunaan" class="truncate whitespace-nowrap" />
-                                        <x-text-input wire:model="formEntryObat.indikasi"
-                                            wire:keydown.enter.prevent="addBarisObat" class="w-full px-2 mt-1" />
-                                    </div>
-                                    <div class="pt-1 space-y-2 border-t border-hairline lg:border-t-0 lg:pt-0 dark:border-gray-700">
-                                        <div class="flex items-center justify-between gap-3">
-                                            <x-input-label value="Obat JKN" :required="false" />
-                                            <x-toggle wire:model.live="formEntryObat.obatJkn" trueValue="Ya"
-                                                falseValue="Tidak"
-                                                :label="($formEntryObat['obatJkn'] ?? 'Tidak') === 'Ya' ? 'Ya' : 'Tidak'" />
-                                        </div>
-                                        <div class="flex items-center justify-between gap-3">
-                                            <x-input-label value="Obat yang Dicurigai" :required="false" />
-                                            <x-toggle wire:model.live="formEntryObat.dicurigai" trueValue="Ya"
-                                                falseValue="Tidak" onColor="bg-error"
-                                                :label="($formEntryObat['dicurigai'] ?? 'Tidak') === 'Ya' ? 'Ya' : 'Tidak'" />
-                                        </div>
-                                    </div>
+                                <div class="min-[1360px]:col-span-4">
+                                    <x-input-label value="Bentuk Sediaan" class="whitespace-nowrap" />
+                                    <x-select-input wire:model="formEntryObat.bentukSediaan" :error="$errors->has('formEntryObat.bentukSediaan')" class="mt-1 !pl-2 !pr-8">
+                                        <option value="">— pilih —</option>
+                                        @foreach ($bentukSediaanOptions as $opsiSediaan)
+                                            <option value="{{ $opsiSediaan }}">{{ $opsiSediaan }}</option>
+                                        @endforeach
+                                    </x-select-input>
                                 </div>
-
-                                <x-primary-button type="button" wire:click="addBarisObat" wire:loading.attr="disabled"
-                                    wire:target="addBarisObat" class="justify-center gap-1.5 w-full">
-                                    <span wire:loading.remove wire:target="addBarisObat" class="flex items-center gap-1.5">
-                                        <x-ikon nama="tambah" />
-                                        Tambah Obat
-                                    </span>
-                                    <span wire:loading wire:target="addBarisObat" class="flex items-center gap-1.5">
-                                        <x-loading class="w-4 h-4" /> Menambah...
-                                    </span>
-                                </x-primary-button>
-                            </div>
+                                <div class="min-[1360px]:col-span-4">
+                                    <x-input-label value="No. Bets" class="whitespace-nowrap" />
+                                    <x-text-input wire:model="formEntryObat.noBets" :error="$errors->has('formEntryObat.noBets')" class="w-full mt-1 !px-2" />
+                                </div>
+                                <div class="min-[1360px]:col-span-4">
+                                    <x-input-label value="Cara" required class="whitespace-nowrap" />
+                                    <x-select-input wire:model="formEntryObat.cara" :error="$errors->has('formEntryObat.cara')" class="mt-1 !pl-2 !pr-8">
+                                        <option value="">— pilih —</option>
+                                        @foreach ($caraPemberianOptions as $opsiCara)
+                                            <option value="{{ $opsiCara }}">{{ $opsiCara }}</option>
+                                        @endforeach
+                                    </x-select-input>
+                                    <x-input-error :messages="$errors->get('formEntryObat.cara')" class="mt-1" />
+                                </div>
+                                <div class="min-[1360px]:col-span-4">
+                                    <x-input-label value="Dosis / Waktu" required class="whitespace-nowrap" />
+                                    <x-text-input wire:model="formEntryObat.dosisWaktu" placeholder="1x1 tab" :error="$errors->has('formEntryObat.dosisWaktu')" class="w-full mt-1 !px-2" />
+                                    <x-input-error :messages="$errors->get('formEntryObat.dosisWaktu')" class="mt-1" />
+                                </div>
+                                <div class="min-[1360px]:col-span-4">
+                                    <x-input-label value="Tgl. Mula" required class="whitespace-nowrap" />
+                                    <x-text-input wire:model="formEntryObat.tglMula" placeholder="dd/mm/yyyy" :error="$errors->has('formEntryObat.tglMula')" class="w-full mt-1 !px-2" />
+                                    <x-input-error :messages="$errors->get('formEntryObat.tglMula')" class="mt-1" />
+                                </div>
+                                <div class="min-[1360px]:col-span-4">
+                                    <x-input-label value="Tgl. Akhir" class="whitespace-nowrap" />
+                                    <x-text-input wire:model="formEntryObat.tglAkhir" placeholder="dd/mm/yyyy" :error="$errors->has('formEntryObat.tglAkhir')" class="w-full mt-1 !px-2" />
+                                    <x-input-error :messages="$errors->get('formEntryObat.tglAkhir')" class="mt-1" />
+                                </div>
+                                <div class="min-[1360px]:col-span-7">
+                                    <x-input-label value="Indikasi Penggunaan" class="whitespace-nowrap" />
+                                    <x-text-input wire:model="formEntryObat.indikasi" :error="$errors->has('formEntryObat.indikasi')" class="w-full mt-1 !px-2" />
+                                </div>
+                                <div class="min-[1360px]:col-span-3">
+                                    <x-input-label value="Obat JKN" class="whitespace-nowrap" />
+                                    <x-select-input wire:model="formEntryObat.obatJkn" :error="$errors->has('formEntryObat.obatJkn')" class="mt-1 !pl-2 !pr-8">
+                                        <option value="Tidak">Tidak</option>
+                                        <option value="Ya">Ya</option>
+                                    </x-select-input>
+                                </div>
+                                <div class="min-[1360px]:col-span-4">
+                                    <x-input-label value="Obat Dicurigai" class="whitespace-nowrap" />
+                                    <x-select-input wire:model="formEntryObat.dicurigai" :error="$errors->has('formEntryObat.dicurigai')" class="mt-1 !pl-2 !pr-8">
+                                        <option value="Tidak">Tidak</option>
+                                        <option value="Ya">Ya</option>
+                                    </x-select-input>
+                                </div>
+                                <x-slot:petunjuk>
+                                    <strong>Enter</strong> = pindah kolom. Panah atas / bawah = ganti pilihan. <strong>Enter</strong> di kolom Obat Dicurigai = langsung tersimpan beserta nama petugasnya.
+                                </x-slot:petunjuk>
+                            </x-modul-dokumen.kotak-entri>
                         @endunless
 
                         <div class="overflow-x-auto border bg-canvas rounded-2xl border-hairline dark:border-gray-700">
@@ -1267,10 +1304,10 @@ new class extends Component {
                                 <thead>
                                     <tr>
                                         <th class="ds-c w-10">No</th>
-                                        <th>Obat (Sediaan &middot; No. Bets)</th>
+                                        <th>Obat &amp; Petugas</th>
                                         <th>Pemberian</th>
                                         <th>Indikasi</th>
-                                        <th class="w-32">Keterangan</th>
+                                        <th class="w-44">Keterangan</th>
                                         <th class="ds-c w-14">Aksi</th>
                                     </tr>
                                 </thead>
@@ -1290,18 +1327,19 @@ new class extends Component {
                                             @endphp
                                             <td class="ds-c ds-td-meta">{{ $indexObat + 1 }}</td>
                                             <td>
-                                                <div class="ds-td-strong">{{ $barisObat['namaObat'] ?? '-' }}</div>
+                                                <div class="ds-td-strong !text-base">{{ $barisObat['namaObat'] ?? '-' }}</div>
                                                 @if ($sediaanBets)
                                                     <div class="text-muted dark:text-gray-400">{{ $sediaanBets }}</div>
                                                 @endif
+                                                <div class="ds-td-meta !text-sm">{{ ($barisObat['petugas'] ?? '') ?: '-' }}</div>
                                             </td>
                                             <td>
-                                                <div>{{ $pemberian ?: '-' }}</div>
+                                                <div class="!text-base">{{ $pemberian ?: '-' }}</div>
                                                 @if ($rentangTanggal)
                                                     <div class="text-muted dark:text-gray-400">{{ $rentangTanggal }}</div>
                                                 @endif
                                             </td>
-                                            <td>{{ $barisObat['indikasi'] ?: '-' }}</td>
+                                            <td class="!text-base">{{ ($barisObat['indikasi'] ?? '') ?: '-' }}</td>
                                             <td>
                                                 <div class="space-y-1.5">
                                                     @foreach ([['obatJkn', 'Obat JKN'], ['dicurigai', 'Dicurigai']] as [$kolomObat, $judulObat])
@@ -1318,7 +1356,7 @@ new class extends Component {
                                             </td>
                                             <td class="ds-c">
                                                 @unless ($formReadOnly)
-                                                    <x-hapus-button :action="'removeBarisObat(' . $indexObat . ')'" title="Hapus Obat" :message="'Yakin hapus ' . ($barisObat['namaObat'] ?? 'obat ini') . ' dari daftar?'" />
+                                                    <x-hapus-button :action="'removeBarisObat(' . $indexObat . ')'" title="Hapus Obat" :message="'Yakin hapus ' . ($barisObat['namaObat'] ?? 'obat ini') . '? Obat langsung terhapus dari laporan tersimpan.'" />
                                                 @else
                                                     <span class="text-muted-soft">&mdash;</span>
                                                 @endunless
@@ -1327,8 +1365,7 @@ new class extends Component {
                                     @empty
                                         <tr>
                                             <td colspan="6" class="italic ds-c text-muted-soft">
-                                                Belum ada obat. Isi form di atas lalu klik <strong>Tambah Obat</strong>
-                                                &mdash; minimal satu obat wajib ada sebelum laporan bisa
+                                                Belum ada obat &mdash; minimal satu obat wajib ada sebelum laporan bisa
                                                 ditandatangani.
                                             </td>
                                         </tr>

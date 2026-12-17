@@ -300,10 +300,7 @@ new class extends Component {
                             </select>
                         </div>
 
-                        <label class="flex items-center gap-2 pb-2 text-sm cursor-pointer select-none text-body dark:text-gray-200">
-                            <input type="checkbox" x-model="tampilkanAkun" class="w-4 h-4 rounded border-gray-300 text-brand-green focus:ring-brand-green/40 dark:border-gray-600 dark:bg-gray-900">
-                            Tampilkan akun
-                        </label>
+                        <x-toggle-alpine x-model="tampilkanAkun" class="pb-2">Tampilkan akun</x-toggle-alpine>
                     </div>
 
                     @if ($periode !== '')

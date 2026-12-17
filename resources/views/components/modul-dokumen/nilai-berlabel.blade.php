@@ -9,7 +9,7 @@
 <div {{ $attributes->class('flex flex-wrap gap-x-3 gap-y-1 text-base') }}>
     @foreach ($isi as $label => $nilaiSatuan)
         @php([$nilai, $satuan] = array_pad((array) $nilaiSatuan, 2, ''))
-        <span class="whitespace-nowrap min-w-28"><span class="text-sm text-muted-soft">{{ $label }}</span>
+        <span @class(['min-w-28', 'whitespace-nowrap' => mb_strlen((string) $nilai) <= 18])><span class="text-sm text-muted-soft">{{ $label }}</span>
             <span @class(['text-ink dark:text-gray-200' => filled($nilai), 'text-muted-soft' => blank($nilai)])>{{ filled($nilai) ? $nilai : '-' }}</span>
             @if (filled($nilai) && $satuan)
                 <span class="text-sm text-muted-soft">{{ $satuan }}</span>

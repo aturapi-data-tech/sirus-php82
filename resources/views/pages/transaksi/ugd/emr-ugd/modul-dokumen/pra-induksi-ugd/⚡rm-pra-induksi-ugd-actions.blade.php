@@ -240,10 +240,11 @@ new class extends Component {
         $this->preMedikasiJam = Carbon::now(config('app.timezone'))->format('H:i:s');
     }
 
-    public function addPreMedikasi(): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function addPreMedikasi(): bool
     {
         if ($this->isFormLocked || $this->viewOnly) {
-            return;
+            return false;
         }
 
         // validate() didahulukan supaya field yang kosong tetap ditandai merah.
@@ -263,15 +264,29 @@ new class extends Component {
             ],
         );
 
-        $list = $this->normalizePreMedikasi($this->newForm['obatPreMedikasi'] ?? []);
-        $list[] = [
+        $barisBaru = [
             'obat' => $this->preMedikasiObat,
             'dosis' => $this->preMedikasiDosis,
             'jam' => $this->preMedikasiJam,
             'pelaksana' => $this->preMedikasiPelaksana,
+            'petugas' => auth()->user()->myuser_name ?? '',
+            'petugasCode' => auth()->user()->myuser_code ?? '',
         ];
-        $this->newForm['obatPreMedikasi'] = $list;
 
+        $tersimpan = $this->simpanPerubahanBaris(
+            fn(array $rows) => [...$rows, $barisBaru],
+            'Tambah obat pre medikasi ' . $this->preMedikasiObat,
+            'Obat pre medikasi tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->resetPreMedikasiInput();
+        }
+
+        return $tersimpan;
+    }
+
+    private function resetPreMedikasiInput(): void
+    {
         $this->preMedikasiObat = '';
         $this->preMedikasiDosis = '';
         $this->preMedikasiJam = '';
@@ -283,9 +298,52 @@ new class extends Component {
         if ($this->isFormLocked || $this->viewOnly) {
             return;
         }
-        $list = $this->normalizePreMedikasi($this->newForm['obatPreMedikasi'] ?? []);
-        unset($list[$index]);
-        $this->newForm['obatPreMedikasi'] = array_values($list);
+        $barisDihapus = $this->normalizePreMedikasi($this->newForm['obatPreMedikasi'] ?? [])[$index] ?? null;
+        if (!$barisDihapus) {
+            return;
+        }
+
+        // Dicocokkan lewat ISI baris, bukan nomor urut: petugas lain bisa baru saja mengubah daftarnya.
+        $this->simpanPerubahanBaris(
+            function (array $rows) use ($barisDihapus) {
+                $posisi = array_search($barisDihapus, $rows);
+                if ($posisi !== false) {
+                    unset($rows[$posisi]);
+                }
+                return array_values($rows);
+            },
+            'Hapus obat pre medikasi ' . (($barisDihapus['obat'] ?? '') ?: '-'),
+            'Obat pre medikasi dihapus.',
+        );
+    }
+
+    /** Tambah/hapus baris langsung tersimpan sebagai draft; isian lain di formulir ikut tersimpan. */
+    private function simpanPerubahanBaris(callable $ubahRows, string $logVerb, string $pesan): bool
+    {
+        $key = $this->editingKey ?: Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+
+        try {
+            $this->persistEntry($key, false, $logVerb, $ubahRows);
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+            return false;
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan obat pre medikasi: ' . $e->getMessage());
+            return false;
+        }
+
+        $this->editingKey = $key;
+        $this->dispatch('pra-induksi-ugd-bersih');
+        $this->dispatch('toast', type: 'success', message: $pesan);
+
+        return true;
+    }
+
+    /** Tombol × di kotak isian. */
+    public function batalPreMedikasi(): void
+    {
+        $this->resetPreMedikasiInput();
+        $this->resetValidation();
     }
 
     /* ===============================
@@ -358,11 +416,13 @@ new class extends Component {
     }
 
     // Simpan entri (add/update by createdAt) dengan status $finalized. Dipakai draft & kunci.
-    private function persistEntry(string $key, bool $finalized, string $logVerb): void
+    // Obat pre medikasi SELALU diambil dari DB (bukan dari layar) lalu diubah lewat $ubahRows, supaya
+    // baris yang baru ditambahkan petugas lain di lembar yang sama tidak tertimpa.
+    private function persistEntry(string $key, bool $finalized, string $logVerb, ?callable $ubahRows = null): void
     {
         $entry = $this->buildEntry($key, $finalized);
 
-        DB::transaction(function () use ($entry, $key, $logVerb) {
+        DB::transaction(function () use ($entry, $key, $logVerb, $ubahRows) {
             $this->lockUGDRow($this->rjNo);
 
             $fresh = $this->findDataUGD($this->rjNo) ?: [];
@@ -375,6 +435,11 @@ new class extends Component {
 
             $list = $fresh[$this->jsonKey];
             $idx = collect($list)->search(fn($it) => ($it['createdAt'] ?? '') === $key);
+            if ($idx === false && $this->editingKey) {
+                throw new \RuntimeException('Lembar ini sudah dihapus petugas lain, simpan dibatalkan.');
+            }
+            $tersimpan = $idx === false ? [] : $this->normalizePreMedikasi($list[$idx]['obatPreMedikasi'] ?? []);
+            $entry['obatPreMedikasi'] = $ubahRows ? $ubahRows($tersimpan) : $tersimpan;
             if ($idx === false) {
                 $list[] = $entry;
             } else {
@@ -387,6 +452,7 @@ new class extends Component {
 
             $this->updateJsonUGD((int) $this->rjNo, $fresh);
             $this->muatDariDokumen($fresh);
+            $this->newForm['obatPreMedikasi'] = $entry['obatPreMedikasi'];
 
             $this->appendAdminLogUGD((int) $this->rjNo, $logVerb . ' Asesmen Pra Induksi — ASA ' . ($entry['klasifikasiAsa'] ?: '-') . ' — ' . ($entry['tanggal'] ?: '-') . ' (' . $key . ')', 'MR');
         });
@@ -395,7 +461,7 @@ new class extends Component {
     /** Baris di kolom entri yang belum ditambahkan ke tabel — hilang kalau modal ditutup sesudah simpan. */
     private function adaBarisBelumDitambahkan(): bool
     {
-        return filled($this->preMedikasiObat) || filled($this->preMedikasiDosis);
+        return filled($this->preMedikasiObat) || filled($this->preMedikasiDosis) || filled($this->preMedikasiPelaksana);
     }
 
     /* ===============================
@@ -409,7 +475,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaIntiTerisi()) {
@@ -441,7 +507,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaIntiTerisi()) {
@@ -981,7 +1047,7 @@ new class extends Component {
                             </div>
                         @endif
 
-                        <fieldset @disabled($formReadOnly) class="space-y-6">
+                        <fieldset @disabled($formReadOnly) class="min-w-0 space-y-6">
 
                             <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 <div>
@@ -1176,39 +1242,34 @@ new class extends Component {
                                 <x-border-form :title="__('Obat Pre Medikasi')" :align="__('start')" :bgcolor="__('bg-surface-soft')">
                                     <div class="space-y-3">
                                         @if (!$formReadOnly)
-                                            <div class="grid grid-cols-12 gap-2">
-                                                <div class="col-span-12 sm:col-span-4">
-                                                    <x-input-label value="Obat Pre Medikasi" :required="true" class="truncate whitespace-nowrap" />
-                                                    <x-text-input wire:model="preMedikasiObat" wire:keydown.enter.prevent="addPreMedikasi" placeholder="Midazolam" :error="$errors->has('preMedikasiObat')" class="w-full px-2 mt-1" />
-                                                    <x-input-error :messages="$errors->get('preMedikasiObat')" class="mt-1" />
-                                                </div>
-                                                <div class="col-span-12 sm:col-span-2">
-                                                    <x-input-label value="Dosis" class="truncate whitespace-nowrap" />
-                                                    <x-text-input wire:model="preMedikasiDosis" wire:keydown.enter.prevent="addPreMedikasi" placeholder="2 mg" :error="$errors->has('preMedikasiDosis')" class="w-full px-2 mt-1" />
-                                                    <x-input-error :messages="$errors->get('preMedikasiDosis')" class="mt-1" />
-                                                </div>
-                                                <div class="col-span-12 sm:col-span-3">
-                                                    <x-input-label value="Jam" class="truncate whitespace-nowrap" />
+                                            <x-modul-dokumen.kotak-entri simpan="addPreMedikasi" batal="batalPreMedikasi" wire:key="pra-induksi-obat-entri" class="sm:grid-cols-[11rem_minmax(0,1fr)_9rem_minmax(0,1fr)_auto]">
+                                                <div>
+                                                    <x-input-label value="Jam" class="whitespace-nowrap" />
                                                     <div class="flex gap-1 mt-1">
-                                                        <x-text-input wire:model="preMedikasiJam" placeholder="HH:mm:ss" :error="$errors->has('preMedikasiJam')" class="w-full px-2" />
-                                                        <x-now-button wire:click="setPreMedikasiJamNow" />
+                                                        <x-text-input wire:model="preMedikasiJam" x-on:keydown.enter="if (!$el.value.trim()) $wire.setPreMedikasiJamNow()" placeholder="HH:mm:ss" :error="$errors->has('preMedikasiJam')" class="w-full !px-2" />
+                                                        <x-now-button wire:click="setPreMedikasiJamNow" x-on:click="fokus(1)" class="!p-2 shrink-0" />
                                                     </div>
                                                     <x-input-error :messages="$errors->get('preMedikasiJam')" class="mt-1" />
                                                 </div>
-                                                <div class="col-span-12 sm:col-span-3">
-                                                    <x-input-label value="Pelaksana" class="truncate whitespace-nowrap" />
-                                                    <x-text-input wire:model="preMedikasiPelaksana" wire:keydown.enter.prevent="addPreMedikasi" placeholder="Nama pelaksana" :error="$errors->has('preMedikasiPelaksana')" class="w-full px-2 mt-1" />
+                                                <div>
+                                                    <x-input-label value="Obat Pre Medikasi" required class="whitespace-nowrap" />
+                                                    <x-text-input wire:model="preMedikasiObat" placeholder="Midazolam" :error="$errors->has('preMedikasiObat')" class="w-full mt-1 !px-2" />
+                                                    <x-input-error :messages="$errors->get('preMedikasiObat')" class="mt-1" />
+                                                </div>
+                                                <div>
+                                                    <x-input-label value="Dosis" class="whitespace-nowrap" />
+                                                    <x-text-input wire:model="preMedikasiDosis" placeholder="2 mg" :error="$errors->has('preMedikasiDosis')" class="w-full mt-1 !px-2" />
+                                                    <x-input-error :messages="$errors->get('preMedikasiDosis')" class="mt-1" />
+                                                </div>
+                                                <div>
+                                                    <x-input-label value="Pelaksana" class="whitespace-nowrap" />
+                                                    <x-text-input wire:model="preMedikasiPelaksana" placeholder="Nama pelaksana" :error="$errors->has('preMedikasiPelaksana')" class="w-full mt-1 !px-2" />
                                                     <x-input-error :messages="$errors->get('preMedikasiPelaksana')" class="mt-1" />
                                                 </div>
-                                            </div>
-
-                                            <x-primary-button type="button" wire:click="addPreMedikasi" wire:loading.attr="disabled" wire:target="addPreMedikasi" class="justify-center gap-1.5 w-full">
-                                                <span wire:loading.remove wire:target="addPreMedikasi" class="flex items-center gap-1.5">
-                                                    <x-ikon nama="tambah" />
-                                                    Tambah
-                                                </span>
-                                                <span wire:loading wire:target="addPreMedikasi" class="flex items-center gap-1.5"><x-loading class="w-4 h-4" /> Menambahkan...</span>
-                                            </x-primary-button>
+                                                <x-slot:petunjuk>
+                                                    <strong>Enter</strong> = pindah kolom (di Jam yang kosong: isi waktu sekarang). <strong>Enter</strong> di kolom Pelaksana = langsung tersimpan beserta nama petugasnya.
+                                                </x-slot:petunjuk>
+                                            </x-modul-dokumen.kotak-entri>
                                         @endif
 
                                         <div class="overflow-x-auto bg-canvas border rounded-2xl border-hairline dark:border-gray-700">
@@ -1216,9 +1277,8 @@ new class extends Component {
                                                 <thead>
                                                     <tr>
                                                         <th class="ds-c w-10">No</th>
+                                                        <th class="w-48">Jam &amp; Petugas</th>
                                                         <th>Obat Pre Medikasi</th>
-                                                        <th>Dosis</th>
-                                                        <th>Jam</th>
                                                         <th>Pelaksana</th>
                                                         <th class="ds-c w-14">Aksi</th>
                                                     </tr>
@@ -1227,13 +1287,15 @@ new class extends Component {
                                                     @forelse ($newForm['obatPreMedikasi'] ?? [] as $preMedikasiIndex => $preMedikasiItem)
                                                         <tr wire:key="pre-med-row-{{ $preMedikasiIndex }}">
                                                             <td class="ds-c ds-td-meta">{{ $preMedikasiIndex + 1 }}</td>
-                                                            <td class="ds-td-strong">{{ ($preMedikasiItem['obat'] ?? '') ?: '-' }}</td>
-                                                            <td>{{ ($preMedikasiItem['dosis'] ?? '') ?: '-' }}</td>
-                                                            <td>{{ ($preMedikasiItem['jam'] ?? '') ?: '-' }}</td>
-                                                            <td>{{ ($preMedikasiItem['pelaksana'] ?? '') ?: '-' }}</td>
+                                                            <td>
+                                                                <div class="ds-td-strong !text-base">{{ ($preMedikasiItem['jam'] ?? '') ?: '-' }}</div>
+                                                                <div class="ds-td-meta !text-sm">{{ ($preMedikasiItem['petugas'] ?? '') ?: '-' }}</div>
+                                                            </td>
+                                                            <td class="!text-base">{{ ($preMedikasiItem['obat'] ?? '') ?: '-' }} <span class="text-sm text-muted-soft">{{ $preMedikasiItem['dosis'] ?? '' }}</span></td>
+                                                            <td class="!text-base">{{ ($preMedikasiItem['pelaksana'] ?? '') ?: '-' }}</td>
                                                             <td class="ds-c">
                                                                 @if (!$formReadOnly)
-                                                                    <x-hapus-button :action="'removePreMedikasi(' . $preMedikasiIndex . ')'" title="Hapus Baris" :message="'Yakin hapus ' . ($preMedikasiItem['obat'] ?? 'baris ini') . ' dari daftar?'" />
+                                                                    <x-hapus-button :action="'removePreMedikasi(' . $preMedikasiIndex . ')'" title="Hapus Baris" :message="'Yakin hapus ' . ($preMedikasiItem['obat'] ?? 'baris ini') . '? Baris langsung terhapus dari formulir tersimpan.'" />
                                                                 @else
                                                                     <span class="text-muted-soft">—</span>
                                                                 @endif
@@ -1241,7 +1303,7 @@ new class extends Component {
                                                         </tr>
                                                     @empty
                                                         <tr>
-                                                            <td colspan="6" class="ds-c italic text-muted-soft">Belum ada obat pre medikasi.</td>
+                                                            <td colspan="5" class="ds-c italic text-muted-soft">Belum ada obat pre medikasi.</td>
                                                         </tr>
                                                     @endforelse
                                                 </tbody>

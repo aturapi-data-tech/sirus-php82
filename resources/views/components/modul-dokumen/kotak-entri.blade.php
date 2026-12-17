@@ -1,10 +1,13 @@
 @props([
-    // Nama method Livewire penyimpan baris. WAJIB mengembalikan true bila tersimpan.
+    // Nama method Livewire penyimpan baris, boleh beserta argumennya: "tambahKultur('kulturHasil')".
+    // WAJIB mengembalikan true bila tersimpan.
     'simpan' => 'tambahBaris',
     // Nama method Livewire pengosong isian (tombol ×).
     'batal' => 'batalBaris',
     // Slot opsional: mengganti teks petunjuk di bawah isian.
     'petunjuk' => null,
+    // Slot opsional: isian selebar kotak di bawah kolom-kolom, mis. deretan toggle.
+    'lanjutan' => null,
 ])
 
 {{-- KOTAK ISIAN baris di atas tabel (pola Administrasi): Enter = kolom berikutnya, Enter di kolom terakhir = langsung
@@ -36,11 +39,15 @@
 
     enter(event) {
         if (!event.target.matches('input, select, textarea')) return;
+        // Shift + Enter di kolom panjang = baris baru, bukan simpan.
+        if (event.shiftKey && event.target.matches('textarea')) return;
         event.preventDefault();
         const kolom = this.kolom();
         const posisi = kolom.indexOf(event.target);
-        if (posisi < kolom.length - 1) {
-            this.fokus(posisi + 1);
+        // Deretan toggle (x-toggle-alpine) dianggap satu kolom terakhir: Spasi = nyala / mati, Tab = berikutnya, Enter = simpan.
+        if (posisi < kolom.length - 1 && event.target.type !== 'checkbox') {
+            // Ditunda satu langkah: kolom berpilihan (x-combobox) memindah kursor ke dirinya sendiri setelah memilih.
+            this.$nextTick(() => this.fokus(posisi + 1));
             return;
         }
         this.simpan();
@@ -52,7 +59,7 @@
         const terakhir = document.activeElement;
         terakhir?.blur();
         try {
-            const tersimpan = await this.$wire.{{ $simpan }}();
+            const tersimpan = await this.$wire.{{ str_contains($simpan, '(') ? $simpan : $simpan . '()' }};
             // Tunggu tampilan selesai diperbarui Livewire sebelum memindah kursor.
             await new Promise((selesai) => setTimeout(selesai, 100));
             const kosongPertama = !this.kolom()[0]?.value;
@@ -81,6 +88,10 @@
             <span x-show="menyimpan" x-cloak><x-loading class="w-4 h-4" /></span>
         </x-icon-button>
     </div>
+
+    @if ($lanjutan)
+        <div {{ $lanjutan->attributes->class(['col-span-full']) }}>{{ $lanjutan }}</div>
+    @endif
 
     <p class="col-span-full text-xs text-muted-soft">
         @if ($petunjuk)

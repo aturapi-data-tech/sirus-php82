@@ -961,13 +961,13 @@ new class extends Component {
 
                         {{-- 7. Rencana --}}
                         <x-border-form title="7. Rencana">
-                            <div class="space-y-4">
-                                <div><x-input-label value="Rencana Diagnosa" /><x-textarea wire:model="newForm.rencanaDiagnosa" rows="2" class="w-full mt-1" /></div>
-                                <div><x-input-label value="Terapi" /><x-textarea wire:model="newForm.terapi" rows="2" class="w-full mt-1" /></div>
-                                <div><x-input-label value="Diet" /><x-textarea wire:model="newForm.diet" rows="2" class="w-full mt-1" /></div>
-                                <div><x-input-label value="Edukasi" /><x-textarea wire:model="newForm.edukasi" rows="2" class="w-full mt-1" /></div>
-                                <div><x-input-label value="Monitoring" /><x-textarea wire:model="newForm.monitoring" rows="2" class="w-full mt-1" /></div>
-                                <div><x-input-label value="Discharge Planning" /><x-textarea wire:model="newForm.dischargePlanning" rows="2" class="w-full mt-1" placeholder="Rencana pemulangan / kebutuhan pasca-rawat" /></div>
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                                <div><x-input-label value="Rencana Diagnosa" /><x-textarea wire:model="newForm.rencanaDiagnosa" rows="3" class="w-full mt-1" /></div>
+                                <div><x-input-label value="Terapi" /><x-textarea wire:model="newForm.terapi" rows="3" class="w-full mt-1" /></div>
+                                <div><x-input-label value="Diet" /><x-textarea wire:model="newForm.diet" rows="3" class="w-full mt-1" /></div>
+                                <div><x-input-label value="Edukasi" /><x-textarea wire:model="newForm.edukasi" rows="3" class="w-full mt-1" /></div>
+                                <div><x-input-label value="Monitoring" /><x-textarea wire:model="newForm.monitoring" rows="3" class="w-full mt-1" /></div>
+                                <div><x-input-label value="Discharge Planning" /><x-textarea wire:model="newForm.dischargePlanning" rows="3" class="w-full mt-1" placeholder="Rencana pemulangan / kebutuhan pasca-rawat" /></div>
                             </div>
                         </x-border-form>
 
