@@ -231,11 +231,11 @@ Bedah** (lencana ✓ bila sudah ada isinya). Satu tab berisi delapan formulir me
 
 Cara mengisi tiap formulir:
 
-1. Klik **Buka Formulir**.
+1. Klik **Isi Formulir Baru** di kartu formulir. Jendela formulir langsung terbuka kosong.
 2. Isi kolom bertanda **\*** (wajib). Untuk tanggal/jam, klik tombol **jam** agar terisi waktu sekarang.
 3. Bubuhkan tanda tangan dengan tombol **TTD sebagai …** — otomatis memakai nama & TTD user yang login.
-4. **Simpan**. Satu pasien boleh punya lebih dari satu entri (mis. operasi berulang).
-5. Entri tersimpan bisa **Cetak** (PDF) atau **Hapus** dari tabel di bawah formulir.
+4. **Simpan Draft** — jendela menutup dan entri muncul di tabel kartu. Satu pasien boleh punya lebih dari satu entri (mis. operasi berulang).
+5. Entri tersimpan bisa **Cetak** (PDF) atau **Hapus** dari tabel di kartu formulir.
 
 **Laporan Operasi (DPJP)** antara lain memuat: Tanggal / Jam Operasi, Nama Operator, asisten & instrumentor, jenis
 anestesi, Diagnosis Pra-operasi & Pasca-operasi, Jenis Tindakan Operasi, Golongan & Macam Operasi (kelas luka), Urgensi,

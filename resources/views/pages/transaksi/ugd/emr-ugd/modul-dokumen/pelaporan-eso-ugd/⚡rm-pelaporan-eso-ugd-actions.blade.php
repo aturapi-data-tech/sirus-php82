@@ -11,6 +11,7 @@
 // Bentuk kolom mengikuti Form Kuning MESO BPOM 2026, bukan RM 37 cetakan lama —
 // lihat App\Support\Options\EsoOptions untuk daftar pilihan & alasannya.
 
+use Livewire\Attributes\On;
 use Livewire\Component;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
@@ -52,11 +53,8 @@ new class extends Component {
 
     public ?string $editingKey = null;   // id entri yang sedang diedit; null = entri baru
 
-    // Layar aktif di modal: 'daftar' (grid entri) atau 'form' (tambah/edit/lihat).
-    // Formulir sengaja tidak nongkrong bersama daftarnya: dulu ia ikut tampil terus lalu
-    // dikosongkan diam-diam sesudah tersimpan, dan petugas yang mengira itu masih formulir
-    // yang tadi diisi mengetik ulang — tersimpan sebagai draft baru.
-    public string $layar = 'daftar';
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
     public bool $viewOnly = false;       // entri terkunci ditampilkan read-only
 
     /**
@@ -99,27 +97,48 @@ new class extends Component {
 
     public function openModal(): void
     {
-        if (!$this->rjNo || $this->disabled) {
+        if (!$this->rjNo || $this->disabled || !$this->bacaUlangDokumen()) {
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
             return;
         }
 
-        $data = $this->findDataUGD($this->rjNo);
-        if ($data) {
-            $this->muatDariDokumen($data);
-            $this->regNo = $data['regNo'] ?? $this->regNo;
-            $this->isFormLocked = $this->checkEmrUGDStatus($this->rjNo) || $this->disabled;
-        }
-
-        $this->resetFormEso();
+        $this->cancelEdit();
+        // resetFormEso() mengosongkan pengirim/tgl laporan/identitas yang diisi saat modal
+        // dibuka; isi ulang di sini — tanpa ini TTD menolak "Nama pengirim tidak terbaca".
         $this->prefillDariEmr();
+        $this->bukaFormulir();
+    }
 
-        $this->layar = 'daftar';
+    /** Daftar dibaca ulang dari DB: petugas lain bisa saja sudah menambah, mengubah, atau mengunci entri. */
+    private function bacaUlangDokumen(): bool
+    {
+        $data = $this->findDataUGD($this->rjNo);
+        if (!$data) {
+            $this->dispatch('toast', type: 'error', message: 'Data UGD tidak ditemukan.');
+            return false;
+        }
+        $this->muatDariDokumen($data);
+        $this->regNo = $data['regNo'] ?? $this->regNo;
+        $this->isFormLocked = $this->checkEmrUGDStatus($this->rjNo) || $this->disabled;
 
+        return true;
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, lanjutan draft, atau hanya lihat). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
         $this->dispatch('open-modal', name: "rm-pelaporan-eso-ugd-{$this->rjNo}");
     }
 
+    /** Dipanggil sesudah simpan/kunci, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
     public function closeModal(): void
     {
+        $this->cancelEdit();
+        $this->dispatch('pelaporan-eso-ugd-bersih');
         $this->dispatch('close-modal', name: "rm-pelaporan-eso-ugd-{$this->rjNo}");
     }
 
@@ -456,10 +475,21 @@ new class extends Component {
         });
     }
 
+    /** Baris di kolom entri yang belum ditambahkan ke tabel — hilang kalau modal ditutup sesudah simpan. */
+    private function adaBarisBelumDitambahkan(): bool
+    {
+        return filled($this->formEntryObat['namaObat'] ?? null);
+    }
+
+    #[On('simpan-pelaporan-eso-ugd')]
     public function saveDraft(): void
     {
         if ($this->isFormLocked || $this->viewOnly) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
+            return;
+        }
+        if ($this->adaBarisBelumDitambahkan()) {
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
             return;
         }
 
@@ -472,8 +502,7 @@ new class extends Component {
         try {
             $id = $this->editingKey ?: (string) Str::uuid();
             $this->persistEntry($id, false, 'Simpan draft');
-            $this->editingKey = $id;
-            $this->incrementVersion('modal-pelaporan-eso-ugd');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Draft laporan ESO tersimpan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -487,6 +516,10 @@ new class extends Component {
     {
         if ($this->isFormLocked || $this->viewOnly) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
+            return;
+        }
+        if ($this->adaBarisBelumDitambahkan()) {
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
             return;
         }
 
@@ -510,8 +543,7 @@ new class extends Component {
         try {
             $id = $this->editingKey ?: (string) Str::uuid();
             $this->persistEntry($id, true, 'Kunci (TTD Pelapor)');
-            $this->resetFormEso();
-            $this->incrementVersion('modal-pelaporan-eso-ugd');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Laporan ESO ditandatangani pelapor dan terkunci.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -529,6 +561,9 @@ new class extends Component {
 
     public function editEntry(string $id): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entri = collect($this->daftarEso ?? [])->firstWhere('id', $id);
         if (!$entri) {
             $this->dispatch('toast', type: 'error', message: 'Entri tidak ditemukan.');
@@ -546,10 +581,14 @@ new class extends Component {
         $this->viewOnly = false;
         $this->resetValidation();
         $this->incrementVersion('modal-pelaporan-eso-ugd');
+        $this->bukaFormulir();
     }
 
     public function viewEntry(string $id): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entri = collect($this->daftarEso ?? [])->firstWhere('id', $id);
         if (!$entri) {
             $this->dispatch('toast', type: 'error', message: 'Entri tidak ditemukan.');
@@ -561,38 +600,13 @@ new class extends Component {
         $this->viewOnly = true;
         $this->resetValidation();
         $this->incrementVersion('modal-pelaporan-eso-ugd');
+        $this->bukaFormulir();
     }
 
     public function cancelEdit(): void
     {
         $this->resetFormEso();
         $this->incrementVersion('modal-pelaporan-eso-ugd');
-    }
-
-    /** Layar formulir sedang tampil? Saat terkunci, formulir tak pernah dirender. */
-    public function diForm(): bool
-    {
-        return !$this->isFormLocked && ($this->viewOnly || $this->editingKey !== null || $this->layar === 'form');
-    }
-
-    /** Buka formulir kosong untuk entri baru. */
-    public function tambahEntri(): void
-    {
-        if ($this->isFormLocked || $this->disabled) {
-            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
-            return;
-        }
-        $this->cancelEdit();     // kosongkan formulir (sekaligus balik ke daftar)…
-        // resetFormEso() mengosongkan pengirim/tgl laporan/identitas yang diisi saat modal
-        // dibuka; isi ulang di sini — tanpa ini TTD menolak "Nama pengirim tidak terbaca".
-        $this->prefillDariEmr();
-        $this->layar = 'form';   // …lalu naikkan formulirnya
-    }
-
-    /** Tutup formulir, kembali ke daftar entri. Formulir selalu ditinggalkan kosong. */
-    public function kembaliKeDaftar(): void
-    {
-        $this->cancelEdit();
     }
 
     public function removeEntry(string $id): void
@@ -697,6 +711,9 @@ new class extends Component {
 
     public function cetak(string $id)
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->daftarEso ?? [])->firstWhere('id', $id);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Data laporan tidak ditemukan.');
@@ -738,7 +755,6 @@ new class extends Component {
         $this->editingKey = null;
         $this->viewOnly = false;
         $this->resetValidation();
-        $this->layar = 'daftar';   // mengosongkan formulir = kembali ke daftar
     }
 };
 ?>
@@ -747,8 +763,7 @@ new class extends Component {
     {{-- ══ RINGKASAN + TOMBOL ══ --}}
     @php $esoCount = count($daftarEso ?? []); @endphp
     <x-modul-dokumen.kartu judul="Pelaporan Efek Samping Obat"
-        tombol="Buka Pelaporan ESO"
-        :nonaktif="!$rjNo">
+        tombol="Isi Formulir Baru" :nonaktif="!$rjNo || $isFormLocked">
         <x-slot:deskripsi>Formulir kuning MESO: data penderita, manifestasi efek samping, daftar obat yang dicurigai, lalu ditandatangani pelapor. Bentuk kolom mengikuti Form Kuning BPOM 2026 supaya bisa langsung dilaporkan ke e-MESO.</x-slot:deskripsi>
         <x-slot:badge>
             <x-badge class="shrink-0 whitespace-nowrap" variant="info">RM 37</x-badge>
@@ -758,68 +773,163 @@ new class extends Component {
                 <x-badge class="shrink-0 whitespace-nowrap" variant="warning">Belum ada</x-badge>
             @endif
         </x-slot:badge>
-        <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-            <table class="ds-table">
-                <thead class="bg-surface-card dark:bg-gray-800">
-                    <tr class="text-xs font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                        <th class="whitespace-nowrap">Tgl. Laporan</th>
-                        <th class="whitespace-nowrap">Manifestasi ESO</th>
-                        <th class="whitespace-nowrap ds-c w-24">Jml Obat</th>
-                        <th class="whitespace-nowrap">Pelapor</th>
-                        <th class="whitespace-nowrap ds-c w-24">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse (array_slice(collect($daftarEso ?? [])->sortByDesc(fn($entri) => strtotime(strtr((data_get($entri, 'form.tglLaporan') ?: ($entri['created_at'] ?? '')), '/', '-')))->values()->all(), 0, 3) as $indexEntri => $entri)
-                        @php
-                            $idEntri = $entri['id'] ?? null;
-                            $isFinal = (bool) ($entri['finalized'] ?? false);
-                            $manifestasi = (string) data_get($entri, 'form.eso.manifestasi', '');
-                            $jumlahObat = count((array) data_get($entri, 'form.obat', []));
-                            $obatDicurigai = collect((array) data_get($entri, 'form.obat', []))
-                                ->filter(fn($baris) => ($baris['dicurigai'] ?? 'Tidak') === 'Ya')
-                                ->count();
-                        @endphp
-                        <tr class="border-t border-hairline dark:border-gray-800">
-                            <td class="ds-td-strong">{{ data_get($entri, 'form.tglLaporan', '-') }}</td>
-                            <td>
-                                <div class="max-w-md truncate">{{ $manifestasi !== '' ? $manifestasi : '-' }}</div>
-                            </td>
-                            <td class="ds-c">
-                                {{ $jumlahObat }}
-                                @if ($obatDicurigai > 0)
-                                    <div class="text-muted dark:text-gray-400">{{ $obatDicurigai }} dicurigai</div>
-                                @endif
-                            </td>
-                            <td>
-                                @if ($isFinal && filled(data_get($entri, 'form.ttd.petugasName')))
-                                    {{ data_get($entri, 'form.ttd.petugasName') }}
-                                @else
-                                    <x-badge variant="danger">Belum TTD</x-badge>
-                                    <span class="block text-xs text-muted-soft">dibuat: {{ data_get($entri, 'created_by.name', '-') }}</span>
-                                @endif
-                            </td>
-                            <td class="ds-c">
-                                <x-modul-dokumen.status-entri :final="$isFinal" />
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="px-3 py-6 text-center text-muted-soft">Belum ada data tersimpan</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        @if (count($daftarEso ?? []) > 3)
-            <p class="mt-2 text-xs italic text-muted-soft">+{{ count($daftarEso ?? []) - 3 }} entri lain — buka untuk melihat semua.</p>
-        @endif
+
+        <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Tgl. Laporan', 'Manifestasi ESO', 'Jml Obat' => 'w-24', 'Pelapor', 'Status' => 'w-24', 'Aksi' => 'w-56']">
+                        @forelse (collect($daftarEso ?? [])->sortByDesc(fn($entri) => strtotime(strtr((data_get($entri, 'form.tglLaporan') ?: ($entri['created_at'] ?? '')), '/', '-')))->sortBy(fn($entri) => $this->entryIsFinal($entri))->values()->all() as $indexEntri => $entri)
+                            @php
+                                $idEntri = $entri['id'] ?? null;
+                                $isFinal = (bool) ($entri['finalized'] ?? false);
+                                $manifestasi = (string) data_get($entri, 'form.eso.manifestasi', '');
+                                $jumlahObat = count((array) data_get($entri, 'form.obat', []));
+                                $obatDicurigai = collect((array) data_get($entri, 'form.obat', []))
+                                    ->filter(fn($baris) => ($baris['dicurigai'] ?? 'Tidak') === 'Ya')
+                                    ->count();
+                            @endphp
+                            <tbody wire:key="eso-entri-{{ $rjNo ?? 'new' }}-{{ $idEntri ?? $indexEntri }}" x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
+                                <tr @click="open = !open" class="cursor-pointer align-top hover:bg-surface-soft dark:hover:bg-gray-800/60">
+                                    <td class="px-2 py-3 text-center align-middle">
+                                        <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                        </svg>
+                                    </td>
+                                <td class="ds-td-strong">{{ data_get($entri, 'form.tglLaporan', '-') }}</td>
+                                <td>
+                                    <div class="max-w-md truncate">{{ $manifestasi !== '' ? $manifestasi : '-' }}</div>
+                                </td>
+                                <td class="ds-c">
+                                    {{ $jumlahObat }}
+                                    @if ($obatDicurigai > 0)
+                                        <div class="text-muted dark:text-gray-400">{{ $obatDicurigai }} dicurigai</div>
+                                    @endif
+                                </td>
+                                <td>
+                            @if ($isFinal && filled(data_get($entri, 'form.ttd.petugasName')))
+                                {{ data_get($entri, 'form.ttd.petugasName') }}
+                            @else
+                                <x-badge variant="danger">Belum TTD</x-badge>
+                                <span class="block text-xs text-muted-soft">dibuat: {{ data_get($entri, 'created_by.name', '-') }}</span>
+                            @endif
+                        </td>
+                                <td class="ds-c">
+                                    <x-modul-dokumen.status-entri :final="$isFinal" />
+                                </td>
+                                <td class="ds-c whitespace-nowrap" @click.stop>
+                                    <x-modul-dokumen.aksi-entri jalur="ugd" kunci="{{ $idEntri }}" :final="$isFinal" :terkunci="$isFormLocked"
+                                        :bisaDiubah="filled($idEntri)"
+                                        hapus="removeEntry"
+                                        judulLihat="Lihat entri terkunci"
+                                        judulBukaKunci="Buka Kunci Laporan ESO"
+                                        pesanBukaKunci="TTD pelapor akan dicabut & entri kembali menjadi draft untuk dikoreksi. Lanjutkan?"
+                                        konfirmasiHapus="Hapus laporan ESO ini?" />
+                                </td>
+                                </tr>
+
+                                {{-- DETAIL (expand) --}}
+                                <tr x-show="open" x-cloak>
+                                    <td colspan="7" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
+                                        <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+                                            <div class="md:col-span-2">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Manifestasi ESO</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    <span class="whitespace-pre-line">{{ $manifestasi !== '' ? $manifestasi : '-' }}</span>
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Mula Terjadi</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    {{ data_get($entri, 'form.eso.tglMulaTerjadi') ?: '-' }}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kesudahan ESO</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    {{ data_get($entri, 'form.eso.kesudahanEso') ?: '-' }}
+                                                    @if (filled(data_get($entri, 'form.eso.tglKesudahanEso')))
+                                                        <span class="text-muted">({{ data_get($entri, 'form.eso.tglKesudahanEso') }})</span>
+                                                    @endif
+                                                </dd>
+                                            </div>
+                                            <div class="md:col-span-2">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Obat yang Digunakan</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    @forelse ((array) data_get($entri, 'form.obat', []) as $barisObat)
+                                                        @php
+                                                            $ringkasObat = collect([$barisObat['bentukSediaan'] ?? null, $barisObat['cara'] ?? null, $barisObat['dosisWaktu'] ?? null])
+                                                                ->filter(fn($bagian) => filled($bagian))
+                                                                ->implode(' · ');
+                                                        @endphp
+                                                        <div class="flex flex-wrap items-center gap-2">
+                                                            <span class="font-medium">{{ $barisObat['namaObat'] ?? '-' }}</span>
+                                                            @if (($barisObat['dicurigai'] ?? 'Tidak') === 'Ya')
+                                                                <x-badge variant="danger">Dicurigai</x-badge>
+                                                            @endif
+                                                            @if ($ringkasObat)
+                                                                <span class="text-muted dark:text-gray-400">{{ $ringkasObat }}</span>
+                                                            @endif
+                                                        </div>
+                                                    @empty
+                                                        -
+                                                    @endforelse
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Riwayat ESO</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    <span class="whitespace-pre-line">{{ data_get($entri, 'form.eso.riwayatEso') ?: '-' }}</span>
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Data Laboratorium</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    {{ data_get($entri, 'form.dataLaboratorium') ?: '-' }}
+                                                    @if (filled(data_get($entri, 'form.tglPemeriksaanLab')))
+                                                        <span class="text-muted">({{ data_get($entri, 'form.tglPemeriksaanLab') }})</span>
+                                                    @endif
+                                                </dd>
+                                            </div>
+                                            <div class="md:col-span-2">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Keterangan Tambahan</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    <span class="whitespace-pre-line">{{ data_get($entri, 'form.keteranganTambahan') ?: '-' }}</span>
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Pelapor</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    {{ data_get($entri, 'form.ttd.petugasName') ?: '-' }}
+                                                    @if (filled(data_get($entri, 'form.ttd.petugasDate')))
+                                                        <span class="text-muted">({{ data_get($entri, 'form.ttd.petugasDate') }})</span>
+                                                    @endif
+                                                </dd>
+                                            </div>
+                                        </dl>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        @empty
+                            <tbody>
+                                <tr>
+                                    <td colspan="7" class="italic ds-c text-muted-soft">
+                                    Belum ada laporan efek samping obat.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        @endforelse
+        </x-modul-dokumen.tabel-daftar>
+
     </x-modul-dokumen.kartu>
 
     {{-- ══ MODAL ══ --}}
-    <x-modal name="rm-pelaporan-eso-ugd-{{ $rjNo ?? 'init' }}" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-full">
-            <x-modul-dokumen.header judul="Formulir Pelaporan Efek Samping Obat"
+    <x-modal name="rm-pelaporan-eso-ugd-{{ $rjNo ?? 'init' }}" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="rm-pelaporan-eso-ugd-{{ $rjNo ?? 'init' }}" wireKey="rm-pelaporan-eso-ugd-{{ $rjNo ?? 'init' }}-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Pelaporan Efek Samping Obat', 'saveEvent' => 'simpan-pelaporan-eso-ugd']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:pelaporan-eso-ugd-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        <div class="flex flex-col flex-1"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Formulir Pelaporan Efek Samping Obat"
                 ikon="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
                 :jumlah="$esoCount" :readOnly="$isFormLocked">
                 RM 37 &middot; mengikuti Form Kuning MESO BPOM
@@ -856,12 +966,11 @@ new class extends Component {
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5" />
                         </svg>
-                        Melanjutkan entri draft — klik <strong>Batal Edit</strong> untuk memulai entri baru.
+                        Sedang melanjutkan entri draft — <strong>Simpan Perubahan</strong> menyimpan ke entri ini, lalu menutup modal.
                     </div>
                 @endif
 
                 {{-- ══════ BLOK 1 — PENDERITA ══════ --}}
-                @if ($this->diForm())
                 <x-border-form title="Penderita" align="start" bgcolor="bg-surface-soft" :collapsible="true"
                     :open="true">
                     <div class="mt-3 space-y-3">
@@ -1159,7 +1268,6 @@ new class extends Component {
                             </div>
                         @endunless
 
-                        {{-- ── DAFTAR (bawah) ── data saja; salah isi = hapus baris, tambah ulang. --}}
                         <div class="overflow-x-auto border bg-canvas rounded-2xl border-hairline dark:border-gray-700">
                             <table class="ds-table">
                                 <thead>
@@ -1297,158 +1405,11 @@ new class extends Component {
 
                 {{-- ══════ FOOTER AKSI ══════ --}}
 
-                {{-- ══════ DAFTAR ENTRI TERSIMPAN ══════ --}}
-                @endif
-                @unless ($this->diForm())
-                <x-modul-dokumen.tabel-daftar :kolom="['', 'Tgl. Laporan', 'Manifestasi ESO', 'Jml Obat' => 'w-24', 'Pelapor', 'Status' => 'w-24', 'Aksi' => 'w-56']">
-                                @forelse (collect($daftarEso ?? [])->sortByDesc(fn($entri) => strtotime(strtr((data_get($entri, 'form.tglLaporan') ?: ($entri['created_at'] ?? '')), '/', '-')))->values()->all() as $indexEntri => $entri)
-                                    @php
-                                        $idEntri = $entri['id'] ?? null;
-                                        $isFinal = (bool) ($entri['finalized'] ?? false);
-                                        $manifestasi = (string) data_get($entri, 'form.eso.manifestasi', '');
-                                        $jumlahObat = count((array) data_get($entri, 'form.obat', []));
-                                        $obatDicurigai = collect((array) data_get($entri, 'form.obat', []))
-                                            ->filter(fn($baris) => ($baris['dicurigai'] ?? 'Tidak') === 'Ya')
-                                            ->count();
-                                    @endphp
-                                    <tbody wire:key="eso-entri-{{ $rjNo ?? 'new' }}-{{ $idEntri ?? $indexEntri }}" x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
-                                        <tr @click="open = !open" class="cursor-pointer align-top hover:bg-surface-soft dark:hover:bg-gray-800/60">
-                                            <td class="px-2 py-3 text-center align-middle">
-                                                <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                                                </svg>
-                                            </td>
-                                        <td class="ds-td-strong">{{ data_get($entri, 'form.tglLaporan', '-') }}</td>
-                                        <td>
-                                            <div class="max-w-md truncate">{{ $manifestasi !== '' ? $manifestasi : '-' }}</div>
-                                        </td>
-                                        <td class="ds-c">
-                                            {{ $jumlahObat }}
-                                            @if ($obatDicurigai > 0)
-                                                <div class="text-muted dark:text-gray-400">{{ $obatDicurigai }} dicurigai</div>
-                                            @endif
-                                        </td>
-                                        <td>
-                                    @if ($isFinal && filled(data_get($entri, 'form.ttd.petugasName')))
-                                        {{ data_get($entri, 'form.ttd.petugasName') }}
-                                    @else
-                                        <x-badge variant="danger">Belum TTD</x-badge>
-                                        <span class="block text-xs text-muted-soft">dibuat: {{ data_get($entri, 'created_by.name', '-') }}</span>
-                                    @endif
-                                </td>
-                                        <td class="ds-c">
-                                            <x-modul-dokumen.status-entri :final="$isFinal" />
-                                        </td>
-                                        <td class="ds-c whitespace-nowrap" @click.stop>
-                                            <x-modul-dokumen.aksi-entri jalur="ugd" kunci="{{ $idEntri }}" :final="$isFinal" :terkunci="$isFormLocked"
-                                                :bisaDiubah="filled($idEntri)"
-                                                hapus="removeEntry"
-                                                judulLihat="Lihat entri terkunci"
-                                                judulBukaKunci="Buka Kunci Laporan ESO"
-                                                pesanBukaKunci="TTD pelapor akan dicabut & entri kembali menjadi draft untuk dikoreksi. Lanjutkan?"
-                                                konfirmasiHapus="Hapus laporan ESO ini?" />
-                                        </td>
-                                        </tr>
-
-                                        {{-- DETAIL (expand) --}}
-                                        <tr x-show="open" x-cloak>
-                                            <td colspan="7" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
-                                                <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
-                                                    <div class="md:col-span-2">
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Manifestasi ESO</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            <span class="whitespace-pre-line">{{ $manifestasi !== '' ? $manifestasi : '-' }}</span>
-                                                        </dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Mula Terjadi</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            {{ data_get($entri, 'form.eso.tglMulaTerjadi') ?: '-' }}
-                                                        </dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kesudahan ESO</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            {{ data_get($entri, 'form.eso.kesudahanEso') ?: '-' }}
-                                                            @if (filled(data_get($entri, 'form.eso.tglKesudahanEso')))
-                                                                <span class="text-muted">({{ data_get($entri, 'form.eso.tglKesudahanEso') }})</span>
-                                                            @endif
-                                                        </dd>
-                                                    </div>
-                                                    <div class="md:col-span-2">
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Obat yang Digunakan</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            @forelse ((array) data_get($entri, 'form.obat', []) as $barisObat)
-                                                                @php
-                                                                    $ringkasObat = collect([$barisObat['bentukSediaan'] ?? null, $barisObat['cara'] ?? null, $barisObat['dosisWaktu'] ?? null])
-                                                                        ->filter(fn($bagian) => filled($bagian))
-                                                                        ->implode(' · ');
-                                                                @endphp
-                                                                <div class="flex flex-wrap items-center gap-2">
-                                                                    <span class="font-medium">{{ $barisObat['namaObat'] ?? '-' }}</span>
-                                                                    @if (($barisObat['dicurigai'] ?? 'Tidak') === 'Ya')
-                                                                        <x-badge variant="danger">Dicurigai</x-badge>
-                                                                    @endif
-                                                                    @if ($ringkasObat)
-                                                                        <span class="text-muted dark:text-gray-400">{{ $ringkasObat }}</span>
-                                                                    @endif
-                                                                </div>
-                                                            @empty
-                                                                -
-                                                            @endforelse
-                                                        </dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Riwayat ESO</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            <span class="whitespace-pre-line">{{ data_get($entri, 'form.eso.riwayatEso') ?: '-' }}</span>
-                                                        </dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Data Laboratorium</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            {{ data_get($entri, 'form.dataLaboratorium') ?: '-' }}
-                                                            @if (filled(data_get($entri, 'form.tglPemeriksaanLab')))
-                                                                <span class="text-muted">({{ data_get($entri, 'form.tglPemeriksaanLab') }})</span>
-                                                            @endif
-                                                        </dd>
-                                                    </div>
-                                                    <div class="md:col-span-2">
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Keterangan Tambahan</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            <span class="whitespace-pre-line">{{ data_get($entri, 'form.keteranganTambahan') ?: '-' }}</span>
-                                                        </dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Pelapor</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            {{ data_get($entri, 'form.ttd.petugasName') ?: '-' }}
-                                                            @if (filled(data_get($entri, 'form.ttd.petugasDate')))
-                                                                <span class="text-muted">({{ data_get($entri, 'form.ttd.petugasDate') }})</span>
-                                                            @endif
-                                                        </dd>
-                                                    </div>
-                                                </dl>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                @empty
-                                    <tbody>
-                                        <tr>
-                                            <td colspan="7" class="italic ds-c text-muted-soft">
-                                            Belum ada laporan efek samping obat.
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                @endforelse
-                </x-modul-dokumen.tabel-daftar>
-                    {{-- FOOTER LAYAR DAFTAR — Tutup + Isi Formulir Baru, seragam dengan modul lain --}}
-                @endunless
-
             </div>
             {{-- FOOTER MODAL — menempel di bawah; saat isi pendek pun tetap di dasar modal --}}
-            <x-modul-dokumen.footer :formulir="$this->diForm()" :terkunci="$isFormLocked"
-                :lihat="$viewOnly" />
+            <x-modul-dokumen.footer :lihat="$viewOnly || $isFormLocked" />
         </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
     </x-modal>
 </div>

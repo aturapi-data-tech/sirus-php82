@@ -9,6 +9,7 @@
 // App\Support\Options\KriteriaRobsonOptions::tentukanKelompok(), lalu DISIMPAN di entri.
 // TTD = stempel nama user login (ttdSaya = FINALIZE/kunci), tanpa TTD gambar.
 
+use Livewire\Attributes\On;
 use Livewire\Component;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
@@ -58,8 +59,8 @@ new class extends Component {
     // null = sedang membuat entri baru.
     public ?string $editingKey = null;
 
-    // Layar aktif di modal: 'daftar' (grid entri) atau 'form' (tambah/edit/lihat).
-    public string $layar = 'daftar';
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
 
     // true = entri terkunci sedang ditampilkan di form dalam mode read-only (lihat saja, tak bisa edit).
     public bool $viewOnly = false;
@@ -162,31 +163,44 @@ new class extends Component {
      =============================== */
     public function openModal(): void
     {
-        if (!$this->rjNo || $this->disabled) {
+        if (!$this->rjNo || $this->disabled || !$this->bacaUlangDokumen()) {
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
             return;
         }
 
-        $this->resetNewForm();
-        $this->editingKey = null;
-        $this->viewOnly = false;
-        $this->resetValidation();
+        $this->cancelEdit();
+        $this->bukaFormulir();
+    }
 
+    /** Daftar dibaca ulang dari DB: petugas lain bisa saja sudah menambah, mengubah, atau mengunci entri. */
+    private function bacaUlangDokumen(): bool
+    {
         $data = $this->findDataUGD($this->rjNo);
         if (!$data) {
             $this->dispatch('toast', type: 'error', message: 'Data UGD tidak ditemukan.');
-            return;
+            return false;
         }
-
         $this->muatDariDokumen($data);
         $this->isFormLocked = $this->checkEmrUGDStatus($this->rjNo) || $this->disabled;
 
-        $this->incrementVersion('modal-kriteria-robson-ugd');
-        $this->layar = 'daftar';
+        return true;
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, lanjutan draft, atau hanya lihat). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
         $this->dispatch('open-modal', name: 'kriteria-robson-ugd');
     }
 
+    /** Dipanggil sesudah simpan/kunci, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
     public function closeModal(): void
     {
+        $this->cancelEdit();
+        $this->dispatch('kriteria-robson-ugd-bersih');
         $this->dispatch('close-modal', name: 'kriteria-robson-ugd');
     }
 
@@ -303,6 +317,7 @@ new class extends Component {
     /* ===============================
      | SIMPAN DRAFT (nyicil, tanpa wajib lengkap)
      =============================== */
+    #[On('simpan-kriteria-robson-ugd')]
     public function saveDraft(): void
     {
         if ($this->isFormLocked || $this->viewOnly) {
@@ -321,9 +336,7 @@ new class extends Component {
 
         try {
             $this->persistEntry($key, false, 'Simpan draft');
-            $this->resetNewForm();
-            $this->editingKey = null;
-            $this->incrementVersion('modal-kriteria-robson-ugd');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Draft tersimpan — ada di daftar. Klik Lanjutkan Pengisian untuk meneruskan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -364,10 +377,7 @@ new class extends Component {
 
         try {
             $this->persistEntry($key, true, 'Kunci (TTD)');
-            $this->resetNewForm();
-            $this->editingKey = null;
-            $this->viewOnly = false;
-            $this->incrementVersion('modal-kriteria-robson-ugd');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Kriteria Robson ditandatangani & terkunci.');
         } catch (\Throwable $e) {
             // Gagal tersimpan → cabut stempel, supaya form tidak tampak sudah bertanda tangan.
@@ -455,6 +465,9 @@ new class extends Component {
 
     public function editEntry(string $key): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
@@ -472,11 +485,15 @@ new class extends Component {
         $this->viewOnly = false;
         $this->hydrateFormFromEntry($entry, $key);
         $this->dispatch('toast', type: 'info', message: 'Draft dimuat untuk dilanjutkan.');
+        $this->bukaFormulir();
     }
 
     // Lihat entri terkunci: muat ke form dalam mode read-only.
     public function viewEntry(string $key): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->entriList)->firstWhere('createdAt', $key);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Entri tidak ditemukan.');
@@ -486,6 +503,7 @@ new class extends Component {
         $this->viewOnly = true;
         $this->hydrateFormFromEntry($entry, $key);
         $this->dispatch('toast', type: 'info', message: 'Menampilkan entri terkunci (hanya lihat).');
+        $this->bukaFormulir();
     }
 
     public function cancelEdit(): void
@@ -497,35 +515,11 @@ new class extends Component {
         $this->incrementVersion('modal-kriteria-robson-ugd');
     }
 
-    /** Layar formulir sedang tampil? Saat terkunci, formulir tak pernah dirender. */
-    public function diForm(): bool
-    {
-        return !$this->isFormLocked && ($this->viewOnly || $this->editingKey !== null || $this->layar === 'form');
-    }
-
-    /** Buka formulir kosong untuk entri baru. */
-    public function tambahEntri(): void
-    {
-        if ($this->isFormLocked || $this->disabled) {
-            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
-            return;
-        }
-        $this->cancelEdit();     // kosongkan formulir (sekaligus balik ke daftar)…
-        $this->layar = 'form';   // …lalu naikkan formulirnya
-    }
-
-    /** Tutup formulir, kembali ke daftar entri. Formulir selalu ditinggalkan kosong. */
-    public function kembaliKeDaftar(): void
-    {
-        $this->cancelEdit();
-    }
-
     private function resetNewForm(): void
     {
         foreach ($this->newForm as $field => $nilaiBawaan) {
             $this->newForm[$field] = '';
         }
-        $this->layar = 'daftar';   // mengosongkan formulir = kembali ke daftar
     }
 
     protected function resetForm(): void
@@ -585,6 +579,9 @@ new class extends Component {
      =============================== */
     public function cetak(string $createdAt)
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->entriList)->firstWhere('createdAt', $createdAt);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Data Kriteria Robson tidak ditemukan.');
@@ -631,45 +628,115 @@ new class extends Component {
     <x-modul-dokumen.kartu judul="Kriteria Robson"
         :jumlah="count($entriList ?? [])"
         satuan="entri"
-        :nonaktif="$disabled || !$rjNo">
+        tombol="Isi Formulir Baru" :nonaktif="$disabled || !$rjNo || $isFormLocked">
         <x-slot:deskripsi>Klasifikasi 10 kelompok Robson (WHO) — kelompok ditentukan otomatis dari enam variabel obstetri.</x-slot:deskripsi>
-        <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-            <table class="min-w-full text-sm">
-                <thead class="bg-surface-card dark:bg-gray-800">
-                    <tr class="text-xs font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                        <th class="px-3 py-2 border-b">Tgl Persalinan</th>
-                        <th class="px-3 py-2 border-b">Kelompok Robson</th>
-                        <th class="px-3 py-2 border-b">Petugas (TTD)</th>
-                        <th class="px-3 py-2 text-center border-b">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse (collect($entriList)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tglPersalinan'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->take(3)->all() as $entri)
-                        <tr class="border-b border-hairline dark:border-gray-700">
-                            <td class="px-3 py-2 font-medium text-ink dark:text-gray-200">{{ ($entri['tglPersalinan'] ?? '') ?: ($entri['createdAt'] ?? '-') }}</td>
-                            <td class="px-3 py-2 text-ink dark:text-gray-200">{{ $this->teksKelompok($entri) }}</td>
-                            <td class="px-3 py-2 text-muted dark:text-gray-400">
-                                <x-modul-dokumen.status-ttd :nama="$this->entryIsFinal($entri) ? ($entri['ttd'] ?? '') : ''" gaya="polos" />
-                            </td>
-                            <td class="px-3 py-2 text-center">
-                                <x-modul-dokumen.status-entri :final="$this->entryIsFinal($entri)" />
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" class="px-3 py-6 text-center text-muted-soft">Belum ada data tersimpan</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+
+        <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Tgl Persalinan', 'Kelompok Robson', 'Petugas (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center']">
+                        @forelse (collect($entriList)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tglPersalinan'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->sortBy(fn($entri) => $this->entryIsFinal($entri))->values()->all() as $entri)
+                            @php
+                                $isFinal = $this->entryIsFinal($entri);
+                                $rowKey = $entri['createdAt'] ?? '';
+                                $kelompokEntri = (string) ($entri['kelompok'] ?? '');
+                            @endphp
+                            <tbody wire:key="kriteria-robson-ugd-entri-{{ $rowKey ?: $loop->index }}" x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
+                                <tr @click="open = !open"
+                                    class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800">
+                                    <td class="px-2 py-3 text-center align-middle">
+                                        <svg class="w-4 h-4 mx-auto transition-transform text-muted" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                        </svg>
+                                    </td>
+                                    <td class="px-4 py-3 font-semibold align-middle text-ink dark:text-gray-100">
+                                        {{ ($entri['tglPersalinan'] ?? '') ?: ($rowKey ?: '-') }}
+                                    </td>
+                                    <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
+                                        <span class="font-semibold whitespace-nowrap text-ink dark:text-gray-100">{{ $this->teksKelompok($entri) }}</span>
+                                        <span class="block text-xs text-muted-soft">{{ $opsiLabel['caraPersalinan'][$entri['caraPersalinan'] ?? ''] ?? 'Cara persalinan belum diisi' }}</span>
+                                    </td>
+                                    <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
+                                        <x-modul-dokumen.status-ttd :nama="$isFinal ? ($entri['ttd'] ?? '') : ''" />
+                                    </td>
+                                    <td class="px-4 py-3 text-center align-middle">
+                                        <x-modul-dokumen.status-entri :final="$isFinal" />
+                                    </td>
+                                    <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
+                                        <x-modul-dokumen.aksi-entri jalur="ugd" kunci="{{ $rowKey }}" :final="$isFinal" :terkunci="$isFormLocked"
+                                            judulLihat="Lihat detail (read-only)"
+                                            judulBukaKunci="Buka Kunci Kriteria Robson"
+                                            pesanBukaKunci="TTD petugas akan dicabut & entri kembali menjadi Draft — proses TTD diulang dari awal. Lanjutkan?"
+                                            konfirmasiHapus="Yakin hapus entri Kriteria Robson ini?" />
+                                    </td>
+                                </tr>
+
+                                {{-- DETAIL (expand) --}}
+                                <tr x-show="open" x-cloak>
+                                    <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
+                                        <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-3">
+                                            <div class="md:col-span-3">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kelompok Robson</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    @if ($kelompokEntri !== '')
+                                                        <span class="font-semibold">{{ $this->teksKelompok($entri) }}</span>
+                                                        — {{ $opsiLabel['kelompok'][$kelompokEntri] ?? '-' }}
+                                                    @else
+                                                        Belum dapat ditentukan (variabel belum lengkap)
+                                                    @endif
+                                                </dd>
+                                            </div>
+                                            @foreach ([
+                                                'paritas' => 'Paritas',
+                                                'riwayatSc' => 'Riwayat SC',
+                                                'jumlahJanin' => 'Jumlah Janin',
+                                                'presentasiJanin' => 'Presentasi / Letak Janin',
+                                                'awalPersalinan' => 'Awal Persalinan',
+                                                'caraPersalinan' => 'Cara Persalinan',
+                                            ] as $field => $judulField)
+                                                <div>
+                                                    <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">{{ $judulField }}</dt>
+                                                    <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $opsiLabel[$field][$entri[$field] ?? ''] ?? '-' }}</dd>
+                                                </div>
+                                            @endforeach
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Usia Kehamilan</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ filled($entri['usiaKehamilanMinggu'] ?? '') ? $entri['usiaKehamilanMinggu'] . ' minggu' : '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Dicatat</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $rowKey ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Petugas (TTD)</dt>
+                                                <dd class="mt-0.5">
+                                                    <x-modul-dokumen.status-ttd :nama="$isFinal ? ($entri['ttd'] ?? '') : ''" :waktu="($entri['ttdDate'] ?? '') ?: '-'" gaya="biasa" />
+                                                </dd>
+                                            </div>
+                                            <div class="md:col-span-3">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Catatan</dt>
+                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ ($entri['catatan'] ?? '') ?: '-' }}</dd>
+                                            </div>
+                                        </dl>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        @empty
+                            <x-modul-dokumen.baris-kosong :kolom="6" />
+                        @endforelse
+        </x-modul-dokumen.tabel-daftar>
+
     </x-modul-dokumen.kartu>
 
     {{-- ══ MODAL FORM ══ --}}
-    <x-modal name="kriteria-robson-ugd" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-full"
-             wire:key="{{ $this->renderKey('modal-kriteria-robson-ugd', [$rjNo ?? 'new']) }}">
-            <x-modul-dokumen.header judul="Kriteria Robson"
+    <x-modal name="kriteria-robson-ugd" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="kriteria-robson-ugd" wireKey="kriteria-robson-ugd-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Kriteria Robson', 'saveEvent' => 'simpan-kriteria-robson-ugd']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:kriteria-robson-ugd-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        <div class="flex flex-col flex-1"
+             wire:key="{{ $this->renderKey('modal-kriteria-robson-ugd', [$rjNo ?? 'new']) }}"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Kriteria Robson"
                 ikon="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
                 jalur="UGD" :jumlah="count($entriList ?? [])" :readOnly="$isFormLocked">
                 Klasifikasi 10 kelompok Robson (WHO) — tiap entri = satu persalinan. Diisi Dokter / Bidan.
@@ -701,7 +768,6 @@ new class extends Component {
                     @endif
 
                     {{-- ── FORM ENTRI ── --}}
-                    @if ($this->diForm())
                     <fieldset @disabled($formReadOnly) class="space-y-4">
 
                         {{-- 1. Data Persalinan --}}
@@ -814,112 +880,16 @@ new class extends Component {
                         @endif
                     </fieldset>
 
-                    {{-- ── DAFTAR ENTRI TERSIMPAN (expandable) ── --}}
-                    @endif
-                    @unless ($this->diForm())
-                    <x-modul-dokumen.tabel-daftar :kolom="['', 'Tgl Persalinan', 'Kelompok Robson', 'Petugas (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center']">
-                                    @forelse (collect($entriList)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tglPersalinan'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->all() as $entri)
-                                        @php
-                                            $isFinal = $this->entryIsFinal($entri);
-                                            $rowKey = $entri['createdAt'] ?? '';
-                                            $kelompokEntri = (string) ($entri['kelompok'] ?? '');
-                                        @endphp
-                                        <tbody x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
-                                            <tr @click="open = !open"
-                                                class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800">
-                                                <td class="px-2 py-3 text-center align-middle">
-                                                    <svg class="w-4 h-4 mx-auto transition-transform text-muted" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                                                    </svg>
-                                                </td>
-                                                <td class="px-4 py-3 font-semibold align-middle text-ink dark:text-gray-100">
-                                                    {{ ($entri['tglPersalinan'] ?? '') ?: ($rowKey ?: '-') }}
-                                                </td>
-                                                <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
-                                                    <span class="font-semibold whitespace-nowrap text-ink dark:text-gray-100">{{ $this->teksKelompok($entri) }}</span>
-                                                    <span class="block text-xs text-muted-soft">{{ $opsiLabel['caraPersalinan'][$entri['caraPersalinan'] ?? ''] ?? 'Cara persalinan belum diisi' }}</span>
-                                                </td>
-                                                <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
-                                                    <x-modul-dokumen.status-ttd :nama="$isFinal ? ($entri['ttd'] ?? '') : ''" />
-                                                </td>
-                                                <td class="px-4 py-3 text-center align-middle">
-                                                    <x-modul-dokumen.status-entri :final="$isFinal" />
-                                                </td>
-                                                <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
-                                                    <x-modul-dokumen.aksi-entri jalur="ugd" kunci="{{ $rowKey }}" :final="$isFinal" :terkunci="$isFormLocked"
-                                                        judulLihat="Lihat detail (read-only)"
-                                                        judulBukaKunci="Buka Kunci Kriteria Robson"
-                                                        pesanBukaKunci="TTD petugas akan dicabut & entri kembali menjadi Draft — proses TTD diulang dari awal. Lanjutkan?"
-                                                        konfirmasiHapus="Yakin hapus entri Kriteria Robson ini?" />
-                                                </td>
-                                            </tr>
-
-                                            {{-- DETAIL (expand) --}}
-                                            <tr x-show="open" x-cloak>
-                                                <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
-                                                    <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-3">
-                                                        <div class="md:col-span-3">
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kelompok Robson</dt>
-                                                            <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                                @if ($kelompokEntri !== '')
-                                                                    <span class="font-semibold">{{ $this->teksKelompok($entri) }}</span>
-                                                                    — {{ $opsiLabel['kelompok'][$kelompokEntri] ?? '-' }}
-                                                                @else
-                                                                    Belum dapat ditentukan (variabel belum lengkap)
-                                                                @endif
-                                                            </dd>
-                                                        </div>
-                                                        @foreach ([
-                                                            'paritas' => 'Paritas',
-                                                            'riwayatSc' => 'Riwayat SC',
-                                                            'jumlahJanin' => 'Jumlah Janin',
-                                                            'presentasiJanin' => 'Presentasi / Letak Janin',
-                                                            'awalPersalinan' => 'Awal Persalinan',
-                                                            'caraPersalinan' => 'Cara Persalinan',
-                                                        ] as $field => $judulField)
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">{{ $judulField }}</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $opsiLabel[$field][$entri[$field] ?? ''] ?? '-' }}</dd>
-                                                            </div>
-                                                        @endforeach
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Usia Kehamilan</dt>
-                                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ filled($entri['usiaKehamilanMinggu'] ?? '') ? $entri['usiaKehamilanMinggu'] . ' minggu' : '-' }}</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Dicatat</dt>
-                                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $rowKey ?: '-' }}</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Petugas (TTD)</dt>
-                                                            <dd class="mt-0.5">
-                                                                <x-modul-dokumen.status-ttd :nama="$isFinal ? ($entri['ttd'] ?? '') : ''" :waktu="($entri['ttdDate'] ?? '') ?: '-'" gaya="biasa" />
-                                                            </dd>
-                                                        </div>
-                                                        <div class="md:col-span-3">
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Catatan</dt>
-                                                            <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ ($entri['catatan'] ?? '') ?: '-' }}</dd>
-                                                        </div>
-                                                    </dl>
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    @empty
-                                        <x-modul-dokumen.baris-kosong :kolom="6" />
-                                    @endforelse
-                    </x-modul-dokumen.tabel-daftar>
-                    @endunless
-
                 </div>
             </div>
 
             {{-- FOOTER --}}
-            <x-modul-dokumen.footer :formulir="$this->diForm()" :terkunci="$isFormLocked"
-                :lihat="$viewOnly"
-                :mengedit="$editingKey">
+            <x-modul-dokumen.footer :lihat="$viewOnly || $isFormLocked" :mengedit="$editingKey">
                 Simpan draft dulu, lalu <strong>kunci</strong> lewat tombol <strong>TTD Petugas &amp; Kunci</strong>.
             </x-modul-dokumen.footer>
 
         </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
     </x-modal>
 </div>

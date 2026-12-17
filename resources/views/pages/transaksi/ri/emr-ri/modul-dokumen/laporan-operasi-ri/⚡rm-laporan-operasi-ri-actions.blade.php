@@ -6,6 +6,7 @@
 // TTD Operator = stempel nama user login (setOperatorTtd = FINALIZE/kunci entri).
 // Indikator "operator sudah TTD" = field operatorTtd (nama), dipakai entryIsFinal.
 
+use Livewire\Attributes\On;
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
@@ -86,11 +87,8 @@ new class extends Component {
     // Kunci entri yang sedang diedit (createdAt = kunci stabil). null = membuat entri baru.
     public ?string $editingKey = null;
 
-    // Layar aktif di modal: 'daftar' (grid entri) atau 'form' (tambah/edit/lihat).
-    // Formulir sengaja tidak nongkrong bersama daftarnya: dulu ia ikut tampil terus lalu
-    // dikosongkan diam-diam sesudah tersimpan, dan petugas yang mengira itu masih formulir
-    // yang tadi diisi mengetik ulang — tersimpan sebagai draft baru.
-    public string $layar = 'daftar';
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
 
     // true = entri terkunci sedang ditampilkan di form dalam mode read-only (lihat saja).
     public bool $viewOnly = false;
@@ -125,32 +123,44 @@ new class extends Component {
      =============================== */
     public function openModal(): void
     {
-        if (!$this->riHdrNo || $this->disabled) {
+        if (!$this->riHdrNo || $this->disabled || !$this->bacaUlangDokumen()) {
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
             return;
         }
 
-        $this->resetNewForm();
-        $this->editingKey = null;
-        $this->viewOnly = false;
-        $this->resetValidation();
+        $this->cancelEdit();
+        $this->bukaFormulir();
+    }
 
+    /** Daftar dibaca ulang dari DB: petugas lain bisa saja sudah menambah, mengubah, atau mengunci entri. */
+    private function bacaUlangDokumen(): bool
+    {
         $data = $this->findDataRI($this->riHdrNo);
         if (!$data) {
             $this->dispatch('toast', type: 'error', message: 'Data RI tidak ditemukan.');
-            return;
+            return false;
         }
-
         $this->muatDariDokumen($data);
         $this->isFormLocked = $this->checkEmrRIStatus($this->riHdrNo) || $this->disabled;
-        $this->incrementVersion('modal-laporan-operasi-ri');
 
-        $this->layar = 'daftar';
+        return true;
+    }
 
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, lanjutan draft, atau hanya lihat). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
         $this->dispatch('open-modal', name: "rm-laporan-operasi-ri-{$this->riHdrNo}");
     }
 
+    /** Dipanggil sesudah simpan/kunci, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
     public function closeModal(): void
     {
+        $this->cancelEdit();
+        $this->dispatch('laporan-operasi-ri-bersih');
         $this->dispatch('close-modal', name: "rm-laporan-operasi-ri-{$this->riHdrNo}");
     }
 
@@ -321,6 +331,7 @@ new class extends Component {
     /* ===============================
      | SIMPAN DRAFT (nyicil, tanpa wajib TTD)
      =============================== */
+    #[On('simpan-laporan-operasi-ri')]
     public function saveDraft(): void
     {
         if ($this->isFormLocked || $this->viewOnly) {
@@ -336,8 +347,7 @@ new class extends Component {
 
         try {
             $this->persistEntry($key, false, 'Simpan draft');
-            $this->editingKey = $key; // lanjut edit entri yang sama, tidak buat duplikat
-            $this->incrementVersion('modal-laporan-operasi-ri');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Draft tersimpan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -380,10 +390,7 @@ new class extends Component {
 
         try {
             $this->persistEntry($key, true, 'Kunci (TTD)');
-            $this->resetNewForm();
-            $this->editingKey = null;
-            $this->viewOnly = false;
-            $this->incrementVersion('modal-laporan-operasi-ri');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Laporan operasi ditandatangani & terkunci.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -406,7 +413,7 @@ new class extends Component {
     /* ===============================
      | EDIT / LIHAT / BATAL entri
      =============================== */
-    // Muat 1 entri ke form atas (dipakai edit draft & lihat entri terkunci).
+    // Muat 1 entri ke formulir (dipakai edit draft & lihat entri terkunci).
     private function hydrateFormFromEntry(array $entry, string $key): void
     {
         foreach ($this->newForm as $k => $v) {
@@ -423,6 +430,9 @@ new class extends Component {
 
     public function editEntry(string $key): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
@@ -440,11 +450,15 @@ new class extends Component {
         $this->viewOnly = false;
         $this->hydrateFormFromEntry($entry, $key);
         $this->dispatch('toast', type: 'info', message: 'Draft dimuat untuk dilanjutkan.');
+        $this->bukaFormulir();
     }
 
-    // Lihat entri terkunci: muat ke form atas dalam mode read-only.
+    // Lihat entri terkunci: muat ke formulir dalam mode read-only.
     public function viewEntry(string $key): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->laporanList)->firstWhere('createdAt', $key);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Entri tidak ditemukan.');
@@ -454,6 +468,7 @@ new class extends Component {
         $this->viewOnly = true;
         $this->hydrateFormFromEntry($entry, $key);
         $this->dispatch('toast', type: 'info', message: 'Menampilkan entri terkunci (hanya lihat).');
+        $this->bukaFormulir();
     }
 
     public function cancelEdit(): void
@@ -465,34 +480,14 @@ new class extends Component {
         $this->incrementVersion('modal-laporan-operasi-ri');
     }
 
-    /** Layar formulir sedang tampil? Saat terkunci, formulir tak pernah dirender. */
-    public function diForm(): bool
-    {
-        return !$this->isFormLocked && ($this->viewOnly || $this->editingKey !== null || $this->layar === 'form');
-    }
-
-    /** Buka formulir kosong untuk entri baru. */
-    public function tambahEntri(): void
-    {
-        if ($this->isFormLocked || $this->disabled) {
-            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
-            return;
-        }
-        $this->cancelEdit();     // kosongkan formulir (sekaligus balik ke daftar)…
-        $this->layar = 'form';   // …lalu naikkan formulirnya
-    }
-
-    /** Tutup formulir, kembali ke daftar entri. Formulir selalu ditinggalkan kosong. */
-    public function kembaliKeDaftar(): void
-    {
-        $this->cancelEdit();
-    }
-
     /* ===============================
      | CETAK (per-entri, inline stream PDF)
      =============================== */
     public function cetak(string $createdAt)
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->laporanList)->firstWhere('createdAt', $createdAt);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Data laporan operasi tidak ditemukan.');
@@ -677,7 +672,6 @@ new class extends Component {
             'operatorTtdCode' => '',
             'operatorTtdDate' => '',
         ];
-        $this->layar = 'daftar';   // mengosongkan formulir = kembali ke daftar
     }
 
     protected function resetForm(): void
@@ -699,74 +693,193 @@ new class extends Component {
     <x-modul-dokumen.kartu judul="Laporan Operasi"
         :jumlah="$loCount"
         satuan="laporan"
-        :nonaktif="$disabled || !$riHdrNo">
+        tombol="Isi Formulir Baru" :nonaktif="$disabled || !$riHdrNo || $isFormLocked">
         <x-slot:deskripsi>Laporan operasi (DPJP) memuat diagnosis pra/pasca-op, tim bedah, uraian temuan, komplikasi, spesimen PA, perdarahan &amp; registry implan. Diisi operator <span class="font-medium">segera setelah operasi</span> (PAB 7.2 &amp; 7.4). Bisa dicicil (Draft), lalu dikunci lewat TTD Operator.</x-slot:deskripsi>
-        <x-slot:ringkasan>
-            @if ($loCount > 0)
-                <ul class="space-y-1 text-base text-muted dark:text-gray-300 list-disc pl-5">
-                    @foreach (array_slice($laporanList, 0, 3) as $lo)
-                        <li>
-                            <span class="font-medium">{{ \Illuminate\Support\Str::limit($lo['jenisTindakan'] ?? '-', 60) ?: '-' }}</span>
-                            @if (!empty($lo['tanggalOperasi']))
-                                <span class="text-sm text-muted-soft">— {{ $lo['tanggalOperasi'] }}</span>
-                            @endif
-                            <x-modul-dokumen.status-entri :final="$this->entryIsFinal($lo)" />
-                        </li>
-                    @endforeach
-                    @if ($loCount > 3)
-                        <li class="text-sm italic text-muted-soft">+{{ $loCount - 3 }} lainnya…</li>
-                    @endif
-                </ul>
-            @endif
-        </x-slot:ringkasan>
-        <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-            <table class="min-w-full text-sm">
-                <thead class="bg-surface-card dark:bg-gray-800">
-                    <tr class="text-xs font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                        <th class="whitespace-nowrap px-3 py-2 border-b">Tgl Operasi</th>
-                        <th class="whitespace-nowrap px-3 py-2 border-b">Tindakan</th>
-                        <th class="whitespace-nowrap px-3 py-2 border-b">Operator (TTD)</th>
-                        <th class="whitespace-nowrap px-3 py-2 text-center border-b">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse (array_slice(collect($laporanList ?? [])->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->all(), 0, 3) as $entry)
-                        @php
-                            $isFinal = $this->entryIsFinal($entry);
-                            $rowKey = $entry['createdAt'] ?? '';
-                        @endphp
-                        <tr class="border-t border-hairline dark:border-gray-800">
-                            <td class="px-3 py-2 font-semibold align-middle text-ink dark:text-gray-100">
-                                {{ $entry['tanggalOperasi'] ?: ($rowKey ?: '-') }}
-                            </td>
-                            <td class="px-3 py-2 align-middle text-muted dark:text-gray-300">
-                                {{ $entry['jenisTindakan'] ? Str::limit($entry['jenisTindakan'], 45) : '-' }}
-                            </td>
-                            <td class="px-3 py-2 align-middle text-muted dark:text-gray-300">
-                                <x-modul-dokumen.status-ttd :nama="$entry['operatorTtd'] ?? ''" />
-                            </td>
-                            <td class="px-3 py-2 text-center align-middle">
-                                <x-modul-dokumen.status-entri :final="$isFinal" />
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" class="px-3 py-6 text-center text-muted-soft">Belum ada data tersimpan</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        @if (count($laporanList) > 3)
-            <p class="mt-2 text-xs italic text-muted-soft">+{{ count($laporanList) - 3 }} entri lain — buka untuk melihat semua.</p>
-        @endif
+
+        <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Tgl Operasi', 'Tindakan', 'Operator (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center']">
+                        @forelse (collect($laporanList)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->sortBy(fn($entri) => $this->entryIsFinal($entri))->values()->all() as $entry)
+                            @php
+                                $isFinal = $this->entryIsFinal($entry);
+                                $rowKey = $entry['createdAt'] ?? '';
+                            @endphp
+                            {{-- Semua baris mulai TERTUTUP: daftar dipakai untuk MEMILIH entri, bukan
+                                 membacanya. Baris teratas yang terbuka sendiri bikin grid langsung panjang. --}}
+                            <tbody wire:key="laporan-operasi-ri-entri-{{ $rowKey ?: $loop->index }}" x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
+                                <tr @click="open = !open"
+                                    class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800 {{ $editingKey && $editingKey === $rowKey ? 'bg-brand-lime/10 dark:bg-brand-lime/5' : '' }}">
+                                    <td class="px-2 py-3 text-center align-middle">
+                                        <svg class="w-4 h-4 mx-auto transition-transform text-muted" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                        </svg>
+                                    </td>
+                                    <td class="px-4 py-3 font-semibold align-middle text-ink dark:text-gray-100">
+                                        {{ $entry['tanggalOperasi'] ?: ($rowKey ?: '-') }}
+                                    </td>
+                                    <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
+                                        {{ $entry['jenisTindakan'] ? Str::limit($entry['jenisTindakan'], 45) : '-' }}
+                                    </td>
+                                    <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
+                                        <x-modul-dokumen.status-ttd :nama="$entry['operatorTtd'] ?? ''" />
+                                    </td>
+                                    <td class="px-4 py-3 text-center align-middle">
+                                        <x-modul-dokumen.status-entri :final="$isFinal" />
+                                    </td>
+                                    <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
+                                        <x-modul-dokumen.aksi-entri jalur="ri" kunci="{{ $rowKey }}" :final="$isFinal" :terkunci="$isFormLocked"
+                                            judulLihat="Lihat detail (read-only)"
+                                            judulBukaKunci="Buka Kunci Laporan Operasi"
+                                            konfirmasiHapus="Yakin hapus laporan operasi ini?" />
+                                    </td>
+                                </tr>
+
+                                {{-- DETAIL (expand) --}}
+                                <tr x-show="open" x-cloak>
+                                    <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
+                                        <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tgl / Jam Operasi</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['tanggalOperasi'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Urgensi</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['urgensi'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diagnosis Pra-Op</dt>
+                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['diagnosisPraOp'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diagnosis Pasca-Op</dt>
+                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['diagnosisPascaOp'] ?: '-' }}</dd>
+                                            </div>
+                                            <div class="md:col-span-2">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Jenis Tindakan</dt>
+                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['jenisTindakan'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Nama Operator</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['namaOperator'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Asisten 1</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['asisten1'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Instrumentor</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['instrumentor'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Nama Anestesi</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['namaAnestesi'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Asisten Anestesi</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['asistenAnestesi'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Jenis Anestesi</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['jenisAnestesi'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Golongan Operasi</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['golonganOperasi'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Macam Operasi</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['macamOperasi'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Jam Mulai — Selesai</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ ($entry['jamMulai'] ?: '-') }} — {{ ($entry['jamSelesai'] ?: '-') }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Lama Operasi</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['lamaOperasi'] ?: '-' }}</dd>
+                                            </div>
+                                            <div class="md:col-span-2">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Persiapan Operasi</dt>
+                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ ($entry['persiapanOperasi'] ?? '') ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Posisi Pasien</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['posisiPasien'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Jumlah Perdarahan (cc)</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['jumlahPerdarahanCc'] !== '' ? $entry['jumlahPerdarahanCc'] : '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Transfusi</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    @if (!empty($entry['transfusiDiberikan']))
+                                                        {{ ($entry['transfusiCc'] ?: '-') }} cc {{ $entry['transfusiJenis'] ? '— ' . $entry['transfusiJenis'] : '' }}
+                                                    @else
+                                                        Tidak
+                                                    @endif
+                                                </dd>
+                                            </div>
+                                            <div class="md:col-span-2">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Komplikasi</dt>
+                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['komplikasi'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Pemeriksaan PA</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['pemeriksaanPa'] ?: '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Detail Spesimen PA</dt>
+                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['spesimenDetail'] ?: '-' }}</dd>
+                                            </div>
+                                            <div class="md:col-span-2">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Uraian Tindakan &amp; Temuan</dt>
+                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['uraianLaporan'] ?: '-' }}</dd>
+                                            </div>
+                                            <div class="md:col-span-2">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Instruksi Pasca-bedah</dt>
+                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['instruksiPascaBedah'] ?: '-' }}</dd>
+                                            </div>
+                                            <div class="md:col-span-2">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Implan (PAB 7.4)</dt>
+                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">
+                                                    @if (!empty($entry['implanDipasang']))
+                                                        {{ $entry['jenisImplan'] ?: '-' }} — {{ $entry['merkPabrikan'] ?: '-' }} — S/N {{ $entry['nomorSerial'] ?: '-' }}
+                                                        @if (!empty($entry['ukuranImplan'])) — Ukuran {{ $entry['ukuranImplan'] }}@endif
+                                                        @if (!empty($entry['lokasiPemasangan'])) — Lokasi {{ $entry['lokasiPemasangan'] }}@endif
+                                                        @if (!empty($entry['sifatImplan'])) ({{ $entry['sifatImplan'] }})@endif
+                                                    @else
+                                                        Tidak ada implan
+                                                    @endif
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Operator (TTD)</dt>
+                                                <dd class="mt-0.5">
+                                                    <x-modul-dokumen.status-ttd :nama="$entry['operatorTtd'] ?? ''" :waktu="$entry['operatorTtdDate'] ?? '-'" gaya="biasa" />
+                                                </dd>
+                                            </div>
+                                        </dl>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        @empty
+                            <x-modul-dokumen.baris-kosong :kolom="6" />
+                        @endforelse
+        </x-modul-dokumen.tabel-daftar>
+
     </x-modul-dokumen.kartu>
 
     {{-- ══ MODAL FORM ══ --}}
-    <x-modal name="rm-laporan-operasi-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-full"
-            wire:key="{{ $this->renderKey('modal-laporan-operasi-ri', [$riHdrNo ?? 'new']) }}">
-            <x-modul-dokumen.header judul="Laporan Operasi"
+    <x-modal name="rm-laporan-operasi-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="rm-laporan-operasi-ri-{{ $riHdrNo ?? 'init' }}" wireKey="rm-laporan-operasi-ri-{{ $riHdrNo ?? 'init' }}-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Laporan Operasi', 'saveEvent' => 'simpan-laporan-operasi-ri']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:laporan-operasi-ri-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        <div class="flex flex-col flex-1"
+            wire:key="{{ $this->renderKey('modal-laporan-operasi-ri', [$riHdrNo ?? 'new']) }}"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Laporan Operasi"
                 ikon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                 jalur="RI" :jumlah="count($laporanList)" :readOnly="$isFormLocked">
                 PAB 7.2 &amp; 7.4 — tiap entri = 1 laporan operasi; cicil Draft lalu kunci lewat TTD Operator
@@ -798,10 +911,9 @@ new class extends Component {
                     @endif
 
                     <div
-                        class="{{ $this->diForm() ? 'p-6 sm:p-8 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700' : '' }} space-y-6">
+                        class="p-6 sm:p-8 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700 space-y-6">
 
                         {{-- ── FORM ENTRI (1 laporan) ── --}}
-                        @if ($this->diForm())
                         <fieldset @disabled($formReadOnly) class="space-y-6">
 
                             {{-- ══ WAKTU & URGENSI ══ --}}
@@ -1080,191 +1192,17 @@ new class extends Component {
                             @endif
                         </fieldset>
 
-                        {{-- ══ DAFTAR LAPORAN TERSIMPAN (expandable) ══ --}}
-                        @endif
-                        @unless ($this->diForm())
-                        <x-modul-dokumen.tabel-daftar :kolom="['', 'Tgl Operasi', 'Tindakan', 'Operator (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center']">
-                                        @forelse (collect($laporanList)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->all() as $entry)
-                                            @php
-                                                $isFinal = $this->entryIsFinal($entry);
-                                                $rowKey = $entry['createdAt'] ?? '';
-                                            @endphp
-                                            {{-- Semua baris mulai TERTUTUP: daftar dipakai untuk MEMILIH entri, bukan
-                                                 membacanya. Baris teratas yang terbuka sendiri bikin grid langsung panjang. --}}
-                                            <tbody x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
-                                                <tr @click="open = !open"
-                                                    class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800 {{ $editingKey && $editingKey === $rowKey ? 'bg-brand-lime/10 dark:bg-brand-lime/5' : '' }}">
-                                                    <td class="px-2 py-3 text-center align-middle">
-                                                        <svg class="w-4 h-4 mx-auto transition-transform text-muted" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                                                        </svg>
-                                                    </td>
-                                                    <td class="px-4 py-3 font-semibold align-middle text-ink dark:text-gray-100">
-                                                        {{ $entry['tanggalOperasi'] ?: ($rowKey ?: '-') }}
-                                                    </td>
-                                                    <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
-                                                        {{ $entry['jenisTindakan'] ? Str::limit($entry['jenisTindakan'], 45) : '-' }}
-                                                    </td>
-                                                    <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
-                                                        <x-modul-dokumen.status-ttd :nama="$entry['operatorTtd'] ?? ''" />
-                                                    </td>
-                                                    <td class="px-4 py-3 text-center align-middle">
-                                                        <x-modul-dokumen.status-entri :final="$isFinal" />
-                                                    </td>
-                                                    <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
-                                                        <x-modul-dokumen.aksi-entri jalur="ri" kunci="{{ $rowKey }}" :final="$isFinal" :terkunci="$isFormLocked"
-                                                            judulLihat="Lihat detail (read-only) di form atas"
-                                                            judulBukaKunci="Buka Kunci Laporan Operasi"
-                                                            konfirmasiHapus="Yakin hapus laporan operasi ini?" />
-                                                    </td>
-                                                </tr>
-
-                                                {{-- DETAIL (expand) --}}
-                                                <tr x-show="open" x-cloak>
-                                                    <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
-                                                        <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tgl / Jam Operasi</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['tanggalOperasi'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Urgensi</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['urgensi'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diagnosis Pra-Op</dt>
-                                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['diagnosisPraOp'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diagnosis Pasca-Op</dt>
-                                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['diagnosisPascaOp'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div class="md:col-span-2">
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Jenis Tindakan</dt>
-                                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['jenisTindakan'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Nama Operator</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['namaOperator'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Asisten 1</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['asisten1'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Instrumentor</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['instrumentor'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Nama Anestesi</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['namaAnestesi'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Asisten Anestesi</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['asistenAnestesi'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Jenis Anestesi</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['jenisAnestesi'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Golongan Operasi</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['golonganOperasi'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Macam Operasi</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['macamOperasi'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Jam Mulai — Selesai</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ ($entry['jamMulai'] ?: '-') }} — {{ ($entry['jamSelesai'] ?: '-') }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Lama Operasi</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['lamaOperasi'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div class="md:col-span-2">
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Persiapan Operasi</dt>
-                                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ ($entry['persiapanOperasi'] ?? '') ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Posisi Pasien</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['posisiPasien'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Jumlah Perdarahan (cc)</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['jumlahPerdarahanCc'] !== '' ? $entry['jumlahPerdarahanCc'] : '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Transfusi</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                                    @if (!empty($entry['transfusiDiberikan']))
-                                                                        {{ ($entry['transfusiCc'] ?: '-') }} cc {{ $entry['transfusiJenis'] ? '— ' . $entry['transfusiJenis'] : '' }}
-                                                                    @else
-                                                                        Tidak
-                                                                    @endif
-                                                                </dd>
-                                                            </div>
-                                                            <div class="md:col-span-2">
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Komplikasi</dt>
-                                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['komplikasi'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Pemeriksaan PA</dt>
-                                                                <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['pemeriksaanPa'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Detail Spesimen PA</dt>
-                                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['spesimenDetail'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div class="md:col-span-2">
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Uraian Tindakan &amp; Temuan</dt>
-                                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['uraianLaporan'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div class="md:col-span-2">
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Instruksi Pasca-bedah</dt>
-                                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['instruksiPascaBedah'] ?: '-' }}</dd>
-                                                            </div>
-                                                            <div class="md:col-span-2">
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Implan (PAB 7.4)</dt>
-                                                                <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">
-                                                                    @if (!empty($entry['implanDipasang']))
-                                                                        {{ $entry['jenisImplan'] ?: '-' }} — {{ $entry['merkPabrikan'] ?: '-' }} — S/N {{ $entry['nomorSerial'] ?: '-' }}
-                                                                        @if (!empty($entry['ukuranImplan'])) — Ukuran {{ $entry['ukuranImplan'] }}@endif
-                                                                        @if (!empty($entry['lokasiPemasangan'])) — Lokasi {{ $entry['lokasiPemasangan'] }}@endif
-                                                                        @if (!empty($entry['sifatImplan'])) ({{ $entry['sifatImplan'] }})@endif
-                                                                    @else
-                                                                        Tidak ada implan
-                                                                    @endif
-                                                                </dd>
-                                                            </div>
-                                                            <div>
-                                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Operator (TTD)</dt>
-                                                                <dd class="mt-0.5">
-                                                                    <x-modul-dokumen.status-ttd :nama="$entry['operatorTtd'] ?? ''" :waktu="$entry['operatorTtdDate'] ?? '-'" gaya="biasa" />
-                                                                </dd>
-                                                            </div>
-                                                        </dl>
-                                                    </td>
-                                                </tr>
-                                            </tbody>
-                                        @empty
-                                            <x-modul-dokumen.baris-kosong :kolom="6" />
-                                        @endforelse
-                        </x-modul-dokumen.tabel-daftar>
-                        @endunless
-
                     </div>
                 </div>
             </div>
 
             {{-- FOOTER --}}
-            <x-modul-dokumen.footer :formulir="$this->diForm()" :terkunci="$isFormLocked"
-                :lihat="$viewOnly"
-                :mengedit="$editingKey">
+            <x-modul-dokumen.footer :lihat="$viewOnly || $isFormLocked" :mengedit="$editingKey">
                 Simpan draft dulu, lalu <strong>kunci</strong> lewat tombol <strong>TTD Operator &amp; Kunci</strong>.
             </x-modul-dokumen.footer>
 
         </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
     </x-modal>
 </div>

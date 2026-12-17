@@ -34,9 +34,8 @@ new class extends Component {
     /** Track entry yang sedang di-edit (null = entry baru) */
     public ?string $editingTglPindah = null;
 
-    // Layar aktif di modal: 'daftar' (riwayat pindah) atau 'form' (isian baru/edit).
-    // Formulir sengaja tidak nongkrong bersama daftarnya — pola baku modul dokumen.
-    public string $layar = 'daftar';
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
 
     public array $newPindah = [
         'tglPindah' => '',
@@ -104,37 +103,45 @@ new class extends Component {
      =============================== */
     public function openModal(): void
     {
-        if (!$this->riHdrNo || $this->disabled) {
+        if (!$this->riHdrNo || $this->disabled || !$this->bacaUlangDokumen()) {
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
             return;
         }
 
-        $this->resetNewPindah();
-        $this->editingTglPindah = null;
-        $this->resetValidation();
+        $this->batalEdit();
+        $this->bukaFormulir();
+    }
 
+    /** Daftar dibaca ulang dari DB: petugas lain bisa saja sudah menambah, mengubah, atau mengunci entri. */
+    private function bacaUlangDokumen(): bool
+    {
         $data = $this->findDataRI($this->riHdrNo);
         if (!$data) {
             $this->dispatch('toast', type: 'error', message: 'Data RI tidak ditemukan.');
-            return;
+            return false;
         }
-
         $this->muatDariDokumen($data);
         $this->listPindah = $data['formPindahAntarRuangRI'] ?? [];
-
-        // Auto-fill "Dari ruang" dari kamar pasien saat ini
-        $this->newPindah['dariRoomId'] = $data['roomId'] ?? '';
-        $this->newPindah['dariRoomDesc'] = $data['roomDesc'] ?? '';
-
         $this->isFormLocked = $this->checkEmrRIStatus($this->riHdrNo) || $this->disabled;
-        $this->incrementVersion('modal-form-pindah-ri');
-        $this->layar = 'daftar';
 
+        return true;
+    }
 
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, lanjutan draft, atau hanya lihat). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
         $this->dispatch('open-modal', name: "rm-form-pindah-ri-{$this->riHdrNo}");
     }
 
+    /** Dipanggil sesudah simpan/kunci, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
     public function closeModal(): void
     {
+        $this->batalEdit();
+        $this->dispatch('form-pindah-antar-ruang-ri-bersih');
         $this->dispatch('close-modal', name: "rm-form-pindah-ri-{$this->riHdrNo}");
     }
 
@@ -143,6 +150,9 @@ new class extends Component {
      =============================== */
     public function cetakPindahRi(string $tglPindah): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         if (!$this->riHdrNo) {
             return;
         }
@@ -154,6 +164,9 @@ new class extends Component {
      =============================== */
     public function editPindah(string $tglPindah): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         if ($this->isFormLocked) {
             return;
         }
@@ -173,7 +186,7 @@ new class extends Component {
         $this->resetValidation();
         $this->newPindah = array_replace_recursive($this->newPindah, $entry);
         $this->incrementVersion('modal-form-pindah-ri');
-        $this->layar = 'form';
+        $this->bukaFormulir();
     }
 
     public function batalEdit(): void
@@ -184,30 +197,6 @@ new class extends Component {
         $this->newPindah['dariRoomDesc'] = $this->roomDesc;
         $this->resetValidation();
         $this->incrementVersion('modal-form-pindah-ri');
-        $this->layar = 'daftar';
-    }
-
-    /** Layar formulir sedang tampil? Saat terkunci, formulir tak pernah dirender. */
-    public function diForm(): bool
-    {
-        return !$this->isFormLocked && ($this->editingTglPindah !== null || $this->layar === 'form');
-    }
-
-    /** Buka formulir kosong untuk entri baru. */
-    public function tambahEntri(): void
-    {
-        if ($this->isFormLocked || $this->disabled) {
-            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
-            return;
-        }
-        $this->batalEdit();      // kosongkan formulir (sekaligus balik ke daftar)…
-        $this->layar = 'form';   // …lalu naikkan formulirnya
-    }
-
-    /** Tutup formulir, kembali ke daftar entri. Formulir selalu ditinggalkan kosong. */
-    public function kembaliKeDaftar(): void
-    {
-        $this->batalEdit();
     }
 
     /** Cek apakah entry sudah final (kedua TTD ada) */
@@ -393,6 +382,7 @@ new class extends Component {
     /* ===============================
      | SAVE — tambah baru / update existing
      =============================== */
+    #[On('simpan-form-pindah-antar-ruang-ri')]
     public function save(bool $resetAfter = true): void
     {
         if ($this->isFormLocked) {
@@ -455,13 +445,11 @@ new class extends Component {
             $msg = $isFinal ? 'Form Pindah berhasil diselesaikan (kedua TTD lengkap).' : 'Form Pindah disimpan — menunggu TTD Penerima.';
             $this->dispatch('toast', type: 'success', message: $msg);
 
-            // Reset form untuk entri berikutnya — hanya via tombol Simpan manual.
-            // Saat auto-save dari TTD Pengirim, $resetAfter=false agar form tetap (bisa lanjut Penerima).
+            // Tombol Simpan = tutup modal. Auto-save dari TTD Pengirim ($resetAfter=false) tetap di formulir.
             if ($resetAfter) {
-                $this->editingTglPindah = null;
-                $this->resetNewPindah();
-                $this->newPindah['dariRoomId'] = $this->roomId;
-                $this->newPindah['dariRoomDesc'] = $this->roomDesc;
+                $this->closeModal();
+            } else {
+                $this->dispatch('form-pindah-antar-ruang-ri-bersih');
             }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -606,7 +594,6 @@ new class extends Component {
             'petugasPenerimaCode' => '',
             'petugasPenerimaDate' => '',
         ];
-        $this->layar = 'daftar';   // mengosongkan formulir = kembali ke daftar
     }
 
     protected function resetForm(): void
@@ -633,8 +620,7 @@ new class extends Component {
     @endphp
 
     <x-modul-dokumen.kartu judul="Formulir Pindah Antar Ruang"
-        tombol="Buka Form Pindah"
-        :nonaktif="$disabled || !$riHdrNo">
+        tombol="Isi Formulir Baru" :nonaktif="$disabled || !$riHdrNo || $isFormLocked">
         <x-slot:deskripsi>Serah-terima pasien antar ruang. Petugas Pengirim TTD dulu — entry tetap dapat dilanjutkan Petugas Penerima sampai keduanya TTD (terkunci).</x-slot:deskripsi>
         <x-slot:badge>
             @if ($pindahCount > 0)
@@ -646,32 +632,122 @@ new class extends Component {
                 <x-badge class="shrink-0 whitespace-nowrap" variant="warning">{{ $inTransitCount }} dalam transit</x-badge>
             @endif
         </x-slot:badge>
-        <x-slot:ringkasan>
-            @if ($pindahCount > 0)
-                <ul class="space-y-1 text-sm text-muted dark:text-gray-300 list-disc pl-5">
-                    @foreach (array_slice($listPindah, -3) as $pindah)
-                        <li>
-                            <span class="font-medium">{{ $pindah['dariRoomDesc'] ?? '-' }}</span>
-                            <span class="mx-1 text-xs text-muted-soft">→</span>
-                            <span class="font-medium">{{ $pindah['keRoomDesc'] ?? '-' }}</span>
-                            @if (!empty($pindah['tglPindah']))
-                                <span class="text-xs text-muted-soft">— {{ $pindah['tglPindah'] }}</span>
-                            @endif
-                            @if (empty($pindah['petugasPenerima']))
-                                <x-badge variant="warning" class="ml-1">Transit</x-badge>
-                            @endif
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </x-slot:ringkasan>
+
+        <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Tgl Kirim', 'Dari → Ke', 'Pengirim (TTD)', 'Penerima (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center w-64']">
+                @forelse (collect($listPindah)->sortByDesc(fn($entri) => strtotime(strtr($entri['tglPindah'] ?? '', '/', '-')))->sortBy(fn($entri) => $this->isEntryLocked($entri))->values()->all() as $pindah)
+                    @php
+                        $rowLocked = !empty($pindah['petugasPengirim']) && !empty($pindah['petugasPenerima']);
+                        $kunciPindah = $pindah['tglPindah'] ?? '';
+                        // Ringkasan kondisi (TTV + GCS + keadaan) satu baris; bagian kosong dilewati.
+                        $ringkasKondisi = function (array $kondisi): string {
+                            $tekananDarah = trim(($kondisi['sistolik'] ?? '') . '/' . ($kondisi['diastolik'] ?? ''), '/');
+                            return collect([
+                                $tekananDarah !== '' ? "TD {$tekananDarah} mmHg" : null,
+                                filled($kondisi['frekuensiNadi'] ?? null) ? "Nadi {$kondisi['frekuensiNadi']}x/mnt" : null,
+                                filled($kondisi['frekuensiNafas'] ?? null) ? "RR {$kondisi['frekuensiNafas']}x/mnt" : null,
+                                filled($kondisi['suhu'] ?? null) ? "Suhu {$kondisi['suhu']} C" : null,
+                                filled($kondisi['spo2'] ?? null) ? "SpO2 {$kondisi['spo2']}%" : null,
+                                filled($kondisi['gda'] ?? null) ? "GDA {$kondisi['gda']}" : null,
+                                filled($kondisi['gcs'] ?? null) ? "GCS {$kondisi['gcs']}" : null,
+                                filled($kondisi['keadaanPasien'] ?? null) ? $kondisi['keadaanPasien'] : null,
+                            ])->filter()->implode(' · ');
+                        };
+                        $kondisiKirimTeks = $ringkasKondisi((array) ($pindah['kondisiKirim'] ?? []));
+                        $kondisiTerimaTeks = $ringkasKondisi((array) ($pindah['kondisiTerima'] ?? []));
+                    @endphp
+
+                    <tbody wire:key="pindah-{{ $kunciPindah ?: $loop->index }}" x-data="{ open: false }"
+                        class="border-b border-hairline dark:border-gray-700">
+                        <tr @click="open = !open"
+                            class="cursor-pointer align-top hover:bg-surface-soft dark:hover:bg-gray-800/60">
+                            <td class="px-2 py-3 text-center align-middle">
+                                <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                </svg>
+                            </td>
+                            <td class="px-4 py-3 font-mono text-muted whitespace-nowrap align-middle dark:text-gray-300">{{ $kunciPindah ?: '-' }}</td>
+                            <td class="px-4 py-3 font-medium text-ink align-middle dark:text-white">
+                                {{ $pindah['dariRoomDesc'] ?? '-' }}
+                                <span class="text-muted-soft">→</span>
+                                {{ $pindah['keRoomDesc'] ?? '-' }}
+                            </td>
+                            <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
+                                <x-modul-dokumen.status-ttd :nama="$pindah['petugasPengirim'] ?? ''" :waktu="$pindah['petugasPengirimDate'] ?? null" />
+                            </td>
+                            <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
+                                <x-modul-dokumen.status-ttd :nama="$pindah['petugasPenerima'] ?? ''" :waktu="$pindah['petugasPenerimaDate'] ?? null" />
+                            </td>
+                            <td class="px-4 py-3 text-center align-middle">
+                                @if ($rowLocked)
+                                    <x-badge variant="info">Selesai</x-badge>
+                                @else
+                                    <x-badge variant="warning">Transit</x-badge>
+                                @endif
+                            </td>
+                            <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
+                                <x-modul-dokumen.aksi-entri jalur="ri" kunci="{{ $kunciPindah }}" :final="$rowLocked" :terkunci="$isFormLocked"
+                                    lanjut="editPindah"
+                                    lihat=""
+                                    cetak="cetakPindahRi"
+                                    :hapusHanyaDraft="true"
+                                    judulBukaKunci="Buka Kunci Form Pindah Antar Ruang"
+                                    pesanBukaKunci="TTD petugas penerima akan dicabut & entri kembali Transit untuk dikoreksi. Lanjutkan?"
+                                    konfirmasiHapus="Yakin hapus catatan pindah ini?" />
+                            </td>
+                        </tr>
+
+                        {{-- DETAIL (expand) --}}
+                        <tr x-show="open" x-cloak>
+                            <td colspan="7" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
+                                <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+                                    <div class="md:col-span-2">
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Alasan Pindah</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200 whitespace-pre-line">{{ $pindah['alasanPindah'] ?? '-' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Dari Ruang / Bed</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $pindah['dariRoomDesc'] ?? '-' }}@if (!empty($pindah['dariBedNo'])) <span class="text-muted">· Bed {{ $pindah['dariBedNo'] }}</span>@endif</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Ke Ruang / Bed</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $pindah['keRoomDesc'] ?? '-' }}@if (!empty($pindah['keBedNo'])) <span class="text-muted">· Bed {{ $pindah['keBedNo'] }}</span>@endif</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kondisi Saat Dikirim</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $kondisiKirimTeks ?: '-' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kondisi Saat Diterima</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                            {{ $kondisiTerimaTeks ?: '-' }}
+                                            @if (!empty($pindah['tglTerima']))
+                                                <span class="text-muted">({{ $pindah['tglTerima'] }})</span>
+                                            @endif
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </td>
+                        </tr>
+                    </tbody>
+                @empty
+                    <x-modul-dokumen.baris-kosong :kolom="7" />
+                @endforelse
+        </x-modul-dokumen.tabel-daftar>
+
     </x-modul-dokumen.kartu>
 
     {{-- ══ MODAL FORM ══ --}}
-    <x-modal name="rm-form-pindah-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-full"
-            wire:key="{{ $this->renderKey('modal-form-pindah-ri', [$riHdrNo ?? 'new']) }}">
-            <x-modul-dokumen.header judul="Formulir Pindah Antar Ruang"
+    <x-modal name="rm-form-pindah-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="rm-form-pindah-ri-{{ $riHdrNo ?? 'init' }}" wireKey="rm-form-pindah-ri-{{ $riHdrNo ?? 'init' }}-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Formulir Pindah Antar Ruang', 'saveEvent' => 'simpan-form-pindah-antar-ruang-ri']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:form-pindah-antar-ruang-ri-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        <div class="flex flex-col flex-1"
+            wire:key="{{ $this->renderKey('modal-form-pindah-ri', [$riHdrNo ?? 'new']) }}"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Formulir Pindah Antar Ruang"
                 ikon="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"
                 jalur="RI" :jumlah="$pindahCount" :readOnly="$isFormLocked">
                 Pengirim TTD &rarr; Penerima lanjutkan TTD &rarr; Final (terkunci)
@@ -695,7 +771,6 @@ new class extends Component {
             <div class="flex-1 px-4 py-4 bg-surface-soft/70 dark:bg-gray-950/20">
                 <div class="max-w-full mx-auto space-y-4">
 
-                    @if ($this->diForm())
                     {{-- ══ PANDUAN PENGISIAN (collapsible) ══ --}}
                     <div x-data="{ open: false }"
                         class="overflow-hidden border rounded-2xl bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700">
@@ -1052,121 +1127,16 @@ new class extends Component {
 
                     </div>
 
-                    @endif
-                    {{-- ══ DAFTAR RIWAYAT PINDAH ══ --}}
-                    @unless ($this->diForm())
-                        <x-modul-dokumen.tabel-daftar :kolom="['', 'Tgl Kirim', 'Dari → Ke', 'Pengirim (TTD)', 'Penerima (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center w-64']">
-                                @forelse (collect($listPindah)->sortByDesc(fn($entri) => strtotime(strtr($entri['tglPindah'] ?? '', '/', '-')))->values()->all() as $pindah)
-                                    @php
-                                        $rowLocked = !empty($pindah['petugasPengirim']) && !empty($pindah['petugasPenerima']);
-                                        $kunciPindah = $pindah['tglPindah'] ?? '';
-                                        // Ringkasan kondisi (TTV + GCS + keadaan) satu baris; bagian kosong dilewati.
-                                        $ringkasKondisi = function (array $kondisi): string {
-                                            $tekananDarah = trim(($kondisi['sistolik'] ?? '') . '/' . ($kondisi['diastolik'] ?? ''), '/');
-                                            return collect([
-                                                $tekananDarah !== '' ? "TD {$tekananDarah} mmHg" : null,
-                                                filled($kondisi['frekuensiNadi'] ?? null) ? "Nadi {$kondisi['frekuensiNadi']}x/mnt" : null,
-                                                filled($kondisi['frekuensiNafas'] ?? null) ? "RR {$kondisi['frekuensiNafas']}x/mnt" : null,
-                                                filled($kondisi['suhu'] ?? null) ? "Suhu {$kondisi['suhu']} C" : null,
-                                                filled($kondisi['spo2'] ?? null) ? "SpO2 {$kondisi['spo2']}%" : null,
-                                                filled($kondisi['gda'] ?? null) ? "GDA {$kondisi['gda']}" : null,
-                                                filled($kondisi['gcs'] ?? null) ? "GCS {$kondisi['gcs']}" : null,
-                                                filled($kondisi['keadaanPasien'] ?? null) ? $kondisi['keadaanPasien'] : null,
-                                            ])->filter()->implode(' · ');
-                                        };
-                                        $kondisiKirimTeks = $ringkasKondisi((array) ($pindah['kondisiKirim'] ?? []));
-                                        $kondisiTerimaTeks = $ringkasKondisi((array) ($pindah['kondisiTerima'] ?? []));
-                                    @endphp
-
-                                    <tbody wire:key="pindah-{{ $kunciPindah ?: $loop->index }}" x-data="{ open: false }"
-                                        class="border-b border-hairline dark:border-gray-700">
-                                        <tr @click="open = !open"
-                                            class="cursor-pointer align-top hover:bg-surface-soft dark:hover:bg-gray-800/60">
-                                            <td class="px-2 py-3 text-center align-middle">
-                                                <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                                                </svg>
-                                            </td>
-                                            <td class="px-4 py-3 font-mono text-muted whitespace-nowrap align-middle dark:text-gray-300">{{ $kunciPindah ?: '-' }}</td>
-                                            <td class="px-4 py-3 font-medium text-ink align-middle dark:text-white">
-                                                {{ $pindah['dariRoomDesc'] ?? '-' }}
-                                                <span class="text-muted-soft">→</span>
-                                                {{ $pindah['keRoomDesc'] ?? '-' }}
-                                            </td>
-                                            <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
-                                                <x-modul-dokumen.status-ttd :nama="$pindah['petugasPengirim'] ?? ''" :waktu="$pindah['petugasPengirimDate'] ?? null" />
-                                            </td>
-                                            <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
-                                                <x-modul-dokumen.status-ttd :nama="$pindah['petugasPenerima'] ?? ''" :waktu="$pindah['petugasPenerimaDate'] ?? null" />
-                                            </td>
-                                            <td class="px-4 py-3 text-center align-middle">
-                                                @if ($rowLocked)
-                                                    <x-badge variant="info">Selesai</x-badge>
-                                                @else
-                                                    <x-badge variant="warning">Transit</x-badge>
-                                                @endif
-                                            </td>
-                                            <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
-                                                <x-modul-dokumen.aksi-entri jalur="ri" kunci="{{ $kunciPindah }}" :final="$rowLocked" :terkunci="$isFormLocked"
-                                                    lanjut="editPindah"
-                                                    lihat=""
-                                                    cetak="cetakPindahRi"
-                                                    :hapusHanyaDraft="true"
-                                                    judulBukaKunci="Buka Kunci Form Pindah Antar Ruang"
-                                                    pesanBukaKunci="TTD petugas penerima akan dicabut & entri kembali Transit untuk dikoreksi. Lanjutkan?"
-                                                    konfirmasiHapus="Yakin hapus catatan pindah ini?" />
-                                            </td>
-                                        </tr>
-
-                                        {{-- DETAIL (expand) --}}
-                                        <tr x-show="open" x-cloak>
-                                            <td colspan="7" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
-                                                <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
-                                                    <div class="md:col-span-2">
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Alasan Pindah</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200 whitespace-pre-line">{{ $pindah['alasanPindah'] ?? '-' }}</dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Dari Ruang / Bed</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $pindah['dariRoomDesc'] ?? '-' }}@if (!empty($pindah['dariBedNo'])) <span class="text-muted">· Bed {{ $pindah['dariBedNo'] }}</span>@endif</dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Ke Ruang / Bed</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $pindah['keRoomDesc'] ?? '-' }}@if (!empty($pindah['keBedNo'])) <span class="text-muted">· Bed {{ $pindah['keBedNo'] }}</span>@endif</dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kondisi Saat Dikirim</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $kondisiKirimTeks ?: '-' }}</dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kondisi Saat Diterima</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            {{ $kondisiTerimaTeks ?: '-' }}
-                                                            @if (!empty($pindah['tglTerima']))
-                                                                <span class="text-muted">({{ $pindah['tglTerima'] }})</span>
-                                                            @endif
-                                                        </dd>
-                                                    </div>
-                                                </dl>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                @empty
-                                    <x-modul-dokumen.baris-kosong :kolom="7" />
-                                @endforelse
-                        </x-modul-dokumen.tabel-daftar>
-                    @endunless
                 </div>
             </div>
 
             {{-- FOOTER --}}
-            <x-modul-dokumen.footer :formulir="$this->diForm()" :terkunci="$isFormLocked"
-                simpan="save"
-                selesaiLihat=""
-                :bisaSimpan="$riHdrNo && !$isFormLocked"
+            <x-modul-dokumen.footer :lihat="$isFormLocked" simpan="save"
                 :labelSimpan="$editingTglPindah !== null ? 'Update Entry Pindah' : 'Simpan Pindah Pasien'" />
 
         </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
     </x-modal>
 
     {{-- Cetak component — dengerin event cetak-form-pindah-antar-ruang-ri.open --}}

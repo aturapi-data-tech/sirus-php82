@@ -39,7 +39,7 @@ sudah di RI + UGD, contoh cetak payload bespoke). Beda dari skill `emr-multi-ent
 8. **Tampilan baku (BAKU sejak 2026-08-27, berlaku 69 modul)** — susunan modal
    `[ikon · judul · deskripsi · badge · ✕ sebaris]` → `[display pasien]` → `[isi flex-1]` →
    `[footer di LUAR area isi, sticky bottom-0]`; kartu di tab `[judul · badge · deskripsi
-   1 baris]` + tabel pratinjau 3 entri terbaru yang **tetap tampil saat kosong**. Tombol
+   1 baris]` + tabel SEMUA entri beserta aksinya (prop `kartu`, kotak gulir) yang **tetap tampil saat kosong**. Tombol
    tutup = anak terakhir baris flex judul dengan `ml-auto shrink-0` — **jangan** mengambang
    (`absolute`), **jangan** diberi baris sendiri, **jangan** di dalam kelompok judul.
    Nama tombol kalimat utuh ("Lanjutkan Pengisian", "Isi Formulir Baru"), judul tanpa
@@ -49,38 +49,29 @@ sudah di RI + UGD, contoh cetak payload bespoke). Beda dari skill `emr-multi-ent
    (slot `badge` untuk badge khusus) — BAKU 2026-09-15, 71 modal; `:jumlah` dievaluasi langsung, jadi
    ekspresi yang bisa null wajib `?? []`. **Sel Aksi tabel daftar WAJIB `<x-modul-dokumen.aksi-entri
    kunci :final :terkunci …>`** (Gate Buka Kunci/Hapus di dalamnya; method kosong `""` = tanpa tombol;
-   rincian docs §2a "Tabel daftar"). **Footer modal dua layar WAJIB `<x-modul-dokumen.footer :formulir
-   :terkunci :lihat :mengedit [:bisaSimpan]>petunjuk</…>`** (slot `tombol` untuk Batal Edit/Cetak;
-   docs §2a "Modal"). **Kartu di tab WAJIB `<x-modul-dokumen.kartu judul :jumlah satuan :nonaktif>`**
-   (slot `deskripsi`/`badge`/`ringkasan`/`tombolLain`, slot bawaan = pratinjau tanpa `mt-*`; docs §2a
+   rincian docs §2a "Tabel daftar"). **Footer modal WAJIB `<x-modul-dokumen.footer
+   :lihat="$viewOnly || $isFormLocked" :mengedit>petunjuk</…>`** (Tutup = `tryClose()`; docs §2a "Modal"). **Kartu di tab WAJIB `<x-modul-dokumen.kartu judul :jumlah satuan :nonaktif>`**
+   (slot `deskripsi`/`badge`/`ringkasan`/`tombolLain`, slot bawaan = tabel daftar tanpa `mt-*`; docs §2a
    "Kartu di tab"). **Banner status WAJIB `<x-modul-dokumen.banner jenis="terkunci|lihat|lanjut" />`**
    (kondisi @if tetap di modul; teks khusus lewat slot). **Badge status & sel TTD WAJIB
    `<x-modul-dokumen.status-entri :final />` & `<x-modul-dokumen.status-ttd :nama="… ?? ''" [:sudah :waktu gaya]/>`**
-   (docs §2a "Tabel daftar"). **Tabel layar daftar WAJIB `<x-modul-dokumen.tabel-daftar :kolom="[…]">` +
+   (docs §2a "Tabel daftar"). **Tabel daftar WAJIB `<x-modul-dokumen.tabel-daftar kartu :kolom="[…]">` +
    `@empty <x-modul-dokumen.baris-kosong :kolom="N" />`**. Komponen khusus modul dokumen lainnya ditaruh di folder
    `resources/views/components/modul-dokumen/` (nested, `x-modul-dokumen.<nama>`).
 
-9. **Dua layar + nama method baku (BAKU, berlaku SEMUA modul multi-entri)** — `$layar` +
-   `diForm()`; `reset*()` ikut menyetel `$layar = 'daftar'` sehingga setiap jalur (simpan
-   draft, TTD/kunci, batal, hapus) otomatis balik ke daftar. Method **wajib bernama
-   `tambahEntri()` & `kembaliKeDaftar()`** — `periksa-tampilan.php` mencari persis
-   `wire:click="tambahEntri"` (layar daftar) dan `wire:click="kembaliKeDaftar"` (layar
-   formulir); modul dengan nama sendiri (Case Manager: `tambahFormA`/`cancelEditA`/
-   `tutupFormB`) WAJIB menyediakan alias. **Letak `@if ($this->diForm())` = tepat sebelum
-   `<fieldset>` formulir** — memasangnya di header modal membuat badge + **display pasien** +
-   pembungkus isi ikut hilang di layar daftar (9 modul kena 2026-08-30, dan pemeriksa TETAP
-   lolos). Buktikan lewat render: `str_contains($html, 'display-pasien')` di layar daftar.
-   Awas positif palsu: `edukasi-terintegrasi-ri` memang sengaja mem-`@if(diForm)` badge "Mode:"
-   di header. Doc: `docs/modul-dokumen-ri-pattern.md §2b`.
-10. **Layar daftar polos, selebar modal, urut terbaru di atas** — TANPA judul
-   `<h3>Daftar … Tersimpan</h3>` dan TANPA baris "Klik baris untuk lihat detail lengkap"
-   (judul modul sudah di header modal). Kartu `p-6 … sm:p-8` hanya milik layar formulir:
-   tempelkan di `<fieldset>` atau buat kelasnya bersyarat `$this->diForm()`; `max-w-5xl`
-   dilarang (pakai `max-w-full`). Urutan tabel: `collect($daftar)->sortByDesc(fn($entri) =>
+9. **Daftar di kartu, modal hanya formulir (BAKU sejak 2026-12-17, SEMUA modul multi-entri; menggantikan
+   "dua layar")** — `openModal()` langsung membuka formulir kosong; `editEntry()`/`viewEntry()` membuka modal
+   yang sama; Simpan Draft & TTD pengunci memanggil `closeModal()`; TTD sebagian tetap di formulir. Wajib:
+   `$modalTerbuka` (isi modal dirender sesudah dibuka), `bacaUlangDokumen()` di tiap pembuka,
+   `#[On('simpan-<nama>-<jalur>')]` di method simpan, event `<nama>-<jalur>-bersih` di `closeModal()`,
+   `<x-modal>` tanpa `focusable`. **Jangan** hidupkan lagi `$layar`/`diForm()`/`tambahEntri()`/
+   `kembaliKeDaftar()`. Formulir bertabel: `adaBarisBelumDitambahkan()` menolak simpan selama ada baris yang
+   diketik tapi belum ditambahkan. Salin dari `penolakan-obat-ri`. Doc: `docs/modul-dokumen-ri-pattern.md §2b`.
+10. **Urutan daftar: draft di atas, lalu terbaru** — `collect($daftar)->sortByDesc(fn($entri) =>
    strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))
-   ->values()->all()` — **jangan** `array_reverse` (itu urutan simpan, bukan tanggal), jangan
-   `Carbon::createFromFormat` (exception → modal 500 bila ada satu entri berformat menyimpang),
-   jangan `Carbon::parse` (menebak m/d/Y). Doc: `docs/modul-dokumen-ri-pattern.md §2a & §2c`.
+   ->sortBy(fn($entri) => $this->entryIsFinal($entri))->values()->all()` — **jangan** `array_reverse` (itu
+   urutan simpan), jangan `Carbon::createFromFormat` (satu entri berformat menyimpang = modal 500), jangan
+   `Carbon::parse` (menebak m/d/Y). `max-w-5xl` dilarang. Doc: §2a & §2c.
 
 11. **Tabel daftar = bentuk Edukasi Terintegrasi (BAKU sejak 2026-09-08, 63 modul)** —
    tanpa kolom No; kolom pertama panah rincian (`<tbody x-data="{ open: false }">`,
@@ -90,8 +81,7 @@ sudah di RI + UGD, contoh cetak payload bespoke). Beda dari skill `emr-multi-ent
    tombol berteks, bukan info/primary),
    lalu **garis pemisah** `│` Buka Kunci (`x-confirm-button variant="warning-soft"`, kuning) `│`
    **`<x-hapus-button>`** paling kanan — SATU baris rata kanan (`justify-end`), kelompok berisiko
-   `pl-3 ml-1 border-l` hanya dirender bila user berhak; sel Aksi `whitespace-nowrap`; footer layar daftar berkalimat "Setiap entri berdiri
-   sendiri — Isi Formulir Baru … Lanjutkan Pengisian …". Daftar kartu-baris `<div>` per
+   `pl-3 ml-1 border-l` hanya dirender bila user berhak; sel Aksi `whitespace-nowrap`. Daftar kartu-baris `<div>` per
    entri dilarang. Salin dari `edukasi-terintegrasi-ri`, jangan bikin varian. Doc: §2a
    "Tabel daftar".
 
@@ -164,7 +154,7 @@ Folder/file UGD/RJ **buang sufiks** `-ri`, tapi modal-name/renderArea/nama PDF *
 ## Verifikasi (WAJIB sebelum lapor selesai)
 
 - **Tampilan**: `php .claude/skills/modul-dokumen/periksa-tampilan.php` → EXIT 0. Skrip ini
-  membaca **HTML hasil render**, bukan isi berkas: keseimbangan tag di kedua layar, posisi
+  membaca **HTML hasil render**, bukan isi berkas: keseimbangan tag kartu & modal, posisi
   tombol tutup lewat DOM, kelengkapan tombol footer, dan keterangan tabel saat kosong.
   Pelajaran mahal: `grep`/pemeriksa statis pernah meloloskan 10 berkas yang `@if`-nya
   membungkus header (tag "seimbang" tapi salah sarang), dan render satu komponen sendirian

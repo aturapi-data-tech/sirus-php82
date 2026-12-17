@@ -360,7 +360,7 @@ Semua dokumen memakai siklus yang sama:
 
 | Tahap | Yang terjadi |
 |---|---|
-| **Tambah Entri** → isi → **Simpan Draft** | Boleh berkali-kali, belum dicek kelengkapan |
+| **Isi Formulir Baru** → isi → **Simpan Draft** | Boleh berkali-kali, belum dicek kelengkapan |
 | TTD **pasien/keluarga** (dan **saksi** bila ada) | Pada kotak tanda tangan di layar |
 | TTD **petugas** | Aksi terakhir: isian dicek lengkap, nama-kode-jam petugas distempel, **entri terkunci** |
 | Sesudah terkunci | Hanya **Lihat** / **Cetak** |

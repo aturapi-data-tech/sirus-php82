@@ -65,11 +65,8 @@ new class extends Component {
     // null = sedang membuat entri baru.
     public ?string $editingKey = null;
 
-    // Layar aktif di modal: 'daftar' (grid entri) atau 'form' (tambah/edit/lihat).
-    // Formulir sengaja tidak nongkrong bersama daftarnya: dulu ia ikut tampil terus lalu
-    // dikosongkan diam-diam sesudah tersimpan, dan petugas yang mengira itu masih formulir
-    // yang tadi diisi mengetik ulang — tersimpan sebagai draft baru.
-    public string $layar = 'daftar';
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
 
     // true = entri terkunci sedang ditampilkan di form dalam mode read-only (lihat saja, tak bisa edit).
     public bool $viewOnly = false;
@@ -105,37 +102,44 @@ new class extends Component {
      =============================== */
     public function openModal(): void
     {
-        if (!$this->rjNo || $this->disabled) {
+        if (!$this->rjNo || $this->disabled || !$this->bacaUlangDokumen()) {
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
             return;
         }
 
-        $this->resetNewConsent();
-        $this->signature = '';
-        $this->signatureSaksi = '';
-        $this->editingKey = null;
-        $this->viewOnly = false;
-        $this->resetValidation();
+        $this->cancelEdit();
+        $this->bukaFormulir();
+    }
 
+    /** Daftar dibaca ulang dari DB: petugas lain bisa saja sudah menambah, mengubah, atau mengunci entri. */
+    private function bacaUlangDokumen(): bool
+    {
         $data = $this->findDataRJ($this->rjNo);
         if (!$data) {
             $this->dispatch('toast', type: 'error', message: 'Data RJ tidak ditemukan.');
-            return;
+            return false;
         }
-
         $this->muatDariDokumen($data);
-        // Default nama Pasien/Wali = nama pasien & hubungan = Pasien Sendiri (pola penundaan)
-        $this->newConsent['wali'] = $this->regName ?? '';
-        $this->newConsent['waliHubungan'] = 'pasien';
         $this->isFormLocked = $this->checkEmrRJStatus($this->rjNo) || $this->disabled;
-        $this->incrementVersion('modal-inform-consent-rj');
 
-        $this->layar = 'daftar';
+        return true;
+    }
 
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, lanjutan draft, atau hanya lihat). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
         $this->dispatch('open-modal', name: "rm-inform-consent-rj-{$this->rjNo}");
     }
 
+    /** Dipanggil sesudah simpan/kunci, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
     public function closeModal(): void
     {
+        $this->cancelEdit();
+        $this->dispatch('inform-consent-rj-bersih');
         $this->dispatch('close-modal', name: "rm-inform-consent-rj-{$this->rjNo}");
     }
 
@@ -278,13 +282,7 @@ new class extends Component {
 
         try {
             $this->persistEntry($key, true, 'Kunci (TTD Petugas)');
-            $this->resetNewConsent();
-            $this->newConsent['wali'] = $this->regName ?? '';
-            $this->newConsent['waliHubungan'] = 'pasien';
-            $this->signature = '';
-            $this->signatureSaksi = '';
-            $this->editingKey = null;
-            $this->incrementVersion('modal-inform-consent-rj');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Inform Consent ditandatangani petugas dan terkunci.');
             $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
@@ -490,6 +488,7 @@ new class extends Component {
     /* ===============================
      | SIMPAN DRAFT (nyicil, tanpa validasi lengkap)
      =============================== */
+    #[On('simpan-inform-consent-rj')]
     public function saveDraft(): void
     {
         if ($this->isFormLocked || $this->viewOnly) {
@@ -505,8 +504,7 @@ new class extends Component {
 
         try {
             $this->persistEntry($key, false, 'Simpan draft');
-            $this->editingKey = $key; // lanjut edit entri yang sama, tidak buat duplikat
-            $this->incrementVersion('modal-inform-consent-rj');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Draft Inform Consent tersimpan.');
             $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
@@ -519,7 +517,7 @@ new class extends Component {
     /* ===============================
      | EDIT / BATAL EDIT entri draft
      =============================== */
-    // Muat 1 entri ke form atas (dipakai edit draft & lihat entri terkunci).
+    // Muat 1 entri ke formulir (dipakai edit draft & lihat entri terkunci).
     private function hydrateFormFromEntry(array $entry, string $key): void
     {
         $this->newConsent = [
@@ -549,6 +547,9 @@ new class extends Component {
 
     public function editEntry(string $key): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
@@ -566,11 +567,15 @@ new class extends Component {
         $this->viewOnly = false;
         $this->hydrateFormFromEntry($entry, $key);
         $this->dispatch('toast', type: 'info', message: 'Draft dimuat untuk dilanjutkan.');
+        $this->bukaFormulir();
     }
 
-    // Lihat entri terkunci: muat ke form atas dalam mode read-only.
+    // Lihat entri terkunci: muat ke formulir dalam mode read-only.
     public function viewEntry(string $key): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->consentList)->firstWhere('signatureDate', $key);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Entri tidak ditemukan.');
@@ -580,6 +585,7 @@ new class extends Component {
         $this->viewOnly = true;
         $this->hydrateFormFromEntry($entry, $key);
         $this->dispatch('toast', type: 'info', message: 'Menampilkan entri terkunci (hanya lihat).');
+        $this->bukaFormulir();
     }
 
     public function cancelEdit(): void
@@ -595,34 +601,14 @@ new class extends Component {
         $this->incrementVersion('modal-inform-consent-rj');
     }
 
-    /** Layar formulir sedang tampil? Saat terkunci, formulir tak pernah dirender. */
-    public function diForm(): bool
-    {
-        return !$this->isFormLocked && ($this->viewOnly || $this->editingKey !== null || $this->layar === 'form');
-    }
-
-    /** Buka formulir kosong untuk entri baru. */
-    public function tambahEntri(): void
-    {
-        if ($this->isFormLocked || $this->disabled) {
-            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
-            return;
-        }
-        $this->cancelEdit();     // kosongkan formulir (sekaligus balik ke daftar)…
-        $this->layar = 'form';   // …lalu naikkan formulirnya
-    }
-
-    /** Tutup formulir, kembali ke daftar entri. Formulir selalu ditinggalkan kosong. */
-    public function kembaliKeDaftar(): void
-    {
-        $this->cancelEdit();
-    }
-
     /* ===============================
      | CETAK
      =============================== */
     public function cetak(string $signatureDate): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         if (!$this->rjNo) {
             $this->dispatch('toast', type: 'error', message: 'Nomor RJ tidak ditemukan.');
             return;
@@ -704,7 +690,6 @@ new class extends Component {
             'petugasPemeriksaCode' => '',
             'petugasPemeriksaDate' => '',
         ];
-        $this->layar = 'daftar';   // mengosongkan formulir = kembali ke daftar
     }
 
     protected function resetForm(): void
@@ -728,56 +713,137 @@ new class extends Component {
     <x-modul-dokumen.kartu judul="Inform Consent"
         :jumlah="$icCount"
         satuan="tindakan"
-        tombol="Buka Inform Consent"
-        :nonaktif="$disabled || !$rjNo">
+        tombol="Isi Formulir Baru" :nonaktif="$disabled || !$rjNo || $isFormLocked">
         <x-slot:deskripsi>Persetujuan tindakan medis per-tindakan: tujuan, risiko, alternatif, serta tanda tangan pasien/wali, dokter penjelas, dan saksi.</x-slot:deskripsi>
-        <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-            <table class="min-w-full text-sm">
-                <thead class="bg-surface-card dark:bg-gray-800">
-                    <tr class="text-xs font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                        <th class="px-3 py-2 border-b">Tindakan</th>
-                        <th class="px-3 py-2 border-b">Tanggal</th>
-                        <th class="px-3 py-2 border-b">Pemberi Informasi</th>
-                        <th class="px-3 py-2 border-b text-center">Persetujuan</th>
-                        <th class="px-3 py-2 border-b text-center">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse (collect($consentList)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->all() as $ic)
-                        <tr class="border-b border-hairline dark:border-gray-700">
-                            <td class="px-3 py-2 font-medium text-ink dark:text-gray-200">
-                                {{ \Illuminate\Support\Str::limit($ic['tindakan'] ?? '-', 50) }}
+
+        <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Tindakan', 'Tanggal Dibuat', 'Pemberi Informasi', 'Persetujuan' => 'text-center', 'Status' => 'text-center', 'Aksi' => 'text-center']">
+                @forelse (collect($consentList)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->sortBy(fn($entri) => $this->entryIsFinal($entri))->values()->all() as $consent)
+                    @php
+                        $isFinal = $this->entryIsFinal($consent);
+                        $rowKey = $consent['signatureDate'] ?? '';
+                        $waliHub = collect($waliHubunganOptions)->firstWhere('value', $consent['waliHubungan'] ?? '')['label'] ?? ($consent['waliHubungan'] ?? '');
+                    @endphp
+                    {{-- Semua baris mulai TERTUTUP: daftar dipakai untuk MEMILIH entri, bukan
+                         membacanya. Baris teratas yang terbuka sendiri bikin grid langsung panjang. --}}
+                    <tbody wire:key="inform-consent-rj-entri-{{ $rowKey ?: $loop->index }}" x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
+                        <tr @click="open = !open"
+                            class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800 {{ $editingKey && $editingKey === $rowKey ? 'bg-brand-lime/10 dark:bg-brand-lime/5' : '' }}">
+                            <td class="px-2 py-3 text-center align-middle">
+                                <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                </svg>
                             </td>
-                            <td class="px-3 py-2 text-muted dark:text-gray-400">{{ $ic['signatureDate'] ?? '-' }}</td>
-                            <td class="px-3 py-2 text-muted dark:text-gray-400">
-                                <x-modul-dokumen.status-ttd :nama="$ic['dokter'] ?? ''" gaya="polos" />
+                            <td class="px-4 py-3 align-middle font-semibold text-ink dark:text-gray-100">
+                                {{ Str::limit($consent['tindakan'] ?: '(tanpa nama tindakan)', 50) }}
                             </td>
-                            <td class="px-3 py-2 text-center">
-                                @if (($ic['agreement'] ?? '1') === '1')
+                            <td class="px-4 py-3 align-middle text-sm tabular-nums text-muted dark:text-gray-400">
+                                {{ $rowKey ?: '-' }}
+                            </td>
+                            <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
+                                <x-modul-dokumen.status-ttd :nama="$consent['dokter'] ?? ''" />
+                            </td>
+                            <td class="px-4 py-3 align-middle text-center">
+                                @if (($consent['agreement'] ?? '1') === '1')
                                     <x-badge variant="success">Menyetujui</x-badge>
                                 @else
                                     <x-badge variant="danger">Menolak</x-badge>
                                 @endif
                             </td>
-                            <td class="px-3 py-2 text-center">
-                                <x-modul-dokumen.status-entri :final="$this->entryIsFinal($ic)" />
+                            <td class="px-4 py-3 align-middle text-center">
+                                <x-modul-dokumen.status-entri :final="$isFinal" />
+                            </td>
+                            <td class="px-4 py-3 align-middle text-center whitespace-nowrap" @click.stop>
+                                <x-modul-dokumen.aksi-entri jalur="rj" kunci="{{ $rowKey }}" :final="$isFinal" :terkunci="$isFormLocked"
+                                    :cetakHanyaFinal="true"
+                                    judulLihat="Lihat detail (read-only)"
+                                    judulBukaKunci="Buka Kunci Inform Consent"
+                                    konfirmasiHapus="Yakin hapus Inform Consent ini?">
+                                    @if ($isFinal && empty($consent['dokter']) && !$isFormLocked)
+                                    <x-primary-button type="button" wire:click="signDokter('{{ $rowKey }}')" wire:loading.attr="disabled" wire:target="signDokter('{{ $rowKey }}')" class="gap-1.5" title="Tanda tangan petugas menyusul">
+                                    <x-ikon nama="ttd" ukuran="w-5 h-5" />
+                                    TTD Petugas
+                                    </x-primary-button>
+                                    @endif
+                                </x-modul-dokumen.aksi-entri>
                             </td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="px-3 py-6 text-center text-muted-soft">Belum ada data tersimpan</td>
+
+                        {{-- DETAIL (expand) --}}
+                        <tr x-show="open" x-cloak>
+                            <td colspan="7" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
+                                <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">PPA — Profesional Pemberi Asuhan</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['petugasPemeriksa'] ?: '-' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Nama Tindakan / Prosedur</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['tindakan'] ?: '-' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diagnosa</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['diagnosa'] ?: '-' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Komplikasi</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['komplikasi'] ?: '-' }}</dd>
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tujuan Tindakan / Terapi</dt>
+                                        <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $consent['tujuan'] ?: '-' }}</dd>
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Risiko Tindakan / Terapi</dt>
+                                        <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $consent['resiko'] ?: '-' }}</dd>
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Alternatif Tindakan / Terapi</dt>
+                                        <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $consent['alternatif'] ?: '-' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Nama Pasien / Wali</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['wali'] ?: '-' }}@if ($waliHub) <span class="text-muted">({{ $waliHub }})</span>@endif</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Saksi</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['saksi'] ?: '-' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">TTD Pasien/Wali</dt>
+                                        <dd class="mt-0.5">
+                                            <x-modul-dokumen.status-ttd :sudah="!empty($consent['signature'])" :waktu="$consent['signatureDate'] ?? '-'" gaya="biasa" />
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Pemberi Informasi (Petugas)</dt>
+                                        <dd class="mt-0.5">
+                                            <x-modul-dokumen.status-ttd :nama="$consent['dokter'] ?? ''" :waktu="$consent['dokterDate'] ?? '-'" gaya="biasa" />
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </td>
                         </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                    </tbody>
+                @empty
+                    <x-modul-dokumen.baris-kosong :kolom="7" />
+                @endforelse
+        </x-modul-dokumen.tabel-daftar>
+
     </x-modul-dokumen.kartu>
 
     {{-- ══ MODAL FORM ══ --}}
-    <x-modal name="rm-inform-consent-rj-{{ $rjNo ?? 'init' }}" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-full"
-            wire:key="{{ $this->renderKey('modal-inform-consent-rj', [$rjNo ?? 'new']) }}">
-            <x-modul-dokumen.header judul="Inform Consent"
+    <x-modal name="rm-inform-consent-rj-{{ $rjNo ?? 'init' }}" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="rm-inform-consent-rj-{{ $rjNo ?? 'init' }}" wireKey="rm-inform-consent-rj-{{ $rjNo ?? 'init' }}-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Inform Consent', 'saveEvent' => 'simpan-inform-consent-rj']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:inform-consent-rj-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        <div class="flex flex-col flex-1"
+            wire:key="{{ $this->renderKey('modal-inform-consent-rj', [$rjNo ?? 'new']) }}"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')"
+            x-on:pointerup="if ($event.target.tagName === 'CANVAS') markDirty('formulir')">
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Inform Consent"
                 ikon="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
                 jalur="RJ" :jumlah="$icCount" :readOnly="$isFormLocked">
                 Persetujuan tindakan medis — tampilan ini dapat diputar ke arah pasien
@@ -796,7 +862,7 @@ new class extends Component {
                     {{-- Display Pasien --}}
 
                     <div
-                        class="{{ $this->diForm() ? 'p-4 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700' : '' }} space-y-4">
+                        class="p-4 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700 space-y-4">
 
                         @php $formReadOnly = $isFormLocked || $viewOnly; @endphp
 
@@ -811,7 +877,6 @@ new class extends Component {
                         @endif
 
                         {{-- ══ INFORMASI TINDAKAN ══ --}}
-                        @if ($this->diForm())
                         <section class="space-y-4">
                             <h3 class="text-base font-semibold text-ink dark:text-gray-200">
                                 Informasi Tindakan
@@ -1058,136 +1123,18 @@ new class extends Component {
                             </div>
                         </section>
 
-                        {{-- DAFTAR CONSENT TERSIMPAN --}}
-                        @endif
-                        @unless ($this->diForm())
-                            <x-modul-dokumen.tabel-daftar :kolom="['', 'Tindakan', 'Tanggal Dibuat', 'Pemberi Informasi', 'Persetujuan' => 'text-center', 'Status' => 'text-center', 'Aksi' => 'text-center']">
-                                    @forelse (collect($consentList)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->all() as $consent)
-                                        @php
-                                            $isFinal = $this->entryIsFinal($consent);
-                                            $rowKey = $consent['signatureDate'] ?? '';
-                                            $waliHub = collect($waliHubunganOptions)->firstWhere('value', $consent['waliHubungan'] ?? '')['label'] ?? ($consent['waliHubungan'] ?? '');
-                                        @endphp
-                                        {{-- Semua baris mulai TERTUTUP: daftar dipakai untuk MEMILIH entri, bukan
-                                             membacanya. Baris teratas yang terbuka sendiri bikin grid langsung panjang. --}}
-                                        <tbody x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
-                                            <tr @click="open = !open"
-                                                class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800 {{ $editingKey && $editingKey === $rowKey ? 'bg-brand-lime/10 dark:bg-brand-lime/5' : '' }}">
-                                                <td class="px-2 py-3 text-center align-middle">
-                                                    <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                                                    </svg>
-                                                </td>
-                                                <td class="px-4 py-3 align-middle font-semibold text-ink dark:text-gray-100">
-                                                    {{ Str::limit($consent['tindakan'] ?: '(tanpa nama tindakan)', 50) }}
-                                                </td>
-                                                <td class="px-4 py-3 align-middle text-sm tabular-nums text-muted dark:text-gray-400">
-                                                    {{ $rowKey ?: '-' }}
-                                                </td>
-                                                <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
-                                                    <x-modul-dokumen.status-ttd :nama="$consent['dokter'] ?? ''" />
-                                                </td>
-                                                <td class="px-4 py-3 align-middle text-center">
-                                                    @if (($consent['agreement'] ?? '1') === '1')
-                                                        <x-badge variant="success">Menyetujui</x-badge>
-                                                    @else
-                                                        <x-badge variant="danger">Menolak</x-badge>
-                                                    @endif
-                                                </td>
-                                                <td class="px-4 py-3 align-middle text-center">
-                                                    <x-modul-dokumen.status-entri :final="$isFinal" />
-                                                </td>
-                                                <td class="px-4 py-3 align-middle text-center whitespace-nowrap" @click.stop>
-                                                    <x-modul-dokumen.aksi-entri jalur="rj" kunci="{{ $rowKey }}" :final="$isFinal" :terkunci="$isFormLocked"
-                                                        :cetakHanyaFinal="true"
-                                                        judulLihat="Lihat detail (read-only) di form atas"
-                                                        judulBukaKunci="Buka Kunci Inform Consent"
-                                                        konfirmasiHapus="Yakin hapus Inform Consent ini?">
-                                                        @if ($isFinal && empty($consent['dokter']) && !$isFormLocked)
-                                                        <x-primary-button type="button" wire:click="signDokter('{{ $rowKey }}')" wire:loading.attr="disabled" wire:target="signDokter('{{ $rowKey }}')" class="gap-1.5" title="Tanda tangan petugas menyusul">
-                                                        <x-ikon nama="ttd" ukuran="w-5 h-5" />
-                                                        TTD Petugas
-                                                        </x-primary-button>
-                                                        @endif
-                                                    </x-modul-dokumen.aksi-entri>
-                                                </td>
-                                            </tr>
-
-                                            {{-- DETAIL (expand) --}}
-                                            <tr x-show="open" x-cloak>
-                                                <td colspan="7" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
-                                                    <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">PPA — Profesional Pemberi Asuhan</dt>
-                                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['petugasPemeriksa'] ?: '-' }}</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Nama Tindakan / Prosedur</dt>
-                                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['tindakan'] ?: '-' }}</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diagnosa</dt>
-                                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['diagnosa'] ?: '-' }}</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Komplikasi</dt>
-                                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['komplikasi'] ?: '-' }}</dd>
-                                                        </div>
-                                                        <div class="md:col-span-2">
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tujuan Tindakan / Terapi</dt>
-                                                            <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $consent['tujuan'] ?: '-' }}</dd>
-                                                        </div>
-                                                        <div class="md:col-span-2">
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Risiko Tindakan / Terapi</dt>
-                                                            <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $consent['resiko'] ?: '-' }}</dd>
-                                                        </div>
-                                                        <div class="md:col-span-2">
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Alternatif Tindakan / Terapi</dt>
-                                                            <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $consent['alternatif'] ?: '-' }}</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Nama Pasien / Wali</dt>
-                                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['wali'] ?: '-' }}@if ($waliHub) <span class="text-muted">({{ $waliHub }})</span>@endif</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Saksi</dt>
-                                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $consent['saksi'] ?: '-' }}</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">TTD Pasien/Wali</dt>
-                                                            <dd class="mt-0.5">
-                                                                <x-modul-dokumen.status-ttd :sudah="!empty($consent['signature'])" :waktu="$consent['signatureDate'] ?? '-'" gaya="biasa" />
-                                                            </dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Pemberi Informasi (Petugas)</dt>
-                                                            <dd class="mt-0.5">
-                                                                <x-modul-dokumen.status-ttd :nama="$consent['dokter'] ?? ''" :waktu="$consent['dokterDate'] ?? '-'" gaya="biasa" />
-                                                            </dd>
-                                                        </div>
-                                                    </dl>
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    @empty
-                                        <x-modul-dokumen.baris-kosong :kolom="7" />
-                                    @endforelse
-                            </x-modul-dokumen.tabel-daftar>
-                        @endunless
-
                     </div>
                 </div>
             </div>
 
             {{-- FOOTER --}}
-            <x-modul-dokumen.footer :formulir="$this->diForm()" :terkunci="$isFormLocked"
-                :lihat="$viewOnly"
-                :bisaSimpan="$rjNo && !$isFormLocked"
-                :mengedit="$editingKey">
+            <x-modul-dokumen.footer :lihat="$viewOnly || $isFormLocked" :mengedit="$editingKey">
                 Simpan draft dulu, lalu <strong>kunci</strong> lewat tombol <strong>TTD Petugas &amp; Kunci</strong> di kolom Pemberi Informasi.
             </x-modul-dokumen.footer>
 
         </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
     </x-modal>
 
     {{-- Cetak component --}}

@@ -28,7 +28,7 @@ Dokumen (tombol **Modul Dokumen** di EMR, atau **⋯ → Modul Dokumen** di daft
 
 ## 1. Buat Inform Consent di SIRUS
 
-1. Buka **Modul Dokumen** pasien → tab **Inform Consent** → **Buka Inform Consent**.
+1. Buka **Modul Dokumen** pasien → tab **Inform Consent**. Daftar entri tampil di kartu.
 
    ![Tab Inform Consent di Modul Dokumen](img/ic-01-tab-inform-consent.jpg)
 

@@ -7,6 +7,7 @@
 // SENGAJA dicetak KOSONG untuk diisi manual — PMI pihak eksternal, bukan user sistem.
 // Pola modul-dokumen RI multi-entri: draft → TTD Dokter (kunci) → Lihat/Cetak; buka-kunci Admin/Manager.
 
+use Livewire\Attributes\On;
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
@@ -40,8 +41,8 @@ new class extends Component {
     public array $form = [];
     public ?string $editingKey = null;   // id entri yang sedang diedit; null = entri baru
 
-    // Layar aktif di modal: 'daftar' (grid entri) atau 'form' (tambah/edit/lihat).
-    public string $layar = 'daftar';
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
     public bool $viewOnly = false;        // entri terkunci ditampilkan read-only
 
     public array $renderVersions = [];
@@ -78,26 +79,46 @@ new class extends Component {
 
     public function openModal(): void
     {
-        if (!$this->riHdrNo || $this->disabled) {
+        if (!$this->riHdrNo || $this->disabled || !$this->bacaUlangDokumen()) {
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
             return;
         }
 
-        $data = $this->findDataRI($this->riHdrNo);
-        if ($data) {
-            $this->muatDariDokumen($data);
-            $this->regNo = $data['regNo'] ?? $this->regNo;
-            $this->daftarPermintaanDarah ??= [];
-            $this->isFormLocked = $this->checkEmrRIStatus($this->riHdrNo) || $this->disabled;
-        }
-
         $this->resetFormDarah();
-        $this->layar = 'daftar';
+        $this->bukaFormulir();
+    }
+
+    /** Daftar dibaca ulang dari DB: petugas lain bisa saja sudah menambah, mengubah, atau mengunci entri. */
+    private function bacaUlangDokumen(): bool
+    {
+        $data = $this->findDataRI($this->riHdrNo);
+        if (!$data) {
+            $this->dispatch('toast', type: 'error', message: 'Data RI tidak ditemukan.');
+            return false;
+        }
+        $this->muatDariDokumen($data);
+        $this->regNo = $data['regNo'] ?? $this->regNo;
+        $this->daftarPermintaanDarah ??= [];
+        $this->isFormLocked = $this->checkEmrRIStatus($this->riHdrNo) || $this->disabled;
+
+        return true;
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, lanjutan draft, atau hanya lihat). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
         $this->dispatch('open-modal', name: "rm-permintaan-darah-ri-{$this->riHdrNo}");
     }
 
+    /** Dipanggil sesudah simpan/kunci, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
     public function closeModal(): void
     {
-        $this->resetValidation();
+        $this->resetFormDarah();
+        $this->dispatch('permintaan-darah-ri-bersih');
         $this->dispatch('close-modal', name: "rm-permintaan-darah-ri-{$this->riHdrNo}");
     }
 
@@ -220,6 +241,7 @@ new class extends Component {
     /* ===============================
      | SIMPAN DRAFT (tanpa validasi penuh)
      =============================== */
+    #[On('simpan-permintaan-darah-ri')]
     public function saveDraft(): void
     {
         if ($this->isFormLocked || $this->viewOnly) {
@@ -234,7 +256,7 @@ new class extends Component {
         $id = $this->editingKey ?: (string) Str::uuid();
         try {
             $this->persistEntry($id, false, 'Simpan draft');
-            $this->resetFormDarah();
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Draft permintaan darah disimpan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -278,7 +300,7 @@ new class extends Component {
         $id = $this->editingKey ?: (string) Str::uuid();
         try {
             $this->persistEntry($id, true, 'TTD Dokter (Kunci)');
-            $this->resetFormDarah();
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Permintaan darah ditandatangani dokter dan terkunci.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -357,6 +379,9 @@ new class extends Component {
 
     public function editEntri(string $id): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entri = collect($this->daftarPermintaanDarah ?? [])->firstWhere('id', $id);
         if (!$entri) {
             $this->dispatch('toast', type: 'error', message: 'Entri tidak ditemukan.');
@@ -368,6 +393,7 @@ new class extends Component {
         $this->viewOnly = $this->entryIsFinal($entri);
         $this->resetValidation();
         $this->incrementVersion('modal-permintaan-darah-ri');
+        $this->bukaFormulir();
     }
 
     public function hapusEntri(string $id): void
@@ -461,6 +487,9 @@ new class extends Component {
      =============================== */
     public function cetak(string $id)
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->daftarPermintaanDarah ?? [])->firstWhere('id', $id);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Data permintaan darah tidak ditemukan.');
@@ -519,30 +548,6 @@ new class extends Component {
         $this->prefillDariEmr();
         $this->resetValidation();
         $this->incrementVersion('modal-permintaan-darah-ri');
-        $this->layar = 'daftar';   // mengosongkan formulir = kembali ke daftar
-    }
-
-    /** Layar formulir sedang tampil? Saat terkunci, formulir tak pernah dirender. */
-    public function diForm(): bool
-    {
-        return !$this->isFormLocked && ($this->viewOnly || $this->editingKey !== null || $this->layar === 'form');
-    }
-
-    /** Buka formulir kosong untuk entri baru. */
-    public function tambahEntri(): void
-    {
-        if ($this->isFormLocked || $this->disabled) {
-            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
-            return;
-        }
-        $this->resetFormDarah();
-        $this->layar = 'form';
-    }
-
-    /** Tutup formulir, kembali ke daftar entri. */
-    public function kembaliKeDaftar(): void
-    {
-        $this->resetFormDarah();
     }
 
     /** Set "Diperlukan" (tanggal + jam) baris jenis darah ke waktu sekarang. */
@@ -564,52 +569,142 @@ new class extends Component {
     <x-modul-dokumen.kartu judul="Formulir Permintaan Darah"
         :jumlah="$darahCount"
         satuan="permintaan"
-        :nonaktif="!$riHdrNo">
+        tombol="Isi Formulir Baru" :nonaktif="!$riHdrNo || $isFormLocked">
         <x-slot:deskripsi>Permintaan komponen darah untuk transfusi — ditandatangani dokter peminta lalu dicetak untuk PMI.</x-slot:deskripsi>
-    @php $list = $daftarPermintaanDarah ?? []; @endphp
-    {{-- PRATINJAU ENTRI DI KARTU — ringkasan entri terbaru, tanpa perlu membuka modal --}}
-        <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-            <table class="min-w-full text-sm">
-                <thead class="bg-surface-card dark:bg-gray-800">
-                    <tr class="text-xs font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                        <th class="whitespace-nowrap px-3 py-2 border-b border-hairline dark:border-gray-700">Jenis</th>
-                        <th class="whitespace-nowrap px-3 py-2 border-b border-hairline dark:border-gray-700">Status</th>
-                        <th class="whitespace-nowrap px-3 py-2 border-b border-hairline dark:border-gray-700">Dokter</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse (array_slice(collect($list ?? [])->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->all(), 0, 3) as $row)
-                        @php
-                            $rid = $row['id'] ?? '';
-                            $rf = $row['form'] ?? [];
-                            $final = array_key_exists('finalized', $row) ? (bool) $row['finalized'] : filled(data_get($rf, 'ttd.dokterNama'));
-                            $jenisRingkas = collect($jenisOptions)->filter(fn($l, $k) => !empty(data_get($rf, "jenisDarah.$k.pilih")))->values()->implode(', ');
-                        @endphp
-                        <tr class="border-t border-hairline dark:border-gray-800">
-                            <td class="px-3 py-2 align-middle border-b border-hairline dark:border-gray-700 text-muted dark:text-gray-300">{{ $jenisRingkas ?: '-' }}</td>
-                            <td class="px-3 py-2 align-middle border-b border-hairline dark:border-gray-700">
-                                <x-modul-dokumen.status-entri :final="$final" />
-                            </td>
-                            <td class="px-3 py-2 align-middle border-b border-hairline dark:border-gray-700 text-muted dark:text-gray-300">{{ data_get($rf, 'ttd.dokterNama') ?: '-' }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="3" class="px-3 py-6 text-center text-muted-soft">Belum ada data tersimpan</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        @if (count($list) > 3)
-            <p class="text-xs italic text-muted-soft">+{{ count($list) - 3 }} entri lain — buka untuk melihat semua.</p>
-        @endif
+
+        @php
+            $list = collect($daftarPermintaanDarah ?? [])
+                ->sortByDesc(fn($entri) => strtotime(strtr((string) data_get($entri, 'form.tglPermintaan', ''), '/', '-')))
+                ->sortBy(fn($entri) => $this->entryIsFinal($entri))
+                ->values()
+                ->all();
+        @endphp
+        <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Tanggal', 'Jenis', 'Status', 'Dokter', 'Aksi' => 'text-center w-72']">
+                        @forelse ($list as $row)
+                            @php
+                                $rid = $row['id'] ?? '';
+                                $rf = $row['form'] ?? [];
+                                $final = array_key_exists('finalized', $row) ? (bool) $row['finalized'] : filled(data_get($rf, 'ttd.dokterNama'));
+                                $jenisRingkas = collect($jenisOptions)->filter(fn($l, $k) => !empty(data_get($rf, "jenisDarah.$k.pilih")))->values()->implode(', ');
+                            @endphp
+                            <tbody wire:key="row-darah-{{ $rid }}" x-data="{ open: false }">
+                                <tr @click="open = !open" class="cursor-pointer align-top hover:bg-surface-soft dark:hover:bg-gray-800/60">
+                                    <td class="px-2 py-2 border-b border-hairline dark:border-gray-700 text-center align-middle">
+                                        <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                        </svg>
+                                    </td>
+                                <td class="px-3 py-2 align-middle border-b border-hairline dark:border-gray-700 text-ink dark:text-gray-200">{{ data_get($rf, 'tglPermintaan', '-') ?: '-' }}</td>
+                                <td class="px-3 py-2 align-middle border-b border-hairline dark:border-gray-700 text-muted dark:text-gray-300">{{ $jenisRingkas ?: '-' }}</td>
+                                <td class="px-3 py-2 align-middle border-b border-hairline dark:border-gray-700">
+                                    <x-modul-dokumen.status-entri :final="$final" />
+                                </td>
+                                <td class="px-3 py-2 align-middle border-b border-hairline dark:border-gray-700 text-muted dark:text-gray-300">{{ data_get($rf, 'ttd.dokterNama') ?: '-' }}</td>
+                                <td class="px-3 py-2 text-center align-middle border-b border-hairline dark:border-gray-700 whitespace-nowrap" @click.stop>
+                                    <x-modul-dokumen.aksi-entri jalur="ri" kunci="{{ $rid }}" :final="$final" :terkunci="$isFormLocked"
+                                        :bisaDiubah="filled($rid)"
+                                        lanjut="editEntri"
+                                        lihat="editEntri"
+                                        hapus="hapusEntri"
+                                        judulLihat="Lihat entri terkunci"
+                                        judulBukaKunci="Buka Kunci Permintaan Darah"
+                                        pesanBukaKunci="TTD dokter akan dicabut & entri kembali menjadi draft untuk dikoreksi. Lanjutkan?"
+                                        konfirmasiHapus="Hapus permintaan darah ini?" />
+                                </td>
+                                </tr>
+
+                                {{-- DETAIL (expand) --}}
+                                <tr x-show="open" x-cloak>
+                                    <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
+                                        <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diagnosa Sementara</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    {{ data_get($rf, 'diagnosaSementara') ?: '-' }}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Transfusi Sebelumnya</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    {{ $transfusiOptions[data_get($rf, 'transfusiSebelumnya')] ?? '-' }}
+                                                </dd>
+                                            </div>
+                                            <div class="md:col-span-2">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Indikasi Transfusi</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    <span class="whitespace-pre-line">{{ data_get($rf, 'indikasiTransfusi') ?: '-' }}</span>
+                                                </dd>
+                                            </div>
+                                            <div class="md:col-span-2">
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Darah yang Diminta</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    @php $adaJenis = false; @endphp
+                                                    @foreach ($jenisOptions as $kodeJenis => $labelJenis)
+                                                        @continue(empty(data_get($rf, "jenisDarah.$kodeJenis.pilih")))
+                                                        @php
+                                                            $adaJenis = true;
+                                                            $barisJenis = (array) data_get($rf, "jenisDarah.$kodeJenis", []);
+                                                            $golonganRhesus = trim(($barisJenis['golongan'] ?? '') . ' ' . ($barisJenis['rhesus'] ?? ''));
+                                                            $jumlahSatuan = trim(($barisJenis['jumlah'] ?? '') . ' ' . ($barisJenis['satuan'] ?? ''));
+                                                            $keteranganLainnya = collect([$barisJenis['ket1'] ?? null, $barisJenis['ket2'] ?? null])->filter(fn($bagian) => filled($bagian))->implode(' · ');
+                                                        @endphp
+                                                        <div class="flex flex-wrap items-center gap-2">
+                                                            <span class="font-medium">{{ $labelJenis }}</span>
+                                                            @if ($keteranganLainnya)
+                                                                <span class="text-muted dark:text-gray-400">{{ $keteranganLainnya }}</span>
+                                                            @endif
+                                                            @if ($golonganRhesus !== '')
+                                                                <span>Gol. {{ $golonganRhesus }}</span>
+                                                            @endif
+                                                            @if ($jumlahSatuan !== '')
+                                                                <span>{{ $jumlahSatuan }}</span>
+                                                            @endif
+                                                            @if (filled($barisJenis['diperlukan'] ?? null))
+                                                                <span class="text-muted dark:text-gray-400">diperlukan {{ $barisJenis['diperlukan'] }}</span>
+                                                            @endif
+                                                        </div>
+                                                    @endforeach
+                                                    @unless ($adaJenis)
+                                                        -
+                                                    @endunless
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Dokter Peminta</dt>
+                                                <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                    {{ data_get($rf, 'ttd.dokterNama') ?: '-' }}
+                                                    @if (filled(data_get($rf, 'ttd.dokterDate')))
+                                                        <span class="text-muted">({{ data_get($rf, 'ttd.dokterDate') }})</span>
+                                                    @endif
+                                                </dd>
+                                            </div>
+                                        </dl>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        @empty
+                            <tbody>
+                                <tr>
+                                    <td colspan="6" class="px-3 py-6 text-center text-muted-soft">Belum ada permintaan darah.</td>
+                                </tr>
+                            </tbody>
+                        @endforelse
+        </x-modul-dokumen.tabel-daftar>
+
     </x-modul-dokumen.kartu>
 
-    <x-modal name="rm-permintaan-darah-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-full"
-            wire:key="{{ $this->renderKey('modal-permintaan-darah-ri', [$riHdrNo ?? 'new']) }}">
+    <x-modal name="rm-permintaan-darah-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="rm-permintaan-darah-ri-{{ $riHdrNo ?? 'init' }}" wireKey="rm-permintaan-darah-ri-{{ $riHdrNo ?? 'init' }}-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Formulir Permintaan Darah', 'saveEvent' => 'simpan-permintaan-darah-ri']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:permintaan-darah-ri-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        <div class="flex flex-col flex-1"
+            wire:key="{{ $this->renderKey('modal-permintaan-darah-ri', [$riHdrNo ?? 'new']) }}"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
 
-            <x-modul-dokumen.header judul="Formulir Permintaan Darah"
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Formulir Permintaan Darah"
                 ikon="M12 3s5.5 6.3 5.5 10a5.5 5.5 0 11-11 0C6.5 9.3 12 3 12 3z"
                 jalur="RI" :jumlah="count($daftarPermintaanDarah ?? [])" :readOnly="$isFormLocked">
                 Permintaan darah &amp; komponen darah — Rawat Inap
@@ -633,7 +728,6 @@ new class extends Component {
                 @endif
 
                 {{-- ── BAGIAN 1: DATA KLINIS ── --}}
-                @if ($this->diForm())
                 <x-border-form title="Data Klinis Pasien" align="start" bgcolor="bg-surface-soft">
                     <fieldset @disabled($formReadOnly)>
                         <div class="grid grid-cols-1 gap-3 mt-3 md:grid-cols-2 xl:grid-cols-4 items-start">
@@ -809,137 +903,14 @@ new class extends Component {
                     </div>
                 </x-border-form>
 
-                {{-- ── DAFTAR PERMINTAAN ── --}}
-                @endif
-                @unless ($this->diForm())
-                @php $list = $daftarPermintaanDarah ?? []; @endphp
-                <x-modul-dokumen.tabel-daftar :kolom="['', 'Tanggal', 'Jenis', 'Status', 'Dokter', 'Aksi' => 'text-center w-72']">
-                                @forelse ($list as $row)
-                                    @php
-                                        $rid = $row['id'] ?? '';
-                                        $rf = $row['form'] ?? [];
-                                        $final = array_key_exists('finalized', $row) ? (bool) $row['finalized'] : filled(data_get($rf, 'ttd.dokterNama'));
-                                        $jenisRingkas = collect($jenisOptions)->filter(fn($l, $k) => !empty(data_get($rf, "jenisDarah.$k.pilih")))->values()->implode(', ');
-                                    @endphp
-                                    <tbody wire:key="row-darah-{{ $rid }}" x-data="{ open: false }">
-                                        <tr @click="open = !open" class="cursor-pointer align-top hover:bg-surface-soft dark:hover:bg-gray-800/60">
-                                            <td class="px-2 py-2 border-b border-hairline dark:border-gray-700 text-center align-middle">
-                                                <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                                                </svg>
-                                            </td>
-                                        <td class="px-3 py-2 align-middle border-b border-hairline dark:border-gray-700 text-ink dark:text-gray-200">{{ data_get($rf, 'tglPermintaan', '-') ?: '-' }}</td>
-                                        <td class="px-3 py-2 align-middle border-b border-hairline dark:border-gray-700 text-muted dark:text-gray-300">{{ $jenisRingkas ?: '-' }}</td>
-                                        <td class="px-3 py-2 align-middle border-b border-hairline dark:border-gray-700">
-                                            <x-modul-dokumen.status-entri :final="$final" />
-                                        </td>
-                                        <td class="px-3 py-2 align-middle border-b border-hairline dark:border-gray-700 text-muted dark:text-gray-300">{{ data_get($rf, 'ttd.dokterNama') ?: '-' }}</td>
-                                        <td class="px-3 py-2 text-center align-middle border-b border-hairline dark:border-gray-700 whitespace-nowrap" @click.stop>
-                                            <x-modul-dokumen.aksi-entri jalur="ri" kunci="{{ $rid }}" :final="$final" :terkunci="$isFormLocked"
-                                                :bisaDiubah="filled($rid)"
-                                                lanjut="editEntri"
-                                                lihat="editEntri"
-                                                hapus="hapusEntri"
-                                                judulLihat="Lihat entri terkunci"
-                                                judulBukaKunci="Buka Kunci Permintaan Darah"
-                                                pesanBukaKunci="TTD dokter akan dicabut & entri kembali menjadi draft untuk dikoreksi. Lanjutkan?"
-                                                konfirmasiHapus="Hapus permintaan darah ini?" />
-                                        </td>
-                                        </tr>
-
-                                        {{-- DETAIL (expand) --}}
-                                        <tr x-show="open" x-cloak>
-                                            <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
-                                                <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diagnosa Sementara</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            {{ data_get($rf, 'diagnosaSementara') ?: '-' }}
-                                                        </dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Transfusi Sebelumnya</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            {{ $transfusiOptions[data_get($rf, 'transfusiSebelumnya')] ?? '-' }}
-                                                        </dd>
-                                                    </div>
-                                                    <div class="md:col-span-2">
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Indikasi Transfusi</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            <span class="whitespace-pre-line">{{ data_get($rf, 'indikasiTransfusi') ?: '-' }}</span>
-                                                        </dd>
-                                                    </div>
-                                                    <div class="md:col-span-2">
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Darah yang Diminta</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            @php $adaJenis = false; @endphp
-                                                            @foreach ($jenisOptions as $kodeJenis => $labelJenis)
-                                                                @continue(empty(data_get($rf, "jenisDarah.$kodeJenis.pilih")))
-                                                                @php
-                                                                    $adaJenis = true;
-                                                                    $barisJenis = (array) data_get($rf, "jenisDarah.$kodeJenis", []);
-                                                                    $golonganRhesus = trim(($barisJenis['golongan'] ?? '') . ' ' . ($barisJenis['rhesus'] ?? ''));
-                                                                    $jumlahSatuan = trim(($barisJenis['jumlah'] ?? '') . ' ' . ($barisJenis['satuan'] ?? ''));
-                                                                    $keteranganLainnya = collect([$barisJenis['ket1'] ?? null, $barisJenis['ket2'] ?? null])->filter(fn($bagian) => filled($bagian))->implode(' · ');
-                                                                @endphp
-                                                                <div class="flex flex-wrap items-center gap-2">
-                                                                    <span class="font-medium">{{ $labelJenis }}</span>
-                                                                    @if ($keteranganLainnya)
-                                                                        <span class="text-muted dark:text-gray-400">{{ $keteranganLainnya }}</span>
-                                                                    @endif
-                                                                    @if ($golonganRhesus !== '')
-                                                                        <span>Gol. {{ $golonganRhesus }}</span>
-                                                                    @endif
-                                                                    @if ($jumlahSatuan !== '')
-                                                                        <span>{{ $jumlahSatuan }}</span>
-                                                                    @endif
-                                                                    @if (filled($barisJenis['diperlukan'] ?? null))
-                                                                        <span class="text-muted dark:text-gray-400">diperlukan {{ $barisJenis['diperlukan'] }}</span>
-                                                                    @endif
-                                                                </div>
-                                                            @endforeach
-                                                            @unless ($adaJenis)
-                                                                -
-                                                            @endunless
-                                                        </dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Dokter Peminta</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                                            {{ data_get($rf, 'ttd.dokterNama') ?: '-' }}
-                                                            @if (filled(data_get($rf, 'ttd.dokterDate')))
-                                                                <span class="text-muted">({{ data_get($rf, 'ttd.dokterDate') }})</span>
-                                                            @endif
-                                                        </dd>
-                                                    </div>
-                                                </dl>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                @empty
-                                    <tbody>
-                                        <tr>
-                                            <td colspan="6" class="px-3 py-6 text-center text-muted-soft">Belum ada permintaan darah.</td>
-                                        </tr>
-                                    </tbody>
-                                @endforelse
-                </x-modul-dokumen.tabel-daftar>
-                @endunless
-
             </div>
 
             {{-- FOOTER --}}
-            <x-modul-dokumen.footer :formulir="$this->diForm()" :terkunci="$isFormLocked"
-                :bisaSimpan="!$formReadOnly"
-                :mengedit="$editingKey"
-                selesaiLihat="">
-                <x-slot:tombol>
-                    @if ($editingKey && !$formReadOnly)
-                        <x-secondary-button wire:click="resetFormDarah"><x-ikon nama="batal" /> Batal Edit</x-secondary-button>
-                    @endif
-                </x-slot:tombol>
+            <x-modul-dokumen.footer :lihat="$viewOnly || $isFormLocked" :mengedit="$editingKey">
             </x-modul-dokumen.footer>
 
         </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
     </x-modal>
 </div>

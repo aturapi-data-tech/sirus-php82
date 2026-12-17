@@ -1,6 +1,7 @@
 <?php
 // resources/views/pages/transaksi/ri/emr-ri/modul-dokumen/edukasi-terintegrasi-ri/rm-edukasi-terintegrasi-ri-actions.blade.php
 
+use Livewire\Attributes\On;
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
@@ -46,11 +47,8 @@ new class extends Component {
     // Kunci entri yang sedang diedit (= id entri). null = membuat entri baru.
     public ?string $editingKey = null;
 
-    // Layar aktif di dalam modal: 'daftar' (grid entri) atau 'form' (tambah/edit/lihat).
-    // Formulir SENGAJA tidak nongkrong di layar yang sama dengan daftarnya: dulu form
-    // ikut tampil terus, dan sesudah tersimpan ia dikosongkan diam-diam — petugas
-    // mengira masih formulir yang tadi, mengetik lagi, lalu tersimpan sebagai draft baru.
-    public string $layar = 'daftar';
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
 
     // true = entri terkunci ditampilkan di form dalam mode read-only.
     public bool $viewOnly = false;
@@ -100,28 +98,46 @@ new class extends Component {
 
     public function openModal(): void
     {
-        if (!$this->riHdrNo || $this->disabled) {
+        if (!$this->riHdrNo || $this->disabled || !$this->bacaUlangDokumen()) {
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
             return;
         }
 
-        $data = $this->findDataRI($this->riHdrNo);
-        if ($data) {
-            $this->muatDariDokumen($data);
-            $this->regNo = $data['regNo'] ?? $this->regNo;
-            $this->edukasiTerintegrasi ??= [];
-            $this->isFormLocked = $this->checkEmrRIStatus($this->riHdrNo) || $this->disabled;
-        }
-
-        $this->editingKey = null;
-        $this->viewOnly = false;
         $this->resetFormEdukasi();
-        $this->layar = 'daftar';
+        $this->bukaFormulir();
+    }
 
+    /** Daftar dibaca ulang dari DB: petugas lain bisa saja sudah menambah, mengubah, atau mengunci entri. */
+    private function bacaUlangDokumen(): bool
+    {
+        $data = $this->findDataRI($this->riHdrNo);
+        if (!$data) {
+            $this->dispatch('toast', type: 'error', message: 'Data RI tidak ditemukan.');
+            return false;
+        }
+        $this->muatDariDokumen($data);
+        $this->regNo = $data['regNo'] ?? $this->regNo;
+        $this->edukasiTerintegrasi ??= [];
+        $this->isFormLocked = $this->checkEmrRIStatus($this->riHdrNo) || $this->disabled;
+
+        return true;
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, lanjutan draft, atau hanya lihat). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
         $this->dispatch('open-modal', name: "rm-edukasi-terintegrasi-ri-{$this->riHdrNo}");
     }
 
+    /** Dipanggil sesudah simpan/kunci, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
     public function closeModal(): void
     {
+        $this->resetFormEdukasi();
+        $this->dispatch('edukasi-terintegrasi-ri-bersih');
         $this->dispatch('close-modal', name: "rm-edukasi-terintegrasi-ri-{$this->riHdrNo}");
     }
 
@@ -504,6 +520,7 @@ new class extends Component {
     /* ===============================
      | SIMPAN DRAFT (nyicil, tanpa validasi lengkap)
      =============================== */
+    #[On('simpan-edukasi-terintegrasi-ri')]
     public function saveDraft(): void
     {
         if ($this->isFormLocked || $this->viewOnly) {
@@ -522,9 +539,8 @@ new class extends Component {
 
         try {
             $this->persistEntry($edukasiId, false, 'Simpan draft');
-            // Balik ke daftar, bukan menyisakan formulir kosong yang menyaru formulir tadi.
-            $this->kembaliKeDaftar();
-            $this->dispatch('toast', type: 'success', message: 'Draft tersimpan — ada di daftar. Klik Edit untuk melanjutkan.');
+            $this->closeModal();
+            $this->dispatch('toast', type: 'success', message: 'Draft tersimpan — klik Lanjutkan Pengisian di kartu untuk meneruskan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
@@ -576,7 +592,7 @@ new class extends Component {
 
         try {
             $this->persistEntry($edukasiId, true, 'Kunci (TTD)');
-            $this->kembaliKeDaftar();
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Edukasi ditandatangani & terkunci.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -658,6 +674,9 @@ new class extends Component {
 
     public function editEntry(string $edukasiId): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang.');
             return;
@@ -674,12 +693,15 @@ new class extends Component {
 
         $this->viewOnly = false;
         $this->hydrateFormFromEntry($entri);
-        $this->layar = 'form';
         $this->dispatch('toast', type: 'info', message: 'Draft dimuat untuk dilanjutkan.');
+        $this->bukaFormulir();
     }
 
     public function viewEntry(string $edukasiId): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entri = collect($this->edukasiTerintegrasi ?? [])->firstWhere('id', $edukasiId);
         if (!$entri) {
             $this->dispatch('toast', type: 'error', message: 'Entri tidak ditemukan.');
@@ -688,32 +710,8 @@ new class extends Component {
 
         $this->viewOnly = true;
         $this->hydrateFormFromEntry($entri);
-        $this->layar = 'form';
         $this->dispatch('toast', type: 'info', message: 'Menampilkan entri terkunci (hanya lihat).');
-    }
-
-    /** Layar formulir sedang tampil? Saat terkunci, formulir tak pernah dirender. */
-    public function diForm(): bool
-    {
-        return !$this->isFormLocked && ($this->viewOnly || $this->editingKey !== null || $this->layar === 'form');
-    }
-
-    /** Buka formulir kosong untuk entri baru. */
-    public function tambahEntri(): void
-    {
-        if ($this->isFormLocked || $this->disabled) {
-            $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang — form read-only.');
-            return;
-        }
-        $this->resetFormEdukasi();
-        $this->layar = 'form';
-    }
-
-    /** Tutup formulir, kembali ke daftar entri. Formulir selalu ditinggalkan kosong. */
-    public function kembaliKeDaftar(): void
-    {
-        $this->resetFormEdukasi();   // sudah mengosongkan editingKey, viewOnly, validasi
-        $this->layar = 'daftar';
+        $this->bukaFormulir();
     }
 
     public function removeEdukasiTerintegrasiById(string $edukasiId): void
@@ -749,7 +747,7 @@ new class extends Component {
 
             // bila entri yang dihapus sedang dibuka di form, kosongkan form
             if ($this->editingKey === $edukasiId) {
-                $this->kembaliKeDaftar();
+                $this->resetFormEdukasi();
             }
             $this->afterSave('Data edukasi berhasil dihapus.');
         } catch (\RuntimeException $e) {
@@ -761,6 +759,9 @@ new class extends Component {
 
     public function cetak(string $edukasiId)
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $list = $this->edukasiTerintegrasi ?? [];
         $entry = collect($list)->firstWhere('id', $edukasiId);
         if (!$entry) {
@@ -951,8 +952,7 @@ new class extends Component {
     <x-modul-dokumen.kartu judul="Edukasi Terintegrasi"
         :jumlah="$jumlahEdukasiTerintegrasi"
         satuan="entri"
-        tombol="Buka Edukasi Terintegrasi"
-        :nonaktif="!$riHdrNo">
+        tombol="Isi Formulir Baru" :nonaktif="!$riHdrNo || $isFormLocked">
         <x-slot:deskripsi>Pemberian informasi &amp; edukasi pasien/keluarga — satu formulir terintegrasi antar-PPA (dokter, perawat, gizi, farmasi, dll.), menggantikan form Edukasi Pasien lama.</x-slot:deskripsi>
         <x-slot:ringkasan>
             @if (count($edukasiLama ?? []) > 0)
@@ -961,67 +961,70 @@ new class extends Component {
                 </p>
             @endif
         </x-slot:ringkasan>
+
         @php $list = $edukasiTerintegrasi ?? []; @endphp
-            <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-                <table class="min-w-full text-sm">
-                    <thead class="bg-surface-card dark:bg-gray-800">
-                        <tr class="text-xs font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                            <th class="whitespace-nowrap px-3 py-2 text-sm font-medium text-muted dark:text-gray-400 border-b border-hairline dark:border-gray-700">Tanggal</th>
-                            <th class="whitespace-nowrap px-3 py-2 text-sm font-medium text-muted dark:text-gray-400 border-b border-hairline dark:border-gray-700">Pasien / Keluarga</th>
-                            <th class="whitespace-nowrap px-3 py-2 text-sm font-medium text-muted dark:text-gray-400 border-b border-hairline dark:border-gray-700">Petugas (TTD)</th>
-                            <th class="whitespace-nowrap px-3 py-2 text-sm font-medium text-center text-muted dark:text-gray-400 border-b border-hairline dark:border-gray-700">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse (array_slice(collect($list ?? [])->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->all(), 0, 3) as $entri)
-                            @php
-                                $entriForm  = $entri['form'] ?? [];
-                                $edukasiId    = $entri['id'] ?? null;
-                                $tglEdukasi   = $entriForm['tglEdukasi'] ?? '-';
-                                $isFinal     = $this->entryIsFinal($entri);
-                                // Nama petugas hanya sah bila entri terkunci; draft lama bisa membawa
-                                // stempel tertinggal (bug stempel-sebelum-validasi) → tampilkan "Belum TTD".
-                                $petugasName = $isFinal ? (data_get($entriForm, 'pemberiInformasi.petugasName', '-') ?: '-') : '-';
-                                $pasienNama  = data_get($entriForm, 'ttd.pasienKeluargaNama', '-') ?: '-';
-                                $hasTtd      = !empty(data_get($entriForm, 'ttd.pasienKeluargaTTD'));
+        <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Tanggal', 'Pasien / Keluarga', 'Petugas (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center w-64']">
+                    @forelse (collect($list)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->sortBy(fn($entri) => $this->entryIsFinal($entri))->values()->all() as $entri)
+                        @php
+                            $entriForm  = $entri['form'] ?? [];
+                            $edukasiId    = $entri['id'] ?? null;
+                            $tglEdukasi   = $entriForm['tglEdukasi'] ?? '-';
+                            $isFinal     = $this->entryIsFinal($entri);
+                            // Nama petugas hanya sah bila entri terkunci (draft lama bisa membawa stempel tertinggal).
+                            $petugasName = $isFinal ? (data_get($entriForm, 'pemberiInformasi.petugasName', '-') ?: '-') : '-';
+                            $pasienNama  = data_get($entriForm, 'ttd.pasienKeluargaNama', '-') ?: '-';
+                            $hasTtd      = !empty(data_get($entriForm, 'ttd.pasienKeluargaTTD'));
 
-                                $hambatanEmosionalAda = data_get($entriForm, 'evaluasiAwal.hambatanEmosional.ada');
-                                $keterbatasanFisikAda  = data_get($entriForm, 'evaluasiAwal.keterbatasanFisikKognitif.ada');
-                                $adaHambatanEmosional       = in_array($hambatanEmosionalAda, [true, 1, '1'], true);
-                                $adaKeterbatasanFisik        = in_array($keterbatasanFisikAda, [true, 1, '1'], true);
-                                $isPahamTidak = in_array(data_get($entriForm, 'hasil.paham.ya'), [false, 0, '0'], true);
-                                $alertRow    = $isPahamTidak || $adaHambatanEmosional || $adaKeterbatasanFisik;
+                            $hambatanEmosionalAda = data_get($entriForm, 'evaluasiAwal.hambatanEmosional.ada');
+                            $keterbatasanFisikAda  = data_get($entriForm, 'evaluasiAwal.keterbatasanFisikKognitif.ada');
+                            $adaHambatanEmosional       = in_array($hambatanEmosionalAda, [true, 1, '1'], true);
+                            $adaKeterbatasanFisik        = in_array($keterbatasanFisikAda, [true, 1, '1'], true);
+                            $isPahamTidak = in_array(data_get($entriForm, 'hasil.paham.ya'), [false, 0, '0'], true);
+                            $alertRow    = $isPahamTidak || $adaHambatanEmosional || $adaKeterbatasanFisik;
 
-                                // ringkasan join label
-                                $tujuanTeks = collect($entriForm['tujuan']['opsi'] ?? [])->map(fn($k) => $tujuanList[$k] ?? $k)->implode(', ');
-                                if (!empty($entriForm['tujuan']['lainnya'])) {
-                                    $tujuanTeks = trim($tujuanTeks . ($tujuanTeks ? ', ' : '') . $entriForm['tujuan']['lainnya']);
-                                }
-                                $kebutuhanTeks = collect($entriForm['kebutuhan']['opsi'] ?? [])->map(fn($k) => $kebutuhanList[$k] ?? $k)->implode(', ');
-                                if (!empty($entriForm['kebutuhan']['lainnya'])) {
-                                    $kebutuhanTeks = trim($kebutuhanTeks . ($kebutuhanTeks ? ', ' : '') . $entriForm['kebutuhan']['lainnya']);
-                                }
-                                $metodeTeks = collect($entriForm['metodeMedia']['opsi'] ?? [])->map(fn($k) => $metodeList[$k] ?? $k)->implode(', ');
-                                if (!empty($entriForm['metodeMedia']['lainnya'])) {
-                                    $metodeTeks = trim($metodeTeks . ($metodeTeks ? ', ' : '') . $entriForm['metodeMedia']['lainnya']);
-                                }
-                                $rujukTeks = collect($entriForm['tindakLanjut']['dirujukKe'] ?? [])->map(fn($k) => $rujukList[$k] ?? $k)->implode(', ');
-                                $literasi = data_get($entriForm, 'evaluasiAwal.literasi') ?: '-';
-                                $hubunganLabel = $hubunganOptions[data_get($entriForm, 'ttd.pasienKeluargaHubungan')] ?? data_get($entriForm, 'ttd.pasienKeluargaHubungan', '');
-                                // Entri lama belum punya node sasaran → fallback ke penanda tangan.
-                                $sasaranNama = data_get($entriForm, 'sasaran.nama') ?: $pasienNama;
-                                $sasaranHubunganLabel = $hubunganOptions[data_get($entriForm, 'sasaran.hubungan')] ?? (data_get($entriForm, 'sasaran.hubungan') ?: $hubunganLabel);
-                                $tindakLanjutTanggal    = data_get($entriForm, 'tindakLanjut.edukasiLanjutanTanggal') ?: '-';
-                                $tindakLanjutKeterangan = data_get($entriForm, 'tindakLanjut.edukasiLanjutanKeterangan') ?: '';
-                                $tidakPerluTL = (bool) data_get($entriForm, 'tindakLanjut.tidakPerluTL');
-                            @endphp
-                            <tr class="border-t border-hairline dark:border-gray-800">
-                                <td class="px-3 py-2 font-mono text-muted whitespace-nowrap align-middle dark:text-gray-300">{{ $tglEdukasi }}</td>
-                                <td class="px-3 py-2 font-medium text-ink align-middle dark:text-white">{{ $pasienNama }}</td>
-                                <td class="px-3 py-2 align-middle text-muted dark:text-gray-300">
+                            // ringkasan join label
+                            $tujuanTeks = collect($entriForm['tujuan']['opsi'] ?? [])->map(fn($k) => $tujuanList[$k] ?? $k)->implode(', ');
+                            if (!empty($entriForm['tujuan']['lainnya'])) {
+                                $tujuanTeks = trim($tujuanTeks . ($tujuanTeks ? ', ' : '') . $entriForm['tujuan']['lainnya']);
+                            }
+                            $kebutuhanTeks = collect($entriForm['kebutuhan']['opsi'] ?? [])->map(fn($k) => $kebutuhanList[$k] ?? $k)->implode(', ');
+                            if (!empty($entriForm['kebutuhan']['lainnya'])) {
+                                $kebutuhanTeks = trim($kebutuhanTeks . ($kebutuhanTeks ? ', ' : '') . $entriForm['kebutuhan']['lainnya']);
+                            }
+                            $metodeTeks = collect($entriForm['metodeMedia']['opsi'] ?? [])->map(fn($k) => $metodeList[$k] ?? $k)->implode(', ');
+                            if (!empty($entriForm['metodeMedia']['lainnya'])) {
+                                $metodeTeks = trim($metodeTeks . ($metodeTeks ? ', ' : '') . $entriForm['metodeMedia']['lainnya']);
+                            }
+                            $rujukTeks = collect($entriForm['tindakLanjut']['dirujukKe'] ?? [])->map(fn($k) => $rujukList[$k] ?? $k)->implode(', ');
+                            $literasi = data_get($entriForm, 'evaluasiAwal.literasi') ?: '-';
+                            $hubunganLabel = $hubunganOptions[data_get($entriForm, 'ttd.pasienKeluargaHubungan')] ?? data_get($entriForm, 'ttd.pasienKeluargaHubungan', '');
+                            // Entri lama belum punya node sasaran → fallback ke penanda tangan.
+                            $sasaranNama = data_get($entriForm, 'sasaran.nama') ?: $pasienNama;
+                            $sasaranHubunganLabel = $hubunganOptions[data_get($entriForm, 'sasaran.hubungan')] ?? (data_get($entriForm, 'sasaran.hubungan') ?: $hubunganLabel);
+                            $tindakLanjutTanggal    = data_get($entriForm, 'tindakLanjut.edukasiLanjutanTanggal') ?: '-';
+                            $tindakLanjutKeterangan = data_get($entriForm, 'tindakLanjut.edukasiLanjutanKeterangan') ?: '';
+                            $tidakPerluTL = (bool) data_get($entriForm, 'tindakLanjut.tidakPerluTL');
+                        @endphp
+
+                        <tbody wire:key="edu-terint-{{ $edukasiId ?: $loop->index }}"
+                            {{-- Semua baris mulai TERTUTUP: daftar dipakai untuk memilih entri,
+                                 bukan membaca isinya. Baris teratas yang terbuka sendiri bikin
+                                 grid langsung panjang dan entri lain terdorong keluar layar. --}}
+                            x-data="{ open: false }"
+                            class="border-b border-hairline dark:border-gray-700">
+                            <tr @click="open = !open"
+                                class="cursor-pointer align-top hover:bg-surface-soft dark:hover:bg-gray-800/60 {{ $editingKey && $editingKey === $edukasiId ? 'bg-brand-lime/10 dark:bg-brand-lime/5' : ($alertRow ? 'bg-red-50/50 dark:bg-red-900/10' : '') }}">
+                                <td class="px-2 py-3 text-center align-middle">
+                                    <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                    </svg>
+                                </td>
+                                <td class="px-4 py-3 font-mono text-muted whitespace-nowrap align-middle dark:text-gray-300">{{ $tglEdukasi }}</td>
+                                <td class="px-4 py-3 font-medium text-ink align-middle dark:text-white">{{ $pasienNama }}</td>
+                                <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
                                     <x-modul-dokumen.status-ttd :nama="$petugasName" />
                                 </td>
-                                <td class="px-3 py-2 text-center align-middle">
+                                <td class="px-4 py-3 text-center align-middle">
                                     <div class="flex flex-col items-center gap-1">
                                         <x-modul-dokumen.status-entri :final="$isFinal" />
                                         @if ($alertRow)
@@ -1029,33 +1032,121 @@ new class extends Component {
                                         @endif
                                     </div>
                                 </td>
+                                <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
+                                    <x-modul-dokumen.aksi-entri jalur="ri" kunci="{{ $edukasiId }}" :final="$isFinal" :terkunci="$isFormLocked"
+                                        :bisaDiubah="filled($edukasiId)"
+                                        hapus="removeEdukasiTerintegrasiById"
+                                        judulLihat="Lihat detail (read-only)"
+                                        judulBukaKunci="Buka Kunci Edukasi Terintegrasi"
+                                        pesanBukaKunci="TTD petugas akan dicabut & entri kembali menjadi draft untuk dikoreksi. TTD pasien/keluarga tetap. Lanjutkan?"
+                                        konfirmasiHapus="Hapus data edukasi terintegrasi ini?" />
+                                </td>
                             </tr>
-                        @empty
-                            <tr>
-                                <td colspan="4" class="px-3 py-6 text-center text-muted-soft">Belum ada data tersimpan</td>
+
+                            {{-- DETAIL (expand) --}}
+                            <tr x-show="open" x-cloak>
+                                <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
+                                    <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+                                        <div class="md:col-span-2">
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tujuan Edukasi</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $tujuanTeks ?: '-' }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Evaluasi Awal</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                Literasi: {{ $literasi }};
+                                                Hambatan emosional: {{ $adaHambatanEmosional ? 'Ada' : 'Tidak' }};
+                                                Keterbatasan fisik/kognitif: {{ $adaKeterbatasanFisik ? 'Ada' : 'Tidak' }}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kebutuhan Edukasi</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $kebutuhanTeks ?: '-' }}</dd>
+                                        </div>
+                                        <div class="md:col-span-2">
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Materi / Topik Edukasi</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                {{ data_get($entriForm, 'materi.topik') ?: '-' }}
+                                                @if (filled(data_get($entriForm, 'materi.keterangan')))
+                                                    <div class="whitespace-pre-line text-muted dark:text-gray-300">{{ data_get($entriForm, 'materi.keterangan') }}</div>
+                                                @endif
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Metode & Media</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $metodeTeks ?: '-' }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Hasil Edukasi</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                @foreach ($hasilList as $hasilKey => $hasilLabel)
+                                                    @php
+                                                        $hasilNilai = data_get($entriForm, "hasil.$hasilKey.ya");
+                                                        $hasilKeterangan = data_get($entriForm, "hasil.$hasilKey.keterangan");
+                                                    @endphp
+                                                    @if (!is_null($hasilNilai) && $hasilNilai !== '')
+                                                        <div>
+                                                            {{ $hasilLabel }}: <strong>{{ in_array($hasilNilai, [true, 1, '1'], true) ? 'Ya' : 'Tidak' }}</strong>
+                                                            @if (filled($hasilKeterangan)) &mdash; {{ $hasilKeterangan }} @endif
+                                                        </div>
+                                                    @endif
+                                                @endforeach
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tindak Lanjut</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                @if ($tidakPerluTL)
+                                                    Tidak diperlukan tindak lanjut
+                                                @else
+                                                    Edukasi lanjutan: {{ $tindakLanjutTanggal }}@if ($tindakLanjutKeterangan) &mdash; {{ $tindakLanjutKeterangan }}@endif @if ($rujukTeks); Rujuk ke: {{ $rujukTeks }}@endif
+                                                @endif
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Sasaran Edukasi</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $sasaranNama }}@if ($sasaranHubunganLabel) <span class="text-muted">({{ $sasaranHubunganLabel }})</span>@endif</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Penanda Tangan</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $pasienNama }}@if ($hubunganLabel) <span class="text-muted">({{ $hubunganLabel }})</span>@endif</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">TTD Pasien / Keluarga</dt>
+                                            <dd class="mt-0.5">
+                                                <x-modul-dokumen.status-ttd :sudah="$hasTtd" gaya="biasa" />
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </td>
                             </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-            @if (count($list) > 3)
-                <p class="mt-2 text-xs italic text-muted-soft">+{{ count($list) - 3 }} entri lain — buka untuk melihat semua.</p>
-            @endif
+                        </tbody>
+                    @empty
+                        <x-modul-dokumen.baris-kosong :kolom="6" pesan="Belum ada data edukasi terintegrasi." />
+                    @endforelse
+        </x-modul-dokumen.tabel-daftar>
+
     </x-modul-dokumen.kartu>
 
     {{-- MODAL FORM --}}
-    <x-modal name="rm-edukasi-terintegrasi-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-full">
-            <x-modul-dokumen.header judul="Edukasi Terintegrasi"
+    <x-modal name="rm-edukasi-terintegrasi-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="rm-edukasi-terintegrasi-ri-{{ $riHdrNo ?? 'init' }}" wireKey="rm-edukasi-terintegrasi-ri-{{ $riHdrNo ?? 'init' }}-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Edukasi Terintegrasi', 'saveEvent' => 'simpan-edukasi-terintegrasi-ri']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:edukasi-terintegrasi-ri-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        <div class="flex flex-col flex-1"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')"
+            x-on:pointerup="if ($event.target.tagName === 'CANVAS') markDirty('formulir')">
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Edukasi Terintegrasi"
                 ikon="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
                 :jumlah="$jumlahEdukasiTerintegrasi" :readOnly="$isFormLocked">
                 Edukasi pasien &amp; keluarga oleh seluruh profesi — kebutuhan, metode, hasil, dan tindak lanjutnya.
                 <x-slot:badge>
-                    @if ($this->diForm())
                     <x-badge class="shrink-0 whitespace-nowrap" :variant="$viewOnly ? 'info' : ($editingKey ? 'warning' : 'success')">
                     {{ $viewOnly ? 'Mode: Lihat' : ($editingKey ? 'Mode: Edit' : 'Mode: Tambah') }}
                     </x-badge>
-                    @endif
                 </x-slot:badge>
             </x-modul-dokumen.header>
 
@@ -1083,16 +1174,15 @@ new class extends Component {
         </div>
     @endif
 
-    @if ($this->diForm() && $viewOnly)
+    @if ($viewOnly)
         <x-modul-dokumen.banner jenis="lihat" class="mb-2">
-            Menampilkan entri terkunci (hanya lihat) — klik <strong>Kembali ke Daftar</strong> untuk keluar.
+            Menampilkan entri terkunci (hanya lihat) — klik <strong>Tutup</strong> untuk keluar.
         </x-modul-dokumen.banner>
-    @elseif ($this->diForm() && $editingKey)
+    @elseif ($editingKey)
         <x-modul-dokumen.banner jenis="lanjut" class="mb-2" />
     @endif
 
-    {{-- ═══════════════ FORM ENTRY (layar 'form' saja) ═══════════════ --}}
-    @if ($this->diForm())
+    {{-- ═══════════════ FORM ENTRY ═══════════════ --}}
         <x-border-form title="Formulir Edukasi Terintegrasi Pasien & Keluarga" align="start" bgcolor="bg-surface-soft">
             <fieldset @disabled($formReadOnly)>
             <div class="mt-3 space-y-5">
@@ -1511,184 +1601,15 @@ new class extends Component {
             </div>
             </fieldset>
         </x-border-form>
-    @endif
-
-    {{-- ═══════════════ LIST RIWAYAT (layar 'daftar' saja) ═══════════════ --}}
-    @unless ($this->diForm())
-    @php $list = $edukasiTerintegrasi ?? []; @endphp
-    <x-modul-dokumen.tabel-daftar :kolom="['', 'Tanggal', 'Pasien / Keluarga', 'Petugas (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center w-64']">
-                @forelse (collect($list)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->all() as $entri)
-                    @php
-                        $entriForm  = $entri['form'] ?? [];
-                        $edukasiId    = $entri['id'] ?? null;
-                        $tglEdukasi   = $entriForm['tglEdukasi'] ?? '-';
-                        $isFinal     = $this->entryIsFinal($entri);
-                        // Nama petugas hanya sah bila entri terkunci (draft lama bisa membawa stempel tertinggal).
-                        $petugasName = $isFinal ? (data_get($entriForm, 'pemberiInformasi.petugasName', '-') ?: '-') : '-';
-                        $pasienNama  = data_get($entriForm, 'ttd.pasienKeluargaNama', '-') ?: '-';
-                        $hasTtd      = !empty(data_get($entriForm, 'ttd.pasienKeluargaTTD'));
-
-                        $hambatanEmosionalAda = data_get($entriForm, 'evaluasiAwal.hambatanEmosional.ada');
-                        $keterbatasanFisikAda  = data_get($entriForm, 'evaluasiAwal.keterbatasanFisikKognitif.ada');
-                        $adaHambatanEmosional       = in_array($hambatanEmosionalAda, [true, 1, '1'], true);
-                        $adaKeterbatasanFisik        = in_array($keterbatasanFisikAda, [true, 1, '1'], true);
-                        $isPahamTidak = in_array(data_get($entriForm, 'hasil.paham.ya'), [false, 0, '0'], true);
-                        $alertRow    = $isPahamTidak || $adaHambatanEmosional || $adaKeterbatasanFisik;
-
-                        // ringkasan join label
-                        $tujuanTeks = collect($entriForm['tujuan']['opsi'] ?? [])->map(fn($k) => $tujuanList[$k] ?? $k)->implode(', ');
-                        if (!empty($entriForm['tujuan']['lainnya'])) {
-                            $tujuanTeks = trim($tujuanTeks . ($tujuanTeks ? ', ' : '') . $entriForm['tujuan']['lainnya']);
-                        }
-                        $kebutuhanTeks = collect($entriForm['kebutuhan']['opsi'] ?? [])->map(fn($k) => $kebutuhanList[$k] ?? $k)->implode(', ');
-                        if (!empty($entriForm['kebutuhan']['lainnya'])) {
-                            $kebutuhanTeks = trim($kebutuhanTeks . ($kebutuhanTeks ? ', ' : '') . $entriForm['kebutuhan']['lainnya']);
-                        }
-                        $metodeTeks = collect($entriForm['metodeMedia']['opsi'] ?? [])->map(fn($k) => $metodeList[$k] ?? $k)->implode(', ');
-                        if (!empty($entriForm['metodeMedia']['lainnya'])) {
-                            $metodeTeks = trim($metodeTeks . ($metodeTeks ? ', ' : '') . $entriForm['metodeMedia']['lainnya']);
-                        }
-                        $rujukTeks = collect($entriForm['tindakLanjut']['dirujukKe'] ?? [])->map(fn($k) => $rujukList[$k] ?? $k)->implode(', ');
-                        $literasi = data_get($entriForm, 'evaluasiAwal.literasi') ?: '-';
-                        $hubunganLabel = $hubunganOptions[data_get($entriForm, 'ttd.pasienKeluargaHubungan')] ?? data_get($entriForm, 'ttd.pasienKeluargaHubungan', '');
-                        // Entri lama belum punya node sasaran → fallback ke penanda tangan.
-                        $sasaranNama = data_get($entriForm, 'sasaran.nama') ?: $pasienNama;
-                        $sasaranHubunganLabel = $hubunganOptions[data_get($entriForm, 'sasaran.hubungan')] ?? (data_get($entriForm, 'sasaran.hubungan') ?: $hubunganLabel);
-                        $tindakLanjutTanggal    = data_get($entriForm, 'tindakLanjut.edukasiLanjutanTanggal') ?: '-';
-                        $tindakLanjutKeterangan = data_get($entriForm, 'tindakLanjut.edukasiLanjutanKeterangan') ?: '';
-                        $tidakPerluTL = (bool) data_get($entriForm, 'tindakLanjut.tidakPerluTL');
-                    @endphp
-
-                    <tbody wire:key="edu-terint-{{ $edukasiId ?: $loop->index }}"
-                        {{-- Semua baris mulai TERTUTUP: daftar dipakai untuk memilih entri,
-                             bukan membaca isinya. Baris teratas yang terbuka sendiri bikin
-                             grid langsung panjang dan entri lain terdorong keluar layar. --}}
-                        x-data="{ open: false }"
-                        class="border-b border-hairline dark:border-gray-700">
-                        <tr @click="open = !open"
-                            class="cursor-pointer align-top hover:bg-surface-soft dark:hover:bg-gray-800/60 {{ $editingKey && $editingKey === $edukasiId ? 'bg-brand-lime/10 dark:bg-brand-lime/5' : ($alertRow ? 'bg-red-50/50 dark:bg-red-900/10' : '') }}">
-                            <td class="px-2 py-3 text-center align-middle">
-                                <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                                </svg>
-                            </td>
-                            <td class="px-4 py-3 font-mono text-muted whitespace-nowrap align-middle dark:text-gray-300">{{ $tglEdukasi }}</td>
-                            <td class="px-4 py-3 font-medium text-ink align-middle dark:text-white">{{ $pasienNama }}</td>
-                            <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
-                                <x-modul-dokumen.status-ttd :nama="$petugasName" />
-                            </td>
-                            <td class="px-4 py-3 text-center align-middle">
-                                <div class="flex flex-col items-center gap-1">
-                                    <x-modul-dokumen.status-entri :final="$isFinal" />
-                                    @if ($alertRow)
-                                        <x-badge variant="danger">⚠ Risiko</x-badge>
-                                    @endif
-                                </div>
-                            </td>
-                            <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
-                                <x-modul-dokumen.aksi-entri jalur="ri" kunci="{{ $edukasiId }}" :final="$isFinal" :terkunci="$isFormLocked"
-                                    :bisaDiubah="filled($edukasiId)"
-                                    hapus="removeEdukasiTerintegrasiById"
-                                    judulLihat="Lihat detail (read-only) di form atas"
-                                    judulBukaKunci="Buka Kunci Edukasi Terintegrasi"
-                                    pesanBukaKunci="TTD petugas akan dicabut & entri kembali menjadi draft untuk dikoreksi. TTD pasien/keluarga tetap. Lanjutkan?"
-                                    konfirmasiHapus="Hapus data edukasi terintegrasi ini?" />
-                            </td>
-                        </tr>
-
-                        {{-- DETAIL (expand) --}}
-                        <tr x-show="open" x-cloak>
-                            <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
-                                <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
-                                    <div class="md:col-span-2">
-                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tujuan Edukasi</dt>
-                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $tujuanTeks ?: '-' }}</dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Evaluasi Awal</dt>
-                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                            Literasi: {{ $literasi }};
-                                            Hambatan emosional: {{ $adaHambatanEmosional ? 'Ada' : 'Tidak' }};
-                                            Keterbatasan fisik/kognitif: {{ $adaKeterbatasanFisik ? 'Ada' : 'Tidak' }}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kebutuhan Edukasi</dt>
-                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $kebutuhanTeks ?: '-' }}</dd>
-                                    </div>
-                                    <div class="md:col-span-2">
-                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Materi / Topik Edukasi</dt>
-                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                            {{ data_get($entriForm, 'materi.topik') ?: '-' }}
-                                            @if (filled(data_get($entriForm, 'materi.keterangan')))
-                                                <div class="whitespace-pre-line text-muted dark:text-gray-300">{{ data_get($entriForm, 'materi.keterangan') }}</div>
-                                            @endif
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Metode & Media</dt>
-                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $metodeTeks ?: '-' }}</dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Hasil Edukasi</dt>
-                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                            @foreach ($hasilList as $hasilKey => $hasilLabel)
-                                                @php
-                                                    $hasilNilai = data_get($entriForm, "hasil.$hasilKey.ya");
-                                                    $hasilKeterangan = data_get($entriForm, "hasil.$hasilKey.keterangan");
-                                                @endphp
-                                                @if (!is_null($hasilNilai) && $hasilNilai !== '')
-                                                    <div>
-                                                        {{ $hasilLabel }}: <strong>{{ in_array($hasilNilai, [true, 1, '1'], true) ? 'Ya' : 'Tidak' }}</strong>
-                                                        @if (filled($hasilKeterangan)) &mdash; {{ $hasilKeterangan }} @endif
-                                                    </div>
-                                                @endif
-                                            @endforeach
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tindak Lanjut</dt>
-                                        <dd class="mt-0.5 text-ink dark:text-gray-200">
-                                            @if ($tidakPerluTL)
-                                                Tidak diperlukan tindak lanjut
-                                            @else
-                                                Edukasi lanjutan: {{ $tindakLanjutTanggal }}@if ($tindakLanjutKeterangan) &mdash; {{ $tindakLanjutKeterangan }}@endif @if ($rujukTeks); Rujuk ke: {{ $rujukTeks }}@endif
-                                            @endif
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Sasaran Edukasi</dt>
-                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $sasaranNama }}@if ($sasaranHubunganLabel) <span class="text-muted">({{ $sasaranHubunganLabel }})</span>@endif</dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Penanda Tangan</dt>
-                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $pasienNama }}@if ($hubunganLabel) <span class="text-muted">({{ $hubunganLabel }})</span>@endif</dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">TTD Pasien / Keluarga</dt>
-                                        <dd class="mt-0.5">
-                                            <x-modul-dokumen.status-ttd :sudah="$hasTtd" gaya="biasa" />
-                                        </dd>
-                                    </div>
-                                </dl>
-                            </td>
-                        </tr>
-                    </tbody>
-                @empty
-                    <x-modul-dokumen.baris-kosong :kolom="6" pesan="Belum ada data edukasi terintegrasi." />
-                @endforelse
-    </x-modul-dokumen.tabel-daftar>
-    @endunless
 
             </div>{{-- /konten flex-1 --}}
 
             {{-- ══ FOOTER STICKY (anak langsung modal-body → selalu terlihat) ══ --}}
-            <x-modul-dokumen.footer :formulir="$this->diForm()" :terkunci="$isFormLocked"
-                :lihat="$viewOnly"
-                :mengedit="$editingKey"
-                selesaiLihat="">
+            <x-modul-dokumen.footer :lihat="$viewOnly || $isFormLocked" :mengedit="$editingKey">
                 Simpan draft dulu; setelah TTD pasien/keluarga, <strong>kunci</strong> lewat tombol <strong>TTD Petugas &amp; Kunci</strong>.
             </x-modul-dokumen.footer>
         </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
     </x-modal>
 </div>

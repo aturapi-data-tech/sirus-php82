@@ -1,12 +1,12 @@
                         {{-- ══ DAFTAR PENGKAJIAN TERSIMPAN (expandable) ══ --}}
-                        <x-modul-dokumen.tabel-daftar :kolom="['', 'Tanggal', 'Rencana Operasi', 'TTD (3 Pihak)', 'Status' => 'text-center', 'Aksi' => 'text-center w-64']">
-                                        @forelse (collect($preOpList)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->all() as $entry)
+                        <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Tanggal', 'Rencana Operasi', 'TTD (3 Pihak)', 'Status' => 'text-center', 'Aksi' => 'text-center w-64']">
+                                        @forelse (collect($preOpList)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->sortBy(fn($entri) => $this->entryIsFinal($entri))->values()->all() as $entry)
                                             @php
                                                 $isFinal = $this->entryIsFinal($entry);
                                                 $rowKey = $entry['createdAt'] ?? '';
                                                 $entryTtdCount = collect(['ttdPerawatRuangan', 'ttdPerawatKamarBedah', 'ttdDokterOperator'])->filter(fn($k) => !empty($entry[$k]))->count();
                                             @endphp
-                                            <tbody x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
+                                            <tbody wire:key="pengkajian-pre-op-rj-entri-{{ $rowKey ?: $loop->index }}" x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
                                                 <tr @click="open = !open"
                                                     class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800 {{ $editingKey && $editingKey === $rowKey ? 'bg-brand-lime/10 dark:bg-brand-lime/5' : '' }}">
                                                     <td class="px-2 py-3 text-center align-middle">
@@ -28,7 +28,7 @@
                                                     </td>
                                                     <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
                                                         <x-modul-dokumen.aksi-entri jalur="rj" kunci="{{ $rowKey }}" :final="$isFinal" :terkunci="$isFormLocked"
-                                                            judulLihat="Lihat detail (read-only) di form atas"
+                                                            judulLihat="Lihat detail (read-only)"
                                                             judulBukaKunci="Buka Kunci Pengkajian Pre Operasi"
                                                             pesanBukaKunci="KETIGA TTD (Perawat Ruangan, Perawat Kamar Bedah, Dokter Operator) akan dicabut & entri kembali menjadi Draft — proses TTD diulang dari awal. Lanjutkan?"
                                                             konfirmasiHapus="Yakin hapus pengkajian ini?" />
