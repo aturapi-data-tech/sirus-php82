@@ -805,8 +805,7 @@ new class extends Component {
                                 <div class="{{ $s['wrap'] }} pl-3 py-1 rounded-r-md">
                                     <span class="font-bold {{ $s['text'] }}">{{ $s['lbl'] }}</span>
                                     <span class="text-muted"> — {{ $s['name'] }}</span>
-                                    <p class="mt-0.5 text-body dark:text-gray-300 whitespace-pre-wrap leading-relaxed">
-                                        {{ trim($sbar['sbar'][$k] ?? '') ?: '-' }}</p>
+                                    <p class="mt-0.5 text-body dark:text-gray-300 whitespace-pre-wrap leading-relaxed">{{ trim($sbar['sbar'][$k] ?? '') ?: '-' }}</p>
                                 </div>
                             @endforeach
                         </div>

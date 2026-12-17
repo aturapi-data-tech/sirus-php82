@@ -994,7 +994,7 @@ new class extends Component {
                                 <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
                                     <x-modul-dokumen.aksi-entri jalur="ri" kunci="{{ $rowKey }}" :final="$rowFinal" :terkunci="$isFormLocked"
                                         judulLihat="Lihat entri terkunci"
-                                        judulBukaKunci="Buka Kunci Surveilans IADP &amp; Plebitis"
+                                        judulBukaKunci="Buka Kunci Surveilans IADP & Plebitis"
                                         pesanBukaKunci="Buka kunci entri surveilans ini? TTD petugas akan dicabut."
                                         konfirmasiHapus="Yakin hapus entri surveilans ini?" />
                                 </td>
@@ -1103,7 +1103,7 @@ new class extends Component {
                             </tr>
                         </tbody>
                     @empty
-                        <x-modul-dokumen.baris-kosong :kolom="7" pesan="Belum ada entri surveilans IADP &amp; plebitis." />
+                        <x-modul-dokumen.baris-kosong :kolom="7" pesan="Belum ada entri surveilans IADP & plebitis." />
                     @endforelse
         </x-modul-dokumen.tabel-daftar>
 
