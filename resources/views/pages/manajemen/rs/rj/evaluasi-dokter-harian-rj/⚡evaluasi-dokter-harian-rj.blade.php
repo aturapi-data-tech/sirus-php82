@@ -21,6 +21,7 @@ new class extends Component {
     /** Batas outlier, sama dengan Laporan Task ID (4 jam). */
     private const DETIK_MAKSIMAL = 14400;
 
+    public string $searchKeyword = ''; // nama dokter / poli
     public string $filterTanggal = ''; // dd/mm/yyyy
     public string $filterPoli = '';
     public string $filterKlaim = ''; // '' | BPJS | UMUM
@@ -32,14 +33,8 @@ new class extends Component {
 
     public function resetFilters(): void
     {
-        $this->reset(['filterPoli', 'filterKlaim']);
+        $this->reset(['searchKeyword', 'filterPoli', 'filterKlaim']);
         $this->filterTanggal = Carbon::now()->format('d/m/Y');
-    }
-
-    public function geserTanggal(int $jumlahHari): void
-    {
-        $tanggal = $this->tanggal() ?? Carbon::now();
-        $this->filterTanggal = $tanggal->addDays($jumlahHari <=> 0)->format('d/m/Y');
     }
 
     /** null = isian belum berupa tanggal yang sah (mis. sedang diketik). */
@@ -71,6 +66,7 @@ new class extends Component {
             return collect();
         }
 
+        $keyword = mb_strtoupper(trim($this->searchKeyword));
         $jadwalList = $this->jadwalPerDokter($tanggal);
         $kunjunganList = $this->kunjunganPerDokter($tanggal);
 
@@ -79,6 +75,7 @@ new class extends Component {
             ->merge($kunjunganList->keys())
             ->unique()
             ->map(fn($kunci) => $this->susunBaris($kunci, $jadwalList->get($kunci), $kunjunganList->get($kunci, collect())))
+            ->filter(fn($row) => $keyword === '' || str_contains(mb_strtoupper($row['drName'] . ' ' . $row['poliDesc']), $keyword))
             ->sortBy([['poliDesc', 'asc'], ['drName', 'asc']])
             ->values();
     }
@@ -141,7 +138,10 @@ new class extends Component {
         $dihitungList = $kunjunganList->where('dihitung', true);
         $kuota = $jadwalList ? (int) $jadwalList->sum('kuota') : null;
         $jumlahPasien = $kunjunganList->count();
+        $jumlahSelesai = $kunjunganList->whereNotNull('lamaDetik')->count();
         $detikTerpakai = $this->detikTerpakai($dihitungList);
+        // Kurang dari separuh waktunya bisa dipakai → waktu per pasien tidak mewakili dokter itu.
+        $waktuMewakili = $dihitungList->isNotEmpty() && $dihitungList->count() * 2 >= $jumlahSelesai;
 
         return [
             'kunci' => $kunci,
@@ -151,13 +151,13 @@ new class extends Component {
             'kuota' => $kuota,
             'jumlahPasien' => $jumlahPasien,
             'persenKuota' => $kuota ? (int) round(($jumlahPasien / $kuota) * 100) : null,
-            'jumlahSelesai' => $kunjunganList->whereNotNull('lamaDetik')->count(),
+            'jumlahSelesai' => $jumlahSelesai,
             'jumlahDihitung' => $dihitungList->count(),
             'pasienPertama' => $dihitungList->min('masukPoli')?->format('H:i'),
             'pasienTerakhir' => $dihitungList->max('keluarPoli')?->format('H:i'),
             'rataDetik' => $dihitungList->avg('lamaDetik'),
-            'detikTerpakai' => $detikTerpakai ?: null,
-            'detikPerPasien' => $dihitungList->count() ? $detikTerpakai / $dihitungList->count() : null,
+            'detikTerpakai' => $waktuMewakili ? $detikTerpakai : null,
+            'detikPerPasien' => $waktuMewakili ? $detikTerpakai / $dihitungList->count() : null,
             'kunjunganList' => $kunjunganList->sortBy(fn($row) => $row->masukPoli?->getTimestamp() ?? PHP_INT_MAX)->values(),
         ];
     }
@@ -241,30 +241,53 @@ new class extends Component {
         subtitle="Lama pasien di poli (Task 4 masuk → Task 5 keluar), jumlah pasien per dokter, dan kuota jadwal" />
 
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-800">
-        <div class="flex flex-col flex-1 min-h-0 px-6 pt-2 pb-6">
+        <div class="flex flex-col flex-1 min-h-0 px-6 pt-0 pb-6">
 
-            {{-- TOOLBAR --}}
-            <div class="sticky z-30 px-4 py-3 border-b bg-surface-soft border-hairline top-20 dark:bg-gray-900 dark:border-gray-700">
+            {{-- TOOLBAR — susunan baku Pelayanan RJ --}}
+            <div class="sticky z-30 px-4 pt-1 pb-2 bg-surface-soft border-b border-hairline top-16 dark:bg-gray-900 dark:border-gray-700">
                 <div class="flex flex-wrap items-end gap-3">
-                    <div>
-                        <x-input-label value="Tanggal" />
-                        <div class="flex items-center gap-1 mt-1">
-                            <x-secondary-button type="button" wire:click="geserTanggal(-1)" title="Hari sebelumnya">
-                                <x-ikon nama="sebelumnya" />
-                            </x-secondary-button>
-                            <div class="w-36">
-                                <x-text-input type="text" wire:model.live.debounce.500ms="filterTanggal"
-                                    class="block w-full text-center" placeholder="dd/mm/yyyy" maxlength="10" />
+
+                    {{-- SEARCH --}}
+                    <div class="w-full sm:flex-1 sm:min-w-[12rem]">
+                        <x-input-label value="Pencarian" class="sr-only" />
+                        <div class="relative mt-1">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <x-ikon nama="cari" class="text-body" />
                             </div>
-                            <x-secondary-button type="button" wire:click="geserTanggal(1)" title="Hari berikutnya">
-                                <x-ikon nama="berikutnya" />
-                            </x-secondary-button>
+                            <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
+                                placeholder="Cari nama dokter / poli..." />
                         </div>
                     </div>
 
-                    <div class="w-full sm:w-52">
+                    {{-- FILTER TANGGAL --}}
+                    <div class="w-full sm:w-auto">
+                        <x-input-label value="Tanggal" />
+                        <div class="relative mt-1">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                </svg>
+                            </div>
+                            <x-text-input type="text" wire:model.live.debounce.500ms="filterTanggal"
+                                class="block w-full pl-10 sm:w-40" placeholder="dd/mm/yyyy" maxlength="10" />
+                        </div>
+                    </div>
+
+                    {{-- FILTER KLAIM --}}
+                    <div class="w-full sm:w-auto">
+                        <x-input-label value="Klaim" />
+                        <x-select-input wire:model.live="filterKlaim" class="w-full mt-1 sm:w-32">
+                            <option value="">Semua</option>
+                            <option value="BPJS">BPJS</option>
+                            <option value="UMUM">UMUM</option>
+                        </x-select-input>
+                    </div>
+
+                    {{-- FILTER POLI --}}
+                    <div class="w-full sm:w-auto">
                         <x-input-label value="Poli" />
-                        <x-select-input wire:model.live="filterPoli" class="block w-full mt-1">
+                        <x-select-input wire:model.live="filterPoli" class="w-full mt-1 sm:w-56">
                             <option value="">Semua Poli</option>
                             @foreach ($this->poliList as $poli)
                                 <option value="{{ $poli->poli_id }}">{{ $poli->poli_desc }}</option>
@@ -272,55 +295,36 @@ new class extends Component {
                         </x-select-input>
                     </div>
 
-                    <div class="w-full sm:w-36">
-                        <x-input-label value="Klaim" />
-                        <x-select-input wire:model.live="filterKlaim" class="block w-full mt-1">
-                            <option value="">Semua</option>
-                            <option value="BPJS">BPJS</option>
-                            <option value="UMUM">Umum</option>
-                        </x-select-input>
+                    {{-- RIGHT ACTIONS --}}
+                    <div class="flex items-center gap-2 ml-auto">
+                        <x-toolbar-refresh-reset :label="null" />
                     </div>
-
-                    <div class="flex items-center gap-3 ml-auto">
-                        <span wire:loading class="text-sm text-muted"><x-loading /> Memuat...</span>
-                        <x-secondary-button type="button" wire:click="resetFilters" class="whitespace-nowrap">
-                            <x-ikon nama="kembalikan" /> Reset
-                        </x-secondary-button>
-                    </div>
-                </div>
-            </div>
-
-            {{-- RINGKASAN --}}
-            @php $ringkasan = $this->ringkasan; @endphp
-            <div class="grid grid-cols-2 gap-3 mt-3 lg:grid-cols-4">
-                <div class="p-3 border bg-canvas border-hairline rounded-xl dark:border-gray-700 dark:bg-gray-900">
-                    <div class="text-xs uppercase text-muted">Dokter melayani</div>
-                    <div class="mt-1 text-xl font-bold text-ink dark:text-gray-100">{{ $ringkasan['dokterMelayani'] }}</div>
-                    <div class="text-xs text-muted">{{ $ringkasan['dokterTerjadwal'] }} terjadwal</div>
-                </div>
-                <div class="p-3 border bg-canvas border-hairline rounded-xl dark:border-gray-700 dark:bg-gray-900">
-                    <div class="text-xs uppercase text-muted">Jumlah pasien</div>
-                    <div class="mt-1 text-xl font-bold text-ink dark:text-gray-100">{{ $ringkasan['jumlahPasien'] }}</div>
-                    <div class="text-xs text-muted">tanpa batal &amp; tanpa pengambilan obat kronis/iter (KR)</div>
-                </div>
-                <div class="p-3 border bg-canvas border-hairline rounded-xl dark:border-gray-700 dark:bg-gray-900">
-                    <div class="text-xs uppercase text-muted">Kuota terisi</div>
-                    <div class="mt-1 text-xl font-bold text-ink dark:text-gray-100">
-                        {{ $ringkasan['persenKuota'] === null ? '—' : $ringkasan['persenKuota'] . '%' }}
-                    </div>
-                    <div class="text-xs text-muted">kuota {{ $ringkasan['kuota'] }} · {{ $ringkasan['melebihiKuota'] }} dokter melebihi kuota</div>
-                </div>
-                <div class="p-3 border bg-canvas border-hairline rounded-xl dark:border-gray-700 dark:bg-gray-900">
-                    <div class="text-xs uppercase text-muted">Rata-rata lama di poli</div>
-                    <div class="mt-1 text-xl font-bold text-ink dark:text-gray-100">{{ $this->formatLama($ringkasan['rataDetik']) }}</div>
-                    <div class="text-xs text-muted">dari {{ $ringkasan['jumlahDihitung'] }} pasien yang waktunya lengkap</div>
                 </div>
             </div>
 
             {{-- TABEL --}}
             <div class="flex flex-col flex-1 min-h-0 mt-3 border shadow-sm bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-                <div class="px-4 py-2 text-sm font-semibold border-b border-hairline text-body dark:border-gray-700 dark:text-gray-200">
-                    {{ $this->labelTanggal ?? 'Tanggal belum lengkap, contoh: 08/07/2026' }}
+                {{-- TANGGAL + RINGKASAN satu baris --}}
+                @php $ringkasan = $this->ringkasan; @endphp
+                <div class="flex flex-wrap items-center justify-between px-4 py-2 text-sm border-b gap-x-6 gap-y-1 border-hairline text-muted dark:border-gray-700">
+                    <span class="font-semibold text-body dark:text-gray-200">{{ $this->labelTanggal ?? 'Tanggal belum lengkap, contoh: 08/07/2026' }}</span>
+                    <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
+                        <span title="{{ $ringkasan['dokterTerjadwal'] }} dokter terjadwal">
+                            Dokter <span class="font-semibold text-ink dark:text-gray-100">{{ $ringkasan['dokterMelayani'] }}</span>
+                        </span>
+                        <span title="Tanpa batal dan tanpa pengambilan obat kronis/iter (KR)">
+                            Pasien <span class="font-semibold text-ink dark:text-gray-100">{{ $ringkasan['jumlahPasien'] }}</span>
+                        </span>
+                        <span title="Hanya pasien dari dokter yang punya jadwal hari itu">
+                            Kuota {{ $ringkasan['kuota'] }} terisi <span class="font-semibold text-ink dark:text-gray-100">{{ $ringkasan['persenKuota'] === null ? '—' : $ringkasan['persenKuota'] . '%' }}</span>
+                        </span>
+                        @if ($ringkasan['melebihiKuota'])
+                            <span class="text-red-600 dark:text-red-400">{{ $ringkasan['melebihiKuota'] }} dokter melebihi kuota</span>
+                        @endif
+                        <span title="Dari {{ $ringkasan['jumlahDihitung'] }} pasien yang waktunya lengkap">
+                            Rata-rata di poli <span class="font-semibold text-ink dark:text-gray-100">{{ $this->formatLama($ringkasan['rataDetik']) }}</span>
+                        </span>
+                    </div>
                 </div>
 
                 <div class="flex-1 min-h-0 overflow-auto">
@@ -389,6 +393,8 @@ new class extends Component {
                                         <div class="font-semibold text-ink dark:text-gray-100">{{ $this->formatLama($row['detikPerPasien']) }}</div>
                                         @if ($row['detikTerpakai'])
                                             <div class="text-xs text-muted">poli terpakai {{ $this->formatLama($row['detikTerpakai']) }}</div>
+                                        @elseif ($row['jumlahSelesai'])
+                                            <div class="text-xs text-muted">data waktu kurang</div>
                                         @endif
                                     </td>
                                 </tr>
@@ -442,7 +448,7 @@ new class extends Component {
 
                 <div class="px-4 py-2 space-y-1 text-xs border-t border-hairline text-muted dark:border-gray-700">
                     <p><span class="font-semibold">Lama di Poli</span>: rata-rata Task 4 → Task 5. Termasuk waktu menunggu di dalam poli bila beberapa pasien dimasukkan bersamaan. Di bawah 1 menit dan di atas 4 jam tidak dihitung.</p>
-                    <p><span class="font-semibold">Waktu per Pasien</span>: lama poli terpakai (selama ada pasien di dalam) dibagi jumlah pasien, perkiraan waktu dokter untuk satu pasien.</p>
+                    <p><span class="font-semibold">Waktu per Pasien</span>: lama poli terpakai (selama ada pasien di dalam) dibagi jumlah pasien, perkiraan waktu dokter untuk satu pasien. Kosong bila lebih dari separuh pasiennya tidak dihitung.</p>
                     <p><span class="font-semibold">Kuota</span> diambil dari jadwal dokter yang berlaku sekarang; dokter dengan dua sesi dijumlah.</p>
                 </div>
             </div>
