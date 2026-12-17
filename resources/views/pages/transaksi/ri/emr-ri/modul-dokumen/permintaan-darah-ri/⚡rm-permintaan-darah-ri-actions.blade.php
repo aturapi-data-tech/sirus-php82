@@ -438,7 +438,7 @@ new class extends Component {
     public function bukaKunci(string $id): void
     {
         if (!$this->bolehBukaKunci()) {
-            $this->dispatch('toast', type: 'error', message: 'Hanya Admin / Manager yang dapat membuka kunci.');
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berwenang membuka kunci.');
             return;
         }
         if ($this->isFormLocked) {

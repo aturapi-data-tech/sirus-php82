@@ -89,7 +89,7 @@ new class extends Component {
     public function bukaKunciTelaah(string $bagian): void
     {
         if (!auth()->user()?->can('rj.dokumen.bukaKunci')) {
-            $this->dispatch('toast', type: 'error', message: 'Hanya Admin / Manager yang dapat membuka kunci.');
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berwenang membuka kunci.');
             return;
         }
         if (!in_array($bagian, ['telaahResep', 'telaahObat'], true)) {

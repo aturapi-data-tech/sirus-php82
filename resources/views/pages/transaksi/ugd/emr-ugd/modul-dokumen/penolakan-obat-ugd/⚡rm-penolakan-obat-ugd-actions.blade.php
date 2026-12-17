@@ -450,7 +450,7 @@ new class extends Component {
     public function bukaKunci(string $key): void
     {
         if (!auth()->user()?->can('ugd.dokumen.bukaKunci')) {
-            $this->dispatch('toast', type: 'error', message: 'Hanya Admin / Manager yang dapat membuka kunci.');
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berwenang membuka kunci.');
             return;
         }
         if ($this->isFormLocked) {
