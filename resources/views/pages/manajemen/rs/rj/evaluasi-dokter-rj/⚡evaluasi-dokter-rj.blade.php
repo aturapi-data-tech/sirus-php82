@@ -391,7 +391,7 @@ new class extends Component {
 ?>
 
 <div>
-    <x-page-title title="Evaluasi Pelayanan Dokter RJ"
+    <x-page-title title="Evaluasi Dokter RJ"
         subtitle="Harian / Bulanan — lama pasien di poli (Task 4 masuk → Task 5 keluar), jumlah pasien per dokter, dan kuota jadwal" />
 
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-800">
