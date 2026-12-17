@@ -554,7 +554,7 @@ new class extends Component {
         return trim((string) auth()->user()->profesiKlinis());
     }
 
-    private function rules(): array
+    protected function rules(): array
     {
         return [
             'formEntryCPPT.tglCPPT' => 'required|date_format:d/m/Y H:i:s',
@@ -565,7 +565,7 @@ new class extends Component {
         ];
     }
 
-    private function messages(): array
+    protected function messages(): array
     {
         return [
             'formEntryCPPT.tglCPPT.required' => ':attribute wajib diisi.',

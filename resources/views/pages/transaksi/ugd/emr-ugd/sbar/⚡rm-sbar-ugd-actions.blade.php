@@ -518,7 +518,7 @@ new class extends Component {
         return trim((string) auth()->user()->profesiKlinis());
     }
 
-    private function rules(): array
+    protected function rules(): array
     {
         return [
             'formEntrySBAR.tglSBAR' => 'required|date_format:d/m/Y H:i:s',
@@ -529,7 +529,7 @@ new class extends Component {
         ];
     }
 
-    private function messages(): array
+    protected function messages(): array
     {
         return [
             'formEntrySBAR.tglSBAR.required' => ':attribute wajib diisi.',
