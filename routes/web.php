@@ -352,6 +352,12 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
         ->name('rj.antrian-apotek');
 
     // ===========================================
+    // TRANSAKSI RJ - PASIEN ITER (resep iter & riwayat pengambilannya; juga tab di /apotek)
+    // ===========================================
+    Route::livewire('/rj/pasien-iter', 'pages::transaksi.rj.pasien-iter-rj.pasien-iter-rj')
+        ->name('rj.pasien-iter');
+
+    // ===========================================
     // TRANSAKSI RJ - ANTRIAN KASIR (clone Apotek RJ)
     // ===========================================
     Route::livewire('/rj/antrian-kasir', 'pages::transaksi.rj.antrian-kasir-rj.antrian-kasir-rj')

@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
+use App\Support\ResepIter;
 
 new class extends Component {
     use EmrRJTrait, WithRenderVersioningTrait;
@@ -31,6 +32,8 @@ new class extends Component {
     public array $renderVersions = [];
     public string $statusKronisHdr = 'N'; // sync dari rstxn_rjhdrs.status_kronis
     public string $statusIterHdr = 'N'; // sync dari rstxn_rjhdrs.status_iter
+    /** Kunjungan pengambilan ulang resep iter (dibuat dari daftar Pasien Iter); null = bukan. */
+    public ?array $statusUlanganIter = null;
     public string $rjStatus = 'A'; // sync dari rstxn_rjhdrs.rj_status — A/L/F/I
     protected array $renderAreas = ['modal'];
 
@@ -101,6 +104,7 @@ new class extends Component {
         $hdr = DB::table('rstxn_rjhdrs')->where('rj_no', $rjNo)->select('status_kronis', 'status_iter', 'rj_status')->first();
         $this->statusKronisHdr = $hdr->status_kronis ?? 'N';
         $this->statusIterHdr = $hdr->status_iter ?? 'N';
+        $this->statusUlanganIter = ResepIter::statusUlangan((int) $this->rjNo);
         $this->rjStatus = $hdr->rj_status ?? 'A';
 
         // Auto-backfill rs_admin/rj_admin/poli_price kalau NULL (entry dari Oracle Dev 6i
@@ -418,6 +422,7 @@ new class extends Component {
             $hdr = DB::table('rstxn_rjhdrs')->where('rj_no', $this->rjNo)->select('status_kronis', 'status_iter', 'rj_status')->first();
             $this->statusKronisHdr = $hdr->status_kronis ?? 'N';
             $this->statusIterHdr = $hdr->status_iter ?? 'N';
+            $this->statusUlanganIter = ResepIter::statusUlangan((int) $this->rjNo);
             $this->rjStatus = $hdr->rj_status ?? 'A';
         }
 
@@ -496,6 +501,7 @@ new class extends Component {
         $this->statusResep = ['status' => 'DITUNGGU', 'keterangan' => ''];
         $this->statusKronisHdr = 'N';
         $this->statusIterHdr = 'N';
+        $this->statusUlanganIter = null;
         $this->rjStatus = 'A';
     }
 
@@ -518,7 +524,13 @@ new class extends Component {
             {{-- ═══════════ HEADER ═══════════ --}}
             <x-modul-dokumen.header judul="Administrasi Rawat Jalan"
                 ikon="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                jalur="RJ" :readOnly="$isFormLocked" />
+                jalur="RJ" :readOnly="$isFormLocked">
+                <x-slot:badge>
+                    @if ($statusUlanganIter)
+                        <x-badge variant="purple">Iter ke-{{ $statusUlanganIter['ulanganKe'] }} (resep iter {{ $statusUlanganIter['iterTerbanyak'] }}x)</x-badge>
+                    @endif
+                </x-slot:badge>
+            </x-modul-dokumen.header>
 
             {{-- Display Pasien + Total Tagihan sebaris (klik total → rincian biaya di bawahnya) --}}
             <div class="px-6 pt-3 pb-2 space-y-3 border-b border-hairline dark:border-gray-700" x-data="{ expanded: false }">
@@ -796,8 +808,8 @@ new class extends Component {
                             <x-cetak-button wire:click="cetakKwitansiObatKronis" label="Cetak Obat Kronis" />
                         @endif
 
-                        {{-- Cetak Resep Iter — muncul saat header status_iter='Y' --}}
-                        @if ($statusIterHdr === 'Y')
+                        {{-- Cetak Resep Iter — resep asli ber-iter, atau kunjungan pengambilan ulangan --}}
+                        @if ($statusIterHdr === 'Y' || $statusUlanganIter)
                             <x-cetak-button wire:click="cetakResepIter" label="Cetak Resep Iter" />
                         @endif
 

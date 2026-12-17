@@ -21,7 +21,7 @@ return [
         'kasir.rj.batalKunjungan' => ['label' => 'Kasir: batal kunjungan', 'roles' => AksiRole::KASIR_RJ_BATAL_KUNJUNGAN],
     ],
     'pintu' => [
-        'emr-rj.administrasi.open' => ['rj.pelayanan.bukaAdministrasi', 'rj.antrian-kasir.bukaAdministrasi', 'rj.antrian-apotek.bukaAdministrasi', 'rj.daftar-bulanan.bukaAdministrasi', 'rj.emr.bukaAdministrasi', 'manajemen.rs.tu.piutang-pasien.lihat'],
+        'emr-rj.administrasi.open' => ['rj.pelayanan.bukaAdministrasi', 'rj.antrian-kasir.bukaAdministrasi', 'rj.antrian-apotek.bukaAdministrasi', 'rj.pasien-iter.bukaAdministrasi', 'rj.daftar-bulanan.bukaAdministrasi', 'rj.emr.bukaAdministrasi', 'manajemen.rs.tu.piutang-pasien.lihat'],
         'open-ubah-data-kunjungan-rj' => ['rj.ubahDataKunjungan'],
     ],
 ];

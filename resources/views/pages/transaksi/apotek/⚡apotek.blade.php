@@ -25,6 +25,7 @@ new class extends Component {
             'rj' => 'rj.antrian-apotek',
             'ugd' => 'ugd.antrian-apotek',
             'ri' => 'ri-resep.antrian',
+            'iter' => 'rj.pasien-iter',
         ];
     }
 
@@ -84,6 +85,9 @@ new class extends Component {
                 @if ($this->bolehTab('ri'))
                     <x-tab :active="$activeTab === 'ri'" color="blue" wire:click="setTab('ri')">Rawat Inap</x-tab>
                 @endif
+                @if ($this->bolehTab('iter'))
+                    <x-tab :active="$activeTab === 'iter'" color="emerald" wire:click="setTab('iter')">Pasien Iter</x-tab>
+                @endif
             </x-tabs>
 
             @if ($this->bolehCekSaldo())
@@ -111,6 +115,9 @@ new class extends Component {
             @elseif ($activeTab === 'ri')
                 <livewire:pages::transaksi.ri-resep.antrian-ri-resep.antrian-ri-resep
                     wire:key="ri-resep-antrian-wrapper" />
+            @elseif ($activeTab === 'iter')
+                <livewire:pages::transaksi.rj.pasien-iter-rj.pasien-iter-rj
+                    wire:key="pasien-iter-rj-wrapper" />
             @endif
         </div>
 

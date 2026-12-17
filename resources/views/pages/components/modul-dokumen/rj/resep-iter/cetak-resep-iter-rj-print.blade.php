@@ -35,6 +35,13 @@
                         <td class="py-0 text-[8px] px-1">:</td>
                         <td class="py-0 text-[8px] font-bold">{{ $data['rjDate'] }}</td>
                     </tr>
+                    @if ($data['tglResepAsal'] ?? null)
+                        <tr>
+                            <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Tgl. Resep Asal</td>
+                            <td class="py-0 text-[8px] px-1">:</td>
+                            <td class="py-0 text-[8px] font-bold">{{ $data['tglResepAsal'] }}</td>
+                        </tr>
+                    @endif
                     <tr>
                         <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Poli</td>
                         <td class="py-0 text-[8px] px-1">:</td>
@@ -88,9 +95,12 @@
                     <td class="py-0 text-gray-700">
                         {{ $obat->rj_carapakai }}x{{ $obat->rj_kapsul }} {{ $obat->rj_takar }}
                     </td>
-                    {{-- det orig (detur originale) = obat resep asli sudah diserahkan; sisanya jatah ulangan --}}
+                    {{-- det orig (detur originale) = obat resep asli sudah diserahkan; det iter 1x = ulangan ke-1 sudah diserahkan --}}
                     <td class="py-0 text-right tabular-nums text-gray-900 font-bold whitespace-nowrap">
-                        iter {{ (int) $obat->iter_qty }}x, det orig
+                        {{ \App\Support\ResepIter::tulisanDetur((int) $obat->iter_qty, (int) $data['ulanganKe']) }}
+                        @if ($data['ulanganKe'] > 0 && $data['ulanganKe'] < (int) $obat->iter_qty)
+                            <div class="text-[7px] font-normal text-gray-600">sisa {{ \App\Support\ResepIter::hitungSisa((int) $obat->iter_qty, (int) $data['ulanganKe']) }}x</div>
+                        @endif
                     </td>
                 </tr>
             @endforeach
