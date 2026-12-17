@@ -68,7 +68,7 @@
                 <th class="py-0 text-right font-bold text-gray-900 w-8">Qty</th>
                 <th class="py-0 text-left font-bold text-gray-900 w-10 pl-1">Satuan</th>
                 <th class="py-0 text-left font-bold text-gray-900 w-16">Signa</th>
-                <th class="py-0 text-right font-bold text-gray-900 w-10">Iter</th>
+                <th class="py-0 text-right font-bold text-gray-900 w-20">Iter</th>
             </tr>
         </thead>
         <tbody>
@@ -89,9 +89,8 @@
                         {{ $obat->rj_carapakai }}x{{ $obat->rj_kapsul }} {{ $obat->rj_takar }}
                     </td>
                     {{-- det orig (detur originale) = obat resep asli sudah diserahkan; sisanya jatah ulangan --}}
-                    <td class="py-0 text-right tabular-nums text-gray-900 font-bold">
-                        {{ (int) $obat->iter_qty }}x
-                        <div class="text-[7px] whitespace-nowrap">det orig</div>
+                    <td class="py-0 text-right tabular-nums text-gray-900 font-bold whitespace-nowrap">
+                        iter {{ (int) $obat->iter_qty }}x, det orig
                     </td>
                 </tr>
             @endforeach
