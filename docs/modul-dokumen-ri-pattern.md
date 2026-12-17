@@ -203,10 +203,11 @@ eab5fdbe, 8a941775). Kalau membuat modul baru, salin dari sana; jangan bikin var
   `:nama` wajib `?? ''` bila kuncinya bisa tak ada (prop dievaluasi langsung, bukan di dalam @if).
   `status-entri`: `labelDraft` (Identifikasi Bayi "Belum TTD"). Pengecualian yang sengaja ditulis tangan:
   Pelaporan ESO (baris "dibuat: …" di bawah badge) & Formulir Penjaminan (kode petugas).
-- **Tab berisi banyak formulir = `<x-modul-dokumen.kelompok-formulir>`** (2026-12-17; Pelayanan Bedah RJ/UGD/RI,
-  VK / Kebidanan UGD/RI): menu formulir di kiri, kartu + tabel di kanan. Prop `formulir` (key, label, fase, pengisi,
+- **Panel berisi banyak formulir = `<x-modul-dokumen.kelompok-formulir>`** (2026-12-17; Pelayanan Bedah RJ/UGD/RI,
+  VK / Kebidanan UGD/RI, Surveilans HAIs RI): baris keterangan + panduan di atas, kartu + tabel di bawahnya;
+  formulirnya dipilih dari menu dokumen (§11). Prop `formulir` (key, label, fase, pengisi,
   ket, icon) + `alur`; slot `caraIsi` (butir `<li>` panduan); slot bawaan = `<div x-show="subTab === '{key}'">`
-  per formulir. Formulir baru = tambah satu baris daftar + satu panel, jangan menyalin menunya.
+  per formulir. Formulir baru = satu baris `$subForms` + satu panel + satu baris `menuDokumen()` (key sama).
 - **Aksi = komponen `<x-modul-dokumen.aksi-entri>`** (BAKU 2026-09-15, 64 titik) — jangan tulis tombol
   sendiri. Aturan di bawah sudah ada di dalamnya:
 
@@ -679,33 +680,16 @@ Pola viewer read-only (Lihat = render blade cetak ke iframe) ada di
    + `buildData()` yang meniru `cetak()` komponen EMR. Taruh peta label di
    `App\Support\<Dok>Options::labels()` supaya satu sumber untuk semua jalur.
 
-## 11. Penanda tab (badge "ada data")
+## 11. Menu dokumen & angkanya
 
 > **Angka tab langsung berubah:** tiap modul mengirim `$this->dispatch('refresh-modul-dokumen-<jalur>-data', …)`
 > tepat sesudah `DB::transaction` yang menambah atau menghapus entri (listener-nya di `modul-dokumen-<jalur>`).
 > Buka Kunci tidak perlu, jumlah entrinya tetap. Jangan dipusatkan di `updateJson*` (keputusan user 2026-12-17).
 
-> **RI & UGD memakai menu kiri, bukan deretan tab (2026-12-17):** `<x-modul-dokumen.menu-dokumen :kelompok :jumlah>`
-> berisi pencarian, kelompok "Sudah Terisi" di atas, lalu dokumen yang belum terisi per kelompok. Dokumen baru =
+> **RJ, UGD & RI memakai menu kiri, bukan deretan tab (2026-12-17):** `<x-modul-dokumen.menu-dokumen :kelompok :jumlah>`
+> berisi pencarian, kelompok "Sudah Terisi" di atas, lalu dokumen yang belum terisi per kelompok (satu kelompok terbuka sekaligus). Dokumen baru =
 > satu baris di `menuDokumen()` pada `modul-dokumen-<jalur>` (`key`, `label`, `node` = simpul JSON, `ikon`, opsional
 > `cari` = kata kunci tambahan) + panelnya; angkanya dihitung otomatis dari `node` (pengecualian: `match` di
 > `hitungRingkasan()`). Formulir di dalam Bedah / VK / Surveilans: `key` harus sama dengan `key` di `$subForms`
-> modulnya. RJ masih memakai tab seperti di bawah.
-
-Tiap `<x-tab>` di hub `modul-dokumen-<jalur>.blade.php` **wajib** menampilkan badge saat
-dokumennya sudah ada isi — supaya user tahu tab mana yang berisi tanpa membukanya. Hub sudah
-memegang seluruh JSON EMR di `$dataDaftarRi` / `$dataDaftarUGD` / `$dataDaftarPoliRJ`, jadi badge
-membaca langsung dari `$dataDaftar<Jalur>['<jsonKey>']`. Sisipkan **sebelum `</x-tab>`**, gaya
-seragam `<x-badge variant="success" class="text-[10px] px-1.5 py-0">…</x-badge>`.
-
-| Tipe dokumen | Guard | Isi badge |
-|---|---|---|
-| **multi** (array entri) | `@if (count($key ?? []) > 0)` | `{{ count($key) }}` (angka) |
-| **single** (satu objek) | `@if (!empty($key['signature']))` / `['isFinal']` | `&#10003;` (atau `TTD`) |
-| **dual** (mis. `formMPP`) | `@if ($n > 0)` dgn `$n = count(formA)+count(formB)` | `{{ $n }}` |
-| **umbrella** (tab berisi banyak sub-dok, mis. Pelayanan Bedah / VK) | `@if (collect([...childKeys])->first(fn($k) => !empty($dataDaftar<Jalur>[$k])))` | `&#10003;` |
-
-Contoh (multi): `@if (count($dataDaftarRi['informConsentPasienRI'] ?? []) > 0) <x-badge …>{{ count($dataDaftarRi['informConsentPasienRI']) }}</x-badge> @endif`.
-Contoh (umbrella): daftar semua child key dokumen di dalam tab (Pelayanan Bedah = 8 dok bedah/anestesi;
-VK/Kebidanan = 11 dok obstetri/neonatal) lalu `->first(...)` → `&#10003;` bila salah satu ada data.
-`suket` (RJ/UGD) = container dua sub-key single → `!empty($key['suketSehat']) || !empty($key['suketIstirahat'])`.
+> modulnya. Dokumen satu-objek (General Consent, Surat Kematian, Form Transfer) dihitung 1 bila sudah TTD/final;
+> `suket` = jumlah surat yang terisi.

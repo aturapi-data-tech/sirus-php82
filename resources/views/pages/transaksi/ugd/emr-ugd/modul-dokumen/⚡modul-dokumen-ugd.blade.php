@@ -48,7 +48,7 @@ new class extends Component {
                 ['key' => 'reaksi-transfusi', 'label' => 'Reaksi Transfusi', 'node' => 'reaksiTransfusiUGD', 'ikon' => 'M12 3l5.5 6.5a5.5 5.5 0 11-11 0L12 3z'],
                 ['key' => 'pelaporan-eso', 'label' => 'Pelaporan ESO', 'node' => 'pelaporanEsoUGD', 'cari' => 'efek samping obat', 'ikon' => 'M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z'],
             ]],
-            ['nama' => 'Pelayanan Bedah', 'tab' => 'pelayanan-bedah', 'tertutup' => true, 'dokumen' => [
+            ['nama' => 'Pelayanan Bedah', 'tab' => 'pelayanan-bedah', 'dokumen' => [
                 ['key' => 'pengkajianPreOp', 'label' => 'Pengkajian Pre Operasi', 'node' => 'pengkajianPreOpUGD', 'cari' => 'pre op', 'ikon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4'],
                 ['key' => 'praAnestesi', 'label' => 'Pengkajian Pra Anestesi', 'node' => 'praAnestesiUGD', 'ikon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
                 ['key' => 'praInduksi', 'label' => 'Asesmen Pra Induksi', 'node' => 'praInduksiUGD', 'ikon' => 'M13 10V3L4 14h7v7l9-11h-7z'],
@@ -58,7 +58,7 @@ new class extends Component {
                 ['key' => 'pascaAnestesi', 'label' => 'Monitoring Pasca Anestesi', 'node' => 'pascaAnestesiUGD', 'ikon' => 'M3 12h4l2 5 4-10 2 5h6'],
                 ['key' => 'instruksiPascaBedah', 'label' => 'Instruksi Pasca Bedah', 'node' => 'instruksiPascaBedahUGD', 'ikon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01'],
             ]],
-            ['nama' => 'VK / Kebidanan', 'tab' => 'vk-kebidanan', 'tertutup' => true, 'dokumen' => [
+            ['nama' => 'VK / Kebidanan', 'tab' => 'vk-kebidanan', 'dokumen' => [
                 ['key' => 'pengkajianObstetri', 'label' => 'Pengkajian Awal Obstetri', 'node' => 'pengkajianAwalObstetriUGD', 'ikon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
                 ['key' => 'riwayatObstetri', 'label' => 'Riwayat Obstetri', 'node' => 'riwayatObstetriUGD', 'ikon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'],
                 ['key' => 'observasiPersalinan', 'label' => 'Observasi Persalinan', 'node' => 'observasiPersalinanUGD', 'ikon' => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],

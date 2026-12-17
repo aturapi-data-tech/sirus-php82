@@ -30,7 +30,7 @@ new class extends Component {
     ];
 @endphp
 
-<x-modul-dokumen.kelompok-formulir :menu="false" :formulir="$subForms" alur="satu modul per jenis infeksi">
+<x-modul-dokumen.kelompok-formulir :formulir="$subForms" alur="satu modul per jenis infeksi">
     <x-slot:caraIsi>
         <li>Pilih jenis surveilans di menu kiri, lalu klik <b>Isi Formulir Baru</b>.</li>
         <li>Isi <b>Data Dasar</b> (tanggal, cara masuk/keluar, tempat dirawat) dan <b>Faktor Risiko</b> pasien.</li>

@@ -44,7 +44,7 @@ new class extends Component {
     ];
 @endphp
 
-<x-modul-dokumen.kelompok-formulir :menu="false" :formulir="$subForms" alur="alur kebidanan">
+<x-modul-dokumen.kelompok-formulir :formulir="$subForms" alur="alur kebidanan">
     <x-slot:caraIsi>
         <li>Pilih form di menu kiri, lalu klik <b>Isi Formulir Baru</b>.</li>
         <li>Isi kolom wajib; untuk tanggal/jam gunakan tombol <b>jam</b> agar terisi waktu sekarang.</li>
