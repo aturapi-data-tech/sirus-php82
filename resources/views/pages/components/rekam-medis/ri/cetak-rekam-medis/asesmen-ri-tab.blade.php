@@ -645,24 +645,21 @@
                                 <div class="{{ $gaya['wrap'] }} pl-3 py-1 rounded-r-md">
                                     <span class="font-bold {{ $gaya['text'] }}">{{ $gaya['lbl'] }}</span>
                                     <span class="text-muted"> — {{ $gaya['name'] }}</span>
-                                    <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">
-                                        {{ trim((string) data_get($catatan, 'soap.' . $kunciSoap)) ?: '-' }}</p>
+                                    <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">{{ trim((string) data_get($catatan, 'soap.' . $kunciSoap)) ?: '-' }}</p>
                                 </div>
                             @endforeach
 
                             @if (filled(trim((string) ($catatan['instruction'] ?? ''))))
                                 <div>
                                     <span class="font-semibold text-body dark:text-gray-300">Instruksi:</span>
-                                    <p class="mt-0.5 whitespace-pre-wrap text-body dark:text-gray-300">
-                                        {{ $catatan['instruction'] }}</p>
+                                    <p class="mt-0.5 whitespace-pre-wrap text-body dark:text-gray-300">{{ $catatan['instruction'] }}</p>
                                 </div>
                             @endif
 
                             @if (filled(trim((string) ($catatan['review'] ?? ''))))
                                 <div>
                                     <span class="font-semibold text-body dark:text-gray-300">Review DPJP:</span>
-                                    <p class="mt-0.5 whitespace-pre-wrap text-body dark:text-gray-300">
-                                        {{ $catatan['review'] }}</p>
+                                    <p class="mt-0.5 whitespace-pre-wrap text-body dark:text-gray-300">{{ $catatan['review'] }}</p>
                                 </div>
                             @endif
                         </div>
@@ -696,8 +693,7 @@
                                 <div class="{{ $gaya['wrap'] }} pl-3 py-1 rounded-r-md">
                                     <span class="font-bold {{ $gaya['text'] }}">{{ $gaya['lbl'] }}</span>
                                     <span class="text-muted"> — {{ $gaya['name'] }}</span>
-                                    <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">
-                                        {{ trim((string) data_get($catatan, 'sbar.' . $kunciSbar)) ?: '-' }}</p>
+                                    <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">{{ trim((string) data_get($catatan, 'sbar.' . $kunciSbar)) ?: '-' }}</p>
                                 </div>
                             @endforeach
                         </div>

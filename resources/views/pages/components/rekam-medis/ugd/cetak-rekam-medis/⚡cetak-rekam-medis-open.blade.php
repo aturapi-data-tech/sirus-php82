@@ -860,8 +860,7 @@ new class extends Component {
                                             <div class="{{ $gaya['wrap'] }} pl-3 py-1 rounded-r-md">
                                                 <span class="font-bold {{ $gaya['text'] }}">{{ $gaya['lbl'] }}</span>
                                                 <span class="text-muted"> — {{ $gaya['name'] }}</span>
-                                                <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">
-                                                    {{ trim((string) data_get($catatanCppt, 'soap.' . $kunciCppt)) ?: '-' }}</p>
+                                                <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">{{ trim((string) data_get($catatanCppt, 'soap.' . $kunciCppt)) ?: '-' }}</p>
                                             </div>
                                         @endforeach
                                         @if (filled($catatanCppt['instruction'] ?? null))
@@ -914,8 +913,7 @@ new class extends Component {
                                             <div class="{{ $gaya['wrap'] }} pl-3 py-1 rounded-r-md">
                                                 <span class="font-bold {{ $gaya['text'] }}">{{ $gaya['lbl'] }}</span>
                                                 <span class="text-muted"> — {{ $gaya['name'] }}</span>
-                                                <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">
-                                                    {{ trim((string) data_get($catatanSbar, 'sbar.' . $kunciSbar)) ?: '-' }}</p>
+                                                <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">{{ trim((string) data_get($catatanSbar, 'sbar.' . $kunciSbar)) ?: '-' }}</p>
                                             </div>
                                         @endforeach
                                     </div>
