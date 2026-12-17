@@ -169,8 +169,8 @@
                     </tr>
                     <tr><td class="judul">BALANCE CAIRAN (cc)</td></tr>
                     @foreach (['Input' => null, 'Output' => $cairanKeluar['total'], 'Exces' => null, 'Defisit' => null] as $labelBalance => $nilaiBalance)
-                        <tr class="{{ $labelBalance === 'Output' && $punyaPengeluaranCairan ? '' : 'baris-belum-ada' }}">
-                            <td class="tinggi-24 kotak">{{ $labelBalance }} : <span class="font-bold">{{ $nilaiBalance === null ? '' : $angka($nilaiBalance) }}</span>@if ($labelBalance !== 'Output' || !$punyaPengeluaranCairan) <span class="belum-ada">belum ada isiannya</span> @endif</td>
+                        <tr class="{{ $labelBalance === 'Output' ? '' : 'baris-belum-ada' }}">
+                            <td class="tinggi-24 kotak">{{ $labelBalance }} : <span class="font-bold">{{ $nilaiBalance === null ? '' : $angka($nilaiBalance) }}</span>@if ($labelBalance !== 'Output') <span class="belum-ada">belum ada isiannya</span> @endif</td>
                         </tr>
                     @endforeach
                 </table>
@@ -287,16 +287,16 @@
 
                     <tr><td colspan="29" class="judul">CAIRAN KELUAR</td></tr>
                     @foreach ($cairanKeluar['baris'] as $jenisKeluar => $volumePerKolom)
-                        <tr class="{{ $punyaPengeluaranCairan ? '' : 'baris-belum-ada' }}">
-                            <td colspan="5" class="label">{{ $jenisKeluar }} (cc) @if (!$punyaPengeluaranCairan) <span class="belum-ada">belum ada isiannya</span> @endif</td>
+                        <tr>
+                            <td colspan="5" class="label">{{ $jenisKeluar }} (cc)</td>
                             @foreach ($daftarJam as $kolom => $jam)
                                 <td class="sel">{{ $angka($volumePerKolom[$kolom] ?? '') }}</td>
                             @endforeach
                         </tr>
                     @endforeach
                     @foreach (['Jumlah keluar (cc)' => 'jumlah', 'Kumulatif keluar (cc)' => 'kumulatif'] as $labelBaris => $kunciBaris)
-                        <tr class="{{ $punyaPengeluaranCairan ? '' : 'baris-belum-ada' }}">
-                            <td colspan="5" class="label tebal">{{ $labelBaris }} @if (!$punyaPengeluaranCairan) <span class="belum-ada">belum ada isiannya</span> @endif</td>
+                        <tr>
+                            <td colspan="5" class="label tebal">{{ $labelBaris }}</td>
                             @foreach ($daftarJam as $kolom => $jam)
                                 <td class="sel tebal">{{ $angka($cairanKeluar[$kunciBaris][$kolom] ?? '') }}</td>
                             @endforeach

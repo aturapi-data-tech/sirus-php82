@@ -57,12 +57,6 @@ trait MonitoringHarianTrait
     /** Isi kolom kanan & kepala lembar; kuncinya lihat pemakai. $selesai = akhir hari observasi. */
     abstract private function susunPerawatan(array $dataKunjungan, Carbon $selesai): array;
 
-    /** false = unit ini belum punya tempat isi Pengeluaran Cairan → barisnya ditandai oranye di layar. */
-    private function punyaPengeluaranCairan(): bool
-    {
-        return true;
-    }
-
     public function namaModalMonitoring(): string
     {
         return 'monitoring-harian-' . strtolower($this->kodeUnit()) . '-' . $this->nomorKunjungan();
@@ -175,7 +169,6 @@ trait MonitoringHarianTrait
             'intensif' => $this->susunIntensif($tandaVital),
             'barisCairanMasuk' => $this->susunCairanMasuk($tandaVital),
             'cairanKeluar' => $this->susunCairanKeluar($this->entriDalamHari($observasi['pengeluaranCairan']['pengeluaranCairan'] ?? [], 'waktuPengeluaran', $mulai, $selesai)),
-            'punyaPengeluaranCairan' => $this->punyaPengeluaranCairan(),
             'barisNyeri' => $this->susunNyeri($this->entriDalamHari($dataKunjungan['penilaian']['nyeri'] ?? [], 'tglPenilaian', $mulai, $selesai)),
             'oksigen' => $this->susunOksigen($observasi['pemakaianOksigen']['pemakaianOksigenData'] ?? [], $tandaVital, $mulai, $selesai, $this->waktuKeluar($dataKunjungan)),
             'barisObat' => $this->susunObat($this->entriDalamHari($observasi['obatDanCairan']['pemberianObatDanCairan'] ?? [], 'waktuPemberian', $mulai, $selesai)),

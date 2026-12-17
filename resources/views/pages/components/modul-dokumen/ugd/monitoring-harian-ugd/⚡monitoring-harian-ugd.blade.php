@@ -2,8 +2,8 @@
 // resources/views/pages/components/modul-dokumen/ugd/monitoring-harian-ugd/monitoring-harian-ugd.blade.php
 //
 // "Monitoring Harian" UGD: lembar A3 yang sama dengan Rawat Inap (MonitoringHarianTrait + blade cetak
-// di folder ri/monitoring-harian-ri), sumbernya Observasi Lanjutan, Pemberian Obat & Cairan, dan
-// Penilaian Nyeri UGD. Baris yang belum punya tempat isi di UGD ditandai oranye di layar.
+// di folder ri/monitoring-harian-ri), sumbernya Observasi Lanjutan, Pemberian Obat & Cairan,
+// Pengeluaran Cairan, dan Penilaian Nyeri UGD. Baris yang belum punya tempat isi di UGD ditandai oranye di layar.
 
 use Livewire\Component;
 use Livewire\Attributes\Locked;
@@ -89,11 +89,6 @@ new class extends Component {
             'dpjp' => (string) ($dataDaftarUGD['drDesc'] ?? ''),
             'konsultanList' => [],
         ];
-    }
-
-    private function punyaPengeluaranCairan(): bool
-    {
-        return false;
     }
 };
 ?>

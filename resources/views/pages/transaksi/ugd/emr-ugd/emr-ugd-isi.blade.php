@@ -102,10 +102,11 @@
                         <div class="px-2 border-b border-hairline dark:border-gray-700">
                             <div class="flex flex-nowrap gap-2 -mb-px">
                                 <x-tab variant="underline" active-expr="activeTab === 'penilaian'"
-                                    x-on:click="activeTab = 'penilaian'" class="inline-flex items-center gap-2">
+                                    x-on:click="activeTab = 'penilaian'" class="inline-flex items-center gap-2"
+                                    title="Nyeri / Risiko Jatuh / Risiko Bunuh Diri / Dekubitus / Gizi">
                                     <span
                                         class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-purple-100 text-purple-700 text-sm font-bold dark:bg-purple-900/40 dark:text-purple-300">N</span>
-                                    Penilaian — Nyeri / Risiko Jatuh / Dekubitus / Gizi
+                                    Penilaian
                                 </x-tab>
                                 <x-tab variant="underline" active-expr="activeTab === 'observasi'"
                                     x-on:click="activeTab = 'observasi'" class="inline-flex items-center gap-2">
@@ -118,6 +119,12 @@
                                     <span
                                         class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-teal-100 text-teal-700 text-sm font-bold dark:bg-teal-900/40 dark:text-teal-300">T</span>
                                     Pemberian Obat &amp; Cairan
+                                </x-tab>
+                                <x-tab variant="underline" active-expr="activeTab === 'pengeluaran'"
+                                    x-on:click="activeTab = 'pengeluaran'" class="inline-flex items-center gap-2">
+                                    <span
+                                        class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-100 text-rose-700 text-sm font-bold dark:bg-rose-900/40 dark:text-rose-300">K</span>
+                                    Pengeluaran Cairan
                                 </x-tab>
                                 <x-tab variant="underline" active-expr="activeTab === 'cppt'"
                                     x-on:click="activeTab = 'cppt'" class="inline-flex items-center gap-2">
@@ -156,6 +163,11 @@
                             <div x-show="activeTab === 'terapi'" x-transition.opacity.duration.200ms>
                                 <livewire:pages::transaksi.ugd.emr-ugd.obat-dan-cairan.rm-obat-dan-cairan-ugd-actions
                                     :rjNo="$rjNo" wire:key="obat-dan-cairan-ugd-{{ $rjNo }}" />
+                            </div>
+
+                            <div x-show="activeTab === 'pengeluaran'" x-transition.opacity.duration.200ms>
+                                <livewire:pages::transaksi.ugd.emr-ugd.pengeluaran-cairan.rm-pengeluaran-cairan-ugd-actions
+                                    :rjNo="$rjNo" wire:key="pengeluaran-cairan-ugd-{{ $rjNo }}" />
                             </div>
 
                             <div x-show="activeTab === 'cppt'" x-transition.opacity.duration.200ms>
