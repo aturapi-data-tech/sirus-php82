@@ -80,7 +80,7 @@ final class GabungKronisRjMassal
                 'Klaim' => fn(object $row) => $row->klaim_id,
                 'No SEP' => fn(object $row) => $row->vno_sep,
             ],
-            akhiranPdf: '-KRONIS',
+            akhiranPdf: '',
             pesanTanpaBerkas: 'Belum ada berkas kronis (dilewati)',
             namaZip: 'Berkas-Kronis-RJ-' . GabungMassalLatar::kodePeriode($bulan) . ($model !== '' ? '-' . $model : '') . '.zip',
             lapor: $lapor,
