@@ -132,7 +132,7 @@ new class extends Component {
         return [
             'formEntryLainLain.lainLainPrice' => 'Tarif',
             'formEntryLainLain.lainLainId' => 'Lain-lain',
-            'formEntryLainLain.lainLainDesc' => 'Deskripsi',
+            'formEntryLainLain.lainLainDesc' => 'Lain-lain',
         ];
     }
 
@@ -342,23 +342,17 @@ new class extends Component {
                 </div>
             @else
                 <div class="flex flex-wrap items-start gap-3">
-                    <div class="w-28">
-                        <x-input-label value="Kode" class="mb-1" />
-                        <x-text-input wire:model="formEntryLainLain.lainLainId" :error="$errors->has('formEntryLainLain.lainLainId')" disabled class="w-full text-sm" />
-                    </div>
-                    <div class="flex-1">
+                    <div class="flex-1 min-w-[10rem]">
                         <x-input-label value="Lain-lain" class="mb-1" />
-                        <x-text-input wire:model="formEntryLainLain.lainLainDesc" :error="$errors->has('formEntryLainLain.lainLainDesc')" disabled class="w-full text-sm" />
-                        @error('formEntryLainLain.lainLainId')
-                            <x-input-error :messages="$message" class="mt-1" />
-                        @enderror
-                        <x-input-error :messages="$errors->get('formEntryLainLain.lainLainDesc')" class="mt-1" />
+                        <x-text-input :value="trim($formEntryLainLain['lainLainId'] . ' - ' . $formEntryLainLain['lainLainDesc'], ' -')" :title="$formEntryLainLain['lainLainDesc']"
+                            :error="$errors->hasAny(['formEntryLainLain.lainLainId', 'formEntryLainLain.lainLainDesc'])" disabled class="w-full" />
+                        <x-input-error :messages="$errors->first('formEntryLainLain.lainLainId') ?: $errors->first('formEntryLainLain.lainLainDesc')" class="mt-1" />
                     </div>
-                    <div class="w-44" x-data
+                    <div class="w-36" x-data
                         x-init="$nextTick(() => { $refs.inputTarifLainLain?.focus(); $refs.inputTarifLainLain?.select(); })">
                         <x-input-label value="Tarif" class="mb-1" />
                         <x-text-input-number wire:model="formEntryLainLain.lainLainPrice" :error="$errors->has('formEntryLainLain.lainLainPrice')" placeholder="Tarif"
-                            class="text-sm" x-ref="inputTarifLainLain"
+                            x-ref="inputTarifLainLain"
                             x-on:keydown.enter.prevent="$el.blur(); $wire.insertLainLain()" />
                         @error('formEntryLainLain.lainLainPrice')
                             <x-input-error :messages="$message" class="mt-1" />
@@ -389,8 +383,7 @@ new class extends Component {
                     <thead
                         class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
                         <tr>
-                            <th class="px-4 py-3">Kode</th>
-                            <th class="px-4 py-3">Keterangan</th>
+                            <th class="px-4 py-3">Lain-lain</th>
                             <th class="px-4 py-3 text-right">Tarif</th>
                             @if (!$isFormLocked)
                                 <th class="px-4 py-3 text-center w-28">Aksi</th>
@@ -403,10 +396,9 @@ new class extends Component {
                             <tr wire:key="lainlain-row-{{ $item['rjotherDtl'] }}-{{ $isEditing ? 'edit' : 'view' }}" x-data
                                 class="{{ $isEditing ? 'bg-blue-50 dark:bg-blue-900/20' : 'hover:bg-surface-soft dark:hover:bg-gray-800/40' }} transition">
 
-                                <td class="px-4 py-1.5 font-mono text-sm text-muted dark:text-gray-400 whitespace-nowrap">
-                                    {{ $item['lainLainId'] }}</td>
-                                <td class="px-4 py-1.5 text-ink dark:text-gray-200 whitespace-nowrap">
-                                    {{ $item['lainLainDesc'] }}</td>
+                                <td class="px-4 py-1.5 text-ink dark:text-gray-200">
+                                    <span class="text-muted dark:text-gray-400">{{ $item['lainLainId'] }} -</span> {{ $item['lainLainDesc'] }}
+                                </td>
                                 <td class="px-4 py-1.5 whitespace-nowrap">
                                     @if ($isEditing)                                    <div class="flex justify-end" x-data
                                             x-init="$nextTick(() => { $refs.editLainLainPrice?.focus(); $refs.editLainLainPrice?.select(); })">
@@ -455,7 +447,7 @@ new class extends Component {
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ $isFormLocked ? 3 : 4 }}"
+                                <td colspan="{{ $isFormLocked ? 2 : 3 }}"
                                     class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
                                     <svg class="w-8 h-8 mx-auto mb-2 opacity-40" fill="none" stroke="currentColor"
                                         viewBox="0 0 24 24">
@@ -470,9 +462,9 @@ new class extends Component {
                     @if (!empty($rjLainLain))
                         <tfoot class="border-t border-hairline bg-surface-soft dark:bg-gray-800/50 dark:border-gray-700">
                             <tr>
-                                <td colspan="{{ $isFormLocked ? 2 : 3 }}"
+                                <td
                                     class="px-4 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
-                                <td class="px-4 py-3 text-sm font-bold text-right text-ink dark:text-white">
+                                <td class="px-4 py-3 text-sm font-bold text-right whitespace-nowrap text-ink dark:text-white">
                                     Rp {{ number_format(collect($rjLainLain)->sum('lainLainPrice')) }}
                                 </td>
                                 @if (!$isFormLocked)

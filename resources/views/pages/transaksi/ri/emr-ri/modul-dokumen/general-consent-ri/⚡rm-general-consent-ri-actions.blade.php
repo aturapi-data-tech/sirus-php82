@@ -289,6 +289,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'TTD Petugas + kunci General Consent — TTD pasien ' . ($fresh['generalConsentPasienRI']['signatureDate'] ?? '-'), 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             $this->isFormLocked = true;
             $this->incrementVersion('modal-general-consent-ri');
@@ -313,7 +314,7 @@ new class extends Component {
     public function bukaKunci(): void
     {
         if (!$this->bolehBukaKunci()) {
-            $this->dispatch('toast', type: 'error', message: 'Hanya Admin / Manager yang dapat membuka kunci.');
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berwenang membuka kunci.');
             return;
         }
         if ($this->checkEmrRIStatus($this->riHdrNo)) {
@@ -377,6 +378,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, ($isBaru ? 'Buat' : 'Update') . ' General Consent — TTD ' . ($fresh['generalConsentPasienRI']['signatureDate'] ?? '-'), 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             $this->incrementVersion('modal-general-consent-ri');
             $this->dispatch('toast', type: 'success', message: 'General Consent berhasil disimpan.');

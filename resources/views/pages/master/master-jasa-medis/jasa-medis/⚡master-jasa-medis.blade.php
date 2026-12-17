@@ -395,7 +395,7 @@ new class extends Component {
 
     public function formatRupiah($price): string
     {
-        return 'Rp ' . number_format((int) ($price ?? 0), 0, ',', '.');
+        return 'Rp ' . number_format((int) ($price ?? 0), 0);
     }
 };
 ?>
@@ -565,32 +565,27 @@ new class extends Component {
                                                         </h4>
                                                         <x-badge variant="gray">{{ count($paket['others']) }} item</x-badge>
                                                     </div>
-                                                    <table class="w-full text-xs">
-                                                        <thead class="bg-surface-card dark:bg-gray-800/50">
-                                                            <tr class="text-left text-muted uppercase">
-                                                                <th class="px-3 py-2 font-medium">Kode</th>
-                                                                <th class="px-3 py-2 font-medium">Nama</th>
-                                                                <th class="px-3 py-2 font-medium text-right">Harga</th>
+                                                    <table class="w-full text-sm text-left">
+                                                        <thead class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
+                                                            <tr>
+                                                                <th class="px-4 py-3">Lain-lain</th>
+                                                                <th class="px-4 py-3 !text-right whitespace-nowrap">Harga</th>
                                                             </tr>
                                                         </thead>
                                                         <tbody class="text-body divide-y divide-hairline-soft dark:divide-gray-800 dark:text-gray-400">
                                                             @forelse($paket['others'] as $other)
                                                                 <tr wire:key="paket-other-{{ ($other['other_id'] ?? '') . '-' . $loop->index }}">
-                                                                    <td
-                                                                        class="px-3 py-2 font-mono text-xs text-muted">
-                                                                        {{ $other['other_id'] }}
+                                                                    <td class="px-4 py-1.5 text-ink dark:text-gray-200">
+                                                                        <span class="text-muted dark:text-gray-400">{{ $other['other_id'] }} -</span> {{ $other['other_desc'] ?? '-' }}
                                                                     </td>
-                                                                    <td class="px-3 py-2">
-                                                                        {{ $other['other_desc'] ?? '-' }}
-                                                                    </td>
-                                                                    <td class="px-3 py-2 text-right font-mono">
+                                                                    <td class="px-4 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
                                                                         {{ $this->formatRupiah($other['acto_price'] ?? 0) }}
                                                                     </td>
                                                                 </tr>
                                                             @empty
                                                                 <tr>
-                                                                    <td colspan="3"
-                                                                        class="px-3 py-3 text-center text-muted italic">
+                                                                    <td colspan="2"
+                                                                        class="px-4 py-6 text-sm text-center text-muted-soft dark:text-gray-600">
                                                                         Belum ada paket lain-lain
                                                                     </td>
                                                                 </tr>
@@ -611,37 +606,31 @@ new class extends Component {
                                                         <x-badge
                                                             variant="gray">{{ count($paket['products']) }} item</x-badge>
                                                     </div>
-                                                    <table class="w-full text-xs">
-                                                        <thead class="bg-surface-card dark:bg-gray-800/50">
-                                                            <tr class="text-left text-muted uppercase">
-                                                                <th class="px-3 py-2 font-medium">Kode</th>
-                                                                <th class="px-3 py-2 font-medium">Produk</th>
-                                                                <th class="px-3 py-2 font-medium text-right">Qty</th>
-                                                                <th class="px-3 py-2 font-medium text-right">Harga
-                                                                    Jual</th>
+                                                    <table class="w-full text-sm text-left">
+                                                        <thead class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
+                                                            <tr>
+                                                                <th class="px-4 py-3">Obat</th>
+                                                                <th class="px-4 py-3 !text-right whitespace-nowrap">Qty</th>
+                                                                <th class="px-4 py-3 !text-right whitespace-nowrap">Harga Jual</th>
                                                             </tr>
                                                         </thead>
                                                         <tbody class="text-body divide-y divide-hairline-soft dark:divide-gray-800 dark:text-gray-400">
                                                             @forelse($paket['products'] as $prod)
                                                                 <tr>
-                                                                    <td
-                                                                        class="px-3 py-2 font-mono text-xs text-muted">
-                                                                        {{ $prod['product_id'] }}
+                                                                    <td class="px-4 py-1.5 text-ink dark:text-gray-200">
+                                                                        <span class="text-muted dark:text-gray-400">{{ $prod['product_id'] }} -</span> {{ $prod['product_name'] ?? '-' }}
                                                                     </td>
-                                                                    <td class="px-3 py-2">
-                                                                        {{ $prod['product_name'] ?? '-' }}
-                                                                    </td>
-                                                                    <td class="px-3 py-2 text-right tabular-nums">
+                                                                    <td class="px-4 py-1.5 text-right text-body dark:text-gray-300">
                                                                         {{ $prod['actprod_qty'] ?? 1 }}
                                                                     </td>
-                                                                    <td class="px-3 py-2 text-right font-mono">
+                                                                    <td class="px-4 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
                                                                         {{ $this->formatRupiah($prod['sales_price'] ?? 0) }}
                                                                     </td>
                                                                 </tr>
                                                             @empty
                                                                 <tr>
-                                                                    <td colspan="4"
-                                                                        class="px-3 py-3 text-center text-muted italic">
+                                                                    <td colspan="3"
+                                                                        class="px-4 py-6 text-sm text-center text-muted-soft dark:text-gray-600">
                                                                         Belum ada paket obat
                                                                     </td>
                                                                 </tr>

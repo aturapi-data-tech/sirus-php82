@@ -158,14 +158,21 @@ new class extends Component {
 
         $search = trim($this->searchKeyword);
         if ($search !== '' && mb_strlen($search) >= 2) {
-            $kw = mb_strtoupper($search);
-            $query->where(function ($q) use ($kw, $search) {
+            $keyword = mb_strtoupper($search);
+            $query->where(function ($subQuery) use ($keyword, $search) {
                 if (ctype_digit($search)) {
-                    $q->orWhere('s.sls_no', 'like', "%{$search}%")->orWhere('s.reg_no', 'like', "%{$search}%");
+                    $subQuery->orWhere('s.sls_no', 'like', "%{$search}%")->orWhere('s.reg_no', 'like', "%{$search}%");
                 }
-                $q->orWhere(DB::raw('upper(p.reg_name)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('upper(s.reg_no)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('upper(d.dr_name)'), 'like', "%{$kw}%");
+                $subQuery->orWhere(DB::raw('upper(p.reg_name)'), 'like', "%{$keyword}%")
+                    ->orWhere(DB::raw('upper(s.reg_no)'), 'like', "%{$keyword}%")
+                    ->orWhere(DB::raw('upper(d.dr_name)'), 'like', "%{$keyword}%");
+                // Nomor panjang baru dicari mulai 7 karakter, supaya No RM / No transaksi tidak ikut cocok ke potongan nomor lain.
+                if (mb_strlen($search) >= 7) {
+                    $subQuery->orWhereRaw('UPPER((SELECT induk.vno_sep FROM rstxn_rihdrs induk WHERE induk.rihdr_no = s.rihdr_no)) LIKE ?', ["%{$keyword}%"])
+                        ->orWhere('p.nik_bpjs', 'like', "%{$keyword}%")
+                        ->orWhere('p.nokartu_bpjs', 'like', "%{$keyword}%")
+                        ->orWhere('p.no_jkn', 'like', "%{$keyword}%");
+                }
             });
         }
 
@@ -297,7 +304,7 @@ new class extends Component {
                                 </svg>
                             </div>
                             <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
-                                placeholder="Cari No SLS / RM / Nama / Dokter" />
+                                placeholder="Cari No SLS / RM / Nama / NIK / BPJS / SEP / Dokter" />
                         </div>
                     </div>
 

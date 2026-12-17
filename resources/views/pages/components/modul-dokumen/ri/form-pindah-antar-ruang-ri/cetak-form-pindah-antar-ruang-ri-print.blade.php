@@ -170,7 +170,13 @@
                         {{-- Petugas Pengirim --}}
                         <td class="w-1/2 text-center align-top px-2">
                             <p class="font-bold mb-1">Petugas Pengirim</p>
-                            <div class="h-16">&nbsp;</div>
+                            <div class="h-16 text-center">
+                                @if (!empty($data['ttdPengirimPath']))
+                                    <img src="{{ $data['ttdPengirimPath'] }}" style="max-height:55px;max-width:140px;" alt="TTD Petugas Pengirim" />
+                                @else
+                                    &nbsp;
+                                @endif
+                            </div>
                             <div class="inline-block pt-0.5 border-t border-black" style="min-width:120px;">
                                 <span>{{ $pindah['petugasPengirim'] ?? '.................................' }}</span>
                                 @if (!empty($pindah['petugasPengirimDate']))
@@ -182,7 +188,13 @@
                         {{-- Petugas Penerima --}}
                         <td class="w-1/2 text-center align-top px-2">
                             <p class="font-bold mb-1">Petugas Penerima</p>
-                            <div class="h-16">&nbsp;</div>
+                            <div class="h-16 text-center">
+                                @if (!empty($data['ttdPenerimaPath']))
+                                    <img src="{{ $data['ttdPenerimaPath'] }}" style="max-height:55px;max-width:140px;" alt="TTD Petugas Penerima" />
+                                @else
+                                    &nbsp;
+                                @endif
+                            </div>
                             <div class="inline-block pt-0.5 border-t border-black" style="min-width:120px;">
                                 <span>{{ $pindah['petugasPenerima'] ?? '.................................' }}</span>
                                 @if (!empty($pindah['petugasPenerimaDate']))

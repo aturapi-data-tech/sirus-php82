@@ -31,6 +31,9 @@ new class extends Component {
     public ?string $regNoPasien = null;
     public string $activePenilaianTab = 'Nyeri'; // persist sub-tab agar tidak balik ke Nyeri setelah simpan
 
+    /** Angka di tab Diagnosa Keperawatan; isinya dikelola komponen asuhan-keperawatan. */
+    public int $jumlahAskep = 0;
+
     public array $renderVersions = [];
     protected array $renderAreas = ['modal-penilaian-ugd'];
 
@@ -158,6 +161,92 @@ new class extends Component {
         $this->penilaian = array_replace_recursive($this->getDefaultPenilaian(), $this->penilaian);
     }
 
+    /*
+     | ── FORMULIR DI MODAL ──
+     | Riwayat beserta aksinya (hapus, salin, dst.) ada di kartu tab EMR; modal penuh HANYA formulir.
+     | Tombol kartu langsung membuka formulir kosong; Simpan = modal ditutup, entri baru tampil di kartu.
+     */
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka EMR tetap ringan. */
+    public bool $modalTerbuka = false;
+
+    public function namaModal(): string
+    {
+        return 'penilaian-ugd-' . ($this->rjNo ?? 'init');
+    }
+
+    public function openModal(): void
+    {
+        if (empty($this->rjNo)) {
+            return;
+        }
+        if ($this->activePenilaianTab === 'Diagnosa Keperawatan') {
+            // Formulirnya milik komponen anak (modal & siklus simpan sendiri).
+            $this->dispatch('isi-asuhan-keperawatan-ugd');
+            return;
+        }
+        // Dibaca ulang dari DB: petugas lain bisa saja sudah menambah entri / EMR baru saja terkunci.
+        $this->openPenilaian($this->rjNo);
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'EMR terkunci — data tidak dapat diubah.');
+            return;
+        }
+        $this->kosongkanFormulir();
+        $this->bukaFormulir();
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, edit, atau salinan). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
+        $this->dispatch('open-modal', name: $this->namaModal());
+    }
+
+    /** Dipanggil sesudah simpan, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
+    public function closeModal(): void
+    {
+        $this->kosongkanFormulir();
+        $this->dispatch('close-modal', name: $this->namaModal());
+    }
+
+    private function kosongkanFormulir(): void
+    {
+        $this->formEntryNyeri = $this->defaultFormEntryNyeriState();
+        $this->formEntryResikoJatuh = $this->defaultFormEntryResikoJatuhState();
+        $this->formEntryResikoBunuhDiri = $this->defaultFormEntryResikoBunuhDiriState();
+        $this->formEntryDekubitus = $this->defaultFormEntryDekubitusState();
+        $this->formEntryGizi = $this->defaultFormEntryGiziState();
+        $this->resetValidation();
+        $this->incrementVersion('modal-penilaian-ugd');
+        $this->dispatch('penilaian-ugd-bersih');
+    }
+
+    /** Tombol Simpan di kaki modal: menyimpan jenis penilaian yang tabnya sedang dibuka. */
+    #[On('save-rm-penilaian-ugd')]
+    public function simpanPenilaianAktif(): void
+    {
+        match ($this->activePenilaianTab) {
+            'Nyeri' => $this->addAssessmentNyeri(),
+            'Risiko Jatuh' => $this->addAssessmentResikoJatuh(),
+            'Risiko Bunuh Diri' => $this->addAssessmentResikoBunuhDiri(),
+            'Dekubitus' => $this->addAssessmentDekubitus(),
+            'Gizi' => $this->addAssessmentGizi(),
+            default => null,
+        };
+    }
+
+    public function with(): array
+    {
+        $jumlahPerJenis = ['Diagnosa Keperawatan' => $this->jumlahAskep];
+        foreach (['Nyeri' => 'nyeri', 'Risiko Jatuh' => 'resikoJatuh', 'Risiko Bunuh Diri' => 'resikoBunuhDiri', 'Dekubitus' => 'dekubitus', 'Gizi' => 'gizi'] as $jenis => $kunci) {
+            $jumlahPerJenis[$jenis] = count(array_filter($this->penilaian[$kunci] ?? [], fn($entri) => filled(data_get($entri, 'tglPenilaian'))));
+        }
+
+        return [
+            'daftarJenisPenilaian' => ['Nyeri', 'Risiko Jatuh', 'Risiko Bunuh Diri', 'Dekubitus', 'Gizi', 'Diagnosa Keperawatan'],
+            'jumlahPerJenis' => $jumlahPerJenis,
+        ];
+    }
+
     /* ===============================
      | OPEN
      =============================== */
@@ -198,8 +287,13 @@ new class extends Component {
      | (regNoPasien hilang), supaya input berjalan tak ke-reset.
      =============================== */
     #[On('refresh-after-ugd.saved')]
-    public function reloadAfterUgdSaved(): void
+    public function reloadAfterUgdSaved(?string $tab = null): void
     {
+        // Diagnosa Keperawatan baru disimpan / dihapus di komponen anak → angka di tabnya disegarkan.
+        if ($tab === 'asuhan' && !empty($this->rjNo)) {
+            $this->jumlahAskep = count($this->findDataUGD((int) $this->rjNo)['asuhanKeperawatan'] ?? []);
+        }
+
         if (empty($this->rjNo) || !empty($this->regNoPasien)) {
             return;
         }
@@ -212,11 +306,11 @@ new class extends Component {
      | Dipanggil dari add/remove methods.
      | lockUGDRow() sudah ditangani di sini — caller tidak perlu lock sendiri.
      =============================== */
-    private function savePenilaian(?string $logKeterangan = null): void
+    private function savePenilaian(?string $logKeterangan = null): bool
     {
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Form dalam mode read-only.');
-            return;
+            return false;
         }
 
         try {
@@ -247,11 +341,15 @@ new class extends Component {
             $this->incrementVersion('modal-penilaian-ugd');
             $this->dispatch('refresh-after-ugd.saved');
             $this->dispatch('toast', type: 'success', message: 'Penilaian berhasil disimpan.');
+
+            return true;
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan: ' . $e->getMessage());
         }
+
+        return false;
     }
 
     /* ===============================
@@ -369,8 +467,13 @@ new class extends Component {
         $this->sinkronKetNyeri();
 
         $this->penilaian['nyeri'][] = $this->formEntryNyeri;
-        $this->savePenilaian('Tambah Penilaian Nyeri UGD — penilaian ' . ($this->formEntryNyeri['tglPenilaian'] ?? '-'));
-        $this->formEntryNyeri = $this->defaultFormEntryNyeriState();
+        $berhasil = $this->savePenilaian('Tambah Penilaian Nyeri UGD — penilaian ' . ($this->formEntryNyeri['tglPenilaian'] ?? '-'));
+        if (!$berhasil) {
+            array_pop($this->penilaian['nyeri']); // isian tetap di formulir, entri gagal tidak ikut tampil
+            return;
+        }
+
+        $this->closeModal();
     }
 
     public function removeAssessmentNyeri(int $index): void
@@ -500,8 +603,13 @@ new class extends Component {
         }
 
         $this->penilaian['resikoJatuh'][] = $this->formEntryResikoJatuh;
-        $this->savePenilaian('Tambah Penilaian Resiko Jatuh UGD — penilaian ' . ($this->formEntryResikoJatuh['tglPenilaian'] ?? '-'));
-        $this->formEntryResikoJatuh = $this->defaultFormEntryResikoJatuhState();
+        $berhasil = $this->savePenilaian('Tambah Penilaian Resiko Jatuh UGD — penilaian ' . ($this->formEntryResikoJatuh['tglPenilaian'] ?? '-'));
+        if (!$berhasil) {
+            array_pop($this->penilaian['resikoJatuh']); // isian tetap di formulir, entri gagal tidak ikut tampil
+            return;
+        }
+
+        $this->closeModal();
     }
 
     public function removeAssessmentResikoJatuh(int $index): void
@@ -547,6 +655,7 @@ new class extends Component {
     {
         $this->penilaian = $data['penilaian'] ?? $this->getDefaultPenilaian();
         $this->regNoPasien = $data['regNo'] ?? null;
+        $this->jumlahAskep = count($data['asuhanKeperawatan'] ?? []);
     }
 
     private function defaultFormEntryResikoBunuhDiriState(): array
@@ -801,8 +910,13 @@ new class extends Component {
         }
 
         $this->penilaian['resikoBunuhDiri'][] = $this->formEntryResikoBunuhDiri;
-        $this->savePenilaian('Tambah Skrining UGD Risiko Bunuh Diri (C-SSRS) — kategori ' . ($this->formEntryResikoBunuhDiri['kategoriResiko'] ?? '-') . ', entri ' . ($this->formEntryResikoBunuhDiri['tglPenilaian'] ?? '-'));
-        $this->formEntryResikoBunuhDiri = $this->defaultFormEntryResikoBunuhDiriState();
+        $berhasil = $this->savePenilaian('Tambah Skrining UGD Risiko Bunuh Diri (C-SSRS) — kategori ' . ($this->formEntryResikoBunuhDiri['kategoriResiko'] ?? '-') . ', entri ' . ($this->formEntryResikoBunuhDiri['tglPenilaian'] ?? '-'));
+        if (!$berhasil) {
+            array_pop($this->penilaian['resikoBunuhDiri']); // isian tetap di formulir, entri gagal tidak ikut tampil
+            return;
+        }
+
+        $this->closeModal();
     }
 
     public function removeAssessmentResikoBunuhDiri(int $index): void
@@ -896,8 +1010,13 @@ new class extends Component {
         }
 
         $this->penilaian['dekubitus'][] = $this->formEntryDekubitus;
-        $this->savePenilaian('Tambah Penilaian Dekubitus UGD — penilaian ' . ($this->formEntryDekubitus['tglPenilaian'] ?? '-'));
-        $this->formEntryDekubitus = $this->defaultFormEntryDekubitusState();
+        $berhasil = $this->savePenilaian('Tambah Penilaian Dekubitus UGD — penilaian ' . ($this->formEntryDekubitus['tglPenilaian'] ?? '-'));
+        if (!$berhasil) {
+            array_pop($this->penilaian['dekubitus']); // isian tetap di formulir, entri gagal tidak ikut tampil
+            return;
+        }
+
+        $this->closeModal();
     }
 
     public function removeAssessmentDekubitus(int $index): void
@@ -995,8 +1114,13 @@ new class extends Component {
         }
 
         $this->penilaian['gizi'][] = $this->formEntryGizi;
-        $this->savePenilaian('Tambah Penilaian Gizi UGD — penilaian ' . ($this->formEntryGizi['tglPenilaian'] ?? '-'));
-        $this->formEntryGizi = $this->defaultFormEntryGiziState();
+        $berhasil = $this->savePenilaian('Tambah Penilaian Gizi UGD — penilaian ' . ($this->formEntryGizi['tglPenilaian'] ?? '-'));
+        if (!$berhasil) {
+            array_pop($this->penilaian['gizi']); // isian tetap di formulir, entri gagal tidak ikut tampil
+            return;
+        }
+
+        $this->closeModal();
     }
 
     public function removeAssessmentGizi(int $index): void
@@ -1180,62 +1304,90 @@ new class extends Component {
 };
 ?>
 
-<div>
-    <div class="flex flex-col w-full" wire:key="{{ $this->renderKey('modal-penilaian-ugd', [$rjNo ?? 'new']) }}">
+{{-- Kartu di tab = riwayat tiap jenis + aksinya; tombolnya membuka modal penuh yang HANYA berisi formulir.
+     Isian di modal ditahan di sini supaya tidak menandai tab EMR "belum disimpan": simpannya di modal. --}}
+<div x-on:input.stop x-on:change.stop>
+    <x-modul-dokumen.kartu judul="Penilaian" :jumlah="array_sum($jumlahPerJenis)" satuan="penilaian"
+        :tombol="'Isi ' . $activePenilaianTab" :nonaktif="blank($regNoPasien) || $isFormLocked">
+        @if ($isFormLocked)
+            <x-slot:badge><x-badge variant="danger" class="shrink-0 whitespace-nowrap">Read Only</x-badge></x-slot:badge>
+        @endif
+        <x-slot:deskripsi>Nyeri, risiko jatuh, risiko bunuh diri, dekubitus, gizi, dan diagnosa keperawatan.</x-slot:deskripsi>
 
-        @if (!empty($penilaian))
-            <div
-                class="w-full p-4 space-y-6 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700">
+        <x-tabs variant="underline" class="flex-wrap gap-2">
+            @foreach ($daftarJenisPenilaian as $jenis)
+                <x-tab :active="$activePenilaianTab === $jenis" wire:key="penilaian-tab-{{ $jenis }}"
+                    wire:click="$set('activePenilaianTab', '{{ $jenis }}')">
+                    {{ $jenis }}@if ($jumlahPerJenis[$jenis] > 0) ({{ $jumlahPerJenis[$jenis] }})@endif
+                </x-tab>
+            @endforeach
+        </x-tabs>
 
-                <div x-data="{ activeTab: $wire.entangle('activePenilaianTab') }" class="w-full">
+        <div wire:key="penilaian-riwayat-{{ $activePenilaianTab }}" class="overflow-y-auto max-h-[32rem]">
+            @if ($activePenilaianTab === 'Nyeri')
+                @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.nyeri-tab', ['bagian' => 'riwayat'])
+            @elseif ($activePenilaianTab === 'Risiko Jatuh')
+                @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.resiko-jatuh-tab', ['bagian' => 'riwayat'])
+            @elseif ($activePenilaianTab === 'Risiko Bunuh Diri')
+                @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.risiko-bunuh-diri-tab', ['bagian' => 'riwayat'])
+            @elseif ($activePenilaianTab === 'Dekubitus')
+                @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.dekubitus-tab', ['bagian' => 'riwayat'])
+            @elseif ($activePenilaianTab === 'Gizi')
+                @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.gizi-tab', ['bagian' => 'riwayat'])
+            @endif
+        </div>
 
-                    {{-- TAB NAVIGATION --}}
-                    <x-scrollable-tabs class="w-full px-2 mb-2 border-b border-hairline dark:border-gray-700">
-                        <div class="flex flex-nowrap w-full gap-2 -mb-px">
-                            @foreach (['Nyeri' => 'Nyeri', 'Risiko Jatuh' => 'Risiko Jatuh', 'Risiko Bunuh Diri' => 'Risiko Bunuh Diri', 'Dekubitus' => 'Dekubitus', 'Gizi' => 'Gizi', 'Diagnosa Keperawatan' => 'Diagnosa Keperawatan'] as $tab => $label)
-                                <x-tab variant="underline" active-expr="activeTab === '{{ $tab }}'"
-                                    x-on:click="activeTab = '{{ $tab }}'">
-                                    {{ $label }}
-                                </x-tab>
-                            @endforeach
-                        </div>
-                    </x-scrollable-tabs>
+        {{-- Diagnosa Keperawatan — komponen sendiri (riwayat, implementasi, dan modal formulirnya), selalu ter-mount
+             dan cuma disembunyikan supaya implementasi yang sedang diisi tidak hilang saat ganti tab. --}}
+        <div @class(['hidden' => $activePenilaianTab !== 'Diagnosa Keperawatan'])>
+            <livewire:pages::transaksi.ugd.emr-ugd.asuhan-keperawatan.rm-asuhan-keperawatan-ugd-actions
+                :rjNo="$rjNo" wire:key="rm-asuhan-keperawatan-ugd-{{ $rjNo }}" />
+        </div>
+    </x-modul-dokumen.kartu>
 
-                    {{-- TAB CONTENTS --}}
-                    <div class="w-full p-4">
-                        <div class="w-full" x-show.transition.in.opacity.duration.600="activeTab === 'Nyeri'">
-                            @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.nyeri-tab')
-                        </div>
-                        <div class="w-full" x-show.transition.in.opacity.duration.600="activeTab === 'Risiko Jatuh'">
-                            @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.resiko-jatuh-tab')
-                        </div>
-                        <div class="w-full" x-show.transition.in.opacity.duration.600="activeTab === 'Risiko Bunuh Diri'">
-                            @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.risiko-bunuh-diri-tab')
-                        </div>
-                        <div class="w-full" x-show.transition.in.opacity.duration.600="activeTab === 'Dekubitus'">
-                            @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.dekubitus-tab')
-                        </div>
-                        <div class="w-full" x-show.transition.in.opacity.duration.600="activeTab === 'Gizi'">
-                            @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.gizi-tab')
-                        </div>
-                        {{-- Diagnosa Keperawatan — satu baris <livewire:>, BUKAN partial berisi
-                             formulir. Askep punya siklus simpannya sendiri (multi-entri +
-                             implementasi + riwayat); dijejalkan ke komponen ini, Penilaian UGD
-                             yang sudah ~1.100 baris akan jadi dua kali lipat dan dua siklus
-                             simpan bercampur. Pola sama dipakai tab Tindak Lanjut yang memuat
-                             komponen rujukan. --}}
-                        <div class="w-full" x-show.transition.in.opacity.duration.600="activeTab === 'Diagnosa Keperawatan'">
-                            <livewire:pages::transaksi.ugd.emr-ugd.asuhan-keperawatan.rm-asuhan-keperawatan-ugd-actions
-                                :rjNo="$rjNo" wire:key="rm-asuhan-keperawatan-ugd-{{ $rjNo }}" />
-                        </div>
+    <x-modal :name="$this->namaModal()" size="full" height="full">
+        @if ($modalTerbuka)
+            <x-tabbed-dirty-modal-content :name="$this->namaModal()" :wireKey="$this->namaModal() . '-isi'" wrapperClass="flex flex-col min-h-full"
+                :tabs="[['key' => 'formulir', 'label' => 'Penilaian', 'saveEvent' => 'save-rm-penilaian-ugd']]">
+
+                {{-- Server memberi tahu formulir sudah tersimpan / dikosongkan → penanda "belum disimpan" dicabut --}}
+                <div class="hidden" x-on:penilaian-ugd-bersih.window="markClean('formulir')"></div>
+
+                <x-modul-dokumen.header :judul="'Penilaian ' . $activePenilaianTab"
+                    ikon="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
+                    jalur="UGD" :jumlah="$jumlahPerJenis[$activePenilaianTab] ?? 0" :readOnly="$isFormLocked" tutupAlpine="tryClose()">
+                    Isi satu penilaian, lalu Simpan.
+                </x-modul-dokumen.header>
+
+                <div class="px-4 pt-2">
+                    <livewire:pages::transaksi.ugd.display-pasien-ugd.display-pasien-ugd :rjNo="$rjNo" wire:key="penilaian-display-pasien-{{ $rjNo }}" />
+                </div>
+
+                <div class="flex-1 p-4" wire:key="{{ $this->renderKey('modal-penilaian-ugd', [$rjNo ?? 'new', $activePenilaianTab]) }}"
+                    x-effect="if (show) setTimeout(() => [...$el.querySelectorAll('input:not([type=checkbox]):not([disabled]), select, textarea')].find(isian => isian.offsetParent)?.focus(), 150)"
+                    x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+                    @if ($activePenilaianTab === 'Nyeri')
+                        @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.nyeri-tab', ['bagian' => 'formulir'])
+                    @elseif ($activePenilaianTab === 'Risiko Jatuh')
+                        @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.resiko-jatuh-tab', ['bagian' => 'formulir'])
+                    @elseif ($activePenilaianTab === 'Risiko Bunuh Diri')
+                        @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.risiko-bunuh-diri-tab', ['bagian' => 'formulir'])
+                    @elseif ($activePenilaianTab === 'Dekubitus')
+                        @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.dekubitus-tab', ['bagian' => 'formulir'])
+                    @elseif ($activePenilaianTab === 'Gizi')
+                        @include('pages.transaksi.ugd.emr-ugd.penilaian.tabs.gizi-tab', ['bagian' => 'formulir'])
+                    @endif
+                </div>
+
+                <div class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
+                    <div class="flex flex-wrap items-center justify-end gap-3">
+                        <p class="mr-auto text-sm text-muted dark:text-gray-400">Simpan menyimpan penilaian ini dan menutup.</p>
+                        <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" ukuran="w-5 h-5" /> Tutup</x-secondary-button>
+                        <x-primary-button type="button" wire:click="simpanPenilaianAktif" wire:target="simpanPenilaianAktif"
+                            wire:loading.attr="disabled" class="gap-1.5 min-w-[150px] justify-center"><x-ikon nama="simpan" ukuran="w-5 h-5" /> Simpan</x-primary-button>
                     </div>
                 </div>
-            </div>
-        @else
-            <div class="flex items-center justify-center py-12 text-sm text-muted-soft">
-                Buka kunjungan terlebih dahulu untuk mengisi penilaian.
-            </div>
+            </x-tabbed-dirty-modal-content>
         @endif
-
-    </div>
+    </x-modal>
 </div>

@@ -412,6 +412,9 @@ trait MonitoringHarianTrait
         $baris = [];
         foreach ($pemberianObat as $entri) {
             $namaObat = trim((string) ($entri['namaObatAtauJenisCairan'] ?? ''));
+            if (($entri['jenisPemberian'] ?? '') === 'DARAH') {
+                $namaObat = mb_strtoupper($namaObat) . ' GOL. ' . ($entri['golonganDarah'] ?? '') . ($entri['rhesus'] ?? '');
+            }
             $rute = mb_strtoupper(trim((string) ($entri['rute'] ?? '')));
             $kunci = mb_strtoupper($namaObat) . '|' . $rute;
             $baris[$kunci] ??= ['nama' => $namaObat, 'rute' => $rute, 'jam' => []];

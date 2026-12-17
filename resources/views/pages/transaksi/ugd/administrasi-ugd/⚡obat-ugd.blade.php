@@ -957,8 +957,7 @@ new class extends Component {
                                     {{-- Kode kecil di atas nama (satu kolom, hemat tempat — sama dgn Administrasi RJ/RI) --}}
                                     <td class="px-3 py-1.5 whitespace-nowrap">
                                         <div class="flex flex-col leading-tight">
-                                            <span class="font-mono text-[11px] text-muted dark:text-gray-400">{{ $item['productId'] }}</span>
-                                            <span class="text-ink dark:text-gray-200">{{ $item['productName'] }}</span>
+                                            <span class="text-ink dark:text-gray-200"><span class="text-muted dark:text-gray-400">{{ $item['productId'] }} -</span> {{ $item['productName'] }}</span>
                                         </div>
                                     </td>
                                     <td class="px-3 py-1.5 whitespace-nowrap">
@@ -1037,7 +1036,7 @@ new class extends Component {
                             <tr>
                                 <td colspan="3"
                                     class="px-3 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
-                                <td class="px-3 py-3 text-sm font-bold text-right text-ink dark:text-white">
+                                <td class="px-3 py-3 text-sm font-bold text-right whitespace-nowrap text-ink dark:text-white">
                                     Rp {{ number_format(collect($rjObat)->sum('total')) }}
                                 </td>
                                 <td colspan="{{ $isFormLocked ? 2 : 3 }}"></td>

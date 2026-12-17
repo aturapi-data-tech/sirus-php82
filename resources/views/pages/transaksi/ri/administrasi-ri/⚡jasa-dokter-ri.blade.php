@@ -565,14 +565,14 @@ new class extends Component {
                         </div>
                     </div>
                 @else
-                    {{-- Baris 1: Tanggal, Dokter, Kode — baris 2: Jasa Dokter, Tarif, Qty, Batal --}}
+                    {{-- Baris 1: Tanggal, Dokter — baris 2: Jasa Dokter (kode - nama), Tarif, Qty, Batal --}}
                     <div class="grid grid-cols-12 gap-3 items-start">
                         {{-- Tanggal --}}
                         <div class="col-span-5">
                             <x-input-label value="Tanggal" class="mb-1" />
                             <div class="flex gap-1">
                                 <x-text-input wire:model="formEntry.actdDate" placeholder="dd/mm/yyyy hh:mm:ss"
-                                    class="flex-1 text-sm font-mono min-w-0" />
+                                    class="flex-1 font-mono min-w-0" />
                                 <button type="button" wire:click="refreshActdDate" title="Waktu sekarang"
                                     class="shrink-0 px-2 text-muted-soft hover:text-brand-green dark:hover:text-brand-lime transition">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -583,19 +583,15 @@ new class extends Component {
                             </div>
                         </div>
                         {{-- Dokter --}}
-                        <div class="col-span-5">
+                        <div class="col-span-7">
                             <x-input-label value="Dokter" class="mb-1" />
-                            <x-text-input wire:model="formEntry.drName" disabled class="w-full text-sm" />
+                            <x-text-input :value="trim($formEntry['drId'] . ' - ' . $formEntry['drName'], ' -')" :title="$formEntry['drName']" disabled class="w-full" />
                         </div>
-                        {{-- Kode --}}
-                        <div class="col-span-2">
-                            <x-input-label value="Kode" class="mb-1" />
-                            <x-text-input wire:model="formEntry.jasaDokterId" disabled class="w-full text-sm" />
-                        </div>
-                        {{-- Nama Jasa Dokter --}}
+                        {{-- Kode & nama --}}
                         <div class="col-span-5">
                             <x-input-label value="Jasa Dokter" class="mb-1" />
-                            <x-text-input wire:model="formEntry.jasaDokterDesc" disabled class="w-full text-sm" />
+                            <x-text-input :value="trim($formEntry['jasaDokterId'] . ' - ' . $formEntry['jasaDokterDesc'], ' -')" :title="$formEntry['jasaDokterDesc']" disabled
+                                class="w-full" />
                         </div>
                         {{-- Tarif --}}
                         <div class="col-span-3">
@@ -642,37 +638,36 @@ new class extends Component {
                 <table class="w-full text-sm text-left">
                     <thead class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
                         <tr>
-                            <th class="px-4 py-3">Tanggal</th>
-                            <th class="px-4 py-3">Dokter</th>
-                            <th class="px-4 py-3">Kode</th>
-                            <th class="px-4 py-3">Jasa Dokter</th>
-                            <th class="px-4 py-3 text-right">Tarif</th>
-                            <th class="px-4 py-3 text-right">Qty</th>
-                            <th class="px-4 py-3 text-right">Subtotal</th>
-                            @if (!$isFormLocked) <th class="w-20 px-4 py-3 text-center">Hapus</th> @endif
+                            <th class="pl-4 pr-2 py-3">Tanggal</th>
+                            <th class="px-2 py-3">Dokter / Jasa Dokter</th>
+                            <th class="px-2 py-3 text-right">Tarif</th>
+                            <th class="px-2 py-3 text-right">Qty</th>
+                            <th class="px-2 py-3 text-right">Subtotal</th>
+                            @if (!$isFormLocked) <th class="w-20 px-2 py-3 text-center">Hapus</th> @endif
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-hairline-soft dark:divide-gray-800">
                         @forelse ($daftarJasaDokter ?? [] as $item)
                             <tr wire:key="jasa-dokter-ri-{{ $item['actd_no'] ?? $loop->index }}" class="transition hover:bg-surface-soft dark:hover:bg-gray-800/40">
-                                <td class="px-4 py-1.5 font-mono text-sm text-muted whitespace-nowrap">{{ $item['actd_date'] ?? '-' }}</td>
-                                <td class="px-4 py-1.5 text-sm text-muted dark:text-gray-400 whitespace-nowrap">{{ $item['dr_name'] ?? '-' }}</td>
-                                <td class="px-4 py-1.5 font-mono text-sm text-muted dark:text-gray-400 whitespace-nowrap">{{ $item['accdoc_id'] }}</td>
-                                <td class="px-4 py-1.5 text-ink dark:text-gray-200 whitespace-nowrap">{{ $item['accdoc_desc'] }}</td>
-                                <td class="px-4 py-1.5 text-right text-body dark:text-gray-300 whitespace-nowrap">Rp {{ number_format($item['actd_price'] ?? 0) }}</td>
-                                <td class="px-4 py-1.5 text-right text-body dark:text-gray-300">{{ $item['actd_qty'] ?? 1 }}</td>
-                                <td class="px-4 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
+                                <td class="pl-4 pr-2 py-1.5 font-mono text-sm text-muted">{{ $item['actd_date'] ?? '-' }}</td>
+                                <td class="px-2 py-1.5 text-ink dark:text-gray-200">
+                                    <div class="text-muted dark:text-gray-400">{{ trim(($item['dr_id'] ?? '') . ' - ' . ($item['dr_name'] ?? ''), ' -') ?: '-' }}</div>
+                                    <div><span class="text-muted dark:text-gray-400">{{ $item['accdoc_id'] }} -</span> {{ $item['accdoc_desc'] }}</div>
+                                </td>
+                                <td class="px-2 py-1.5 text-right text-body dark:text-gray-300 whitespace-nowrap">Rp {{ number_format($item['actd_price'] ?? 0) }}</td>
+                                <td class="px-2 py-1.5 text-right text-body dark:text-gray-300">{{ $item['actd_qty'] ?? 1 }}</td>
+                                <td class="px-2 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
                                     Rp {{ number_format(($item['actd_price'] ?? 0) * ($item['actd_qty'] ?? 1)) }}
                                 </td>
                                 @if (!$isFormLocked)
-                                    <td class="px-4 py-1.5 text-center">
+                                    <td class="px-2 py-1.5 text-center">
                                         <x-hapus-button action="removeJasaDokter({{ $item['actd_no'] }})" title="Hapus Jasa Dokter" message="Jasa dokter ini akan dihapus. Lanjutkan?" />
                                     </td>
                                 @endif
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ $isFormLocked ? 7 : 8 }}"
+                                <td colspan="{{ $isFormLocked ? 5 : 6 }}"
                                     class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
                                     Belum ada jasa dokter
                                 </td>
@@ -682,8 +677,8 @@ new class extends Component {
                     @if (!empty($daftarJasaDokter))
                         <tfoot class="border-t border-hairline bg-surface-soft dark:bg-gray-800/50 dark:border-gray-700">
                             <tr>
-                                <td colspan="6" class="px-4 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
-                                <td class="px-4 py-3 text-sm font-bold text-right text-ink dark:text-white">
+                                <td colspan="4" class="pl-4 pr-2 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
+                                <td class="px-2 py-3 text-sm font-bold text-right whitespace-nowrap text-ink dark:text-white">
                                     Rp {{ number_format(collect($daftarJasaDokter)->sum(fn($i) => ($i['actd_price'] ?? 0) * ($i['actd_qty'] ?? 1))) }}
                                 </td>
                                 @if (!$isFormLocked) <td></td> @endif

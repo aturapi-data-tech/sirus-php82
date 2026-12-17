@@ -165,7 +165,7 @@ kontrol BPJS dibatasi untuk Admin & manager.
 | Keadaan | Di Perencanaan | Dokumen (Modul Dokumen) |
 |---|---|---|
 | **Pulang APS** | Tindak lanjut **Pulang dengan Permintaan Sendiri** | Tab **Pulang APS** — pernyataan pasien/keluarga, bertanda tangan |
-| **Meninggal** | Tindak lanjut **Meninggal** + No. Surat & Tanggal Meninggal | Tab **Surat Kematian** (muncul hanya bila tindak lanjut Meninggal) |
+| **Meninggal** | Tindak lanjut **Meninggal** + No. Surat & Tanggal Meninggal | Tab **Surat Kematian** |
 
 **Surat Keterangan Kematian**: isi **Tempat Meninggal** dan **Sebab Kematian** (wajib), keterangan tambahan →
 **Simpan Draft** → **TTD-E Dokter & Kunci** → **Cetak**. Nomor surat dan tanggal meninggal diambil dari

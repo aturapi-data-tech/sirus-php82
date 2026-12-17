@@ -5,46 +5,34 @@
                                 <x-border-form :title="__('Pre Medikasi / Cairan / Obat')" :align="__('start')" :bgcolor="__('bg-surface-soft')">
                                     <div class="space-y-3">
                                         @if (!$formReadOnly)
-                                            <div class="grid grid-cols-12 gap-2">
-                                                <div class="col-span-12 sm:col-span-3">
-                                                    <x-input-label value="Jenis" :required="true" class="truncate whitespace-nowrap" />
-                                                    <x-select-input wire:model="persiapanJenis" :error="$errors->has('persiapanJenis')"
-                                                        class="w-full px-2 mt-1">
-                                                        <option value="">—</option>
+                                            <x-modul-dokumen.kotak-entri simpan="addPersiapan" batal="batalPersiapan" wire:key="pre-op-persiapan-entri" class="sm:grid-cols-[16rem_10rem_minmax(0,1fr)_auto]">
+                                                <div>
+                                                    <x-input-label value="Tgl / Jam Pemberian" required class="whitespace-nowrap" />
+                                                    <div class="flex gap-1 mt-1">
+                                                        <x-text-input wire:model="persiapanTglJam" x-on:keydown.enter="if (!$el.value.trim()) $wire.setPersiapanTglJamNow()" placeholder="dd/mm/yyyy HH:mm:ss" :error="$errors->has('persiapanTglJam')" class="w-full !px-2" />
+                                                        <x-now-button wire:click="setPersiapanTglJamNow" x-on:click="fokus(1)" class="!p-2 shrink-0" />
+                                                    </div>
+                                                    <x-input-error :messages="$errors->get('persiapanTglJam')" class="mt-1" />
+                                                </div>
+                                                <div>
+                                                    <x-input-label value="Jenis" required class="whitespace-nowrap" />
+                                                    <x-select-input wire:model="persiapanJenis" :error="$errors->has('persiapanJenis')" class="mt-1 !pl-2 !pr-8">
+                                                        <option value="">— pilih —</option>
                                                         @foreach (['Pre Medikasi', 'Cairan', 'Obat'] as $persiapanJenisOpsi)
                                                             <option value="{{ $persiapanJenisOpsi }}">{{ $persiapanJenisOpsi }}</option>
                                                         @endforeach
                                                     </x-select-input>
                                                     <x-input-error :messages="$errors->get('persiapanJenis')" class="mt-1" />
                                                 </div>
-                                                <div class="col-span-12 sm:col-span-5">
-                                                    <x-input-label value="Nama / Keterangan" :required="true" class="truncate whitespace-nowrap" />
-                                                    <x-text-input wire:model="persiapanNama" wire:keydown.enter.prevent="addPersiapan"
-                                                        placeholder="Midazolam 2 mg / RL 500 ml" :error="$errors->has('persiapanNama')"
-                                                        class="w-full px-2 mt-1" />
+                                                <div>
+                                                    <x-input-label value="Nama / Keterangan" required class="whitespace-nowrap" />
+                                                    <x-text-input wire:model="persiapanNama" placeholder="Midazolam 2 mg / RL 500 ml" :error="$errors->has('persiapanNama')" class="w-full mt-1 !px-2" />
                                                     <x-input-error :messages="$errors->get('persiapanNama')" class="mt-1" />
                                                 </div>
-                                                <div class="col-span-12 sm:col-span-4">
-                                                    <x-input-label value="Tgl/Jam Pemberian" :required="true" class="truncate whitespace-nowrap" />
-                                                    <div class="flex gap-1 mt-1">
-                                                        <x-text-input wire:model="persiapanTglJam" placeholder="dd/mm/yyyy HH:mm:ss"
-                                                            :error="$errors->has('persiapanTglJam')" class="w-full px-2" />
-                                                        <x-now-button wire:click="setPersiapanTglJamNow" />
-                                                    </div>
-                                                    <x-input-error :messages="$errors->get('persiapanTglJam')" class="mt-1" />
-                                                </div>
-                                            </div>
-
-                                            <x-primary-button type="button" wire:click="addPersiapan" wire:loading.attr="disabled"
-                                                wire:target="addPersiapan" class="justify-center gap-1.5 w-full">
-                                                <span wire:loading.remove wire:target="addPersiapan" class="flex items-center gap-1.5">
-                                                    <x-ikon nama="tambah" />
-                                                    Tambah
-                                                </span>
-                                                <span wire:loading wire:target="addPersiapan" class="flex items-center gap-1.5">
-                                                    <x-loading class="w-4 h-4" /> Menambahkan...
-                                                </span>
-                                            </x-primary-button>
+                                                <x-slot:petunjuk>
+                                                    <strong>Enter</strong> = pindah kolom (di Tgl / Jam yang kosong: isi waktu sekarang). <strong>Enter</strong> di kolom Nama / Keterangan = langsung tersimpan beserta nama petugasnya.
+                                                </x-slot:petunjuk>
+                                            </x-modul-dokumen.kotak-entri>
                                         @endif
 
                                         <div class="overflow-x-auto bg-canvas border rounded-2xl border-hairline dark:border-gray-700">
@@ -52,9 +40,9 @@
                                                 <thead>
                                                     <tr>
                                                         <th class="ds-c w-10">No</th>
+                                                        <th class="w-56">Tgl / Jam &amp; Petugas</th>
                                                         <th>Jenis</th>
                                                         <th>Nama / Keterangan</th>
-                                                        <th>Tgl/Jam Pemberian</th>
                                                         <th class="ds-c w-14">Aksi</th>
                                                     </tr>
                                                 </thead>
@@ -62,12 +50,15 @@
                                                     @forelse ($newForm['persiapanObatCairan'] ?? [] as $persiapanIndex => $persiapanItem)
                                                         <tr wire:key="persiapan-pre-op-ugd-{{ $rjNo ?? 'new' }}-{{ $persiapanIndex }}">
                                                             <td class="ds-c ds-td-meta">{{ $persiapanIndex + 1 }}</td>
-                                                            <td class="ds-td-strong">{{ $persiapanItem['jenis'] ?? '-' }}</td>
-                                                            <td>{{ $persiapanItem['nama'] ?? '-' }}</td>
-                                                            <td>{{ ($persiapanItem['tglJam'] ?? '') ?: '-' }}</td>
+                                                            <td>
+                                                                <div class="ds-td-strong !text-base">{{ ($persiapanItem['tglJam'] ?? '') ?: '-' }}</div>
+                                                                <div class="ds-td-meta !text-sm">{{ ($persiapanItem['petugas'] ?? '') ?: '-' }}</div>
+                                                            </td>
+                                                            <td class="!text-base">{{ ($persiapanItem['jenis'] ?? '') ?: '-' }}</td>
+                                                            <td class="!text-base">{{ ($persiapanItem['nama'] ?? '') ?: '-' }}</td>
                                                             <td class="ds-c">
                                                                 @if (!$formReadOnly)
-                                                                    <x-hapus-button :action="'removePersiapan(' . $persiapanIndex . ')'" title="Hapus Baris" :message="'Yakin hapus ' . ($persiapanItem['nama'] ?? 'baris ini') . ' dari daftar?'" />
+                                                                    <x-hapus-button :action="'removePersiapan(' . $persiapanIndex . ')'" title="Hapus Baris" :message="'Yakin hapus ' . ($persiapanItem['nama'] ?? 'baris ini') . '? Baris langsung terhapus dari formulir tersimpan.'" />
                                                                 @else
                                                                     <span class="text-muted-soft">—</span>
                                                                 @endif

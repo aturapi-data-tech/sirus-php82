@@ -1,6 +1,6 @@
 <?php
 // Viewer read-only "Surat Keterangan Kematian" — display Rekam Medis RI (objek tunggal).
-// Hanya dirender bila status pulang Perencanaan = Meninggal (gate ada di cetak-rekam-medis-open RI).
+// Hanya dirender bila suratnya sudah dibuat (gate ada di cetak-rekam-medis-open RI).
 
 use Livewire\Component;
 use Barryvdh\DomPDF\Facade\Pdf;

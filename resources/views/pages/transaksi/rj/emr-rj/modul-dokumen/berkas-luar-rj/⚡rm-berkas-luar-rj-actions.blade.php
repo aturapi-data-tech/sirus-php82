@@ -1,6 +1,7 @@
 <?php
 // resources/views/pages/transaksi/rj/emr-rj/modul-dokumen/berkas-luar-rj/rm-berkas-luar-rj-actions.blade.php
 
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Illuminate\Support\Facades\DB;
@@ -36,8 +37,8 @@ new class extends Component {
         'keterangan' => '',
     ];
 
-    /** Layar aktif di modal: 'daftar' atau 'form' (upload berkas baru). */
-    public string $layar = 'daftar';
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
 
     /** Alamat berkas yang sedang dilihat (route files.show); '' = tidak ada. */
     public string $urlLihat = '';
@@ -77,7 +78,12 @@ new class extends Component {
 
         $this->muatDariDokumen($data);
         $this->isFormLocked = $this->checkEmrRJStatus($this->rjNo) || $this->disabled;
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'EMR terkunci, berkas tidak dapat diupload.');
+            return;
+        }
         $this->resetFormBerkas();
+        $this->modalTerbuka = true;
         $this->incrementVersion('modal-berkas-luar-rj');
 
         $this->dispatch('open-modal', name: "rm-berkas-luar-rj-{$this->rjNo}");
@@ -86,26 +92,8 @@ new class extends Component {
     public function closeModal(): void
     {
         $this->resetFormBerkas();
+        $this->dispatch('berkas-luar-rj-bersih');
         $this->dispatch('close-modal', name: "rm-berkas-luar-rj-{$this->rjNo}");
-    }
-
-    public function diForm(): bool
-    {
-        return $this->layar === 'form';
-    }
-
-    public function tambahEntri(): void
-    {
-        if ($this->isFormLocked) {
-            return;
-        }
-        $this->resetFormBerkas();
-        $this->layar = 'form';
-    }
-
-    public function kembaliKeDaftar(): void
-    {
-        $this->resetFormBerkas();
     }
 
     public function setTglBerkasHariIni(): void
@@ -118,7 +106,6 @@ new class extends Component {
     {
         $this->reset(['fileBerkas', 'formBerkas']);
         $this->resetValidation();
-        $this->layar = 'daftar';
     }
 
     /* ===============================
@@ -158,6 +145,7 @@ new class extends Component {
         ];
     }
 
+    #[On('simpan-berkas-luar-rj')]
     public function uploadBerkas(): void
     {
         if ($this->isFormLocked || !$this->rjNo) {
@@ -215,7 +203,7 @@ new class extends Component {
             return;
         }
 
-        $this->resetFormBerkas();
+        $this->closeModal();
         $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         $this->dispatch('toast', type: 'success', message: 'Berkas berhasil diupload.');
     }
@@ -300,41 +288,78 @@ new class extends Component {
 <div>
     {{-- ══ KARTU DI TAB ══ --}}
     <x-modul-dokumen.kartu judul="Berkas Scan Luar" :jumlah="count($berkasList)" satuan="berkas"
-        tombol="Kelola Berkas" :nonaktif="$disabled || !$rjNo">
+        tombol="Upload Berkas Baru" :nonaktif="$disabled || !$rjNo || $isFormLocked">
         <x-slot:deskripsi>Berkas dari luar dokumen SIRUS yang di-scan lalu di-upload — surat rujukan, hasil pemeriksaan luar, resume RS lain, kartu identitas, surat keterangan.</x-slot:deskripsi>
-        <div class="overflow-x-auto border rounded-2xl border-hairline dark:border-gray-700">
-            <table class="min-w-full text-sm">
-                <thead class="bg-surface-card dark:bg-gray-800">
-                    <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                        <th class="px-3 py-2 border-b">Jenis</th>
-                        <th class="px-3 py-2 border-b">Keterangan</th>
-                        <th class="px-3 py-2 border-b">Diupload</th>
-                        <th class="px-3 py-2 border-b">Petugas</th>
+
+        <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Jenis', 'Keterangan', 'Tanggal Berkas', 'Diupload', 'Aksi' => 'text-center']">
+            @forelse ($this->berkasUrut() as $berkas)
+                @php $tersedia = \App\Support\BerkasLuar::url($berkas['file'] ?? '') !== null; @endphp
+                <tbody x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700"
+                    wire:key="berkas-luar-rj-{{ $berkas['file'] ?? $loop->index }}">
+                    <tr @click="open = !open" class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800">
+                        <td class="px-2 py-3 text-center align-middle">
+                            <svg class="w-4 h-4 mx-auto transition-transform text-muted" :class="{ 'rotate-90': open }"
+                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                            </svg>
+                        </td>
+                        <td class="px-4 py-3 font-semibold align-middle text-ink dark:text-gray-100">
+                            {{ $berkas['jenis'] ?? '-' }}
+                            @unless ($tersedia)
+                                <x-badge variant="danger" class="ml-1">Berkas tidak ditemukan</x-badge>
+                            @endunless
+                        </td>
+                        <td class="px-4 py-3 align-middle text-body dark:text-gray-300">{{ Str::limit($berkas['keterangan'] ?? '-', 70) }}</td>
+                        <td class="px-4 py-3 text-sm align-middle tabular-nums text-muted dark:text-gray-400">{{ ($berkas['tglBerkas'] ?? '') ?: '-' }}</td>
+                        <td class="px-4 py-3 text-sm align-middle text-muted dark:text-gray-400">
+                            <div class="tabular-nums">{{ $berkas['tglUpload'] ?? '-' }}</div>
+                            <div>{{ $berkas['penanggungJawab']['userLog'] ?? '-' }}</div>
+                        </td>
+                        <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
+                            <x-modul-dokumen.aksi-entri jalur="rj" kunci="{{ $berkas['file'] ?? '' }}" :final="true"
+                                :terkunci="$isFormLocked" :bisaDiubah="!empty($berkas['file'])"
+                                lanjut="" cetak="" bukaKunci="" lihat="{{ $tersedia ? 'lihatBerkas' : '' }}"
+                                hapus="hapusBerkas" judulLihat="Lihat berkas"
+                                konfirmasiHapus="Yakin hapus berkas ini? Berkasnya ikut terhapus dari server." />
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    @forelse (array_slice($this->berkasUrut(), 0, 3) as $berkas)
-                        <tr class="border-b border-hairline dark:border-gray-700">
-                            <td class="px-3 py-2 font-medium text-ink dark:text-gray-200">{{ $berkas['jenis'] ?? '-' }}</td>
-                            <td class="px-3 py-2 text-muted dark:text-gray-400">{{ Str::limit($berkas['keterangan'] ?? '-', 60) }}</td>
-                            <td class="px-3 py-2 tabular-nums text-muted dark:text-gray-400">{{ $berkas['tglUpload'] ?? '-' }}</td>
-                            <td class="px-3 py-2 text-muted dark:text-gray-400">{{ $berkas['penanggungJawab']['userLog'] ?? '-' }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" class="px-3 py-6 text-center text-muted-soft">Belum ada berkas diupload</td>
-                        </tr>
-                    @endforelse
+                    <tr x-show="open" x-cloak>
+                        <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
+                            <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+                                <div class="md:col-span-2">
+                                    <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Keterangan</dt>
+                                    <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $berkas['keterangan'] ?? '-' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Nama Berkas Asli</dt>
+                                    <dd class="mt-0.5 break-all text-ink dark:text-gray-200">{{ ($berkas['namaAsli'] ?? '') ?: '-' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diupload Oleh</dt>
+                                    <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $berkas['penanggungJawab']['userLog'] ?? '-' }} — <span class="tabular-nums">{{ $berkas['tglUpload'] ?? '-' }}</span></dd>
+                                </div>
+                            </dl>
+                        </td>
+                    </tr>
                 </tbody>
-            </table>
-        </div>
+            @empty
+                <x-modul-dokumen.baris-kosong :kolom="6" />
+            @endforelse
+        </x-modul-dokumen.tabel-daftar>
     </x-modul-dokumen.kartu>
 
-    {{-- ══ MODAL KELOLA BERKAS ══ --}}
-    <x-modal name="rm-berkas-luar-rj-{{ $rjNo ?? 'init' }}" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-full"
-            wire:key="{{ $this->renderKey('modal-berkas-luar-rj', [$rjNo ?? 'new']) }}">
-            <x-modul-dokumen.header judul="Berkas Scan Luar"
+    {{-- ══ MODAL UPLOAD BERKAS ══ --}}
+    <x-modal name="rm-berkas-luar-rj-{{ $rjNo ?? 'init' }}" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="rm-berkas-luar-rj-{{ $rjNo ?? 'init' }}" wireKey="rm-berkas-luar-rj-{{ $rjNo ?? 'init' }}-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Berkas Scan Luar', 'saveEvent' => 'simpan-berkas-luar-rj']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:berkas-luar-rj-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        <div class="flex flex-col flex-1"
+            wire:key="{{ $this->renderKey('modal-berkas-luar-rj', [$rjNo ?? 'new']) }}"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Berkas Scan Luar"
                 ikon="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
                 jalur="RJ" :jumlah="count($berkasList)" :readOnly="$isFormLocked">
                 Upload berkas dari luar (hasil scan) ke kunjungan ini — tampil juga di Rekam Medis Open.
@@ -348,149 +373,76 @@ new class extends Component {
             <div class="flex-1 px-4 py-4 bg-surface-soft/70 dark:bg-gray-950/20">
                 <div class="max-w-full mx-auto space-y-4">
                     <div
-                        class="{{ $this->diForm() ? 'p-6 sm:p-8 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700' : '' }} space-y-6">
+                        class="p-6 sm:p-8 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700 space-y-6">
 
                         @if ($isFormLocked)
                             <x-modul-dokumen.banner jenis="terkunci" />
                         @endif
 
-                        @if ($this->diForm())
-                            {{-- ══ FORM UPLOAD ══ --}}
-                            {{-- Jenis · Tanggal · Keterangan sebaris (md ke atas), berkas di baris bawah. --}}
-                            <fieldset @disabled($isFormLocked) class="grid grid-cols-1 gap-4 md:grid-cols-12">
-                                <div class="md:col-span-3">
-                                    <x-input-label for="berkas-luar-jenis" value="Jenis Berkas" :required="true" />
-                                    <x-select-input id="berkas-luar-jenis" wire:model="formBerkas.jenis" class="mt-1"
-                                        :error="$errors->has('formBerkas.jenis')">
-                                        <option value="">— Pilih jenis berkas —</option>
-                                        @foreach (\App\Support\BerkasLuar::JENIS as $jenis)
-                                            <option value="{{ $jenis }}">{{ $jenis }}</option>
-                                        @endforeach
-                                    </x-select-input>
-                                    <x-input-error :messages="$errors->get('formBerkas.jenis')" class="mt-1" />
-                                </div>
+                        {{-- ══ FORM UPLOAD ══ --}}
+                        {{-- Jenis · Tanggal · Keterangan sebaris (md ke atas), berkas di baris bawah. --}}
+                        <fieldset @disabled($isFormLocked) class="grid grid-cols-1 gap-4 md:grid-cols-12">
+                            <div class="md:col-span-3">
+                                <x-input-label for="berkas-luar-jenis" value="Jenis Berkas" :required="true" />
+                                <x-select-input id="berkas-luar-jenis" wire:model="formBerkas.jenis" class="mt-1"
+                                    :error="$errors->has('formBerkas.jenis')">
+                                    <option value="">— Pilih jenis berkas —</option>
+                                    @foreach (\App\Support\BerkasLuar::JENIS as $jenis)
+                                        <option value="{{ $jenis }}">{{ $jenis }}</option>
+                                    @endforeach
+                                </x-select-input>
+                                <x-input-error :messages="$errors->get('formBerkas.jenis')" class="mt-1" />
+                            </div>
 
-                                <div class="md:col-span-3">
-                                    <x-input-label for="berkas-luar-tgl" value="Tanggal Berkas (dd/mm/yyyy)" />
-                                    <div class="flex items-center gap-2 mt-1">
-                                        <x-text-input id="berkas-luar-tgl" wire:model="formBerkas.tglBerkas"
-                                            placeholder="Boleh kosong" maxlength="10"
-                                            class="block w-full" :error="$errors->has('formBerkas.tglBerkas')" />
-                                        <x-now-button wire:click="setTglBerkasHariIni" :disabled="$isFormLocked"
-                                            title="Isi tanggal hari ini" />
-                                    </div>
-                                    <x-input-error :messages="$errors->get('formBerkas.tglBerkas')" class="mt-1" />
+                            <div class="md:col-span-3">
+                                <x-input-label for="berkas-luar-tgl" value="Tanggal Berkas (dd/mm/yyyy)" />
+                                <div class="flex items-center gap-2 mt-1">
+                                    <x-text-input id="berkas-luar-tgl" wire:model="formBerkas.tglBerkas"
+                                        placeholder="Boleh kosong" maxlength="10"
+                                        class="block w-full" :error="$errors->has('formBerkas.tglBerkas')" />
+                                    <x-now-button wire:click="setTglBerkasHariIni" :disabled="$isFormLocked"
+                                        title="Isi tanggal hari ini" />
                                 </div>
+                                <x-input-error :messages="$errors->get('formBerkas.tglBerkas')" class="mt-1" />
+                            </div>
 
-                                <div class="md:col-span-6">
-                                    <x-input-label for="berkas-luar-keterangan" value="Keterangan" :required="true" />
-                                    <x-text-input id="berkas-luar-keterangan" wire:model="formBerkas.keterangan"
-                                        placeholder="Mis. Surat rujukan Puskesmas Ngunut, hasil CT Scan RS X" maxlength="255"
-                                        class="block w-full mt-1" :error="$errors->has('formBerkas.keterangan')" />
-                                    <x-input-error :messages="$errors->get('formBerkas.keterangan')" class="mt-1" />
-                                </div>
+                            <div class="md:col-span-6">
+                                <x-input-label for="berkas-luar-keterangan" value="Keterangan" :required="true" />
+                                <x-text-input id="berkas-luar-keterangan" wire:model="formBerkas.keterangan"
+                                    placeholder="Mis. Surat rujukan Puskesmas Ngunut, hasil CT Scan RS X" maxlength="255"
+                                    class="block w-full mt-1" :error="$errors->has('formBerkas.keterangan')" />
+                                <x-input-error :messages="$errors->get('formBerkas.keterangan')" class="mt-1" />
+                            </div>
 
-                                <div class="md:col-span-12">
-                                    <x-file-upload name="fileBerkas" label="Berkas (PDF / JPG / PNG, maks. 10 MB)"
-                                        accept="application/pdf,image/jpeg,image/png" :required="true"
-                                        :disabled="$isFormLocked" loading-style="bar" />
-                                </div>
-                            </fieldset>
-                        @else
-                            {{-- ══ DAFTAR BERKAS ══ --}}
-                            <x-modul-dokumen.tabel-daftar :kolom="['', 'Jenis', 'Keterangan', 'Tanggal Berkas', 'Diupload', 'Aksi' => 'text-center']">
-                                @forelse ($this->berkasUrut() as $berkas)
-                                    @php $tersedia = \App\Support\BerkasLuar::url($berkas['file'] ?? '') !== null; @endphp
-                                    <tbody x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700"
-                                        wire:key="berkas-luar-rj-{{ $berkas['file'] ?? $loop->index }}">
-                                        <tr @click="open = !open" class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800">
-                                            <td class="px-2 py-3 text-center align-middle">
-                                                <svg class="w-4 h-4 mx-auto transition-transform text-muted" :class="{ 'rotate-90': open }"
-                                                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                                                </svg>
-                                            </td>
-                                            <td class="px-4 py-3 font-semibold align-middle text-ink dark:text-gray-100">
-                                                {{ $berkas['jenis'] ?? '-' }}
-                                                @unless ($tersedia)
-                                                    <x-badge variant="danger" class="ml-1">Berkas tidak ditemukan</x-badge>
-                                                @endunless
-                                            </td>
-                                            <td class="px-4 py-3 align-middle text-body dark:text-gray-300">{{ Str::limit($berkas['keterangan'] ?? '-', 70) }}</td>
-                                            <td class="px-4 py-3 text-sm align-middle tabular-nums text-muted dark:text-gray-400">{{ ($berkas['tglBerkas'] ?? '') ?: '-' }}</td>
-                                            <td class="px-4 py-3 text-sm align-middle text-muted dark:text-gray-400">
-                                                <div class="tabular-nums">{{ $berkas['tglUpload'] ?? '-' }}</div>
-                                                <div>{{ $berkas['penanggungJawab']['userLog'] ?? '-' }}</div>
-                                            </td>
-                                            <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
-                                                <x-modul-dokumen.aksi-entri jalur="rj" kunci="{{ $berkas['file'] ?? '' }}" :final="true"
-                                                    :terkunci="$isFormLocked" :bisaDiubah="!empty($berkas['file'])"
-                                                    lanjut="" cetak="" bukaKunci="" lihat="{{ $tersedia ? 'lihatBerkas' : '' }}"
-                                                    hapus="hapusBerkas" judulLihat="Lihat berkas"
-                                                    konfirmasiHapus="Yakin hapus berkas ini? Berkasnya ikut terhapus dari server." />
-                                            </td>
-                                        </tr>
-                                        <tr x-show="open" x-cloak>
-                                            <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
-                                                <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
-                                                    <div class="md:col-span-2">
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Keterangan</dt>
-                                                        <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $berkas['keterangan'] ?? '-' }}</dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Nama Berkas Asli</dt>
-                                                        <dd class="mt-0.5 break-all text-ink dark:text-gray-200">{{ ($berkas['namaAsli'] ?? '') ?: '-' }}</dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diupload Oleh</dt>
-                                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $berkas['penanggungJawab']['userLog'] ?? '-' }} — <span class="tabular-nums">{{ $berkas['tglUpload'] ?? '-' }}</span></dd>
-                                                    </div>
-                                                </dl>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                @empty
-                                    <x-modul-dokumen.baris-kosong :kolom="6" />
-                                @endforelse
-                            </x-modul-dokumen.tabel-daftar>
-                        @endif
+                            <div class="md:col-span-12">
+                                <x-file-upload name="fileBerkas" label="Berkas (PDF / JPG / PNG, maks. 10 MB)"
+                                    accept="application/pdf,image/jpeg,image/png" :required="true"
+                                    :disabled="$isFormLocked" loading-style="bar" />
+                            </div>
+                        </fieldset>
                     </div>
                 </div>
             </div>
 
             {{-- FOOTER — bukan x-modul-dokumen.footer: modul ini tanpa draft/kunci, kalimat & tombolnya beda. --}}
             <div class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
-                @if ($this->diForm())
-                    <div class="flex flex-wrap items-center justify-end gap-3">
-                        <p class="flex items-center gap-1.5 mr-auto text-sm text-muted dark:text-gray-400">
-                            Pilih jenis, isi keterangan, pilih berkas, lalu <strong>Upload Berkas</strong>.
-                        </p>
-                        <x-secondary-button type="button" wire:click="kembaliKeDaftar"><x-ikon nama="kembali" /> Kembali ke Daftar</x-secondary-button>
-                        @unless ($isFormLocked)
-                            <x-primary-button type="button" wire:click="uploadBerkas" wire:loading.attr="disabled"
-                                wire:target="uploadBerkas,fileBerkas" class="gap-2 min-w-[160px] justify-center">
-                                <span wire:loading.remove wire:target="uploadBerkas,fileBerkas" class="inline-flex items-center gap-2"><x-ikon nama="unggah" /> Upload Berkas</span>
-                                <span wire:loading wire:target="uploadBerkas,fileBerkas"><x-loading class="w-4 h-4" /> Mengupload...</span>
-                            </x-primary-button>
-                        @endunless
-                    </div>
-                @else
-                    <div class="flex flex-wrap items-center justify-end gap-2">
-                        <p class="flex items-center gap-1.5 mr-auto text-sm text-muted dark:text-gray-400">
-                            Satu baris = satu berkas. <strong>Upload Berkas Baru</strong> untuk menambah.
-                        </p>
-                        <x-secondary-button type="button" wire:click="closeModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
-                        @unless ($isFormLocked)
-                            <x-primary-button type="button" wire:click="tambahEntri" wire:target="tambahEntri"
-                                wire:loading.attr="disabled" class="gap-1.5 min-w-[150px] justify-center">
-                                <x-ikon nama="unggah" ukuran="w-5 h-5" />
-                                Upload Berkas Baru
-                            </x-primary-button>
-                        @endunless
-                    </div>
-                @endif
+                <div class="flex flex-wrap items-center justify-end gap-3">
+                    <p class="flex items-center gap-1.5 mr-auto text-sm text-muted dark:text-gray-400">
+                        Pilih jenis, isi keterangan, pilih berkas, lalu <strong>Upload Berkas</strong>.
+                    </p>
+                    <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" /> Tutup</x-secondary-button>
+                    @unless ($isFormLocked)
+                        <x-primary-button type="button" wire:click="uploadBerkas" wire:loading.attr="disabled"
+                            wire:target="uploadBerkas,fileBerkas" class="gap-2 min-w-[160px] justify-center">
+                            <span wire:loading.remove wire:target="uploadBerkas,fileBerkas" class="inline-flex items-center gap-2"><x-ikon nama="unggah" /> Upload Berkas</span>
+                            <span wire:loading wire:target="uploadBerkas,fileBerkas"><x-loading class="w-4 h-4" /> Mengupload...</span>
+                        </x-primary-button>
+                    @endunless
+                </div>
             </div>
         </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
     </x-modal>
 
     {{-- ══ MODAL LIHAT BERKAS ══ --}}

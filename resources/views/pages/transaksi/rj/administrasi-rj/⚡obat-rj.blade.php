@@ -579,7 +579,7 @@ new class extends Component {
         $new = ($this->editRow['statusIter'] ?? 'N') === 'Y' ? 'N' : 'Y';
         $this->editRow['statusIter'] = $new;
 
-        // ON → iter_qty default 0 (apoteker isi manual)
+        // ON → iter_qty mulai 0, apoteker wajib mengisi minimal 1 (dicek di saveEdit)
         // OFF → reset iter_qty ke 0
         if ($new === 'N') {
             $this->editRow['iterQty'] = 0;
@@ -711,9 +711,9 @@ new class extends Component {
         // Normalisasi & validasi iter
         $statusIter = ($this->editRow['statusIter'] ?? 'N') === 'Y' ? 'Y' : 'N';
         if ($statusIter === 'Y') {
-            $this->validateOnly('editRow.iterQty', ['editRow.iterQty' => 'required|integer|min:0'], [
+            $this->validateOnly('editRow.iterQty', ['editRow.iterQty' => 'required|integer|min:1'], [
                 'editRow.iterQty.required' => ':attribute wajib diisi.',
-                'editRow.iterQty.min' => ':attribute tidak boleh negatif.',
+                'editRow.iterQty.min' => ':attribute minimal 1 kali.',
                 'editRow.iterQty.integer' => ':attribute harus angka bulat.',
             ], ['editRow.iterQty' => 'Jumlah Iter']);
             $finalIterQty = (int) $this->editRow['iterQty'];
@@ -1258,7 +1258,7 @@ new class extends Component {
                                                 $isIterEnabledByDokter ||
                                                 ($editRow['statusKronis'] ?? 'N') === 'Y' ||
                                                 ($editRow['statusIter'] ?? 'N') === 'Y')
-                                            <div class="flex flex-wrap items-start gap-4 pt-3 mt-3 border-t border-hairline dark:border-gray-700">
+                                            <div class="flex flex-wrap items-center gap-4 pt-3 mt-3 border-t border-hairline dark:border-gray-700">
                                                 @if ($isKronisProduct && $isBpjsPatient)
                                                     <div class="flex items-center gap-2">
                                                         <x-toggle :current="$editRow['statusKronis'] ?? 'N'" trueValue="Y"
@@ -1269,19 +1269,23 @@ new class extends Component {
                                                     </div>
                                                 @endif
                                                 @if ($isKronisProduct && ($editRow['statusKronis'] ?? 'N') === 'Y')
-                                                    <div>
-                                                        <div class="text-[10px] font-semibold whitespace-nowrap {{ $editSumOk ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}"
+                                                    <div class="flex items-center gap-2">
+                                                        <div class="text-sm font-semibold whitespace-nowrap {{ $editSumOk ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}"
                                                             title="{{ $editSumOk ? 'BPJS + Kronis = Qty' : 'BPJS + Kronis harus = Qty' }}">
                                                             BPJS + Kronis {{ $editSumOk ? '✓' : '✗' }}
                                                             {{ $fmtNumView($editSum) }}/{{ $fmtNumView($editQtyNum) }}
                                                         </div>
-                                                        <div class="flex items-center gap-1 mt-1">
-                                                            <x-text-input wire:model.live.debounce.250ms="editRow.qtyBpjs"
-                                                                placeholder="BPJS" class="w-24 text-sm text-right" />
+                                                        <div class="flex items-center gap-1">
+                                                            <div class="w-20">
+                                                                <x-text-input wire:model.live.debounce.250ms="editRow.qtyBpjs"
+                                                                    placeholder="BPJS" class="text-sm text-right" />
+                                                            </div>
                                                             <span class="text-xs text-muted-soft">+</span>
-                                                            <x-text-input
-                                                                wire:model.live.debounce.250ms="editRow.qtyKronis"
-                                                                placeholder="Kronis" class="w-24 text-sm text-right" />
+                                                            <div class="w-20">
+                                                                <x-text-input
+                                                                    wire:model.live.debounce.250ms="editRow.qtyKronis"
+                                                                    placeholder="Kronis" class="text-sm text-right" />
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 @endif
@@ -1295,14 +1299,16 @@ new class extends Component {
                                                     </div>
                                                 @endif
                                                 @if (($editRow['statusIter'] ?? 'N') === 'Y')
-                                                    <div>
+                                                    <div class="flex items-center gap-2">
                                                         <div
-                                                            class="text-[10px] font-semibold whitespace-nowrap text-indigo-600 dark:text-indigo-400">
+                                                            class="text-sm font-semibold whitespace-nowrap text-indigo-600 dark:text-indigo-400">
                                                             Jumlah Iter (kali)
                                                         </div>
-                                                        <x-text-input type="number" min="0"
-                                                            wire:model.live.debounce.250ms="editRow.iterQty"
-                                                            class="w-24 mt-1 text-sm text-right" placeholder="0" />
+                                                        <div class="w-20">
+                                                            <x-text-input type="number" min="1"
+                                                                wire:model.live.debounce.250ms="editRow.iterQty"
+                                                                class="text-sm text-right" placeholder="0" />
+                                                        </div>
                                                     </div>
                                                 @endif
                                             </div>
@@ -1310,10 +1316,10 @@ new class extends Component {
 
                                         {{-- Pesan validasi --}}
                                         @error('editRow.qtyBpjs')
-                                            <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
                                         @enderror
                                         @error('editRow.iterQty')
-                                            <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
                                         @enderror
                                     </td>
                                 </tr>
@@ -1323,11 +1329,9 @@ new class extends Component {
                                     class="hover:bg-surface-soft dark:hover:bg-gray-800/40 transition">
                                     {{-- Obat --}}
                                     <td class="px-3 py-1.5 whitespace-nowrap">
-                                        {{-- Badge KRONIS/ITER di baris kode (atas) — baris nama bersih & kolom tak melebar --}}
+                                        {{-- Badge KRONIS/ITER di baris atas — baris kode & nama bersih, kolom tak melebar --}}
                                         <div class="flex flex-col leading-tight">
                                             <div class="flex items-center gap-1.5">
-                                                <span
-                                                    class="font-mono text-[11px] text-muted dark:text-gray-400">{{ $item['productId'] }}</span>
                                                 @if ($isKronisProduct)
                                                     <span
                                                         class="inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200"
@@ -1343,7 +1347,7 @@ new class extends Component {
                                                     </span>
                                                 @endif
                                             </div>
-                                            <span class="text-ink dark:text-gray-200">{{ $item['productName'] }}</span>
+                                            <span class="text-ink dark:text-gray-200"><span class="text-muted dark:text-gray-400">{{ $item['productId'] }} -</span> {{ $item['productName'] }}</span>
                                         </div>
                                     </td>
                                     {{-- Qty (+ breakdown saat status_kronis='Y') --}}
@@ -1443,7 +1447,7 @@ new class extends Component {
                             <tr>
                                 <td colspan="3"
                                     class="px-3 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
-                                <td class="px-3 py-3 text-sm font-bold text-right text-ink dark:text-white">
+                                <td class="px-3 py-3 text-sm font-bold text-right whitespace-nowrap text-ink dark:text-white">
                                     Rp {{ number_format(collect($rjObat)->sum('total')) }}
                                 </td>
                                 <td colspan="{{ $isFormLocked ? 2 : 3 }}"></td>

@@ -135,7 +135,7 @@ Keempat tab memakai pola yang sama: **form di kiri, daftar yang sudah tertagih d
 | **Lain-Lain** | Biaya lain: sewa alat, materai, bahan habis pakai, dll. | Cari item → tarif terisi → **Enter** |
 
 1. Ketik **kode atau nama** di kotak pencarian, pilih dari daftar (tiap baris menampilkan kode & tarif).
-2. Form berganti menjadi **Kode · Nama · Tarif**. **Tarif terisi otomatis dari master** — memakai tarif **BPJS** bila
+2. Form berganti menjadi **kode - nama** dan **Tarif**. **Tarif terisi otomatis dari master** — memakai tarif **BPJS** bila
    klaim kunjungan BPJS, selain itu tarif **umum**. Tarif boleh diubah sebelum disimpan (mis. diskon yang disetujui).
 3. Tekan **Enter** di kolom tarif (kolom terakhir) untuk menyimpan → *"Jasa … berhasil ditambahkan."* Baris muncul
    di daftar kanan dan **Total Tagihan** di atas ikut berubah. Tombol **×** di samping tarif membatalkan isian
@@ -252,6 +252,7 @@ atau Batal).
 | **Cetak Kwitansi BPJS** (RJ) | Kwitansi penuh dikurangi obat kronis — *KWITANSI BPJS (InaCBG)* | Kunjungan punya obat bagian kronis |
 | **Cetak Obat Kronis** (RJ) | Obat porsi kronis saja | Sama |
 | **Cetak Resep Iter** (RJ) | Resep yang boleh ditebus ulang | Ada obat iter |
+| **Cetak Salinan Resep PRB** (RJ) | Salinan resep untuk dibawa pasien ke puskesmas/klinik | Dokter menyalakan **Status PRB** di E-Resep |
 
 ![Footer Administrasi RJ dengan deretan tombol cetak](img/ksr-06-tombol-cetak.jpg)
 

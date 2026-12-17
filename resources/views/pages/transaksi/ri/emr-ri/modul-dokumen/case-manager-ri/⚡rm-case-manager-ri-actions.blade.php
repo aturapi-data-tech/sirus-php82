@@ -6,6 +6,7 @@
 // FINAL = petugas sudah TTD (tandaTanganPetugas.petugasName terisi). Stempel NAMA saja (tanpa gambar), jabatan MPP.
 // Model diterapkan ke KEDUA list secara independen (editingKeyA/B, viewOnlyA/B).
 
+use Livewire\Attributes\On;
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
@@ -63,9 +64,11 @@ new class extends Component {
     public bool $viewOnlyA = false;
     public bool $viewOnlyB = false;
 
-    // Layar aktif di modal: 'daftar' (grid entri Form A + Form B anaknya), 'formA', atau 'formB'.
-    // Formulir sengaja tidak nongkrong bersama daftarnya — pola baku modul dokumen.
-    public string $layar = 'daftar';
+    // Formulir yang sedang dibuka di modal: 'formA' atau 'formB'. Daftar entri keduanya ada di kartu.
+    public string $formulirAktif = 'formA';
+
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
 
     public array $renderVersions = [];
     protected array $renderAreas = ['modal-case-manager-ri'];
@@ -98,33 +101,77 @@ new class extends Component {
     /* ===============================
      | OPEN / CLOSE MODAL — pola standar modul-dokumen (kartu + tombol Buka → x-modal)
      =============================== */
+    /** Tombol kartu "Isi Form A Baru". Form B dibuka dari baris Form A induknya (tambahFormB). */
     public function openModal(): void
     {
-        if (!$this->riHdrNo || $this->disabled) {
+        if (!$this->bolehTambahEntri()) {
             return;
         }
 
-        $this->resetForm();
+        $this->cancelEditA();
+        $this->formA['tanggal'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+        $this->bukaFormulir('formA');
+    }
 
+    public function tambahFormB(string $formA_id): void
+    {
+        if (!$this->bolehTambahEntri()) {
+            return;
+        }
+
+        $this->cancelEditB();
+        $this->formB['formA_id'] = $formA_id;
+        $this->formB['tanggal'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+        $this->bukaFormulir('formB');
+    }
+
+    private function bolehTambahEntri(): bool
+    {
+        if (!$this->riHdrNo || $this->disabled || !$this->bacaUlangDokumen()) {
+            return false;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang.');
+            return false;
+        }
+
+        return true;
+    }
+
+    /** Baca ulang dokumen dari database — kartu bisa sudah lama terbuka saat tombolnya diklik. */
+    private function bacaUlangDokumen(): bool
+    {
         $data = $this->findDataRI($this->riHdrNo);
         if (!$data) {
             $this->dispatch('toast', type: 'error', message: 'Data RI tidak ditemukan.');
-            return;
+            return false;
         }
-
         $this->muatDariDokumen($data);
-        $this->formMPP ??= ['formA' => [], 'formB' => []];
         $this->isFormLocked = $this->checkEmrRIStatus($this->riHdrNo) || $this->disabled;
 
-        $this->incrementVersion('modal-case-manager-ri');
-        $this->layar = 'daftar';
+        return true;
+    }
 
+    private function bukaFormulir(string $formulir): void
+    {
+        $this->formulirAktif = $formulir;
+        $this->modalTerbuka = true;
         $this->dispatch('open-modal', name: "rm-case-manager-ri-{$this->riHdrNo}");
     }
 
     public function closeModal(): void
     {
+        $this->cancelEditA();
+        $this->cancelEditB();
+        $this->dispatch('case-manager-ri-bersih');
         $this->dispatch('close-modal', name: "rm-case-manager-ri-{$this->riHdrNo}");
+    }
+
+    /** "Simpan" di peringatan belum-disimpan modal → draft formulir yang sedang terbuka. */
+    #[On('simpan-case-manager-ri')]
+    public function simpanFormulirAktif(): void
+    {
+        $this->formulirAktif === 'formB' ? $this->saveDraftB() : $this->saveDraftA();
     }
 
     /* ===============================
@@ -233,6 +280,7 @@ new class extends Component {
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Form A (Skrining MPP) — ' . ($entry['tanggal'] ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     private function persistEntryB(string $key, bool $finalized, string $logVerb): void
@@ -269,6 +317,7 @@ new class extends Component {
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Form B (Pelaksanaan MPP) — ' . ($entry['tanggal'] ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
     }
 
     /* ===============================
@@ -292,8 +341,7 @@ new class extends Component {
 
         try {
             $this->persistEntryA($key, false, 'Simpan draft');
-            $this->editingKeyA = $key;
-            $this->incrementVersion('modal-case-manager-ri');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Draft Form A tersimpan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -324,8 +372,7 @@ new class extends Component {
 
         try {
             $this->persistEntryB($key, false, 'Simpan draft');
-            $this->editingKeyB = $key;
-            $this->incrementVersion('modal-case-manager-ri');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Draft Form B tersimpan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -404,10 +451,7 @@ new class extends Component {
 
         try {
             $this->persistEntryA($key, true, 'Kunci (TTD)');
-            $this->resetFormA();
-            $this->editingKeyA = null;
-            $this->viewOnlyA = false;
-            $this->incrementVersion('modal-case-manager-ri');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Form A ditandatangani & terkunci.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -474,12 +518,7 @@ new class extends Component {
 
         try {
             $this->persistEntryB($key, true, 'Kunci (TTD)');
-            $formA_id = $this->formB['formA_id'];
-            $this->resetFormB();
-            $this->formB['formA_id'] = $formA_id; // pertahankan referensi untuk entri berikutnya
-            $this->editingKeyB = null;
-            $this->viewOnlyB = false;
-            $this->incrementVersion('modal-case-manager-ri');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Form B ditandatangani & terkunci.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -559,6 +598,9 @@ new class extends Component {
 
     public function editEntryA(string $id): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
@@ -575,11 +617,14 @@ new class extends Component {
         $this->viewOnlyA = false;
         $this->hydrateFormAFromEntry($entry, $id);
         $this->dispatch('toast', type: 'info', message: 'Draft Form A dimuat untuk dilanjutkan.');
-        $this->layar = 'formA';
+        $this->bukaFormulir('formA');
     }
 
     public function viewEntryA(string $id): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->formMPP['formA'] ?? [])->firstWhere('formA_id', $id);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Entri Form A tidak ditemukan.');
@@ -588,11 +633,14 @@ new class extends Component {
         $this->viewOnlyA = true;
         $this->hydrateFormAFromEntry($entry, $id);
         $this->dispatch('toast', type: 'info', message: 'Menampilkan entri Form A terkunci (hanya lihat).');
-        $this->layar = 'formA';
+        $this->bukaFormulir('formA');
     }
 
     public function editEntryB(string $id): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
@@ -609,11 +657,14 @@ new class extends Component {
         $this->viewOnlyB = false;
         $this->hydrateFormBFromEntry($entry, $id);
         $this->dispatch('toast', type: 'info', message: 'Draft Form B dimuat untuk dilanjutkan.');
-        $this->layar = 'formB';
+        $this->bukaFormulir('formB');
     }
 
     public function viewEntryB(string $id): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->formMPP['formB'] ?? [])->firstWhere('formB_id', $id);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Entri Form B tidak ditemukan.');
@@ -622,37 +673,12 @@ new class extends Component {
         $this->viewOnlyB = true;
         $this->hydrateFormBFromEntry($entry, $id);
         $this->dispatch('toast', type: 'info', message: 'Menampilkan entri Form B terkunci (hanya lihat).');
-        $this->layar = 'formB';
+        $this->bukaFormulir('formB');
     }
 
     /* ===============================
-     | ENTRI BARU / BATAL EDIT
+     | KOSONGKAN FORMULIR
      =============================== */
-    public function tambahFormA(): void
-    {
-        if ($this->isFormLocked) {
-            $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang.');
-            return;
-        }
-        $this->cancelEditA();
-        $this->formA['tanggal'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
-        $this->layar = 'formA';
-    }
-
-    public function tambahFormB(string $formA_id = ''): void
-    {
-        if ($this->isFormLocked) {
-            $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang.');
-            return;
-        }
-        $this->cancelEditB();
-        if ($formA_id !== '') {
-            $this->formB['formA_id'] = $formA_id;
-        }
-        $this->formB['tanggal'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
-        $this->layar = 'formB';
-    }
-
     public function cancelEditA(): void
     {
         $this->resetFormA();
@@ -663,51 +689,6 @@ new class extends Component {
     }
 
     public function cancelEditB(): void
-    {
-        $formA_id = $this->formB['formA_id'] ?? ''; // pertahankan referensi Form A
-        $this->resetFormB();
-        $this->formB['formA_id'] = $formA_id;
-        $this->editingKeyB = null;
-        $this->viewOnlyB = false;
-        $this->resetValidation();
-        $this->incrementVersion('modal-case-manager-ri');
-    }
-
-    /** Layar formulir Form A sedang tampil? Saat terkunci, formulir tak pernah dirender. */
-    public function diFormA(): bool
-    {
-        return !$this->isFormLocked && ($this->viewOnlyA || $this->editingKeyA !== null || $this->layar === 'formA');
-    }
-
-    /** Layar formulir Form B (anak Form A) sedang tampil? */
-    public function diFormB(): bool
-    {
-        return !$this->isFormLocked && ($this->viewOnlyB || $this->editingKeyB !== null || $this->layar === 'formB');
-    }
-
-    /** Salah satu formulir sedang tampil → daftar entri disembunyikan. */
-    public function diForm(): bool
-    {
-        return $this->diFormA() || $this->diFormB();
-    }
-
-    /** Nama baku modul dokumen untuk "entri baru"; di modul ini entri baru = Form A baru
-     *  (Form B selalu anak Form A, dibuka dari barisnya). */
-    public function tambahEntri(): void
-    {
-        $this->tambahFormA();
-    }
-
-    /** Tutup formulir, kembali ke daftar entri. Formulir selalu ditinggalkan kosong. */
-    public function kembaliKeDaftar(): void
-    {
-        $this->cancelEditA();
-        $this->tutupFormB();
-    }
-
-    // Tutup editor Form B sepenuhnya (buang referensi Form A juga) → editor tersembunyi lagi.
-    // Form B kini "anak" Form A: editor hanya muncul saat + Form B / Lanjutkan Pengisian / Lihat.
-    public function tutupFormB(): void
     {
         $this->resetFormB();
         $this->editingKeyB = null;
@@ -744,6 +725,7 @@ new class extends Component {
                 $formLabel = $tipe === 'formA' ? 'Form A (Skrining MPP)' : 'Form B (Pelaksanaan MPP)';
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus ' . $formLabel . ' — entri ' . ($deletedRow['tanggal'] ?? '-'), 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             if ($tipe === 'formA' && $this->editingKeyA === $id) {
                 $this->cancelEditA();
@@ -813,6 +795,9 @@ new class extends Component {
      =============================== */
     public function cetakFormA(string $id)
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $formA = collect($this->formMPP['formA'] ?? [])->firstWhere('formA_id', $id);
         if (!$formA) {
             $this->dispatch('toast', type: 'error', message: 'Data Form A tidak ditemukan.');
@@ -838,6 +823,9 @@ new class extends Component {
 
     public function cetakFormB(string $id)
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $formB = collect($this->formMPP['formB'] ?? [])->firstWhere('formB_id', $id);
         if (!$formB) {
             $this->dispatch('toast', type: 'error', message: 'Data Form B tidak ditemukan.');
@@ -875,7 +863,6 @@ new class extends Component {
             'perencanaan' => '',
             'tandaTanganPetugas' => ['petugasCode' => '', 'petugasName' => '', 'jabatan' => 'MPP'],
         ];
-        $this->layar = 'daftar';   // mengosongkan formulir = kembali ke daftar
     }
 
     private function resetFormB(): void
@@ -890,163 +877,32 @@ new class extends Component {
             'terminasi' => '',
             'tandaTanganPetugas' => ['petugasCode' => '', 'petugasName' => '', 'jabatan' => 'MPP'],
         ];
-        $this->layar = 'daftar';   // mengosongkan formulir = kembali ke daftar
     }
 
-    protected function resetForm(): void
-    {
-        $this->resetVersion();
-        $this->isFormLocked = false;
-        $this->formMPP = [];
-        $this->regNoPasien = '';
-        $this->resetFormA();
-        $this->resetFormB();
-        $this->editingKeyA = null;
-        $this->editingKeyB = null;
-        $this->viewOnlyA = false;
-        $this->viewOnlyB = false;
-    }
 };
 ?>
 
 <div>
     {{-- ══ SUMMARY CARD (inline di tab) ══ --}}
     @php
-        $mppCountA = count($formMPP['formA'] ?? []);
-        $mppCountB = count($formMPP['formB'] ?? []);
+        $daftarFormA = $formMPP['formA'] ?? [];
+        $daftarFormB = $formMPP['formB'] ?? [];
+        $mppCountA = count($daftarFormA);
+        $mppCountB = count($daftarFormB);
     @endphp
     <x-modul-dokumen.kartu judul="Case Manager — Manajer Pelayanan Pasien"
-        tombol="Buka Case Manager (MPP)"
-        :nonaktif="$disabled || !$riHdrNo">
+        tombol="Isi Form A Baru"
+        :nonaktif="$disabled || !$riHdrNo || $isFormLocked">
         <x-slot:deskripsi>Skrining awal &amp; pelaksanaan/monitoring oleh Manajer Pelayanan Pasien selama perawatan.</x-slot:deskripsi>
         <x-slot:badge>
             <x-badge class="shrink-0 whitespace-nowrap" variant="{{ $mppCountA > 0 ? 'success' : 'warning' }}">Form A: {{ $mppCountA }}</x-badge>
             <x-badge class="shrink-0 whitespace-nowrap" variant="{{ $mppCountB > 0 ? 'success' : 'warning' }}">Form B: {{ $mppCountB }}</x-badge>
         </x-slot:badge>
-    </x-modul-dokumen.kartu>
 
-    {{-- ══ MODAL FORM ══ --}}
-    <x-modal name="rm-case-manager-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-full"
-            wire:key="{{ $this->renderKey('modal-case-manager-ri', [$riHdrNo ?? 'new']) }}">
-            <x-modul-dokumen.header judul="Case Manager — Manajer Pelayanan Pasien"
-                ikon="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
-                :jumlah="$mppCountA + $mppCountB" :readOnly="$isFormLocked">
-                Form A &amp; B Manajer Pelayanan Pasien — skrining, rencana pelayanan, dan evaluasinya.
-            </x-modul-dokumen.header>
-
-            {{-- DISPLAY PASIEN — paling atas, mengikuti pola EMR --}}
-            <div class="px-4 pt-2">
-                <livewire:pages::transaksi.ri.display-pasien-ri.display-pasien-ri :riHdrNo="$riHdrNo"
-                    wire:key="cm-fa-display-pasien-{{ $riHdrNo ?? 'new' }}" />
-            </div>
-
-            {{-- BODY --}}
-            <div class="flex-1 px-4 py-4 overflow-y-auto bg-surface-soft dark:bg-gray-950/20">
-                <div class="max-w-full mx-auto space-y-4">
-
-    @php
-        $formReadOnlyA = $isFormLocked || $viewOnlyA;
-        $formReadOnlyB = $isFormLocked || $viewOnlyB;
-        $listFormA = $formMPP['formA'] ?? [];
-        $listFormB = $formMPP['formB'] ?? [];
-        // Peta label Form A (untuk referensi read-only di Form B)
-        $formALabels = [];
-        foreach ($listFormA as $fa) {
-            $formALabels[$fa['formA_id'] ?? ''] = ($fa['tanggal'] ?? '-') . ' — ' . (data_get($fa, 'tandaTanganPetugas.petugasName') ?: 'Draft');
-        }
-    @endphp
-
-    @if ($isFormLocked)
-        <div class="flex items-center gap-2 px-4 py-2.5 text-sm font-medium border rounded-lg text-amber-800 bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-300">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-            </svg>
-            Pasien sudah pulang — form dalam mode <strong>read-only</strong>.
-        </div>
-    @endif
-
-    {{-- ══════════════════════════ SECTION A — SKRINING AWAL MPP ══════════════════════════ --}}
-    <x-border-form title="Form A — Skrining Awal MPP" align="start" bgcolor="bg-surface-soft">
-        @if ($this->diFormA())
-
-        {{-- Banner status per-section A --}}
-        @if ($viewOnlyA)
-            <x-modul-dokumen.banner jenis="lihat" class="mb-3">
-                Menampilkan entri Form A terkunci (hanya lihat) — klik <strong>Selesai Melihat</strong> untuk kembali ke entri baru.
-            </x-modul-dokumen.banner>
-        @elseif ($editingKeyA && !$isFormLocked)
-            <x-modul-dokumen.banner jenis="lanjut" class="mb-3">
-                Sedang melanjutkan draft Form A — <strong>Simpan Perubahan</strong> menyimpan ke entri ini; klik <strong>Entri Baru</strong> untuk menambah catatan lain.
-            </x-modul-dokumen.banner>
-        @endif
-
-        <fieldset @disabled($formReadOnlyA) class="space-y-4">
-            {{-- Display Pasien --}}
-
-            <div class="flex items-end gap-3">
-                <div class="flex-1">
-                    <x-input-label value="Tanggal *" />
-                    <x-text-input wire:model="formA.tanggal" class="w-full mt-1 font-mono" :disabled="$formReadOnlyA"
-                        :error="$errors->has('formA.tanggal')" placeholder="dd/mm/yyyy HH:mm:ss" />
-                    <x-input-error :messages="$errors->get('formA.tanggal')" class="mt-1" />
-                </div>
-                @if (!$formReadOnlyA)
-                    <x-now-button wire:click="setTanggalFormA" />
-                @endif
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                @foreach ([['key' => 'indentifikasiKasus', 'label' => 'Identifikasi Kasus'], ['key' => 'assessment', 'label' => 'Assessment'], ['key' => 'perencanaan', 'label' => 'Perencanaan']] as $field)
-                    <div>
-                        <x-input-label value="{{ $field['label'] }} *" />
-                        <x-textarea wire:model="formA.{{ $field['key'] }}" :error="$errors->has('formA.' . $field['key'])" class="w-full mt-1" rows="4"
-                            placeholder="{{ $field['label'] }}..." />
-                        <x-input-error :messages="$errors->get('formA.' . $field['key'])" class="mt-1" />
-                    </div>
-                @endforeach
-            </div>
-
-            {{-- ══ TTD PETUGAS & KUNCI (Form A) ══ --}}
-            <x-signature.ttd-petugas :ttd="$formA['tandaTanganPetugas']['petugasName'] ?? ''"
-                :code="$formA['tandaTanganPetugas']['petugasCode'] ?? ''" :date="$formA['tanggal'] ?? ''"
-                :locked="$formReadOnlyA" :allowClear="false" sign="kunciFormA" clear="hapusTtdA"
-                title="Tanda Tangan Petugas (MPP)" nameLabel="Petugas (MPP)" dateLabel="Waktu / Tanggal"
-                signLabel="TTD Petugas & Kunci" />
-        </fieldset>
-
-        @if (!$formReadOnlyA)
-            <p class="mt-2 mb-3 text-xs text-center text-muted">Menandatangani = mengunci entri Form A ini (tidak bisa diubah lagi).</p>
-        @endif
-
-        {{-- Footer aksi Section A --}}
-        <div class="flex flex-wrap items-center justify-end gap-2 mt-3">
-            <x-secondary-button type="button" wire:click="kembaliKeDaftar"><x-ikon nama="kembali" /> Kembali ke Daftar</x-secondary-button>
-            @if ($viewOnlyA)
-                <x-secondary-button wire:click.prevent="cancelEditA" wire:target="cancelEditA" wire:loading.attr="disabled"
-                    class="gap-1.5">
-                    <x-ikon nama="kembali" ukuran="w-5 h-5" />
-                    Selesai Melihat
-                </x-secondary-button>
-            @elseif (!$isFormLocked)
-                <x-primary-button wire:click.prevent="saveDraftA" wire:loading.attr="disabled" wire:target="saveDraftA"
-                    class="gap-2 min-w-[160px] justify-center">
-                    <span wire:loading.remove wire:target="saveDraftA" class="flex items-center gap-1.5">
-                        <x-ikon nama="simpan" ukuran="w-5 h-5" />
-                        {{ $editingKeyA ? 'Simpan Perubahan' : 'Simpan Draft' }}
-                    </span>
-                    <span wire:loading wire:target="saveDraftA"><x-loading class="w-4 h-4" /> Menyimpan...</span>
-                </x-primary-button>
-            @endif
-        </div>
-
-        @endif
-        @unless ($this->diForm())
         {{-- ── TABEL EXPANDABLE Form A ── --}}
-        <div class="mt-4">
-            @if (count($listFormA))
-                <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
+        <div>
+            @if (count($daftarFormA))
+                <div class="overflow-auto max-h-[32rem] rounded-2xl border border-hairline dark:border-gray-700">
                     <table class="min-w-full text-sm">
                         <thead class="bg-surface-card dark:bg-gray-800">
                             <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
@@ -1058,15 +914,15 @@ new class extends Component {
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center">Aksi</th>
                             </tr>
                         </thead>
-                        @foreach (collect($listFormA)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->all() as $entry)
+                        @foreach (collect($daftarFormA)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->sortBy(fn($entri) => $this->entryIsFinal($entri))->values()->all() as $entry)
                             @php
                                 $isFinal = $this->entryIsFinal($entry);
                                 $rowKey = $entry['formA_id'] ?? '';
                                 $petugas = data_get($entry, 'tandaTanganPetugas.petugasName');
                                 // Form B milik Form A ini (tampil nested di detail)
-                                $relatedFormB = collect($listFormB)->where('formA_id', $rowKey)->values();
+                                $relatedFormB = collect($daftarFormB)->where('formA_id', $rowKey)->values();
                             @endphp
-                            <tbody x-data="{ open: {{ $loop->first ? 'true' : 'false' }} }" class="border-b border-hairline dark:border-gray-700">
+                            <tbody wire:key="case-manager-ri-entri-{{ $rowKey ?: $loop->index }}" x-data="{ open: {{ $loop->first ? 'true' : 'false' }} }" class="border-b border-hairline dark:border-gray-700">
                                 <tr @click="open = !open"
                                     class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800/60 {{ $editingKeyA && $editingKeyA === $rowKey ? 'bg-brand-lime/10 dark:bg-brand-lime/5' : '' }}">
                                     <td class="px-2 py-3 text-center align-middle">
@@ -1184,38 +1040,107 @@ new class extends Component {
                 <p class="text-sm text-muted dark:text-gray-400">Belum ada entri Form A tersimpan.</p>
             @endif
         </div>
-        <div class="flex flex-wrap items-center justify-end gap-2 mt-4">
-            <p class="flex items-center gap-1.5 mr-auto text-sm text-muted dark:text-gray-400">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>Setiap entri berdiri sendiri — <strong>Isi Formulir Baru</strong> untuk entri baru, <strong>Lanjutkan Pengisian</strong> untuk melanjutkan draft.</span>
-            </p>
-            <x-secondary-button type="button" wire:click="closeModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
-            @unless ($isFormLocked)
-                <x-primary-button type="button" wire:click="tambahEntri" wire:target="tambahEntri"
-                    wire:loading.attr="disabled" class="gap-1.5 min-w-[150px] justify-center">
-                    <x-ikon nama="tambah" ukuran="w-5 h-5" />
-                    Isi Formulir Baru
-                </x-primary-button>
-            @endunless
-        </div>
-        @endunless
+    </x-modul-dokumen.kartu>
+
+    {{-- ══ MODAL FORM ══ --}}
+    <x-modal name="rm-case-manager-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="rm-case-manager-ri-{{ $riHdrNo ?? 'init' }}" wireKey="rm-case-manager-ri-{{ $riHdrNo ?? 'init' }}-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Case Manager', 'saveEvent' => 'simpan-case-manager-ri']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:case-manager-ri-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        <div class="flex flex-col flex-1"
+            wire:key="{{ $this->renderKey('modal-case-manager-ri', [$riHdrNo ?? 'new']) }}"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Case Manager — Manajer Pelayanan Pasien"
+                ikon="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
+                :jumlah="$mppCountA + $mppCountB" :readOnly="$isFormLocked">
+                Form A &amp; B Manajer Pelayanan Pasien — skrining, rencana pelayanan, dan evaluasinya.
+            </x-modul-dokumen.header>
+
+            {{-- DISPLAY PASIEN — paling atas, mengikuti pola EMR --}}
+            <div class="px-4 pt-2">
+                <livewire:pages::transaksi.ri.display-pasien-ri.display-pasien-ri :riHdrNo="$riHdrNo"
+                    wire:key="cm-fa-display-pasien-{{ $riHdrNo ?? 'new' }}" />
+            </div>
+
+            {{-- BODY --}}
+            <div class="flex-1 px-4 py-4 overflow-y-auto bg-surface-soft dark:bg-gray-950/20">
+                <div class="max-w-full mx-auto space-y-4">
+
+    @php
+        $formReadOnlyA = $isFormLocked || $viewOnlyA;
+        $formReadOnlyB = $isFormLocked || $viewOnlyB;
+        // Peta label Form A (untuk referensi read-only di Form B)
+        $formALabels = [];
+        foreach ($daftarFormA as $fa) {
+            $formALabels[$fa['formA_id'] ?? ''] = ($fa['tanggal'] ?? '-') . ' — ' . (data_get($fa, 'tandaTanganPetugas.petugasName') ?: 'Draft');
+        }
+    @endphp
+
+    @if ($isFormLocked)
+        <x-modul-dokumen.banner jenis="terkunci" />
+    @endif
+
+    {{-- ══════════════════════════ SECTION A — SKRINING AWAL MPP ══════════════════════════ --}}
+    @if ($formulirAktif === 'formA')
+    <x-border-form title="Form A — Skrining Awal MPP" align="start" bgcolor="bg-surface-soft">
+        {{-- Banner status per-section A --}}
+        @if ($viewOnlyA)
+            <x-modul-dokumen.banner jenis="lihat" class="mb-3" />
+        @elseif ($editingKeyA && !$isFormLocked)
+            <x-modul-dokumen.banner jenis="lanjut" class="mb-3" />
+        @endif
+
+        <fieldset @disabled($formReadOnlyA) class="space-y-4">
+            {{-- Display Pasien --}}
+
+            <div class="flex items-end gap-3">
+                <div class="flex-1">
+                    <x-input-label value="Tanggal *" />
+                    <x-text-input wire:model="formA.tanggal" class="w-full mt-1 font-mono" :disabled="$formReadOnlyA"
+                        :error="$errors->has('formA.tanggal')" placeholder="dd/mm/yyyy HH:mm:ss" />
+                    <x-input-error :messages="$errors->get('formA.tanggal')" class="mt-1" />
+                </div>
+                @if (!$formReadOnlyA)
+                    <x-now-button wire:click="setTanggalFormA" />
+                @endif
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                @foreach ([['key' => 'indentifikasiKasus', 'label' => 'Identifikasi Kasus'], ['key' => 'assessment', 'label' => 'Assessment'], ['key' => 'perencanaan', 'label' => 'Perencanaan']] as $field)
+                    <div>
+                        <x-input-label value="{{ $field['label'] }} *" />
+                        <x-textarea wire:model="formA.{{ $field['key'] }}" :error="$errors->has('formA.' . $field['key'])" class="w-full mt-1" rows="4"
+                            placeholder="{{ $field['label'] }}..." />
+                        <x-input-error :messages="$errors->get('formA.' . $field['key'])" class="mt-1" />
+                    </div>
+                @endforeach
+            </div>
+
+            {{-- ══ TTD PETUGAS & KUNCI (Form A) ══ --}}
+            <x-signature.ttd-petugas :ttd="$formA['tandaTanganPetugas']['petugasName'] ?? ''"
+                :code="$formA['tandaTanganPetugas']['petugasCode'] ?? ''" :date="$formA['tanggal'] ?? ''"
+                :locked="$formReadOnlyA" :allowClear="false" sign="kunciFormA" clear="hapusTtdA"
+                title="Tanda Tangan Petugas (MPP)" nameLabel="Petugas (MPP)" dateLabel="Waktu / Tanggal"
+                signLabel="TTD Petugas & Kunci" />
+        </fieldset>
+
+        @if (!$formReadOnlyA)
+            <p class="mt-2 mb-3 text-xs text-center text-muted">Menandatangani = mengunci entri Form A ini (tidak bisa diubah lagi).</p>
+        @endif
     </x-border-form>
 
-    {{-- ══════ EDITOR FORM B — muncul saat + Form B / Lanjutkan Pengisian / Lihat pada entri Form A (Form B = anak Form A) ══════ --}}
-    @if ($this->diFormB())
+    @else
+    {{-- ══════ FORM B — dibuka dari baris Form A induknya (Form B = anak Form A) ══════ --}}
     <x-border-form title="Form B — Pelaksanaan, Monitoring, Advokasi, Terminasi" align="start" bgcolor="bg-surface-soft">
 
         {{-- Banner status per-section B --}}
         @if ($viewOnlyB)
-            <x-modul-dokumen.banner jenis="lihat" class="mb-3">
-                Menampilkan entri Form B terkunci (hanya lihat) — klik <strong>Selesai Melihat</strong> untuk kembali ke entri baru.
-            </x-modul-dokumen.banner>
+            <x-modul-dokumen.banner jenis="lihat" class="mb-3" />
         @elseif ($editingKeyB && !$isFormLocked)
-            <x-modul-dokumen.banner jenis="lanjut" class="mb-3">
-                Sedang melanjutkan draft Form B — <strong>Simpan Perubahan</strong> menyimpan ke entri ini; klik <strong>Entri Baru</strong> untuk menambah catatan lain.
-            </x-modul-dokumen.banner>
+            <x-modul-dokumen.banner jenis="lanjut" class="mb-3" />
         @endif
 
         <fieldset @disabled($formReadOnlyB) class="space-y-4">
@@ -1264,37 +1189,19 @@ new class extends Component {
         @if (!$formReadOnlyB)
             <p class="mt-2 mb-3 text-xs text-center text-muted">Menandatangani = mengunci entri Form B ini (tidak bisa diubah lagi).</p>
         @endif
-
-        {{-- Footer aksi Editor Form B --}}
-        <div class="flex flex-wrap items-center justify-end gap-2 mt-3">
-            @if ($viewOnlyB)
-                <x-secondary-button wire:click.prevent="tutupFormB" wire:target="tutupFormB" wire:loading.attr="disabled"
-                    class="gap-1.5">
-                    <x-ikon nama="kembali" ukuran="w-5 h-5" />
-                    Selesai Melihat
-                </x-secondary-button>
-            @elseif (!$isFormLocked)
-                <x-secondary-button wire:click.prevent="kembaliKeDaftar" wire:target="kembaliKeDaftar" wire:loading.attr="disabled"
-                    class="gap-1.5" title="Tutup formulir Form B, kembali ke daftar entri">
-                    <x-ikon nama="kembali" ukuran="w-5 h-5" />
-                    Kembali ke Daftar
-                </x-secondary-button>
-                <x-primary-button wire:click.prevent="saveDraftB" wire:loading.attr="disabled" wire:target="saveDraftB"
-                    class="gap-2 min-w-[160px] justify-center">
-                    <span wire:loading.remove wire:target="saveDraftB" class="flex items-center gap-1.5">
-                        <x-ikon nama="simpan" ukuran="w-5 h-5" />
-                        {{ $editingKeyB ? 'Simpan Perubahan' : 'Simpan Draft' }}
-                    </span>
-                    <span wire:loading wire:target="saveDraftB"><x-loading class="w-4 h-4" /> Menyimpan...</span>
-                </x-primary-button>
-            @endif
-        </div>
-
     </x-border-form>
     @endif
 
                 </div>
             </div>
+
+            {{-- FOOTER --}}
+            <x-modul-dokumen.footer :lihat="($formulirAktif === 'formA' ? $viewOnlyA : $viewOnlyB) || $isFormLocked"
+                :mengedit="$formulirAktif === 'formA' ? $editingKeyA : $editingKeyB" simpan="simpanFormulirAktif">
+                Simpan draft dulu, lalu <strong>kunci</strong> lewat tombol <strong>TTD Petugas &amp; Kunci</strong>.
+            </x-modul-dokumen.footer>
         </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
     </x-modal>
 </div>

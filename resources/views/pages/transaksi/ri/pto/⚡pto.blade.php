@@ -61,7 +61,7 @@ new class extends Component {
         // Kolom di sini = yang DITAMPILKAN daftar + yang dipakai filter/urut. CLOB JSON
         // TIDAK di sini — dibaca di bawah hanya untuk baris halaman aktif (CLOB di query
         // besar memicu ORA-01555 saat kunjungan lain disimpan, kasus Pelayanan RJ 2026-10-26).
-        $q = DB::table('rsview_rihdrs as rv')
+        $query = DB::table('rsview_rihdrs as rv')
             ->selectRaw("
                 rv.rihdr_no,
                 rv.reg_no,
@@ -78,30 +78,40 @@ new class extends Component {
             ");
 
         if ($this->filterStatus !== '') {
-            $q->where(DB::raw("NVL(rv.ri_status,'I')"), $this->filterStatus);
+            $query->where(DB::raw("NVL(rv.ri_status,'I')"), $this->filterStatus);
         } else {
             // "Semua" = hanya Dirawat (I) + Pulang (P); exclude status lain (batal, dll.)
-            $q->whereIn(DB::raw("NVL(rv.ri_status,'I')"), ['I', 'P']);
+            $query->whereIn(DB::raw("NVL(rv.ri_status,'I')"), ['I', 'P']);
         }
 
         if (trim($this->search) !== '' && mb_strlen(trim($this->search)) >= 2) {
-            $kw = mb_strtoupper(trim($this->search));
-            $s = trim($this->search);
-            $q->where(function ($sub) use ($kw, $s) {
-                if (ctype_digit($s)) {
-                    $sub->orWhere('rv.reg_no', 'like', "%{$s}%");
+            $keyword = mb_strtoupper(trim($this->search));
+            $search = trim($this->search);
+            $query->where(function ($subQuery) use ($keyword, $search) {
+                if (ctype_digit($search)) {
+                    $subQuery->orWhere('rv.reg_no', 'like', "%{$search}%");
                 }
-                $sub->orWhereRaw('UPPER(rv.reg_name) LIKE ?', ["%{$kw}%"])
-                    ->orWhereRaw('UPPER(rv.dr_name) LIKE ?', ["%{$kw}%"])
-                    ->orWhereRaw('UPPER(rv.bed_no) LIKE ?', ["%{$kw}%"])
-                    ->orWhereRaw('UPPER(rv.room_name) LIKE ?', ["%{$kw}%"]);
+                $subQuery->orWhereRaw('UPPER(rv.reg_name) LIKE ?', ["%{$keyword}%"])
+                    ->orWhereRaw('UPPER(rv.dr_name) LIKE ?', ["%{$keyword}%"])
+                    ->orWhereRaw('UPPER(rv.bed_no) LIKE ?', ["%{$keyword}%"])
+                    ->orWhereRaw('UPPER(rv.room_name) LIKE ?', ["%{$keyword}%"]);
+                $subQuery->orWhereRaw('UPPER(rv.reg_no) LIKE ?', ["%{$keyword}%"]);
+                // Nomor panjang baru dicari mulai 7 karakter, supaya No RM / No transaksi tidak ikut cocok ke potongan nomor lain.
+                if (mb_strlen($keyword) >= 7) {
+                    $subQuery->orWhereRaw('UPPER(rv.vno_sep) LIKE ?', ["%{$keyword}%"]);
+                    $subQuery->orWhereRaw(
+                        'EXISTS (SELECT 1 FROM rsmst_pasiens p WHERE p.reg_no = rv.reg_no
+                            AND (p.nik_bpjs LIKE ? OR p.nokartu_bpjs LIKE ? OR p.no_jkn LIKE ?))',
+                        ["%{$keyword}%", "%{$keyword}%", "%{$keyword}%"],
+                    );
+                }
             });
         }
 
         // Pasien masih dirawat (exit null) di atas, lalu yang baru pulang, lalu admission terbaru
-        $q->orderByRaw('rv.exit_date DESC NULLS FIRST')->orderByRaw('rv.entry_date DESC');
+        $query->orderByRaw('rv.exit_date DESC NULLS FIRST')->orderByRaw('rv.entry_date DESC');
 
-        $paginator = $q->paginate($this->itemsPerPage);
+        $paginator = $query->paginate($this->itemsPerPage);
 
         // CLOB JSON hanya untuk baris halaman ini. Gagal sekaligus → ambil ulang per baris.
         $jsonPerRiHdrNo = $this->bacaJsonKunjunganRI($paginator->getCollection()->pluck('rihdr_no')->all());
@@ -159,7 +169,7 @@ new class extends Component {
                     <div class="sticky z-30 px-4 py-3 bg-surface-soft border-b border-hairline top-20 dark:bg-gray-900 dark:border-gray-700">
                         <div class="flex items-center gap-2">
                             <x-text-input type="text" wire:model.live.debounce.300ms="search"
-                                placeholder="Cari pasien — nama / No. RM / bed / kamar..." class="block flex-1 min-w-0" />
+                                placeholder="Cari No RM / Nama / NIK / No BPJS / No SEP / Kamar / Dokter..." class="block flex-1 min-w-0" />
                             <div class="w-28 shrink-0">
                                 <x-select-input wire:model.live="filterStatus">
                                     <option value="I">Dirawat</option>

@@ -31,7 +31,7 @@ new class extends Component {
 
     public function mount(): void
     {
-        // Selalu dicek (tak ikut mode 'log'): halaman ini membaca log server lewat sudo.
+        // Dicek lagi di sini selain middleware: halaman ini membaca log server lewat sudo.
         abort_unless(AksesHalaman::boleh(auth()->user(), 'database-monitor.monitor-server'), 403);
 
         $this->userProsesPhp = function_exists('posix_geteuid')

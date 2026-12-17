@@ -44,30 +44,28 @@ salah satunya diam-diam.
 ### Kartu di tab
 
 ```
-[judul · badge · deskripsi(1 baris + "Selengkapnya")]                    [Buka … ]
-[tabel pratinjau 3 entri terbaru — tetap tampil walau kosong]
+[judul · badge · deskripsi(1 baris + "Selengkapnya")]          [Isi Formulir Baru]
+[tabel SEMUA entri + tombol aksinya, di kotak gulir — tetap tampil walau kosong]
 ```
 
 - baris judul: `flex items-baseline flex-1 gap-2 min-w-0`; judul `truncate shrink-0`;
   badge `shrink-0 whitespace-nowrap`; deskripsi `<x-deskripsi-ringkas>` bila > 90 karakter
 - **induk baris judul WAJIB `min-w-0`** — tanpa itu `truncate` tak menggigit dan kartunya
-  melar melewati layar sampai tombol "Buka …" terdorong keluar
+  melar melewati layar sampai tombol "Isi Formulir Baru" terdorong keluar
 - **Kartu = komponen `<x-modul-dokumen.kartu>`** (BAKU 2026-09-15, 71 modul):
 
   ```blade
   <x-modul-dokumen.kartu judul="Laporan Anestesi" :jumlah="$laCount" satuan="laporan"
-      :nonaktif="$disabled || !$riHdrNo">
+      tombol="Isi Formulir Baru" :nonaktif="$disabled || !$riHdrNo || $isFormLocked">
       <x-slot:deskripsi>Laporan pelaksanaan anestesi (PAB 6 / RM 53): …</x-slot:deskripsi>
-      <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-          <table class="min-w-full text-sm">…pratinjau 3 entri terbaru…</table>
-      </div>
+      <x-modul-dokumen.tabel-daftar kartu :kolom="[…]">…semua entri…</x-modul-dokumen.tabel-daftar>
   </x-modul-dokumen.kartu>
   ```
 
   `jumlah` + `satuan` → badge hijau "N laporan" / kuning "Belum ada"; status khusus lewat slot `badge`
   (General Consent "Sudah ditandatangani", Surat Kematian). Prop `tombol` (label, boleh `:tombol` dinamis),
   `buka` (default `openModal`), `nonaktif`, `tampilTombol`. Slot `ringkasan` = dl/ul di bawah judul;
-  slot `tombolLain` = tombol di sebelah Buka (Cetak Catatan); slot bawaan = pratinjau, dibungkus
+  slot `tombolLain` = tombol di sebelah Buka (Cetak Catatan); slot bawaan = tabel daftar entri, dibungkus
   `mt-3 space-y-3` oleh komponen — **jangan beri `mt-*` sendiri**. Nama slot tak boleh sama dengan
   nama prop (slot `tombol` sempat menimpa label tombol).
 
@@ -76,7 +74,7 @@ salah satunya diam-diam.
 ```
 [ikon] Judul · deskripsi ······················ [badge] [✕]     ← satu baris, X mepet kanan
 [display pasien]
-[isi: daftar ⇄ formulir]                                        ← area flex-1
+[isi: HANYA formulir]                                           ← area flex-1
 [footer]                                                        ← DI LUAR area isi
 ```
 
@@ -109,27 +107,19 @@ salah satunya diam-diam.
   **`flex flex-col min-h-full`** — BUKAN `min-h-[calc(100vh-8rem)]` (±5rem lebih pendek dari panel
   `h-[calc(100dvh-3rem)]`, footer jadi melayang dengan ruang kosong di bawahnya; dibenahi 74 modal
   2026-09-15). Modal payung Modul Dokumen RJ/UGD/RI juga memakai `<x-modul-dokumen.header>`.
-- **Footer modul dua layar = komponen `<x-modul-dokumen.footer>`** (BAKU 2026-09-15, 62 modal):
+- **Footer modal = komponen `<x-modul-dokumen.footer>`**:
 
   ```blade
-  <x-modul-dokumen.footer :formulir="$this->diForm()" :terkunci="$isFormLocked"
-      :lihat="$viewOnly" :mengedit="$editingKey" :bisaSimpan="$riHdrNo && !$isFormLocked">
+  <x-modul-dokumen.footer :lihat="$viewOnly || $isFormLocked" :mengedit="$editingKey">
       Simpan draft dulu, lalu <strong>kunci</strong> lewat tombol <strong>TTD Petugas &amp; Kunci</strong>.
-      <x-slot:tombol>
-          @if ($editingKey && !$isFormLocked)<x-secondary-button wire:click="cancelEdit">Batal Edit</x-secondary-button>@endif
-      </x-slot:tombol>
   </x-modul-dokumen.footer>
   ```
 
-  Layar daftar: keterangan "Setiap entri berdiri sendiri" + Tutup + Isi Formulir Baru (hilang saat
-  `terkunci`). Layar formulir: petunjuk (slot bawaan, tampil bila bisa simpan) / "Mode lihat" +
-  Kembali ke Daftar + slot `tombol` + Selesai Melihat (saat `lihat`) / Simpan. `bisaSimpan` default
-  `!terkunci && !lihat`; `labelSimpan` default Simpan Draft / Simpan Perubahan menurut `mengedit`.
-  Method `simpan`/`selesaiLihat`/`kembali`/`tutup`/`tambah` (default `saveDraft`/`cancelEdit`/
-  `kembaliKeDaftar`/`closeModal`/`tambahEntri`; `""` = tombol tidak ada). Tutup SENGAJA hanya di layar
-  daftar. Case Manager dikecualikan (tombol di dalam kartu Form A/B).
-- tombol: layar daftar `[Tutup] [Isi Formulir Baru]`, layar formulir
-  `[Kembali ke Daftar] [Simpan …]`.
+  Petunjuk (slot bawaan) / "Mode lihat" + **Tutup** + Simpan. Tutup = `tryClose()`
+  (`x-tabbed-dirty-modal-content`): bertanya dulu bila ada isian belum disimpan. Hanya 5 prop: `lihat`
+  (entri terkunci ATAU EMR terkunci → tanpa Simpan; jangan lupa `|| $isFormLocked`), `mengedit` (label
+  Simpan Perubahan), `simpan` (default `saveDraft`, `""` = tanpa tombol), `labelSimpan`, `kembali="method"`
+  (Tutup diganti "Kembali ke Daftar": Resep Manual, Pengkajian Medis RJ).
 - **Banner status di atas formulir = `<x-modul-dokumen.banner>`** (BAKU 2026-09-15, 137 titik):
 
   ```blade
@@ -147,7 +137,7 @@ salah satunya diam-diam.
   Teks khusus lewat slot (Case Manager Form A/B, Form Transfer final, "pasien sudah pulang"); margin
   lewat `class`. Teks baku sengaja TIDAK menampilkan kunci teknis entri (`$editingKey` = timestamp).
 
-### Tabel (daftar & pratinjau)
+### Tabel daftar
 
 ```blade
 <div class="overflow-x-auto rounded-2xl">      {{-- sudut ikut kartu; tabel tanpa border sendiri --}}
@@ -158,33 +148,15 @@ salah satunya diam-diam.
 ```
 
 - latar wajib ikut di `<th>` (syarat sticky), judul kolom `whitespace-nowrap` supaya tak patah
-- **`whitespace-nowrap` hanya untuk tabel daftar/pratinjau**, jangan tabel di dalam formulir —
+- **`whitespace-nowrap` hanya untuk tabel daftar**, jangan tabel di dalam formulir —
   kolomnya banyak dan judulnya panjang, nowrap memaksa formulir bergulir ke samping
 - kosong pun tabel tetap tampil, dengan `<td colspan="N">Belum ada data tersimpan</td>`
 
-### Layar daftar: polos dan selebar modal (BAKU sejak 2026-08-30)
-
-Layar daftar **tidak boleh** punya judul sendiri (`<h3>Daftar … Tersimpan</h3>`) maupun baris
-petunjuk "Klik baris untuk lihat detail lengkap" — judul modul sudah terpampang di header
-modal, jadi keduanya cuma pengulangan (keputusan user 2026-08-30, dibuang di 8 modul bedah +
-11 VK + kelompok lain).
-
-Tabelnya **selebar area isi modal, di dalam kartu `<x-border-form padding="p-0">`** yang dibuka
-tepat di dalam `@unless ($this->diForm())` (acuan Edukasi Terintegrasi; BAKU 2026-09-15 — tabel
-polos tanpa kartu seperti Formulir Penjaminan & modul bedah dulu terlihat "lepas", header tabelnya
-melebar melewati display pasien). Kartu ber-padding `p-6 space-y-6 bg-canvas border … sm:p-8
-rounded-2xl` hanya milik LAYAR FORMULIR — dua cara yang sah:
-
-```blade
-{{-- a. kartu menempel di <fieldset> (dipakai Monitoring Pasca Anestesi, Instruksi Pasca Bedah) --}}
-<fieldset @disabled($formReadOnly) class="p-6 space-y-6 bg-canvas border border-hairline shadow-sm sm:p-8 rounded-2xl …">
-
-{{-- b. kartu membungkus keduanya → kelasnya dibuat BERSYARAT --}}
-<div class="{{ $this->diForm() ? 'p-6 sm:p-8 bg-canvas border border-hairline shadow-sm rounded-2xl …' : '' }} space-y-6">
-```
+### Isi modal: formulir selebar modal
 
 `max-w-5xl mx-auto` pada pembungkus isi **dilarang** — pakai `max-w-full mx-auto`; modal sudah
-`size="full" height="full"`.
+`size="full" height="full"`. Tanpa judul `<h3>Daftar … Tersimpan</h3>` dan tanpa baris petunjuk
+"Klik baris untuk lihat detail lengkap" (keputusan user 2026-08-30).
 
 Badge header baku: `Rawat Inap` · `{{ count($daftar) }} tersimpan` · `Read Only` (bila terkunci),
 dalam `<div class="flex items-center gap-1.5 ml-auto shrink-0">` **sebelum** tombol ✕. Lima modul
@@ -192,26 +164,24 @@ Surveilans HAIs sempat tanpa badge sama sekali.
 
 ### Tabel daftar: acuan Edukasi Terintegrasi (BAKU sejak 2026-09-08)
 
-Layar daftar setiap modul multi-entri memakai satu bentuk tabel, acuannya
+Kartu setiap modul multi-entri memakai satu bentuk tabel, acuannya
 `edukasi-terintegrasi-ri`. **Kerangkanya = komponen `<x-modul-dokumen.tabel-daftar>`** (BAKU 2026-09-15,
 62 tabel) — kartu `x-border-form p-0` + tabel `min-w-full text-sm` + thead sticky:
 
 ```blade
-@unless ($this->diForm())
-    <x-modul-dokumen.tabel-daftar :kolom="['', 'Tanggal', 'Petugas (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center w-64']">
+    <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Tanggal', 'Petugas (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center w-64']">
         @forelse ($daftarUrut as $entry)
             <tbody wire:key="…" x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">…</tbody>
         @empty
             <x-modul-dokumen.baris-kosong :kolom="5" />
         @endforelse
     </x-modul-dokumen.tabel-daftar>
-@endunless
 ```
 
-`:kolom` = label berurutan; berkunci teks = label ⇒ kelas tambahan (`text-center`, `w-64`); label `''` =
+`kartu` = kotak gulir `max-h-[32rem]` (semua entri tampil, kartu tidak memanjang). `:kolom` = label berurutan; berkunci teks = label ⇒ kelas tambahan (`text-center`, `w-64`); label `''` =
 kolom panah rincian (`w-8 px-2`). Slot `atas` = baris tombol di atas tabel di dalam kartu (Catatan Terapi
-Neonatal). `baris-kosong`: `:kolom` (colspan) + `pesan` (default "Belum ada data tersimpan"). Case Manager
-dikecualikan (tabel di dalam kartu Form A/B). Tabel bersarang di baris rincian tetap ditulis biasa. Disapu ke 63 modul dua layar pada 2026-09-08 (commit 81f60f88,
+Neonatal). `baris-kosong`: `:kolom` (colspan) + `pesan` (default "Belum ada data"). Case Manager
+dikecualikan (Form B bersarang di baris Form A). Tabel bersarang di baris rincian tetap ditulis biasa. Disapu ke 63 modul dua layar pada 2026-09-08 (commit 81f60f88,
 eab5fdbe, 8a941775). Kalau membuat modul baru, salin dari sana; jangan bikin varian.
 
 ```
@@ -233,6 +203,11 @@ eab5fdbe, 8a941775). Kalau membuat modul baru, salin dari sana; jangan bikin var
   `:nama` wajib `?? ''` bila kuncinya bisa tak ada (prop dievaluasi langsung, bukan di dalam @if).
   `status-entri`: `labelDraft` (Identifikasi Bayi "Belum TTD"). Pengecualian yang sengaja ditulis tangan:
   Pelaporan ESO (baris "dibuat: …" di bawah badge) & Formulir Penjaminan (kode petugas).
+- **Panel berisi banyak formulir = `<x-modul-dokumen.kelompok-formulir>`** (2026-12-17; Pelayanan Bedah RJ/UGD/RI,
+  VK / Kebidanan UGD/RI, Surveilans HAIs RI): baris keterangan + panduan di atas, kartu + tabel di bawahnya;
+  formulirnya dipilih dari menu dokumen (§11). Prop `formulir` (key, label, fase, pengisi,
+  ket, icon) + `alur`; slot `caraIsi` (butir `<li>` panduan); slot bawaan = `<div x-show="subTab === '{key}'">`
+  per formulir. Formulir baru = satu baris `$subForms` + satu panel + satu baris `menuDokumen()` (key sama).
 - **Aksi = komponen `<x-modul-dokumen.aksi-entri>`** (BAKU 2026-09-15, 64 titik) — jangan tulis tombol
   sendiri. Aturan di bawah sudah ada di dalamnya:
 
@@ -271,9 +246,6 @@ eab5fdbe, 8a941775). Kalau membuat modul baru, salin dari sana; jangan bikin var
   tanpa label. Kelas tata letak (`ml-auto`, `w-full`, `min-w-[…]`) boleh ditambah lewat `class`.
 - Modul tanpa draft (Identifikasi Bayi): tombol atas `TTD Saya` (primary) menggantikan
   Lanjutkan Pengisian; Status `Terkunci` / `Belum TTD`.
-- **Keterangan footer layar daftar** (kiri, `mr-auto`): "Setiap entri berdiri sendiri —
-  **Isi Formulir Baru** untuk entri baru, **Lanjutkan Pengisian** untuk melanjutkan draft."
-  Kata kedua harus sama dengan label tombolnya (dulu "Edit").
 - Daftar kartu-baris (`<div class="flex … justify-between">` per entri) **tidak dipakai lagi**;
   Surveilans HAIs ×5 dan Identifikasi Bayi sudah dikonversi.
 
@@ -295,11 +267,9 @@ php .claude/skills/modul-dokumen/periksa-tampilan.php            # semua modul d
 php .claude/skills/modul-dokumen/periksa-tampilan.php <berkas…>  # sebagian
 ```
 
-Membaca HTML hasil render (bukan isi berkas): keseimbangan tag di kedua layar, posisi tombol
-tutup lewat DOM, kelengkapan tombol footer, dan keterangan tabel saat kosong. Sejak 2026-09-08
-juga memeriksa bentuk tabel daftar: kolom No, panah rincian, Cetak bukan info/primary, label
-"Lanjutkan" tanpa "Pengisian", dan keterangan footer. Sejak 2026-09-15: ikon header modal & tabel
-daftar di dalam `<x-border-form>`. EXIT 0 = lolos.
+Membaca HTML hasil render (bukan isi berkas): keseimbangan tag kartu & modal, tombol tutup lewat DOM,
+bentuk tabel daftar di kartu, isi modal yang belum boleh dirender sebelum dibuka, Tutup ber-peringatan,
+komponen baku, dan sisa pola dua layar. EXIT 0 = lolos.
 
 ### Jebakan yang sudah menggigit (jangan diulang)
 
@@ -308,92 +278,63 @@ daftar di dalam `<x-border-form>`. EXIT 0 = lolos.
 | `truncate` tak menggigit, kartu melar | induk `flex-1` tanpa `min-w-0` (item flex bawaannya `min-width:auto`) |
 | Badge patah dua baris | badge tanpa `shrink-0 whitespace-nowrap` |
 | X turun sendiri / tak mepet kanan | X di luar baris flex, atau di dalam kelompok judul, atau tanpa `ml-auto` |
-| X & badge hilang di layar daftar | `@if ($this->diForm())` terbuka DI DALAM baris judul — naikkan markupnya ke atas penjaga, jangan geser penjaganya (di sebagian berkas directive & tag HTML saling menyilang) |
 | Sel tabel berdempet tanpa padding | kelas `ds-c`/`ds-td-*` dipakai di luar `<table class="ds-table">` |
 | Footer mengambang di tengah | footer ditulis DI DALAM area isi, bukan sebagai saudaranya |
 | Kartu bergaris dua | tabel membawa `border … rounded-lg` sendiri di dalam kartu `padding="p-0"` |
-| **Display pasien & badge hilang di layar daftar, modal "berantakan"** | `@if ($this->diForm())` dipasang **di header modal**, bukan tepat sebelum `<fieldset>` formulir — seluruh blok badge, display pasien, dan pembungkus isi ikut tak dirender. Kena 9 modul di 3 kelompok (bedah, VK, HAIs) |
-| Tabel layar daftar tampak sempit walau modal `size="full"` | isi terkurung `max-w-5xl mx-auto`, atau kartu `p-6 … sm:p-8` membungkus formulir **dan** daftarnya sekaligus |
 | Kolom Tanggal urut acak | daftar dibalik `array_reverse()` (urutan simpan), bukan diurutkan tanggal — lihat §2c |
 
-## 2b. Dua layar: daftar dulu, formulir menyusul (BAKU sejak 2026-08-27)
+## 2b. Daftar di kartu, modal hanya formulir (BAKU sejak 2026-12-17)
 
-Modal modul dokumen punya **dua layar**, tidak boleh menampilkan formulir dan daftarnya
-sekaligus:
+Menggantikan pola "dua layar" (2026-08-27): dulu modal berisi daftar ⇄ formulir, jadi petugas harus
+klik dua kali sebelum bisa mengisi dan daftar tampil dua kali (pratinjau kartu + layar daftar).
 
-| Layar | Isi | Tombol |
+| Tempat | Isi | Tombol |
 |---|---|---|
-| `daftar` (dibuka duluan) | grid entri tersimpan; per baris Edit/Lihat/Cetak/Hapus | `Tutup`, `Tambah Entri` |
-| `form` | formulir entri | tombol simpan/TTD lama + `Kembali ke Daftar` (menggantikan `Tutup`) |
+| Kartu di tab | SEMUA entri (draft di atas, lalu terbaru), rincian lewat panah | `Isi Formulir Baru`; per baris Lanjutkan Pengisian / Lihat / Cetak / Buka Kunci / Hapus |
+| Modal | formulir saja — kosong, draft yang dilanjutkan, atau mode lihat | `Tutup`, `Simpan Draft`, TTD |
 
-**Kenapa.** Dulu formulir nongkrong bersama daftarnya, lalu dikosongkan diam-diam sesudah
-tersimpan. Petugas yang mengira itu masih formulir yang tadi diisi mengetik ulang di atasnya
-— dan tersimpan sebagai **draft baru**. Duplikat draft ini keluhan nyata dari pemakaian.
+- `openModal()` = **formulir kosong**, langsung terbuka. `editEntry()`/`viewEntry()` membuka modal yang sama.
+- Simpan Draft dan TTD terakhir (yang mengunci) memanggil `closeModal()`; TTD sebagian tetap di formulir.
+- Saat EMR terkunci: tombol Isi Formulir Baru nonaktif, Lihat & Cetak tetap jalan.
+- Kartu bisa sudah lama terbuka → semua jalur pembuka memanggil `bacaUlangDokumen()` dulu.
 
 ### Potongan baku
 
 ```php
-// Layar aktif di modal: 'daftar' (grid entri) atau 'form' (tambah/edit/lihat).
-public string $layar = 'daftar';
+/** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+public bool $modalTerbuka = false;
 
-/** Layar formulir sedang tampil? Saat terkunci, formulir tak pernah dirender. */
-public function diForm(): bool
+public function openModal(): void
 {
-    return !$this->isFormLocked && ($this->viewOnly || $this->editingKey !== null || $this->layar === 'form');
+    if (!$this->riHdrNo || $this->disabled || !$this->bacaUlangDokumen()) { return; }
+    if ($this->isFormLocked) { /* toast + return */ }
+    $this->cancelEdit();       // kosongkan formulir
+    $this->bukaFormulir();     // $modalTerbuka = true + dispatch('open-modal')
 }
 
-public function tambahEntri(): void
+public function closeModal(): void
 {
-    if ($this->isFormLocked || $this->disabled) { /* toast + return */ }
-    $this->cancelEdit();     // kosongkan formulir (sekaligus balik ke daftar)…
-    $this->layar = 'form';   // …lalu naikkan formulirnya
+    $this->cancelEdit();
+    $this->dispatch('<nama>-<jalur>-bersih');   // cabut penanda "belum disimpan"
+    $this->dispatch('close-modal', name: "rm-<nama>-<jalur>-{$this->riHdrNo}");
 }
 
-public function kembaliKeDaftar(): void { $this->cancelEdit(); }
+#[On('simpan-<nama>-<jalur>')]                  // "Simpan" di peringatan belum-disimpan
+public function saveDraft(): void { … $this->closeModal(); }
 ```
 
-**Kunci polanya ada di reset:** method `reset*()` yang mengosongkan formulir ikut menyetel
-`$this->layar = 'daftar'`. Dengan begitu SETIAP jalur yang mengosongkan formulir — Simpan
-Draft, finalize/TTD, batal edit, hapus entri yang sedang dibuka — otomatis kembali ke daftar
-tanpa perlu diingat satu per satu. `openModal()` juga menyetelnya ke `'daftar'`.
+Markup modal: `<x-modal>` **tanpa** `focusable` (merebut kursor ke ✕) → `@if ($modalTerbuka)` →
+`<x-tabbed-dirty-modal-content>` → div tersembunyi (`-bersih` + kursor ke isian pertama) → pembungkus
+ber-`renderKey` dengan `markDirty`. Salin dari `penolakan-obat-ri`. Formulir ber-pad TTD menambah
+`x-on:pointerup` di pembungkus itu: mencoret kanvas tidak memicu `input`/`change`.
 
-Di markup: formulir dibungkus `@if ($this->diForm())`, daftar dibungkus
-`@unless ($this->diForm())`, dan isi footer bercabang mengikuti keduanya.
+**Formulir bertabel** (Observasi Nifas, Pra Induksi, Surveilans, …): baris yang sudah diketik tapi belum
+ditekan Tambah akan hilang saat modal ditutup → `saveDraft()` dan method TTD pengunci WAJIB menolak lewat
+`adaBarisBelumDitambahkan()`. Kolom tanggal/jam tidak dihitung (sering terisi otomatis).
 
-**LETAK `@if ($this->diForm())` — tepat sebelum `<fieldset>` formulir, TITIK.** Ini kesalahan
-paling mahal yang ditemukan 2026-08-30: di 9 modul (Laporan Anestesi, Instruksi Pasca Bedah,
-Laporan Persalinan, Indikator SC, Pengkajian Awal Bayi, Surveilans HAP/ILO/Plebitis/VAP)
-penjaga itu dipasang **di dalam header modal**, sehingga di layar daftar blok badge, display
-pasien, dan pembungkus isi ikut hilang — petugas melihat modal "berantakan" tanpa identitas
-pasien. `periksa-tampilan.php` TETAP LOLOS waktu itu, karena saldo tag & tombol tutupnya masih
-benar.
-
-Cara memastikan (jangan mengandalkan urutan baris):
-
-```php
-// display pasien WAJIB ada di HTML layar daftar
-$html = Livewire::test($komponen, ['riHdrNo' => $hdr])->call('openModal')->html();
-str_contains($html, 'display-pasien');   // harus true
-```
-
-**AWAS POSITIF PALSU:** membandingkan nomor baris `@if ($this->diForm())` dengan baris
-`display-pasien` saja menyesatkan. Di `edukasi-terintegrasi-ri` penjaga itu memang sengaja
-membungkus badge "Mode: Lihat/Edit/Tambah" di header; memindahkannya justru membuat saldo
-`<div>` timpang. Yang sahih adalah hasil render.
-
-**NAMA METHOD WAJIB `tambahEntri()` dan `kembaliKeDaftar()`.** `periksa-tampilan.php` mencari
-persis `wire:click="tambahEntri"` di layar daftar dan `wire:click="kembaliKeDaftar"` di layar
-formulir. Modul dengan tombol bernama sendiri gagal periksa — Case Manager RI (tiga layar:
-`daftar` → `formA` → `formB`, karena Form B anak Form A) memakai `tambahFormA`/`cancelEditA`/
-`tutupFormB`, jadi ditambahi alias:
-
-```php
-/** Nama baku modul dokumen untuk "entri baru"; di modul ini entri baru = Form A baru. */
-public function tambahEntri(): void { $this->tambahFormA(); }
-
-/** Tutup formulir mana pun yang sedang tampil, kembali ke daftar. */
-public function kembaliKeDaftar(): void { $this->cancelEditA(); $this->tutupFormB(); }
-```
+**Pengecualian:** dokumen sekali-entri (General Consent, Surat Keterangan, Surat Kematian, Form Transfer
+UGD) tetap satu formulir. Case Manager: satu modal, `$formulirAktif` `formA`/`formB`; Form B dibuka dari
+baris Form A. Berkas Scan Luar: tanpa draft/kunci, footernya sendiri.
 
 ### Susunan atas modal (BAKU)
 
@@ -441,25 +382,7 @@ Aturan yang lahir dari percobaan, jangan diulang:
 - **Jangan** menumpuk judul/subjudul/badge ke bawah; semuanya `truncate` + `min-w-0` supaya
   memendek, bukan turun baris.
 
-### Blok daftar: tanpa judul sendiri, tabel selebar kartunya
-
-Blok daftar **tidak** memasang judul lagi (`<h3>Daftar … Tersimpan</h3>`) — judul modal di
-baris atas sudah menyebutkan dokumennya, jadi judul kedua cuma memakan tinggi. Kartunya juga
-tanpa padding dalam supaya tabel memakai ruang penuh:
-
-```blade
-@unless ($this->diForm())
-    <x-border-form padding="p-0">   {{-- tanpa title, tanpa padding --}}
-        <div class="overflow-x-auto rounded-2xl">   {{-- sudut ikut kartunya --}}
-            <table class="min-w-full text-sm">…</table>   {{-- TANPA border/rounded sendiri --}}
-        </div>
-    </x-border-form>
-@endunless
-```
-
-Bingkai & sudut cukup dari kartunya. Tabel yang membawa `border … rounded-lg` sendiri bikin
-garis ganda dengan radius yang beda (lg di dalam 2xl), dan sudut header sticky-nya menyembul
-keluar kartu.
+### Kepala tabel
 
 **Kepala tabel menyontek `daftar-rj`** (acuan halaman list):
 
@@ -476,72 +399,28 @@ baris tabel tak menembus di belakangnya saat digulir.
 > **Awas saat menyisir berkas:** jangan memakai kata "Tersimpan"/"Riwayat" sebagai penyaring
 > `grep` untuk menemukan modul dokumen — sejak judul blok dibuang, 18 berkas tak lagi memuat
 > kata itu dan daftar berkasnya menyusut diam-diam (55 → 37). Penanda yang stabil:
-> `grep -rl 'this->diForm()' resources/views/pages/transaksi`.
+> `grep -rl 'modalTerbuka' resources/views/pages/transaksi/*/emr-*/modul-dokumen`.
 
-### Kartu di tab: pratinjau entri
+### Kartu di tab: tabel kosong
 
-Kartu modul di tab (sebelum modal dibuka) menampilkan **ringkasan entri terbaru** supaya
-petugas tak perlu membuka modal hanya untuk memastikan sudah terisi:
-
-```blade
-{{-- PRATINJAU ENTRI DI KARTU — ringkasan entri terbaru, tanpa perlu membuka modal --}}
-@if (count($daftar ?? []) > 0)
-    <div class="mt-3 overflow-x-auto rounded-2xl border border-hairline …">
-        <table class="min-w-full text-sm">   {{-- kolom = kolom tabel modal, tanpa panah & Aksi --}}
-    </div>
-    @if (count($daftar) > 3)
-        <p class="…">+{{ count($daftar) - 3 }} entri lain — buka untuk melihat semua.</p>
-    @endif
-@endif
-```
-
-Kolomnya sengaja **diklon dari tabel di modalnya sendiri** (buang kolom panah & kolom Aksi),
-supaya istilah dan urutan kolomnya sama persis — bukan dikarang ulang per modul.
-
-**Judul kartu juga SATU BARIS**, sama seperti judul modal — judul · badge · deskripsi
-(`hidden truncate … sm:block`, jadi menghilang di layar sempit alih-alih memanjangkan kartu),
-tombol "Buka …" tetap di kanan.
-
-**Gaya tabel kartu = gaya tabel modal**: pembungkus `mt-3 overflow-x-auto rounded-2xl border`,
-`<table class="min-w-full text-sm">` tanpa border sendiri, `<thead class="bg-surface-card …">`,
-baris header `text-xs … uppercase`, sel `px-3 py-2`.
-
-**Saat belum ada entri, tabelnya TETAP tampil** dengan baris
-`<td colspan="N">Belum ada data tersimpan</td>` — jangan dibungkus `@if (count(...) > 0)`.
-Kartu yang kosong melompong tak bisa dibedakan dari kartu yang gagal memuat.
+**Saat belum ada entri, tabelnya TETAP tampil** dengan `<x-modul-dokumen.baris-kosong>` — jangan dibungkus
+`@if (count(...) > 0)`. Kartu yang kosong melompong tak bisa dibedakan dari kartu yang gagal memuat.
 
 > **Jebakan scope:** variabel sumber daftar (mis. `$list`) sering didefinisikan `@php` DI DALAM
-> modal, jadi null di kartu. Pratinjau di kartu wajib punya definisinya sendiri
+> modal, jadi null di kartu. Tabel di kartu wajib punya definisinya sendiri
 > (`@php $list = $dataDaftarRi['kunci'] ?? []; @endphp`) — kalau tidak, `count($list)` melempar
 > "must be of type Countable|array, null given" begitu penjaga `@if (count(...))` dibuang.
 
 ### Cara memverifikasi (jangan cuma lihat "tidak error")
 
-`php -l` maupun `Blade::compileString` TIDAK menangkap kerusakan berkas Volt, dan halaman
-yang tetap ter-render belum berarti layarnya berpindah. Ukur tiga hal lewat `Livewire::test`:
+`php -l` maupun `Blade::compileString` TIDAK menangkap kerusakan berkas Volt. Ukur lewat `Livewire::test`
+(DB lokal, di dalam transaksi yang di-rollback):
 
-1. render `daftar` → `tambahEntri` → `kembaliKeDaftar` tidak melempar;
-2. **isian formulir benar-benar hilang** di layar daftar — hitung `wire:model` pada HTML
-   kedua layar (harus 0 vs puluhan). Ini yang menangkap "konversi palsu" (12 berkas sempat
-   lolos render tapi tak menyembunyikan apa pun);
-3. tombol ada di layar yang benar (`saveDraft` 0 di daftar, `tambahEntri` 0 di formulir);
-4. **daftar TETAP menampilkan tabelnya saat kosong**, lengkap dengan baris
-   `<td colspan="N">Belum ada data tersimpan</td>` (pola empty state `daftar-rj`). Jangan
-   membungkus tabel dengan `@if (count($list) > 0)` — layar daftar jadi kosong melompong dan
-   petugas tak tahu apakah datanya nihil atau halamannya rusak;
-5. **keseimbangan tag pada HTML HASIL RENDER di kedua layar** (`<div>` vs `</div>`, section,
-   fieldset, table, ul/ol, p, span).
-
-Lapis 5 itu wajib dan tidak bisa digantikan pemeriksa statis. Menghitung tag pada BERKAS
-tidak cukup: rentang yang menutup `<div>` header lalu membuka `<div>` isi terhitung
-"seimbang" padahal sarangnya salah. Render komponen sendirian juga tidak cukup: anak yang
-kelebihan satu `</div>` tetap terlihat wajar berdiri sendiri, dan baru meledak saat
-bersarang di komponen induk — `MultipleRootElementsDetectedException` pada INDUK, bukan pada
-berkas yang salah. Sepuluh berkas pernah lolos tiga lapis pertama dengan cacat ini.
-
-Kalau modul yang dikonversi ikut dipasang di komponen payung (mis. Pelayanan Bedah yang
-menampung 8 anak), buka juga halaman daftarnya (`/ri/daftar`, `/rj/daftar`, `/ugd/daftar`)
-dan pastikan 200.
+1. kartu: `wire:model` 0 dan `tryClose()` tidak ada sebelum dibuka; tabel tampil walau kosong;
+2. `openModal` → event `open-modal`, isian formulir ada;
+3. `saveDraft` → `close-modal` + `-bersih`, entri muncul di kartu;
+4. `editEntry`/`viewEntry` membuka modal berisi datanya; `closeModal` mengosongkan formulir & TTD;
+5. keseimbangan tag HTML hasil render kartu dan modal — sekaligus diperiksa `periksa-tampilan.php`.
 
 ## 2c. Urutan tabel entri: TERBARU DI ATAS (BAKU sejak 2026-08-30)
 
@@ -564,7 +443,7 @@ Pola baku, ditulis langsung di komponen (114 titik di 59 blade RI/RJ/UGD, commit
 | **Jangan** `Carbon::createFromFormat` | melempar exception untuk satu entri berformat menyimpang (tanggal tanpa jam / data lama kotor) → modal 500 |
 | **Jangan** `Carbon::parse` | dengan garis miring ia menebak m/d/Y (Amerika): 09/08 jadi 9 Agustus |
 | `strtr('/', '-')` sebelum `strtotime` | memaksa pembacaan d-m-Y gaya Eropa; nilai tak terbaca → `false` → entri turun ke bawah, bukan error |
-| Tutup dengan `->values()->all()` | tetap array — ada pemanggil `array_slice(...)` untuk pratinjau 3 entri di kartu |
+| Tutup dengan `->values()->all()` | tetap array — dipakai `@forelse` di kartu |
 
 ## 3. Siklus hidup entri (BAKU)
 
@@ -801,22 +680,16 @@ Pola viewer read-only (Lihat = render blade cetak ke iframe) ada di
    + `buildData()` yang meniru `cetak()` komponen EMR. Taruh peta label di
    `App\Support\<Dok>Options::labels()` supaya satu sumber untuk semua jalur.
 
-## 11. Penanda tab (badge "ada data")
+## 11. Menu dokumen & angkanya
 
-Tiap `<x-tab>` di hub `modul-dokumen-<jalur>.blade.php` **wajib** menampilkan badge saat
-dokumennya sudah ada isi — supaya user tahu tab mana yang berisi tanpa membukanya. Hub sudah
-memegang seluruh JSON EMR di `$dataDaftarRi` / `$dataDaftarUGD` / `$dataDaftarPoliRJ`, jadi badge
-membaca langsung dari `$dataDaftar<Jalur>['<jsonKey>']`. Sisipkan **sebelum `</x-tab>`**, gaya
-seragam `<x-badge variant="success" class="text-[10px] px-1.5 py-0">…</x-badge>`.
+> **Angka tab langsung berubah:** tiap modul mengirim `$this->dispatch('refresh-modul-dokumen-<jalur>-data', …)`
+> tepat sesudah `DB::transaction` yang menambah atau menghapus entri (listener-nya di `modul-dokumen-<jalur>`).
+> Buka Kunci tidak perlu, jumlah entrinya tetap. Jangan dipusatkan di `updateJson*` (keputusan user 2026-12-17).
 
-| Tipe dokumen | Guard | Isi badge |
-|---|---|---|
-| **multi** (array entri) | `@if (count($key ?? []) > 0)` | `{{ count($key) }}` (angka) |
-| **single** (satu objek) | `@if (!empty($key['signature']))` / `['isFinal']` | `&#10003;` (atau `TTD`) |
-| **dual** (mis. `formMPP`) | `@if ($n > 0)` dgn `$n = count(formA)+count(formB)` | `{{ $n }}` |
-| **umbrella** (tab berisi banyak sub-dok, mis. Pelayanan Bedah / VK) | `@if (collect([...childKeys])->first(fn($k) => !empty($dataDaftar<Jalur>[$k])))` | `&#10003;` |
-
-Contoh (multi): `@if (count($dataDaftarRi['informConsentPasienRI'] ?? []) > 0) <x-badge …>{{ count($dataDaftarRi['informConsentPasienRI']) }}</x-badge> @endif`.
-Contoh (umbrella): daftar semua child key dokumen di dalam tab (Pelayanan Bedah = 8 dok bedah/anestesi;
-VK/Kebidanan = 11 dok obstetri/neonatal) lalu `->first(...)` → `&#10003;` bila salah satu ada data.
-`suket` (RJ/UGD) = container dua sub-key single → `!empty($key['suketSehat']) || !empty($key['suketIstirahat'])`.
+> **RJ, UGD & RI memakai menu kiri, bukan deretan tab (2026-12-17):** `<x-modul-dokumen.menu-dokumen :kelompok :jumlah>`
+> berisi pencarian, kelompok "Sudah Terisi" di atas, lalu dokumen yang belum terisi per kelompok (satu kelompok terbuka sekaligus). Dokumen baru =
+> satu baris di `menuDokumen()` pada `modul-dokumen-<jalur>` (`key`, `label`, `node` = simpul JSON, `ikon`, opsional
+> `cari` = kata kunci tambahan) + panelnya; angkanya dihitung otomatis dari `node` (pengecualian: `match` di
+> `hitungRingkasan()`). Formulir di dalam Bedah / VK / Surveilans: `key` harus sama dengan `key` di `$subForms`
+> modulnya. Dokumen satu-objek (General Consent, Surat Kematian, Form Transfer) dihitung 1 bila sudah TTD/final;
+> `suket` = jumlah surat yang terisi.

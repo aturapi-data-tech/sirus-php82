@@ -172,6 +172,7 @@ new class extends Component {
             $this->setWaktuMulaiAlat();
             $this->incrementVersion('modal-alat-invasif-ri');
             $this->dispatch('refresh-after-ri.saved', tab: 'observasi', subTab: 'alat-invasif');
+            $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'alat-invasif', jumlah: count($this->daftarAlatInvasif));
             $this->dispatch('toast', type: 'success', message: 'Data berhasil ditambahkan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -286,6 +287,7 @@ new class extends Component {
 
             $this->incrementVersion('modal-alat-invasif-ri');
             $this->dispatch('refresh-after-ri.saved', tab: 'observasi', subTab: 'alat-invasif');
+            $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'alat-invasif', jumlah: count($this->daftarAlatInvasif));
             $this->dispatch('toast', type: 'success', message: 'Data berhasil dihapus.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());

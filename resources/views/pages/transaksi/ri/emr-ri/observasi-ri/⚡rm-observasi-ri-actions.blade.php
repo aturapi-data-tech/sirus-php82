@@ -95,6 +95,20 @@ new class extends Component {
         $this->incrementVersion('modal-observasi-ri');
     }
 
+    /** Angka di tab ikut berubah saat sub-tab menambah/menghapus entri; jumlahnya dikirim anak, tanpa baca CLOB lagi. */
+    #[On('observasi-ri.jumlah-berubah')]
+    public function perbaruiJumlah(string $subTab, int $jumlah): void
+    {
+        match ($subTab) {
+            'obat-cairan' => $this->jumlahObat = $jumlah,
+            'pengeluaran' => $this->jumlahPengeluaran = $jumlah,
+            'oksigen' => $this->jumlahOksigen = $jumlah,
+            'alat-invasif' => $this->jumlahAlatInvasif = $jumlah,
+            'ttv' => $this->jumlahTandaVital = $jumlah,
+            default => null,
+        };
+    }
+
     protected function resetForm(): void
     {
         $this->resetVersion();
@@ -163,7 +177,7 @@ new class extends Component {
         tab: @entangle('subTab').live,
         subDirty: @entangle('subDirty').live,
         saveLabels: {
-            'obat-cairan': 'Pemberian Obat & Cairan',
+            'obat-cairan': 'Pemberian Obat, Cairan & Darah',
             'pengeluaran': 'Pengeluaran Cairan',
             'oksigen': 'Pemakaian Oksigen',
             'alat-invasif': 'Alat Invasif & Tirah Baring',
@@ -207,7 +221,8 @@ new class extends Component {
                     $obsTabs = [
                         [
                             'key' => 'obat-cairan',
-                            'label' => 'Pemberian Obat & Cairan',
+                            // Nama pendek supaya enam tab tetap sebaris di layar 1440px.
+                            'label' => 'Obat, Cairan & Darah',
                             'count' => $this->jumlahObat,
                             'icon' =>
                                 'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z',
@@ -269,7 +284,7 @@ new class extends Component {
             </div>
         </div>
 
-        {{-- Tab 1: Pemberian Obat & Cairan --}}
+        {{-- Tab 1: Pemberian Obat, Cairan & Darah --}}
         <div x-show="tab === 'obat-cairan'" x-transition.opacity.duration.150ms class="pt-3">
             <livewire:pages::transaksi.ri.emr-ri.observasi-ri.obat-dan-cairan-ri.rm-obat-dan-cairan-ri-actions
                 :riHdrNo="$riHdrNo" wire:key="obat-cairan-{{ $riHdrNo }}" />

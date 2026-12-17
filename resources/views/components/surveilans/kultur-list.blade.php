@@ -16,62 +16,66 @@
 ])
 
 {{-- Daftar hasil kultur/pemeriksaan penunjang pada modul Surveilans HAIs.
-     Pola sama dengan Leveling Dokter: form tambah → tabel + hapus (bukan baris tetap).
-     Komponen induk wajib punya method tambahKultur($namaDaftar) / hapusKultur($namaDaftar, $index) /
-     setNowKultur($namaDaftar) dan properti $barisKultur[$namaDaftar]. --}}
+     Kotak isian di atas (Enter di kolom terakhir = langsung tersimpan), tabel hanya berisi baris tersimpan.
+     Komponen induk wajib punya method tambahKultur($namaDaftar): bool / batalKultur($namaDaftar) /
+     hapusKultur($namaDaftar, $index) / setNowKultur($namaDaftar) dan properti $barisKultur[$namaDaftar]. --}}
 <div>
     <p class="mb-2 text-xs font-semibold tracking-wide uppercase text-muted-soft">{{ $title }}</p>
 
-    @if (count($barisList) > 0)
-        <div class="mb-2 overflow-x-auto">
-            <table class="w-full overflow-hidden text-sm border rounded-lg border-hairline dark:border-gray-700">
-                <thead class="uppercase bg-surface-soft dark:bg-gray-800 text-muted dark:text-gray-400">
+    <div class="space-y-3">
+        @unless ($formReadOnly)
+            <x-modul-dokumen.kotak-entri :simpan="'tambahKultur(\'' . $namaDaftar . '\')'" :batal="'batalKultur(\'' . $namaDaftar . '\')'"
+                wire:key="kultur-{{ $namaDaftar }}-entri" class="sm:grid-cols-[16rem_minmax(0,1fr)_auto]">
+                <div>
+                    <x-input-label value="Tanggal" />
+                    <div class="flex gap-1 mt-1">
+                        <x-text-input wire:model="barisKultur.{{ $namaDaftar }}.tgl" x-on:keydown.enter="if (!$el.value.trim()) $wire.setNowKultur('{{ $namaDaftar }}')"
+                            placeholder="dd/mm/yyyy HH:mm:ss" :error="$errors->has('barisKultur.' . $namaDaftar . '.tgl')" class="w-full !px-2" />
+                        <x-now-button wire:click="setNowKultur('{{ $namaDaftar }}')" x-on:click="fokus(1)" class="!p-2 shrink-0" />
+                    </div>
+                    <x-input-error :messages="$errors->get('barisKultur.' . $namaDaftar . '.tgl')" class="mt-1" />
+                </div>
+                <div>
+                    <x-input-label :value="$hasilLabel" />
+                    <x-text-input wire:model="barisKultur.{{ $namaDaftar }}.hasil" class="w-full mt-1 !px-2" :placeholder="$hasilPlaceholder" />
+                </div>
+            </x-modul-dokumen.kotak-entri>
+        @endunless
+
+        <div class="overflow-x-auto bg-canvas border rounded-2xl border-hairline dark:border-gray-700">
+            <table class="ds-table ds-table-entri">
+                <thead>
                     <tr>
-                        <th class="px-3 py-2 text-left">Ke-</th>
-                        <th class="px-3 py-2 text-left">Tanggal</th>
-                        <th class="px-3 py-2 text-left">{{ $hasilLabel }}</th>
-                        @unless ($formReadOnly)
-                            <th class="px-3 py-2 text-center">Aksi</th>
-                        @endunless
+                        <th class="ds-c w-10">No</th>
+                        <th class="w-48">Tanggal &amp; Petugas</th>
+                        <th>{{ $hasilLabel }}</th>
+                        <th class="ds-c w-24">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-hairline-soft dark:divide-gray-700">
-                    @foreach ($barisList as $indeks => $baris)
-                        <tr wire:key="kultur-{{ $namaDaftar }}-{{ $indeks }}" class="bg-canvas dark:bg-gray-900">
-                            <td class="px-3 py-2 text-muted">{{ $indeks + 1 }}</td>
-                            <td class="px-3 py-2 font-mono text-muted">{{ $baris['tgl'] ?: '-' }}</td>
-                            <td class="px-3 py-2 text-body dark:text-gray-300">{{ $baris['hasil'] ?: '-' }}</td>
-                            @unless ($formReadOnly)
-                                <td class="px-3 py-2 text-center">
-                                    <x-hapus-button wire:click.prevent="hapusKultur('{{ $namaDaftar }}', {{ $indeks }})" confirm="Hapus hasil ini dari daftar?" title="Hapus dari daftar" />
-                                </td>
-                            @endunless
+                <tbody>
+                    @forelse ($barisList as $indeks => $baris)
+                        <tr wire:key="kultur-{{ $namaDaftar }}-{{ $indeks }}">
+                            <td class="ds-c ds-td-meta">{{ $indeks + 1 }}</td>
+                            <td>
+                                <div class="ds-td-strong !text-base">{{ ($baris['tgl'] ?? '') ?: '-' }}</div>
+                                <div class="ds-td-meta !text-sm">{{ ($baris['petugas'] ?? '') ?: '-' }}</div>
+                            </td>
+                            <td class="!text-base">{{ ($baris['hasil'] ?? '') ?: '-' }}</td>
+                            <td class="ds-c">
+                                @if (!$formReadOnly)
+                                    <x-hapus-button :action="'hapusKultur(\'' . $namaDaftar . '\', ' . $indeks . ')'" title="Hapus Baris" message="Yakin hapus hasil ini? Baris langsung terhapus dari formulir tersimpan." />
+                                @else
+                                    <span class="text-muted-soft">—</span>
+                                @endif
+                            </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr>
+                            <td colspan="4" class="ds-c italic text-muted-soft">{{ $kosongTeks }}</td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
-    @else
-        <p class="mb-2 text-sm italic text-muted-soft">{{ $kosongTeks }}</p>
-    @endif
-
-    @unless ($formReadOnly)
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-12">
-            <div class="sm:col-span-5">
-                <div class="flex gap-1">
-                    <x-text-input wire:model="barisKultur.{{ $namaDaftar }}.tgl" class="w-full" placeholder="dd/mm/yyyy HH:mm:ss" />
-                    <x-now-button wire:click="setNowKultur('{{ $namaDaftar }}')" />
-                </div>
-            </div>
-            <div class="sm:col-span-5">
-                <x-text-input wire:model="barisKultur.{{ $namaDaftar }}.hasil" class="w-full" placeholder="{{ $hasilPlaceholder }}" />
-            </div>
-            <div class="sm:col-span-2">
-                <x-primary-button type="button" wire:click="tambahKultur('{{ $namaDaftar }}')" class="w-full gap-1">
-                    <x-ikon nama="tambah" />
-                    Tambah
-                </x-primary-button>
-            </div>
-        </div>
-    @endunless
+    </div>
 </div>

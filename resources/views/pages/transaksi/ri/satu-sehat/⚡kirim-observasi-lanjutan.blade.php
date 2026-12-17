@@ -131,7 +131,11 @@ new class extends Component {
     /** @return array<int, array> */
     private function obatEntries(array $data): array
     {
-        return $data['observasi']['obatDanCairan']['pemberianObatDanCairan'] ?? [];
+        // Transfusi darah bukan obat: tidak dikirim sebagai MedicationAdministration & tidak dihitung "dilewati".
+        return array_values(array_filter(
+            (array) ($data['observasi']['obatDanCairan']['pemberianObatDanCairan'] ?? []),
+            fn($entri) => ($entri['jenisPemberian'] ?? 'OBAT') !== 'DARAH',
+        ));
     }
 
     /** @return array<int, array> */

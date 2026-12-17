@@ -113,7 +113,7 @@ new class extends Component {
         $upperKeyword = mb_strtoupper($keyword);
 
         // Exact match → langsung pilih tanpa dropdown
-        $exactRow = $this->baseQuery()->where('a.acc_id', $keyword)->first();
+        $exactRow = $this->baseQuery()->whereRaw('UPPER(a.acc_id) = ?', [$upperKeyword])->first();
 
         if ($exactRow) {
             $this->dispatchSelected($this->buildPayload($exactRow));
@@ -121,7 +121,7 @@ new class extends Component {
         }
 
         // Partial match
-        $rows = $this->baseQuery()->where(fn($q) => $q->where('a.acc_id', 'like', "%{$keyword}%")->orWhereRaw('UPPER(a.acc_name) LIKE ?', ["%{$upperKeyword}%"]))->orderBy('a.acc_id')->limit(50)->get();
+        $rows = $this->baseQuery()->where(fn($subQuery) => $subQuery->whereRaw('UPPER(a.acc_id) LIKE ?', ["%{$upperKeyword}%"])->orWhereRaw('UPPER(a.acc_name) LIKE ?', ["%{$upperKeyword}%"]))->orderBy('a.acc_id')->limit(50)->get();
 
         $this->options = $rows->map(fn($row) => array_merge($this->buildPayload($row), ['label' => (string) ($row->acc_name ?: $row->acc_id)]))->toArray();
 

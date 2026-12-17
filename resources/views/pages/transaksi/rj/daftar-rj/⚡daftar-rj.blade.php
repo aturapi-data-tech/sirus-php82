@@ -404,14 +404,22 @@ new class extends Component {
 
         $search = trim($this->searchKeyword);
         if ($search !== '' && mb_strlen($search) >= 2) {
-            $kw = mb_strtoupper($search);
-            $query->where(function ($q) use ($search, $kw) {
+            $keyword = mb_strtoupper($search);
+            $query->where(function ($subQuery) use ($search, $keyword) {
                 if (ctype_digit($search)) {
-                    $q->orWhere('h.rj_no', 'like', "%{$search}%")->orWhere('h.reg_no', 'like', "%{$search}%");
+                    $subQuery->orWhere('h.rj_no', 'like', "%{$search}%")->orWhere('h.reg_no', 'like', "%{$search}%");
                 }
-                $q->orWhere(DB::raw('UPPER(h.rj_no)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('UPPER(h.reg_no)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('UPPER(p.reg_name)'), 'like', "%{$kw}%");
+                $subQuery->orWhere(DB::raw('UPPER(h.rj_no)'), 'like', "%{$keyword}%")
+                    ->orWhere(DB::raw('UPPER(h.reg_no)'), 'like', "%{$keyword}%")
+                    ->orWhere(DB::raw('UPPER(p.reg_name)'), 'like', "%{$keyword}%");
+                // Nomor panjang baru dicari mulai 7 karakter, supaya No RM / No transaksi tidak ikut cocok ke potongan nomor lain.
+                if (mb_strlen($search) >= 7) {
+                    $subQuery->orWhereRaw('UPPER(h.vno_sep) LIKE ?', ["%{$keyword}%"])
+                        ->orWhereRaw('UPPER(h.nobooking) LIKE ?', ["%{$keyword}%"])
+                        ->orWhere('p.nik_bpjs', 'like', "%{$keyword}%")
+                        ->orWhere('p.nokartu_bpjs', 'like', "%{$keyword}%")
+                        ->orWhere('p.no_jkn', 'like', "%{$keyword}%");
+                }
             });
         }
 
@@ -434,7 +442,7 @@ new class extends Component {
             $tanggalPeriksa = now()->format('Y-m-d');
         }
 
-        $q = DB::table('referensi_mobilejkn_bpjs as b')
+        $query = DB::table('referensi_mobilejkn_bpjs as b')
             ->leftJoin('rsmst_pasiens as p', DB::raw('UPPER(p.reg_no)'), '=', DB::raw('UPPER(b.norm)'))
             ->leftJoin('rsmst_polis as pol', 'pol.kd_poli_bpjs', '=', 'b.kodepoli')
             ->leftJoin('rsmst_doctors as d', 'd.kd_dr_bpjs', '=', 'b.kodedokter')
@@ -444,22 +452,24 @@ new class extends Component {
 
         if ($this->filterDokter !== '') {
             $kdDrBpjs = DB::table('rsmst_doctors')->where('dr_id', $this->filterDokter)->value('kd_dr_bpjs');
-            $kdDrBpjs ? $q->where('b.kodedokter', $kdDrBpjs) : $q->whereRaw('1=0');
+            $kdDrBpjs ? $query->where('b.kodedokter', $kdDrBpjs) : $query->whereRaw('1=0');
         }
         if ($this->filterPoli !== '') {
             $kdPoliBpjs = DB::table('rsmst_polis')->where('poli_id', $this->filterPoli)->value('kd_poli_bpjs');
-            $kdPoliBpjs ? $q->where('b.kodepoli', $kdPoliBpjs) : $q->whereRaw('1=0');
+            $kdPoliBpjs ? $query->where('b.kodepoli', $kdPoliBpjs) : $query->whereRaw('1=0');
         }
         if ($search !== '' && mb_strlen($search) >= 2) {
-            $kw = mb_strtoupper($search);
-            $q->where(function ($qb) use ($kw) {
-                $qb->where(DB::raw('UPPER(b.nobooking)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('UPPER(b.norm)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('UPPER(p.reg_name)'), 'like', "%{$kw}%");
+            $keyword = mb_strtoupper($search);
+            $query->where(function ($subQuery) use ($keyword) {
+                $subQuery->where(DB::raw('UPPER(b.nobooking)'), 'like', "%{$keyword}%")
+                    ->orWhere(DB::raw('UPPER(b.norm)'), 'like', "%{$keyword}%")
+                    ->orWhere(DB::raw('UPPER(p.reg_name)'), 'like', "%{$keyword}%")
+                    ->orWhere('b.nik', 'like', "%{$keyword}%")
+                    ->orWhere('b.nomorkartu', 'like', "%{$keyword}%");
             });
         }
 
-        return $q->orderBy(DB::raw('TO_NUMBER(b.angkaantrean)'), 'asc')->get();
+        return $query->orderBy(DB::raw('TO_NUMBER(b.angkaantrean)'), 'asc')->get();
     }
 
     private function dateRange(): array
@@ -775,7 +785,7 @@ new class extends Component {
                                 </svg>
                             </div>
                             <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
-                                placeholder="Cari No RJ / No RM / Nama Pasien..." />
+                                placeholder="Cari No RJ / No RM / Nama / NIK / No BPJS / No SEP / No Booking..." />
                         </div>
                     </div>
 

@@ -96,7 +96,7 @@ new class extends Component {
         // ── Klaim ──
         $klaimRow = DB::table('rsmst_klaimtypes')
             ->where('klaim_id', $hdr->klaim_id ?? '')
-            ->select('klaim_desc')
+            ->select('klaim_desc', 'klaim_status')
             ->first();
 
         $klaimName = $klaimRow->klaim_desc ?? ($hdr->klaim_id ?? '-');
@@ -171,6 +171,7 @@ new class extends Component {
             'poliName' => $poliDesc,
             'klaimId' => $hdr->klaim_id ?? '-',
             'klaimName' => $klaimName,
+            'klaimStatus' => $klaimRow->klaim_status ?? '',
             'isBpjs' => $isBpjs,
 
             // ── SEP ──

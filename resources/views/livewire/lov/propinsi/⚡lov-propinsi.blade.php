@@ -45,13 +45,14 @@ new class extends Component {
 
         $keyword = trim($this->search);
 
-        if (mb_strlen($keyword) < 2) {
+        // minimal 2 huruf; kode 1 angka tetap dicari
+        if (mb_strlen($keyword) < 2 && !ctype_digit($keyword)) {
             $this->closeAndResetList();
             return;
         }
 
-        // Exact match by prop_id
-        if (ctype_digit($keyword)) {
+        // Exact match by prop_id (kode 1 angka tampil sebagai pilihan — jangan langsung terpilih saat user baru mau mengetik "11")
+        if (ctype_digit($keyword) && mb_strlen($keyword) > 1) {
             $exactRow = DB::table('rsmst_propinsis')
                 ->select('prop_id', 'prop_name')
                 ->where('prop_id', $keyword)
@@ -71,7 +72,7 @@ new class extends Component {
 
         $rows = DB::table('rsmst_propinsis')
             ->select('prop_id', 'prop_name')
-            ->whereRaw("UPPER(prop_name) LIKE ?", [$searchTerm])
+            ->where(fn($subQuery) => $subQuery->whereRaw('UPPER(prop_name) LIKE ?', [$searchTerm])->orWhere('prop_id', $keyword))
             ->orderBy('prop_name')
             ->limit(20)
             ->get();

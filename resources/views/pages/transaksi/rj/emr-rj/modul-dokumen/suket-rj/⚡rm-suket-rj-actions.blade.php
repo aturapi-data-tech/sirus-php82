@@ -217,6 +217,7 @@ new class extends Component {
                 $this->updateJsonRJ($this->rjNo, $data);
                 $this->appendAdminLogRJ((int) $this->rjNo, ($isBaru ? 'Buat' : 'Update') . ' Surat Keterangan — mulai istirahat ' . ($data['suket']['suketIstirahat']['mulaiIstirahat'] ?? '-'), 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
 
             $this->afterSave('Surat Keterangan berhasil disimpan.');
         } catch (\RuntimeException $e) {

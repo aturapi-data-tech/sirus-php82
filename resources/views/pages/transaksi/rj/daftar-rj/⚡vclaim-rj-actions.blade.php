@@ -1283,13 +1283,10 @@ new class extends Component {
                                         <div class="flex items-center gap-3">
                                             <x-text-input wire:model="SEPForm.noMR" class="flex-1"
                                                 :disabled="true" />
-                                            <label class="flex items-center gap-2 cursor-pointer whitespace-nowrap">
-                                                <input type="checkbox" wire:model="SEPForm.cob.cob" value="1"
-                                                    @checked($SEPForm['cob']['cob'] == '1') {{ $isFormLocked ? 'disabled' : '' }}
-                                                    class="w-4 h-4 text-blue-600 rounded border-gray-300" />
-                                                <span class="text-sm text-body dark:text-gray-300">Peserta
-                                                    COB</span>
-                                            </label>
+                                            <div class="shrink-0 whitespace-nowrap">
+                                                <x-toggle wire:model="SEPForm.cob.cob" trueValue="1" falseValue="0"
+                                                    :disabled="$isFormLocked" label="Peserta COB" />
+                                            </div>
                                         </div>
                                     </div>
 

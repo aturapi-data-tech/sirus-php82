@@ -174,6 +174,16 @@ new class extends Component {
                 }
                 $subQuery->orWhereRaw('UPPER(rv.reg_name) LIKE ?', ["%{$keyword}%"])
                     ->orWhereRaw('UPPER(rv.room_name) LIKE ?', ["%{$keyword}%"]);
+                $subQuery->orWhereRaw('UPPER(rv.reg_no) LIKE ?', ["%{$keyword}%"]);
+                // Nomor panjang baru dicari mulai 7 karakter, supaya No RM / No transaksi tidak ikut cocok ke potongan nomor lain.
+                if (mb_strlen($search) >= 7) {
+                    $subQuery->orWhereRaw('UPPER(rv.vno_sep) LIKE ?', ["%{$keyword}%"]);
+                    $subQuery->orWhereRaw(
+                        'EXISTS (SELECT 1 FROM rsmst_pasiens p WHERE p.reg_no = rv.reg_no
+                            AND (p.nik_bpjs LIKE ? OR p.nokartu_bpjs LIKE ? OR p.no_jkn LIKE ?))',
+                        ["%{$keyword}%", "%{$keyword}%", "%{$keyword}%"],
+                    );
+                }
             });
         }
 
@@ -387,7 +397,7 @@ new class extends Component {
                                 </svg>
                             </div>
                             <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
-                                placeholder="Cari No RM / Nama Pasien / Kamar..." />
+                                placeholder="Cari No RM / Nama / NIK / No BPJS / No SEP / Kamar..." />
                         </div>
                     </div>
 

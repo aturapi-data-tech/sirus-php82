@@ -87,7 +87,7 @@ setiap hasil penunjang:
 | Slot | Cara mengisi |
 |---|---|
 | **1 SEP** | **Generate** (PDF dibuat dari data SEP) atau **Upload** |
-| **2 GROUPING** | **Upload** (mis. hasil Cetak Klaim E-Klaim, §4 langkah 16) |
+| **2 GROUPING** | **Upload** (mis. hasil Cetak Klaim E-Klaim, §4 langkah 17) |
 | **3 REKAM MEDIS** | **Generate** (khusus RJ & UGD; RI belum tersedia — upload) |
 | **4 SKDP** | **Generate** dari surat kontrol, atau upload |
 | **5 LAIN-LAIN** | Upload |
@@ -115,14 +115,14 @@ setiap hasil penunjang:
 ## 4. Kirim iDRG / INACBG
 
 Aksi **Kirim iDRG / INACBG** → jendela **Kirim iDRG / INACBG (E-Klaim Kemenkes)**. Bagian atas menampilkan
-identitas pasien; buka **Cara Pakai — Alur iDRG / INACBG** untuk ringkasan 16 langkah. Pasien non-BPJS ditolak:
+identitas pasien; buka **Cara Pakai — Alur iDRG / INACBG** untuk ringkasan alurnya. Pasien non-BPJS ditolak:
 *"Kirim iDRG hanya untuk pasien BPJS."*
 
-> 📷 *Gambar menyusul:* jendela Kirim iDRG / INACBG — panduan terbuka, kartu A. Setup Klaim (img/cmx-03-idrg-setup.jpg)
+![Jendela Kirim iDRG / INACBG — kartu A. Setup Klaim](img/cmx-03-idrg-setup.jpg)
 
 Kartu langkah **muncul bertahap**: B tampil setelah klaim dibuat, C setelah iDRG final, D setelah INA-CBG final.
 Setiap tombol berbicara langsung dengan server E-Klaim; hasilnya tersimpan di kunjungan pasien sehingga jendela
-bisa ditutup dan dilanjutkan kapan saja.
+bisa ditutup dan dilanjutkan kapan saja. Nomor langkah di bawah = nomor di kartu.
 
 ### A. Setup Klaim
 
@@ -159,7 +159,7 @@ Lalu **Simpan Data Klaim** (berikutnya **Simpan Ulang Data Klaim**) → *"Data k
 > ⚠️ Tarif RS dihitung dari tagihan **saat Sync/Simpan**. Bila kasir mengubah tagihan sesudahnya, klik
 > **↻ Sync dari Kasir** lalu **Simpan Ulang Data Klaim** sebelum grouping.
 
-> 📷 *Gambar menyusul:* form Simpan Data Klaim — tarif RS per kelompok dan Total Tarif (img/cmx-04-set-data-klaim.jpg)
+![Form Simpan Data Klaim — tarif RS per kelompok dan Total Tarif](img/cmx-04-set-data-klaim.jpg)
 
 ### B. Coding iDRG
 
@@ -169,40 +169,40 @@ Lalu **Simpan Data Klaim** (berikutnya **Simpan Ulang Data Klaim**) → *"Data k
 | 5 | Prosedur iDRG | Sama, dari EMR. Mendukung jumlah pengulangan (+N) untuk tindakan berulang |
 | 4+5 | **Set Diagnosa & Prosedur iDRG** | Mengirim keduanya sekaligus (berikutnya **Set Ulang …**) |
 | 6 | **Grouping iDRG Stage 1** | Hasil: **DRG**, MDC, cost weight, NBR, **Total Klaim** |
-| 6b | **Grouping iDRG Stage 2 — Topup** | Hanya bila Stage 1 menampilkan *Perlu Stage 2 (n opsi)* — pilih topup yang dipakai |
-| 7 | **Final iDRG** | Mengunci hasil iDRG. **↶ Edit Ulang iDRG** membuka lagi (hasil grouping dihapus, grouping ulang) |
-| 8 | **Import Coding iDRG → INACBG** | Menyalin seluruh kode iDRG menjadi koding INA-CBG |
+| 7 | **Grouping iDRG Stage 2 — Topup** | Hanya bila Stage 1 menampilkan *Perlu Stage 2 (n opsi)* — pilih topup yang dipakai |
+| 8 | **Final iDRG** | Mengunci hasil iDRG. **↶ Edit Ulang iDRG** membuka lagi (hasil grouping dihapus, grouping ulang) |
+| 9 | **Import Coding iDRG → INACBG** | Menyalin seluruh kode iDRG menjadi koding INA-CBG |
 
-> 📷 *Gambar menyusul:* kartu Grouping iDRG Stage 1 — DRG, cost weight, Total Klaim (img/cmx-05-grouping-idrg.jpg)
+![Kartu Grouping iDRG Stage 1 — DRG, cost weight, Total Klaim](img/cmx-05-grouping-idrg.jpg)
 
 | Pesan | Artinya |
 |---|---|
 | *"Kode … tidak boleh sebagai diagnosa primer (accpdx='N')."* | Kode itu hanya boleh sebagai diagnosa sekunder — pilih primer lain |
 | *"Tidak ada diagnosa untuk dikirim. Tambah via LOV atau Sync dari EMR."* | Daftar kosong |
 | Hasil *Ungroupable (MDC 36)* | Kombinasi kode tidak bisa dikelompokkan; **Final iDRG** nonaktif — perbaiki koding lalu grouping ulang |
-| *"Stage 1 menghasilkan topup_options — Stage 2 wajib dijalankan dulu."* | Jalankan langkah 6b |
+| *"Stage 1 menghasilkan topup_options — Stage 2 wajib dijalankan dulu."* | Jalankan langkah 7 |
 | *"Pasien TB: validasi No. Registrasi SITB dulu sebelum Final iDRG (cegah error E2066)."* | Kembali ke Simpan Data Klaim |
 
 ### C. Coding INA-CBG
 
 | No | Langkah | Isi / catatan |
 |---|---|---|
-| 9–10 | Diagnosa & Prosedur INA-CBG | Hasil import; **↻ Sync dari iDRG** mengulang import. Kode bertanda *IM tidak berlaku* diganti kode non-IM. Kirim dengan **Set Diagnosa & Prosedur INACBG** |
-| 11 | **Grouping INACBG Stage 1** | Hasil: **CBG**, base rate, **Tarif Total** |
-| 12 | **Grouping INACBG Stage 2 — Special CMG** | Hanya bila muncul pilihan special CMG (implan/prostesis, dsb.) |
-| 13 | **Final INACBG** | Nonaktif bila kode CBG diawali **X** (*Ungroupable (X)*). **↶ Edit Ulang INACBG** untuk revisi |
+| 10–11 | Diagnosa & Prosedur INA-CBG | Hasil import; **↻ Sync dari iDRG** mengulang import. Kode bertanda *IM tidak berlaku* diganti kode non-IM. Kirim dengan **Set Diagnosa & Prosedur INACBG** |
+| 12 | **Grouping INACBG Stage 1** | Hasil: **CBG**, base rate, **Tarif Total** |
+| 13 | **Grouping INACBG Stage 2 — Special CMG** | Hanya bila muncul pilihan special CMG (implan/prostesis, dsb.) |
+| 14 | **Final INACBG** | Nonaktif bila kode CBG diawali **X** (*Ungroupable (X)*). **↶ Edit Ulang INACBG** untuk revisi |
 
-> 📷 *Gambar menyusul:* kartu Grouping INACBG Stage 1 — kode CBG dan Tarif Total (img/cmx-06-grouping-inacbg.jpg)
+![Kartu Grouping INACBG Stage 1 dan 2 — kode CBG dan Tarif Total](img/cmx-06-grouping-inacbg.jpg)
 
 ### D. Finalisasi Klaim
 
 | No | Langkah | Isi / catatan |
 |---|---|---|
-| 14 | **Final Klaim** | NIK koder diambil dari akun Anda. **↶ Edit Ulang Klaim** membuka lagi |
-| 15 | **Kirim Klaim ke Data Center** | Aktif setelah klaim final → *"Klaim terkirim ke data center."* |
-| 16 | **Cetak Klaim & Cek Status** | **Cetak Klaim** menampilkan PDF klaim (bisa diunduh — simpan ke slot **GROUPING** di Berkas BPJS); **Cek Status** menampilkan status SEP di BPJS |
+| 15 | **Final Klaim** | NIK koder diambil dari akun Anda. **↶ Edit Ulang Klaim** membuka lagi |
+| 16 | **Kirim Klaim ke Data Center** | Aktif setelah klaim final → *"Klaim terkirim ke data center."* |
+| 17 | **Cetak Klaim & Cek Status** | **Cetak Klaim** menampilkan PDF klaim (bisa diunduh — simpan ke slot **GROUPING** di Berkas BPJS); **Cek Status** menampilkan status SEP di BPJS |
 
-> 📷 *Gambar menyusul:* kartu D — Final Klaim, Kirim Klaim, Cetak Klaim (img/cmx-07-final-kirim.jpg)
+![Kartu D — Final Klaim, Kirim Klaim, Cetak Klaim](img/cmx-07-final-kirim.jpg)
 
 > ⚠️ **Hapus Klaim** (di kartu Buat Klaim Baru, selama iDRG belum final) menghapus klaim di E-Klaim beserta
 > **seluruh** progres iDRG/INA-CBG: *"Yakin hapus klaim …? Semua progress iDRG/INACBG ikut hilang."* Pakai hanya
@@ -231,13 +231,14 @@ Menu **Casemix → Rekap iDRG Rawat Jalan** / **Rekap iDRG Rawat Inap** (tab di 
 Kolom **Tarif (RS vs Klaim)** langsung menampilkan **Tarif RS** dan tarif **iDRG** yang tersimpan di SIRUS. Data
 dari E-Klaim (CBG, diagnosa, cara keluar, tarif INA-CBG; RI ditambah ALOS) baru muncul setelah ditarik:
 
-- **⬇ Tarik dari E-Klaim (n)** — menarik semua SEP di **halaman ini** satu per satu (tombol menampilkan *Menarik x/y…* selama proses);
+- tombol hijau **E-Klaim (n)** — menarik semua SEP di **halaman ini** satu per satu (tombol menampilkan *Menarik x/y…* selama proses);
 - **↻** pada baris — menarik satu SEP.
 
 Baris yang belum ditarik bertanda *belum ditarik*; yang gagal menampilkan pesan galat saat kursor diarahkan.
-Ringkasan atas: **Tertarik**, **Total Tarif INA**, **Total Tarif RS**, **Total Tarif iDRG (hal. ini)**.
+Ringkasan atas: **Tertarik**, **Total Tarif INA**, **Total Tarif RS**, **Total Tarif iDRG (hal. ini)**, dan **Selisih**
+(tarif INA dikurangi tarif RS; merah = rugi).
 
-> 📷 *Gambar menyusul:* Rekap iDRG Rawat Inap setelah Tarik dari E-Klaim — ringkasan total dan kolom CBG/tarif (img/cmx-08-rekap-idrg.jpg)
+![Rekap iDRG Rawat Inap setelah ditarik dari E-Klaim — ringkasan total, CBG, dan selisih tarif](img/cmx-08-rekap-idrg.jpg)
 
 > ⚠️ Hasil tarikan **tidak disimpan** — mengganti bulan, tanggal, atau mode mengosongkannya. Tarik ulang setiap
 > kali membuka rekap, dan ingat bahwa totalnya hanya mencakup baris di halaman yang tampil (atur jumlah baris

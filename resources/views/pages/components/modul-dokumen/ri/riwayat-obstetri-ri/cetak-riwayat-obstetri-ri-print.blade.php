@@ -1,6 +1,6 @@
 {{-- resources/views/pages/components/modul-dokumen/ri/riwayat-obstetri-ri/cetak-riwayat-obstetri-ri-print.blade.php --}}
 
-<x-pdf.layout-a4-with-out-background kode="RM-03.07 · Rev.0" title="RIWAYAT OBSTETRI">
+<x-pdf.layout-a4-with-out-background orientasi="landscape" kode="RM-03.07 · Rev.0" title="RIWAYAT OBSTETRI">
 
     {{-- ── IDENTITAS PASIEN ── --}}
     <x-slot name="patientData">
@@ -27,8 +27,8 @@
     @php
         $form = $data['form'] ?? [];
         $rows = $form['rows'] ?? [];
-        $nilaiForm = fn(string $field) => filled($form[$field] ?? null) ? e($form[$field]) : '-';
-        $nilaiBaris = fn(array $baris, string $field) => filled($baris[$field] ?? null) ? e($baris[$field]) : '-';
+        $nilaiForm = fn(string $field) => filled($form[$field] ?? null) ? $form[$field] : '-';
+        $nilaiBaris = fn(array $baris, string $field) => filled($baris[$field] ?? null) ? $baris[$field] : '-';
     @endphp
 
     {{-- Header G-P-A --}}

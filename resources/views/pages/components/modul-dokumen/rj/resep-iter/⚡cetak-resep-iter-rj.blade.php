@@ -5,6 +5,7 @@ use Livewire\Attributes\On;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\Support\ResepIter;
 
 new class extends Component {
     #[On('cetak-resep-iter-rj.open')]
@@ -38,12 +39,18 @@ new class extends Component {
             return null;
         }
 
+        // Kunjungan ulangan: obat & jumlah iter dibaca dari resep ASLI.
+        $statusUlangan = ResepIter::statusUlangan($rjNo);
+        $rjNoResep = $statusUlangan['rjNoAsal'] ?? $rjNo;
+        $ulanganKe = $statusUlangan['ulanganKe'] ?? 0;
+
         $obatIter = DB::table('rstxn_rjobats as a')
             ->join('immst_products as b', 'b.product_id', '=', 'a.product_id')
-            ->where('a.rj_no', $rjNo)
+            ->where('a.rj_no', $rjNoResep)
             ->where('a.status_iter', 'Y')
             ->orderBy('a.rjobat_dtl')
             ->select([
+                'a.product_id',
                 'b.product_name',
                 'a.qty',
                 'a.iter_qty',
@@ -53,6 +60,13 @@ new class extends Component {
                 'a.rj_ket',
             ])
             ->get();
+
+        if ($statusUlangan) {
+            // Jumlah mengikuti yang diserahkan di kunjungan ini (apotek boleh mengoreksinya).
+            $jumlahDiserahkan = DB::table('rstxn_rjobats')->where('rj_no', $rjNo)->pluck('qty', 'product_id');
+
+            $obatIter->each(fn($row) => $row->qty = $jumlahDiserahkan[$row->product_id] ?? $row->qty);
+        }
 
         if ($obatIter->isEmpty()) {
             $this->dispatch('toast', type: 'info', message: 'Tidak ada obat iter untuk kunjungan ini.');
@@ -88,6 +102,10 @@ new class extends Component {
             'drName'     => $drName,
             'poliName'   => $poliDesc,
             'obat'       => $obatIter,
+            'ulanganKe'  => $ulanganKe,
+            'tglResepAsal' => $statusUlangan
+                ? DB::table('rstxn_rjhdrs')->where('rj_no', $rjNoResep)->selectRaw("to_char(rj_date, 'dd/mm/yyyy') as tanggal")->value('tanggal')
+                : null,
             'tglCetak'   => Carbon::now(config('app.timezone'))->translatedFormat('d/m/Y'),
             'jamCetak'   => Carbon::now(config('app.timezone'))->format('H:i'),
             'cetakOleh'  => auth()->user()->myuser_name ?? '-',

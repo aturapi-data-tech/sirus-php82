@@ -1,6 +1,6 @@
 {{-- resources/views/pages/components/modul-dokumen/ri/observasi-nifas-ri/cetak-observasi-nifas-ri-print.blade.php --}}
 
-<x-pdf.layout-a4-with-out-background kode="RM-04.05 · Rev.0" title="LEMBAR OBSERVASI NIFAS">
+<x-pdf.layout-a4-with-out-background orientasi="landscape" kode="RM-04.05 · Rev.0" title="LEMBAR OBSERVASI NIFAS">
 
     {{-- ── IDENTITAS PASIEN ── --}}
     <x-slot name="patientData">
@@ -26,10 +26,10 @@
 
     @php
         $rows = $data['rows'] ?? [];
-        $nilaiSel = fn($nilai) => filled($nilai) ? e($nilai) : '-';
+        $nilaiSel = fn($nilai) => filled($nilai) ? $nilai : '-';
         $nilaiLochia = function (array $baris) {
             $lochia = trim(($baris['lochiaJenis'] ?? '') . ' ' . ($baris['lochiaJumlah'] ?? ''));
-            return $lochia !== '' ? e($lochia) : '-';
+            return $lochia !== '' ? $lochia : '-';
         };
     @endphp
 
@@ -37,15 +37,15 @@
         <thead>
             <tr>
                 <th class="w-[9%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">Tgl / Jam</th>
-                <th class="w-[6%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">TD</th>
-                <th class="w-[4%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">N</th>
-                <th class="w-[4%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">RR</th>
-                <th class="w-[4%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">S</th>
+                <th class="w-[6%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">TD<br>(mmHg)</th>
+                <th class="w-[4%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">N<br>(x/mnt)</th>
+                <th class="w-[4%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">RR<br>(x/mnt)</th>
+                <th class="w-[4%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">S<br>(°C)</th>
                 <th class="w-[4%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">EWS</th>
                 <th class="w-[8%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">TFU</th>
                 <th class="w-[6%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">Kontraksi</th>
                 <th class="w-[8%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">Lochia</th>
-                <th class="w-[4%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">Drh (cc)</th>
+                <th class="w-[4%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">Drh<br>(cc)</th>
                 <th class="w-[6%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">Luka</th>
                 <th class="w-[5%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">Laktasi</th>
                 <th class="w-[4%] bg-[#eef2ee] font-bold border border-[#999] px-[3px] py-[2px] align-top text-center">ASI</th>
@@ -75,7 +75,7 @@
                     <td class="border border-[#999] px-[3px] py-[2px] align-top text-center">{{ $nilaiSel($baris['lukaJalanLahir'] ?? null) }}</td>
                     <td class="border border-[#999] px-[3px] py-[2px] align-top text-center">{{ $nilaiSel($baris['laktasi'] ?? null) }}</td>
                     <td class="border border-[#999] px-[3px] py-[2px] align-top text-center">{{ $nilaiSel($baris['asiEksklusif'] ?? null) }}</td>
-                    <td class="border border-[#999] px-[3px] py-[2px] align-top text-left">{{ $keterangan !== '' ? e($keterangan) : '-' }}</td>
+                    <td class="border border-[#999] px-[3px] py-[2px] align-top text-left">{{ $keterangan !== '' ? $keterangan : '-' }}</td>
                     <td class="border border-[#999] px-[3px] py-[2px] align-top text-center">{{ $nilaiSel($baris['petugas'] ?? null) }}</td>
                 </tr>
             @empty

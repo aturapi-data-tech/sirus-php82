@@ -28,8 +28,8 @@ Alur resep rawat jalan:
 ## 1. Membuka antrian apotek
 
 Menu **Apotek → Antrian Apotek** lalu pilih tab **Rawat Jalan**, atau langsung **Apotek → Antrian Apotek RJ**.
-Isinya sama. Halaman **Antrian Apotek** menggabungkan tab **Rawat Jalan**, **UGD**, dan **Rawat Inap** dalam satu
-layar — tab yang tampil hanya yang boleh Anda buka. Tombol **Cek Saldo Kas** di kanan atas muncul bila Anda punya
+Isinya sama. Halaman **Antrian Apotek** menggabungkan tab **Rawat Jalan**, **UGD**, **Rawat Inap**, dan
+**Pasien Iter** (§5.6) dalam satu layar — tab yang tampil hanya yang boleh Anda buka. Tombol **Cek Saldo Kas** di kanan atas muncul bila Anda punya
 hak melihat Saldo Kas.
 
 ![Halaman Antrian Apotek dengan tab Rawat Jalan · UGD · Rawat Inap](img/apt-01-antrian-gabungan.jpg)
@@ -231,11 +231,47 @@ Klik ikon pensil di baris → isian berubah menjadi form → **Simpan** (atau **
 Obat kronis memunculkan tombol **Cetak Kwitansi BPJS** dan **Cetak Obat Kronis** di kaki Administrasi; obat iter
 memunculkan **Cetak Resep Iter** — semuanya setelah kasir memposting.
 
+Pasien yang **Status PRB**-nya dinyalakan dokter mendapat tombol **Cetak Salinan Resep PRB**: daftar obat yang
+diserahkan (termasuk racikan), ditandatangani apoteker, lalu dibawa pasien ke puskesmas/klinik sebagai acuan
+resep berikutnya. Kertas ini bukan untuk mengambil obat ulang di apotek rumah sakit.
+
 ### 5.5 Etiket
 
 Tombol **Etiket** di setiap baris mencetak etiket obat itu (nama pasien, umur, nama obat, aturan pakai, Exp. Date).
 
 ![Contoh cetakan etiket obat RJ](img/apt-06-etiket.jpg)
+
+### 5.6 Pasien Iter — pengambilan ulangan
+
+Pasien yang resepnya boleh diulang **tidak perlu didaftarkan ulang**. Buka **Apotek → Antrian Apotek → Pasien
+Iter** (atau **Apotek → Pasien Iter RJ**). Resep masuk daftar sesudah kasir memposting kunjungan aslinya. Hanya untuk pasien **BPJS**.
+
+![Daftar Pasien Iter](img/apt-10-pasien-iter.jpg)
+
+| Kolom | Arti |
+|---|---|
+| **Riwayat Pengambilan** | *Sudah diambil 2 kali*, beserta tanggal tiap pengambilan. Dihitung sesudah kasir memposting; yang masih *Antri* atau dibatalkan tidak dihitung |
+| **Masa Aktif** | Tanggal resep asal + jumlah iter × 35 hari (iter 2x = 70 hari). Sesudah itu muncul tanda *Masa iter sudah lewat* |
+| **Estimasi iter ke-n** | Perkiraan tanggal tiap iter yang belum diambil, berjarak 30 hari dari pengambilan terakhir: *Kurang n hari*, *Sudah waktunya*, atau *Lewat n hari* |
+
+1. Klik **Salin** di baris pasien.
+2. Periksa obatnya. Matikan **Serahkan** bila obat tidak diberikan, betulkan **Jumlah** bila perlu. Harga memakai
+   harga hari ini.
+3. Klik **Buat Kunjungan Ulangan**. Kunjungan baru dibuat dengan klaim **KRONIS**, tanggal hari ini, dan No SEP
+   resep asal ditambah **/ITER**. Administrasinya langsung terbuka di layar.
+4. Periksa obat dan Exp. Date di tab **Obat**, cetak etiket, lalu kasir memposting dari tab **Kasir**.
+5. Klik **Cetak Resep Iter** untuk pasien.
+
+![Jendela Salin Resep Iter](img/apt-11-salin-iter.jpg)
+
+| Tulisan di kertas pasien | Arti |
+|---|---|
+| **iter 2x, det orig** | Boleh diulang 2 kali; obat resep asli sudah diserahkan |
+| **iter 2x, det iter 1x** (sisa 1x) | Ulangan ke-1 sudah diserahkan, tinggal 1 kali lagi |
+
+> 💡 Mencari nama, No RM, atau No SEP mengabaikan saringan bulan dan masa aktif.
+> Belum 30 hari tetap bisa disalin, hanya muncul peringatan. Bila jatah iter dari dokter sudah
+> terpakai semua, muncul tanda **Iter sudah habis**; Salin tetap bisa dilanjutkan bila memang perlu. Salah menyalin: hapus obatnya, lalu **Batal Transaksi** di tab Kasir — tidak ikut terhitung.
 
 ---
 

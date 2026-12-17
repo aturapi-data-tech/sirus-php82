@@ -87,18 +87,39 @@ new class extends Component {
             @if ($daftar === [])
                 <p class="text-sm text-gray-500">Belum ada tutorial. Tambahkan berkas <code>docs/tutorial/01-judul.md</code>.</p>
             @else
-                <div class="grid grid-cols-1 gap-8 lg:grid-cols-[240px_1fr] xl:grid-cols-[240px_1fr_200px]">
+                <div class="grid grid-cols-1 gap-8 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_200px]">
 
-                    {{-- Daftar bagian per SESI BELAJAR (Tutorial::SESI) — sesi yang memuat bagian aktif terbuka --}}
-                    <aside class="self-start space-y-2 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+                    {{-- Daftar bagian per SESI BELAJAR (Tutorial::SESI). Tampilan = menu kiri Modul Dokumen
+                         (components/modul-dokumen/menu-dokumen): kotak cari menetap, satu sesi terbuka sekaligus,
+                         sesi yang memuat bagian aktif berwarna brand penuh. --}}
+                    @php
+                        $sesiAktif = collect($this->sesi)->search(fn($satuSesi) => array_key_exists($bagian, $satuSesi['bagian']));
+                    @endphp
+                    <aside class="flex flex-col self-start border max-h-96 rounded-2xl border-hairline bg-surface-elevated lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] dark:bg-gray-800/60 dark:border-gray-700"
+                        x-data="{
+                            sesiTerbuka: @js($sesiAktif === false ? null : $sesiAktif),
+                            bukaTutup(nomor, wadahSesi) {
+                                this.sesiTerbuka = this.sesiTerbuka === nomor ? null : nomor;
+                                this.$nextTick(() => this.gulirKe(wadahSesi));
+                            },
+                            gulirKeSesiAktif() { this.gulirKe(this.$root.querySelector('[aria-current=page]')?.closest('[data-sesi]')) },
+                            gulirKe(elemen) {
+                                if (!elemen) return;
+                                const posisi = elemen.getBoundingClientRect(), wadah = this.$refs.daftar.getBoundingClientRect();
+                                if (posisi.top < wadah.top || posisi.bottom > wadah.bottom) this.$refs.daftar.scrollTop += posisi.top - wadah.top;
+                            },
+                        }"
+                        x-init="$nextTick(() => gulirKeSesiAktif())">
                         {{-- Pencarian cepat: tekan "/" dari mana saja untuk fokus, Esc untuk mengosongkan --}}
-                        <div class="relative" x-data
+                        <div class="p-2 border-b border-hairline dark:border-gray-700"
                             x-on:keydown.window.slash="if (!['INPUT','TEXTAREA','SELECT'].includes($event.target.tagName) && !$event.target.isContentEditable) { $event.preventDefault(); $refs.kotakCari.focus() }">
                             <x-text-input x-ref="kotakCari" type="search" wire:model.live.debounce.300ms="cari"
-                                x-on:keydown.escape="$wire.set('cari', '')"
-                                placeholder="Cari tutorial… (tekan /)" class="w-full text-sm" />
+                                x-on:input="$refs.daftar.scrollTop = 0"
+                                x-on:keydown.escape="$wire.set('cari', '').then(() => $nextTick(() => gulirKeSesiAktif()))"
+                                placeholder="Cari tutorial… (tekan /)" aria-label="Cari tutorial" />
                         </div>
 
+                        <div x-ref="daftar" class="flex-1 min-h-0 p-1.5 space-y-1 overflow-y-auto">
                         @if (trim($cari) !== '')
                             @php $hasilCari = $this->hasilCari; @endphp
                             <div class="space-y-1" wire:loading.class="opacity-60" wire:target="cari">
@@ -111,53 +132,57 @@ new class extends Component {
                                     @foreach ($hasilCari as $temuan)
                                         <a wire:key="hasil-cari-{{ $temuan['slug'] }}-{{ $temuan['anchor'] }}"
                                             href="{{ route('bantuan.tutorial', ['bagian' => $temuan['slug'], 'cari' => $cari]) }}{{ $temuan['anchor'] !== '' ? '#' . $temuan['anchor'] : '' }}"
-                                            class="block px-2.5 py-2 rounded-lg border transition-colors
-                                                {{ $temuan['slug'] === $bagian ? 'border-brand-green/40 bg-surface-soft dark:bg-gray-900' : 'border-transparent hover:bg-surface-soft dark:hover:bg-gray-700/50' }}">
-                                            <span class="block text-[11px] text-muted dark:text-gray-400">
-                                                <span class="font-mono">{{ (int) substr($temuan['slug'], 0, 2) }}.</span>
+                                            class="block px-2.5 py-2 rounded-r-lg border-l-4 transition-colors
+                                                {{ $temuan['slug'] === $bagian ? 'border-brand bg-brand/10 dark:border-brand-lime dark:bg-brand-lime/10' : 'border-transparent hover:bg-surface-soft dark:hover:bg-gray-700' }}">
+                                            <span class="block text-xs text-muted dark:text-gray-400">
+                                                <span class="tabular-nums">{{ (int) substr($temuan['slug'], 0, 2) }}.</span>
                                                 {{ preg_replace('/^(Bagian\s+\d+:\s*|Mulai di Sini:\s*)/u', '', $temuan['judulBab']) }}
                                             </span>
-                                            <span class="block text-sm font-semibold text-ink dark:text-gray-100">{{ $temuan['judulSeksi'] !== '' ? $temuan['judulSeksi'] : 'Pembuka' }}</span>
-                                            <span class="mt-0.5 text-xs leading-snug text-body dark:text-gray-300 line-clamp-3">{!! $temuan['cuplikanHtml'] !!}</span>
+                                            <span class="block text-base font-semibold text-ink dark:text-gray-100">{{ $temuan['judulSeksi'] !== '' ? $temuan['judulSeksi'] : 'Pembuka' }}</span>
+                                            <span class="mt-0.5 text-sm leading-snug text-body dark:text-gray-300 line-clamp-3">{!! $temuan['cuplikanHtml'] !!}</span>
                                         </a>
                                     @endforeach
                                 @endif
                             </div>
                         @else
-                        @foreach ($this->sesi as $s)
-                            @php $sesiAktif = array_key_exists($bagian, $s['bagian']); @endphp
-                            <div x-data="{ open: @js($sesiAktif) }" wire:key="tutorial-sesi-{{ $loop->index }}"
-                                class="overflow-hidden border rounded-xl border-hairline dark:border-gray-700 {{ $sesiAktif ? 'bg-surface-soft dark:bg-gray-900' : '' }}">
-                                <button type="button" @click="open = !open"
-                                    class="flex items-start justify-between w-full gap-2 px-3 py-2 text-left hover:bg-surface-soft dark:hover:bg-gray-700/50">
-                                    <span>
-                                        <span class="block text-sm font-semibold text-ink dark:text-gray-100">{{ $s['judul'] }}</span>
-                                        @if ($s['untuk'] !== '')
-                                            <span class="block text-[11px] leading-tight text-muted dark:text-gray-400">{{ $s['untuk'] }}</span>
+                        @foreach ($this->sesi as $nomorSesi => $satuSesi)
+                            <div wire:key="tutorial-sesi-{{ $nomorSesi }}" data-sesi>
+                                <button type="button" x-on:click="bukaTutup(@js($nomorSesi), $el.parentElement)"
+                                    x-bind:aria-expanded="sesiTerbuka === @js($nomorSesi)"
+                                    class="flex items-start w-full gap-2 px-3 py-2 text-left transition-colors rounded-lg
+                                        {{ $nomorSesi === $sesiAktif
+                                            ? 'bg-brand text-white'
+                                            : 'bg-surface-strong text-ink hover:bg-brand-green-pale dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600' }}">
+                                    <svg class="w-3.5 h-3.5 mt-1.5 transition-transform shrink-0" x-bind:class="sesiTerbuka === @js($nomorSesi) && 'rotate-90'"
+                                        fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                                    </svg>
+                                    <span class="flex-1">
+                                        <span class="block text-base font-semibold">{{ $satuSesi['judul'] }}</span>
+                                        @if ($satuSesi['untuk'] !== '')
+                                            <span class="block text-xs leading-snug">{{ $satuSesi['untuk'] }}</span>
                                         @endif
                                     </span>
-                                    <span class="flex items-center gap-1 mt-0.5 shrink-0 text-muted">
-                                        <span class="text-[11px] font-mono">{{ count($s['bagian']) }}</span>
-                                        <svg class="w-4 h-4 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                        </svg>
-                                    </span>
+                                    <span class="text-base font-medium">{{ count($satuSesi['bagian']) }}</span>
                                 </button>
-                                <nav x-show="open" x-collapse class="px-1 pb-1.5 space-y-0.5">
-                                    @foreach ($s['bagian'] as $slug => $judul)
-                                        <a href="{{ route('bantuan.tutorial', $slug) }}" wire:navigate
-                                            class="flex gap-2 px-2.5 py-1.5 text-sm rounded-lg transition-colors
-                                                {{ $slug === $bagian
-                                                    ? 'bg-canvas font-semibold text-ink shadow-sm dark:bg-gray-700 dark:text-white'
-                                                    : 'text-body hover:bg-canvas dark:text-gray-300 dark:hover:bg-gray-700/50' }}">
-                                            <span class="font-mono text-muted">{{ (int) substr($slug, 0, 2) }}.</span>
-                                            <span>{{ preg_replace('/^(Bagian\s+\d+:\s*|Mulai di Sini:\s*)/u', '', $judul) }}</span>
-                                        </a>
+                                <nav x-show="sesiTerbuka === @js($nomorSesi)" @if ($nomorSesi !== $sesiAktif) x-cloak @endif class="my-1 ml-2">
+                                    @foreach ($satuSesi['bagian'] as $slug => $judul)
+                                        <div class="py-0.5 border-b border-hairline dark:border-gray-700">
+                                            <a href="{{ route('bantuan.tutorial', $slug) }}" wire:navigate @if ($slug === $bagian) aria-current="page" @endif
+                                                class="flex items-center gap-2 px-2.5 py-2 text-base transition-colors border-l-4 rounded-r-lg min-h-10
+                                                    {{ $slug === $bagian
+                                                        ? 'border-brand bg-brand/10 font-semibold text-brand-green-active dark:border-brand-lime dark:bg-brand-lime/10 dark:text-brand-lime'
+                                                        : 'border-transparent font-medium text-ink hover:bg-surface-soft dark:text-gray-200 dark:hover:bg-gray-700' }}">
+                                                <span class="w-6 text-right tabular-nums shrink-0 text-brand dark:text-brand-lime">{{ (int) substr($slug, 0, 2) }}</span>
+                                                <span class="flex-1">{{ preg_replace('/^(Bagian\s+\d+:\s*|Mulai di Sini:\s*)/u', '', $judul) }}</span>
+                                            </a>
+                                        </div>
                                     @endforeach
                                 </nav>
                             </div>
                         @endforeach
                         @endif
+                        </div>
                     </aside>
 
                     {{-- Isi bagian --}}

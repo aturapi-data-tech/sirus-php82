@@ -483,13 +483,13 @@
     </x-border-form>
 
     {{-- ═══════ PEMBERIAN OBAT & CAIRAN ═══════ --}}
-    <x-border-form title="Pemberian Obat & Cairan ({{ count($obatDanCairan) }} pemberian)" :collapsible="true" :open="false">
+    <x-border-form title="Pemberian Obat, Cairan & Darah ({{ count($obatDanCairan) }} pemberian)" :collapsible="true" :open="false">
         <div class="overflow-x-auto border rounded-xl border-hairline dark:border-gray-700">
             <table class="ds-table">
                 <thead>
                     <tr>
                         <th>Waktu</th>
-                        <th>Obat / Cairan</th>
+                        <th>Obat / Cairan / Darah</th>
                         <th class="ds-c">Jumlah</th>
                         <th>Dosis</th>
                         <th>Rute</th>
@@ -501,7 +501,14 @@
                     @forelse ($obatDanCairan as $pemberian)
                         <tr>
                             <td class="ds-td-strong">{{ $pemberian['waktuPemberian'] ?? '-' }}</td>
-                            <td>{{ $pemberian['namaObatAtauJenisCairan'] ?? '-' }}</td>
+                            <td>
+                                {{ $pemberian['namaObatAtauJenisCairan'] ?? '-' }}
+                                @if (($pemberian['jenisPemberian'] ?? '') === 'DARAH')
+                                    <div class="text-xs font-normal text-muted dark:text-gray-400">
+                                        Gol. {{ $pemberian['golonganDarah'] ?? '-' }}{{ $pemberian['rhesus'] ?? '' }} · Kantong {{ $pemberian['nomorKantong'] ?? '-' }}
+                                    </div>
+                                @endif
+                            </td>
                             <td class="ds-c">{{ $pemberian['jumlah'] ?? '-' }}</td>
                             <td>{{ $pemberian['dosis'] ?? '-' }}</td>
                             <td>{{ $pemberian['rute'] ?? '-' }}</td>
@@ -510,7 +517,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="ds-c italic text-muted-soft">Belum ada pemberian obat / cairan.</td>
+                            <td colspan="7" class="ds-c italic text-muted-soft">Belum ada pemberian obat / cairan / darah.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -638,24 +645,21 @@
                                 <div class="{{ $gaya['wrap'] }} pl-3 py-1 rounded-r-md">
                                     <span class="font-bold {{ $gaya['text'] }}">{{ $gaya['lbl'] }}</span>
                                     <span class="text-muted"> — {{ $gaya['name'] }}</span>
-                                    <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">
-                                        {{ trim((string) data_get($catatan, 'soap.' . $kunciSoap)) ?: '-' }}</p>
+                                    <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">{{ trim((string) data_get($catatan, 'soap.' . $kunciSoap)) ?: '-' }}</p>
                                 </div>
                             @endforeach
 
                             @if (filled(trim((string) ($catatan['instruction'] ?? ''))))
                                 <div>
                                     <span class="font-semibold text-body dark:text-gray-300">Instruksi:</span>
-                                    <p class="mt-0.5 whitespace-pre-wrap text-body dark:text-gray-300">
-                                        {{ $catatan['instruction'] }}</p>
+                                    <p class="mt-0.5 whitespace-pre-wrap text-body dark:text-gray-300">{{ $catatan['instruction'] }}</p>
                                 </div>
                             @endif
 
                             @if (filled(trim((string) ($catatan['review'] ?? ''))))
                                 <div>
                                     <span class="font-semibold text-body dark:text-gray-300">Review DPJP:</span>
-                                    <p class="mt-0.5 whitespace-pre-wrap text-body dark:text-gray-300">
-                                        {{ $catatan['review'] }}</p>
+                                    <p class="mt-0.5 whitespace-pre-wrap text-body dark:text-gray-300">{{ $catatan['review'] }}</p>
                                 </div>
                             @endif
                         </div>
@@ -689,8 +693,7 @@
                                 <div class="{{ $gaya['wrap'] }} pl-3 py-1 rounded-r-md">
                                     <span class="font-bold {{ $gaya['text'] }}">{{ $gaya['lbl'] }}</span>
                                     <span class="text-muted"> — {{ $gaya['name'] }}</span>
-                                    <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">
-                                        {{ trim((string) data_get($catatan, 'sbar.' . $kunciSbar)) ?: '-' }}</p>
+                                    <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">{{ trim((string) data_get($catatan, 'sbar.' . $kunciSbar)) ?: '-' }}</p>
                                 </div>
                             @endforeach
                         </div>

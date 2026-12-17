@@ -559,6 +559,7 @@ new class extends Component {
             if ($hasilEws !== null) {
                 $pesan .= ' Skor EWS ' . $hasilEws['total'] . ' — ' . ($hasilEws['kategori'] ?? '-') . ', ' . strtolower((string) ($hasilEws['frekuensi'] ?? 'pantau sesuai kebijakan')) . '.';
             }
+            $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'ttv', jumlah: count($this->daftarObservasiLanjutan));
             $this->dispatch('toast', type: ($hasilEws['adaMerah'] ?? false) || (($hasilEws['total'] ?? 0) >= 5) ? 'warning' : 'success', message: $pesan);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -596,6 +597,7 @@ new class extends Component {
 
             $this->incrementVersion('modal-observasi-lanjutan-ri');
             $this->dispatch('refresh-after-ri.saved', tab: 'observasi', subTab: 'ttv');
+            $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'ttv', jumlah: count($this->daftarObservasiLanjutan));
             $this->dispatch('toast', type: 'success', message: 'Observasi berhasil dihapus.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());

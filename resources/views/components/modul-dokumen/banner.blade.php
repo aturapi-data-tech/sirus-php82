@@ -31,9 +31,9 @@
         @elseif ($jenis === 'terkunci')
             EMR terkunci — data tidak dapat diubah.
         @elseif ($jenis === 'lihat')
-            Menampilkan entri terkunci (hanya lihat) — klik <strong>Selesai Melihat</strong> untuk kembali ke daftar.
+            Menampilkan entri terkunci (hanya lihat) — klik <strong>Tutup</strong> untuk keluar.
         @else
-            Sedang melanjutkan entri draft — <strong>Simpan Perubahan</strong> menyimpan ke entri ini, lalu kembali ke daftar.
+            Sedang melanjutkan entri draft — <strong>Simpan Perubahan</strong> menyimpan ke entri ini, lalu menutup modal.
         @endif
     </span>
 </div>

@@ -103,6 +103,59 @@ new class extends Component {
         $this->incrementVersion('modal-sbar-ugd');
     }
 
+    /*
+     | ── FORMULIR DI MODAL ──
+     | Riwayat beserta aksinya (hapus, salin, dst.) ada di kartu tab EMR; modal penuh HANYA formulir.
+     | Tombol kartu langsung membuka formulir kosong; Simpan = modal ditutup, entri baru tampil di kartu.
+     */
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka EMR tetap ringan. */
+    public bool $modalTerbuka = false;
+
+    public function namaModal(): string
+    {
+        return 'sbar-ugd-' . ($this->rjNo ?? 'init');
+    }
+
+    public function openModal(): void
+    {
+        if (empty($this->rjNo)) {
+            return;
+        }
+        // Dibaca ulang dari DB: petugas lain bisa saja sudah menambah entri / EMR baru saja terkunci.
+        $profesiDipilih = $this->activeProfession;
+        $this->open($this->rjNo);
+        $this->activeProfession = $profesiDipilih; // open() mengembalikan tab profesi ke profesi yang login
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'EMR terkunci — data tidak dapat diubah.');
+            return;
+        }
+        $this->kosongkanFormulir();
+        $this->bukaFormulir();
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, edit, atau salinan). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
+        $this->dispatch('open-modal', name: $this->namaModal());
+    }
+
+    /** Dipanggil sesudah simpan, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
+    public function closeModal(): void
+    {
+        $this->kosongkanFormulir();
+        $this->dispatch('close-modal', name: $this->namaModal());
+    }
+
+    private function kosongkanFormulir(): void
+    {
+        $this->editingSbarId = null;
+        $this->reset(['formEntrySBAR']);
+        $this->resetValidation();
+        $this->incrementVersion('modal-sbar-ugd');
+        $this->dispatch('sbar-ugd-bersih');
+    }
+
     /* ── Simpan SOAP mem-morph parent EMR → komponen pasif ikut ter-wipe.
        Muat ulang HANYA bila memang ter-wipe (regNoPasien hilang) agar entri berjalan tak reset. ── */
     #[On('refresh-after-ugd.saved')]
@@ -173,7 +226,7 @@ new class extends Component {
             });
 
             if ($inserted) {
-                $this->reset(['formEntrySBAR']);
+                $this->closeModal(); // riwayat terbaru langsung terlihat di kartu tab EMR
                 $this->afterSave('SBAR berhasil ditambahkan.');
             }
         } catch (\RuntimeException $e) {
@@ -213,6 +266,7 @@ new class extends Component {
 
         $this->resetValidation();
         $this->incrementVersion('modal-sbar-ugd');
+        $this->bukaFormulir();
         $this->dispatch('toast', type: 'info', message: 'Mode edit SBAR — ubah lalu klik Perbarui SBAR.');
     }
 
@@ -224,14 +278,6 @@ new class extends Component {
         }
         $ownerCode = (string) ($sbar['petugasSBARCode'] ?? '');
         return $ownerCode !== '' && $ownerCode === auth()->user()->myuser_code;
-    }
-
-    public function cancelEditSBAR(): void
-    {
-        $this->editingSbarId = null;
-        $this->reset(['formEntrySBAR']);
-        $this->resetValidation();
-        $this->incrementVersion('modal-sbar-ugd');
     }
 
     private function updateSBAR(): void
@@ -276,8 +322,7 @@ new class extends Component {
             });
 
             if ($updated) {
-                $this->editingSbarId = null;
-                $this->reset(['formEntrySBAR']);
+                $this->closeModal();
                 $this->afterSave('SBAR berhasil diperbarui.');
             }
         } catch (\RuntimeException $e) {
@@ -500,6 +545,7 @@ new class extends Component {
         ]);
 
         $this->incrementVersion('modal-sbar-ugd');
+        $this->bukaFormulir();
         $this->dispatch('toast', type: 'success', message: 'SBAR dicopy ke form.');
     }
 
@@ -577,58 +623,256 @@ new class extends Component {
 };
 ?>
 
-<div class="space-y-4" wire:key="{{ $this->renderKey('modal-sbar-ugd', [$rjNo ?? 'new']) }}">
+{{-- Kartu di tab = riwayat + aksinya; tombolnya membuka modal penuh yang HANYA berisi formulir.
+     Isian di modal ditahan di sini supaya tidak menandai tab EMR "belum disimpan": simpannya di modal. --}}
+<div x-on:input.stop x-on:change.stop>
+    <x-modul-dokumen.kartu judul="SBAR" :jumlah="count($daftarSbar)" satuan="catatan"
+        tombol="Isi SBAR" :nonaktif="blank($regNoPasien) || $isFormLocked">
+        @if ($isFormLocked)
+            <x-slot:badge><x-badge variant="danger" class="shrink-0 whitespace-nowrap">Read Only</x-badge></x-slot:badge>
+        @endif
+        <x-slot:deskripsi>Komunikasi antar petugas tentang kondisi pasien, direview DPJP.</x-slot:deskripsi>
+        <x-tabs variant="underline" class="flex-wrap gap-2">
+            @foreach ($professionTabs as $profesi)
+                @php $jumlahCatatan = $this->getSbarCount($profesi); @endphp
+                <x-tab :active="$activeProfession === $profesi" wire:key="sbar-tab-kartu-{{ $profesi }}"
+                    wire:click="$set('activeProfession', '{{ $profesi }}')">
+                    {{ $profesi }}@if ($jumlahCatatan > 0) ({{ $jumlahCatatan }})@endif
+                </x-tab>
+            @endforeach
+        </x-tabs>
+        {{-- List SBAR --}}
+        <div class="pr-1 space-y-3 overflow-y-auto max-h-[32rem]">
+            @php
+                // Urut tanggal SBAR desc (terbaru di atas) untuk semua tab profesi.
+                $allSbar = collect($daftarSbar)
+                    ->sortByDesc(fn($c) => Carbon::createFromFormat('d/m/Y H:i:s', ($c['tglSBAR'] ?? '') ?: '01/01/2000 00:00:00')->timestamp)
+                    ->values()
+                    ->all();
+                $filtered =
+                    $activeProfession === 'Semua'
+                        ? $allSbar
+                        : array_values(
+                            array_filter($allSbar, fn($c) => ($c['profession'] ?? '') === $activeProfession),
+                        );
 
-    @if ($isFormLocked)
-        <div
-            class="flex items-center gap-2 px-4 py-2.5 mb-2 rounded-lg
-                    bg-amber-50 border border-amber-200 text-amber-800
-                    dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-300 text-sm">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-            </svg>
-            EMR terkunci — form dalam mode <strong>read-only</strong>.
-        </div>
-    @endif
+                // DPJP UGD = dokter kunjungan. Hanya dia (atau Admin) yang boleh review/TTD SBAR.
+                $dpjpUgdId = $dpjpId;
+                $isDpjpUgd = $dpjpUgdId !== '' && $dpjpUgdId === auth()->user()->myuser_code;
+                $canReviewDpjp = $dpjpUgdId !== '' && ($isDpjpUgd || auth()->user()->can('ugd.sbar.reviewSemua'));
+            @endphp
 
-    {{-- ── SBAR CONTENT ── --}}
-    <div class="space-y-4">
+            @forelse ($filtered as $idx => $sbar)
+                <div wire:key="sbar-ugd-{{ $sbar['sbarId'] ?? $idx }}-{{ $this->renderKey('modal-sbar-ugd') }}"
+                    class="border border-hairline dark:border-gray-700 rounded-lg overflow-hidden bg-canvas dark:bg-gray-800">
 
-        {{-- FORM ENTRY --}}
-        @if (!$isFormLocked)
-            <div class="space-y-3">
+                    <div
+                        class="flex items-center justify-between px-4 py-2.5
+            bg-surface-soft dark:bg-gray-700/60 border-b border-hairline-soft dark:border-gray-700">
+                        <div class="flex items-center gap-2 text-sm">
+                            @php
+                                $profColor = match ($sbar['profession'] ?? '') {
+                                    'Dokter' => 'bg-blue-100 text-blue-700',
+                                    'Perawat' => 'bg-green-100 text-green-700',
+                                    'Apoteker' => 'bg-rose-100 text-error',
+                                    'Gizi' => 'bg-orange-100 text-orange-700',
+                                    default => 'bg-surface-soft text-muted',
+                                };
+                            @endphp
+                            <span class="px-2 py-0.5 rounded-full text-sm font-bold {{ $profColor }}">
+                                {{ $sbar['profession'] ?? '-' }}
+                            </span>
+                            <span class="font-semibold text-body dark:text-gray-200">
+                                {{ $sbar['petugasSBAR'] ?? '-' }}
+                            </span>
+                            <span class="font-mono text-muted dark:text-gray-300">{{ $sbar['tglSBAR'] ?? '-' }}</span>
+                        </div>
 
-                @if ($editingSbarId)
-                    <div class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg
-                            bg-indigo-50 border border-indigo-200 text-indigo-800
-                            dark:bg-indigo-900/20 dark:border-indigo-700 dark:text-indigo-300 text-sm">
-                        <span class="inline-flex items-center gap-2">
-                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                            Mengedit SBAR milik <strong>{{ $formEntrySBAR['petugasSBAR'] ?: '-' }}</strong> — ubah lalu klik <strong>Perbarui SBAR</strong>.
-                        </span>
-                        <x-secondary-button type="button" wire:click="cancelEditSBAR" wire:loading.attr="disabled"
-                            class="shrink-0">
-                            <x-ikon nama="batal" />
-                            Batal
-                        </x-secondary-button>
+                        <div class="flex items-center gap-2">
+                            @if (!empty($sbar['reviewDpjp']['drName']))
+                                <div class="flex flex-col items-end leading-tight">
+                                    <span
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-sm font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                                        title="Direview DPJP: {{ $sbar['reviewDpjp']['drName'] }} — {{ $sbar['reviewDpjp']['tglReview'] ?? '' }}">
+                                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
+                                            viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        Sudah direview oleh {{ $sbar['reviewDpjp']['drName'] }}
+                                    </span>
+                                    @if (!empty($sbar['reviewDpjp']['tglReview']))
+                                        <span
+                                            class="text-sm font-mono text-muted-soft dark:text-gray-500 mt-0.5">{{ $sbar['reviewDpjp']['tglReview'] }}</span>
+                                    @endif
+                                </div>
+                            @endif
+
+                            @can('ugd.sbar.cetak')
+                                <x-cetak-button wire:click="printSbar('{{ $sbar['sbarId'] }}')" title="Cetak SBAR" />
+                            @endcan
+
+                            @if (!$isFormLocked)
+                                @php
+                                    $myRole = trim((string) auth()->user()->profesiKlinis());
+                                    $sbarRole = $sbar['profession'] ?? '';
+                                    // Hapus SBAR: hanya level Supervisor (2) ke atas — fungsional (Dokter/Perawat dll)
+                                    // tidak bisa, walau pemilik entri.
+                                    $canDelete = auth()->user()->can('ugd.sbar.hapus');
+                                    $canCopy = auth()->user()->can('ugd.sbar.copySemua') || $myRole === $sbarRole;
+                                    // Edit: pemilik entri (petugasSBARCode), atau role bercentang ugd.sbar.ubahSemua
+                                    $ownerCode = (string) ($sbar['petugasSBARCode'] ?? '');
+                                    $canEdit = auth()->user()->can('ugd.sbar.ubahSemua') || ($ownerCode !== '' && $ownerCode === auth()->user()->myuser_code);
+                                @endphp
+                                <div class="flex gap-1.5">
+                                    @if ($canReviewDpjp)
+                                        @if (empty($sbar['reviewDpjp']['drName']))
+                                            <x-outline-button type="button"
+                                                wire:click="reviewSbarDpjp('{{ $sbar['sbarId'] }}')"
+                                                wire:confirm="Review & TTD SBAR ini sebagai DPJP?"
+                                                wire:loading.attr="disabled"
+                                                title="Review / TTD DPJP">
+                                                <span class="inline-flex items-center gap-1">
+                                                    <x-ikon nama="setujui" ukuran="w-5 h-5" />
+                                                    <span class="text-sm font-semibold">Review DPJP</span>
+                                                </span>
+                                            </x-outline-button>
+                                        @else
+                                            <x-secondary-button type="button"
+                                                wire:click="batalReviewSbarDpjp('{{ $sbar['sbarId'] }}')"
+                                                wire:confirm="Batalkan review DPJP pada SBAR ini?"
+                                                wire:loading.attr="disabled"
+                                                title="Batal review DPJP">
+                                                <span class="inline-flex items-center gap-1">
+                                                    <x-ikon nama="batal" ukuran="w-5 h-5" />
+                                                    <span class="text-sm font-semibold">Batal Review</span>
+                                                </span>
+                                            </x-secondary-button>
+                                        @endif
+                                    @endif
+                                    @if ($canEdit)
+                                        <x-outline-button type="button"
+                                            wire:click="editSBAR('{{ $sbar['sbarId'] }}')"
+                                            wire:loading.attr="disabled"
+                                            class="!text-indigo-600 !bg-indigo-50 !border-indigo-200 hover:!bg-indigo-100 hover:!text-indigo-700 hover:!border-indigo-300 dark:!text-indigo-400 dark:!bg-indigo-900/20 dark:!border-indigo-800/30 dark:hover:!bg-indigo-900/30 dark:hover:!text-indigo-300"
+                                            title="Edit SBAR">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor"
+                                                viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                            </svg>
+                                        </x-outline-button>
+                                    @endif
+                                    @if ($canCopy)
+                                        <x-outline-button type="button"
+                                            wire:click="copySBAR('{{ $sbar['sbarId'] }}')"
+                                            wire:loading.attr="disabled"
+                                            class="!text-blue-600 !bg-blue-50 !border-blue-200 hover:!bg-blue-100 hover:!text-blue-700 hover:!border-blue-300 dark:!text-blue-400 dark:!bg-blue-900/20 dark:!border-blue-800/30 dark:hover:!bg-blue-900/30 dark:hover:!text-blue-300"
+                                            title="Copy ke form">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor"
+                                                viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                            </svg>
+                                        </x-outline-button>
+                                    @endif
+                                    @if ($canDelete)
+                                        {{-- Hapus dijauhkan dari Cetak/Edit/Copy (garis pemisah) supaya tak tersalah klik;
+                                             konfirmasi modal menyebut entri yang akan dihapus. --}}
+                                        <span class="pl-4 ml-4 border-l border-hairline dark:border-gray-700">
+                                            <x-hapus-button action="removeSBAR('{{ $sbar['sbarId'] }}')" title="Hapus SBAR"
+                                                message="SBAR {{ $sbar['profession'] ?? '' }} oleh {{ $sbar['petugasSBAR'] ?? '-' }} ({{ $sbar['tglSBAR'] ?? '-' }}) akan dihapus. Lanjutkan?" />
+                                        </span>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
                     </div>
-                @endif
 
-                <div class="flex items-end gap-3">
-                    <div class="flex-1">
-                        <x-input-label value="Tanggal SBAR *" />
-                        <x-text-input wire:model="formEntrySBAR.tglSBAR" class="w-full mt-1 font-mono"
+                    <div class="px-4 py-3 space-y-2 text-sm">
+                        <div class="grid grid-cols-2 gap-3">
+                            @php
+                                $sbarStyles = [
+                                    'situation'      => ['lbl' => 'S', 'name' => 'Subjective', 'wrap' => 'border-l-4 border-blue-500 bg-blue-50/40 dark:bg-blue-900/10', 'text' => 'text-blue-700 dark:text-blue-400'],
+                                    'background'     => ['lbl' => 'O', 'name' => 'Objective', 'wrap' => 'border-l-4 border-emerald-500 bg-emerald-50/40 dark:bg-emerald-900/10', 'text' => 'text-success dark:text-success'],
+                                    'assessment'     => ['lbl' => 'A', 'name' => 'Assessment',     'wrap' => 'border-l-4 border-amber-500 bg-amber-50/40 dark:bg-amber-900/10', 'text' => 'text-amber-700 dark:text-amber-400'],
+                                    'recommendation' => ['lbl' => 'P', 'name' => 'Plan', 'wrap' => 'border-l-4 border-rose-500 bg-rose-50/40 dark:bg-rose-900/10', 'text' => 'text-error dark:text-rose-400'],
+                                ];
+                            @endphp
+                            @foreach ($sbarStyles as $k => $s)
+                                <div class="{{ $s['wrap'] }} pl-3 py-1 rounded-r-md">
+                                    <span class="font-bold {{ $s['text'] }}">{{ $s['lbl'] }}</span>
+                                    <span class="text-muted"> — {{ $s['name'] }}</span>
+                                    <p class="mt-0.5 text-body dark:text-gray-300 whitespace-pre-wrap leading-relaxed">{{ trim($sbar['sbar'][$k] ?? '') ?: '-' }}</p>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                </div>
+            @empty
+                <p wire:key="sbar-ugd-empty-{{ $activeProfession }}-{{ $this->renderKey('modal-sbar-ugd') }}"
+                    class="text-sm text-center text-muted-soft py-6">
+                    @if ($activeProfession === 'Semua')
+                        Belum ada SBAR.
+                    @else
+                        Belum ada SBAR dari <strong>{{ $activeProfession }}</strong>.
+                    @endif
+                </p>
+            @endforelse
+
+        </div>
+    </x-modul-dokumen.kartu>
+
+    <x-modal :name="$this->namaModal()" size="full" height="full">
+        @if ($modalTerbuka)
+            <x-tabbed-dirty-modal-content :name="$this->namaModal()" :wireKey="$this->namaModal() . '-isi'" wrapperClass="flex flex-col min-h-full"
+                :tabs="[['key' => 'formulir', 'label' => 'SBAR', 'saveEvent' => 'save-rm-sbar-ugd']]">
+
+                {{-- Server memberi tahu formulir sudah tersimpan / dikosongkan → penanda "belum disimpan" dicabut --}}
+                <div class="hidden" x-on:sbar-ugd-bersih.window="markClean('formulir')"></div>
+
+                <x-modul-dokumen.header judul="SBAR"
+                    ikon="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                    jalur="UGD" :jumlah="count($daftarSbar)" :readOnly="$isFormLocked" tutupAlpine="tryClose()">
+                    Isi satu catatan, lalu Simpan.
+                </x-modul-dokumen.header>
+
+                <div class="px-4 pt-2">
+                    <livewire:pages::transaksi.ugd.display-pasien-ugd.display-pasien-ugd :rjNo="$rjNo" wire:key="sbar-display-pasien-{{ $rjNo }}" />
+                </div>
+
+                    <div class="flex-1 p-4" wire:key="{{ $this->renderKey('modal-sbar-ugd', [$rjNo ?? 'new']) }}"
+                        x-effect="if (show) setTimeout(() => [...$el.querySelectorAll('input:not([type=checkbox]):not([disabled]), select, textarea')].find(isian => isian.offsetParent)?.focus(), 150)"
+                        x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+                        <x-border-form>
+                            <div class="space-y-3">
+                <div class="flex flex-wrap items-start gap-3">
+                    <x-input-label value="Tanggal SBAR *" class="pt-2.5" />
+                    <div class="w-64">
+                        <x-text-input wire:model="formEntrySBAR.tglSBAR" class="w-full font-mono"
                             placeholder="dd/mm/yyyy hh:mm:ss" :error="$errors->has('formEntrySBAR.tglSBAR')" />
                         <x-input-error :messages="$errors->get('formEntrySBAR.tglSBAR')" class="mt-1" />
                     </div>
                     <x-now-button wire:click="setTglSBAR" />
+                    @if ($editingSbarId)
+                        <div class="flex items-center flex-1 gap-3 px-4 py-2.5 rounded-lg
+                                bg-indigo-50 border border-indigo-200 text-indigo-800
+                                dark:bg-indigo-900/20 dark:border-indigo-700 dark:text-indigo-300 text-sm">
+                            <span class="inline-flex items-center gap-2">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                                Mengedit SBAR milik <strong>{{ $formEntrySBAR['petugasSBAR'] ?: '-' }}</strong> — ubah lalu klik <strong>Perbarui SBAR</strong>.
+                            </span>
+                        </div>
+                    @endif
                 </div>
 
-                <div class="grid grid-cols-4 gap-2">
+                <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
                     @foreach ([
                         ['situation', 'S — Subjective *', "Keluhan / yang disampaikan pasien atau keluarga. Cth: 'Pasien mengeluh ... sejak ...'"],
                         ['background', 'O — Objective *', "Hasil pemeriksaan: TTV, fisik, penunjang. Cth: 'TD .../..., N ..., SpO2 ...%, lab ...'"],
@@ -637,290 +881,25 @@ new class extends Component {
                     ] as [$key, $label, $hint])
                         <div>
                             <x-input-label value="{{ $label }}" />
-                            <x-textarea wire:model="formEntrySBAR.sbar.{{ $key }}" class="w-full mt-1" rows="4"
+                            <x-textarea wire:model="formEntrySBAR.sbar.{{ $key }}" class="w-full mt-1" rows="6"
                                 :error="$errors->has('formEntrySBAR.sbar.' . $key)" placeholder="{{ $hint }}" />
                             <x-input-error :messages="$errors->get('formEntrySBAR.sbar.' . $key)" class="mt-1" />
                         </div>
                     @endforeach
                 </div>
+                            </div>
+                        </x-border-form>
+                    </div>
 
-                {{-- Tombol simpan milik komponen (footer EMR UGD hanya menyimpan SOAP) --}}
-                <div class="flex justify-end">
-                    <x-primary-button type="button" wire:click.prevent="addSBAR" wire:loading.attr="disabled"
-                        wire:target="addSBAR" class="gap-2">
-                        <span wire:loading.remove wire:target="addSBAR" class="flex items-center gap-1">
-                            <x-ikon nama="simpan" />
-                            {{ $editingSbarId ? 'Perbarui SBAR' : 'Tambah SBAR' }}
-                        </span>
-                        <span wire:loading wire:target="addSBAR" class="flex items-center gap-1">
-                            <x-loading class="w-4 h-4" /> Menyimpan...
-                        </span>
-                    </x-primary-button>
+                <div class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
+                    <div class="flex flex-wrap items-center justify-end gap-3">
+                        <p class="mr-auto text-sm text-muted dark:text-gray-400">Simpan menyimpan catatan dan menutup.</p>
+                        <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" ukuran="w-5 h-5" /> Tutup</x-secondary-button>
+                        <x-primary-button type="button" wire:click="addSBAR" wire:target="addSBAR"
+                            wire:loading.attr="disabled" class="gap-1.5 min-w-[150px] justify-center"><x-ikon nama="simpan" ukuran="w-5 h-5" /> {{ $editingSbarId ? 'Perbarui SBAR' : 'Simpan' }}</x-primary-button>
+                    </div>
                 </div>
-
-            </div>
+            </x-tabbed-dirty-modal-content>
         @endif
-
-        {{-- RIWAYAT SBAR --}}
-        <x-border-form title="Riwayat SBAR" align="start" bgcolor="bg-surface-soft">
-            <div class="mt-2">
-
-                {{-- Tab Profesi (sticky atas agar mudah ganti tab saat data banyak) --}}
-                <div
-                    class="sticky top-0 z-20 -mx-4 -mt-2 px-4 pt-2 bg-surface-soft dark:bg-gray-900 border-b border-hairline dark:border-gray-700 mb-3">
-                    <ul class="flex flex-wrap -mb-px text-sm font-medium">
-                        @foreach ($professionTabs as $prof)
-                            @php
-                                $count = $this->getSbarCount($prof);
-                                $isActive = $activeProfession === $prof;
-                                // Warna per profesi (selaras badge kartu). Class ditulis literal agar tidak ke-purge Tailwind.
-                                $tab = match ($prof) {
-                                    'Dokter' => [
-                                        'active' => 'text-blue-700 border-blue-500 bg-blue-50 dark:text-blue-300 dark:border-blue-400 dark:bg-blue-900/20',
-                                        'inactive' => 'text-blue-500/80 border-transparent hover:text-blue-700 hover:bg-blue-50/60 hover:border-blue-300 dark:text-blue-400/70',
-                                        'badgeOn' => 'bg-blue-600 text-white',
-                                        'badgeOff' => 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
-                                    ],
-                                    'Perawat' => [
-                                        'active' => 'text-green-700 border-green-500 bg-green-50 dark:text-green-300 dark:border-green-400 dark:bg-green-900/20',
-                                        'inactive' => 'text-green-600/80 border-transparent hover:text-green-700 hover:bg-green-50/60 hover:border-green-300 dark:text-green-400/70',
-                                        'badgeOn' => 'bg-green-600 text-white',
-                                        'badgeOff' => 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
-                                    ],
-                                    'Apoteker' => [
-                                        'active' => 'text-error border-rose-500 bg-rose-50 dark:text-rose-300 dark:border-rose-400 dark:bg-rose-900/20',
-                                        'inactive' => 'text-error/80 border-transparent hover:text-error hover:bg-rose-50/60 hover:border-rose-300 dark:text-rose-400/70',
-                                        'badgeOn' => 'bg-rose-600 text-white',
-                                        'badgeOff' => 'bg-rose-100 text-error dark:bg-rose-900/40 dark:text-rose-300',
-                                    ],
-                                    'Gizi' => [
-                                        'active' => 'text-orange-700 border-orange-500 bg-orange-50 dark:text-orange-300 dark:border-orange-400 dark:bg-orange-900/20',
-                                        'inactive' => 'text-orange-500/80 border-transparent hover:text-orange-700 hover:bg-orange-50/60 hover:border-orange-300 dark:text-orange-400/70',
-                                        'badgeOn' => 'bg-orange-600 text-white',
-                                        'badgeOff' => 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300',
-                                    ],
-                                    'Penunjang' => [
-                                        'active' => 'text-cyan-700 border-cyan-500 bg-cyan-50 dark:text-cyan-300 dark:border-cyan-400 dark:bg-cyan-900/20',
-                                        'inactive' => 'text-cyan-600/80 border-transparent hover:text-cyan-700 hover:bg-cyan-50/60 hover:border-cyan-300 dark:text-cyan-400/70',
-                                        'badgeOn' => 'bg-cyan-600 text-white',
-                                        'badgeOff' => 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300',
-                                    ],
-                                    default => [
-                                        'active' => 'text-slate-700 border-slate-500 bg-slate-100 dark:text-slate-200 dark:border-slate-400 dark:bg-slate-700/40',
-                                        'inactive' => 'text-slate-500 border-transparent hover:text-slate-700 hover:bg-surface-soft hover:border-slate-300 dark:text-slate-400',
-                                        'badgeOn' => 'bg-slate-600 text-white',
-                                        'badgeOff' => 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300',
-                                    ],
-                                };
-                            @endphp
-                            <li class="mr-0.5">
-                                <button type="button" wire:click="$set('activeProfession', '{{ $prof }}')"
-                                    class="inline-flex items-center gap-1.5 px-4 py-3 border-b-2 rounded-t-lg transition-colors
-                                        {{ $isActive ? $tab['active'] : $tab['inactive'] }}">
-                                    {{ $prof }}
-                                    @if ($count > 0)
-                                        <span
-                                            class="inline-flex items-center justify-center w-4 h-4 text-sm font-bold rounded-full
-                                            {{ $isActive ? $tab['badgeOn'] : $tab['badgeOff'] }}">
-                                            {{ $count }}
-                                        </span>
-                                    @endif
-                                </button>
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
-
-                {{-- List SBAR --}}
-                <div class="space-y-3">
-                    @php
-                        // Urut tanggal SBAR desc (terbaru di atas) untuk semua tab profesi.
-                        $allSbar = collect($daftarSbar)
-                            ->sortByDesc(fn($c) => Carbon::createFromFormat('d/m/Y H:i:s', ($c['tglSBAR'] ?? '') ?: '01/01/2000 00:00:00')->timestamp)
-                            ->values()
-                            ->all();
-                        $filtered =
-                            $activeProfession === 'Semua'
-                                ? $allSbar
-                                : array_values(
-                                    array_filter($allSbar, fn($c) => ($c['profession'] ?? '') === $activeProfession),
-                                );
-
-                        // DPJP UGD = dokter kunjungan. Hanya dia (atau Admin) yang boleh review/TTD SBAR.
-                        $dpjpUgdId = $dpjpId;
-                        $isDpjpUgd = $dpjpUgdId !== '' && $dpjpUgdId === auth()->user()->myuser_code;
-                        $canReviewDpjp = $dpjpUgdId !== '' && ($isDpjpUgd || auth()->user()->can('ugd.sbar.reviewSemua'));
-                    @endphp
-
-                    @forelse ($filtered as $idx => $sbar)
-                        <div wire:key="sbar-ugd-{{ $sbar['sbarId'] ?? $idx }}-{{ $this->renderKey('modal-sbar-ugd') }}"
-                            class="border border-hairline dark:border-gray-700 rounded-lg overflow-hidden bg-canvas dark:bg-gray-800">
-
-                            <div
-                                class="flex items-center justify-between px-4 py-2.5
-                    bg-surface-soft dark:bg-gray-700/60 border-b border-hairline-soft dark:border-gray-700">
-                                <div class="flex items-center gap-2 text-sm">
-                                    @php
-                                        $profColor = match ($sbar['profession'] ?? '') {
-                                            'Dokter' => 'bg-blue-100 text-blue-700',
-                                            'Perawat' => 'bg-green-100 text-green-700',
-                                            'Apoteker' => 'bg-rose-100 text-error',
-                                            'Gizi' => 'bg-orange-100 text-orange-700',
-                                            default => 'bg-surface-soft text-muted',
-                                        };
-                                    @endphp
-                                    <span class="px-2 py-0.5 rounded-full text-sm font-bold {{ $profColor }}">
-                                        {{ $sbar['profession'] ?? '-' }}
-                                    </span>
-                                    <span class="font-semibold text-body dark:text-gray-200">
-                                        {{ $sbar['petugasSBAR'] ?? '-' }}
-                                    </span>
-                                    <span class="font-mono text-muted dark:text-gray-300">{{ $sbar['tglSBAR'] ?? '-' }}</span>
-                                </div>
-
-                                <div class="flex items-center gap-2">
-                                    @if (!empty($sbar['reviewDpjp']['drName']))
-                                        <div class="flex flex-col items-end leading-tight">
-                                            <span
-                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-sm font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
-                                                title="Direview DPJP: {{ $sbar['reviewDpjp']['drName'] }} — {{ $sbar['reviewDpjp']['tglReview'] ?? '' }}">
-                                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
-                                                    viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                </svg>
-                                                Sudah direview oleh {{ $sbar['reviewDpjp']['drName'] }}
-                                            </span>
-                                            @if (!empty($sbar['reviewDpjp']['tglReview']))
-                                                <span
-                                                    class="text-sm font-mono text-muted-soft dark:text-gray-500 mt-0.5">{{ $sbar['reviewDpjp']['tglReview'] }}</span>
-                                            @endif
-                                        </div>
-                                    @endif
-
-                                    @can('ugd.sbar.cetak')
-                                        <x-cetak-button wire:click="printSbar('{{ $sbar['sbarId'] }}')" title="Cetak SBAR" />
-                                    @endcan
-
-                                    @if (!$isFormLocked)
-                                        @php
-                                            $myRole = trim((string) auth()->user()->profesiKlinis());
-                                            $sbarRole = $sbar['profession'] ?? '';
-                                            // Hapus SBAR: hanya level Supervisor (2) ke atas — fungsional (Dokter/Perawat dll)
-                                            // tidak bisa, walau pemilik entri.
-                                            $canDelete = auth()->user()->can('ugd.sbar.hapus');
-                                            $canCopy = auth()->user()->can('ugd.sbar.copySemua') || $myRole === $sbarRole;
-                                            // Edit: pemilik entri (petugasSBARCode), atau role bercentang ugd.sbar.ubahSemua
-                                            $ownerCode = (string) ($sbar['petugasSBARCode'] ?? '');
-                                            $canEdit = auth()->user()->can('ugd.sbar.ubahSemua') || ($ownerCode !== '' && $ownerCode === auth()->user()->myuser_code);
-                                        @endphp
-                                        <div class="flex gap-1.5">
-                                            @if ($canReviewDpjp)
-                                                @if (empty($sbar['reviewDpjp']['drName']))
-                                                    <x-outline-button type="button"
-                                                        wire:click="reviewSbarDpjp('{{ $sbar['sbarId'] }}')"
-                                                        wire:confirm="Review & TTD SBAR ini sebagai DPJP?"
-                                                        wire:loading.attr="disabled"
-                                                       
-                                                        title="Review / TTD DPJP">
-                                                        <span class="inline-flex items-center gap-1">
-                                                            <x-ikon nama="setujui" ukuran="w-5 h-5" />
-                                                            <span class="text-sm font-semibold">Review DPJP</span>
-                                                        </span>
-                                                    </x-outline-button>
-                                                @else
-                                                    <x-secondary-button type="button"
-                                                        wire:click="batalReviewSbarDpjp('{{ $sbar['sbarId'] }}')"
-                                                        wire:confirm="Batalkan review DPJP pada SBAR ini?"
-                                                        wire:loading.attr="disabled"
-                                                       
-                                                        title="Batal review DPJP">
-                                                        <span class="inline-flex items-center gap-1">
-                                                            <x-ikon nama="batal" ukuran="w-5 h-5" />
-                                                            <span class="text-sm font-semibold">Batal Review</span>
-                                                        </span>
-                                                    </x-secondary-button>
-                                                @endif
-                                            @endif
-                                            @if ($canEdit)
-                                                <x-outline-button type="button"
-                                                    wire:click="editSBAR('{{ $sbar['sbarId'] }}')"
-                                                    wire:loading.attr="disabled"
-                                                    class="!text-indigo-600 !bg-indigo-50 !border-indigo-200 hover:!bg-indigo-100 hover:!text-indigo-700 hover:!border-indigo-300 dark:!text-indigo-400 dark:!bg-indigo-900/20 dark:!border-indigo-800/30 dark:hover:!bg-indigo-900/30 dark:hover:!text-indigo-300"
-                                                    title="Edit SBAR">
-                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor"
-                                                        viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                                            stroke-width="2"
-                                                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                                    </svg>
-                                                </x-outline-button>
-                                            @endif
-                                            @if ($canCopy)
-                                                <x-outline-button type="button"
-                                                    wire:click="copySBAR('{{ $sbar['sbarId'] }}')"
-                                                    wire:loading.attr="disabled"
-                                                    class="!text-blue-600 !bg-blue-50 !border-blue-200 hover:!bg-blue-100 hover:!text-blue-700 hover:!border-blue-300 dark:!text-blue-400 dark:!bg-blue-900/20 dark:!border-blue-800/30 dark:hover:!bg-blue-900/30 dark:hover:!text-blue-300"
-                                                    title="Copy ke form">
-                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor"
-                                                        viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                                            stroke-width="2"
-                                                            d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                                    </svg>
-                                                </x-outline-button>
-                                            @endif
-                                            @if ($canDelete)
-                                                {{-- Hapus dijauhkan dari Cetak/Edit/Copy (garis pemisah) supaya tak tersalah klik;
-                                                     konfirmasi modal menyebut entri yang akan dihapus. --}}
-                                                <span class="pl-4 ml-4 border-l border-hairline dark:border-gray-700">
-                                                    <x-hapus-button action="removeSBAR('{{ $sbar['sbarId'] }}')" title="Hapus SBAR"
-                                                        message="SBAR {{ $sbar['profession'] ?? '' }} oleh {{ $sbar['petugasSBAR'] ?? '-' }} ({{ $sbar['tglSBAR'] ?? '-' }}) akan dihapus. Lanjutkan?" />
-                                                </span>
-                                            @endif
-                                        </div>
-                                    @endif
-                                </div>
-                            </div>
-
-                            <div class="px-4 py-3 space-y-2 text-sm">
-                                <div class="grid grid-cols-2 gap-3">
-                                    @php
-                                        $sbarStyles = [
-                                            'situation'      => ['lbl' => 'S', 'name' => 'Subjective', 'wrap' => 'border-l-4 border-blue-500 bg-blue-50/40 dark:bg-blue-900/10', 'text' => 'text-blue-700 dark:text-blue-400'],
-                                            'background'     => ['lbl' => 'O', 'name' => 'Objective', 'wrap' => 'border-l-4 border-emerald-500 bg-emerald-50/40 dark:bg-emerald-900/10', 'text' => 'text-success dark:text-success'],
-                                            'assessment'     => ['lbl' => 'A', 'name' => 'Assessment',     'wrap' => 'border-l-4 border-amber-500 bg-amber-50/40 dark:bg-amber-900/10', 'text' => 'text-amber-700 dark:text-amber-400'],
-                                            'recommendation' => ['lbl' => 'P', 'name' => 'Plan', 'wrap' => 'border-l-4 border-rose-500 bg-rose-50/40 dark:bg-rose-900/10', 'text' => 'text-error dark:text-rose-400'],
-                                        ];
-                                    @endphp
-                                    @foreach ($sbarStyles as $k => $s)
-                                        <div class="{{ $s['wrap'] }} pl-3 py-1 rounded-r-md">
-                                            <span class="font-bold {{ $s['text'] }}">{{ $s['lbl'] }}</span>
-                                            <span class="text-muted"> — {{ $s['name'] }}</span>
-                                            <p class="mt-0.5 text-body dark:text-gray-300 whitespace-pre-wrap leading-relaxed">
-                                                {{ trim($sbar['sbar'][$k] ?? '') ?: '-' }}</p>
-                                        </div>
-                                    @endforeach
-                                </div>
-                            </div>
-
-                        </div>
-                    @empty
-                        <p wire:key="sbar-ugd-empty-{{ $activeProfession }}-{{ $this->renderKey('modal-sbar-ugd') }}"
-                            class="text-sm text-center text-muted-soft py-6">
-                            @if ($activeProfession === 'Semua')
-                                Belum ada SBAR.
-                            @else
-                                Belum ada SBAR dari <strong>{{ $activeProfession }}</strong>.
-                            @endif
-                        </p>
-                    @endforelse
-
-                </div>
-
-            </div>
-        </x-border-form>
-
-    </div>{{-- end sbar content --}}
-
+    </x-modal>
 </div>

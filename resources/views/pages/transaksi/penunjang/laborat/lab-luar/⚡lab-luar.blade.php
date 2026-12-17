@@ -65,7 +65,7 @@ new class extends Component {
     #[Computed]
     public function rows()
     {
-        $q = DB::table('lbtxn_checkupoutdtls as o')
+        $query = DB::table('lbtxn_checkupoutdtls as o')
             ->join('lbtxn_checkuphdrs as h', 'o.checkup_no', '=', 'h.checkup_no')
             ->leftJoin('rsmst_pasiens as p', 'h.reg_no', '=', 'p.reg_no')
             ->leftJoin('rsmst_doctors as d', 'h.dr_id', '=', 'd.dr_id')
@@ -85,15 +85,15 @@ new class extends Component {
         // Hanya pemeriksaan yang sudah Selesai (Hasil siap) — checkup_status='H'.
         // Lab admin selesai entry hasil dulu di pemeriksaan-luar-laborat → status H,
         // baru di sini bisa upload PDF supporting document.
-        $q->where('h.checkup_status', 'H');
+        $query->where('h.checkup_status', 'H');
 
         if ($this->filterPdf === 'ada') {
-            $q->whereNotNull('o.pdf_path');
+            $query->whereNotNull('o.pdf_path');
         } elseif ($this->filterPdf === 'belum') {
-            $q->whereNull('o.pdf_path');
+            $query->whereNull('o.pdf_path');
         }
         if ($this->filterSource !== '') {
-            $q->where('h.status_rjri', $this->filterSource);
+            $query->where('h.status_rjri', $this->filterSource);
         }
         // Filter bulan (mm/yyyy) → EXTRACT month + year dari checkup_date (pola radiologi)
         $bulan = trim($this->filterBulan);
@@ -101,21 +101,36 @@ new class extends Component {
             $bln = (int) $mm[1];
             $thn = (int) $mm[2];
             if ($bln >= 1 && $bln <= 12) {
-                $q->whereRaw('EXTRACT(MONTH FROM h.checkup_date) = ?', [$bln])
+                $query->whereRaw('EXTRACT(MONTH FROM h.checkup_date) = ?', [$bln])
                     ->whereRaw('EXTRACT(YEAR FROM h.checkup_date) = ?', [$thn]);
             }
         }
-        $kw = trim($this->searchKeyword);
-        if ($kw !== '') {
-            $q->where(function ($w) use ($kw) {
-                $up = '%' . mb_strtoupper($kw) . '%';
-                $w->whereRaw('UPPER(p.reg_name) LIKE ?', [$up])
-                    ->orWhereRaw('TO_CHAR(h.reg_no) LIKE ?', ['%' . $kw . '%'])
-                    ->orWhereRaw('UPPER(o.labout_desc) LIKE ?', [$up]);
+        $keyword = trim($this->searchKeyword);
+        if ($keyword !== '') {
+            $query->where(function ($subQuery) use ($keyword) {
+                $keywordUpper = '%' . mb_strtoupper($keyword) . '%';
+                $subQuery->whereRaw('UPPER(p.reg_name) LIKE ?', [$keywordUpper])
+                    ->orWhereRaw('UPPER(h.reg_no) LIKE ?', [$keywordUpper])
+                    ->orWhereRaw('UPPER(o.labout_desc) LIKE ?', [$keywordUpper]);
+                // Nomor panjang baru dicari mulai 7 karakter, supaya No RM / No transaksi tidak ikut cocok ke potongan nomor lain.
+                if (mb_strlen($keyword) >= 7) {
+                    $subQuery->orWhereRaw(
+                        "EXISTS (SELECT 1 FROM lbtxn_checkuphdrs induk_lab WHERE induk_lab.checkup_no = h.checkup_no
+                            AND UPPER(CASE UPPER(induk_lab.status_rjri)
+                                WHEN 'RJ'  THEN (SELECT vno_sep FROM rstxn_rjhdrs  WHERE rj_no    = induk_lab.ref_no)
+                                WHEN 'UGD' THEN (SELECT vno_sep FROM rstxn_ugdhdrs WHERE rj_no    = induk_lab.ref_no)
+                                WHEN 'RI'  THEN (SELECT vno_sep FROM rstxn_rihdrs  WHERE rihdr_no = induk_lab.ref_no)
+                            END) LIKE ?)",
+                        [$keywordUpper],
+                    );
+                    $subQuery->orWhere('p.nik_bpjs', 'like', $keywordUpper)
+                        ->orWhere('p.nokartu_bpjs', 'like', $keywordUpper)
+                        ->orWhere('p.no_jkn', 'like', $keywordUpper);
+                }
             });
         }
 
-        return $q->paginate($this->itemsPerPage);
+        return $query->paginate($this->itemsPerPage);
     }
 
     /* ===============================

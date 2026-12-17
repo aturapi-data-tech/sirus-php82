@@ -20,6 +20,8 @@
       - State di Alpine (x-model di checkbox tersembunyi); visual mengikuti `peer-checked`.
       - Untuk mengirim ke server, entangle array/boolean-nya di x-data induk
         (mis. `pilih: $wire.entangle('selectedPermissions')`, deferred) lalu simpan sekali.
+      - `relative` di <label> wajib: tanpa itu checkbox tersembunyi tidak ikut bergulir, sehingga layar
+        tidak bergeser ke toggle yang dipilih lewat Tab.
       - Nilai checkbox DOM selalu string — simpan id sebagai string di sisi server.
 --}}
 
@@ -28,7 +30,7 @@
     'disabled' => false,
 ])
 
-<label {{ $attributes->only(['class', 'title'])->merge(['class' => 'inline-flex items-center gap-2 select-none ' . ($disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer')]) }}>
+<label {{ $attributes->only(['class', 'title'])->merge(['class' => 'relative inline-flex items-center gap-2 select-none ' . ($disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer')]) }}>
     <input type="checkbox" class="sr-only peer" @disabled($disabled) {{ $attributes->except(['class', 'title']) }}>
     {{-- Track + bulatan (after:) — ukuran & warna sama dengan <x-toggle>; shrink-0 agar tak gepeng di sel sempit --}}
     <span

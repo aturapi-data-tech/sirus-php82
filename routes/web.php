@@ -359,6 +359,12 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
         ->name('rj.antrian-apotek');
 
     // ===========================================
+    // TRANSAKSI RJ - PASIEN ITER (resep iter & riwayat pengambilannya; juga tab di /apotek)
+    // ===========================================
+    Route::livewire('/rj/pasien-iter', 'pages::transaksi.rj.pasien-iter-rj.pasien-iter-rj')
+        ->name('rj.pasien-iter');
+
+    // ===========================================
     // TRANSAKSI RJ - ANTRIAN KASIR (clone Apotek RJ)
     // ===========================================
     Route::livewire('/rj/antrian-kasir', 'pages::transaksi.rj.antrian-kasir-rj.antrian-kasir-rj')
@@ -787,6 +793,9 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
 
     Route::livewire('/manajemen/rs/rj/laporan-task-id-rj', 'pages::manajemen.rs.rj.laporan-task-id-rj.laporan-task-id-rj')
         ->name('manajemen.rs.rj.laporan-task-id-rj');
+
+    Route::livewire('/manajemen/rs/rj/evaluasi-dokter-harian-rj', 'pages::manajemen.rs.rj.evaluasi-dokter-harian-rj.evaluasi-dokter-harian-rj')
+        ->name('manajemen.rs.rj.evaluasi-dokter-harian-rj');
 
     Route::livewire('/manajemen/rs/ugd/laporan-task-id-ugd', 'pages::manajemen.rs.ugd.laporan-task-id-ugd.laporan-task-id-ugd')
         ->name('manajemen.rs.ugd.laporan-task-id-ugd');

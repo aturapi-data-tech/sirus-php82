@@ -456,7 +456,7 @@ new class extends Component {
                             <x-input-label value="Tanggal" class="mb-1" />
                             <div class="flex gap-1">
                                 <x-text-input wire:model="formEntry.riobatDate" placeholder="dd/mm/yyyy hh:mm:ss"
-                                    class="flex-1 text-sm font-mono min-w-0" />
+                                    class="flex-1 font-mono min-w-0" />
                                 <button type="button" wire:click="refreshRiobatDate" title="Waktu sekarang"
                                     class="shrink-0 px-2 text-muted-soft hover:text-blue-500 dark:hover:text-blue-400 transition">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -466,18 +466,14 @@ new class extends Component {
                                 </button>
                             </div>
                         </div>
-                        {{-- Kode --}}
-                        <div class="col-span-2">
-                            <x-input-label value="Kode" class="mb-1" />
-                            <x-text-input wire:model="formEntry.productId" disabled class="w-full text-sm" />
-                        </div>
-                        {{-- Produk --}}
-                        <div class="col-span-5">
+                        {{-- Kode & nama --}}
+                        <div class="col-span-7">
                             <x-input-label value="Produk" class="mb-1" />
-                            <x-text-input wire:model="formEntry.productName" disabled class="w-full text-sm" />
+                            <x-text-input :value="trim($formEntry['productId'] . ' - ' . $formEntry['productName'], ' -')" :title="$formEntry['productName']" disabled
+                                class="w-full" />
                         </div>
                         {{-- Harga --}}
-                        <div class="col-span-3">
+                        <div class="col-span-5">
                             <x-input-label value="Harga" class="mb-1" />
                             <x-text-input-number wire:model="formEntry.productPrice" :error="$errors->has('formEntry.productPrice')"
                                 x-on:keydown.enter.prevent="$nextTick(() => $refs.inputRtnQty?.focus())" />
@@ -556,7 +552,7 @@ new class extends Component {
                         @forelse ($dataRtnObat as $item)
                             <tr wire:key="rtn-obat-ri-{{ $item['riobat_no'] ?? $loop->index }}" class="transition hover:bg-surface-soft dark:hover:bg-gray-800/40">
                                 <td class="px-4 py-1.5 font-mono text-sm text-muted whitespace-nowrap">{{ $item['riobat_date'] ?? '-' }}</td>
-                                <td class="px-4 py-1.5 text-ink dark:text-gray-200 whitespace-nowrap">{{ $item['product_name'] ?? $item['product_id'] }}</td>
+                                <td class="px-4 py-1.5 text-ink dark:text-gray-200"><span class="text-muted dark:text-gray-400">{{ $item['product_id'] }} -</span> {{ $item['product_name'] ?? '-' }}</td>
                                 <td class="px-4 py-1.5 text-right text-body dark:text-gray-300">{{ $item['riobat_qty'] ?? 0 }}</td>
                                 <td class="px-4 py-1.5 text-right text-body dark:text-gray-300 whitespace-nowrap">Rp {{ number_format($item['riobat_price'] ?? 0) }}</td>
                                 <td class="px-4 py-1.5 font-semibold text-right text-red-600 dark:text-red-400 whitespace-nowrap">
@@ -590,7 +586,7 @@ new class extends Component {
                         <tfoot class="border-t border-hairline bg-surface-soft dark:bg-gray-800/50 dark:border-gray-700">
                             <tr>
                                 <td colspan="4" class="px-4 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total Return</td>
-                                <td class="px-4 py-3 text-sm font-bold text-right text-red-600 dark:text-red-400">
+                                <td class="px-4 py-3 text-sm font-bold text-right whitespace-nowrap text-red-600 dark:text-red-400">
                                     -Rp {{ number_format(collect($dataRtnObat)->sum(fn($i) => ($i['riobat_qty'] ?? 0) * ($i['riobat_price'] ?? 0))) }}
                                 </td>
                                 <td></td>
@@ -626,7 +622,7 @@ new class extends Component {
                     <tbody class="divide-y divide-hairline-soft dark:divide-gray-800">
                         @foreach ($rowsBelumDikirim->groupBy('product_id') as $rowsProduk)
                             <tr>
-                                <td class="px-4 py-1.5 text-ink dark:text-gray-200">{{ $rowsProduk->first()['product_name'] ?? $rowsProduk->first()['product_id'] }}</td>
+                                <td class="px-4 py-1.5 text-ink dark:text-gray-200"><span class="text-muted dark:text-gray-400">{{ $rowsProduk->first()['product_id'] }} -</span> {{ $rowsProduk->first()['product_name'] ?? '-' }}</td>
                                 <td class="px-4 py-1.5 text-right text-body dark:text-gray-300">{{ $rowsProduk->sum('riobat_qty') }}</td>
                             </tr>
                         @endforeach

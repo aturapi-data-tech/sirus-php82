@@ -74,14 +74,14 @@ new class extends Component {
 
         $keyword = trim($this->search);
 
-        // minimal 2 char
-        if (mb_strlen($keyword) < 2) {
+        // minimal 2 huruf; kode 1 angka tetap dicari
+        if (mb_strlen($keyword) < 2 && !ctype_digit($keyword)) {
             $this->closeAndResetList();
             return;
         }
 
-        // ===== 1) exact match by kab_id =====
-        if (ctype_digit($keyword)) {
+        // ===== 1) exact match by kab_id ===== (kode 1 angka tampil sebagai pilihan — jangan langsung terpilih saat user baru mau mengetik "11")
+        if (ctype_digit($keyword) && mb_strlen($keyword) > 1) {
             $query = DB::table('rsmst_kabupatens')->select('rsmst_kabupatens.kab_id', 'rsmst_kabupatens.kab_name', 'rsmst_propinsis.prop_id', 'rsmst_propinsis.prop_name')->join('rsmst_propinsis', 'rsmst_propinsis.prop_id', 'rsmst_kabupatens.prop_id')->where('rsmst_kabupatens.kab_id', $keyword);
 
             // Jika ada filter propinsi, tambahkan ke query
@@ -108,8 +108,9 @@ new class extends Component {
         $query = DB::table('rsmst_kabupatens')
             ->select('rsmst_kabupatens.kab_id', 'rsmst_kabupatens.kab_name', 'rsmst_propinsis.prop_id', 'rsmst_propinsis.prop_name')
             ->join('rsmst_propinsis', 'rsmst_propinsis.prop_id', 'rsmst_kabupatens.prop_id')
-            ->where(function ($q) use ($searchTerm) {
-                $q->whereRaw("REPLACE(UPPER(CONCAT('kab', kab_name)), ' ', '') LIKE ?", ['%' . $searchTerm . '%'])->orWhereRaw("REPLACE(UPPER(CONCAT('prop', prop_name)), ' ', '') LIKE ?", ['%' . $searchTerm . '%']);
+            ->where(function ($subQuery) use ($searchTerm, $keyword) {
+                $subQuery->whereRaw("REPLACE(UPPER(CONCAT('kab', kab_name)), ' ', '') LIKE ?", ['%' . $searchTerm . '%'])->orWhereRaw("REPLACE(UPPER(CONCAT('prop', prop_name)), ' ', '') LIKE ?", ['%' . $searchTerm . '%'])
+                    ->orWhere('rsmst_kabupatens.kab_id', $keyword);
             })
             ->orderBy('prop_name')
             ->orderBy('kab_name')

@@ -311,8 +311,8 @@ new class extends Component {
             {{-- FOOTER — layar formulir pakai x-modul-dokumen.footer; layar daftar pasien bergaya sama
                  (mode daftar komponen berisi teks "Isi Formulir Baru" yang tak berlaku di sini). --}}
             @if (!empty($pasienTerpilih))
-                <x-modul-dokumen.footer :formulir="true" kembali="batalPilihPasien" simpan="simpan"
-                    labelSimpan="Simpan & Lanjut Entri Obat">
+                <x-modul-dokumen.footer simpan="simpan" labelSimpan="Simpan & Lanjut Entri Obat"
+                    kembali="batalPilihPasien">
                     Setelah tersimpan, layar Administrasi terbuka untuk entri obat.
                 </x-modul-dokumen.footer>
             @else

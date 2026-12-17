@@ -17,13 +17,15 @@ new class extends Component {
     public ?int $rjNo = null;
     public bool $disabled = false;
     public bool $isFormLocked = false;
+    /** EMR-nya yang terkunci (bukan suratnya): Buka Kunci & Hapus ikut tertutup. */
+    public bool $emrTerkunci = false;
 
     /** Surat kematian = satu per kunjungan (pasien meninggal sekali), jadi single-entry. */
     public array $newForm = [];
     public bool $sudahAda = false;
     public bool $isFinal = false;
 
-    /** Data screening yang jadi dasar surat — read-only, dipakai prefill & gate P0. */
+    /** Data screening — read-only, dipakai prefill pasien yang sudah meninggal saat datang. */
     public array $screening = [];
 
     public array $renderVersions = [];
@@ -61,7 +63,8 @@ new class extends Component {
         // Record lama bisa kurang key — rapikan lewat default, jangan andalkan ?? di blade.
         $this->newForm = array_replace($this->defaultForm(), is_array($tersimpan) ? $tersimpan : []);
 
-        $this->isFormLocked = $this->checkEmrUGDStatus($this->rjNo) || $this->disabled || $this->isFinal;
+        $this->emrTerkunci = $this->checkEmrUGDStatus($this->rjNo) || $this->disabled;
+        $this->isFormLocked = $this->emrTerkunci || $this->isFinal;
 
         // Prefill dari Screening — hanya untuk surat yang BELUM tersimpan, supaya tak
         // menimpa koreksi manual dokter pada surat yang sudah dibuat.
@@ -69,20 +72,6 @@ new class extends Component {
             $this->newForm['tanggalMeninggal'] = $this->screening['waktuMeninggal'] ?? '';
             $this->newForm['nomorSurat'] = NomorSuratKematian::generate();
         }
-    }
-
-    /* ===============================
-     | GATE P0
-     =============================== */
-
-    /**
-     * Surat kematian hanya relevan bila screening menyimpulkan P0. Gate-nya dibaca dari
-     * hasil tersimpan (triaseSaran), BUKAN dihitung ulang di sini — logika triase tetap
-     * satu sumber di form Screening (hitungTriase()).
-     */
-    public function isPasienMeninggal(): bool
-    {
-        return ($this->screening['triaseSaran'] ?? '') === 'P0';
     }
 
     /* ===============================
@@ -158,11 +147,6 @@ new class extends Component {
             return;
         }
 
-        if (!$this->isPasienMeninggal()) {
-            $this->dispatch('toast', type: 'error', message: 'Surat kematian hanya untuk pasien dengan hasil screening P0.');
-            return;
-        }
-
         $this->validateWithToast();
         $this->persist(false, 'Simpan draft');
     }
@@ -174,11 +158,6 @@ new class extends Component {
     public function ttdDokter(): void
     {
         if ($this->isFormLocked) {
-            return;
-        }
-
-        if (!$this->isPasienMeninggal()) {
-            $this->dispatch('toast', type: 'error', message: 'Surat kematian hanya untuk pasien dengan hasil screening P0.');
             return;
         }
 
@@ -208,6 +187,87 @@ new class extends Component {
     }
 
     /* ===============================
+     | BUKA KUNCI & HAPUS
+     =============================== */
+    /** Mencabut kunci + TTD dokter; surat kembali draft untuk dikoreksi, nomor suratnya tetap. */
+    public function bukaKunci(string $createdAt): void
+    {
+        // Guard SERVER — guard blade saja bisa ditembus lewat wire:click.
+        if (!auth()->user()?->can('ugd.dokumen.bukaKunci')) {
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berwenang membuka kunci.');
+            return;
+        }
+
+        $this->ubahSuratTersimpan(
+            $createdAt,
+            fn(array $surat) => array_replace($surat, ['isFinal' => false, 'dokterPenerang' => '', 'dokterPenerangCode' => '', 'dokterPenerangDate' => '']),
+            'Buka kunci (TTD dokter dicabut)',
+            'Kunci dibuka — surat kembali draft & TTD dokter dicabut.',
+        );
+    }
+
+    /** Membatalkan surat yang keliru dibuat. Yang sudah di-TTD wajib dibuka kuncinya dulu. */
+    public function hapus(string $createdAt): void
+    {
+        if (!auth()->user()?->can('ugd.dokumen.hapus')) {
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berwenang menghapus surat.');
+            return;
+        }
+
+        $this->ubahSuratTersimpan(
+            $createdAt,
+            function (array $surat) {
+                if (!empty($surat['isFinal'])) {
+                    throw new \RuntimeException('Surat sudah ditandatangani. Buka kuncinya dulu sebelum menghapus.');
+                }
+                return null;
+            },
+            'Hapus',
+            'Surat kematian dihapus.',
+        );
+    }
+
+    /** $ubah menerima surat dari DB dan mengembalikan isi barunya; null = surat dihapus. */
+    private function ubahSuratTersimpan(string $createdAt, callable $ubah, string $aksi, string $pesan): void
+    {
+        if ($this->checkEmrUGDStatus($this->rjNo) || $this->disabled) {
+            $this->dispatch('toast', type: 'error', message: 'EMR pasien terkunci, surat tidak dapat diubah.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($createdAt, $ubah, $aksi) {
+                $this->lockUGDRow($this->rjNo);
+
+                $data = $this->findDataUGD($this->rjNo) ?: [];
+                $surat = $data['suratKematianUGD'] ?? [];
+                if (empty($surat) || ($surat['createdAt'] ?? '') !== $createdAt) {
+                    throw new \RuntimeException('Surat tidak ditemukan atau sudah diubah petugas lain. Muat ulang halaman.');
+                }
+
+                $suratBaru = $ubah($surat);
+                if ($suratBaru === null) {
+                    unset($data['suratKematianUGD']);
+                } else {
+                    $data['suratKematianUGD'] = $suratBaru;
+                }
+                $this->updateJsonUGD($this->rjNo, $data);
+                $this->appendAdminLogUGD((int) $this->rjNo, 'Surat Keterangan Kematian — ' . $aksi . ' (No. ' . (($surat['nomorSurat'] ?? '') ?: '-') . ') oleh ' . (auth()->user()->myuser_name ?? '-'), 'MR');
+            });
+
+            $this->muatData();
+            $this->resetValidation();
+            $this->incrementVersion('modal-surat-kematian-ugd');
+            $this->dispatch('toast', type: 'success', message: $pesan);
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal: ' . $e->getMessage());
+        }
+    }
+
+    /* ===============================
      | PERSIST
      =============================== */
     private function persist(bool $final, string $aksi): void
@@ -222,11 +282,18 @@ new class extends Component {
                 }
 
                 // Surat ter-TTD = dokumen legal, tak boleh ditimpa diam-diam oleh request lain.
+                if ($this->sudahAda && empty($data['suratKematianUGD'])) {
+                    throw new \RuntimeException('Surat ini sudah dihapus petugas lain, simpan dibatalkan.');
+                }
                 if (!empty($data['suratKematianUGD']['isFinal'])) {
                     throw new \RuntimeException('Surat sudah ditandatangani dan dikunci.');
                 }
 
                 $entry = $this->newForm;
+                if (!$final) {
+                    // Draft tidak boleh membawa stempel TTD.
+                    $entry = array_replace($entry, ['dokterPenerang' => '', 'dokterPenerangCode' => '', 'dokterPenerangDate' => '']);
+                }
                 $entry['isFinal'] = $final;
                 $entry['createdAt'] = $data['suratKematianUGD']['createdAt'] ?? Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
                 // Stempel versi klausul hanya sekali, saat record dibuat.
@@ -274,12 +341,9 @@ new class extends Component {
 <div>
     {{-- ══ SUMMARY CARD (inline) ══ --}}
     <x-modul-dokumen.kartu judul="Surat Keterangan Kematian"
-        :nonaktif="$disabled || !$rjNo"
-        :tampilTombol="$this->isPasienMeninggal()">
+        :nonaktif="$disabled || !$rjNo">
         <x-slot:badge>
-            @if (!$this->isPasienMeninggal())
-                <x-badge class="shrink-0 whitespace-nowrap" variant="warning">Tidak berlaku</x-badge>
-            @elseif (!$sudahAda)
+            @if (!$sudahAda)
                 <x-badge class="shrink-0 whitespace-nowrap" variant="warning">Belum ada</x-badge>
             @elseif ($isFinal)
                 <x-badge class="shrink-0 whitespace-nowrap" variant="success">Ditandatangani</x-badge>
@@ -292,48 +356,46 @@ new class extends Component {
                 <x-cetak-button wire:click="cetak" label="Cetak" />
             @endif
         </x-slot:tombolLain>
-        @if (!$this->isPasienMeninggal())
-            {{-- Gate P0: jelaskan KENAPA tak bisa, jangan cuma sembunyikan tombolnya --}}
-            <p class="text-base text-muted dark:text-gray-400">
-                Surat keterangan kematian hanya dapat dibuat bila hasil <strong>Screening UGD</strong> adalah
-                <strong>P0 (Meninggal)</strong> — yaitu ada tanda henti jantung-nafas dan dokter sudah mengisi
-                pernyataan meninggal di form Screening.
-            </p>
-        @else
-            <p class="text-base text-muted dark:text-gray-400">
-                Surat keterangan kematian yang diterbitkan rumah sakit untuk pasien meninggal di IGD. Nomor surat,
-                sebab kematian, dan tanda tangan dokter diisi di formulir. Sekali ditandatangani, surat terkunci.
-            </p>
+        <p class="text-base text-muted dark:text-gray-400">
+            Surat keterangan kematian yang diterbitkan rumah sakit untuk pasien meninggal di IGD. Nomor surat,
+            sebab kematian, dan tanda tangan dokter diisi di formulir. Sekali ditandatangani, surat terkunci.
+        </p>
 
-            @if ($sudahAda && !empty($newForm['nomorSurat']))
-                <div class="overflow-x-auto">
-                    <h4 class="mb-2 text-sm font-semibold text-body dark:text-gray-300">Surat Tersimpan</h4>
-                    <table class="min-w-full text-sm border rounded-lg border-hairline dark:border-gray-700">
-                        <thead class="bg-surface-soft dark:bg-gray-800">
-                            <tr>
-                                <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">No. Surat</th>
-                                <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Waktu Meninggal</th>
-                                <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Dokter</th>
-                                <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr class="border-t border-hairline dark:border-gray-700">
-                                <td class="px-3 py-2 text-body dark:text-gray-300">{{ $newForm['nomorSurat'] }}</td>
-                                <td class="px-3 py-2 text-body dark:text-gray-300">{{ $newForm['tanggalMeninggal'] ?: '-' }}</td>
-                                <td class="px-3 py-2 text-body dark:text-gray-300">{{ $newForm['dokterPenerang'] ?: '-' }}</td>
-                                <td class="px-3 py-2">
-                                    @if ($isFinal)
-                                        <x-badge variant="success">Ditandatangani</x-badge>
-                                    @else
-                                        <x-badge variant="warning">Draft</x-badge>
-                                    @endif
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            @endif
+        @if ($sudahAda && !empty($newForm['nomorSurat']))
+            <div class="overflow-x-auto">
+                <h4 class="mb-2 text-sm font-semibold text-body dark:text-gray-300">Surat Tersimpan</h4>
+                <table class="min-w-full text-sm border rounded-lg border-hairline dark:border-gray-700">
+                    <thead class="bg-surface-soft dark:bg-gray-800">
+                        <tr>
+                            <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">No. Surat</th>
+                            <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Waktu Meninggal</th>
+                            <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Dokter</th>
+                            <th class="px-3 py-2 font-semibold text-left text-body dark:text-gray-300">Status</th>
+                            <th class="px-3 py-2 font-semibold text-right text-body dark:text-gray-300">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="border-t border-hairline dark:border-gray-700">
+                            <td class="px-3 py-2 text-body dark:text-gray-300">{{ $newForm['nomorSurat'] }}</td>
+                            <td class="px-3 py-2 text-body dark:text-gray-300">{{ $newForm['tanggalMeninggal'] ?: '-' }}</td>
+                            <td class="px-3 py-2 text-body dark:text-gray-300">{{ $newForm['dokterPenerang'] ?: '-' }}</td>
+                            <td class="px-3 py-2">
+                                @if ($isFinal)
+                                    <x-badge variant="success">Ditandatangani</x-badge>
+                                @else
+                                    <x-badge variant="warning">Draft</x-badge>
+                                @endif
+                            </td>
+                            <td class="px-3 py-2">
+                                <x-modul-dokumen.aksi-entri jalur="ugd" :kunci="$newForm['createdAt']" :final="$isFinal" :terkunci="$emrTerkunci"
+                                    lanjut="" lihat="" cetak="" :hapusHanyaDraft="true" judulBukaKunci="Buka Kunci Surat Kematian"
+                                    pesanBukaKunci="TTD dokter akan dicabut & surat kembali menjadi draft untuk dikoreksi. Lanjutkan?"
+                                    konfirmasiHapus="Yakin hapus surat kematian ini?" />
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         @endif
     </x-modul-dokumen.kartu>
 
@@ -361,7 +423,8 @@ new class extends Component {
                     <div
                         class="p-6 space-y-4 border shadow-sm bg-canvas border-hairline sm:p-8 rounded-2xl dark:bg-gray-900 dark:border-gray-700">
 
-                        {{-- Ringkasan dari Screening (read-only) --}}
+                        {{-- Ringkasan dari Screening (read-only), hanya bila pasien sudah meninggal saat datang --}}
+                        @if (($screening['triaseSaran'] ?? '') === 'P0')
                         <div
                             class="px-3 py-2 text-base border rounded-lg bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-200">
                             Dasar surat ini: hasil Screening UGD <strong>P0 — Meninggal</strong>.
@@ -372,6 +435,7 @@ new class extends Component {
                                 Dinyatakan oleh <strong>{{ $screening['dokterPenyataMeninggal'] }}</strong>.
                             @endif
                         </div>
+                        @endif
 
                 <div class="grid grid-cols-2 gap-4">
                     <div>

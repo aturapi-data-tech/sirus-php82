@@ -10,6 +10,7 @@
 // TTD bisa menyusul antar user/sesi (tiap TTD langsung tersimpan ke DB).
 // bukaKunci() = cabut status final + RESET KETIGA TTD (proses TTD diulang dari awal).
 
+use Livewire\Attributes\On;
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
@@ -114,11 +115,8 @@ new class extends Component {
     // null = sedang membuat entri baru.
     public ?string $editingKey = null;
 
-    // Layar aktif di modal: 'daftar' (grid entri) atau 'form' (tambah/edit/lihat).
-    // Formulir sengaja tidak nongkrong bersama daftarnya: dulu ia ikut tampil terus lalu
-    // dikosongkan diam-diam sesudah tersimpan, dan petugas yang mengira itu masih formulir
-    // yang tadi diisi mengetik ulang — tersimpan sebagai draft baru.
-    public string $layar = 'daftar';
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
 
     // true = entri terkunci sedang ditampilkan di form dalam mode read-only (lihat saja, tak bisa edit).
     public bool $viewOnly = false;
@@ -146,31 +144,44 @@ new class extends Component {
      =============================== */
     public function openModal(): void
     {
-        if (!$this->riHdrNo || $this->disabled) {
+        if (!$this->riHdrNo || $this->disabled || !$this->bacaUlangDokumen()) {
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
             return;
         }
 
-        $this->resetNewForm();
-        $this->editingKey = null;
-        $this->viewOnly = false;
-        $this->resetValidation();
-        $this->layar = 'daftar';
+        $this->cancelEdit();
+        $this->bukaFormulir();
+    }
 
+    /** Daftar dibaca ulang dari DB: petugas lain bisa saja sudah menambah, mengubah, atau mengunci entri. */
+    private function bacaUlangDokumen(): bool
+    {
         $data = $this->findDataRI($this->riHdrNo);
         if (!$data) {
             $this->dispatch('toast', type: 'error', message: 'Data RI tidak ditemukan.');
-            return;
+            return false;
         }
-
         $this->muatDariDokumen($data);
         $this->isFormLocked = $this->checkEmrRIStatus($this->riHdrNo) || $this->disabled;
-        $this->incrementVersion('modal-pengkajian-pre-op-ri');
 
+        return true;
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, lanjutan draft, atau hanya lihat). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
         $this->dispatch('open-modal', name: "rm-pengkajian-pre-op-ri-{$this->riHdrNo}");
     }
 
+    /** Dipanggil sesudah simpan/kunci, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
     public function closeModal(): void
     {
+        $this->cancelEdit();
+        $this->dispatch('pengkajian-pre-op-ri-bersih');
         $this->dispatch('close-modal', name: "rm-pengkajian-pre-op-ri-{$this->riHdrNo}");
     }
 
@@ -334,11 +345,13 @@ new class extends Component {
     }
 
     // Simpan entri (add/update by createdAt) dengan status $finalized. Dipakai draft & kunci.
-    private function persistEntry(string $key, bool $finalized, string $logVerb): void
+    // Pre medikasi / cairan / obat SELALU diambil dari DB (bukan dari layar) lalu diubah lewat $ubahRows, supaya
+    // baris yang baru ditambahkan petugas lain di lembar yang sama tidak tertimpa.
+    private function persistEntry(string $key, bool $finalized, string $logVerb, ?callable $ubahRows = null): void
     {
         $entry = $this->buildEntry($key, $finalized);
 
-        DB::transaction(function () use ($entry, $key, $logVerb) {
+        DB::transaction(function () use ($entry, $key, $logVerb, $ubahRows) {
             $this->lockRIRow($this->riHdrNo);
 
             $fresh = $this->findDataRI($this->riHdrNo) ?: [];
@@ -351,6 +364,21 @@ new class extends Component {
 
             $list = $fresh[$this->jsonKey];
             $idx = collect($list)->search(fn($it) => ($it['createdAt'] ?? '') === $key);
+            if ($idx === false && $this->editingKey) {
+                throw new \RuntimeException('Lembar ini sudah dihapus petugas lain, simpan dibatalkan.');
+            }
+            $tersimpan = $idx === false ? [] : array_values($list[$idx]['persiapanObatCairan'] ?? []);
+            $entry['persiapanObatCairan'] = $ubahRows ? $ubahRows($tersimpan) : $tersimpan;
+            // Tambah/hapus baris tidak boleh menyentuh TTD: ketiga pihak menandatangani dari layar berbeda.
+            if ($ubahRows && $idx !== false) {
+                foreach (self::TTD_ROLES as $pihak) {
+                    foreach (['', 'Code', 'Date'] as $akhiran) {
+                        $kolomTtd = $pihak['field'] . $akhiran;
+                        $entry[$kolomTtd] = $list[$idx][$kolomTtd] ?? '';
+                        $this->newForm[$kolomTtd] = $entry[$kolomTtd];
+                    }
+                }
+            }
             if ($idx === false) {
                 $list[] = $entry;
             } else {
@@ -363,18 +391,31 @@ new class extends Component {
 
             $this->updateJsonRI((int) $this->riHdrNo, $fresh);
             $this->muatDariDokumen($fresh);
+            $this->newForm['persiapanObatCairan'] = $entry['persiapanObatCairan'];
 
             $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Pengkajian Pre Operasi — ' . ($entry['rencanaOperasi'] ?: '-') . ' (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
+    }
+
+    /** Baris di kolom entri yang belum ditambahkan ke tabel — hilang kalau modal ditutup sesudah simpan. */
+    private function adaBarisBelumDitambahkan(): bool
+    {
+        return filled($this->persiapanJenis) || filled($this->persiapanNama);
     }
 
     /* ===============================
      | SIMPAN DRAFT (nyicil, tanpa wajib TTD)
      =============================== */
+    #[On('simpan-pengkajian-pre-op-ri')]
     public function saveDraft(): void
     {
         if ($this->isFormLocked || $this->viewOnly) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menyimpan.');
+            return;
+        }
+        if ($this->adaBarisBelumDitambahkan()) {
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaIntiPreOp()) {
@@ -386,8 +427,7 @@ new class extends Component {
 
         try {
             $this->persistEntry($key, false, 'Simpan draft');
-            $this->editingKey = $key; // lanjut edit entri yang sama, tidak buat duplikat
-            $this->incrementVersion('modal-pengkajian-pre-op-ri');
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Draft tersimpan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -419,6 +459,10 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
         }
+        if ($this->adaBarisBelumDitambahkan()) {
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
+            return;
+        }
         $info = self::TTD_ROLES[$role] ?? null;
         if (!$info) {
             return;
@@ -439,12 +483,11 @@ new class extends Component {
         try {
             $this->persistEntry($key, $finalized, 'TTD ' . $info['label'] . ($finalized ? ' + Kunci' : ''));
             if ($finalized) {
-                $this->resetNewForm();
-                $this->editingKey = null;
-                $this->viewOnly = false;
+                $this->closeModal();
                 $this->dispatch('toast', type: 'success', message: 'Ketiga TTD lengkap — pengkajian terkunci.');
             } else {
                 $this->editingKey = $key; // lanjut di entri yang sama, TTD lain menyusul
+                $this->dispatch('pengkajian-pre-op-ri-bersih'); // sudah tersimpan di DB
                 $this->dispatch('toast', type: 'success', message: 'TTD ' . $info['label'] . ' tersimpan. Entri terkunci otomatis setelah ketiga TTD lengkap.');
             }
             $this->incrementVersion('modal-pengkajian-pre-op-ri');
@@ -568,7 +611,7 @@ new class extends Component {
     /* ===============================
      | EDIT / LIHAT / BATAL entri
      =============================== */
-    // Muat 1 entri ke form atas (dipakai edit draft & lihat entri terkunci).
+    // Muat 1 entri ke formulir (dipakai edit draft & lihat entri terkunci).
     private function hydrateFormFromEntry(array $entry, string $key): void
     {
         foreach ($this->newForm as $k => $v) {
@@ -581,6 +624,9 @@ new class extends Component {
 
     public function editEntry(string $key): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
@@ -598,11 +644,15 @@ new class extends Component {
         $this->viewOnly = false;
         $this->hydrateFormFromEntry($entry, $key);
         $this->dispatch('toast', type: 'info', message: 'Draft dimuat untuk dilanjutkan.');
+        $this->bukaFormulir();
     }
 
-    // Lihat entri terkunci: muat ke form atas dalam mode read-only.
+    // Lihat entri terkunci: muat ke formulir dalam mode read-only.
     public function viewEntry(string $key): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->preOpList)->firstWhere('createdAt', $key);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Entri tidak ditemukan.');
@@ -612,6 +662,7 @@ new class extends Component {
         $this->viewOnly = true;
         $this->hydrateFormFromEntry($entry, $key);
         $this->dispatch('toast', type: 'info', message: 'Menampilkan entri terkunci (hanya lihat).');
+        $this->bukaFormulir();
     }
 
     public function cancelEdit(): void
@@ -623,34 +674,14 @@ new class extends Component {
         $this->incrementVersion('modal-pengkajian-pre-op-ri');
     }
 
-    /** Layar formulir sedang tampil? Saat terkunci, formulir tak pernah dirender. */
-    public function diForm(): bool
-    {
-        return !$this->isFormLocked && ($this->viewOnly || $this->editingKey !== null || $this->layar === 'form');
-    }
-
-    /** Buka formulir kosong untuk entri baru. */
-    public function tambahEntri(): void
-    {
-        if ($this->isFormLocked || $this->disabled) {
-            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
-            return;
-        }
-        $this->cancelEdit();     // kosongkan formulir (sekaligus balik ke daftar)…
-        $this->layar = 'form';   // …lalu naikkan formulirnya
-    }
-
-    /** Tutup formulir, kembali ke daftar entri. Formulir selalu ditinggalkan kosong. */
-    public function kembaliKeDaftar(): void
-    {
-        $this->cancelEdit();
-    }
-
     /* ===============================
      | CETAK (inline stream PDF, by createdAt)
      =============================== */
     public function cetak(string $createdAt)
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->preOpList)->firstWhere('createdAt', $createdAt);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Data pengkajian tidak ditemukan.');
@@ -730,6 +761,7 @@ new class extends Component {
 
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Pengkajian Pre Operasi — ' . $createdAt, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ri-data', riHdrNo: $this->riHdrNo);
 
             // Jika entri yang dihapus sedang di form, kosongkan form.
             if ($this->editingKey === $createdAt) {
@@ -795,10 +827,11 @@ new class extends Component {
         $this->persiapanTglJam = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
     }
 
-    public function addPersiapan(): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function addPersiapan(): bool
     {
         if ($this->isFormLocked || $this->viewOnly) {
-            return;
+            return false;
         }
 
         // validate() didahulukan supaya field yang kosong tetap ditandai merah.
@@ -806,9 +839,11 @@ new class extends Component {
             [
                 'persiapanJenis' => ['required', 'string'],
                 'persiapanNama' => ['required', 'string', 'max:200'],
-                'persiapanTglJam' => ['required', 'string'],
+                'persiapanTglJam' => ['required', 'date_format:d/m/Y H:i:s'],
             ],
-            [],
+            [
+                'persiapanTglJam.date_format' => ':attribute harus berformat dd/mm/yyyy HH:mm:ss.',
+            ],
             [
                 'persiapanJenis' => 'Jenis',
                 'persiapanNama' => 'Nama / Keterangan',
@@ -816,14 +851,28 @@ new class extends Component {
             ],
         );
 
-        $list = array_values($this->newForm['persiapanObatCairan'] ?? []);
-        $list[] = [
+        $barisBaru = [
             'jenis' => $this->persiapanJenis,
             'nama' => $this->persiapanNama,
             'tglJam' => $this->persiapanTglJam,
+            'petugas' => auth()->user()->myuser_name ?? '',
+            'petugasCode' => auth()->user()->myuser_code ?? '',
         ];
-        $this->newForm['persiapanObatCairan'] = $list;
 
+        $tersimpan = $this->simpanPerubahanBaris(
+            fn(array $rows) => [...$rows, $barisBaru],
+            'Tambah ' . $this->persiapanJenis . ' ' . $this->persiapanNama,
+            'Pre medikasi / cairan / obat tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->resetPersiapanInput();
+        }
+
+        return $tersimpan;
+    }
+
+    private function resetPersiapanInput(): void
+    {
         $this->persiapanJenis = '';
         $this->persiapanNama = '';
         $this->persiapanTglJam = '';
@@ -834,9 +883,52 @@ new class extends Component {
         if ($this->isFormLocked || $this->viewOnly) {
             return;
         }
-        $list = array_values($this->newForm['persiapanObatCairan'] ?? []);
-        unset($list[$index]);
-        $this->newForm['persiapanObatCairan'] = array_values($list);
+        $barisDihapus = array_values($this->newForm['persiapanObatCairan'] ?? [])[$index] ?? null;
+        if (!$barisDihapus) {
+            return;
+        }
+
+        // Dicocokkan lewat ISI baris, bukan nomor urut: petugas lain bisa baru saja mengubah daftarnya.
+        $this->simpanPerubahanBaris(
+            function (array $rows) use ($barisDihapus) {
+                $posisi = array_search($barisDihapus, $rows);
+                if ($posisi !== false) {
+                    unset($rows[$posisi]);
+                }
+                return array_values($rows);
+            },
+            'Hapus ' . ($barisDihapus['jenis'] ?? '') . ' ' . (($barisDihapus['nama'] ?? '') ?: '-'),
+            'Pre medikasi / cairan / obat dihapus.',
+        );
+    }
+
+    /** Tambah/hapus baris langsung tersimpan sebagai draft; isian lain di formulir ikut tersimpan. */
+    private function simpanPerubahanBaris(callable $ubahRows, string $logVerb, string $pesan): bool
+    {
+        $key = $this->editingKey ?: Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+
+        try {
+            $this->persistEntry($key, false, $logVerb, $ubahRows);
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+            return false;
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan pre medikasi / cairan / obat: ' . $e->getMessage());
+            return false;
+        }
+
+        $this->editingKey = $key;
+        $this->dispatch('pengkajian-pre-op-ri-bersih');
+        $this->dispatch('toast', type: 'success', message: $pesan);
+
+        return true;
+    }
+
+    /** Tombol × di kotak isian. */
+    public function batalPersiapan(): void
+    {
+        $this->resetPersiapanInput();
+        $this->resetValidation();
     }
 
     /* ===============================
@@ -898,7 +990,7 @@ new class extends Component {
             'ttdDokterOperatorCode' => '',
             'ttdDokterOperatorDate' => '',
         ];
-        $this->layar = 'daftar';   // mengosongkan formulir = kembali ke daftar
+        $this->reset(['persiapanJenis', 'persiapanNama', 'persiapanTglJam']);
     }
 
     protected function resetForm(): void
@@ -909,7 +1001,6 @@ new class extends Component {
         $this->resetNewForm();
         $this->editingKey = null;
         $this->viewOnly = false;
-        $this->layar = 'daftar';
     }
 };
 ?>
@@ -921,44 +1012,25 @@ new class extends Component {
     <x-modul-dokumen.kartu judul="Pengkajian Pre Operasi"
         :jumlah="$preOpCount"
         satuan="pengkajian"
-        :nonaktif="$disabled || !$riHdrNo">
+        tombol="Isi Formulir Baru" :nonaktif="$disabled || !$riHdrNo || $isFormLocked">
         <x-slot:deskripsi>Persiapan pasien & serah-terima ruangan → OK (RM 49): keadaan pra bedah, persiapan pasien (puasa/cukur/premedikasi), kelengkapan administrasi yang disertakan ke kamar operasi. Tiap entri = 1 pengkajian; simpan draft dulu lalu kunci lewat TTD.</x-slot:deskripsi>
-        @if ($preOpCount > 0)
-            <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-                <table class="min-w-full text-sm">
-                    <thead class="bg-surface-card dark:bg-gray-800">
-                        <tr class="text-xs font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                            <th class="px-3 py-2 border-b">Tanggal</th>
-                            <th class="px-3 py-2 border-b">Rencana Operasi</th>
-                            <th class="px-3 py-2 border-b">TTD (3 Pihak)</th>
-                            <th class="px-3 py-2 text-center border-b">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (collect($preOpList)->sortByDesc(fn($entri) => strtotime(strtr(($entri['tanggal'] ?? '') ?: ($entri['createdAt'] ?? ''), '/', '-')))->values()->all() as $entry)
-                            @php $entryTtdCount = collect(['ttdPerawatRuangan', 'ttdPerawatKamarBedah', 'ttdDokterOperator'])->filter(fn($ttdKey) => !empty($entry[$ttdKey]))->count(); @endphp
-                            <tr class="border-b border-hairline dark:border-gray-700">
-                                <td class="px-3 py-2 font-medium text-ink dark:text-gray-200">{{ $entry['createdAt'] ?? '-' }}</td>
-                                <td class="px-3 py-2 text-muted dark:text-gray-400">{{ $entry['rencanaOperasi'] ? \Illuminate\Support\Str::limit($entry['rencanaOperasi'], 45) : '-' }}</td>
-                                <td class="px-3 py-2 text-muted dark:text-gray-400">
-                                    <x-badge :variant="$entryTtdCount === 3 ? 'success' : 'warning'">{{ $entryTtdCount }}/3 TTD</x-badge>
-                                </td>
-                                <td class="px-3 py-2 text-center">
-                                    <x-modul-dokumen.status-entri :final="$this->entryIsFinal($entry)" />
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        @endif
+
+        @include('pages.transaksi.ri.emr-ri.modul-dokumen.pengkajian-pre-op-ri.rm-pengkajian-pre-op-ri-daftar-tersimpan')
+
     </x-modul-dokumen.kartu>
 
     {{-- ══ MODAL FORM ══ --}}
-    <x-modal name="rm-pengkajian-pre-op-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-full"
-            wire:key="{{ $this->renderKey('modal-pengkajian-pre-op-ri', [$riHdrNo ?? 'new']) }}">
-            <x-modul-dokumen.header judul="Pengkajian Pre Operasi"
+    <x-modal name="rm-pengkajian-pre-op-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="rm-pengkajian-pre-op-ri-{{ $riHdrNo ?? 'init' }}" wireKey="rm-pengkajian-pre-op-ri-{{ $riHdrNo ?? 'init' }}-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Pengkajian Pre Operasi', 'saveEvent' => 'simpan-pengkajian-pre-op-ri']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:pengkajian-pre-op-ri-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        <div class="flex flex-col flex-1"
+            wire:key="{{ $this->renderKey('modal-pengkajian-pre-op-ri', [$riHdrNo ?? 'new']) }}"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Pengkajian Pre Operasi"
                 ikon="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
                 jalur="RI" :jumlah="count($preOpList)" :readOnly="$isFormLocked">
                 RM 49 — persiapan pasien & serah-terima ruangan → kamar operasi
@@ -977,7 +1049,7 @@ new class extends Component {
                     @php $formReadOnly = $isFormLocked || $viewOnly; @endphp
 
                     <div
-                        class="{{ $this->diForm() ? 'p-6 sm:p-8 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700' : '' }} space-y-6">
+                        class="p-6 sm:p-8 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700 space-y-6">
 
                         @if ($isFormLocked)
                             <x-modul-dokumen.banner jenis="terkunci" />
@@ -990,8 +1062,7 @@ new class extends Component {
                         @endif
 
                         {{-- ── FORM ENTRI ── --}}
-                        @if ($this->diForm())
-                        <fieldset @disabled($formReadOnly) class="space-y-6">
+                        <fieldset @disabled($formReadOnly) class="min-w-0 space-y-6">
 
                             @include('pages.transaksi.ri.emr-ri.modul-dokumen.pengkajian-pre-op-ri.rm-pengkajian-pre-op-ri-data-operasi')
                             @include('pages.transaksi.ri.emr-ri.modul-dokumen.pengkajian-pre-op-ri.rm-pengkajian-pre-op-ri-keadaan-pra-bedah')
@@ -999,22 +1070,18 @@ new class extends Component {
                             @include('pages.transaksi.ri.emr-ri.modul-dokumen.pengkajian-pre-op-ri.rm-pengkajian-pre-op-ri-persiapan-administrasi')
                             @include('pages.transaksi.ri.emr-ri.modul-dokumen.pengkajian-pre-op-ri.rm-pengkajian-pre-op-ri-site-marking')
                             @include('pages.transaksi.ri.emr-ri.modul-dokumen.pengkajian-pre-op-ri.rm-pengkajian-pre-op-ri-ttd')
-                        @endif
-                        @unless ($this->diForm())
-                        @include('pages.transaksi.ri.emr-ri.modul-dokumen.pengkajian-pre-op-ri.rm-pengkajian-pre-op-ri-daftar-tersimpan')
-                        @endunless
 
                     </div>
                 </div>
             </div>
 
             {{-- FOOTER --}}
-            <x-modul-dokumen.footer :formulir="$this->diForm()" :terkunci="$isFormLocked"
-                :lihat="$viewOnly"
-                :mengedit="$editingKey">
+            <x-modul-dokumen.footer :lihat="$viewOnly || $isFormLocked" :mengedit="$editingKey">
                 Simpan draft dulu; entri otomatis <strong>terkunci</strong> setelah TTD <strong>Perawat Ruangan + Perawat Kamar Bedah + Dokter Operator</strong> lengkap.
             </x-modul-dokumen.footer>
 
         </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
     </x-modal>
 </div>

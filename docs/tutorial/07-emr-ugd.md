@@ -39,7 +39,7 @@ Susunan layar EMR UGD (format SOAP):
 | Bawah **Assessment — Diagnosis** | ICD-10 dan prosedur ICD-9-CM |
 | Bawah **Plan — Perencanaan** | Terapi, TTD-E dokter, tindak lanjut, discharge planning |
 | Kanan bawah **Rekam Medis** | Riwayat kunjungan pasien sebelumnya |
-| Tab bawah | **Penilaian** · **Observasi Lanjutan** ★ · **Pemberian Obat & Cairan** ★ · **Pengeluaran Cairan** · **CPPT** · **SBAR** · **Monitoring Harian** |
+| Tab bawah | **Penilaian** · **Observasi Lanjutan** ★ · **Pemberian Obat, Cairan & Darah** ★ · **Pengeluaran Cairan** · **CPPT** · **SBAR** · **Monitoring Harian** |
 
 Tombol di kaki layar: **Screening** ★, **i-Care** (hanya bila SEP sudah terbit), **Administrasi**,
 **Modul Dokumen**, **Log Aktivitas** (manajer), **E-Resep**, **Cetak E-Resep**, **Rekam Medis Nasional**,
@@ -158,19 +158,24 @@ Tab Pemeriksaan: **Umum** (tanda vital, berat/tinggi badan) · **Anatomi** · **
 
 ## 5. Penilaian (perawat)
 
-Tab **Penilaian** di baris bawah EMR berisi enam sub-tab: **Nyeri** · **Risiko Jatuh** · **Risiko Bunuh Diri** ·
+Semua tab di baris bawah EMR bekerja sama: **riwayat tampil di kartu**, tombol hijau **Isi …** di kanan atas membuka
+jendela isian, dan **Simpan** menyimpan lalu menutup jendela sehingga baris baru langsung terlihat di kartu.
+
+![Tab Penilaian — riwayat di kartu, tombol Isi di kanan atas](img/ugd-21-nyeri-riwayat.jpg)
+
+Tab **Penilaian** berisi enam sub-tab: **Nyeri** · **Risiko Jatuh** · **Risiko Bunuh Diri** ·
 **Dekubitus** · **Gizi** · **Diagnosa Keperawatan**.
 
-Pola semua sub-tab (kecuali Diagnosa Keperawatan) sama:
+Pola semua sub-tab (kecuali Diagnosa Keperawatan) sama. Pilih sub-tabnya, klik **Isi …** (mis. **Isi Nyeri**), lalu:
 
 1. Nyeri, Risiko Jatuh, Risiko Bunuh Diri, Dekubitus: pilih status **Ya** (ada keluhan/risiko) — form lengkap baru
    muncul. Status **Tidak** cukup disimpan begitu saja sebagai catatan "sudah dinilai, tidak ada". (Gizi langsung
    berupa form.)
 2. **Tanggal Penilaian** — klik tombol 🕒 untuk jam sekarang.
 3. Isi item penilaian — **skor & kategori dihitung otomatis** dan tampil di lencana hijau sebelum disimpan.
-4. Klik tombol **Simpan Penilaian …** di sub-tab itu (bukan tombol Simpan di kaki EMR).
+4. Klik **Simpan** di kaki jendela isian (bukan tombol Simpan di kaki EMR).
 
-Setiap simpan menambah satu baris di **Riwayat** di bawah form (tanggal, petugas, skor, kategori). Penilaian
+Setiap simpan menambah satu baris di kartu riwayat (tanggal, petugas, skor, kategori). Penilaian
 boleh **diulang** kapan saja — mis. setelah intervensi atau saat kondisi berubah; baris lama tidak tertimpa.
 Ikon 🗑 menghapus satu baris riwayat.
 
@@ -200,8 +205,6 @@ Ikon 🗑 menghapus satu baris riwayat.
 Di samping skor muncul **siapa yang menangani**: tidak/ringan → *dilaksanakan oleh perawat*; sedang → *dokter umum
 atau DPJP*; berat → *DPJP atau Tim Nyeri RS*. Untuk skala per-aspek, bila ada aspek yang belum dinilai muncul
 peringatan *"Aspek … belum dinilai: …"*.
-
-![Riwayat penilaian nyeri](img/ugd-21-nyeri-riwayat.jpg)
 
 ### Risiko Jatuh
 
@@ -282,14 +285,15 @@ dan semua tampil di **Riwayat Asuhan Keperawatan**. Langkah rincinya sama dengan
 ([Bagian 9 §5](09-emr-rawat-inap.md#5-penilaian-asuhan-keperawatan-observasi)); buka juga **Panduan Pengisian
 Asuhan Keperawatan** di atas form.
 
-![Sub-tab Diagnosa Keperawatan](img/ugd-28-askep.jpg)
+![Jendela Isi Diagnosa Keperawatan — diagnosis, luaran, dan intervensi](img/ugd-28-askep.jpg)
 
 
 ---
 
 ## 6. ★ Observasi Lanjutan & skor EWS (perawat)
 
-Tab **Observasi Lanjutan** dipakai untuk **tanda vital berkala** selama pasien di UGD.
+Tab **Observasi Lanjutan** dipakai untuk **tanda vital berkala** selama pasien di UGD. Klik **Isi Observasi**; **Enter**
+pindah ke isian berikutnya, dan **Enter** di isian terakhir menyimpan.
 
 ![Observasi Lanjutan — skor EWS dipilih otomatis sesuai umur](img/ugd-12-observasi-ews.jpg)
 
@@ -299,6 +303,8 @@ Tab **Observasi Lanjutan** dipakai untuk **tanda vital berkala** selama pasien d
 | Baris tanda vital | Sistolik, diastolik, nadi, nafas, suhu, SpO₂, GCS, GDA, alat O₂, cairan & tetesan | |
 | Baris **Skor EWS** | Pilih varian bila perlu, isi parameter tambahan yang diminta | Varian dipilih otomatis dari umur (neonatus / anak / dewasa). Pasien obstetri: pilih **MEOWS** sendiri |
 | Simpan | Toast menyebut total skor, kategori, dan frekuensi pantau | Toast berwarna peringatan bila ada parameter merah atau skor tinggi |
+
+![Riwayat Observasi Lanjutan di kartu](img/ugd-33-observasi-riwayat.jpg)
 
 Tabel riwayat menampilkan kolom **EWS / Pantau Ulang**: badge warna, kategori, **Respon klinis**
 (siapa yang harus dihubungi), dan jam pantau ulang berikutnya.
@@ -314,7 +320,7 @@ Tabel riwayat menampilkan kolom **EWS / Pantau Ulang**: badge warna, kategori, *
 Klik **Monitoring Harian**, tab paling kanan di deretan tab bawah. Lembarnya sama dengan Rawat Inap: satu lembar = pukul
 **07:00 sampai 06:59 besoknya**. Tanggal yang bisa dipilih hanya dari tanggal masuk sampai tanggal keluar UGD.
 
-- Isinya diambil dari **Observasi Lanjutan**, **Pemberian Obat & Cairan**, **Pengeluaran Cairan**, dan **Penilaian
+- Isinya diambil dari **Observasi Lanjutan**, **Pemberian Obat, Cairan & Darah**, **Pengeluaran Cairan**, dan **Penilaian
   Nyeri**; tidak ada yang diketik di lembar ini.
 - Baris bertanda oranye *belum ada isiannya* (cairan masuk dalam cc dan balance) tercetak **kosong** untuk
   ditulis tangan. Tandanya tidak ikut tercetak.
@@ -322,19 +328,22 @@ Klik **Monitoring Harian**, tab paling kanan di deretan tab bawah. Lembarnya sam
 
 ---
 
-## 7. ★ Pemberian Obat & Cairan
+## 7. ★ Pemberian Obat, Cairan & Darah
 
-Tab **Pemberian Obat & Cairan** mencatat obat/infus yang **diberikan langsung** saat tindakan:
-pilih **Nama Obat / Jenis Cairan**, lalu **Waktu**, Jumlah, Dosis, Rute, Keterangan. **Enter** pindah ke isian
+Tab **Pemberian Obat, Cairan & Darah** mencatat obat/infus yang **diberikan langsung** saat tindakan. Klik **Isi
+Pemberian**, pilih **Nama Obat / Jenis Cairan**, lalu **Waktu**, Jumlah, Dosis, Rute, Keterangan. **Enter** pindah ke isian
 berikutnya; **Enter** di Keterangan menyimpan.
 Tombol salin (**Salin ke form**) memudahkan mencatat pemberian ulang.
+
+**Transfusi darah:** nyalakan **Transfusi Darah**, lalu isi **Jenis Darah**, **Golongan**, **Rhesus**, **Nomor Kantong**,
+dan **Volume (cc)**. Satu entri untuk satu kantong.
 
 > ⚠️ Tab ini adalah **catatan klinis** (siapa memberi apa, kapan, lewat rute apa). Ia **tidak** membuat
 > tagihan obat. Tagihan obat tetap lewat **Administrasi → Obat** atau resep yang dilayani apotek.
 
 ### Pengeluaran Cairan
 
-Tab **Pengeluaran Cairan** mencatat cairan yang **keluar**: **Waktu**, **Jenis Output** (pilih *Urine*, *Muntah*, *NGT*,
+Tab **Pengeluaran Cairan** → **Isi Pengeluaran** mencatat cairan yang **keluar**: **Waktu**, **Jenis Output** (pilih *Urine*, *Muntah*, *NGT*,
 *Drain*, *Feses*, atau ketik jenis lain), **Volume (ml)**, Warna/Karakteristik, Keterangan. Tekan **Enter** di Keterangan
 untuk menyimpan. Jumlah dan kumulatifnya dihitung otomatis di **Monitoring Harian**.
 
@@ -343,8 +352,8 @@ untuk menyimpan. Jumlah dan kumulatifnya dihitung otomatis di **Monitoring Haria
 ## 8. CPPT & SBAR
 
 Dua tab di baris bawah EMR untuk catatan **sesudah** pengkajian awal. Keduanya memakai kotak **S · O · A · P**
-dan tombol simpan **di dalam tab** (**Tambah CPPT** / **Tambah SBAR**) — tombol **Simpan** di kaki EMR **tidak**
-menyimpan CPPT/SBAR.
+yang diisi di jendela sendiri (**Isi CPPT** / **Isi SBAR**) dan disimpan dengan **Simpan** di jendela itu — tombol
+**Simpan** di kaki EMR **tidak** menyimpan CPPT/SBAR.
 
 | Tab | Kapan dipakai |
 |---|---|
@@ -353,20 +362,20 @@ menyimpan CPPT/SBAR.
 
 ### CPPT
 
-1. Klik tab **CPPT**.
+1. Klik tab **CPPT** → **Isi CPPT**.
 2. **Tanggal CPPT** * — klik tombol jam (🕒) untuk mengisi waktu sekarang.
 3. Isi **S — Subjective**, **O — Objective**, **A — Assessment**, **P — Plan** (keempatnya wajib, maks. 2.000
    karakter). Untuk akun **dokter**, kotak *A* terisi otomatis dari diagnosa awal bila masih kosong.
 4. **Instruksi** (opsional) — perintah untuk PPA lain, mis. *"Perawat: pantau SpO2 tiap 30 menit"*.
    **Review** (opsional) — catatan telaah.
-5. Klik **Tambah CPPT** → *"CPPT berhasil ditambahkan."*
+5. Klik **Simpan** → *"CPPT berhasil ditambahkan."* Jendela menutup dan catatan muncul di kartu.
 
-![Form CPPT UGD — tanggal, S-O-A-P, instruksi, Tambah CPPT](img/ugd-14-cppt-form.jpg)
+![Jendela Isi CPPT — tanggal, S-O-A-P, instruksi, Simpan](img/ugd-14-cppt-form.jpg)
 
 Entri tersimpan atas **nama & profesi akun** yang login. Menyimpan dua kali dengan isi & jam yang sama
 ditolak dengan *"CPPT yang sama sudah tersimpan."*
 
-**Riwayat CPPT** di bawah form punya tab **Semua · Dokter · Perawat · Apoteker · Gizi · Penunjang** (angka =
+Kartu **CPPT** punya tab **Semua · Dokter · Perawat · Apoteker · Gizi · Penunjang** (angka =
 jumlah entri). Tiap entri punya tombol:
 
 ![Riwayat CPPT — tombol Cetak, Edit, Review DPJP, Copy, Hapus](img/ugd-15-cppt-riwayat.jpg)
@@ -374,7 +383,7 @@ jumlah entri). Tiap entri punya tombol:
 | Tombol | Siapa | Keterangan |
 |---|---|---|
 | 🖨 **Cetak** | Admin, perawat, apoteker, gizi, lab, radiologi, casemix, MR, TU, supervisor, manager | PDF satu entri |
-| ✏️ **Edit** | **Penulis entri** (atau Admin) | Isi kembali ke form, muncul pita *"Mengedit CPPT milik …"*; tombol berganti **Perbarui CPPT**, **Batal** untuk keluar |
+| ✏️ **Edit** | **Penulis entri** (atau Admin) | Membuka jendela berisi catatan itu dengan pita *"Mengedit CPPT milik …"*; tombolnya menjadi **Perbarui CPPT**, **Tutup** untuk keluar |
 | **Review DPJP** / **Batal Review** | **Dokter UGD** kunjungan ini (atau Admin) | Tanda dokter sudah membaca & menyetujui catatan |
 | ⧉ **Copy** | **Profesi yang sama** (Admin: semua) | Menyalin isi ke form sebagai entri baru — praktis untuk catatan berkala |
 | 🗑 **Hapus** | Admin, Manager Umum, Manager Medis | Fungsional & supervisor tidak bisa, walau pemilik entri |
@@ -393,13 +402,13 @@ empat kotak, masing-masing dengan contoh pengisian di dalam kotak:
 | **A — Assessment** * | Penilaian Anda: masalah / kondisi | *Asma eksaserbasi, perburukan* |
 | **P — Plan** * | Rekomendasi / permintaan | *Mohon visit dokter jaga cito* |
 
-Isi **Tanggal SBAR** (tombol 🕒) → keempat kotak → **Tambah SBAR**.
+Klik **Isi SBAR** → isi **Tanggal SBAR** (tombol 🕒) → keempat kotak → **Simpan**.
 
-![Form SBAR UGD dengan contoh di tiap kotak](img/ugd-16-sbar-form.jpg)
+![Jendela Isi SBAR dengan contoh di tiap kotak](img/ugd-16-sbar-form.jpg)
 
 ![Riwayat SBAR](img/ugd-17-sbar-riwayat.jpg)
 
-Tombol di **Riwayat SBAR** sama dengan CPPT (Cetak, Review DPJP, Edit, Copy, Hapus). Bedanya, hak **hapus**
+Tombol di kartu **SBAR** sama dengan CPPT (Cetak, Review DPJP, Edit, Copy, Hapus). Bedanya, hak **hapus**
 SBAR bawaannya lebih luas: Admin, Manager Umum, Manager Medis, Supervisor Penunjang, Supervisor TU, MR, Casemix.
 
 > 💡 Advis dokter yang diterima lewat telepon dicatat petugas di **P** SBAR; dokter lalu memberi **Review DPJP**
@@ -461,12 +470,21 @@ lewat SATUSEHAT. Sistem mencarikan RS yang mampu menangani pasien dari diagnosa 
 
 ## 11. Modul Dokumen & tanda tangan
 
-Tombol **Modul Dokumen** membuka kumpulan formulir UGD, antara lain: **Surat Keterangan**,
-**Permintaan Rawat Inap**, **Form Transfer UGD → RI**, **General Consent**, **Inform Consent**,
-**Form Penjaminan & Orientasi Kamar**, **Penundaan Pelayanan**, **Penolakan Obat**,
-**Penolakan Resusitasi (DNR)**, **Pulang APS**, **Second Opinion**, **Pelayanan Bedah**,
-**VK / Kebidanan**, **Pelaporan ESO**, **Akhir Hayat**, **Berkas Scan Luar**, **Surat Kematian**.
-Tab yang sudah berisi diberi tanda ✓ atau jumlah entri.
+Tombol **Modul Dokumen** membuka kumpulan formulir UGD. Daftarnya ada di **menu kiri** menurut kelompok:
+
+| Kelompok | Isinya |
+|---|---|
+| **Sudah Terisi** | Dokumen pasien ini yang sudah berisi, dengan jumlah entrinya (muncul bila ada) |
+| **Persetujuan & Penolakan** | General Consent, Inform Consent, Form Penjaminan & Orientasi Kamar, Second Opinion, Penundaan Pelayanan, Penolakan Obat, Penolakan Resusitasi (DNR), Pulang APS |
+| **Pelayanan** | Permintaan Rawat Inap, Form Transfer UGD → RI, Surat Keterangan, Akhir Hayat, Surat Kematian |
+| **Darah & Obat** | Reaksi Transfusi, Pelaporan ESO |
+| **Pelayanan Bedah** | 8 formulir operasi |
+| **VK / Kebidanan** | 12 formulir kebidanan & bayi baru lahir |
+| **Berkas** | Berkas Scan Luar |
+
+![Modul Dokumen UGD — menu kiri dan daftar Inform Consent](img/ic-01-tab-inform-consent.jpg)
+
+Klik nama kelompok untuk membukanya (kelompok lain menutup), atau ketik sebagian nama di **Cari dokumen…**.
 
 Polanya sama dengan rawat jalan: isi → TTD pasien/keluarga → TTD petugas → dokumen **terkunci** dan bisa
 dicetak. Membuka kunci hanya oleh petugas yang diberi hak **Buka Kunci**, dan tercatat di log.
@@ -479,12 +497,12 @@ Rincian tiap formulir (kode RM, penanda tangan, isian wajib) ada di
 
 Yang khusus UGD:
 
-| Tab | Kode | Catatan |
+| Dokumen | Kode | Catatan |
 |---|---|---|
 | **Permintaan Rawat Inap** | RM-08.03 | TTD pasien/keluarga dan **dokter IGD** (Dokter/Admin), urutan bebas; terkunci saat keduanya lengkap. Diagnosis wajib |
 | **Form Transfer UGD → RI** | RM-08.01 | Satu per kunjungan, dua tahap Pengirim → Penerima (lihat catatan di bawah). Tidak ada Buka Kunci |
 | **Form Penjaminan & Orientasi Kamar** | RM-01.02 | Pembuat pernyataan + saksi keluarga, lalu TTD petugas mengunci |
-| **Surat Kematian** | RM-09.04 | Tab hanya muncul bila triase **P0**. Ditandatangani dokter; setelah itu terkunci permanen |
+| **Surat Kematian** | RM-09.04 | Diisi hanya untuk pasien meninggal (menunya selalu tampil, sistem tidak memeriksa statusnya). Ditandatangani dokter, lalu terkunci. Salah isi: **Buka Kunci** (Admin/Manager), lalu koreksi atau hapus |
 
 > 💡 **Form Transfer UGD → RI** diisi **dua tahap**: perawat UGD (pengirim) mengisi ringkasan, leveling
 > dokter, tujuan ruang, kondisi saat dikirim, alat terpasang, lalu **TTD Pengirim**. Setelah pasien sampai,
@@ -525,7 +543,7 @@ rekaman (*"Buka kunci TTD-E Dokter Pemeriksa lebih dulu …"*).
     Cara Masuk, Keluhan → Ttd Perawat
  3. Tanda vital (Pemeriksaan › Umum)       4. Pemeriksaan fisik, order lab/rad
  5. Observasi Lanjutan berkala (EWS)       6. Diagnosa ICD-10, E-Resep
- 7. Pemberian Obat & Cairan                8. Tindak Lanjut + Kondisi Saat Keluar
+ 7. Pemberian Obat, Cairan & Darah         8. Tindak Lanjut + Kondisi Saat Keluar
     CPPT / SBAR (lapor dokter)              9. TTD Dokter  → status Selesai
                                               Review DPJP CPPT/SBAR
                          │

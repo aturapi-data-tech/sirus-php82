@@ -803,9 +803,20 @@ new class extends Component {
                 }
 
                 $hdr = DB::table('rstxn_rihdrs')
-                    ->select('reg_no')
+                    ->select('reg_no', 'ri_status')
                     ->where('rihdr_no', $this->riHdrNo)
                     ->first();
+
+                // Hanya membatalkan PULANG (P → I). Tanpa guard ini, menekannya pada kunjungan Batal (F)
+                // mengaktifkan inap lagi dan membuka kamarnya di luar Kembalikan Batal.
+                $pesanStatus = match ($hdr->ri_status ?? 'I') {
+                    'F' => 'Rawat inap ini sudah berstatus Batal.',
+                    'I' => 'Pasien belum pulang, tidak ada transaksi pulang yang bisa dibatalkan.',
+                    default => null,
+                };
+                if ($pesanStatus) {
+                    throw new \RuntimeException($pesanStatus);
+                }
 
                 // Guard MUNDUR: bayaran lewat menu piutang = baris bertanggal SESUDAH tanggal pulang (bayar kasir
                 // pulang bertanggal = exit_date; kriteria sama dengan menu piutang). Ikut terhapus kalau batal di sini.
@@ -1002,9 +1013,14 @@ new class extends Component {
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                 </svg>
-                Pasien sudah pulang ({{ $statusPulang === 'L' ? 'LUNAS' : 'BON/HUTANG' }}) — transaksi terkunci.
+                @if ($riStatus === 'F')
+                    Rawat inap sudah dibatalkan — transaksi terkunci.
+                @else
+                    Pasien sudah pulang ({{ $statusPulang === 'L' ? 'LUNAS' : 'BON/HUTANG' }}) — transaksi terkunci.
+                @endif
             </div>
             {{-- Batal Transaksi Pulang — Admin, Supervisor Tu (Tu tidak boleh batal) --}}
+            @if ($riStatus !== 'F')
             @can('kasir.ri.batal')
             <x-confirm-button variant="danger" :action="'batalTransaksi()'" title="Batal Transaksi Pulang"
                 message="Yakin ingin membatalkan? Status pasien akan dikembalikan ke Rawat Inap dan data payment dihapus."
@@ -1013,6 +1029,7 @@ new class extends Component {
                 Batal Transaksi
             </x-confirm-button>
             @endcan
+            @endif
         </div>
     @endif
 

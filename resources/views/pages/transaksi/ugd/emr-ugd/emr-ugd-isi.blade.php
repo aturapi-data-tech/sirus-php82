@@ -118,7 +118,7 @@
                                     x-on:click="activeTab = 'terapi'" class="inline-flex items-center gap-2">
                                     <span
                                         class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-teal-100 text-teal-700 text-sm font-bold dark:bg-teal-900/40 dark:text-teal-300">T</span>
-                                    Pemberian Obat &amp; Cairan
+                                    Pemberian Obat, Cairan &amp; Darah
                                 </x-tab>
                                 <x-tab variant="underline" active-expr="activeTab === 'pengeluaran'"
                                     x-on:click="activeTab = 'pengeluaran'" class="inline-flex items-center gap-2">

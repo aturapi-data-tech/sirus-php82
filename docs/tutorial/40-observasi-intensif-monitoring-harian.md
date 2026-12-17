@@ -11,7 +11,7 @@ isian biasa, *Intensif* untuk menampilkan isian tambahan. Perawat sendiri yang m
 
 ```
  Tab Observasi (EMR Rawat Inap)
-   Pemberian Obat & Cairan ──┐
+   Obat, Cairan & Darah ─────┐
    Pengeluaran Cairan ───────┤
    Pemakaian Oksigen ────────┼──►  Monitoring Harian  ──►  Cetak PDF A3
    Observasi Lanjutan ───────┤     07:00 s/d 06:59
@@ -24,22 +24,22 @@ Lembar Monitoring Harian **tidak diisi ulang**. Isinya diambil dari catatan yang
 
 ## 1. Memilih Jenis Observasi
 
-Buka **EMR Rawat Inap** pasien → tab **Observasi** → **Observasi Lanjutan**. Baris paling atas adalah
-**Jenis Observasi**.
+Buka **EMR Rawat Inap** pasien → tab **Observasi** → **Observasi Lanjutan** → **Buka Observasi** →
+**Isi Observasi Baru**. Di baris paling atas ada sakelar **Observasi Intensif (ICU / PICU / HCU)**.
 
-![Tab Observasi Lanjutan dengan pilihan Jenis Observasi](img/obi-01-jenis.jpg)
+![Tab Observasi Lanjutan — riwayat dan tombol Buka Observasi](img/obi-01-jenis.jpg)
 
-| Pilihan | Dipakai untuk | Yang tampil |
+| Sakelar | Dipakai untuk | Yang tampil |
 |---|---|---|
-| **Umum** | Ruang rawat biasa | Tanda vital, cairan infus, skor EWS |
-| **Intensif (ICU / PICU / HCU)** | Pasien yang dipantau ketat | Semua isian Umum **ditambah** bagian *Khusus Intensif* dan *Ventilator* |
+| **Mati** (Umum) | Ruang rawat biasa | Tanda vital, cairan infus, skor EWS |
+| **Nyala** (Intensif) | Pasien yang dipantau ketat | Semua isian Umum **ditambah** bagian *Khusus Intensif* dan *Ventilator* |
 
 - Pasien yang belum pernah diobservasi mulai dari **Umum**.
-- Sesudah itu pilihan mengikuti **observasi terakhir pasien tersebut**. Di ICU cukup pilih *Intensif* satu kali.
-- Saat pasien pindah ke ruang biasa, ganti ke **Umum** pada observasi pertama di ruang baru. Catatan intensif
+- Sesudah itu pilihan mengikuti **observasi terakhir pasien tersebut**. Di ICU cukup nyalakan satu kali.
+- Saat pasien pindah ke ruang biasa, matikan sakelarnya pada observasi pertama di ruang baru. Catatan intensif
   sebelumnya tetap tersimpan.
 
-> ⚠️ Mengganti Jenis Observasi **mengosongkan** isian *Khusus Intensif* yang belum disimpan. Pilih jenisnya dahulu,
+> ⚠️ Mengganti sakelar ini **mengosongkan** isian *Khusus Intensif* yang belum disimpan. Tentukan dahulu,
 > baru mengisi.
 
 ---
@@ -50,14 +50,14 @@ Buka **EMR Rawat Inap** pasien → tab **Observasi** → **Observasi Lanjutan**.
 
 ### Langkah mengisi
 
-1. Pastikan **Jenis Observasi** = *Intensif*.
+1. Pastikan sakelar **Observasi Intensif** menyala.
 2. Isi baris **Skor EWS**: penggunaan oksigen dan tingkat kesadaran (bertanda \*). Varian EWS mengikuti umur pasien.
 3. Isi **Waktu Pemeriksaan**. Tombol jam mengisi waktu sekarang; ubah manual bila mencatat jam yang sudah lewat.
 4. Isi **Cairan** dan **Tetesan** infus yang sedang berjalan, lalu tanda vital. **Tensi, nadi, nafas, suhu, dan SpO2
    wajib diisi**; GDA dan GCS boleh kosong.
 5. Isi bagian **Khusus Intensif** sesuai yang diperiksa ([tabel di bawah](#3-arti-tiap-isian-khusus-intensif)).
 6. Isi **Ventilator** bila pasien memakainya ([§4](#4-mengisi-ventilator)).
-7. Tekan **Enter** di isian terakhir, atau klik **Simpan Observasi Lanjutan** di kiri bawah.
+7. Tekan **Enter** di isian terakhir, atau klik **Simpan** di kanan bawah. Jendela menutup setelah tersimpan.
 
 **Enter** memindahkan kursor ke isian berikutnya. Di kolom GCS, Enter berlanjut ke bagian Khusus Intensif; di isian
 ventilator terakhir (*Ftot*), Enter langsung **menyimpan**.
@@ -117,8 +117,8 @@ judul *Ventilator*. Klik untuk mengisi semua kolom dari catatan ventilator terak
 
 ## 5. Memeriksa riwayat & memperbaiki salah isi
 
-Catatan tampil di **Riwayat Observasi Lanjutan**, terbaru di atas. Catatan intensif bertanda **Intensif**, dan isian
-tambahannya tertulis di bawah tanda vital.
+Catatan tampil di kartu **Observasi Lanjutan**, terbaru di atas. Catatan intensif bertanda **Intensif**; **klik barisnya**
+untuk melihat isian tambahannya dan rincian skor EWS. Untuk menghapus, buka lewat **Buka Observasi**.
 
 ![Riwayat observasi bertanda Intensif](img/obi-04-riwayat.jpg)
 
@@ -157,7 +157,7 @@ Anda isi tidak berpindah.
 | Cairan keluar, jumlah & kumulatif | Pengeluaran Cairan |
 | Terapi oksigen | Pemakaian Oksigen |
 | Skala nyeri | Tab Penilaian → Penilaian Nyeri |
-| Obat-obatan (pukul & dosis) | Pemberian Obat & Cairan |
+| Obat-obatan (pukul & dosis) | Obat, Cairan & Darah |
 
 ![Halaman 2: motorik, ventilator, dan obat](img/obi-06-halaman-2.jpg)
 
@@ -196,6 +196,6 @@ Untuk klaim, ulangi untuk setiap hari rawat yang diperlukan.
 
 1. EMR Rawat Inap → **Observasi** → **Observasi Lanjutan**; pastikan jenisnya *Intensif*.
 2. Isi EWS, waktu, cairan, dan tanda vital → Khusus Intensif → Ventilator (pakai **Salin setelan**) → **Enter** menyimpan.
-3. Catat obat di **Pemberian Obat & Cairan** dan urine/drain di **Pengeluaran Cairan** saat kejadiannya.
+3. Catat obat dan transfusi di **Obat, Cairan & Darah** dan urine/drain di **Pengeluaran Cairan** saat kejadiannya.
 4. Perubahan alat oksigen dicatat di **Pemakaian Oksigen**.
 5. Akhir shift: buka **Monitoring Harian** dan periksa kolom jam yang masih kosong.

@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
+use App\Support\Options\PermintaanDarahOptions;
 
 new class extends Component {
     use EmrRITrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -35,7 +36,9 @@ new class extends Component {
     protected array $renderAreas = ['modal-obat-cairan-ri'];
 
     // ── Form entry obat dan cairan ──
+    // jenisPemberian: OBAT (obat/cairan dari LOV produk) | DARAH (transfusi). Entri lama tanpa kunci ini = obat.
     public array $obatDanCairan = [
+        'jenisPemberian' => 'OBAT',
         'productId' => '',
         'namaObatAtauJenisCairan' => '',
         'jumlah' => '',
@@ -44,6 +47,11 @@ new class extends Component {
         'keterangan' => '',
         'waktuPemberian' => '',
         'pemeriksa' => '',
+        // khusus DARAH
+        'golonganDarah' => '',
+        'rhesus' => '',
+        'nomorKantong' => '',
+        'volumeDarah' => '',
     ];
 
     /* ===============================
@@ -73,6 +81,26 @@ new class extends Component {
 
         $this->obatDanCairan['productId'] = $payload['product_id'];
         $this->obatDanCairan['namaObatAtauJenisCairan'] = $payload['product_name'];
+        $this->incrementVersion('modal-obat-cairan-ri');
+    }
+
+    private function adalahDarah(): bool
+    {
+        return ($this->obatDanCairan['jenisPemberian'] ?? 'OBAT') === 'DARAH';
+    }
+
+    /** Ganti jenis pemberian → isian jenis sebelumnya dikosongkan, hanya waktu yang dibawa. */
+    public function updatedObatDanCairan(mixed $nilai, ?string $kunci = null): void
+    {
+        if ($kunci !== 'jenisPemberian') {
+            return;
+        }
+
+        $jenisPemberian = $this->adalahDarah() ? 'DARAH' : 'OBAT';
+        $waktuPemberian = $this->obatDanCairan['waktuPemberian'] ?? '';
+        $this->resetObatForm();
+        $this->obatDanCairan['jenisPemberian'] = $jenisPemberian;
+        $this->obatDanCairan['waktuPemberian'] = $waktuPemberian;
         $this->incrementVersion('modal-obat-cairan-ri');
     }
 
@@ -114,6 +142,18 @@ new class extends Component {
      =============================== */
     protected function rules(): array
     {
+        if ($this->adalahDarah()) {
+            return [
+                'obatDanCairan.namaObatAtauJenisCairan' => 'required|max:100',
+                'obatDanCairan.golonganDarah' => 'required|in:' . implode(',', array_keys(PermintaanDarahOptions::GOLONGAN)),
+                'obatDanCairan.rhesus' => 'required|in:' . implode(',', array_keys(PermintaanDarahOptions::RHESUS)),
+                'obatDanCairan.nomorKantong' => 'required|max:50',
+                'obatDanCairan.volumeDarah' => 'required|numeric|min:1',
+                'obatDanCairan.waktuPemberian' => 'required|date_format:d/m/Y H:i:s',
+                'obatDanCairan.pemeriksa' => 'required',
+            ];
+        }
+
         return [
             'obatDanCairan.namaObatAtauJenisCairan' => 'required',
             'obatDanCairan.jumlah' => 'required|numeric',
@@ -137,19 +177,33 @@ new class extends Component {
             'obatDanCairan.waktuPemberian.required' => ':attribute wajib diisi.',
             'obatDanCairan.waktuPemberian.date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
             'obatDanCairan.pemeriksa.required' => ':attribute wajib diisi.',
+            'obatDanCairan.namaObatAtauJenisCairan.max' => ':attribute maksimal :max karakter.',
+            'obatDanCairan.golonganDarah.required' => ':attribute wajib dipilih.',
+            'obatDanCairan.golonganDarah.in' => ':attribute tidak sesuai pilihan.',
+            'obatDanCairan.rhesus.required' => ':attribute wajib dipilih.',
+            'obatDanCairan.rhesus.in' => ':attribute tidak sesuai pilihan.',
+            'obatDanCairan.nomorKantong.required' => ':attribute wajib diisi.',
+            'obatDanCairan.nomorKantong.max' => ':attribute maksimal :max karakter.',
+            'obatDanCairan.volumeDarah.required' => ':attribute wajib diisi.',
+            'obatDanCairan.volumeDarah.numeric' => ':attribute harus berupa angka.',
+            'obatDanCairan.volumeDarah.min' => ':attribute minimal :min cc.',
         ];
     }
 
     protected function validationAttributes(): array
     {
         return [
-            'obatDanCairan.namaObatAtauJenisCairan' => 'Nama obat / jenis cairan',
+            'obatDanCairan.namaObatAtauJenisCairan' => $this->adalahDarah() ? 'Jenis darah' : 'Nama obat / jenis cairan',
             'obatDanCairan.jumlah' => 'Jumlah',
             'obatDanCairan.dosis' => 'Dosis',
             'obatDanCairan.rute' => 'Rute pemberian',
             'obatDanCairan.keterangan' => 'Keterangan',
             'obatDanCairan.waktuPemberian' => 'Waktu pemberian',
             'obatDanCairan.pemeriksa' => 'Pemberi',
+            'obatDanCairan.golonganDarah' => 'Golongan darah',
+            'obatDanCairan.rhesus' => 'Rhesus',
+            'obatDanCairan.nomorKantong' => 'Nomor kantong',
+            'obatDanCairan.volumeDarah' => 'Volume',
         ];
     }
 
@@ -166,9 +220,10 @@ new class extends Component {
 
         $this->obatDanCairan['pemeriksa'] = auth()->user()->myuser_name ?? '';
         $this->validateWithToast();
+        $entriBaru = $this->susunEntri();
 
         try {
-            DB::transaction(function () {
+            DB::transaction(function () use ($entriBaru) {
                 // 1. Lock row dulu
                 $this->lockRIRow($this->riHdrNo);
 
@@ -193,7 +248,7 @@ new class extends Component {
                 }
 
                 // 5. Tambah entry baru
-                $data['observasi']['obatDanCairan']['pemberianObatDanCairan'][] = array_merge(['id' => uniqid('obat_')], $this->obatDanCairan);
+                $data['observasi']['obatDanCairan']['pemberianObatDanCairan'][] = array_merge(['id' => uniqid('obat_')], $entriBaru);
                 $data['observasi']['obatDanCairan']['pemberianObatDanCairan'] = array_values($data['observasi']['obatDanCairan']['pemberianObatDanCairan']);
 
                 // 6. Simpan JSON
@@ -202,7 +257,7 @@ new class extends Component {
                 $this->generateIds();
 
                 // 7. Audit log
-                $this->appendAdminLogRI((int) $this->riHdrNo, 'Tambah Obat & Cairan — ' . ($this->obatDanCairan['namaObatAtauJenisCairan'] ?? '-') . ' @ ' . ($this->obatDanCairan['waktuPemberian'] ?? '-'), 'MR');
+                $this->appendAdminLogRI((int) $this->riHdrNo, 'Tambah Obat, Cairan & Darah — ' . ($this->obatDanCairan['namaObatAtauJenisCairan'] ?? '-') . ' @ ' . ($this->obatDanCairan['waktuPemberian'] ?? '-'), 'MR');
             });
 
             // 7. Reset form + notify — di luar transaksi
@@ -210,12 +265,36 @@ new class extends Component {
             $this->setWaktuPemberian();
             $this->incrementVersion('modal-obat-cairan-ri');
             $this->dispatch('refresh-after-ri.saved', tab: 'observasi', subTab: 'obat-cairan');
-            $this->dispatch('toast', type: 'success', message: 'Obat & Cairan berhasil ditambahkan.');
+            $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'obat-cairan', jumlah: count($this->daftarObatCairan));
+            $this->dispatch('toast', type: 'success', message: 'Obat, Cairan & Darah berhasil ditambahkan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Entri yang disimpan. Darah tetap mengisi kolom lama (jumlah, dosis, rute) supaya Rekam Medis dan
+     * lembar Monitoring Harian membacanya tanpa cabang khusus; obat tidak membawa kolom darah.
+     */
+    private function susunEntri(): array
+    {
+        if (!$this->adalahDarah()) {
+            return array_diff_key($this->obatDanCairan, array_flip(['golonganDarah', 'rhesus', 'nomorKantong', 'volumeDarah']));
+        }
+
+        $volumeDarah = trim((string) $this->obatDanCairan['volumeDarah']);
+
+        return array_merge($this->obatDanCairan, [
+            'productId' => '',
+            'namaObatAtauJenisCairan' => trim((string) $this->obatDanCairan['namaObatAtauJenisCairan']),
+            'nomorKantong' => trim((string) $this->obatDanCairan['nomorKantong']),
+            'volumeDarah' => $volumeDarah,
+            'jumlah' => '1',
+            'dosis' => $volumeDarah . ' cc',
+            'rute' => 'IV',
+        ]);
     }
 
     /* ===============================
@@ -240,7 +319,7 @@ new class extends Component {
                 }
 
                 if (!isset($data['observasi']['obatDanCairan']['pemberianObatDanCairan'])) {
-                    throw new \RuntimeException('Data obat & cairan tidak ditemukan.');
+                    throw new \RuntimeException('Data obat, cairan & darah tidak ditemukan.');
                 }
 
                 // 3. Capture identitas entri sebelum dihapus (untuk log)
@@ -259,13 +338,14 @@ new class extends Component {
                 $this->generateIds();
 
                 // 6. Audit log
-                $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Obat & Cairan — ' . ($deletedRow['namaObatAtauJenisCairan'] ?? '-') . ' @ ' . $waktuPemberian, 'MR');
+                $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Obat, Cairan & Darah — ' . ($deletedRow['namaObatAtauJenisCairan'] ?? '-') . ' @ ' . $waktuPemberian, 'MR');
             });
 
             // 5. Notify — di luar transaksi
             $this->incrementVersion('modal-obat-cairan-ri');
             $this->dispatch('refresh-after-ri.saved', tab: 'observasi', subTab: 'obat-cairan');
-            $this->dispatch('toast', type: 'success', message: 'Obat & Cairan berhasil dihapus.');
+            $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'obat-cairan', jumlah: count($this->daftarObatCairan));
+            $this->dispatch('toast', type: 'success', message: 'Obat, Cairan & Darah berhasil dihapus.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -289,11 +369,16 @@ new class extends Component {
             ->first(fn($r) => (string) ($r['id'] ?? '') === (string) $id);
 
         if (!$row) {
-            $this->dispatch('toast', type: 'error', message: 'Data obat & cairan tidak ditemukan.');
+            $this->dispatch('toast', type: 'error', message: 'Data obat, cairan & darah tidak ditemukan.');
             return;
         }
 
         $this->obatDanCairan = array_merge($this->obatDanCairan, [
+            'jenisPemberian' => $row['jenisPemberian'] ?? 'OBAT',
+            'golonganDarah' => $row['golonganDarah'] ?? '',
+            'rhesus' => $row['rhesus'] ?? '',
+            'volumeDarah' => $row['volumeDarah'] ?? '',
+            'nomorKantong' => '', // beda kantong, beda nomor: selalu diisi ulang
             'productId' => $row['productId'] ?? '',
             'namaObatAtauJenisCairan' => $row['namaObatAtauJenisCairan'] ?? '',
             'jumlah' => $row['jumlah'] ?? '',
@@ -366,7 +451,86 @@ new class extends Component {
             @if (!$isFormLocked)
                 <div class="p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-surface-soft dark:bg-gray-800/40">
 
-                    @if (empty($obatDanCairan['productId']))
+                    {{-- Jenis pemberian: mati = obat/cairan (LOV produk), nyala = darah. Darah TIDAK ada di master obat. --}}
+                    <div class="mb-3">
+                        <x-toggle wire:model.live="obatDanCairan.jenisPemberian" trueValue="DARAH" falseValue="OBAT" label="Transfusi Darah" />
+                    </div>
+
+                    @if (($obatDanCairan['jenisPemberian'] ?? 'OBAT') === 'DARAH')
+                        {{-- Form darah. Enter-chain: waktu → jenis → golongan → rhesus → nomor kantong → volume → keterangan → simpan.
+                             Satu entri = satu kantong. --}}
+                        <div class="flex flex-wrap items-start gap-2" wire:key="td-form-{{ $riHdrNo }}">
+                            <div class="w-56">
+                                <x-input-label value="Waktu *" class="mb-1" />
+                                <div class="flex items-center gap-1">
+                                    <x-text-input wire:model="obatDanCairan.waktuPemberian" :error="$errors->has('obatDanCairan.waktuPemberian')"
+                                        placeholder="dd/mm/yyyy hh:mm:ss" class="flex-1" x-init="$nextTick(() => $el.focus())"
+                                        x-on:keydown.enter.prevent="document.getElementById('jenis-darah-ri')?.focus()" />
+                                    <x-now-button wire:click.prevent="setWaktuPemberian" />
+                                </div>
+                                <x-input-error :messages="$errors->get('obatDanCairan.waktuPemberian')" class="mt-1" />
+                            </div>
+
+                            <div class="flex-[2] min-w-[240px]">
+                                <x-input-label value="Jenis Darah *" class="mb-1" />
+                                <x-combobox wireModel="obatDanCairan.namaObatAtauJenisCairan" :options="PermintaanDarahOptions::JENIS_DIBERIKAN"
+                                    placeholder="Pilih / ketik jenis darah" inputId="jenis-darah-ri" enterAction="$refs.tdGolongan.focus()"
+                                    maxlength="100" judulDaftar="jenis darah" :error="$errors->has('obatDanCairan.namaObatAtauJenisCairan')" />
+                                <x-input-error :messages="$errors->get('obatDanCairan.namaObatAtauJenisCairan')" class="mt-1" />
+                            </div>
+
+                            <div class="w-28">
+                                <x-input-label value="Golongan *" class="mb-1" />
+                                <x-select-input wire:model="obatDanCairan.golonganDarah" :error="$errors->has('obatDanCairan.golonganDarah')"
+                                    x-ref="tdGolongan" x-on:keydown.enter.prevent="$refs.tdRhesus.focus()">
+                                    <option value="">-</option>
+                                    @foreach (PermintaanDarahOptions::GOLONGAN as $nilai => $label)
+                                        <option value="{{ $nilai }}">{{ $label }}</option>
+                                    @endforeach
+                                </x-select-input>
+                                <x-input-error :messages="$errors->get('obatDanCairan.golonganDarah')" class="mt-1" />
+                            </div>
+
+                            <div class="w-36">
+                                <x-input-label value="Rhesus *" class="mb-1" />
+                                <x-select-input wire:model="obatDanCairan.rhesus" :error="$errors->has('obatDanCairan.rhesus')"
+                                    x-ref="tdRhesus" x-on:keydown.enter.prevent="$refs.tdKantong.focus()">
+                                    <option value="">-</option>
+                                    @foreach (PermintaanDarahOptions::RHESUS as $nilai => $label)
+                                        <option value="{{ $nilai }}">{{ $label }}</option>
+                                    @endforeach
+                                </x-select-input>
+                                <x-input-error :messages="$errors->get('obatDanCairan.rhesus')" class="mt-1" />
+                            </div>
+
+                            <div class="w-44">
+                                <x-input-label value="Nomor Kantong *" class="mb-1" />
+                                <x-text-input wire:model="obatDanCairan.nomorKantong" :error="$errors->has('obatDanCairan.nomorKantong')"
+                                    placeholder="Nomor kantong" maxlength="50" class="w-full" x-ref="tdKantong"
+                                    x-on:keydown.enter.prevent="$refs.tdVolume.focus()" />
+                                <x-input-error :messages="$errors->get('obatDanCairan.nomorKantong')" class="mt-1" />
+                            </div>
+
+                            <div class="w-28">
+                                <x-input-label value="Volume (cc) *" class="mb-1" />
+                                <x-text-input type="number" min="1" step="any" wire:model="obatDanCairan.volumeDarah" :error="$errors->has('obatDanCairan.volumeDarah')"
+                                    placeholder="cc" class="w-full" x-ref="tdVolume" x-on:keydown.enter.prevent="$refs.tdKeterangan.focus()" />
+                                <x-input-error :messages="$errors->get('obatDanCairan.volumeDarah')" class="mt-1" />
+                            </div>
+
+                            <div class="flex-[1] min-w-[150px]">
+                                <x-input-label value="Keterangan" class="mb-1" />
+                                <x-text-input wire:model="obatDanCairan.keterangan" :error="$errors->has('obatDanCairan.keterangan')"
+                                    placeholder="Keterangan..." class="w-full" x-ref="tdKeterangan"
+                                    x-on:keydown.enter.prevent="$el.blur(); $wire.addObatDanCairan()" />
+                                <x-input-error :messages="$errors->get('obatDanCairan.keterangan')" class="mt-1" />
+                            </div>
+                        </div>
+                        <p class="mt-2 text-xs text-muted dark:text-gray-400">
+                            Satu entri untuk satu kantong. Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
+                            di Keterangan untuk menyimpan.
+                        </p>
+                    @elseif (empty($obatDanCairan['productId']))
                         {{-- Fase 1: pilih obat via LOV --}}
                         <livewire:lov.product.lov-product target="obat-dan-cairan-ri" label="Nama Obat / Jenis Cairan"
                             placeholder="Ketik nama/kode obat atau cairan..."
@@ -459,8 +623,8 @@ new class extends Component {
             <div
                 class="overflow-hidden bg-canvas border border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
                 <div class="flex items-center justify-between px-4 py-3 border-b border-hairline dark:border-gray-700">
-                    <h3 class="text-sm font-semibold text-body dark:text-gray-300">Daftar Pemberian Obat &amp;
-                        Cairan</h3>
+                    <h3 class="text-sm font-semibold text-body dark:text-gray-300">Daftar Pemberian Obat,
+                        Cairan &amp; Darah</h3>
                     <x-badge variant="gray">{{ count($daftarObat) }} item</x-badge>
                 </div>
                 <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
@@ -469,7 +633,7 @@ new class extends Component {
                             <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">No</th>
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Waktu / Pemberi</th>
-                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Nama Obat / Cairan</th>
+                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Nama Obat / Cairan / Darah</th>
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center">Jumlah</th>
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Dosis</th>
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Rute</th>
@@ -492,7 +656,13 @@ new class extends Component {
                                     </td>
                                     <td
                                         class="px-4 py-3 font-medium text-ink dark:text-gray-200 whitespace-nowrap">
-                                        {{ $item['namaObatAtauJenisCairan'] ?? '-' }}</td>
+                                        {{ $item['namaObatAtauJenisCairan'] ?? '-' }}
+                                        @if (($item['jenisPemberian'] ?? '') === 'DARAH')
+                                            <div class="text-xs font-normal text-muted dark:text-gray-400">
+                                                Gol. {{ $item['golonganDarah'] ?? '-' }}{{ $item['rhesus'] ?? '' }} · Kantong {{ $item['nomorKantong'] ?? '-' }}
+                                            </div>
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-3 text-center text-body dark:text-gray-300">
                                         {{ $item['jumlah'] ?? '-' }}</td>
                                     <td class="px-4 py-3 text-body dark:text-gray-300 whitespace-nowrap">
@@ -516,7 +686,7 @@ new class extends Component {
                                                             d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                                                     </svg>
                                                 </x-outline-button>
-                                                <x-hapus-button wire:click.prevent="removeObatDanCairan('{{ $item['waktuPemberian'] }}')" confirm="Hapus data obat & cairan ini?" />
+                                                <x-hapus-button wire:click.prevent="removeObatDanCairan('{{ $item['waktuPemberian'] }}')" confirm="Hapus data obat, cairan & darah ini?" />
                                             </div>
                                         </td>
                                     @endif
@@ -530,7 +700,7 @@ new class extends Component {
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                                                 d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                         </svg>
-                                        Belum ada data pemberian obat &amp; cairan
+                                        Belum ada data pemberian obat, cairan &amp; darah
                                     </td>
                                 </tr>
                             @endforelse

@@ -17,7 +17,7 @@ use App\Support\AksesHalaman;
  * Pemakai:
  *   - properti `#[Locked] public string $activeTab` (diganti hanya lewat setTab()),
  *   - method petaTabHalaman(): tab => route asal (tab milik halaman ini sendiri → route halaman ini;
- *     JANGAN dibiarkan tanpa cek: di mode `log` halaman tetap terbuka bagi yang tak berhak),
+ *     JANGAN dibiarkan tanpa cek: halaman bertab terbuka bila user berhak atas salah satu tabnya),
  *   - panggil pastikanTabBoleh() di mount(), cek bolehTab($tab) di setTab() & di tiap <x-tab>.
  */
 trait WithTabHakAksesTrait

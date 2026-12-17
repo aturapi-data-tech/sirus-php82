@@ -6,45 +6,63 @@
     @php
         $sexLabel = ($data['sex'] ?? '') === 'L' ? 'Laki-laki' : (($data['sex'] ?? '') === 'P' ? 'Perempuan' : null);
     @endphp
-    <div class="mb-2">
-        <x-pdf.identitas-pasien
-            :rm="$data['regNo'] ?? null"
-            :nama="$data['regName'] ?? null"
-            :jenisKelamin="$sexLabel"
-            :tempatLahir="$data['birthPlace'] ?? null"
-            :tglLahir="$data['birthDate'] ?? null"
-            :umur="$data['umur'] ?? null"
-            :alamat="$data['address'] ?? null"
-            textClass="text-[8px]">
-            <tr>
-                <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
-                <td class="py-0 text-[8px] px-1">:</td>
-                <td class="py-0 text-[8px] text-gray-900 font-medium">{{ ($data['noBooking'] ?? null) ?: '-' }}</td>
-            </tr>
-            <tr>
-                <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Tgl. Pelayanan</td>
-                <td class="py-0 text-[8px] px-1">:</td>
-                <td class="py-0 text-[8px] text-gray-900 font-medium">{{ $data['rjDate'] }}</td>
-            </tr>
-            <tr>
-                <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Poli</td>
-                <td class="py-0 text-[8px] px-1">:</td>
-                <td class="py-0 text-[8px] text-gray-900 font-medium">{{ $data['poliName'] }}</td>
-            </tr>
-            <tr>
-                <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Dokter</td>
-                <td class="py-0 text-[8px] px-1">:</td>
-                <td class="py-0 text-[8px] text-gray-900 font-medium">{{ $data['drName'] }}</td>
-            </tr>
-            @if ($data['vnoSep'] ?? null)
-                <tr>
-                    <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">No. SEP</td>
-                    <td class="py-0 text-[8px] px-1">:</td>
-                    <td class="py-0 text-[8px] text-gray-900 font-medium">{{ $data['vnoSep'] }}</td>
-                </tr>
-            @endif
-        </x-pdf.identitas-pasien>
-    </div>
+    {{-- Dua kolom seperti kwitansi — kiri identitas pasien, kanan data kunjungan —
+         supaya muat di kotak seperempat A4. Tabel biasa: dompdf tidak mendukung flex/grid. --}}
+    <table class="w-full mb-2" cellpadding="0" cellspacing="0">
+        <tr>
+            <td class="w-1/2 align-top">
+                <x-pdf.identitas-pasien
+                    :rm="$data['regNo'] ?? null"
+                    :nama="$data['regName'] ?? null"
+                    :jenisKelamin="$sexLabel"
+                    :tempatLahir="$data['birthPlace'] ?? null"
+                    :tglLahir="$data['birthDate'] ?? null"
+                    :umur="$data['umur'] ?? null"
+                    :alamat="$data['address'] ?? null"
+                    textClass="text-[8px]"
+                    class="w-full" />
+            </td>
+
+            <td class="w-1/2 align-top pl-2">
+                <table class="w-full" cellpadding="0" cellspacing="0">
+                    <tr>
+                        <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
+                        <td class="py-0 text-[8px] px-1">:</td>
+                        <td class="py-0 text-[8px] font-bold">{{ ($data['noBooking'] ?? null) ?: '-' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Tgl. Pelayanan</td>
+                        <td class="py-0 text-[8px] px-1">:</td>
+                        <td class="py-0 text-[8px] font-bold">{{ $data['rjDate'] }}</td>
+                    </tr>
+                    @if ($data['tglResepAsal'] ?? null)
+                        <tr>
+                            <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Tgl. Resep Asal</td>
+                            <td class="py-0 text-[8px] px-1">:</td>
+                            <td class="py-0 text-[8px] font-bold">{{ $data['tglResepAsal'] }}</td>
+                        </tr>
+                    @endif
+                    <tr>
+                        <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Poli</td>
+                        <td class="py-0 text-[8px] px-1">:</td>
+                        <td class="py-0 text-[8px]">{{ $data['poliName'] }}</td>
+                    </tr>
+                    <tr>
+                        <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap align-top">Dokter</td>
+                        <td class="py-0 text-[8px] px-1 align-top">:</td>
+                        <td class="py-0 text-[8px]">{{ $data['drName'] }}</td>
+                    </tr>
+                    @if ($data['vnoSep'] ?? null)
+                        <tr>
+                            <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">No. SEP</td>
+                            <td class="py-0 text-[8px] px-1">:</td>
+                            <td class="py-0 text-[8px] font-bold">{{ $data['vnoSep'] }}</td>
+                        </tr>
+                    @endif
+                </table>
+            </td>
+        </tr>
+    </table>
 
     {{-- ══════════════════════════════════════
          DAFTAR OBAT ITER
@@ -52,12 +70,12 @@
     <table class="w-full mb-1 text-[8px]" cellpadding="0" cellspacing="0">
         <thead>
             <tr class="border-b border-gray-400">
-                <th class="py-0 text-left font-semibold text-gray-900 w-5">No.</th>
-                <th class="py-0 text-left font-semibold text-gray-900">Nama Obat</th>
-                <th class="py-0 text-right font-semibold text-gray-900 w-8">Qty</th>
-                <th class="py-0 text-left font-semibold text-gray-900 w-10 pl-1">Satuan</th>
-                <th class="py-0 text-left font-semibold text-gray-900 w-16">Signa</th>
-                <th class="py-0 text-right font-semibold text-gray-900 w-8">Iter</th>
+                <th class="py-0 text-left font-bold text-gray-900 w-5">No.</th>
+                <th class="py-0 text-left font-bold text-gray-900">Nama Obat</th>
+                <th class="py-0 text-right font-bold text-gray-900 w-8">Qty</th>
+                <th class="py-0 text-left font-bold text-gray-900 w-10 pl-1">Satuan</th>
+                <th class="py-0 text-left font-bold text-gray-900 w-16">Signa</th>
+                <th class="py-0 text-right font-bold text-gray-900 w-20">Iter</th>
             </tr>
         </thead>
         <tbody>
@@ -77,8 +95,12 @@
                     <td class="py-0 text-gray-700">
                         {{ $obat->rj_carapakai }}x{{ $obat->rj_kapsul }} {{ $obat->rj_takar }}
                     </td>
-                    <td class="py-0 text-right tabular-nums text-gray-900 font-semibold">
-                        {{ (int) $obat->iter_qty }}x
+                    {{-- det orig (detur originale) = obat resep asli sudah diserahkan; det iter 1x = ulangan ke-1 sudah diserahkan --}}
+                    <td class="py-0 text-right tabular-nums text-gray-900 font-bold whitespace-nowrap">
+                        {{ \App\Support\ResepIter::tulisanDetur((int) $obat->iter_qty, (int) $data['ulanganKe']) }}
+                        @if ($data['ulanganKe'] > 0 && $data['ulanganKe'] < (int) $obat->iter_qty)
+                            <div class="text-[7px] font-normal text-gray-600">sisa {{ \App\Support\ResepIter::hitungSisa((int) $obat->iter_qty, (int) $data['ulanganKe']) }}x</div>
+                        @endif
                     </td>
                 </tr>
             @endforeach
@@ -99,13 +121,9 @@
             <td class="text-center">
                 <p class="text-gray-700">Dokter,</p>
                 <p class="mb-6 text-gray-700">{{ $data['tglCetak'] }}</p>
-                <p class="font-semibold text-gray-900">{{ $data['drName'] }}</p>
+                <p class="font-bold text-gray-900">{{ $data['drName'] }}</p>
             </td>
         </tr>
     </table>
-
-    <p class="mt-1 text-[6px] text-gray-500 italic">
-        Dicetak: {{ $data['tglCetak'] }} {{ $data['jamCetak'] }} oleh {{ $data['cetakOleh'] }}
-    </p>
 
 </x-pdf.layout-kwitansi>

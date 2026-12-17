@@ -82,11 +82,13 @@ ditempati. Akibatnya:
 - Tarif kamar **tidak dibedakan Umum/BPJS** — satu angka untuk semua jenis klaim.
 - Tarif kosong = Rp 0 di tagihan kamar, tanpa peringatan.
 
-> 📷 *Gambar menyusul:* layar detail kamar — Data Kamar & Tarif, tiga bingkai mapping, Tempat Tidur (img/mst-15-kamar-form.jpg)
-
 ### 3.1 Ubah data kamar & mapping SATUSEHAT, Aplicares, SIRS (layar detail kamar)
 
 Tidak ada lagi tombol **Edit** kamar. Klik baris kamar → layar **detail kamar**, lalu ubah langsung di sana:
+
+![Detail kamar — Data Kamar dan Tarif Kamar](img/mst-15-kamar-form.jpg)
+
+![Detail kamar — tiga bingkai mapping dan Tempat Tidur](img/mst-15-kamar-mapping.jpg)
 
 | Bingkai | Langkah | Hasilnya |
 |---|---|---|
@@ -132,7 +134,7 @@ Di bagian atas halaman Master Kamar ada empat tab: **Master Bangsal** (bangsal �
 **Aplicares BPJS**, **SIRS Kemenkes**, dan **SATUSEHAT**. Tiga tab terakhir mengelola **semua kamar
 sekaligus** — dipakai saat pertama kali mendaftarkan seluruh ruangan, atau saat audit berkala.
 
-> 📷 *Gambar menyusul:* tab Aplicares BPJS di halaman Master Kamar (img/mst-15-aplicares-sirs.jpg)
+![Tab Aplicares BPJS — kamar RS di kiri, data BPJS di kanan (data contoh)](img/mst-15-aplicares-sirs.jpg)
 
 | Langkah | Isi | Maksudnya |
 |---|---|---|

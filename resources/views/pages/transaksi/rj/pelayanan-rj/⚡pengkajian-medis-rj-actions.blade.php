@@ -1135,12 +1135,26 @@ new class extends Component {
             </div>{{-- /konten flex-1 --}}
 
             {{-- ══ FOOTER STICKY ══ --}}
-            <x-modul-dokumen.footer :formulir="$this->diForm()" :terkunci="!$siapDipakai"
-                :lihat="$this->diForm() && $isFormLocked" :mengedit="filled($reviewTersimpan)"
-                simpan="simpanDraft" selesaiLihat=""
-                tambah="{{ filled($reviewTersimpan) ? '' : 'tambahEntri' }}">
-                Simpan draft dulu; setelah ditinjau, <strong>kunci</strong> lewat tombol <strong>TTD &amp; Kunci</strong>.
-            </x-modul-dokumen.footer>
+            @if ($this->diForm())
+                <x-modul-dokumen.footer :lihat="$isFormLocked || !$siapDipakai" :mengedit="filled($reviewTersimpan)"
+                    simpan="simpanDraft" kembali="kembaliKeDaftar">
+                    Simpan draft dulu; setelah ditinjau, <strong>kunci</strong> lewat tombol <strong>TTD &amp; Kunci</strong>.
+                </x-modul-dokumen.footer>
+            @else
+                {{-- Layar riwayat: komponen footer hanya untuk formulir. --}}
+                <div class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <x-secondary-button type="button" wire:click="closeModal"><x-ikon nama="batal" ukuran="w-5 h-5" /> Tutup</x-secondary-button>
+                        @if ($siapDipakai && blank($reviewTersimpan))
+                            <x-primary-button type="button" wire:click="tambahEntri" wire:target="tambahEntri"
+                                wire:loading.attr="disabled" class="gap-1.5 min-w-[150px] justify-center">
+                                <x-ikon nama="tambah" ukuran="w-5 h-5" />
+                                Isi Formulir Baru
+                            </x-primary-button>
+                        @endif
+                    </div>
+                </div>
+            @endif
         </div>
     </x-modal>
 </div>

@@ -59,14 +59,14 @@ new class extends Component {
 
         $keyword = trim($this->search);
 
-        // minimal 2 char
-        if (mb_strlen($keyword) < 2) {
+        // minimal 2 huruf; kode 1 angka tetap dicari
+        if (mb_strlen($keyword) < 2 && !ctype_digit($keyword)) {
             $this->closeAndResetList();
             return;
         }
 
-        // ===== 1) exact match by uom_id =====
-        if (ctype_digit($keyword)) {
+        // ===== 1) exact match by uom_id ===== (kode 1 angka tampil sebagai pilihan — jangan langsung terpilih saat user baru mau mengetik "11")
+        if (ctype_digit($keyword) && mb_strlen($keyword) > 1) {
             $exactRow = DB::table('immst_uoms')
                 ->select(['uom_id', 'uom_desc'])
                 // ->where('active_status', '1')

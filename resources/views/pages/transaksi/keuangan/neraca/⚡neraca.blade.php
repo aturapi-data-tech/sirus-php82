@@ -191,10 +191,7 @@ new class extends Component {
                             <x-input-label for="tanggal" value="Per Tanggal" class="mb-1 text-xs font-medium text-muted dark:text-gray-400" />
                             <x-text-input id="tanggal" type="date" wire:model.live="tanggal" class="block w-full" />
                         </div>
-                        <label class="flex items-center gap-2 pb-2 text-sm cursor-pointer select-none text-body dark:text-gray-200">
-                            <input type="checkbox" x-model="tampilkanRincian" class="w-4 h-4 rounded border-gray-300 text-brand-green focus:ring-brand-green/40 dark:border-gray-600 dark:bg-gray-900">
-                            Tampilkan saldo awal &amp; mutasi
-                        </label>
+                        <x-toggle-alpine x-model="tampilkanRincian" class="pb-2">Tampilkan saldo awal &amp; mutasi</x-toggle-alpine>
                     </div>
 
                     <div class="grid grid-cols-3 gap-3 text-right">

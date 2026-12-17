@@ -288,15 +288,15 @@ new class extends Component {
                     </div>
                 @else
                     <div class="grid grid-cols-12 gap-3 items-start">
-                        <div class="col-span-3">
+                        <div class="col-span-12">
                             <x-input-label value="Dokter" class="mb-1" />
-                            <x-text-input wire:model="formEntry.drName" disabled title="{{ $formEntry['drName'] }}" class="w-full text-sm" />
+                            <x-text-input :value="trim($formEntry['drId'] . ' - ' . $formEntry['drName'], ' -')" :title="$formEntry['drName']" disabled class="w-full" />
                         </div>
-                        <div class="col-span-5">
+                        <div class="col-span-7">
                             <x-input-label value="Tanggal Konsul" class="mb-1" />
                             <div class="flex gap-1">
                                 <x-text-input wire:model="formEntry.konsulDate" :error="$errors->has('formEntry.konsulDate')" placeholder="dd/mm/yyyy hh:mm:ss"
-                                    class="flex-1 text-sm font-mono min-w-0"
+                                    class="flex-1 font-mono min-w-0"
                                     x-on:keyup.enter="$refs.inputKonsulPrice?.focus()" />
                                 <button type="button" wire:click="refreshKonsulDate" title="Waktu sekarang"
                                     class="shrink-0 px-2 text-muted-soft hover:text-brand-green dark:hover:text-brand-lime transition">
@@ -308,7 +308,7 @@ new class extends Component {
                             </div>
                             @error('formEntry.konsulDate') <x-input-error :messages="$message" class="mt-1" /> @enderror
                         </div>
-                        <div class="col-span-3">
+                        <div class="col-span-4">
                             <x-input-label value="Tarif" class="mb-1" />
                             <x-text-input-number wire:model="formEntry.konsulPrice" :error="$errors->has('formEntry.konsulPrice')"
                                 x-ref="inputKonsulPrice"
@@ -352,7 +352,7 @@ new class extends Component {
                         @forelse ($daftarKonsul ?? [] as $item)
                             <tr wire:key="konsul-ri-{{ $item['konsul_no'] ?? $loop->index }}" class="transition hover:bg-surface-soft dark:hover:bg-gray-800/40">
                                 <td class="px-4 py-1.5 font-mono text-sm text-muted whitespace-nowrap">{{ $item['konsul_date'] ?? '-' }}</td>
-                                <td class="px-4 py-1.5 text-ink dark:text-gray-200 whitespace-nowrap">{{ $item['dr_name'] ?? '-' }}</td>
+                                <td class="px-4 py-1.5 text-ink dark:text-gray-200"><span class="text-muted dark:text-gray-400">{{ $item['dr_id'] }} -</span> {{ $item['dr_name'] ?? '-' }}</td>
                                 <td class="px-4 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
                                     Rp {{ number_format($item['konsul_price'] ?? 0) }}
                                 </td>
@@ -375,7 +375,7 @@ new class extends Component {
                         <tfoot class="border-t border-hairline bg-surface-soft dark:bg-gray-800/50 dark:border-gray-700">
                             <tr>
                                 <td colspan="2" class="px-4 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
-                                <td class="px-4 py-3 text-sm font-bold text-right text-ink dark:text-white">
+                                <td class="px-4 py-3 text-sm font-bold text-right whitespace-nowrap text-ink dark:text-white">
                                     Rp {{ number_format(collect($daftarKonsul)->sum('konsul_price')) }}
                                 </td>
                                 @if (!$isFormLocked) <td></td> @endif

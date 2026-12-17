@@ -20,11 +20,8 @@ use Symfony\Component\HttpFoundation\Response;
  * jadi aksi /livewire/update dari halaman itu ikut dicek — bukan hanya saat
  * halaman pertama kali dibuka.
  *
- * Mode (config akses.mode / env AKSES_HALAMAN_MODE):
- *  - 'log'   : tetap diizinkan, tapi dicatat ke storage/logs/akses-halaman-*.log
- *              (masa transisi: melihat siapa yang selama ini membuka halaman di luar haknya)
- *  - 'tolak' : 403.
- * Route di AksesHalaman::ROUTE_SELALU_DIJAGA (Role/User Control) selalu 403 di kedua mode.
+ * Tanpa hak = selalu 403, dan dicatat ke storage/logs/akses-halaman-*.log supaya centang yang
+ * kurang mudah dicari. Hak diatur hanya dari Role Control, tidak ada saklar di .env.
  */
 class CekAksesHalaman
 {
@@ -46,11 +43,7 @@ class CekAksesHalaman
 
         $this->catat($user, $route, $request);
 
-        if (config('akses.mode') === 'tolak' || in_array($route, AksesHalaman::ROUTE_SELALU_DIJAGA, true)) {
-            abort(403, 'Anda tidak memiliki akses ke halaman ini.');
-        }
-
-        return $next($request);
+        abort(403, 'Anda tidak memiliki akses ke halaman ini.');
     }
 
     /** Satu catatan per user + route per hari — aksi Livewire berulang tidak membanjiri log. */
@@ -62,7 +55,6 @@ class CekAksesHalaman
         }
 
         Log::channel('akses')->warning('Akses di luar hak', [
-            'mode' => config('akses.mode'),
             'user_id' => $user->id,
             'user' => $user->myuser_name ?? $user->name ?? null,
             'roles' => $user->getRoleNames()->implode(', '),

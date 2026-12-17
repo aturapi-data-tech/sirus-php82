@@ -65,8 +65,8 @@ new class extends Component {
 
     public ?string $editingKey = null;
 
-    // Layar aktif di modal: 'daftar' (grid entri) atau 'form' (tambah/edit/lihat).
-    public string $layar = 'daftar';
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
 
     /** Dokumen dibaca sebagai variabel LOKAL; hanya irisan di bawah ini yang disimpan. */
     private function muatDariDokumen(array $data): void
@@ -100,37 +100,49 @@ new class extends Component {
      =============================== */
     public function openModal(): void
     {
-        if (!$this->rjNo || $this->disabled) {
+        if (!$this->rjNo || $this->disabled || !$this->bacaUlangDokumen()) {
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
             return;
         }
 
-        $this->resetNewForm();
-        $this->signature = '';
-        $this->editingKey = null;
-        $this->viewOnly = false;
-        $this->resetValidation();
+        $this->cancelEdit();
+        $this->newForm['tglPermintaan'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+        $this->newForm['diagnosis'] = $this->diagnosisDariEmr($this->findDataUGD($this->rjNo) ?: []);
+        $this->bukaFormulir();
+    }
 
+    /** Daftar dibaca ulang dari DB: petugas lain bisa saja sudah menambah, mengubah, atau mengunci entri. */
+    private function bacaUlangDokumen(): bool
+    {
         $data = $this->findDataUGD($this->rjNo);
         if (!$data) {
             $this->dispatch('toast', type: 'error', message: 'Data UGD tidak ditemukan.');
-            return;
+            return false;
         }
-
         $this->muatDariDokumen($data);
-        $this->newForm['namaPenanda'] = $this->regName ?? '';
         $this->isFormLocked = $this->checkEmrUGDStatus($this->rjNo) || $this->disabled;
-        $this->incrementVersion('modal-permintaan-rawat-inap-ugd');
 
-        $this->layar = 'daftar';
+        return true;
+    }
 
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, lanjutan draft, atau hanya lihat). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
         $this->dispatch('open-modal', name: "rm-permintaan-rawat-inap-ugd-{$this->rjNo}");
     }
 
     /* ===============================
      | CLOSE
      =============================== */
+    /** Dipanggil sesudah simpan/kunci, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
     public function closeModal(): void
     {
+        $this->cancelEdit();
+        $this->dispatch('permintaan-rawat-inap-ugd-bersih');
         $this->dispatch('close-modal', name: "rm-permintaan-rawat-inap-ugd-{$this->rjNo}");
     }
 
@@ -317,10 +329,11 @@ new class extends Component {
         }
 
         if ($finalized) {
-            $this->cancelEdit();
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'TTD pasien/keluarga dan dokter IGD lengkap — surat permintaan rawat inap terkunci.');
         } else {
             $this->editingKey = $key;   // tetap di formulir, entri kini berupa draft tersimpan
+            $this->dispatch('permintaan-rawat-inap-ugd-bersih'); // sudah tersimpan di DB
             $menunggu = filled($this->signature) ? 'dokter IGD' : 'pasien/keluarga';
             $this->dispatch('toast', type: 'success', message: 'TTD ' . $label . ' tersimpan. Surat terkunci otomatis setelah TTD ' . $menunggu . '.');
             $this->incrementVersion('modal-permintaan-rawat-inap-ugd');
@@ -418,11 +431,13 @@ new class extends Component {
 
             $this->appendAdminLogUGD((int) $this->rjNo, $logVerb . ' Surat Permintaan Rawat Inap UGD — DPJP "' . ($entry['dpjpName'] ?: '-') . '" (' . $key . ')', 'MR');
         });
+        $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
     }
 
     /* ===============================
      | SIMPAN DRAFT
      =============================== */
+    #[On('simpan-permintaan-rawat-inap-ugd')]
     public function saveDraft(): void
     {
         if ($this->isFormLocked || $this->viewOnly) {
@@ -446,7 +461,7 @@ new class extends Component {
 
         try {
             $this->persistEntry($key, false, 'Simpan draft');
-            $this->cancelEdit();
+            $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Draft tersimpan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -482,6 +497,9 @@ new class extends Component {
 
     public function editEntry(string $key): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
@@ -499,10 +517,14 @@ new class extends Component {
         $this->viewOnly = false;
         $this->hydrateFormFromEntry($entry, $key);
         $this->dispatch('toast', type: 'info', message: 'Draft dimuat untuk dilanjutkan.');
+        $this->bukaFormulir();
     }
 
     public function viewEntry(string $key): void
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->permintaanRawatInapList)->firstWhere('signatureDate', $key);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Entri tidak ditemukan.');
@@ -512,6 +534,7 @@ new class extends Component {
         $this->viewOnly = true;
         $this->hydrateFormFromEntry($entry, $key);
         $this->dispatch('toast', type: 'info', message: 'Menampilkan entri terkunci (hanya lihat).');
+        $this->bukaFormulir();
     }
 
     public function cancelEdit(): void
@@ -525,36 +548,14 @@ new class extends Component {
         $this->incrementVersion('modal-permintaan-rawat-inap-ugd');
     }
 
-    /** Layar formulir sedang tampil? Saat terkunci, formulir tak pernah dirender. */
-    public function diForm(): bool
-    {
-        return !$this->isFormLocked && ($this->viewOnly || $this->editingKey !== null || $this->layar === 'form');
-    }
-
-    /** Buka formulir kosong untuk entri baru, Diagnosis terisi dari EMR UGD. */
-    public function tambahEntri(): void
-    {
-        if ($this->isFormLocked || $this->disabled) {
-            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
-            return;
-        }
-        $this->cancelEdit();     // kosongkan formulir (sekaligus balik ke daftar)…
-        $this->newForm['tglPermintaan'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
-        $this->newForm['diagnosis'] = $this->diagnosisDariEmr($this->findDataUGD($this->rjNo) ?: []);
-        $this->layar = 'form';   // …lalu naikkan formulirnya
-    }
-
-    /** Tutup formulir, kembali ke daftar entri. Formulir selalu ditinggalkan kosong. */
-    public function kembaliKeDaftar(): void
-    {
-        $this->cancelEdit();
-    }
-
     /* ===============================
      | CETAK
      =============================== */
     public function cetak(string $signatureDate)
     {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
         $entry = collect($this->permintaanRawatInapList)->firstWhere('signatureDate', $signatureDate);
         if (!$entry) {
             $this->dispatch('toast', type: 'error', message: 'Data formulir tidak ditemukan.');
@@ -624,6 +625,7 @@ new class extends Component {
 
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Hapus Surat Permintaan Rawat Inap UGD — ' . $signatureDate, 'MR');
             });
+            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
 
             $this->incrementVersion('modal-permintaan-rawat-inap-ugd');
             $this->dispatch('toast', type: 'success', message: 'Surat permintaan rawat inap berhasil dihapus.');
@@ -701,7 +703,6 @@ new class extends Component {
             'dokterIgdCode' => '',
             'dokterIgdDate' => '',
         ];
-        $this->layar = 'daftar';   // mengosongkan formulir = kembali ke daftar
     }
 
     protected function resetForm(): void
@@ -722,6 +723,7 @@ new class extends Component {
     @php
         $permintaanRawatInapUrut = collect($permintaanRawatInapList)
             ->sortByDesc(fn($entri) => strtotime(strtr(($entri['tglPermintaan'] ?? '') ?: ($entri['signatureDate'] ?? ''), '/', '-')))
+            ->sortBy(fn($entri) => $this->entryIsFinal($entri))
             ->values()
             ->all();
     @endphp
@@ -729,47 +731,100 @@ new class extends Component {
     <x-modul-dokumen.kartu judul="Surat Permintaan Rawat Inap"
         :jumlah="count($permintaanRawatInapList ?? [])"
         satuan="surat"
-        :nonaktif="$disabled || !$rjNo">
+        tombol="Isi Formulir Baru" :nonaktif="$disabled || !$rjNo || $isFormLocked">
         <x-slot:deskripsi>Permintaan dokter IGD agar pasien dirawat inap — diagnosis, DPJP, rencana tindakan, dan indikasi rawat inap, diketahui pasien/keluarga.</x-slot:deskripsi>
-        <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-            <table class="min-w-full text-sm">
-                <thead class="bg-surface-card dark:bg-gray-800">
-                    <tr class="text-xs font-semibold tracking-wide text-left text-muted uppercase dark:text-gray-300">
-                        <th class="px-3 py-2 border-b">Tanggal</th>
-                        <th class="px-3 py-2 border-b">DPJP</th>
-                        <th class="px-3 py-2 border-b">Dokter IGD</th>
-                        <th class="px-3 py-2 border-b text-center">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse (array_slice($permintaanRawatInapUrut, 0, 3) as $entry)
-                        <tr class="border-b border-hairline dark:border-gray-700">
-                            <td class="px-3 py-2 text-muted dark:text-gray-400">{{ ($entry['tglPermintaan'] ?? '') ?: ($entry['signatureDate'] ?? '-') }}</td>
-                            <td class="px-3 py-2 font-medium text-ink dark:text-gray-200">
-                                {{ Str::limit(($entry['dpjpName'] ?? '') ?: '-', 50) }}
+
+        <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Tanggal', 'DPJP', 'Dokter IGD (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center']">
+                @forelse ($permintaanRawatInapUrut as $entry)
+                    @php
+                        $entry = array_replace([
+                            'tglPermintaan' => '', 'diagnosis' => '', 'dpjpId' => '', 'dpjpName' => '',
+                            'rencanaTindakan' => '', 'indikasi' => '', 'namaPenanda' => '', 'hubunganPasien' => '',
+                            'dokterIgd' => '', 'dokterIgdCode' => '', 'dokterIgdDate' => '',
+                            'signature' => '', 'signatureDate' => '', 'signaturePasienDate' => '',
+                        ], $entry);
+                        $isFinal = $this->entryIsFinal($entry);
+                        $rowKey = $entry['signatureDate'] ?? '';
+                        $hubLabel = collect($hubunganPasienOptions)->firstWhere('value', $entry['hubunganPasien'] ?? '')['label'] ?? ($entry['hubunganPasien'] ?? '');
+                    @endphp
+                    <tbody wire:key="permintaan-rawat-inap-ugd-entri-{{ $rowKey ?: $loop->index }}" x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
+                        <tr @click="open = !open"
+                            class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800 {{ $editingKey && $editingKey === $rowKey ? 'bg-brand-lime/10 dark:bg-brand-lime/5' : '' }}">
+                            <td class="px-2 py-3 text-center align-middle">
+                                <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                </svg>
                             </td>
-                            <td class="px-3 py-2 text-muted dark:text-gray-400">
-                                <x-modul-dokumen.status-ttd :nama="$entry['dokterIgd'] ?? ''" gaya="polos" />
+                            <td class="px-4 py-3 align-middle text-sm tabular-nums text-muted dark:text-gray-400">
+                                {{ $entry['tglPermintaan'] ?: ($rowKey ?: '-') }}
                             </td>
-                            <td class="px-3 py-2 text-center">
-                                <x-modul-dokumen.status-entri :final="$this->entryIsFinal($entry)" />
+                            <td class="px-4 py-3 align-middle font-semibold text-ink dark:text-gray-100">
+                                {{ Str::limit($entry['dpjpName'] ?: '(DPJP belum dipilih)', 50) }}
+                            </td>
+                            <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
+                                <x-modul-dokumen.status-ttd :nama="$entry['dokterIgd']" />
+                            </td>
+                            <td class="px-4 py-3 align-middle text-center">
+                                <x-modul-dokumen.status-entri :final="$isFinal" />
+                            </td>
+                            <td class="px-4 py-3 align-middle text-center whitespace-nowrap" @click.stop>
+                                <x-modul-dokumen.aksi-entri jalur="ugd" kunci="{{ $rowKey }}" :final="$isFinal" :terkunci="$isFormLocked"
+                                    :cetakHanyaFinal="true"
+                                    pesanBukaKunci="Yakin buka kunci entri ini? TTD dokter IGD akan dicabut."
+                                    konfirmasiHapus="Yakin hapus surat permintaan rawat inap ini?" />
                             </td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" class="px-3 py-6 text-center text-muted-soft">Belum ada data tersimpan</td>
+
+                        {{-- DETAIL (expand) --}}
+                        <tr x-show="open" x-cloak>
+                            <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
+                                <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+                                    <div class="md:col-span-2">
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diagnosis</dt>
+                                        <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['diagnosis'] ?: '-' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Rencana Tindakan</dt>
+                                        <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['rencanaTindakan'] ?: '-' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Alasan / Indikasi Rawat Inap</dt>
+                                        <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['indikasi'] ?: '-' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Pasien / Keluarga</dt>
+                                        <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['namaPenanda'] ?: '-' }}@if ($hubLabel) <span class="text-muted">({{ $hubLabel }})</span>@endif</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">TTD Pasien / Keluarga</dt>
+                                        <dd class="mt-0.5">
+                                            <x-modul-dokumen.status-ttd :sudah="!empty($entry['signature'])" :waktu="$entry['signaturePasienDate'] ?: ($entry['signatureDate'] ?: '-')" gaya="biasa" />
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </td>
                         </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                    </tbody>
+                @empty
+                    <x-modul-dokumen.baris-kosong :kolom="6" />
+                @endforelse
+        </x-modul-dokumen.tabel-daftar>
+
     </x-modul-dokumen.kartu>
 
     {{-- ══ MODAL FORM ══ --}}
-    <x-modal name="rm-permintaan-rawat-inap-ugd-{{ $rjNo ?? 'init' }}" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-full"
-            wire:key="{{ $this->renderKey('modal-permintaan-rawat-inap-ugd', [$rjNo ?? 'new']) }}">
-            <x-modul-dokumen.header judul="Surat Permintaan Rawat Inap"
+    <x-modal name="rm-permintaan-rawat-inap-ugd-{{ $rjNo ?? 'init' }}" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="rm-permintaan-rawat-inap-ugd-{{ $rjNo ?? 'init' }}" wireKey="rm-permintaan-rawat-inap-ugd-{{ $rjNo ?? 'init' }}-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Surat Permintaan Rawat Inap', 'saveEvent' => 'simpan-permintaan-rawat-inap-ugd']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:permintaan-rawat-inap-ugd-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        <div class="flex flex-col flex-1"
+            wire:key="{{ $this->renderKey('modal-permintaan-rawat-inap-ugd', [$rjNo ?? 'new']) }}"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')"
+            x-on:pointerup="if ($event.target.tagName === 'CANVAS') markDirty('formulir')">
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Surat Permintaan Rawat Inap"
                 ikon="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                 jalur="UGD" :jumlah="count($permintaanRawatInapList ?? [])" :readOnly="$isFormLocked">
                 Permintaan dokter IGD agar pasien dirawat inap, diketahui pasien/keluarga
@@ -786,7 +841,7 @@ new class extends Component {
                 <div class="max-w-full mx-auto space-y-4">
 
                     <div
-                        class="{{ $this->diForm() ? 'p-6 sm:p-8 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700' : '' }} space-y-6">
+                        class="p-6 sm:p-8 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700 space-y-6">
 
                         @php $formReadOnly = $isFormLocked || $viewOnly; @endphp
 
@@ -800,7 +855,6 @@ new class extends Component {
                             <x-modul-dokumen.banner jenis="lanjut" />
                         @endif
 
-                        @if ($this->diForm())
                         {{-- ══ TANGGAL & DPJP ══ --}}
                         <section>
                             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -920,99 +974,18 @@ new class extends Component {
                                 </div>
                             </div>
                         </section>
-                        @endif
-
-                        {{-- ══ DAFTAR TERSIMPAN ══ --}}
-                        @unless ($this->diForm())
-                            <x-modul-dokumen.tabel-daftar :kolom="['', 'Tanggal', 'DPJP', 'Dokter IGD (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center']">
-                                    @forelse ($permintaanRawatInapUrut as $entry)
-                                        @php
-                                            $entry = array_replace([
-                                                'tglPermintaan' => '', 'diagnosis' => '', 'dpjpId' => '', 'dpjpName' => '',
-                                                'rencanaTindakan' => '', 'indikasi' => '', 'namaPenanda' => '', 'hubunganPasien' => '',
-                                                'dokterIgd' => '', 'dokterIgdCode' => '', 'dokterIgdDate' => '',
-                                                'signature' => '', 'signatureDate' => '', 'signaturePasienDate' => '',
-                                            ], $entry);
-                                            $isFinal = $this->entryIsFinal($entry);
-                                            $rowKey = $entry['signatureDate'] ?? '';
-                                            $hubLabel = collect($hubunganPasienOptions)->firstWhere('value', $entry['hubunganPasien'] ?? '')['label'] ?? ($entry['hubunganPasien'] ?? '');
-                                        @endphp
-                                        <tbody x-data="{ open: false }" class="border-b border-hairline dark:border-gray-700">
-                                            <tr @click="open = !open"
-                                                class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800 {{ $editingKey && $editingKey === $rowKey ? 'bg-brand-lime/10 dark:bg-brand-lime/5' : '' }}">
-                                                <td class="px-2 py-3 text-center align-middle">
-                                                    <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                                                    </svg>
-                                                </td>
-                                                <td class="px-4 py-3 align-middle text-sm tabular-nums text-muted dark:text-gray-400">
-                                                    {{ $entry['tglPermintaan'] ?: ($rowKey ?: '-') }}
-                                                </td>
-                                                <td class="px-4 py-3 align-middle font-semibold text-ink dark:text-gray-100">
-                                                    {{ Str::limit($entry['dpjpName'] ?: '(DPJP belum dipilih)', 50) }}
-                                                </td>
-                                                <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
-                                                    <x-modul-dokumen.status-ttd :nama="$entry['dokterIgd']" />
-                                                </td>
-                                                <td class="px-4 py-3 align-middle text-center">
-                                                    <x-modul-dokumen.status-entri :final="$isFinal" />
-                                                </td>
-                                                <td class="px-4 py-3 align-middle text-center whitespace-nowrap" @click.stop>
-                                                    <x-modul-dokumen.aksi-entri jalur="ugd" kunci="{{ $rowKey }}" :final="$isFinal" :terkunci="$isFormLocked"
-                                                        :cetakHanyaFinal="true"
-                                                        pesanBukaKunci="Yakin buka kunci entri ini? TTD dokter IGD akan dicabut."
-                                                        konfirmasiHapus="Yakin hapus surat permintaan rawat inap ini?" />
-                                                </td>
-                                            </tr>
-
-                                            {{-- DETAIL (expand) --}}
-                                            <tr x-show="open" x-cloak>
-                                                <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
-                                                    <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
-                                                        <div class="md:col-span-2">
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Diagnosis</dt>
-                                                            <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['diagnosis'] ?: '-' }}</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Rencana Tindakan</dt>
-                                                            <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['rencanaTindakan'] ?: '-' }}</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Alasan / Indikasi Rawat Inap</dt>
-                                                            <dd class="mt-0.5 whitespace-pre-line text-ink dark:text-gray-200">{{ $entry['indikasi'] ?: '-' }}</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Pasien / Keluarga</dt>
-                                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $entry['namaPenanda'] ?: '-' }}@if ($hubLabel) <span class="text-muted">({{ $hubLabel }})</span>@endif</dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">TTD Pasien / Keluarga</dt>
-                                                            <dd class="mt-0.5">
-                                                                <x-modul-dokumen.status-ttd :sudah="!empty($entry['signature'])" :waktu="$entry['signaturePasienDate'] ?: ($entry['signatureDate'] ?: '-')" gaya="biasa" />
-                                                            </dd>
-                                                        </div>
-                                                    </dl>
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    @empty
-                                        <x-modul-dokumen.baris-kosong :kolom="6" />
-                                    @endforelse
-                            </x-modul-dokumen.tabel-daftar>
-                        @endunless
 
                     </div>
                 </div>
             </div>
 
             {{-- FOOTER --}}
-            <x-modul-dokumen.footer :formulir="$this->diForm()" :terkunci="$isFormLocked"
-                :lihat="$viewOnly"
-                :bisaSimpan="$rjNo && !$isFormLocked"
-                :mengedit="$editingKey">
+            <x-modul-dokumen.footer :lihat="$viewOnly || $isFormLocked" :mengedit="$editingKey">
                 TTD pasien/keluarga dan dokter IGD boleh berurutan bebas — surat <strong>terkunci otomatis</strong> setelah keduanya lengkap.
             </x-modul-dokumen.footer>
 
         </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
     </x-modal>
 </div>

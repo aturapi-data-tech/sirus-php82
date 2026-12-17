@@ -30,6 +30,7 @@
         $bromageOptions = $data['bromageOptions'] ?? [];
 
         $val = fn($nilai) => filled($nilai) ? e($nilai) : '-';
+        $nilaiBersatuan = fn($nilai, string $satuan) => filled($nilai) ? e($nilai) . ' ' . $satuan : '-';
         $aldrete = $form['aldrete'] ?? [];
         $isRegional = ($form['jenisAnestesi'] ?? '') === 'Regional / Spinal';
     @endphp
@@ -47,9 +48,9 @@
                 @php $adaTtvMasuk = filled($form['sistolik'] ?? '') || filled($form['diastolik'] ?? '') || filled($form['nadi'] ?? '') || filled($form['rr'] ?? '') || filled($form['suhu'] ?? '') || filled($form['spo2'] ?? '') || filled($form['gda'] ?? '') || filled($form['td'] ?? ''); @endphp
                 @if ($adaTtvMasuk)
                     <p><span class="font-bold">TTV:</span>
-                        TD {!! $val(filled($form['sistolik'] ?? '') || filled($form['diastolik'] ?? '') ? ($form['sistolik'] ?? '') . '/' . ($form['diastolik'] ?? '') : ($form['td'] ?? '')) !!} mmHg · N {!! $val($form['nadi'] ?? '') !!} ·
-                        RR {!! $val($form['rr'] ?? '') !!} · S {!! $val($form['suhu'] ?? '') !!} ·
-                        SpO2 {!! $val($form['spo2'] ?? '') !!} · GDA {!! $val($form['gda'] ?? '') !!}</p>
+                        TD {!! $nilaiBersatuan(filled($form['sistolik'] ?? '') || filled($form['diastolik'] ?? '') ? ($form['sistolik'] ?? '') . '/' . ($form['diastolik'] ?? '') : ($form['td'] ?? ''), 'mmHg') !!} · N {!! $nilaiBersatuan($form['nadi'] ?? '', 'x/mnt') !!} ·
+                        RR {!! $nilaiBersatuan($form['rr'] ?? '', 'x/mnt') !!} · S {!! $nilaiBersatuan($form['suhu'] ?? '', '°C') !!} ·
+                        SpO2 {!! $nilaiBersatuan($form['spo2'] ?? '', '%') !!} · GDA {!! $nilaiBersatuan($form['gda'] ?? '', 'mg/dL') !!}</p>
                 @endif
             </td>
         </tr>
@@ -65,11 +66,11 @@
                             <tr>
                                 <td class="border border-black font-bold">Waktu</td>
                                 <td class="border border-black font-bold text-center">TD (mmHg)</td>
-                                <td class="border border-black font-bold text-center">Nadi</td>
-                                <td class="border border-black font-bold text-center">Nafas</td>
-                                <td class="border border-black font-bold text-center">Suhu</td>
-                                <td class="border border-black font-bold text-center">SpO2</td>
-                                <td class="border border-black font-bold text-center">GDA</td>
+                                <td class="border border-black font-bold text-center">Nadi (x/mnt)</td>
+                                <td class="border border-black font-bold text-center">Nafas (x/mnt)</td>
+                                <td class="border border-black font-bold text-center">Suhu (°C)</td>
+                                <td class="border border-black font-bold text-center">SpO2 (%)</td>
+                                <td class="border border-black font-bold text-center">GDA (mg/dL)</td>
                                 <td class="border border-black font-bold">Catatan</td>
                             </tr>
                         </thead>

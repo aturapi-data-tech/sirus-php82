@@ -167,6 +167,8 @@ Di atas jendela ada dua sakelar:
   dikosongkan lagi (hanya bila isinya masih PRB).
 - Di samping sakelar tertulis siapa yang menyalakan dan kapan.
 - Cetakan e-resep diberi tanda merah **PRB**, dan rekam medis pasien menampilkan badge **PRB**.
+- Setelah kasir memposting, kaki Administrasi menampilkan **Cetak Salinan Resep PRB** untuk dibawa pasien ke
+  puskesmas/klinik.
 - Sakelar terkunci bila kunjungan sudah tidak aktif.
 
 > 💡 Status PRB **tidak** sama dengan obat kronis. Pemisahan obat kronis BPJS (badge **KRONIS** di antrean apotek)
@@ -224,15 +226,23 @@ Klik **Simpan** di kanan bawah EMR.
 
 ## 7. Modul Dokumen (consent & surat)
 
-Klik **Modul Dokumen** di bawah EMR (atau **⋯ → Modul Dokumen** di layar Pelayanan). Jendelanya berisi tab:
+Klik **Modul Dokumen** di bawah EMR (atau **⋯ → Modul Dokumen** di layar Pelayanan). Daftar dokumennya ada di **menu kiri**,
+dikelompokkan; isi dokumen yang dipilih tampil di kanan.
 
-| Tab | Kode | Isinya |
+![Modul Dokumen rawat jalan — menu dokumen di kiri](img/rj-26-modul-dokumen.jpg)
+
+- Klik **nama kelompok** untuk membuka isinya. Membuka satu kelompok menutup kelompok lain.
+- Dokumen yang sudah berisi pindah ke kelompok **Sudah Terisi** di paling atas, lengkap dengan jumlah entrinya.
+- Cepat mencari: ketik sebagian nama di **Cari dokumen…** (mis. *consent*, *bedah*).
+
+| Dokumen | Kode | Isinya |
 |---|---|---|
 | **Surat Keterangan** | RM-10.01 / RM-10.02 | Sub-tab **Suket Sehat** dan **Suket Istirahat**. Disimpan biasa, tanpa kunci; dicetak dengan TTD dokter pemeriksa |
 | **General Consent** | RM-02.01 | Persetujuan umum pasien (satu per kunjungan) |
 | **Inform Consent** | RM-02.02 | Persetujuan/penolakan tindakan: umum, operasi, anestesi, transfusi. Bisa lebih dari satu |
 | **Penundaan Pelayanan** | RM-02.05 | Pemberitahuan keterlambatan / penundaan layanan |
-| **Pelayanan Bedah** | RM-05.01 – 05.08 | 8 formulir operasi (pra-anestesi, ceklis keselamatan, laporan operasi, dll.) |
+| **Permintaan Rawat Inap** | RM-08.03 | Surat permintaan rawat inap, ditandatangani dokter dan pasien/keluarga |
+| **Pelayanan Bedah** | RM-05.01 – 05.08 | Kelompok berisi 8 formulir operasi (pra-anestesi, ceklis keselamatan, laporan operasi, dll.) |
 | **Berkas Scan Luar** | — | Unggah PDF/JPG/PNG dari luar SIRUS (maks. 10 MB, keterangan wajib) |
 
 Rincian tiap formulir (siapa yang tanda tangan, isian wajib, kapan terkunci) ada di
@@ -240,10 +250,6 @@ Rincian tiap formulir (siapa yang tanda tangan, isian wajib, kapan terkunci) ada
 
 > 📝 Selama panduan legalitas TTD elektronik pasien belum ada, Inform Consent **tetap ditandatangani basah**: cetak,
 > TTD basah, scan, lalu upload ke Berkas Scan Luar. Langkahnya di [Bagian 37](37-inform-consent-ttd-basah.md).
-
-Tab yang sudah berisi diberi tanda ✓ atau jumlah entrinya.
-
-![Modul Dokumen tab General Consent](img/rj-26-modul-dokumen.jpg)
 
 Siklus setiap dokumen sama:
 

@@ -67,11 +67,11 @@ new class extends Component {
         }
 
         // ===== 1) exact match by product_id =====
-        if (ctype_digit($keyword)) {
+        if (ctype_alnum($keyword)) {
             $exactRow = DB::table('immst_products')
                 ->select(['product_id', 'product_name', 'sales_price', 'cost_price'])
                 ->where('active_status', '1')
-                ->where('product_id', $keyword)
+                ->where('product_id', mb_strtoupper($keyword))
                 ->first();
 
             if ($exactRow) {
@@ -109,8 +109,9 @@ new class extends Component {
                     order by product_name)
 
                     where upper(elasticsearch) like '%'||:search||'%'
+                    or upper(product_id) like '%'||:kode||'%'
                     ",
-            ['search' => strtoupper($keyword)],
+            ['search' => strtoupper($keyword), 'kode' => strtoupper($keyword)],
         );
 
         $this->options = array_map(function ($row) {

@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
+use App\Support\TtdUser;
 
 new class extends Component {
     use EmrUGDTrait, MasterPasienTrait;
@@ -48,21 +49,15 @@ new class extends Component {
             }
         }
 
-        // Dokter penanggung jawab — dari drId UGD (sama seperti suket)
-        $dokter = DB::table('rsmst_doctors')
-            ->where('dr_id', $dataUGD['drId'] ?? '')
-            ->select('dr_name')
-            ->first();
-
         // Identitas RS
         $identitasRs = DB::table('rsmst_identitases')->select('int_name', 'int_phone1', 'int_address', 'int_city')->first();
 
         $data = array_merge($pasien, [
             'trfUgd' => $trfUgd,
+            'ttdPengirimPath' => TtdUser::pathBerkasDariKode($trfUgd['petugasPengirimCode'] ?? null),
+            'ttdPenerimaPath' => TtdUser::pathBerkasDariKode($trfUgd['petugasPenerimaCode'] ?? null),
             'dataUGD' => $dataUGD,
             'identitasRs' => $identitasRs,
-            'namaDokter' => $dokter->dr_name ?? null,
-            'strDokter' => $dokter->dr_str ?? null,
             'tglCetak' => Carbon::now(config('app.timezone'))->translatedFormat('d F Y'),
         ]);
 

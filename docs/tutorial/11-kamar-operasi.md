@@ -215,8 +215,8 @@ Hasilnya: tiap pos tarif menjadi baris biaya di tagihan kunjungan, status **Tran
 
 ## 6. Dokumen Pelayanan Bedah (laporan operasi)
 
-Dibuka dari menu titik-3 **Dokumen Pelayanan Bedah** di daftar OK, atau dari **Modul Dokumen** pasien → tab **Pelayanan
-Bedah** (lencana ✓ bila sudah ada isinya). Satu tab berisi delapan formulir menurut fase:
+Dibuka dari menu titik-3 **Dokumen Pelayanan Bedah** di daftar OK, atau dari **Modul Dokumen** pasien → menu kiri,
+kelompok **Pelayanan Bedah**. Isinya delapan formulir menurut fase; yang sudah berisi pindah ke kelompok **Sudah Terisi**:
 
 | Formulir | Fase | Pengisi |
 |---|---|---|
@@ -231,18 +231,18 @@ Bedah** (lencana ✓ bila sudah ada isinya). Satu tab berisi delapan formulir me
 
 Cara mengisi tiap formulir:
 
-1. Klik **Buka Formulir**.
+1. Klik **Isi Formulir Baru** di kartu formulir. Jendela formulir langsung terbuka kosong.
 2. Isi kolom bertanda **\*** (wajib). Untuk tanggal/jam, klik tombol **jam** agar terisi waktu sekarang.
 3. Bubuhkan tanda tangan dengan tombol **TTD sebagai …** — otomatis memakai nama & TTD user yang login.
-4. **Simpan**. Satu pasien boleh punya lebih dari satu entri (mis. operasi berulang).
-5. Entri tersimpan bisa **Cetak** (PDF) atau **Hapus** dari tabel di bawah formulir.
+4. **Simpan Draft** — jendela menutup dan entri muncul di tabel kartu. Satu pasien boleh punya lebih dari satu entri (mis. operasi berulang).
+5. Entri tersimpan bisa **Cetak** (PDF) atau **Hapus** dari tabel di kartu formulir.
 
 **Laporan Operasi (DPJP)** antara lain memuat: Tanggal / Jam Operasi, Nama Operator, asisten & instrumentor, jenis
 anestesi, Diagnosis Pra-operasi & Pasca-operasi, Jenis Tindakan Operasi, Golongan & Macam Operasi (kelas luka), Urgensi,
 Jam Mulai/Selesai, **Uraian Tindakan & Temuan Operasi**, Komplikasi, Jumlah Perdarahan, transfusi, pemeriksaan PA
 (spesimen), pemasangan implan (jenis, merk, nomor serial/lot), dan Instruksi Pasca-bedah.
 
-![Tab Pelayanan Bedah — delapan dokumen per fase, termasuk Laporan Operasi (DPJP)](img/ok-05-laporan-operasi.jpg)
+![Kelompok Pelayanan Bedah — Laporan Operasi (DPJP) sedang dibuka](img/ok-05-laporan-operasi.jpg)
 
 > ⚠️ Bila EMR pasien sudah **terkunci** (Read Only), formulir hanya bisa dilihat & dicetak.
 

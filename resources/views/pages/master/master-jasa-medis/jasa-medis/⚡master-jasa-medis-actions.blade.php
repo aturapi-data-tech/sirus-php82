@@ -447,7 +447,7 @@ new class extends Component {
 
     public function formatRupiah($price): string
     {
-        return 'Rp ' . number_format((int) ($price ?? 0), 0, ',', '.');
+        return 'Rp ' . number_format((int) ($price ?? 0), 0);
     }
 };
 ?>
@@ -539,16 +539,10 @@ new class extends Component {
                                     wire:key="lov-paket-lain-{{ $renderVersions['modal'] ?? 0 }}" />
                             @else
                                 <div class="flex flex-wrap gap-3 items-start">
-                                    <div class="w-24">
-                                        <x-input-label value="Kode" class="mb-1" />
-                                        <x-text-input wire:model="formPaketLain.other_id" :error="$errors->has('formPaketLain.other_id')" disabled
-                                            class="w-full text-sm font-mono" />
-                                        <x-input-error :messages="$errors->get('formPaketLain.other_id')" class="mt-1" />
-                                    </div>
                                     <div class="flex-1 min-w-[10rem]">
-                                        <x-input-label value="Nama" class="mb-1" />
-                                        <x-text-input wire:model="formPaketLain.other_desc" disabled
-                                            class="w-full text-sm" />
+                                        <x-input-label value="Lain-lain" class="mb-1" />
+                                        <x-text-input :value="trim($formPaketLain['other_id'] . ' - ' . $formPaketLain['other_desc'], ' -')" :title="$formPaketLain['other_desc']"
+                                            :error="$errors->has('formPaketLain.other_id')" disabled class="w-full" />
                                     </div>
                                     <div class="w-32">
                                         <x-input-label value="Harga" class="mb-1" />
@@ -575,41 +569,31 @@ new class extends Component {
 
                         {{-- List --}}
                         <div class="overflow-hidden bg-canvas border border-hairline dark:border-gray-700 dark:bg-gray-900 rounded-xl">
-                            <table class="w-full text-sm">
-                                <thead class="bg-gray-50 dark:bg-gray-800/50 text-xs text-gray-500 uppercase">
-                                    <tr class="text-left">
-                                        <th class="px-3 py-2 font-medium">Kode</th>
-                                        <th class="px-3 py-2 font-medium">Nama</th>
-                                        <th class="px-3 py-2 font-medium text-right">Harga</th>
-                                        <th class="px-3 py-2 w-16 text-center">Hapus</th>
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
+                                    <tr>
+                                        <th class="px-4 py-3">Lain-lain</th>
+                                        <th class="px-4 py-3 text-right">Harga</th>
+                                        <th class="w-20 px-4 py-3 text-center">Hapus</th>
                                     </tr>
                                 </thead>
-                                <tbody class="text-gray-500 divide-y divide-gray-100 dark:divide-gray-800 dark:text-gray-400">
+                                <tbody class="divide-y divide-hairline-soft dark:divide-gray-800">
                                     @forelse ($paketLainLain as $idx => $row)
                                         <tr wire:key="paket-lain-{{ $idx }}-{{ $row['other_id'] }}">
-                                            <td class="px-3 py-2 font-mono text-xs">{{ $row['other_id'] }}</td>
-                                            <td class="px-3 py-2">{{ $row['other_desc'] }}</td>
-                                            <td class="px-3 py-2 text-right font-mono">
+                                            <td class="px-4 py-1.5 text-ink dark:text-gray-200">
+                                                <span class="text-muted dark:text-gray-400">{{ $row['other_id'] }} -</span> {{ $row['other_desc'] }}
+                                            </td>
+                                            <td class="px-4 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
                                                 {{ $this->formatRupiah($row['acto_price']) }}
                                             </td>
-                                            <td class="px-3 py-2 text-center">
-                                                <button type="button"
-                                                    wire:click="removePaketLainLain({{ $idx }})"
-                                                    class="inline-flex items-center justify-center w-7 h-7 text-red-500 transition rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20"
-                                                    title="Hapus">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor"
-                                                        viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                                            stroke-width="2"
-                                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                    </svg>
-                                                </button>
+                                            <td class="px-4 py-1.5 text-center">
+                                                <x-hapus-button action="removePaketLainLain({{ $idx }})" title="Hapus Lain-lain" message="Item ini akan dikeluarkan dari paket. Lanjutkan?" />
                                             </td>
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="4"
-                                                class="px-3 py-6 text-center text-xs text-gray-400 italic">
+                                            <td colspan="3"
+                                                class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
                                                 Belum ada paket lain-lain
                                             </td>
                                         </tr>
@@ -632,16 +616,10 @@ new class extends Component {
                                     wire:key="lov-paket-obat-{{ $renderVersions['modal'] ?? 0 }}" />
                             @else
                                 <div class="flex flex-wrap gap-3 items-start">
-                                    <div class="w-24">
-                                        <x-input-label value="Kode" class="mb-1" />
-                                        <x-text-input wire:model="formPaketObat.product_id" :error="$errors->has('formPaketObat.product_id')" disabled
-                                            class="w-full text-sm font-mono" />
-                                        <x-input-error :messages="$errors->get('formPaketObat.product_id')" class="mt-1" />
-                                    </div>
                                     <div class="flex-1 min-w-[8rem]">
-                                        <x-input-label value="Produk" class="mb-1" />
-                                        <x-text-input wire:model="formPaketObat.product_name" disabled
-                                            class="w-full text-sm" />
+                                        <x-input-label value="Obat" class="mb-1" />
+                                        <x-text-input :value="trim($formPaketObat['product_id'] . ' - ' . $formPaketObat['product_name'], ' -')" :title="$formPaketObat['product_name']"
+                                            :error="$errors->has('formPaketObat.product_id')" disabled class="w-full" />
                                     </div>
                                     <div class="w-28">
                                         <x-input-label value="Harga Jual" class="mb-1" />
@@ -672,44 +650,34 @@ new class extends Component {
 
                         {{-- List --}}
                         <div class="overflow-hidden bg-canvas border border-hairline dark:border-gray-700 dark:bg-gray-900 rounded-xl">
-                            <table class="w-full text-sm">
-                                <thead class="bg-gray-50 dark:bg-gray-800/50 text-xs text-gray-500 uppercase">
-                                    <tr class="text-left">
-                                        <th class="px-3 py-2 font-medium">Kode</th>
-                                        <th class="px-3 py-2 font-medium">Produk</th>
-                                        <th class="px-3 py-2 font-medium text-right">Harga Jual</th>
-                                        <th class="px-3 py-2 font-medium text-right">Qty</th>
-                                        <th class="px-3 py-2 w-16 text-center">Hapus</th>
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
+                                    <tr>
+                                        <th class="px-4 py-3">Obat</th>
+                                        <th class="px-4 py-3 text-right">Harga Jual</th>
+                                        <th class="px-4 py-3 text-right">Qty</th>
+                                        <th class="w-20 px-4 py-3 text-center">Hapus</th>
                                     </tr>
                                 </thead>
-                                <tbody class="text-gray-500 divide-y divide-gray-100 dark:divide-gray-800 dark:text-gray-400">
+                                <tbody class="divide-y divide-hairline-soft dark:divide-gray-800">
                                     @forelse ($paketObat as $idx => $row)
                                         <tr wire:key="paket-obat-{{ $idx }}-{{ $row['product_id'] }}">
-                                            <td class="px-3 py-2 font-mono text-xs">{{ $row['product_id'] }}</td>
-                                            <td class="px-3 py-2">{{ $row['product_name'] }}</td>
-                                            <td class="px-3 py-2 text-right font-mono">
+                                            <td class="px-4 py-1.5 text-ink dark:text-gray-200">
+                                                <span class="text-muted dark:text-gray-400">{{ $row['product_id'] }} -</span> {{ $row['product_name'] }}
+                                            </td>
+                                            <td class="px-4 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
                                                 {{ $this->formatRupiah($row['sales_price']) }}
                                             </td>
-                                            <td class="px-3 py-2 text-right tabular-nums">{{ $row['actprod_qty'] }}
+                                            <td class="px-4 py-1.5 text-right text-body dark:text-gray-300">{{ $row['actprod_qty'] }}
                                             </td>
-                                            <td class="px-3 py-2 text-center">
-                                                <button type="button"
-                                                    wire:click="removePaketObat({{ $idx }})"
-                                                    class="inline-flex items-center justify-center w-7 h-7 text-red-500 transition rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20"
-                                                    title="Hapus">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor"
-                                                        viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                                            stroke-width="2"
-                                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                    </svg>
-                                                </button>
+                                            <td class="px-4 py-1.5 text-center">
+                                                <x-hapus-button action="removePaketObat({{ $idx }})" title="Hapus Obat" message="Item ini akan dikeluarkan dari paket. Lanjutkan?" />
                                             </td>
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="5"
-                                                class="px-3 py-6 text-center text-xs text-gray-400 italic">
+                                            <td colspan="4"
+                                                class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
                                                 Belum ada paket obat
                                             </td>
                                         </tr>

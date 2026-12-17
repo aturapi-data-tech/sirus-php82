@@ -695,7 +695,7 @@ new class extends Component {
                 @endif
 
                 {{-- OBSERVASI LANJUTAN (jika ada) — susunan = tabel form Observasi Lanjutan: sel Tanda Vital dua baris + EWS --}}
-                @php $obsList = $dataDaftarTxn['observasi']['observasiLanjutan']['tandaVital'] ?? []; @endphp
+                @php $obsList = $this->urutkanKronologis((array) ($dataDaftarTxn['observasi']['observasiLanjutan']['tandaVital'] ?? []), 'waktuPemeriksaan'); @endphp
                 <x-border-form title="Observasi Lanjutan" class="mb-4">
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm whitespace-nowrap">
@@ -785,32 +785,41 @@ new class extends Component {
                 </x-border-form>
 
                 {{-- PEMBERIAN OBAT & CAIRAN (jika ada) --}}
-                @php $ocList = $dataDaftarTxn['observasi']['obatDanCairan']['pemberianObatDanCairan'] ?? []; @endphp
-                <x-border-form title="Pemberian Obat & Cairan" class="mb-4">
+                @php $ocList = $this->urutkanKronologis((array) ($dataDaftarTxn['observasi']['obatDanCairan']['pemberianObatDanCairan'] ?? []), 'waktuPemberian'); @endphp
+                <x-border-form title="Pemberian Obat, Cairan & Darah" class="mb-4">
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
                                 <thead>
                                     <tr class="text-left border-b text-muted-soft border-hairline">
                                         <th class="py-1 pr-2 font-semibold whitespace-nowrap">Waktu</th>
-                                        <th class="px-2 font-semibold">Obat / Cairan</th>
+                                        <th class="px-2 font-semibold">Obat / Cairan / Darah</th>
                                         <th class="px-2 font-semibold">Jumlah</th>
                                         <th class="px-2 font-semibold">Dosis</th>
                                         <th class="px-2 font-semibold">Rute</th>
                                         <th class="px-2 font-semibold">Keterangan</th>
+                                        <th class="px-2 font-semibold">Pemberi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @forelse ($ocList as $entriObatDanCairan)
                                         <tr class="border-b border-hairline-soft last:border-0 text-ink dark:text-gray-200">
                                             <td class="py-1 pr-2 whitespace-nowrap">{{ $entriObatDanCairan['waktuPemberian'] ?? '-' }}</td>
-                                            <td class="px-2">{{ $entriObatDanCairan['namaObatAtauJenisCairan'] ?? '-' }}</td>
+                                            <td class="px-2">
+                                                {{ $entriObatDanCairan['namaObatAtauJenisCairan'] ?? '-' }}
+                                                @if (($entriObatDanCairan['jenisPemberian'] ?? '') === 'DARAH')
+                                                    <div class="text-xs font-normal text-muted dark:text-gray-400">
+                                                        Gol. {{ $entriObatDanCairan['golonganDarah'] ?? '-' }}{{ $entriObatDanCairan['rhesus'] ?? '' }} · Kantong {{ $entriObatDanCairan['nomorKantong'] ?? '-' }}
+                                                    </div>
+                                                @endif
+                                            </td>
                                             <td class="px-2">{{ $entriObatDanCairan['jumlah'] ?? '-' }}</td>
                                             <td class="px-2">{{ $entriObatDanCairan['dosis'] ?? '-' }}</td>
                                             <td class="px-2">{{ $entriObatDanCairan['rute'] ?? '-' }}</td>
                                             <td class="px-2">{{ $entriObatDanCairan['keterangan'] ?? '-' }}</td>
+                                            <td class="px-2">{{ $entriObatDanCairan['pemeriksa'] ?? '-' }}</td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="6" class="py-3 text-base text-center text-muted-soft">Belum ada pemberian obat & cairan.</td></tr>
+                                        <tr><td colspan="7" class="py-3 text-base text-center text-muted-soft">Belum ada pemberian obat, cairan & darah.</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>
@@ -851,8 +860,7 @@ new class extends Component {
                                             <div class="{{ $gaya['wrap'] }} pl-3 py-1 rounded-r-md">
                                                 <span class="font-bold {{ $gaya['text'] }}">{{ $gaya['lbl'] }}</span>
                                                 <span class="text-muted"> — {{ $gaya['name'] }}</span>
-                                                <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">
-                                                    {{ trim((string) data_get($catatanCppt, 'soap.' . $kunciCppt)) ?: '-' }}</p>
+                                                <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">{{ trim((string) data_get($catatanCppt, 'soap.' . $kunciCppt)) ?: '-' }}</p>
                                             </div>
                                         @endforeach
                                         @if (filled($catatanCppt['instruction'] ?? null))
@@ -905,8 +913,7 @@ new class extends Component {
                                             <div class="{{ $gaya['wrap'] }} pl-3 py-1 rounded-r-md">
                                                 <span class="font-bold {{ $gaya['text'] }}">{{ $gaya['lbl'] }}</span>
                                                 <span class="text-muted"> — {{ $gaya['name'] }}</span>
-                                                <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">
-                                                    {{ trim((string) data_get($catatanSbar, 'sbar.' . $kunciSbar)) ?: '-' }}</p>
+                                                <p class="mt-0.5 whitespace-pre-wrap leading-relaxed text-body dark:text-gray-300">{{ trim((string) data_get($catatanSbar, 'sbar.' . $kunciSbar)) ?: '-' }}</p>
                                             </div>
                                         @endforeach
                                     </div>
@@ -991,9 +998,9 @@ new class extends Component {
                     <livewire:pages::components.rekam-medis.ugd.dokumen-view.form-penjaminan-view-ugd :rjNo="$rjNo"
                         :entries="$dataDaftarTxn['formPenjaminanOrientasiKamar'] ?? []" wire:key="rm-view-penjaminan-ugd-{{ $rjNo }}" />
 
-                    {{-- ── Surat Keterangan Kematian — viewer; hanya untuk pasien P0, supaya tak
+                    {{-- ── Surat Keterangan Kematian — viewer; hanya bila suratnya ada, supaya tak
                          muncul kartu "belum ada" di rekam medis tiap pasien yang pulang sehat ── --}}
-                    @if (($dataDaftarTxn['screening']['triaseSaran'] ?? '') === 'P0')
+                    @if (!empty($dataDaftarTxn['suratKematianUGD']))
                         <livewire:pages::components.rekam-medis.ugd.dokumen-view.surat-kematian-view-ugd :rjNo="$rjNo"
                             :surat="$dataDaftarTxn['suratKematianUGD'] ?? []" wire:key="rm-view-sk-ugd-{{ $rjNo }}" />
                     @endif
@@ -1001,6 +1008,10 @@ new class extends Component {
                     {{-- ── Pelaporan Efek Samping Obat (RM 37) — viewer (Lihat + Cetak dalam modal) ── --}}
                     <livewire:pages::components.rekam-medis.ugd.dokumen-view.pelaporan-eso-view-ugd :rjNo="$rjNo"
                         :entries="$dataDaftarTxn['pelaporanEsoUGD'] ?? []" wire:key="rm-view-pelaporan-eso-ugd-{{ $rjNo }}" />
+
+                    {{-- ── Laporan Reaksi Transfusi Darah — viewer (Lihat + Cetak dalam modal) ── --}}
+                    <livewire:pages::components.rekam-medis.ugd.dokumen-view.reaksi-transfusi-view-ugd :rjNo="$rjNo"
+                        :entries="$dataDaftarTxn['reaksiTransfusiUGD'] ?? []" wire:key="rm-view-reaksi-transfusi-ugd-{{ $rjNo }}" />
 
                     {{-- ── Pengkajian Akhir Hayat — viewer (Lihat + Cetak dalam modal) ── --}}
                     <livewire:pages::components.rekam-medis.ugd.dokumen-view.akhir-hayat-view-ugd :rjNo="$rjNo"

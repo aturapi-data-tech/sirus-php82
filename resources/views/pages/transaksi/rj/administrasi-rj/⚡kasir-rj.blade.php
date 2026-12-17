@@ -382,6 +382,18 @@ new class extends Component {
                     throw new \RuntimeException('Data transaksi tidak ditemukan.');
                 }
 
+                // Hanya membatalkan PEMBAYARAN (L → A). Tanpa guard ini, klik kedua sesudah kunjungan
+                // Batal (F) diam-diam mengaktifkannya lagi.
+                $pesanStatus = match ($hdr->rj_status ?? 'A') {
+                    'F' => 'Kunjungan ini sudah berstatus Batal.',
+                    'A' => 'Belum ada pembayaran yang bisa dibatalkan.',
+                    'I' => 'Sedang transfer — gunakan Batal Transfer UGD.',
+                    default => null,
+                };
+                if ($pesanStatus) {
+                    throw new \RuntimeException($pesanStatus);
+                }
+
                 // Guard MUNDUR: bayaran dari menu piutang (rjc_desc 'PIUT …') ikut terhapus kalau batal di sini —
                 // uang yang sudah diterima hilang dari kas tanpa jejak. Harus dihapus dulu di menu piutang.
                 $jumlahBayarPiutang = DB::table('rstxn_rjcashins')->where('rj_no', $this->rjNo)->where('rjc_desc', 'like', 'PIUT%')->count();
@@ -703,7 +715,7 @@ new class extends Component {
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
             </svg>
-            Transaksi sudah lunas — data terkunci, tidak dapat diubah.
+            {{ $txnStatus === 'F' ? 'Kunjungan sudah dibatalkan — data terkunci, tidak dapat diubah.' : 'Transaksi sudah lunas — data terkunci, tidak dapat diubah.' }}
         </div>
     @endif
 
@@ -884,7 +896,7 @@ new class extends Component {
                                     Batal Transfer UGD
                                 </x-confirm-button>
                                 @endcan
-                            @else
+                            @elseif ($txnStatus !== 'F')
                                 @can('kasir.rj.batal')
                                 <x-confirm-button variant="danger" :action="'batalTransaksi()'" title="Batal Transaksi"
                                     message="Yakin ingin membatalkan transaksi? Semua data pembayaran akan dihapus."

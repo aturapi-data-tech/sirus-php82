@@ -913,12 +913,10 @@ new class extends Component {
 
                                                                 @if ($isUGD && auth()->user()->can('ugd.emr.bukaRiwayatRekamMedis'))
                                                                     @php
-                                                                        // Pintasan Surat Kematian: hanya bila kunjungan ini P0 DAN suratnya
+                                                                        // Pintasan Surat Kematian: hanya bila suratnya
                                                                         // sudah tersimpan — kalau belum ada, tak ada yg bisa dilihat/dicetak.
-                                                                        $skP0 =
-                                                                            ($datadaftar_json['screening']['triaseSaran'] ?? '') === 'P0';
                                                                         $skSurat = $datadaftar_json['suratKematianUGD'] ?? [];
-                                                                        $skTampil = $skP0 && !empty($skSurat);
+                                                                        $skTampil = !empty($skSurat);
                                                                         $skFinal = !empty($skSurat['isFinal']);
                                                                     @endphp
                                                                     <div class="flex flex-wrap gap-2">
@@ -960,7 +958,7 @@ new class extends Component {
                                                                             </x-outline-button>
                                                                         @endcan
 
-                                                                        {{-- Pintasan Surat Kematian (pasien P0) --}}
+                                                                        {{-- Pintasan Surat Kematian (bila suratnya ada) --}}
                                                                         @if ($skTampil)
                                                                             <x-secondary-button type="button"
                                                                                 wire:click="lihatSuratKematianUgd('{{ $myQData->txn_no }}')"
@@ -1040,18 +1038,10 @@ new class extends Component {
                                                                             Resume Medis
                                                                         </x-outline-button>
 
-                                                                        {{-- Pintasan Surat Kematian RI. Gate RI ≠ UGD: tak ada
-                                                                             triase P0 di rawat inap, penandanya status pulang
-                                                                             BPJS 4 (Meninggal) di Perencanaan. --}}
+                                                                        {{-- Pintasan Surat Kematian RI (bila suratnya ada) --}}
                                                                         @php
-                                                                            $skRiMeninggal =
-                                                                                (string) data_get(
-                                                                                    $datadaftar_json,
-                                                                                    'perencanaan.tindakLanjut.statusPulang',
-                                                                                    '',
-                                                                                ) === '4';
                                                                             $skRiSurat = $datadaftar_json['suratKematianRI'] ?? [];
-                                                                            $skRiTampil = $skRiMeninggal && !empty($skRiSurat);
+                                                                            $skRiTampil = !empty($skRiSurat);
                                                                             $skRiFinal = !empty($skRiSurat['isFinal']);
                                                                         @endphp
                                                                         @if ($skRiTampil)

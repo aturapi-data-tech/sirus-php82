@@ -1198,24 +1198,12 @@ new class extends Component {
                             <div class="col-span-2 md:col-span-4">
                                 <x-input-label value="Bantuan Persalinan" class="text-sm" />
                                 <div class="flex flex-wrap gap-4 mt-1 text-sm text-body dark:text-gray-300">
-                                    <label class="inline-flex items-center gap-1.5">
-                                        <input type="checkbox" wire:model="persalinan.delivery.{{ $i }}.use_manual"
-                                            :disabled="$idrgFinal"
-                                            class="rounded border-hairline text-brand focus:ring-brand dark:bg-gray-900 dark:border-gray-600">
-                                        Manual Aid
-                                    </label>
-                                    <label class="inline-flex items-center gap-1.5">
-                                        <input type="checkbox" wire:model="persalinan.delivery.{{ $i }}.use_forcep"
-                                            :disabled="$idrgFinal"
-                                            class="rounded border-hairline text-brand focus:ring-brand dark:bg-gray-900 dark:border-gray-600">
-                                        Forcep
-                                    </label>
-                                    <label class="inline-flex items-center gap-1.5">
-                                        <input type="checkbox" wire:model="persalinan.delivery.{{ $i }}.use_vacuum"
-                                            :disabled="$idrgFinal"
-                                            class="rounded border-hairline text-brand focus:ring-brand dark:bg-gray-900 dark:border-gray-600">
-                                        Vacuum
-                                    </label>
+                                    <x-toggle wire:model="persalinan.delivery.{{ $i }}.use_manual" :trueValue="true" :falseValue="false"
+                                        :disabled="$idrgFinal" label="Manual Aid" />
+                                    <x-toggle wire:model="persalinan.delivery.{{ $i }}.use_forcep" :trueValue="true" :falseValue="false"
+                                        :disabled="$idrgFinal" label="Forcep" />
+                                    <x-toggle wire:model="persalinan.delivery.{{ $i }}.use_vacuum" :trueValue="true" :falseValue="false"
+                                        :disabled="$idrgFinal" label="Vacuum" />
                                 </div>
                             </div>
                         </div>

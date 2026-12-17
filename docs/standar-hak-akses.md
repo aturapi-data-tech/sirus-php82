@@ -23,8 +23,8 @@ User ──(model_has_roles)──> Role ──(role_has_permissions)──> Per
   (`App\Http\Middleware\CekAksesHalaman`), juga untuk setiap aksi Livewire (persistent middleware).
 - **Tambah/Ubah/Hapus/Khusus** = dijaga di komponen (blade + server).
 - Aturan pusat: `App\Support\AksesHalaman`. Deny-by-default: route yang tak dikenal ditolak.
-- Mode penjaga URL: `AKSES_HALAMAN_MODE=log` (izinkan + catat ke `storage/logs/akses-halaman-*.log`)
-  atau `tolak` (403). Role Control & User Control selalu 403 di kedua mode.
+- Tanpa hak = selalu 403 dan dicatat ke `storage/logs/akses-halaman-*.log`. Tidak ada saklar di
+  `.env` (`AKSES_HALAMAN_MODE` dihapus 2026-12-17); satu-satunya pengatur adalah Role Control.
 
 ## SATU PROGRAM = SATU BERKAS (sumber tunggal definisi)
 
@@ -161,7 +161,7 @@ Laporan manajemen = **menu sendiri** (`LaporanManajemen.php`, `'aksi' => ['lihat
 berisi kartu tautan sudah dihapus (2026-11-25) — jangan membuat hub tautan baru (menu kembar).
 
 `AksesHalaman::INDUK` hanya untuk halaman turunan yang memang tak layak jadi menu (mis. Tutup
-Buku Supplier dari Tutup Buku). Lupa didaftarkan = halaman tertutup (di mode `log`: tercatat
+Buku Supplier dari Tutup Buku). Lupa didaftarkan = halaman tertutup (403, tercatat
 `"dikenal": false`).
 
 Sebelum permission dibuat, semua cek memakai cadangan `roles` definisi — deploy tidak mengunci siapa pun.
@@ -234,7 +234,7 @@ public function openAdministrasiPasien(…)
 ```
 
 - **Menambah pembuka baru** ke modal yang sudah punya pintu → tambahkan hak pembukanya ke
-  entri pintunya (kalau lupa: mode `log` mencatat "Pintu modal di luar hak", mode `tolak` 403).
+  entri pintunya (kalau lupa: 403, log mencatat "Pintu modal di luar hak").
 - **Modal baru** yang pembukanya menuntut hak lebih dari Lihat halaman → entri `'pintu'` di blok
   programnya + `#[Authorize('pintu.…')]` di listener. Modal yang hanya dibuka dari halamannya
   sendiri tak perlu pintu: persistent middleware sudah menjaga dengan hak Lihat halaman itu.

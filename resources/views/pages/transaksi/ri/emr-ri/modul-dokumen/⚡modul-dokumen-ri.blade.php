@@ -14,59 +14,95 @@ new class extends Component {
     public bool $isFormLocked = false;
     public ?string $riHdrNo = null;
     /**
-     * RINGKASAN status dokumen, bukan isinya. Hub perlu tahu keadaan SEMUA dokumen untuk
-     * menyalakan badge — cukup benar/salah dan hitungannya.
+     * Jumlah entri per dokumen (key menu => jumlah) — RINGKASAN, bukan isinya. Hub perlu tahu
+     * keadaan SEMUA dokumen untuk menyalakan badge di menu.
      */
-    public bool $adaGeneralConsent = false;
-    public bool $adaBedah = false;
-    public bool $adaObstetriNeonatal = false;
-    public bool $adaSurveilans = false;
-    public bool $adaSuratKematianFinal = false;
-    public string $statusPulang = '';
-    public int $jumlahMpp = 0;
-    public int $jumlahPenundaan = 0;
-    public int $jumlahPenolakanObat = 0;
-    public int $jumlahPenolakanResusitasi = 0;
-    public int $jumlahPulangAps = 0;
-    public int $jumlahSecondOpinion = 0;
-    public int $jumlahKerohanian = 0;
-    public int $jumlahAkhirHayat = 0;
-    public int $jumlahEso = 0;
-    public int $jumlahPermintaanDarah = 0;
-    public int $jumlahInformConsent = 0;
-    public int $jumlahEdukasi = 0;
-    public int $jumlahPindahRuang = 0;
-    public int $jumlahBerkasLuar = 0;
+    public array $jumlahDokumen = [];
 
-    /** Dokumen dibaca sebagai variabel LOKAL, diperas jadi penanda, lalu dilepas. */
+    /**
+     * Susunan menu kiri: kelompok urut alur perawatan, dokumen urut pemakaian. 'node' = simpul JSON
+     * entrinya. Kelompok ber-'tab' membuka panel bersama; key dokumennya = subTab di panel itu
+     * (sama dengan 'key' di $subForms modulnya).
+     */
+    private function menuDokumen(): array
+    {
+        $menu = [
+            ['nama' => 'Persetujuan & Penolakan', 'dokumen' => [
+                ['key' => 'generalConsent', 'label' => 'General Consent', 'cari' => 'persetujuan umum', 'ikon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4'],
+                ['key' => 'informConsent', 'label' => 'Inform Consent', 'node' => 'informConsentPasienRI', 'cari' => 'persetujuan tindakan', 'ikon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+                ['key' => 'secondOpinion', 'label' => 'Second Opinion', 'node' => 'secondOpinionRI', 'ikon' => 'M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z'],
+                ['key' => 'penundaanPelayanan', 'label' => 'Penundaan Pelayanan', 'node' => 'penundaanPelayananRI', 'ikon' => 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'],
+                ['key' => 'penolakanObat', 'label' => 'Penolakan Obat', 'node' => 'penolakanObatRI', 'ikon' => 'M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636'],
+                ['key' => 'penolakanResusitasi', 'label' => 'Penolakan Resusitasi (DNR)', 'node' => 'penolakanResusitasiRI', 'ikon' => 'M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'],
+                ['key' => 'pulangAps', 'label' => 'Pulang APS', 'node' => 'pulangApsRI', 'cari' => 'atas permintaan sendiri paksa', 'ikon' => 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6'],
+            ]],
+            ['nama' => 'Pelayanan', 'dokumen' => [
+                ['key' => 'edukasiTerintegrasi', 'label' => 'Edukasi Terintegrasi', 'node' => 'edukasiPasienTerintegrasi', 'ikon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z'],
+                ['key' => 'caseManager', 'label' => 'Case Manager (MPP)', 'ikon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z'],
+                ['key' => 'pindahRuang', 'label' => 'Pindah Antar Ruang', 'node' => 'formPindahAntarRuangRI', 'cari' => 'transfer', 'ikon' => 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4'],
+                ['key' => 'permintaanKerohanian', 'label' => 'Kerohanian', 'node' => 'permintaanKerohanianRI', 'cari' => 'rohaniwan', 'ikon' => 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z'],
+                ['key' => 'akhirHayat', 'label' => 'Akhir Hayat', 'node' => 'pengkajianAkhirHayatRI', 'ikon' => 'M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'],
+                ['key' => 'suratKematian', 'label' => 'Surat Kematian', 'ikon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+            ]],
+            ['nama' => 'Darah & Obat', 'dokumen' => [
+                ['key' => 'permintaanDarah', 'label' => 'Permintaan Darah', 'node' => 'permintaanDarahRI', 'ikon' => 'M12 3l5.5 6.5a5.5 5.5 0 11-11 0L12 3z'],
+                ['key' => 'reaksiTransfusi', 'label' => 'Reaksi Transfusi', 'node' => 'reaksiTransfusiRI', 'ikon' => 'M12 3l5.5 6.5a5.5 5.5 0 11-11 0L12 3z'],
+                ['key' => 'pelaporanEso', 'label' => 'Pelaporan ESO', 'node' => 'pelaporanEsoRI', 'cari' => 'efek samping obat', 'ikon' => 'M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z'],
+            ]],
+            ['nama' => 'Pelayanan Bedah', 'tab' => 'pelayananBedah', 'dokumen' => [
+                ['key' => 'pengkajianPreOp', 'label' => 'Pengkajian Pre Operasi', 'node' => 'pengkajianPreOpRI', 'cari' => 'pre op', 'ikon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4'],
+                ['key' => 'praAnestesi', 'label' => 'Pengkajian Pra Anestesi', 'node' => 'praAnestesiRI', 'ikon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+                ['key' => 'praInduksi', 'label' => 'Asesmen Pra Induksi', 'node' => 'praInduksiRI', 'ikon' => 'M13 10V3L4 14h7v7l9-11h-7z'],
+                ['key' => 'surgicalSafetyChecklist', 'label' => 'Surgical Safety Checklist', 'node' => 'surgicalSafetyChecklistRI', 'cari' => 'ssc', 'ikon' => 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'],
+                ['key' => 'laporanOperasi', 'label' => 'Laporan Operasi (DPJP)', 'node' => 'laporanOperasiRI', 'ikon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+                ['key' => 'laporanAnestesi', 'label' => 'Laporan Anestesi', 'node' => 'laporanAnestesiRI', 'ikon' => 'M3 12h4l2 5 4-10 2 5h6'],
+                ['key' => 'pascaAnestesi', 'label' => 'Monitoring Pasca Anestesi', 'node' => 'pascaAnestesiRI', 'ikon' => 'M3 12h4l2 5 4-10 2 5h6'],
+                ['key' => 'instruksiPascaBedah', 'label' => 'Instruksi Pasca Bedah', 'node' => 'instruksiPascaBedahRI', 'ikon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01'],
+            ]],
+            ['nama' => 'VK / Kebidanan', 'tab' => 'vkKebidanan', 'dokumen' => [
+                ['key' => 'pengkajianObstetri', 'label' => 'Pengkajian Awal Obstetri', 'node' => 'pengkajianAwalObstetriRI', 'ikon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+                ['key' => 'riwayatObstetri', 'label' => 'Riwayat Obstetri', 'node' => 'riwayatObstetriRI', 'ikon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'],
+                ['key' => 'observasiPersalinan', 'label' => 'Observasi Persalinan', 'node' => 'observasiPersalinanRI', 'ikon' => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],
+                ['key' => 'laporanPersalinan', 'label' => 'Laporan Tindakan Persalinan', 'node' => 'laporanPersalinanRI', 'ikon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+                ['key' => 'kriteriaRobson', 'label' => 'Kriteria Robson', 'node' => 'kriteriaRobsonRI', 'ikon' => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],
+                ['key' => 'indikatorSc', 'label' => 'Indikator Proses SC', 'node' => 'indikatorScRI', 'cari' => 'sesar', 'ikon' => 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'],
+                ['key' => 'observasiNifas', 'label' => 'Observasi Nifas', 'node' => 'observasiNifasRI', 'ikon' => 'M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'],
+                ['key' => 'pengkajianGinekologi', 'label' => 'Pengkajian Awal Ginekologi', 'node' => 'pengkajianAwalGinekologiRI', 'ikon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+                ['key' => 'pengkajianBayi', 'label' => 'Pengkajian Awal Bayi', 'node' => 'pengkajianAwalBayiRI', 'ikon' => 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z'],
+                ['key' => 'pengkajianNeonatalPerawat', 'label' => 'Pengkajian Keperawatan Neonatal', 'node' => 'pengkajianNeonatalPerawatRI', 'ikon' => 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z'],
+                ['key' => 'identifikasiBayi', 'label' => 'Identifikasi Bayi', 'node' => 'identifikasiBayiRI', 'ikon' => 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z'],
+                ['key' => 'catatanTerapiNeonatal', 'label' => 'Catatan Terapi & Perencanaan', 'node' => 'catatanTerapiNeonatalRI', 'ikon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'],
+            ]],
+            ['nama' => 'Surveilans HAIs', 'tab' => 'surveilansHais', 'dokumen' => [
+                ['key' => 'plebitis', 'label' => 'IADP & Plebitis', 'node' => 'surveilansPlebitisRI', 'ikon' => 'M12 3l5.5 6.5a5.5 5.5 0 11-11 0L12 3z'],
+                ['key' => 'isk', 'label' => 'Infeksi Saluran Kemih', 'node' => 'surveilansIskRI', 'cari' => 'isk', 'ikon' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
+                ['key' => 'vap', 'label' => 'Pneumonia Ventilator', 'node' => 'surveilansVapRI', 'cari' => 'vap', 'ikon' => 'M3 12h4l2 5 4-10 2 5h6'],
+                ['key' => 'hap', 'label' => 'Pneumonia Non-Ventilator', 'node' => 'surveilansHapRI', 'cari' => 'hap', 'ikon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
+                ['key' => 'ilo', 'label' => 'Infeksi Luka Operasi', 'node' => 'surveilansIloRI', 'cari' => 'ilo', 'ikon' => 'M13 10V3L4 14h7v7l9-11h-7z'],
+            ]],
+            ['nama' => 'Berkas', 'dokumen' => [
+                ['key' => 'berkasLuar', 'label' => 'Berkas Scan Luar', 'ikon' => 'M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12'],
+            ]],
+        ];
+
+        if (!auth()->user()?->can('ri.caseManager')) {
+            $menu[1]['dokumen'] = array_values(array_filter($menu[1]['dokumen'], fn($dokumen) => $dokumen['key'] !== 'caseManager'));
+        }
+
+        return $menu;
+    }
+
+    /** Dokumen dibaca sebagai variabel LOKAL, diperas jadi jumlah entri, lalu dilepas. */
     private function hitungRingkasan(array $data): void
     {
-        $this->adaGeneralConsent = !empty($data['generalConsentPasienRI']['signature']);
-        $this->adaSuratKematianFinal = !empty($data['suratKematianRI']['isFinal']);
-        $this->statusPulang = (string) ($data['perencanaan']['tindakLanjut']['statusPulang'] ?? '');
-        $this->jumlahMpp = count($data['formMPP']['formA'] ?? []) + count($data['formMPP']['formB'] ?? []);
-        $this->jumlahPenundaan = count($data['penundaanPelayananRI'] ?? []);
-        $this->jumlahPenolakanObat = count($data['penolakanObatRI'] ?? []);
-        $this->jumlahPenolakanResusitasi = count($data['penolakanResusitasiRI'] ?? []);
-        $this->jumlahPulangAps = count($data['pulangApsRI'] ?? []);
-        $this->jumlahSecondOpinion = count($data['secondOpinionRI'] ?? []);
-        $this->jumlahKerohanian = count($data['permintaanKerohanianRI'] ?? []);
-        $this->jumlahAkhirHayat = count($data['pengkajianAkhirHayatRI'] ?? []);
-        $this->jumlahEso = count($data['pelaporanEsoRI'] ?? []);
-        $this->jumlahPermintaanDarah = count($data['permintaanDarahRI'] ?? []);
-        $this->jumlahInformConsent = count($data['informConsentPasienRI'] ?? []);
-        $this->jumlahEdukasi = count($data['edukasiPasienTerintegrasi'] ?? []);
-        $this->jumlahPindahRuang = count($data['formPindahAntarRuangRI'] ?? []);
-        $this->jumlahBerkasLuar = count($data[BerkasLuar::NODE['RI']] ?? []);
-        $this->adaBedah = collect(['pengkajianPreOpRI', 'praAnestesiRI', 'praInduksiRI',
-            'surgicalSafetyChecklistRI', 'laporanOperasiRI', 'laporanAnestesiRI',
-            'pascaAnestesiRI', 'instruksiPascaBedahRI'])->contains(fn($k) => !empty($data[$k]));
-        $this->adaObstetriNeonatal = collect(['pengkajianAwalObstetriRI', 'riwayatObstetriRI',
-            'observasiPersalinanRI', 'laporanPersalinanRI', 'kriteriaRobsonRI', 'indikatorScRI', 'observasiNifasRI',
-            'pengkajianAwalGinekologiRI', 'pengkajianAwalBayiRI', 'pengkajianNeonatalPerawatRI',
-            'identifikasiBayiRI', 'catatanTerapiNeonatalRI'])->contains(fn($k) => !empty($data[$k]));
-        $this->adaSurveilans = collect(['surveilansPlebitisRI', 'surveilansIskRI',
-            'surveilansVapRI', 'surveilansHapRI', 'surveilansIloRI'])->contains(fn($k) => !empty($data[$k]));
+        $this->jumlahDokumen = collect($this->menuDokumen())->pluck('dokumen')->flatten(1)
+            ->mapWithKeys(fn($dokumen) => [$dokumen['key'] => match ($dokumen['key']) {
+                'generalConsent' => empty($data['generalConsentPasienRI']['signature']) ? 0 : 1,
+                'suratKematian' => empty($data['suratKematianRI']['isFinal']) ? 0 : 1,
+                'caseManager' => count($data['formMPP']['formA'] ?? []) + count($data['formMPP']['formB'] ?? []),
+                'berkasLuar' => count($data[BerkasLuar::NODE['RI']] ?? []),
+                default => count($data[$dokumen['node']] ?? []),
+            }])->all();
     }
 
     /**
@@ -127,9 +163,15 @@ new class extends Component {
             return;
         }
 
+        $sebelum = $this->all();
         $data = $this->findDataRI($riHdrNo);
         if ($data) {
             $this->hitungRingkasan($data);
+        }
+
+        // Angka tab tidak berubah (mis. menyimpan ulang draft) — tidak perlu menggambar ulang.
+        if ($sebelum === $this->all()) {
+            $this->skipRender();
         }
     }
 
@@ -148,7 +190,7 @@ new class extends Component {
         $this->resetVersion();
         $this->isFormLocked = false;
         $this->tabAwal = 'generalConsent';
-        $this->reset(['adaGeneralConsent', 'adaBedah', 'adaObstetriNeonatal', 'adaSurveilans', 'adaSuratKematianFinal', 'statusPulang', 'jumlahMpp', 'jumlahPenundaan', 'jumlahPenolakanObat', 'jumlahPenolakanResusitasi', 'jumlahPulangAps', 'jumlahSecondOpinion', 'jumlahKerohanian', 'jumlahAkhirHayat', 'jumlahEso', 'jumlahPermintaanDarah', 'jumlahInformConsent', 'jumlahEdukasi', 'jumlahPindahRuang', 'jumlahBerkasLuar']);
+        $this->reset('jumlahDokumen');
     }
 };
 ?>
@@ -167,294 +209,47 @@ new class extends Component {
                 Formulir &amp; dokumen bertanda tangan pasien — consent, surat keterangan, laporan, dan pengkajian.
             </x-modul-dokumen.header>
 
-            {{-- DISPLAY PASIEN — di bawah header, sama dengan modal modul dokumen --}}
-            <div class="px-4 pt-2">
-                <livewire:pages::transaksi.ri.display-pasien-ri.display-pasien-ri :riHdrNo="$riHdrNo"
-                    wire:key="modul-dokumen-display-pasien-ri-header-{{ $riHdrNo }}" />
-            </div>
+            {{-- BODY: menu dokumen di kiri, pasien + dokumen terpilih di kanan --}}
+            @php
+                $menuDokumen = $this->menuDokumen();
+                $subTabAwal = collect($menuDokumen)->firstWhere('tab', $tabAwal)['dokumen'][0]['key'] ?? '';
+            @endphp
+            <div class="grid items-start flex-1 grid-cols-1 gap-4 px-4 py-3 bg-surface-soft lg:grid-cols-[18rem_minmax(0,1fr)] dark:bg-gray-950/20"
+                x-data="{ activeTab: @js($tabAwal), subTab: @js($subTabAwal) }">
 
-            {{-- BODY --}}
-            <div class="flex-1 px-4 py-4 bg-surface-soft dark:bg-gray-950/20" x-data="{ activeTab: @js($tabAwal) }">
+                <x-modul-dokumen.menu-dokumen :kelompok="$menuDokumen" :jumlah="$jumlahDokumen" />
 
-                {{-- TAB NAV --}}
-                <div class="border-b border-hairline dark:border-gray-700 mb-4">
-                    <div class="flex flex-wrap gap-2 -mb-px">
-
-                        <x-tab variant="underline" active-expr="activeTab === 'generalConsent'"
-                            x-on:click="activeTab = 'generalConsent'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
-                                viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                            </svg>
-                            General Consent
-                            @if ($adaGeneralConsent)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">&#10003;</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'penundaanPelayanan'"
-                            x-on:click="activeTab = 'penundaanPelayanan'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            Penundaan Pelayanan
-                            @if ($jumlahPenundaan > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahPenundaan }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'penolakanObat'"
-                            x-on:click="activeTab = 'penolakanObat'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                            </svg>
-                            Penolakan Obat
-                            @if ($jumlahPenolakanObat > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahPenolakanObat }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'penolakanResusitasi'"
-                            x-on:click="activeTab = 'penolakanResusitasi'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3l18 18" />
-                            </svg>
-                            Penolakan Resusitasi (DNR)
-                            @if ($jumlahPenolakanResusitasi > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahPenolakanResusitasi }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'pulangAps'"
-                            x-on:click="activeTab = 'pulangAps'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                            </svg>
-                            Pulang APS
-                            @if ($jumlahPulangAps > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahPulangAps }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'secondOpinion'"
-                            x-on:click="activeTab = 'secondOpinion'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-                            </svg>
-                            Second Opinion
-                            @if ($jumlahSecondOpinion > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahSecondOpinion }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        {{-- Dikembalikan 2026-07-30: permintaan rohaniwan tidak selalu terkait
-                             akhir hayat — pasien/keluarga bisa memintanya kapan saja selama
-                             dirawat. Pengkajian Akhir Hayat tetap punya bagian spiritualnya
-                             sendiri untuk konteks menjelang akhir hayat. --}}
-                        <x-tab variant="underline" active-expr="activeTab === 'permintaanKerohanian'"
-                            x-on:click="activeTab = 'permintaanKerohanian'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                            </svg>
-                            Kerohanian
-                            @if ($jumlahKerohanian > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahKerohanian }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'akhirHayat'"
-                            x-on:click="activeTab = 'akhirHayat'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                            </svg>
-                            Akhir Hayat
-                            @if ($jumlahAkhirHayat > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahAkhirHayat }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'pelaporanEso'"
-                            x-on:click="activeTab = 'pelaporanEso'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                            </svg>
-                            Pelaporan ESO
-                            @if ($jumlahEso > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahEso }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'permintaanDarah'"
-                            x-on:click="activeTab = 'permintaanDarah'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M12 3l5.5 6.5a5.5 5.5 0 11-11 0L12 3z" />
-                            </svg>
-                            Permintaan Darah
-                            @if ($jumlahPermintaanDarah > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahPermintaanDarah }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'informConsent'"
-                            x-on:click="activeTab = 'informConsent'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
-                                viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            Inform Consent
-                            @if ($jumlahInformConsent > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahInformConsent }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        @can('ri.caseManager')
-                            <x-tab variant="underline" active-expr="activeTab === 'caseManager'"
-                                x-on:click="activeTab = 'caseManager'" class="inline-flex items-center gap-2">
-                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
-                                    viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                                </svg>
-                                Case Manager (MPP)
-                                
-                                @if ($jumlahMpp > 0)
-                                    <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahMpp }}</x-badge>
-                                @endif
-                            </x-tab>
-                        @endcan
-
-                        <x-tab variant="underline" active-expr="activeTab === 'edukasiTerintegrasi'"
-                            x-on:click="activeTab = 'edukasiTerintegrasi'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
-                                viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                            </svg>
-                            Edukasi Terintegrasi
-                            @if ($jumlahEdukasi > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahEdukasi }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'pindahRuang'"
-                            x-on:click="activeTab = 'pindahRuang'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
-                                viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                            </svg>
-                            Pindah Antar Ruang
-                            @if ($jumlahPindahRuang > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahPindahRuang }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'pelayananBedah'"
-                            x-on:click="activeTab = 'pelayananBedah'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            Pelayanan Bedah
-                            @if ($adaBedah)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">&#10003;</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'vkKebidanan'"
-                            x-on:click="activeTab = 'vkKebidanan'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                            </svg>
-                            VK / Kebidanan
-                            @if ($adaObstetriNeonatal)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">&#10003;</x-badge>
-                            @endif
-                        </x-tab>
-
-                        <x-tab variant="underline" active-expr="activeTab === 'surveilansHais'"
-                            x-on:click="activeTab = 'surveilansHais'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
-                            </svg>
-                            Surveilans HAIs
-                            @if ($adaSurveilans)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">&#10003;</x-badge>
-                            @endif
-                        </x-tab>
-
-                        {{-- Berkas Scan Luar — upload berkas dari luar dokumen SIRUS --}}
-                        <x-tab variant="underline" active-expr="activeTab === 'berkasLuar'"
-                            x-on:click="activeTab = 'berkasLuar'" class="inline-flex items-center gap-2">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                            </svg>
-                            Berkas Scan Luar
-                            @if ($jumlahBerkasLuar > 0)
-                                <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahBerkasLuar }}</x-badge>
-                            @endif
-                        </x-tab>
-
-                        {{-- Surat Kematian — tab hanya muncul bila status pulang di Perencanaan
-                             adalah Meninggal (statusPulang BPJS 4), supaya tak jadi tab permanen. --}}
-                        @if ($statusPulang === '4')
-                            <x-tab variant="underline" active-expr="activeTab === 'suratKematian'"
-                                x-on:click="activeTab = 'suratKematian'" class="inline-flex items-center gap-2">
-                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
-                                    viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                </svg>
-                                Surat Kematian
-                                @if ($adaSuratKematianFinal)
-                                    <x-badge variant="success" class="text-[10px] px-1.5 py-0">TTD</x-badge>
-                                @else
-                                    <x-badge variant="danger" class="text-[10px] px-1.5 py-0">!</x-badge>
-                                @endif
-                            </x-tab>
-                        @endif
-
-                    </div>
+                <div class="min-w-0">
+                <div class="mb-3">
+                    <livewire:pages::transaksi.ri.display-pasien-ri.display-pasien-ri :riHdrNo="$riHdrNo"
+                        wire:key="modul-dokumen-display-pasien-ri-header-{{ $riHdrNo }}" />
                 </div>
 
-                {{-- TAB: SURAT KEMATIAN --}}
-                @if ($statusPulang === '4')
-                    <div x-show="activeTab === 'suratKematian'" x-transition.opacity.duration.200ms
-                        style="display:none">
-                        <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.surat-kematian-ri.rm-surat-kematian-ri-actions
-                            :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
-                            wire:key="surat-kematian-ri-{{ $riHdrNo ?? 'init' }}" />
-                    </div>
-                @endif
+                {{-- Surat Kematian sengaja selalu tersedia tanpa memeriksa status pasien (keputusan user
+                     2026-12-17): pengisiannya diatur lewat alur kerja, bukan dikunci sistem. --}}
+                {{-- DOKUMEN: SURAT KEMATIAN --}}
+                <div x-show="activeTab === 'suratKematian'" x-transition.opacity.duration.200ms
+                    style="display:none">
+                    <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.surat-kematian-ri.rm-surat-kematian-ri-actions
+                        :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
+                        wire:key="surat-kematian-ri-{{ $riHdrNo ?? 'init' }}" />
+                </div>
 
-                {{-- TAB: INFORM CONSENT --}}
+                {{-- DOKUMEN: INFORM CONSENT --}}
                 <div x-show="activeTab === 'informConsent'" x-transition.opacity.duration.200ms style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.inform-consent-ri.rm-inform-consent-ri-actions
                         :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
                         wire:key="inform-consent-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: GENERAL CONSENT --}}
+                {{-- DOKUMEN: GENERAL CONSENT --}}
                 <div x-show="activeTab === 'generalConsent'" x-transition.opacity.duration.200ms>
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.general-consent-ri.rm-general-consent-ri-actions
                         :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
                         wire:key="general-consent-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: PENUNDAAN PELAYANAN --}}
+                {{-- DOKUMEN: PENUNDAAN PELAYANAN --}}
                 <div x-show="activeTab === 'penundaanPelayanan'" x-transition.opacity.duration.200ms
                     style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.penundaan-pelayanan-ri.rm-penundaan-pelayanan-ri-actions
@@ -462,7 +257,7 @@ new class extends Component {
                         wire:key="penundaan-pelayanan-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: SECOND OPINION --}}
+                {{-- DOKUMEN: SECOND OPINION --}}
                 <div x-show="activeTab === 'secondOpinion'" x-transition.opacity.duration.200ms
                     style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.second-opinion-ri.rm-second-opinion-ri-actions
@@ -470,21 +265,28 @@ new class extends Component {
                         wire:key="second-opinion-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: PENGKAJIAN PASIEN MENJELANG AKHIR HAYAT (RM.RI.62) --}}
+                {{-- DOKUMEN: PENGKAJIAN PASIEN MENJELANG AKHIR HAYAT (RM.RI.62) --}}
                 <div x-show="activeTab === 'akhirHayat'" x-transition.opacity.duration.200ms style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.akhir-hayat-ri.rm-akhir-hayat-ri-actions
                         :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
                         wire:key="akhir-hayat-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: PELAPORAN EFEK SAMPING OBAT (RM 37) --}}
+                {{-- DOKUMEN: PELAPORAN EFEK SAMPING OBAT (RM 37) --}}
                 <div x-show="activeTab === 'pelaporanEso'" x-transition.opacity.duration.200ms style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.pelaporan-eso-ri.rm-pelaporan-eso-ri-actions
                         :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
                         wire:key="pelaporan-eso-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: PERMINTAAN KEROHANIAN --}}
+                {{-- DOKUMEN: LAPORAN REAKSI TRANSFUSI DARAH --}}
+                <div x-show="activeTab === 'reaksiTransfusi'" x-transition.opacity.duration.200ms style="display:none">
+                    <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.reaksi-transfusi-ri.rm-reaksi-transfusi-ri-actions
+                        :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
+                        wire:key="reaksi-transfusi-ri-{{ $riHdrNo ?? 'init' }}" />
+                </div>
+
+                {{-- DOKUMEN: PERMINTAAN KEROHANIAN --}}
                 <div x-show="activeTab === 'permintaanKerohanian'" x-transition.opacity.duration.200ms
                     style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.permintaan-kerohanian-ri.rm-permintaan-kerohanian-ri-actions
@@ -492,7 +294,7 @@ new class extends Component {
                         wire:key="permintaan-kerohanian-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: PENOLAKAN PENGOBATAN / OBAT TERTENTU --}}
+                {{-- DOKUMEN: PENOLAKAN PENGOBATAN / OBAT TERTENTU --}}
                 <div x-show="activeTab === 'penolakanObat'" x-transition.opacity.duration.200ms
                     style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.penolakan-obat-ri.rm-penolakan-obat-ri-actions
@@ -500,7 +302,7 @@ new class extends Component {
                         wire:key="penolakan-obat-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: PENOLAKAN TINDAKAN RESUSITASI (DNR) --}}
+                {{-- DOKUMEN: PENOLAKAN TINDAKAN RESUSITASI (DNR) --}}
                 <div x-show="activeTab === 'penolakanResusitasi'" x-transition.opacity.duration.200ms
                     style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.penolakan-resusitasi-ri.rm-penolakan-resusitasi-ri-actions
@@ -508,7 +310,7 @@ new class extends Component {
                         wire:key="penolakan-resusitasi-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: PULANG ATAS PERMINTAAN SENDIRI (APS) --}}
+                {{-- DOKUMEN: PULANG ATAS PERMINTAAN SENDIRI (APS) --}}
                 <div x-show="activeTab === 'pulangAps'" x-transition.opacity.duration.200ms
                     style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.pulang-aps-ri.rm-pulang-aps-ri-actions
@@ -516,14 +318,14 @@ new class extends Component {
                         wire:key="pulang-aps-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: FORMULIR PERMINTAAN DARAH (transfusi) --}}
+                {{-- DOKUMEN: FORMULIR PERMINTAAN DARAH (transfusi) --}}
                 <div x-show="activeTab === 'permintaanDarah'" x-transition.opacity.duration.200ms style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.permintaan-darah-ri.rm-permintaan-darah-ri-actions
                         :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
                         wire:key="permintaan-darah-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: CASE MANAGER --}}
+                {{-- DOKUMEN: CASE MANAGER --}}
                 @can('ri.caseManager')
                     <div x-show="activeTab === 'caseManager'" x-transition.opacity.duration.200ms style="display:none">
                         <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.case-manager-ri.rm-case-manager-ri-actions
@@ -532,14 +334,14 @@ new class extends Component {
                     </div>
                 @endcan
 
-                {{-- TAB: EDUKASI TERINTEGRASI (gabungan — termasuk entri form Edukasi Pasien lama) --}}
+                {{-- DOKUMEN: EDUKASI TERINTEGRASI (gabungan — termasuk entri form Edukasi Pasien lama) --}}
                 <div x-show="activeTab === 'edukasiTerintegrasi'" x-transition.opacity.duration.200ms style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.edukasi-terintegrasi-ri.rm-edukasi-terintegrasi-ri-actions
                         :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
                         wire:key="edukasi-terintegrasi-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: PINDAH ANTAR RUANG --}}
+                {{-- DOKUMEN: PINDAH ANTAR RUANG --}}
                 <div x-show="activeTab === 'pindahRuang'" x-transition.opacity.duration.200ms
                     style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.form-pindah-antar-ruang-ri.rm-form-pindah-antar-ruang-ri-actions
@@ -547,7 +349,7 @@ new class extends Component {
                         wire:key="form-pindah-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: PELAYANAN BEDAH (PAB) --}}
+                {{-- DOKUMEN: PELAYANAN BEDAH (PAB) --}}
                 <div x-show="activeTab === 'pelayananBedah'" x-transition.opacity.duration.200ms
                     style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.pelayanan-bedah-ri.rm-pelayanan-bedah-ri-actions
@@ -555,32 +357,33 @@ new class extends Component {
                         wire:key="pelayanan-bedah-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: SURVEILANS HAIs (umbrella sub-tab per jenis infeksi) --}}
+                {{-- DOKUMEN: SURVEILANS HAIs (umbrella sub-tab per jenis infeksi) --}}
                 <div x-show="activeTab === 'surveilansHais'" x-transition.opacity.duration.200ms style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.surveilans-hais-ri.rm-surveilans-hais-ri-actions
                         :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
                         wire:key="surveilans-hais-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: VK / KEBIDANAN (umbrella sub-tab semua dokumen kebidanan) --}}
+                {{-- DOKUMEN: VK / KEBIDANAN (umbrella sub-tab semua dokumen kebidanan) --}}
                 <div x-show="activeTab === 'vkKebidanan'" x-transition.opacity.duration.200ms style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.vk-kebidanan-ri.rm-vk-kebidanan-ri-actions
                         :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
                         wire:key="vk-kebidanan-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
-                {{-- TAB: BERKAS SCAN LUAR --}}
+                {{-- DOKUMEN: BERKAS SCAN LUAR --}}
                 <div x-show="activeTab === 'berkasLuar'" x-transition.opacity.duration.200ms style="display:none">
                     <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.berkas-luar-ri.rm-berkas-luar-ri-actions
                         :riHdrNo="$riHdrNo" :disabled="$isFormLocked"
                         wire:key="berkas-luar-ri-{{ $riHdrNo ?? 'init' }}" />
                 </div>
 
+                </div>
             </div>{{-- end body --}}
 
             {{-- FOOTER --}}
             <div
-                class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
+                class="sticky bottom-0 z-10 px-6 py-2.5 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
                 <div class="flex justify-end gap-3">
                     <x-secondary-button wire:click="closeModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
                 </div>

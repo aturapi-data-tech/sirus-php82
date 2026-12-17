@@ -53,9 +53,21 @@ new class extends Component {
         return JenisCairanKeluarOptions::denganTercatat(array_column($this->daftarPengeluaranCairan, 'jenisOutput'));
     }
 
+    /** Dipakai kartu di tab dan daftar di modal: terbaru di atas. */
+    private function pengeluaranTerurut(): array
+    {
+        return collect($this->daftarPengeluaranCairan)
+            ->sortByDesc(fn($pengeluaran) => strtotime(str_replace('/', '-', $pengeluaran['waktuPengeluaran'] ?? '')) ?: 0)
+            ->values()
+            ->all();
+    }
+
     public function with(): array
     {
-        return ['pilihanJenisOutput' => $this->pilihanJenisOutput()];
+        return [
+            'pilihanJenisOutput' => $this->pilihanJenisOutput(),
+            'pengeluaranTerurut' => $this->pengeluaranTerurut(),
+        ];
     }
 
     protected array $renderAreas = ['modal-pengeluaran-cairan-ugd'];
@@ -67,6 +79,56 @@ new class extends Component {
         if (filled($rjNo)) {
             $this->open($rjNo);
         }
+    }
+
+    /*
+     | ── FORMULIR DI MODAL ──
+     | Riwayat beserta aksinya (hapus, salin, dst.) ada di kartu tab EMR; modal penuh HANYA formulir.
+     | Tombol kartu langsung membuka formulir kosong; Simpan = modal ditutup, entri baru tampil di kartu.
+     */
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka EMR tetap ringan. */
+    public bool $modalTerbuka = false;
+
+    public function namaModal(): string
+    {
+        return 'pengeluaran-cairan-ugd-' . ($this->rjNo ?? 'init');
+    }
+
+    public function openModal(): void
+    {
+        if (empty($this->rjNo)) {
+            return;
+        }
+        // Dibaca ulang dari DB: petugas lain bisa saja sudah menambah entri / EMR baru saja terkunci.
+        $this->open($this->rjNo);
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'EMR terkunci — data tidak dapat diubah.');
+            return;
+        }
+        $this->kosongkanFormulir();
+        $this->bukaFormulir();
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, edit, atau salinan). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
+        $this->dispatch('open-modal', name: $this->namaModal());
+    }
+
+    /** Dipanggil sesudah simpan, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
+    public function closeModal(): void
+    {
+        $this->kosongkanFormulir();
+        $this->dispatch('close-modal', name: $this->namaModal());
+    }
+
+    private function kosongkanFormulir(): void
+    {
+        $this->reset(['formEntryPengeluaran']);
+        $this->resetValidation();
+        $this->setWaktuPengeluaran();
+        $this->dispatch('pengeluaran-cairan-ugd-bersih');
     }
 
     /** Simpan EMR mem-morph induk; muat ulang HANYA bila komponen ini ikut ter-wipe. */
@@ -182,9 +244,7 @@ new class extends Component {
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Tambah Pengeluaran Cairan UGD — ' . ($this->formEntryPengeluaran['jenisOutput'] ?? '-') . ' @ ' . ($this->formEntryPengeluaran['waktuPengeluaran'] ?? '-'), 'MR');
             });
 
-            $this->reset(['formEntryPengeluaran']);
-            $this->setWaktuPengeluaran(); // set ulang waktu setelah reset
-            $this->incrementVersion('modal-pengeluaran-cairan-ugd');
+            $this->closeModal(); // riwayat terbaru langsung terlihat di kartu tab EMR
             $this->dispatch('toast', type: 'success', message: 'Pengeluaran cairan berhasil ditambahkan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -243,27 +303,80 @@ new class extends Component {
 };
 ?>
 
-<div>
-    <div class="flex flex-col w-full"
-        wire:key="{{ $this->renderKey('modal-pengeluaran-cairan-ugd', [$rjNo ?? 'new']) }}">
-        <div
-            class="w-full p-4 space-y-6 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700">
+{{-- Kartu di tab = riwayat + aksinya; tombolnya membuka modal penuh yang HANYA berisi formulir.
+     Isian di modal ditahan di sini supaya tidak menandai tab EMR "belum disimpan": simpannya di modal. --}}
+<div x-on:input.stop x-on:change.stop>
+    <x-modul-dokumen.kartu judul="Pengeluaran Cairan" :jumlah="count($daftarPengeluaranCairan)" satuan="catatan"
+        tombol="Isi Pengeluaran" :nonaktif="blank($regNoPasien) || $isFormLocked">
+        @if ($isFormLocked)
+            <x-slot:badge><x-badge variant="danger" class="shrink-0 whitespace-nowrap">Read Only</x-badge></x-slot:badge>
+        @endif
+        <x-slot:deskripsi>Urine, muntah, darah, dan cairan lain yang keluar selama pasien di UGD.</x-slot:deskripsi>
+        <div class="overflow-auto border max-h-96 rounded-2xl border-hairline bg-canvas dark:border-gray-700 dark:bg-gray-900">
+            <table class="min-w-full text-sm">
+                <thead>
+                    <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
+                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Waktu / Pemeriksa</th>
+                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Jenis Output</th>
+                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Volume (ml)</th>
+                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Warna / Karakteristik</th>
+                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Keterangan</th>
+                        @if (!$isFormLocked)
+                            <th class="px-4 py-3 text-center whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Aksi</th>
+                        @endif
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($pengeluaranTerurut as $pengeluaran)
+                        <tr wire:key="pengeluaran-kartu-{{ $pengeluaran['waktuPengeluaran'] ?? $loop->index }}" class="align-top border-b border-hairline dark:border-gray-700">
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                <div class="font-medium text-ink dark:text-gray-100">{{ $pengeluaran['waktuPengeluaran'] ?? '-' }}</div>
+                                <div class="text-muted dark:text-gray-400">{{ $pengeluaran['pemeriksa'] ?? '-' }}</div>
+                            </td>
+                            <td class="px-4 py-3">{{ $pengeluaran['jenisOutput'] ?? '-' }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap">{{ $pengeluaran['volume'] ?? '-' }}</td>
+                            <td class="px-4 py-3">{{ filled($pengeluaran['warnaKarakteristik'] ?? null) ? $pengeluaran['warnaKarakteristik'] : '-' }}</td>
+                            <td class="px-4 py-3">{{ filled($pengeluaran['keterangan'] ?? null) ? $pengeluaran['keterangan'] : '-' }}</td>
+                            @if (!$isFormLocked)
+                                <td class="px-4 py-3">
+                                    <div class="flex items-center justify-center gap-2">
+                                        <x-hapus-button wire:click.prevent="removePengeluaranCairan('{{ $pengeluaran['waktuPengeluaran'] ?? '' }}')" confirm="Hapus data pengeluaran cairan ini?" />
+                                    </div>
+                                </td>
+                            @endif
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="{{ $isFormLocked ? 5 : 6 }}" class="px-4 py-8 text-center text-muted dark:text-gray-400">Belum ada pengeluaran cairan.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </x-modul-dokumen.kartu>
 
-            @if ($isFormLocked)
-                <div
-                    class="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl dark:bg-amber-900/20 dark:border-amber-600 dark:text-amber-300">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
-                    EMR terkunci — data tidak dapat diubah.
+    <x-modal :name="$this->namaModal()" size="full" height="full">
+        @if ($modalTerbuka)
+            <x-tabbed-dirty-modal-content :name="$this->namaModal()" :wireKey="$this->namaModal() . '-isi'" wrapperClass="flex flex-col min-h-full"
+                :tabs="[['key' => 'formulir', 'label' => 'Pengeluaran Cairan', 'saveEvent' => 'save-rm-pengeluaran-cairan-ugd']]">
+
+                {{-- Server memberi tahu formulir sudah tersimpan / dikosongkan → penanda "belum disimpan" dicabut --}}
+                <div class="hidden" x-on:pengeluaran-cairan-ugd-bersih.window="markClean('formulir')"></div>
+
+                <x-modul-dokumen.header judul="Pengeluaran Cairan"
+                    ikon="M19 14l-7 7m0 0l-7-7m7 7V3"
+                    jalur="UGD" :jumlah="count($daftarPengeluaranCairan)" :readOnly="$isFormLocked" tutupAlpine="tryClose()">
+                    Isi satu pengeluaran, lalu Simpan.
+                </x-modul-dokumen.header>
+
+                <div class="px-4 pt-2">
+                    <livewire:pages::transaksi.ugd.display-pasien-ugd.display-pasien-ugd :rjNo="$rjNo" wire:key="pengeluaran-cairan-display-pasien-{{ $rjNo }}" />
                 </div>
-            @endif
 
-
-            {{-- FORM INPUT --}}
-            @if (!$isFormLocked)
-                <div class="p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-surface-soft dark:bg-gray-800/40">
+                    <div class="flex-1 p-4" wire:key="{{ $this->renderKey('modal-pengeluaran-cairan-ugd', [$rjNo ?? 'new']) }}"
+                        x-effect="if (show) setTimeout(() => [...$el.querySelectorAll('input:not([type=checkbox]):not([disabled]), select, textarea')].find(isian => isian.offsetParent)?.focus(), 150)"
+                        x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+                        <x-border-form title="Pengeluaran Cairan">
                     {{-- Enter-chain (pola e-resep): waktu → jenisOutput → volume → warna → keterangan → simpan. --}}
                     <div class="flex flex-wrap items-start gap-2">
 
@@ -273,7 +386,6 @@ new class extends Component {
                             <div class="flex items-center gap-1">
                                 <x-text-input wire:model="formEntryPengeluaran.waktuPengeluaran" :error="$errors->has('formEntryPengeluaran.waktuPengeluaran')"
                                     placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="pcWaktu"
-                                    x-init="$nextTick(() => $el.focus())"
                                     x-on:keydown.enter.prevent="document.getElementById('pengeluaran-jenis-output-ugd')?.focus()" />
                                 <x-now-button wire:click.prevent="setWaktuPengeluaran" />
                             </div>
@@ -318,87 +430,18 @@ new class extends Component {
                         </div>
 
                     </div>
-                    {{-- Petunjuk Enter: form ini tanpa tombol simpan, dan Simpan di kaki EMR tidak menyimpannya --}}
-                    <p class="mt-2 text-xs text-muted dark:text-gray-400">
-                        Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
-                        di Keterangan untuk menyimpan.
-                    </p>
-                </div>
-            @endif
+                        </x-border-form>
+                    </div>
 
-            {{-- TABEL DATA --}}
-            @php
-                $daftarPengeluaran = $daftarPengeluaranCairan;
-                $sortedPengeluaran = collect($daftarPengeluaran)
-                    ->sortByDesc(
-                        fn($item) => Carbon::createFromFormat(
-                            'd/m/Y H:i:s',
-                            $item['waktuPengeluaran'] ?? '01/01/2000 00:00:00',
-                        )->timestamp,
-                    )
-                    ->values();
-            @endphp
-
-            <div
-                class="overflow-hidden bg-canvas border border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-                <div class="flex items-center justify-between px-4 py-3 border-b border-hairline dark:border-gray-700">
-                    <h3 class="text-sm font-semibold text-body dark:text-gray-300">Riwayat Pengeluaran Cairan
-                    </h3>
-                    <x-badge variant="gray">{{ count($daftarPengeluaran) }} item</x-badge>
+                <div class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
+                    <div class="flex flex-wrap items-center justify-end gap-3">
+                        <p class="mr-auto text-sm text-muted dark:text-gray-400">Enter pindah ke isian berikutnya; Enter di Keterangan menyimpan dan menutup.</p>
+                        <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" ukuran="w-5 h-5" /> Tutup</x-secondary-button>
+                        <x-primary-button type="button" wire:click="addPengeluaranCairan" wire:target="addPengeluaranCairan"
+                            wire:loading.attr="disabled" class="gap-1.5 min-w-[150px] justify-center"><x-ikon nama="simpan" ukuran="w-5 h-5" /> Simpan</x-primary-button>
+                    </div>
                 </div>
-                <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-                    <table class="min-w-full text-sm">
-                        <thead class="bg-surface-card dark:bg-gray-800">
-                            <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">No</th>
-                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Waktu</th>
-                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Jenis Output</th>
-                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center">Volume (ml)</th>
-                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Warna/Karakteristik</th>
-                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Keterangan</th>
-                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Pemeriksa</th>
-                                @if (!$isFormLocked)
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center w-20">Hapus</th>
-                                @endif
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($sortedPengeluaran as $item)
-                                <tr wire:key="pc-{{ $item['waktuPengeluaran'] ?? '' }}"
-                                    class="border-b border-hairline dark:border-gray-700 hover:bg-surface-soft dark:hover:bg-gray-800/60">
-                                    <td class="px-4 py-3 text-muted dark:text-gray-400">{{ $loop->iteration }}
-                                    </td>
-                                    <td class="px-4 py-3 font-mono whitespace-nowrap">
-                                        {{ $item['waktuPengeluaran'] ?? '-' }}</td>
-                                    <td class="px-4 py-3">{{ $item['jenisOutput'] ?? '-' }}</td>
-                                    <td class="px-4 py-3 text-center">{{ $item['volume'] ?? '-' }}</td>
-                                    <td class="px-4 py-3">{{ $item['warnaKarakteristik'] ?? '-' }}</td>
-                                    <td class="px-4 py-3">{{ $item['keterangan'] ?? '-' }}</td>
-                                    <td class="px-4 py-3">{{ $item['pemeriksa'] ?? '-' }}</td>
-                                    @if (!$isFormLocked)
-                                        <td class="px-4 py-3 text-center">
-                                            <x-hapus-button wire:click.prevent="removePengeluaranCairan('{{ $item['waktuPengeluaran'] }}')" confirm="Hapus data pengeluaran cairan ini?" />
-                                        </td>
-                                    @endif
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="{{ $isFormLocked ? 7 : 8 }}"
-                                        class="px-4 py-8 text-center text-muted-soft">
-                                        <svg class="w-8 h-8 mx-auto mb-2 opacity-40" fill="none"
-                                            stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                        </svg>
-                                        Belum ada data pengeluaran cairan
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-        </div>
-    </div>
+            </x-tabbed-dirty-modal-content>
+        @endif
+    </x-modal>
 </div>
