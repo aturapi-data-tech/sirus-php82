@@ -181,7 +181,7 @@ dicatat di bagian **Implementasi & Evaluasi**; semuanya terlihat di **Riwayat As
 
 ### Observasi & EWS
 
-Tab **Observasi** punya sub-tab **Pemberian Obat & Cairan**, **Pengeluaran Cairan**, **Pemakaian Oksigen**,
+Tab **Observasi** punya sub-tab **Obat, Cairan & Darah**, **Pengeluaran Cairan**, **Pemakaian Oksigen**,
 **Alat Invasif & Tirah Baring**, dan **Observasi Lanjutan**. Angka hijau di samping nama sub-tab = jumlah catatan.
 Tab paling kanan, **Monitoring Harian**, membuka lembar per jam siap cetak (A3) yang tersusun dari catatan-catatan ini —
 lihat [Bagian 40](40-observasi-intensif-monitoring-harian.md).
@@ -196,28 +196,33 @@ Cara mengisi empat sub-tab pertama sama:
 - Waktu yang sama dua kali ditolak (*Data pada waktu tersebut sudah ada.*).
 - Daftar tersusun terbaru di atas. Tambah dan hapus tercatat di Log Aktivitas.
 
-#### Pemberian Obat & Cairan
+#### Pemberian Obat, Cairan & Darah
 
 Ketik nama/kode obat atau cairan di **Nama Obat / Jenis Cairan** dan pilih dari daftar, lalu isi **Waktu**,
 **Jumlah**, **Dosis**, **Rute** (mis. IV / PO / SC), dan **Keterangan**; semuanya wajib. Tombol **Salin** (biru) di
 kolom Aksi menyalin baris lama ke isian dengan waktu sekarang: praktis untuk obat rutin.
 
-![Pemberian Obat & Cairan](img/ri-obs-01-obat.jpg)
+![Pemberian Obat, Cairan & Darah](img/ri-obs-01-obat.jpg)
+
+**Transfusi darah:** nyalakan **Transfusi Darah**, lalu isi **Waktu**, **Jenis Darah**, **Golongan**, **Rhesus**,
+**Nomor Kantong**, dan **Volume (cc)**. Satu entri untuk satu kantong; **Enter** di Keterangan menyimpan.
+
+![Isian transfusi darah](img/ri-obs-05-transfusi.jpg)
 
 #### Pengeluaran Cairan
 
 | Isian | Contoh |
 |---|---|
 | **Waktu** * | Jam pengukuran |
-| **Jenis Output** * | Urine, feses, muntah, drain |
+| **Jenis Output** * | Pilih urine, muntah, NGT, drain, feses, atau ketik jenis lain |
 | **Volume (ml)** * | Angka |
 | **Warna / Karakteristik** | Kuning jernih, berdarah |
 | **Keterangan** | Catatan tambahan |
 
 ![Pengeluaran Cairan](img/ri-obs-02-pengeluaran.jpg)
 
-> 💡 SIRUS **tidak** menghitung balans cairan (masuk − keluar). Hitung manual dari kedua daftar bila diperlukan.
-> Sub-tab ini terkunci setelah pasien pulang (*Pasien sudah pulang.*).
+> 💡 Jumlah dan kumulatif cairan keluar dihitung otomatis di **Monitoring Harian**. Cairan masuk (cc) dan balans
+> (masuk − keluar) masih ditulis tangan di lembar itu.
 
 #### Pemakaian Oksigen
 
@@ -254,8 +259,9 @@ Kolom **Lama** = jumlah hari kalender (hari pemasangan = hari ke-1); tertulis *(
 #### Observasi Lanjutan & EWS
 
 Di **Observasi Lanjutan** perawat mencatat tanda vital berkala, dan SIRUS memberi **skor peringatan dini (EWS)**.
+Kartunya menampilkan riwayat. Untuk mengisi: **Buka Observasi** → **Isi Observasi Baru** → **Simpan**.
 
-> 💡 Pasien ICU / PICU / HCU: pilih **Jenis Observasi** = *Intensif* untuk menampilkan isian GCS E/V/M, pupil, motorik,
+> 💡 Pasien ICU / PICU / HCU: nyalakan **Observasi Intensif (ICU / PICU / HCU)** untuk menampilkan isian GCS E/V/M, pupil, motorik,
 > CVP, EKG, dan ventilator. Cara lengkapnya di [Bagian 40](40-observasi-intensif-monitoring-harian.md).
 
 | Langkah | Isi | Maksudnya |
@@ -275,8 +281,8 @@ sesuai **respon klinis** di tabel riwayat. Kolom **Pantau Ulang** menunjukkan ja
 > 💡 Skor disimpan saat itu juga. Bila ambang EWS di master diubah kemudian, catatan lama tidak ikut berubah —
 > rekam medis tetap sesuai keadaan saat diukur.
 
-> 💡 Tombol simpan di tab Observasi menyimpan **sub-tab yang sedang Anda ubah**, walaupun labelnya tertulis
-> *Simpan Pemberian Obat & Cairan*.
+> 💡 Tombol simpan di kiri bawah menyimpan **sub-tab yang sedang dibuka**; namanya ikut berganti (mis. *Simpan
+> Pengeluaran Cairan*). Observasi Lanjutan punya tombol **Simpan** sendiri di jendelanya.
 
 ---
 
@@ -341,18 +347,37 @@ Rawat Inap dan dipakai untuk resume, klaim, dan pelaporan.
 
 ## 9. Modul Dokumen
 
-Tombol **Modul Dokumen** (di bawah EMR, atau ••• di Daftar Rawat Inap). Tab yang tersedia antara lain:
-**General Consent**, **Inform Consent**, **Penundaan Pelayanan**, **Penolakan Obat**, **Penolakan Resusitasi
-(DNR)**, **Pulang APS**, **Second Opinion**, **Kerohanian**, **Akhir Hayat**, **Pelaporan ESO**, **Permintaan
-Darah**, **Reaksi Transfusi**, **Case Manager (MPP)**, **Edukasi Terintegrasi**, **Pindah Antar Ruang**, **Pelayanan Bedah**,
-**VK / Kebidanan**, **Surveilans HAIs**, **Berkas Scan Luar**. Tab **Surat Kematian** selalu tampil, diisi hanya untuk pasien
-yang tindak lanjutnya *Meninggal* ([Bagian 10](10-pulang-rawat-inap.md)).
+Tombol **Modul Dokumen** (di bawah EMR, atau ••• di Daftar Rawat Inap). Daftar dokumennya ada di **menu kiri**; isi
+dokumen yang dipilih tampil di kanan.
 
-![Modul Dokumen rawat inap — deretan tab formulir](img/ri-13-modul-dokumen.jpg)
+![Modul Dokumen rawat inap — menu dokumen di kiri](img/ri-13-modul-dokumen.jpg)
 
-Setiap tab menampilkan **kartu ringkas**: nama formulir, status, dan daftar entri (tanggal, pasien/keluarga,
-petugas TTD, status **Draft / Terkunci**). Tombol hijau **Buka …** membuka formulirnya. Entri draft punya tombol
-**Lanjutkan Pengisian**; entri terkunci hanya **Lihat** dan **Cetak**.
+| Kelompok | Isinya |
+|---|---|
+| **Sudah Terisi** | Dokumen pasien ini yang sudah berisi, dengan jumlah entrinya (muncul bila ada) |
+| **Persetujuan & Penolakan** | General Consent, Inform Consent, Second Opinion, Penundaan Pelayanan, Penolakan Obat, Penolakan Resusitasi (DNR), Pulang APS |
+| **Pelayanan** | Edukasi Terintegrasi, Case Manager (MPP), Pindah Antar Ruang, Kerohanian, Akhir Hayat, Surat Kematian |
+| **Darah & Obat** | Permintaan Darah, Reaksi Transfusi, Pelaporan ESO |
+| **Pelayanan Bedah** | 8 formulir operasi |
+| **VK / Kebidanan** | 12 formulir kebidanan & bayi baru lahir |
+| **Surveilans HAIs** | 5 formulir surveilans infeksi |
+| **Berkas** | Berkas Scan Luar |
+
+- Klik **nama kelompok** untuk membuka isinya. Membuka satu kelompok menutup kelompok lain. Angka di kanan = jumlah dokumen.
+- Begitu sebuah dokumen berisi, ia **pindah ke Sudah Terisi** di paling atas. Bila semua entrinya dihapus, ia kembali ke
+  kelompok asalnya.
+- Baris hijau muda bergaris tebal di kiri = dokumen yang sedang dibuka.
+- Ketik sebagian nama di **Cari dokumen…** untuk langsung menemukannya di semua kelompok:
+
+![Mencari dokumen dengan mengetik sebagian nama](img/mdk-04-cari-dokumen.jpg)
+
+**Surat Kematian** selalu tampil, tetapi diisi hanya untuk pasien yang tindak lanjutnya *Meninggal*
+([Bagian 10](10-pulang-rawat-inap.md)).
+
+Setiap dokumen menampilkan **kartu ringkas**: nama formulir, status, dan daftar entri (tanggal, pasien/keluarga,
+petugas TTD, status **Draft / Terkunci**). Tombol hijau **Isi Formulir Baru** membuka formulir kosong; setelah
+disimpan, jendelanya menutup dan entri baru muncul di daftar. Entri draft punya tombol **Lanjutkan Pengisian**; entri
+terkunci hanya **Lihat** dan **Cetak**.
 
 ![Daftar entri satu formulir (Edukasi Terintegrasi)](img/mdk-01-daftar-entri.jpg)
 
@@ -375,9 +400,9 @@ Semua dokumen memakai siklus yang sama:
 ### Daftar formulir
 
 Formulir yang sama dipakai di RJ, UGD, dan RI (kolom **Unit**). *Multi* = boleh lebih dari satu entri per
-kunjungan. Angka di tab = jumlah entri (draft ikut dihitung); ✓ = sudah ada isi.
+kunjungan. Angka di menu = jumlah entri (draft ikut dihitung).
 
-| Tab (kode RM) | Unit | Untuk | Ditandatangani (yang terakhir mengunci) | Isian wajib / catatan |
+| Dokumen (kode RM) | Unit | Untuk | Ditandatangani (yang terakhir mengunci) | Isian wajib / catatan |
 |---|---|---|---|---|
 | **General Consent** (02.01) | RJ UGD RI | Persetujuan umum pelayanan | Pasien/wali → **petugas** | TTD pasien/wali harus ada sebelum petugas |
 | **Inform Consent** (02.02) | RJ UGD RI | Persetujuan/penolakan tindakan: umum, operasi, anestesi, transfusi. Multi | Wali + saksi → **dokter penjelas** | Tindakan, diagnosa, indikasi, tata cara, risiko, komplikasi, prognosis, alternatif, setuju/tolak. **TTD basah:** [Bagian 37](37-inform-consent-ttd-basah.md) |
@@ -391,14 +416,14 @@ kunjungan. Angka di tab = jumlah entri (draft ikut dihitung); ✓ = sudah ada is
 | **Pelaporan ESO** (07.04) | UGD RI | Laporan efek samping obat. Multi | **Petugas** saja | Manifestasi, tanggal mulai, minimal 1 obat |
 | **Permintaan Darah** (06.03) | RI | Permintaan transfusi. Multi | **Dokter** saja (Dokter/Admin) | Jenis darah |
 | **Reaksi Transfusi** (06.04) | UGD RI | Laporan tiap kantong darah selesai diberikan, dikembalikan ke Bank Darah. Multi | **Petugas** saja | Data kantong, 3 pemeriksaan identitas, demam sebelum transfusi |
-| **Case Manager (MPP)** (04.07 / 04.08) | RI | Form A skrining, Form B pelaksanaan MPP. Multi | **Petugas MPP** | Tab hanya tampil bagi Perawat dan Admin |
+| **Case Manager (MPP)** (04.07 / 04.08) | RI | Form A skrining, Form B pelaksanaan MPP. Multi | **Petugas MPP** | Menunya hanya tampil bagi Perawat dan Admin |
 | **Edukasi Terintegrasi** (04.03) | RI | Catatan edukasi antar-PPA. Multi | Sasaran edukasi → **petugas** | Topik, nama & hubungan sasaran |
 | **Pindah Antar Ruang** (08.02) | RI | Serah terima antar ruang. Multi | **Pengirim** → **penerima** | Penerima tidak bisa TTD sebelum pengirim |
 | **Pelayanan Bedah** (05.01–05.08) | RJ UGD RI | 8 formulir operasi, lihat di bawah | Per formulir | — |
 | **VK / Kebidanan** | UGD RI | 12 formulir kebidanan & bayi baru lahir | **TTD Saya** (petugas) | Lihat di bawah |
 | **Surveilans HAIs** (11.01–11.05) | RI | 5 formulir surveilans infeksi | **TTD Saya** (IPCLN/perawat) | Lihat di bawah |
 | **Berkas Scan Luar** | RJ UGD RI | Unggah dokumen luar (rujukan, hasil lab luar, resume RS lain, identitas). Multi | Tanpa TTD | PDF/JPG/PNG maks. 10 MB, keterangan wajib |
-| **Surat Kematian** (09.04) | UGD RI | Surat keterangan kematian | **Dokter** saja, lalu terkunci | Diisi hanya untuk pasien meninggal (tab selalu tampil). RI: No. Surat & tanggal meninggal di Perencanaan wajib terisi sebelum TTD |
+| **Surat Kematian** (09.04) | UGD RI | Surat keterangan kematian | **Dokter** saja, lalu terkunci | Diisi hanya untuk pasien meninggal (menunya selalu tampil). RI: No. Surat & tanggal meninggal di Perencanaan wajib terisi sebelum TTD |
 
 > 📝 Selama panduan legalitas TTD elektronik pasien belum ada, Inform Consent **tetap ditandatangani basah**: cetak,
 > TTD basah, scan, lalu upload ke Berkas Scan Luar. Langkahnya di [Bagian 37](37-inform-consent-ttd-basah.md).
@@ -406,11 +431,12 @@ kunjungan. Angka di tab = jumlah entri (draft ikut dihitung); ✓ = sudah ada is
 Formulir yang punya **Cetak hanya setelah terkunci**: Inform Consent, Penundaan, Penolakan Obat, DNR, Pulang APS,
 Second Opinion, Kerohanian, Penjaminan, Permintaan Rawat Inap. Formulir lain bisa dicetak sejak draft.
 
-**Pelayanan Bedah** berisi 8 sub-tab. Di bawah deretan sub-tab tertulis siapa pengisinya.
+Kelompok **Pelayanan Bedah** berisi 8 formulir. Di atas kartunya tertulis siapa pengisinya, dan **Panduan Pengisian**
+membuka alur lengkapnya.
 
-![Sub-tab Pelayanan Bedah](img/mdk-02-pelayanan-bedah.jpg)
+![Kelompok Pelayanan Bedah](img/mdk-02-pelayanan-bedah.jpg)
 
-| Sub-tab (kode RM) | Diisi / ditandatangani |
+| Formulir (kode RM) | Diisi / ditandatangani |
 |---|---|
 | Pengkajian Pre Operasi (05.01) | Perawat ruangan + perawat OK + operator; terkunci setelah ketiganya TTD |
 | Pengkajian Pra Anestesi (05.02) | Dokter anestesi + pasien/keluarga |
@@ -426,11 +452,11 @@ Laporan Tindakan Persalinan (05.09), Kriteria Robson (05.11, kelompok dihitung o
 Observasi Nifas (04.05), Pengkajian Awal Ginekologi (03.06), Pengkajian Awal Bayi (03.08), Pengkajian Keperawatan
 Neonatal (03.09), Identifikasi Bayi (01.01), dan Catatan Terapi & Perencanaan (04.06).
 
-**Surveilans HAIs** berisi 5 sub-tab yang diisi IPCLN / perawat ruangan: IADP & Plebitis (11.05), Infeksi Saluran
+**Surveilans HAIs** berisi 5 formulir yang diisi IPCLN / perawat ruangan: IADP & Plebitis (11.05), Infeksi Saluran
 Kemih (11.04), Pneumonia Ventilator (11.02), Pneumonia Non-Ventilator (11.01), dan Infeksi Luka Operasi (11.03).
 Lama pemakaian alat diambil dari **Observasi → Alat Invasif & Tirah Baring** (§5).
 
-![Sub-tab Surveilans HAIs](img/mdk-03-surveilans.jpg)
+![Kelompok Surveilans HAIs](img/mdk-03-surveilans.jpg)
 
 **Hak khusus** (bawaan, bisa diubah di Role Control, [Bagian 35](35-admin-it.md)):
 

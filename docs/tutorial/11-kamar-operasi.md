@@ -215,8 +215,8 @@ Hasilnya: tiap pos tarif menjadi baris biaya di tagihan kunjungan, status **Tran
 
 ## 6. Dokumen Pelayanan Bedah (laporan operasi)
 
-Dibuka dari menu titik-3 **Dokumen Pelayanan Bedah** di daftar OK, atau dari **Modul Dokumen** pasien → tab **Pelayanan
-Bedah** (lencana ✓ bila sudah ada isinya). Satu tab berisi delapan formulir menurut fase:
+Dibuka dari menu titik-3 **Dokumen Pelayanan Bedah** di daftar OK, atau dari **Modul Dokumen** pasien → menu kiri,
+kelompok **Pelayanan Bedah**. Isinya delapan formulir menurut fase; yang sudah berisi pindah ke kelompok **Sudah Terisi**:
 
 | Formulir | Fase | Pengisi |
 |---|---|---|
@@ -242,7 +242,7 @@ anestesi, Diagnosis Pra-operasi & Pasca-operasi, Jenis Tindakan Operasi, Golonga
 Jam Mulai/Selesai, **Uraian Tindakan & Temuan Operasi**, Komplikasi, Jumlah Perdarahan, transfusi, pemeriksaan PA
 (spesimen), pemasangan implan (jenis, merk, nomor serial/lot), dan Instruksi Pasca-bedah.
 
-![Tab Pelayanan Bedah — delapan dokumen per fase, termasuk Laporan Operasi (DPJP)](img/ok-05-laporan-operasi.jpg)
+![Kelompok Pelayanan Bedah — Laporan Operasi (DPJP) sedang dibuka](img/ok-05-laporan-operasi.jpg)
 
 > ⚠️ Bila EMR pasien sudah **terkunci** (Read Only), formulir hanya bisa dilihat & dicetak.
 

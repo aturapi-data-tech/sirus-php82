@@ -28,9 +28,10 @@ Dokumen (tombol **Modul Dokumen** di EMR, atau **⋯ → Modul Dokumen** di daft
 
 ## 1. Buat Inform Consent di SIRUS
 
-1. Buka **Modul Dokumen** pasien → tab **Inform Consent**. Daftar entri tampil di kartu.
+1. Buka **Modul Dokumen** pasien → menu kiri **Persetujuan & Penolakan** → **Inform Consent** (bila sudah pernah diisi:
+   di **Sudah Terisi**). Daftar entri tampil di kartu.
 
-   ![Tab Inform Consent di Modul Dokumen](img/ic-01-tab-inform-consent.jpg)
+   ![Inform Consent di Modul Dokumen](img/ic-01-tab-inform-consent.jpg)
 
 2. Klik **Isi Formulir Baru**. Isi **Jenis Persetujuan**, **PPA**, **Diagnosis**, **Dasar Diagnosis**, **Nama
    Tindakan**, indikasi, tata cara, tujuan, risiko, komplikasi, prognosis, alternatif, lalu pilih **Menyetujui**
@@ -38,7 +39,8 @@ Dokumen (tombol **Modul Dokumen** di EMR, atau **⋯ → Modul Dokumen** di daft
 
    ![Formulir Inform Consent](img/ic-02-form.jpg)
 
-3. Klik **Simpan Draft** bila penjelasan belum selesai.
+3. Klik **Simpan Draft** bila penjelasan belum selesai. Jendela menutup dan entri muncul di daftar; lanjutkan dengan
+   **Lanjutkan Pengisian** (tombolnya menjadi **Simpan Perubahan**).
 4. Di bagian **Tanda Tangan**, isi **Nama Pasien / Wali**, **Hubungan dengan Pasien**, dan **Nama Saksi**.
 5. Pasien/wali dan saksi menandatangani kotak di layar → **Gunakan TTD ini**. Terakhir, pemberi informasi menekan
    **TTD Petugas & Kunci**.
@@ -104,7 +106,7 @@ Sebelum lanjut, periksa:
 
 ## 5. Upload ke Berkas Scan Luar
 
-1. Kembali ke **Modul Dokumen** pasien yang sama → tab **Berkas Scan Luar** → **Kelola Berkas** →
+1. Kembali ke **Modul Dokumen** pasien yang sama → menu kiri **Berkas** → **Berkas Scan Luar** →
    **Upload Berkas Baru**.
 2. Isi formulir, lalu klik **Upload Berkas**:
 

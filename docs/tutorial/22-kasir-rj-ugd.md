@@ -135,7 +135,7 @@ Keempat tab memakai pola yang sama: **form di kiri, daftar yang sudah tertagih d
 | **Lain-Lain** | Biaya lain: sewa alat, materai, bahan habis pakai, dll. | Cari item → tarif terisi → **Enter** |
 
 1. Ketik **kode atau nama** di kotak pencarian, pilih dari daftar (tiap baris menampilkan kode & tarif).
-2. Form berganti menjadi **Kode · Nama · Tarif**. **Tarif terisi otomatis dari master** — memakai tarif **BPJS** bila
+2. Form berganti menjadi **kode - nama** dan **Tarif**. **Tarif terisi otomatis dari master** — memakai tarif **BPJS** bila
    klaim kunjungan BPJS, selain itu tarif **umum**. Tarif boleh diubah sebelum disimpan (mis. diskon yang disetujui).
 3. Tekan **Enter** di kolom tarif (kolom terakhir) untuk menyimpan → *"Jasa … berhasil ditambahkan."* Baris muncul
    di daftar kanan dan **Total Tagihan** di atas ikut berubah. Tombol **×** di samping tarif membatalkan isian

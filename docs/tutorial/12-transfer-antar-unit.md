@@ -72,9 +72,9 @@ pasien dengan sendirinya — ada tiga pekerjaan yang dilakukan:
 
 | # | Pekerjaan | Di mana | Siapa |
 |---|---|---|---|
-| 1 | **Permintaan Rawat Inap** | EMR UGD → **Modul Dokumen** → tab Permintaan Rawat Inap | Dokter + pasien/keluarga (TTD) |
+| 1 | **Permintaan Rawat Inap** | EMR UGD → **Modul Dokumen** → Pelayanan → Permintaan Rawat Inap | Dokter + pasien/keluarga (TTD) |
 | 2 | **Transfer ke RI** (kamar + biaya) | **Pelayanan UGD** → ••• → **Transfer ke RI**, atau **Antrian Kasir UGD** → ••• → **Transfer ke RI** | Perawat, TU, Supervisor TU, Manager Umum, Admin |
-| 3 | **Form Transfer UGD → RI** (serah-terima klinis) | EMR UGD → **Modul Dokumen** → tab Form Transfer UGD → RI | Perawat UGD (pengirim) lalu perawat ruangan (penerima) |
+| 3 | **Form Transfer UGD → RI** (serah-terima klinis) | EMR UGD → **Modul Dokumen** → Pelayanan → Form Transfer UGD → RI | Perawat UGD (pengirim) lalu perawat ruangan (penerima) |
 
 ### 3a. Modal **Transfer ke Rawat Inap**
 
