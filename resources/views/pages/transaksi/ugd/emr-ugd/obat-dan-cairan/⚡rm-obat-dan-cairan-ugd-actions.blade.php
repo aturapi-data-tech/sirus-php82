@@ -406,15 +406,30 @@ new class extends Component {
                         </div>
 
                         @if (!empty($obatDanCairan['productId']))
-                            {{-- Fase 2: form isian (HTML biasa, morph aman menambah/menghapus) --}}
-                            <div class="grid grid-cols-12 gap-2" wire:key="oc-fase2-{{ $rjNo }}">
+                            {{-- Fase 2: form isian (HTML biasa, morph aman menambah/menghapus). Enter-chain seperti RI:
+                                 waktu → jumlah → dosis → rute → keterangan → simpan. Kolom pendek berlebar tetap;
+                                 sisanya 2:1 untuk nama obat (terpanjang 31 huruf) dan keterangan. --}}
+                            <div class="flex flex-wrap items-start gap-2" wire:key="oc-fase2-{{ $rjNo }}">
+
+                                {{-- Waktu Pemberian (DEPAN) — auto-focus, Enter → jumlah --}}
+                                <div wire:key="oc-f2-waktu" class="w-56">
+                                    <x-input-label value="Waktu *" class="mb-1" />
+                                    <div class="flex items-center gap-1">
+                                        <x-text-input wire:model="obatDanCairan.waktuPemberian" :error="$errors->has('obatDanCairan.waktuPemberian')"
+                                            placeholder="dd/mm/yyyy hh:mm:ss" class="grow" x-ref="ocWaktu"
+                                            x-init="$nextTick(() => $el.focus())"
+                                            x-on:keydown.enter.prevent="$refs.ocJumlah?.focus()" />
+                                        <x-now-button wire:click.prevent="setWaktuPemberian" />
+                                    </div>
+                                    <x-input-error :messages="$errors->get('obatDanCairan.waktuPemberian')" class="mt-1" />
+                                </div>
 
                                 {{-- Nama Obat (disabled) + tombol Ganti --}}
-                                <div wire:key="oc-f2-nama" class="col-span-12 md:col-span-3">
+                                <div wire:key="oc-f2-nama" class="flex-[2] min-w-[280px]">
                                     <x-input-label value="Nama Obat / Jenis Cairan *" class="mb-1" />
                                     <div class="flex items-center gap-2">
-                                        <x-text-input wire:model="obatDanCairan.namaObatAtauJenisCairan" disabled
-                                            class="grow text-base" />
+                                        <x-text-input wire:model="obatDanCairan.namaObatAtauJenisCairan" :error="$errors->has('obatDanCairan.namaObatAtauJenisCairan')" disabled
+                                            title="{{ $obatDanCairan['namaObatAtauJenisCairan'] }}" class="grow" />
                                         <x-secondary-button type="button"
                                             wire:click="$set('obatDanCairan.productId', '')"
                                             class="px-2 text-xs whitespace-nowrap shrink-0">
@@ -426,66 +441,46 @@ new class extends Component {
                                 </div>
 
                                 {{-- Jumlah --}}
-                                <div wire:key="oc-f2-jumlah" class="col-span-4 md:col-span-1">
+                                <div wire:key="oc-f2-jumlah" class="w-20">
                                     <x-input-label value="Jumlah *" class="mb-1" />
-                                    <x-text-input wire:model="obatDanCairan.jumlah" placeholder="Jumlah"
+                                    <x-text-input wire:model="obatDanCairan.jumlah" :error="$errors->has('obatDanCairan.jumlah')" placeholder="Jumlah"
                                         class="w-full" x-ref="ocJumlah"
-                                        x-init="$nextTick(() => $el.focus())"
                                         x-on:keydown.enter.prevent="$refs.ocDosis?.focus()" />
                                     <x-input-error :messages="$errors->get('obatDanCairan.jumlah')" class="mt-1" />
                                 </div>
 
                                 {{-- Dosis --}}
-                                <div wire:key="oc-f2-dosis" class="col-span-4 md:col-span-1">
+                                <div wire:key="oc-f2-dosis" class="w-28">
                                     <x-input-label value="Dosis *" class="mb-1" />
-                                    <x-text-input wire:model="obatDanCairan.dosis" placeholder="Dosis" class="w-full"
+                                    <x-text-input wire:model="obatDanCairan.dosis" :error="$errors->has('obatDanCairan.dosis')" placeholder="Dosis" class="w-full"
                                         x-ref="ocDosis" x-on:keydown.enter.prevent="$refs.ocRute?.focus()" />
                                     <x-input-error :messages="$errors->get('obatDanCairan.dosis')" class="mt-1" />
                                 </div>
 
                                 {{-- Rute --}}
-                                <div wire:key="oc-f2-rute" class="col-span-4 md:col-span-1">
+                                <div wire:key="oc-f2-rute" class="w-28">
                                     <x-input-label value="Rute *" class="mb-1" />
-                                    <x-text-input wire:model="obatDanCairan.rute" placeholder="IV / PO"
+                                    <x-text-input wire:model="obatDanCairan.rute" :error="$errors->has('obatDanCairan.rute')" placeholder="IV / PO"
                                         class="w-full" x-ref="ocRute"
                                         x-on:keydown.enter.prevent="$refs.ocKeterangan?.focus()" />
                                     <x-input-error :messages="$errors->get('obatDanCairan.rute')" class="mt-1" />
                                 </div>
 
-                                {{-- Keterangan --}}
-                                <div wire:key="oc-f2-ket" class="col-span-12 md:col-span-2">
+                                {{-- Keterangan — field terakhir, Enter = simpan --}}
+                                <div wire:key="oc-f2-ket" class="flex-[1] min-w-[150px]">
                                     <x-input-label value="Keterangan *" class="mb-1" />
-                                    <x-text-input wire:model="obatDanCairan.keterangan"
+                                    <x-text-input wire:model="obatDanCairan.keterangan" :error="$errors->has('obatDanCairan.keterangan')"
                                         placeholder="Keterangan..." class="w-full" x-ref="ocKeterangan"
-                                        x-on:keydown.enter.prevent="$refs.ocWaktu?.focus()" />
+                                        x-on:keydown.enter.prevent="$el.blur(); $wire.addObatDanCairan()" />
                                     <x-input-error :messages="$errors->get('obatDanCairan.keterangan')" class="mt-1" />
                                 </div>
 
-                                {{-- Waktu Pemberian --}}
-                                <div wire:key="oc-f2-waktu" class="col-span-12 md:col-span-3">
-                                    <x-input-label value="Waktu Pemberian *" class="mb-1" />
-                                    <div class="flex items-center gap-2">
-                                        <x-text-input wire:model="obatDanCairan.waktuPemberian"
-                                            placeholder="dd/mm/yyyy hh:mm:ss" class="grow px-2" x-ref="ocWaktu" />
-                                        <x-now-button wire:click.prevent="setWaktuPemberian" />
-                                    </div>
-                                    <x-input-error :messages="$errors->get('obatDanCairan.waktuPemberian')" class="mt-1" />
-                                </div>
-
-                                {{-- Tombol Tambah --}}
-                                <div wire:key="oc-f2-tambah" class="col-span-12 md:col-span-1 flex items-end">
-                                    <x-primary-button wire:click.prevent="addObatDanCairan" wire:loading.attr="disabled"
-                                        wire:target="addObatDanCairan" class="gap-2 w-full justify-center">
-                                        <span wire:loading.remove wire:target="addObatDanCairan">
-                                            <x-ikon nama="tambah" />
-                                        </span>
-                                        <span wire:loading wire:target="addObatDanCairan"><x-loading
-                                                class="w-4 h-4" /></span>
-                                        Tambah
-                                    </x-primary-button>
-                                </div>
-
                             </div>
+                            {{-- Petunjuk Enter: form ini tanpa tombol simpan, dan Simpan di kaki EMR tidak menyimpannya --}}
+                            <p class="mt-2 text-xs text-muted dark:text-gray-400">
+                                Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
+                                di Keterangan untuk menyimpan.
+                            </p>
                         @endif
                     </div>
                 @endif

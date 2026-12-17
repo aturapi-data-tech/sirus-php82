@@ -360,35 +360,35 @@ new class extends Component {
                     </div>
                 </div>
             @else
-                <div class="flex flex-wrap items-end gap-3">
+                <div class="flex flex-wrap items-start gap-3">
                     <div class="w-48">
                         <x-input-label value="Dokter" class="mb-1" />
                         <x-text-input wire:model="formEntryJasaDokter.drName" disabled class="w-full text-sm" />
                     </div>
                     <div class="w-28">
                         <x-input-label value="Kode" class="mb-1" />
-                        <x-text-input wire:model="formEntryJasaDokter.jasaDokterId" disabled class="w-full text-sm" />
+                        <x-text-input wire:model="formEntryJasaDokter.jasaDokterId" :error="$errors->has('formEntryJasaDokter.jasaDokterId')" disabled class="w-full text-sm" />
                         @error('formEntryJasaDokter.jasaDokterId')
                             <x-input-error :messages="$message" class="mt-1" />
                         @enderror
                     </div>
-                    <div class="flex-1">
+                    <div class="flex-1 min-w-[14rem]">
                         <x-input-label value="Jasa Dokter" class="mb-1" />
-                        <x-text-input wire:model="formEntryJasaDokter.jasaDokterDesc" disabled class="w-full text-sm" />
+                        <x-text-input wire:model="formEntryJasaDokter.jasaDokterDesc" :error="$errors->has('formEntryJasaDokter.jasaDokterDesc')" disabled class="w-full text-sm" />
                         @error('formEntryJasaDokter.jasaDokterDesc')
                             <x-input-error :messages="$message" class="mt-1" />
                         @enderror
                     </div>
                     <div class="w-40" x-data x-init="$nextTick(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })">
                         <x-input-label value="Tarif" class="mb-1" />
-                        <x-text-input-number wire:model="formEntryJasaDokter.jasaDokterPrice" placeholder="Tarif"
+                        <x-text-input-number wire:model="formEntryJasaDokter.jasaDokterPrice" :error="$errors->has('formEntryJasaDokter.jasaDokterPrice')" placeholder="Tarif"
                             class="text-sm" x-ref="inputTarif"
                             x-on:keydown.enter.prevent="$el.blur(); $wire.insertJasaDokter().then(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })" />
                         @error('formEntryJasaDokter.jasaDokterPrice')
                             <x-input-error :messages="$message" class="mt-1" />
                         @enderror
                     </div>
-                    <div class="flex items-center gap-2 pb-0.5">
+                    <div class="flex items-center gap-2 pt-6">
                         <x-icon-button color="gray" type="button" wire:click.prevent="resetFormEntry"
                             title="Batal — kosongkan form entri">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

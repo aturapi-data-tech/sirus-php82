@@ -105,6 +105,7 @@ new class extends Component {
                 'formEntryOksigen.tanggalWaktuSelesai' => 'nullable|date_format:d/m/Y H:i:s|after:formEntryOksigen.tanggalWaktuMulai',
             ],
             [
+                'required' => ':attribute wajib diisi.',
                 'in' => ':attribute tidak valid.',
                 'required_if' => 'Detail :attribute wajib diisi kalau pilih Lainnya.',
                 'date_format' => 'Format :attribute harus dd/mm/yyyy HH:ii:ss.',
@@ -330,7 +331,7 @@ new class extends Component {
                         <div class="col-span-3">
                             <x-input-label value="Waktu Mulai *" class="mb-1" />
                             <div class="flex items-center gap-1">
-                                <x-text-input wire:model="formEntryOksigen.tanggalWaktuMulai"
+                                <x-text-input wire:model="formEntryOksigen.tanggalWaktuMulai" :error="$errors->has('formEntryOksigen.tanggalWaktuMulai')"
                                     placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="poWaktuMulai"
                                     x-init="$nextTick(() => $el.focus())"
                                     x-on:keydown.enter.prevent="$refs.poJenis.focus()" />
@@ -342,7 +343,7 @@ new class extends Component {
                         {{-- Jenis Alat Oksigen --}}
                         <div class="col-span-2">
                             <x-input-label value="Jenis Alat *" class="mb-1" />
-                            <x-select-input wire:model="formEntryOksigen.jenisAlatOksigen" class="w-full"
+                            <x-select-input wire:model="formEntryOksigen.jenisAlatOksigen" :error="$errors->has('formEntryOksigen.jenisAlatOksigen')" class="w-full"
                                 x-ref="poJenis" x-on:keydown.enter.prevent="$refs.poDosis.focus()">
                                 <option value="Nasal Kanul">Nasal Kanul</option>
                                 <option value="Masker Sederhana">Masker Sederhana</option>
@@ -356,7 +357,7 @@ new class extends Component {
                         @if ($formEntryOksigen['jenisAlatOksigen'] === 'Lainnya')
                             <div class="col-span-2">
                                 <x-input-label value="Detail Alat" class="mb-1" />
-                                <x-text-input wire:model="formEntryOksigen.jenisAlatOksigenDetail"
+                                <x-text-input wire:model="formEntryOksigen.jenisAlatOksigenDetail" :error="$errors->has('formEntryOksigen.jenisAlatOksigenDetail')"
                                     placeholder="Sebutkan..." class="w-full" />
                                 <x-input-error :messages="$errors->get('formEntryOksigen.jenisAlatOksigenDetail')" class="mt-1" />
                             </div>
@@ -365,7 +366,7 @@ new class extends Component {
                         {{-- Dosis Oksigen --}}
                         <div class="col-span-2">
                             <x-input-label value="Dosis *" class="mb-1" />
-                            <x-select-input wire:model="formEntryOksigen.dosisOksigen" class="w-full"
+                            <x-select-input wire:model="formEntryOksigen.dosisOksigen" :error="$errors->has('formEntryOksigen.dosisOksigen')" class="w-full"
                                 x-ref="poDosis" x-on:keydown.enter.prevent="$refs.poModel.focus()">
                                 <option value="1-2 L/menit">1-2 L/menit</option>
                                 <option value="3-4 L/menit">3-4 L/menit</option>
@@ -380,7 +381,7 @@ new class extends Component {
                         @if ($formEntryOksigen['dosisOksigen'] === 'Lainnya')
                             <div class="col-span-2">
                                 <x-input-label value="Detail Dosis" class="mb-1" />
-                                <x-text-input wire:model="formEntryOksigen.dosisOksigenDetail"
+                                <x-text-input wire:model="formEntryOksigen.dosisOksigenDetail" :error="$errors->has('formEntryOksigen.dosisOksigenDetail')"
                                     placeholder="cth: 6 L/menit" class="w-full" />
                                 <x-input-error :messages="$errors->get('formEntryOksigen.dosisOksigenDetail')" class="mt-1" />
                             </div>
@@ -389,7 +390,7 @@ new class extends Component {
                         {{-- Model Penggunaan --}}
                         <div class="col-span-1">
                             <x-input-label value="Model" class="mb-1" />
-                            <x-select-input wire:model="formEntryOksigen.modelPenggunaan" class="w-full"
+                            <x-select-input wire:model="formEntryOksigen.modelPenggunaan" :error="$errors->has('formEntryOksigen.modelPenggunaan')" class="w-full"
                                 x-ref="poModel" x-on:keydown.enter.prevent="$refs.poWaktuSelesai.focus()">
                                 <option value="Kontinu">Kontinu</option>
                                 <option value="Intermiten">Intermiten</option>
@@ -403,7 +404,7 @@ new class extends Component {
                         <div class="col-span-3">
                             <x-input-label value="Waktu Selesai" class="mb-1" />
                             <div class="flex items-center gap-1">
-                                <x-text-input wire:model="formEntryOksigen.tanggalWaktuSelesai"
+                                <x-text-input wire:model="formEntryOksigen.tanggalWaktuSelesai" :error="$errors->has('formEntryOksigen.tanggalWaktuSelesai')"
                                     placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="poWaktuSelesai"
                                     x-on:keydown.enter.prevent="$el.blur(); $wire.addPemakaianOksigen()" />
                                 <x-now-button wire:click.prevent="setWaktuSelesaiOksigen" />

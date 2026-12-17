@@ -535,10 +535,10 @@ new class extends Component {
                         </div>
                     </div>
                 @else
-                    {{-- Baris 1: Tanggal, Dokter, Kode, Jasa Dokter --}}
-                    <div class="grid grid-cols-12 gap-3 items-end">
+                    {{-- Baris 1: Tanggal, Dokter, Kode — baris 2: Jasa Dokter, Tarif, Qty, Batal --}}
+                    <div class="grid grid-cols-12 gap-3 items-start">
                         {{-- Tanggal --}}
-                        <div class="col-span-3">
+                        <div class="col-span-5">
                             <x-input-label value="Tanggal" class="mb-1" />
                             <div class="flex gap-1">
                                 <x-text-input wire:model="formEntry.actdDate" placeholder="dd/mm/yyyy hh:mm:ss"
@@ -553,7 +553,7 @@ new class extends Component {
                             </div>
                         </div>
                         {{-- Dokter --}}
-                        <div class="col-span-3">
+                        <div class="col-span-5">
                             <x-input-label value="Dokter" class="mb-1" />
                             <x-text-input wire:model="formEntry.drName" disabled class="w-full text-sm" />
                         </div>
@@ -563,18 +563,14 @@ new class extends Component {
                             <x-text-input wire:model="formEntry.jasaDokterId" disabled class="w-full text-sm" />
                         </div>
                         {{-- Nama Jasa Dokter --}}
-                        <div class="col-span-4">
+                        <div class="col-span-5">
                             <x-input-label value="Jasa Dokter" class="mb-1" />
                             <x-text-input wire:model="formEntry.jasaDokterDesc" disabled class="w-full text-sm" />
                         </div>
-                    </div>
-
-                    {{-- Baris 2: Tarif, Qty, Tombol --}}
-                    <div class="grid grid-cols-12 gap-3 items-end mt-3">
                         {{-- Tarif --}}
-                        <div class="col-span-2">
+                        <div class="col-span-3">
                             <x-input-label value="Tarif" class="mb-1" />
-                            <x-text-input-number wire:model="formEntry.jasaDokterPrice"
+                            <x-text-input-number wire:model="formEntry.jasaDokterPrice" :error="$errors->has('formEntry.jasaDokterPrice')"
                                 x-ref="inputJdPrice"
                                 x-on:keydown.enter.prevent="$refs.inputJdQty?.focus()" />
                             @error('formEntry.jasaDokterPrice') <x-input-error :messages="$message" class="mt-1" /> @enderror
@@ -582,14 +578,14 @@ new class extends Component {
                         {{-- Qty --}}
                         <div class="col-span-3">
                             <x-input-label value="Qty" class="mb-1" />
-                            <x-text-input-number wire:model="formEntry.jasaDokterQty"
+                            <x-text-input-number wire:model="formEntry.jasaDokterQty" :error="$errors->has('formEntry.jasaDokterQty')"
                                 placeholder="1"
                                 x-ref="inputJdQty"
                                 x-on:keydown.enter.prevent="$el.blur(); $wire.insertJasaDokter()" />
                             @error('formEntry.jasaDokterQty') <x-input-error :messages="$message" class="mt-1" /> @enderror
                         </div>
                         {{-- Tombol --}}
-                        <div class="col-span-4 flex gap-2 items-end">
+                        <div class="col-span-1 flex gap-2 items-center pt-6">
                             <x-icon-button color="gray" type="button" wire:click.prevent="resetFormEntry"
                                 title="Batal — kosongkan form entri">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -598,7 +594,7 @@ new class extends Component {
                             </x-icon-button>
                         </div>
                         {{-- Petunjuk cara simpan — tombol Simpan/Tambah ditiadakan --}}
-                        <p class="mt-3 text-xs text-muted dark:text-gray-400">
+                        <p class="col-span-full text-xs text-muted dark:text-gray-400">
                             Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
                             di kolom terakhir untuk menyimpan.
                         </p>

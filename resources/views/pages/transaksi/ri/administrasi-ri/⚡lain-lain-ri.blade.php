@@ -252,9 +252,9 @@ new class extends Component {
                             wire:key="lov-lain-{{ $riHdrNo }}-{{ $renderVersions['modal-lain-lain-ri'] ?? 0 }}" />
                     </div>
                 @else
-                    <div class="grid grid-cols-12 gap-3 items-end">
+                    <div class="grid grid-cols-12 gap-3 items-start">
                         {{-- Tanggal --}}
-                        <div class="col-span-2">
+                        <div class="col-span-5">
                             <x-input-label value="Tanggal" class="mb-1" />
                             <div class="flex gap-1">
                                 <x-text-input wire:model="formEntry.otherDate" placeholder="dd/mm/yyyy hh:mm:ss"
@@ -274,20 +274,20 @@ new class extends Component {
                             <x-text-input wire:model="formEntry.lainId" disabled class="w-full text-sm" />
                         </div>
                         {{-- Keterangan --}}
-                        <div class="col-span-4">
+                        <div class="col-span-5">
                             <x-input-label value="Keterangan" class="mb-1" />
                             <x-text-input wire:model="formEntry.lainDesc" disabled class="w-full text-sm" />
                         </div>
                         {{-- Tarif --}}
-                        <div class="col-span-2">
+                        <div class="col-span-3">
                             <x-input-label value="Tarif" class="mb-1" />
-                            <x-text-input-number wire:model="formEntry.lainPrice"
+                            <x-text-input-number wire:model="formEntry.lainPrice" :error="$errors->has('formEntry.lainPrice')"
                                 x-ref="inputLainPrice"
                                 x-on:keydown.enter.prevent="$el.blur(); $wire.insertLainLain()" />
                             @error('formEntry.lainPrice') <x-input-error :messages="$message" class="mt-1" /> @enderror
                         </div>
                         {{-- Buttons --}}
-                        <div class="col-span-2 flex gap-2 items-end">
+                        <div class="col-span-2 flex gap-2 items-center pt-6">
                             <x-icon-button color="gray" type="button" wire:click.prevent="resetFormEntry"
                                 title="Batal — kosongkan form entri">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -296,7 +296,7 @@ new class extends Component {
                             </x-icon-button>
                         </div>
                         {{-- Petunjuk cara simpan — tombol Simpan/Tambah ditiadakan --}}
-                        <p class="mt-3 text-xs text-muted dark:text-gray-400">
+                        <p class="col-span-full text-xs text-muted dark:text-gray-400">
                             Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
                             di kolom terakhir untuk menyimpan.
                         </p>

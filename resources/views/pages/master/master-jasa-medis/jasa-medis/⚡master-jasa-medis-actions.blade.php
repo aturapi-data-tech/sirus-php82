@@ -508,11 +508,12 @@ new class extends Component {
                                     placeholder="Ketik kode / nama lain-lain..."
                                     wire:key="lov-paket-lain-{{ $renderVersions['modal'] ?? 0 }}" />
                             @else
-                                <div class="flex flex-wrap gap-3 items-end">
+                                <div class="flex flex-wrap gap-3 items-start">
                                     <div class="w-24">
                                         <x-input-label value="Kode" class="mb-1" />
-                                        <x-text-input wire:model="formPaketLain.other_id" disabled
+                                        <x-text-input wire:model="formPaketLain.other_id" :error="$errors->has('formPaketLain.other_id')" disabled
                                             class="w-full text-sm font-mono" />
+                                        <x-input-error :messages="$errors->get('formPaketLain.other_id')" class="mt-1" />
                                     </div>
                                     <div class="flex-1 min-w-[10rem]">
                                         <x-input-label value="Nama" class="mb-1" />
@@ -521,17 +522,22 @@ new class extends Component {
                                     </div>
                                     <div class="w-32">
                                         <x-input-label value="Harga" class="mb-1" />
-                                        <x-text-input-number wire:model="formPaketLain.acto_price"
+                                        <x-text-input-number wire:model="formPaketLain.acto_price" :error="$errors->has('formPaketLain.acto_price')"
                                             x-ref="inputPaketLainPrice"
                                             x-on:keydown.enter.prevent="$el.blur(); $wire.addPaketLainLain()" />
                                         <x-input-error :messages="$errors->get('formPaketLain.acto_price')" class="mt-1" />
                                     </div>
-                                    <div class="flex gap-2 items-end shrink-0">
-                                        <x-primary-button type="button" wire:click="addPaketLainLain"
-                                            class="text-xs px-3 py-1.5"><x-ikon nama="tambah" ukuran="w-3.5 h-3.5" /> Tambah</x-primary-button>
-                                        <x-secondary-button type="button" wire:click="cancelFormPaketLain"
-                                            class="text-xs px-3 py-1.5"><x-ikon nama="batal" ukuran="w-3.5 h-3.5" /> Batal</x-secondary-button>
+                                    <div class="flex gap-2 items-center pt-6 shrink-0">
+                                        <x-icon-button color="gray" type="button" wire:click="cancelFormPaketLain"
+                                            title="Batal — kosongkan form entri">
+                                            <x-ikon nama="batal" />
+                                        </x-icon-button>
                                     </div>
+                                    {{-- Petunjuk cara simpan — tombol Tambah ditiadakan --}}
+                                    <p class="w-full text-xs text-muted dark:text-gray-400">
+                                        Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
+                                        di Harga untuk menambahkan ke paket.
+                                    </p>
                                 </div>
                             @endif
                             <x-input-error :messages="$errors->get('formPaketLain.other_id')" class="mt-1" />
@@ -595,11 +601,12 @@ new class extends Component {
                                     placeholder="Ketik kode / nama produk..."
                                     wire:key="lov-paket-obat-{{ $renderVersions['modal'] ?? 0 }}" />
                             @else
-                                <div class="flex flex-wrap gap-3 items-end">
-                                    <div class="w-20">
+                                <div class="flex flex-wrap gap-3 items-start">
+                                    <div class="w-24">
                                         <x-input-label value="Kode" class="mb-1" />
-                                        <x-text-input wire:model="formPaketObat.product_id" disabled
+                                        <x-text-input wire:model="formPaketObat.product_id" :error="$errors->has('formPaketObat.product_id')" disabled
                                             class="w-full text-sm font-mono" />
+                                        <x-input-error :messages="$errors->get('formPaketObat.product_id')" class="mt-1" />
                                     </div>
                                     <div class="flex-1 min-w-[8rem]">
                                         <x-input-label value="Produk" class="mb-1" />
@@ -612,17 +619,22 @@ new class extends Component {
                                     </div>
                                     <div class="w-20">
                                         <x-input-label value="Qty" class="mb-1" />
-                                        <x-text-input-number wire:model="formPaketObat.actprod_qty"
+                                        <x-text-input-number wire:model="formPaketObat.actprod_qty" :error="$errors->has('formPaketObat.actprod_qty')"
                                             x-ref="inputPaketObatQty"
                                             x-on:keydown.enter.prevent="$el.blur(); $wire.addPaketObat()" />
                                         <x-input-error :messages="$errors->get('formPaketObat.actprod_qty')" class="mt-1" />
                                     </div>
-                                    <div class="flex gap-2 items-end shrink-0">
-                                        <x-primary-button type="button" wire:click="addPaketObat"
-                                            class="text-xs px-3 py-1.5"><x-ikon nama="tambah" ukuran="w-3.5 h-3.5" /> Tambah</x-primary-button>
-                                        <x-secondary-button type="button" wire:click="cancelFormPaketObat"
-                                            class="text-xs px-3 py-1.5"><x-ikon nama="batal" ukuran="w-3.5 h-3.5" /> Batal</x-secondary-button>
+                                    <div class="flex gap-2 items-center pt-6 shrink-0">
+                                        <x-icon-button color="gray" type="button" wire:click="cancelFormPaketObat"
+                                            title="Batal — kosongkan form entri">
+                                            <x-ikon nama="batal" />
+                                        </x-icon-button>
                                     </div>
+                                    {{-- Petunjuk cara simpan — tombol Tambah ditiadakan --}}
+                                    <p class="w-full text-xs text-muted dark:text-gray-400">
+                                        Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
+                                        di Qty untuk menambahkan ke paket.
+                                    </p>
                                 </div>
                             @endif
                             <x-input-error :messages="$errors->get('formPaketObat.product_id')" class="mt-1" />

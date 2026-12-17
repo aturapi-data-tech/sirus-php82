@@ -325,7 +325,8 @@ Klik **Monitoring Harian**, tab paling kanan di deretan tab bawah. Lembarnya sam
 ## 7. ★ Pemberian Obat & Cairan
 
 Tab **Pemberian Obat & Cairan** mencatat obat/infus yang **diberikan langsung** saat tindakan:
-**Nama Obat / Jenis Cairan**, Jumlah, Dosis, Rute, **Waktu Pemberian**, Keterangan → **Tambah**.
+pilih **Nama Obat / Jenis Cairan**, lalu **Waktu**, Jumlah, Dosis, Rute, Keterangan. **Enter** pindah ke isian
+berikutnya; **Enter** di Keterangan menyimpan.
 Tombol salin (**Salin ke form**) memudahkan mencatat pemberian ulang.
 
 > ⚠️ Tab ini adalah **catatan klinis** (siapa memberi apa, kapan, lewat rute apa). Ia **tidak** membuat

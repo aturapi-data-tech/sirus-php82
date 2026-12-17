@@ -263,13 +263,13 @@ new class extends Component {
             @if (!$isFormLocked)
                 <div class="p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-surface-soft dark:bg-gray-800/40">
                     {{-- Enter-chain (pola e-resep): waktu → jenisOutput → volume → warna → keterangan → simpan. --}}
-                    <div class="flex flex-wrap items-end gap-2">
+                    <div class="flex flex-wrap items-start gap-2">
 
                         {{-- Waktu Pengeluaran (DEPAN) — auto-focus, Enter → jenisOutput --}}
-                        <div class="w-64">
+                        <div class="w-56">
                             <x-input-label value="Waktu *" class="mb-1" />
                             <div class="flex items-center gap-1">
-                                <x-text-input wire:model="formEntryPengeluaran.waktuPengeluaran"
+                                <x-text-input wire:model="formEntryPengeluaran.waktuPengeluaran" :error="$errors->has('formEntryPengeluaran.waktuPengeluaran')"
                                     placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="pcWaktu"
                                     x-init="$nextTick(() => $el.focus())"
                                     x-on:keydown.enter.prevent="document.getElementById('pengeluaran-jenis-output-ugd')?.focus()" />
@@ -291,7 +291,7 @@ new class extends Component {
                         {{-- Volume (native number, desimal aman) --}}
                         <div class="w-24">
                             <x-input-label value="Volume (ml) *" class="mb-1" />
-                            <x-text-input wire:model="formEntryPengeluaran.volume" type="number" step="any"
+                            <x-text-input wire:model="formEntryPengeluaran.volume" :error="$errors->has('formEntryPengeluaran.volume')" type="number" step="any"
                                 placeholder="0" class="w-full" x-ref="pcVolume"
                                 x-on:keydown.enter.prevent="$refs.pcWarna.focus()" />
                             <x-input-error :messages="$errors->get('formEntryPengeluaran.volume')" class="mt-1" />
@@ -300,7 +300,7 @@ new class extends Component {
                         {{-- Warna / Karakteristik --}}
                         <div class="flex-1 min-w-[150px]">
                             <x-input-label value="Warna / Karakteristik" class="mb-1" />
-                            <x-text-input wire:model="formEntryPengeluaran.warnaKarakteristik"
+                            <x-text-input wire:model="formEntryPengeluaran.warnaKarakteristik" :error="$errors->has('formEntryPengeluaran.warnaKarakteristik')"
                                 placeholder="Kuning jernih, berdarah, dll" class="w-full" x-ref="pcWarna"
                                 x-on:keydown.enter.prevent="$refs.pcKeterangan.focus()" />
                             <x-input-error :messages="$errors->get('formEntryPengeluaran.warnaKarakteristik')" class="mt-1" />
@@ -309,14 +309,18 @@ new class extends Component {
                         {{-- Keterangan — field terakhir, Enter = simpan (pola #3: blur dulu) --}}
                         <div class="flex-1 min-w-[150px]">
                             <x-input-label value="Keterangan" class="mb-1" />
-                            <x-text-input wire:model="formEntryPengeluaran.keterangan" placeholder="Catatan tambahan..."
+                            <x-text-input wire:model="formEntryPengeluaran.keterangan" :error="$errors->has('formEntryPengeluaran.keterangan')" placeholder="Catatan tambahan..."
                                 class="w-full" x-ref="pcKeterangan"
                                 x-on:keydown.enter.prevent="$el.blur(); $wire.addPengeluaranCairan()" />
                             <x-input-error :messages="$errors->get('formEntryPengeluaran.keterangan')" class="mt-1" />
                         </div>
 
-
                     </div>
+                    {{-- Petunjuk Enter: form ini tanpa tombol simpan, dan Simpan di kaki EMR tidak menyimpannya --}}
+                    <p class="mt-2 text-xs text-muted dark:text-gray-400">
+                        Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
+                        di Keterangan untuk menyimpan.
+                    </p>
                 </div>
             @endif
 

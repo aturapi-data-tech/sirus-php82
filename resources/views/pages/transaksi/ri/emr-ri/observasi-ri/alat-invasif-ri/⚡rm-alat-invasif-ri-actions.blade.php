@@ -104,6 +104,8 @@ new class extends Component {
                 'formEntryAlat.keterangan' => 'nullable|string|max:255',
             ],
             [
+                'required' => ':attribute wajib diisi.',
+                'max' => ':attribute maksimal :max huruf.',
                 'in' => ':attribute tidak valid.',
                 'date_format' => 'Format :attribute harus dd/mm/yyyy HH:ii:ss.',
                 'after' => 'Waktu lepas harus setelah waktu pasang.',
@@ -331,13 +333,13 @@ new class extends Component {
             {{-- FORM INPUT --}}
             @if (!$isFormLocked)
                 <div class="p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-surface-soft dark:bg-gray-800/40">
-                    {{-- Rantai Enter: waktu pasang → jenis alat → lokasi → waktu lepas → simpan --}}
+                    {{-- Rantai Enter: waktu pasang → jenis alat → lokasi → waktu lepas → keterangan → simpan --}}
                     <div class="grid grid-cols-12 gap-3">
 
                         <div class="col-span-3">
                             <x-input-label value="Waktu Pasang *" class="mb-1" />
                             <div class="flex items-center gap-1">
-                                <x-text-input wire:model="formEntryAlat.tanggalWaktuMulai"
+                                <x-text-input wire:model="formEntryAlat.tanggalWaktuMulai" :error="$errors->has('formEntryAlat.tanggalWaktuMulai')"
                                     placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="alatWaktuPasang"
                                     x-init="$nextTick(() => $el.focus())"
                                     x-on:keydown.enter.prevent="$refs.alatJenis.focus()" />
@@ -348,7 +350,7 @@ new class extends Component {
 
                         <div class="col-span-3">
                             <x-input-label value="Jenis *" class="mb-1" />
-                            <x-select-input wire:model="formEntryAlat.jenisAlat" class="w-full"
+                            <x-select-input wire:model="formEntryAlat.jenisAlat" :error="$errors->has('formEntryAlat.jenisAlat')" class="w-full"
                                 x-ref="alatJenis" x-on:keydown.enter.prevent="$refs.alatLokasi.focus()">
                                 @foreach ($opsiPenyebutHais as $kunciAlat => $labelAlat)
                                     <option value="{{ $kunciAlat }}">{{ $labelAlat }}</option>
@@ -359,7 +361,7 @@ new class extends Component {
 
                         <div class="col-span-3">
                             <x-input-label value="Lokasi" class="mb-1" />
-                            <x-text-input wire:model="formEntryAlat.lokasi" class="w-full" x-ref="alatLokasi"
+                            <x-text-input wire:model="formEntryAlat.lokasi" :error="$errors->has('formEntryAlat.lokasi')" class="w-full" x-ref="alatLokasi"
                                 placeholder="mis. vena metacarpal dextra"
                                 x-on:keydown.enter.prevent="$refs.alatWaktuLepas.focus()" />
                             <x-input-error :messages="$errors->get('formEntryAlat.lokasi')" class="mt-1" />
@@ -368,9 +370,9 @@ new class extends Component {
                         <div class="col-span-3">
                             <x-input-label value="Waktu Lepas" class="mb-1" />
                             <div class="flex items-center gap-1">
-                                <x-text-input wire:model="formEntryAlat.tanggalWaktuSelesai"
+                                <x-text-input wire:model="formEntryAlat.tanggalWaktuSelesai" :error="$errors->has('formEntryAlat.tanggalWaktuSelesai')"
                                     placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="alatWaktuLepas"
-                                    x-on:keydown.enter.prevent="$el.blur(); $wire.addAlatInvasif()" />
+                                    x-on:keydown.enter.prevent="$refs.alatKeterangan.focus()" />
                                 <x-now-button wire:click.prevent="setWaktuSelesaiAlat" />
                             </div>
                             <x-input-error :messages="$errors->get('formEntryAlat.tanggalWaktuSelesai')" class="mt-1" />
@@ -378,8 +380,9 @@ new class extends Component {
 
                         <div class="col-span-12">
                             <x-input-label value="Keterangan" class="mb-1" />
-                            <x-text-input wire:model="formEntryAlat.keterangan" class="w-full"
-                                placeholder="mis. dipasang ulang karena tersumbat" />
+                            <x-text-input wire:model="formEntryAlat.keterangan" :error="$errors->has('formEntryAlat.keterangan')" class="w-full" x-ref="alatKeterangan"
+                                placeholder="mis. dipasang ulang karena tersumbat"
+                                x-on:keydown.enter.prevent="$el.blur(); $wire.addAlatInvasif()" />
                             <x-input-error :messages="$errors->get('formEntryAlat.keterangan')" class="mt-1" />
                         </div>
 

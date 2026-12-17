@@ -320,29 +320,30 @@ new class extends Component {
                         wire:key="lov-lainlain-ugd-{{ $rjNo }}-{{ $renderVersions['modal-lainlain-ugd'] ?? 0 }}" />
                 </div>
             @else
-                <div class="flex flex-wrap items-end gap-3">
+                <div class="flex flex-wrap items-start gap-3">
                     <div class="w-28">
                         <x-input-label value="Kode" class="mb-1" />
-                        <x-text-input wire:model="formEntryLainLain.lainLainId" disabled class="w-full text-sm" />
+                        <x-text-input wire:model="formEntryLainLain.lainLainId" :error="$errors->has('formEntryLainLain.lainLainId')" disabled class="w-full text-sm" />
                     </div>
                     <div class="flex-1">
                         <x-input-label value="Lain-lain" class="mb-1" />
-                        <x-text-input wire:model="formEntryLainLain.lainLainDesc" disabled class="w-full text-sm" />
+                        <x-text-input wire:model="formEntryLainLain.lainLainDesc" :error="$errors->has('formEntryLainLain.lainLainDesc')" disabled class="w-full text-sm" />
                         @error('formEntryLainLain.lainLainId')
                             <x-input-error :messages="$message" class="mt-1" />
                         @enderror
+                        <x-input-error :messages="$errors->get('formEntryLainLain.lainLainDesc')" class="mt-1" />
                     </div>
                     <div class="w-44" x-data
                         x-init="$nextTick(() => { $refs.inputTarifLainLain?.focus(); $refs.inputTarifLainLain?.select(); })">
                         <x-input-label value="Tarif" class="mb-1" />
-                        <x-text-input-number wire:model="formEntryLainLain.lainLainPrice" placeholder="Tarif"
+                        <x-text-input-number wire:model="formEntryLainLain.lainLainPrice" :error="$errors->has('formEntryLainLain.lainLainPrice')" placeholder="Tarif"
                             class="text-sm" x-ref="inputTarifLainLain"
                             x-on:keydown.enter.prevent="$el.blur(); $wire.insertLainLain()" />
                         @error('formEntryLainLain.lainLainPrice')
                             <x-input-error :messages="$message" class="mt-1" />
                         @enderror
                     </div>
-                    <div class="flex items-center gap-2 pb-0.5">
+                    <div class="flex items-center gap-2 pt-6">
                         <x-icon-button color="gray" type="button" wire:click.prevent="resetFormEntry"
                             title="Batal — kosongkan form entri">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
