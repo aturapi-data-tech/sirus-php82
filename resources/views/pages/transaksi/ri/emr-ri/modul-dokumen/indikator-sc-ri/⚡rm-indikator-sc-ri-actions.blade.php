@@ -748,24 +748,21 @@ new class extends Component {
                                         <tr class="text-left border-b border-hairline dark:border-gray-700">
                                             <th class="w-8 px-2 py-2 text-muted">No</th>
                                             <th class="px-2 py-2 text-muted">Pertanyaan</th>
-                                            <th class="w-16 px-2 py-2 text-center text-muted">Ya</th>
-                                            <th class="w-16 px-2 py-2 text-center text-muted">Tidak</th>
+                                            <th class="w-40 px-2 py-2 text-muted">Ya / Tidak</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         @foreach ($indikatorPertanyaan as $i => $pertanyaan)
                                             <tr class="border-b border-hairline/60 dark:border-gray-800">
-                                                <td class="px-2 py-2 align-top text-muted">{{ $i + 1 }}</td>
-                                                <td class="px-2 py-2 align-top text-ink dark:text-gray-200">{{ $pertanyaan }}</td>
-                                                <td class="px-2 py-2 text-center align-top">
-                                                    <input type="radio" value="Ya" wire:model="newForm.indikator.{{ $i }}"
-                                                        @disabled($formReadOnly)
-                                                        class="text-brand-green focus:ring-brand-green">
-                                                </td>
-                                                <td class="px-2 py-2 text-center align-top">
-                                                    <input type="radio" value="Tidak" wire:model="newForm.indikator.{{ $i }}"
-                                                        @disabled($formReadOnly)
-                                                        class="text-brand-green focus:ring-brand-green">
+                                                <td class="px-2 py-2 text-muted">{{ $i + 1 }}</td>
+                                                <td class="px-2 py-2 text-ink dark:text-gray-200">{{ $pertanyaan }}</td>
+                                                {{-- Nyala = Ya, mati = Tidak. Yang belum disentuh tetap kosong ("Belum diisi"), tidak dianggap Tidak. --}}
+                                                <td class="px-2 py-2">
+                                                    <x-toggle-alpine :disabled="$formReadOnly" :aria-label="$pertanyaan"
+                                                        x-bind:checked="$wire.newForm.indikator[{{ $i }}] === 'Ya'"
+                                                        x-on:change="$wire.newForm.indikator[{{ $i }}] = $el.checked ? 'Ya' : 'Tidak'">
+                                                        <span x-text="$wire.newForm.indikator[{{ $i }}] || 'Belum diisi'"></span>
+                                                    </x-toggle-alpine>
                                                 </td>
                                             </tr>
                                         @endforeach

@@ -916,7 +916,8 @@ new class extends Component {
         $formData = &$this->form;
 
         foreach (['hambatanEmosional', 'keterbatasanFisikKognitif', 'nilaiKeyakinanBudaya'] as $key) {
-            if (array_key_exists('ada', $formData['evaluasiAwal'][$key] ?? [])) {
+            // Yang belum dijawab dibiarkan kosong: filter_var(null) menghasilkan false, jadinya tersimpan "Tidak".
+            if (filled($formData['evaluasiAwal'][$key]['ada'] ?? null)) {
                 $formData['evaluasiAwal'][$key]['ada'] = filter_var(
                     $formData['evaluasiAwal'][$key]['ada'],
                     FILTER_VALIDATE_BOOLEAN,
@@ -927,7 +928,7 @@ new class extends Component {
 
         if (isset($formData['hasil'])) {
             foreach ($formData['hasil'] as &$hasilItem) {
-                if (array_key_exists('ya', $hasilItem)) {
+                if (filled($hasilItem['ya'] ?? null)) {
                     $hasilItem['ya'] = filter_var($hasilItem['ya'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
                 }
             }
@@ -1136,7 +1137,15 @@ new class extends Component {
         {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
         <div class="hidden" x-on:edukasi-terintegrasi-ri-bersih.window="markClean('formulir')"
             x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        {{-- Jawaban Ya/Tidak: kosong = belum diisi. Nilai lama bisa true/false, 1/0, atau '1'/'0'. --}}
         <div class="flex flex-col flex-1"
+            x-data="{
+                adalahYa(nilai) { return [true, 1, '1'].includes(nilai); },
+                tulisanYaTidak(nilai, tidak) {
+                    if (nilai === null || nilai === undefined || nilai === '') return 'Belum diisi';
+                    return this.adalahYa(nilai) ? 'Ya' : tidak;
+                },
+            }"
             x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')"
             x-on:pointerup="if ($event.target.tagName === 'CANVAS') markDirty('formulir')">
             <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Edukasi Terintegrasi"
@@ -1310,13 +1319,12 @@ new class extends Component {
                         </div>
                         <div class="p-3 border border-hairline rounded-lg bg-canvas dark:bg-gray-800 dark:border-gray-700">
                             <x-input-label value="Ada Hambatan emosional / motivasi" />
-                            <div class="flex gap-2 mt-1">
-                                <x-radio-button label="Ya" value="1" name="hambatanEmo"
-                                    wire:model.live="form.evaluasiAwal.hambatanEmosional.ada"
-                                    :disabled="$formReadOnly" />
-                                <x-radio-button label="Tidak ada" value="0" name="hambatanEmo"
-                                    wire:model.live="form.evaluasiAwal.hambatanEmosional.ada"
-                                    :disabled="$formReadOnly" />
+                            <div class="mt-2">
+                                <x-toggle-alpine :disabled="$formReadOnly" aria-label="Ada Hambatan emosional / motivasi"
+                                    x-bind:checked="adalahYa($wire.form.evaluasiAwal.hambatanEmosional.ada)"
+                                    x-on:change="$wire.form.evaluasiAwal.hambatanEmosional.ada = $el.checked ? '1' : '0'">
+                                    <span x-text="tulisanYaTidak($wire.form.evaluasiAwal.hambatanEmosional.ada, 'Tidak ada')"></span>
+                                </x-toggle-alpine>
                             </div>
                             <x-text-input wire:model.blur="form.evaluasiAwal.hambatanEmosional.keterangan" :error="$errors->has('form.evaluasiAwal.hambatanEmosional.keterangan')"
                                 class="w-full mt-2" placeholder="Keterangan jika ada hambatan"
@@ -1328,13 +1336,12 @@ new class extends Component {
                                  layar dengan blade cetak, yang memang sudah mencetak Ya/Tidak
                                  lewat $boolLabel. --}}
                             <x-input-label value="Ada Keterbatasan fisik / kognitif" />
-                            <div class="flex gap-2 mt-1">
-                                <x-radio-button label="Ya" value="1" name="keterbatasanFk"
-                                    wire:model.live="form.evaluasiAwal.keterbatasanFisikKognitif.ada"
-                                    :disabled="$formReadOnly" />
-                                <x-radio-button label="Tidak ada" value="0" name="keterbatasanFk"
-                                    wire:model.live="form.evaluasiAwal.keterbatasanFisikKognitif.ada"
-                                    :disabled="$formReadOnly" />
+                            <div class="mt-2">
+                                <x-toggle-alpine :disabled="$formReadOnly" aria-label="Ada Keterbatasan fisik / kognitif"
+                                    x-bind:checked="adalahYa($wire.form.evaluasiAwal.keterbatasanFisikKognitif.ada)"
+                                    x-on:change="$wire.form.evaluasiAwal.keterbatasanFisikKognitif.ada = $el.checked ? '1' : '0'">
+                                    <span x-text="tulisanYaTidak($wire.form.evaluasiAwal.keterbatasanFisikKognitif.ada, 'Tidak ada')"></span>
+                                </x-toggle-alpine>
                             </div>
                             <x-text-input wire:model.blur="form.evaluasiAwal.keterbatasanFisikKognitif.keterangan" :error="$errors->has('form.evaluasiAwal.keterbatasanFisikKognitif.keterangan')"
                                 class="w-full mt-2" placeholder="Keterangan jika ada keterbatasan"
@@ -1342,13 +1349,12 @@ new class extends Component {
                         </div>
                         <div class="p-3 border border-hairline rounded-lg bg-canvas dark:bg-gray-800 dark:border-gray-700">
                             <x-input-label value="Ada Nilai, keyakinan, dan budaya yang dianut" />
-                            <div class="flex gap-2 mt-1">
-                                <x-radio-button label="Ya" value="1" name="nilaiBudaya"
-                                    wire:model.live="form.evaluasiAwal.nilaiKeyakinanBudaya.ada"
-                                    :disabled="$formReadOnly" />
-                                <x-radio-button label="Tidak ada" value="0" name="nilaiBudaya"
-                                    wire:model.live="form.evaluasiAwal.nilaiKeyakinanBudaya.ada"
-                                    :disabled="$formReadOnly" />
+                            <div class="mt-2">
+                                <x-toggle-alpine :disabled="$formReadOnly" aria-label="Ada Nilai, keyakinan, dan budaya yang dianut"
+                                    x-bind:checked="adalahYa($wire.form.evaluasiAwal.nilaiKeyakinanBudaya.ada)"
+                                    x-on:change="$wire.form.evaluasiAwal.nilaiKeyakinanBudaya.ada = $el.checked ? '1' : '0'">
+                                    <span x-text="tulisanYaTidak($wire.form.evaluasiAwal.nilaiKeyakinanBudaya.ada, 'Tidak ada')"></span>
+                                </x-toggle-alpine>
                             </div>
                             <x-text-input wire:model.blur="form.evaluasiAwal.nilaiKeyakinanBudaya.deskripsi" :error="$errors->has('form.evaluasiAwal.nilaiKeyakinanBudaya.deskripsi')"
                                 class="w-full mt-2"
@@ -1472,14 +1478,11 @@ new class extends Component {
                                 wire:key="hasil-{{ $key }}">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-sm">{{ $label }}</span>
-                                    <div class="flex gap-2">
-                                        <x-radio-button label="Ya" value="1" name="hasil-{{ $key }}"
-                                            wire:model.live="form.hasil.{{ $key }}.ya"
-                                            :disabled="$formReadOnly" />
-                                        <x-radio-button label="Tidak" value="0" name="hasil-{{ $key }}"
-                                            wire:model.live="form.hasil.{{ $key }}.ya"
-                                            :disabled="$formReadOnly" />
-                                    </div>
+                                    <x-toggle-alpine class="shrink-0" :disabled="$formReadOnly" :aria-label="$label"
+                                        x-bind:checked="adalahYa($wire.form.hasil.{{ $key }}.ya)"
+                                        x-on:change="$wire.form.hasil.{{ $key }}.ya = $el.checked ? '1' : '0'">
+                                        <span x-text="tulisanYaTidak($wire.form.hasil.{{ $key }}.ya, 'Tidak')"></span>
+                                    </x-toggle-alpine>
                                 </div>
                                 <x-text-input wire:model.blur="form.hasil.{{ $key }}.keterangan"
                                     class="w-full mt-2" placeholder="Keterangan"
