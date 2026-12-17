@@ -16,6 +16,7 @@ use App\Support\ResepIter;
  * Daftar Pasien Iter Rawat Jalan — resep asli ber-iter beserta riwayat pengambilan ulangannya.
  * Masuk daftar sesudah kasir memposting (rj_status 'L'). Pengambilan tidak dibatasi jumlah iter;
  * daftar hanya menampilkan sudah diambil berapa kali (App\Support\ResepIter).
+ * Bisa diambil = pengambilan terakhir + JARAK_HARI; masa aktif = resep asal + jumlah iter x HARI_AKTIF_PER_ITER.
  * Tombol Salin membuat kunjungan pengambilan berikutnya (pasien-iter-rj-actions).
  */
 new class extends Component {
@@ -36,6 +37,8 @@ new class extends Component {
     public string $filterPoli = '';
     #[Session(key: 'pasien-iter-rj-filterRiwayat')]
     public string $filterRiwayat = ''; // '' (semua) | 'belum' | 'sudah' pernah diambil ulang
+    #[Session(key: 'pasien-iter-rj-filterMasaAktif')]
+    public string $filterMasaAktif = 'aktif'; // 'aktif' | 'lewat' | '' (semua)
     #[Session(key: 'pasien-iter-rj-itemsPerPage')]
     public int $itemsPerPage = 10;
 
@@ -65,6 +68,11 @@ new class extends Component {
         $this->resetPage();
     }
 
+    public function updatedFilterMasaAktif(): void
+    {
+        $this->resetPage();
+    }
+
     public function updatedItemsPerPage(): void
     {
         $this->resetPage();
@@ -72,7 +80,7 @@ new class extends Component {
 
     public function resetFilters(): void
     {
-        $this->reset(['searchKeyword', 'filterPoli', 'filterRiwayat']);
+        $this->reset(['searchKeyword', 'filterPoli', 'filterRiwayat', 'filterMasaAktif']);
         $this->filterBulan = Carbon::now()->format('m/Y');
         $this->incrementVersion('pasien-iter-toolbar');
         $this->resetPage();
@@ -119,9 +127,10 @@ new class extends Component {
             ->selectRaw("
                 h.rj_no, h.rj_date, h.reg_no, h.poli_id, h.dr_id, h.vno_sep,
                 (select count(*) from rstxn_rjobats o where o.rj_no = h.rj_no and o.status_iter = 'Y' and o.iter_qty > 0) as jumlah_obat_iter,
-                (select count(*) from rstxn_rjhdrs u where u.rj_no_iter_asal = h.rj_no and nvl(u.rj_status, 'A') <> 'F') as jumlah_ulangan,
+                (select nvl(max(o.iter_qty), 0) from rstxn_rjobats o where o.rj_no = h.rj_no and o.status_iter = 'Y') as iter_terbanyak,
+                (select count(*) from rstxn_rjhdrs u where u.rj_no_iter_asal = h.rj_no and u.rj_status = 'L') as jumlah_ulangan,
                 (select count(*) from rstxn_rjhdrs u where u.rj_no_iter_asal = h.rj_no and nvl(u.rj_status, 'A') = 'A') as ulangan_berjalan,
-                (select max(u.rj_date) from rstxn_rjhdrs u where u.rj_no_iter_asal = h.rj_no and nvl(u.rj_status, 'A') <> 'F') as ulangan_terakhir
+                (select max(u.rj_date) from rstxn_rjhdrs u where u.rj_no_iter_asal = h.rj_no and u.rj_status = 'L') as ulangan_terakhir
             ")
             ->where('h.status_iter', 'Y')
             ->where('h.rj_status', 'L')
@@ -134,6 +143,7 @@ new class extends Component {
     public function rows()
     {
         $bisaDiambil = 'trunc(nvl(r.ulangan_terakhir, r.rj_date)) + ' . ResepIter::JARAK_HARI;
+        $aktifSampai = 'trunc(r.rj_date) + r.iter_terbanyak * ' . ResepIter::HARI_AKTIF_PER_ITER;
 
         $query = DB::query()
             ->fromSub($this->resepBerIter(), 'r')
@@ -141,22 +151,37 @@ new class extends Component {
             ->leftJoin('rsmst_polis as po', 'po.poli_id', '=', 'r.poli_id')
             ->leftJoin('rsmst_doctors as d', 'd.dr_id', '=', 'r.dr_id')
             ->select([
-                'r.rj_no', 'r.reg_no', 'r.vno_sep', 'r.jumlah_obat_iter', 'r.jumlah_ulangan', 'r.ulangan_berjalan',
+                'r.rj_no', 'r.reg_no', 'r.vno_sep', 'r.jumlah_obat_iter', 'r.iter_terbanyak', 'r.jumlah_ulangan', 'r.ulangan_berjalan',
                 DB::raw("to_char(r.rj_date, 'dd/mm/yyyy') as tanggal_resep"),
-                DB::raw("to_char({$bisaDiambil}, 'dd/mm/yyyy') as tanggal_bisa_diambil"),
+                DB::raw("to_char(nvl(r.ulangan_terakhir, r.rj_date), 'dd/mm/yyyy') as tanggal_ambil_terakhir"),
                 DB::raw("({$bisaDiambil}) - trunc(sysdate) as selisih_hari"),
+                DB::raw("to_char({$aktifSampai}, 'dd/mm/yyyy') as tanggal_aktif_sampai"),
+                DB::raw("case when {$aktifSampai} < trunc(sysdate) then 1 else 0 end as masa_aktif_lewat"),
                 'p.reg_name', 'p.sex', 'p.address', DB::raw("to_char(p.birth_date, 'dd/mm/yyyy') as birth_date"),
                 'po.poli_desc', 'd.dr_name',
             ])
             ->where('r.jumlah_obat_iter', '>', 0);
 
-        // Ulangan yang masih dikerjakan atau dibuat hari ini tetap tampil walau belum waktunya lagi.
-        $akhirBulan = $this->akhirBulanFilter()->format('Y-m-d');
-        $query->where(function ($subQuery) use ($bisaDiambil, $akhirBulan) {
-            $subQuery->where('r.ulangan_berjalan', '>', 0)
-                ->orWhereRaw('trunc(r.ulangan_terakhir) = trunc(sysdate)')
-                ->orWhereRaw("{$bisaDiambil} <= to_date(?, 'yyyy-mm-dd')", [$akhirBulan]);
-        });
+        $search = trim($this->searchKeyword);
+        $sedangMencari = mb_strlen($search) >= 2;
+
+        // Saat mencari pasien, bulan & masa aktif diabaikan: yang datang lebih awal / terlambat tetap ketemu.
+        // Tanpa pencarian, ulangan yang masih antri atau baru diambil hari ini tetap tampil.
+        if (!$sedangMencari) {
+            $akhirBulan = $this->akhirBulanFilter()->format('Y-m-d');
+            $query->where(function ($subQuery) use ($bisaDiambil, $aktifSampai, $akhirBulan) {
+                $subQuery->where('r.ulangan_berjalan', '>', 0)
+                    ->orWhereRaw('trunc(r.ulangan_terakhir) = trunc(sysdate)')
+                    ->orWhere(function ($terjadwal) use ($bisaDiambil, $aktifSampai, $akhirBulan) {
+                        $terjadwal->whereRaw("{$bisaDiambil} <= to_date(?, 'yyyy-mm-dd')", [$akhirBulan]);
+                        if ($this->filterMasaAktif === 'aktif') {
+                            $terjadwal->whereRaw("{$aktifSampai} >= trunc(sysdate)");
+                        } elseif ($this->filterMasaAktif === 'lewat') {
+                            $terjadwal->whereRaw("{$aktifSampai} < trunc(sysdate)");
+                        }
+                    });
+            });
+        }
 
         if ($this->filterRiwayat === 'belum') {
             $query->where('r.jumlah_ulangan', 0);
@@ -168,8 +193,7 @@ new class extends Component {
             $query->where('r.poli_id', $this->filterPoli);
         }
 
-        $search = trim($this->searchKeyword);
-        if (mb_strlen($search) >= 2) {
+        if ($sedangMencari) {
             $keyword = mb_strtoupper($search);
             $query->where(function ($subQuery) use ($keyword) {
                 $subQuery->whereRaw('UPPER(p.reg_name) LIKE ?', ["%{$keyword}%"])
@@ -209,7 +233,9 @@ new class extends Component {
 
         $paginator->getCollection()->transform(function ($row) use ($obatPerResep, $ulanganPerResep) {
             $row->obat = $obatPerResep->get($row->rj_no, collect());
-            $row->ulangan = $ulanganPerResep->get($row->rj_no, collect());
+            // Yang masih antri belum tentu jadi diambil: ditampilkan terpisah, tidak ikut bernomor.
+            [$row->ulangan, $row->ulangan_antri] = $ulanganPerResep->get($row->rj_no, collect())
+                ->partition(fn($kunjungan) => $kunjungan->rj_status === 'L');
 
             // Hanya pemberitahuan: pengambilan tidak dikunci oleh jumlah iter.
             $jumlahObatHabis = $row->obat->filter(fn($obat) => (int) $obat->iter_qty <= (int) $row->jumlah_ulangan)->count();
@@ -218,6 +244,12 @@ new class extends Component {
                 $jumlahObatHabis < $row->obat->count() => 'Iter sebagian obat habis',
                 default => 'Iter sudah habis',
             };
+
+            $row->estimasi = ResepIter::estimasiPengambilan(
+                $row->tanggal_ambil_terakhir,
+                (int) $row->jumlah_ulangan,
+                (int) $row->iter_terbanyak,
+            );
 
             $selisihHari = (int) $row->selisih_hari;
             [$row->waktu_label, $row->waktu_variant] = match (true) {
@@ -276,9 +308,9 @@ new class extends Component {
                             </div>
                         </div>
 
-                        {{-- BISA DIAMBIL S.D. BULAN --}}
+                        {{-- ESTIMASI S.D. BULAN --}}
                         <div class="w-full sm:w-auto">
-                            <x-input-label value="Bisa Diambil s.d. Bulan" />
+                            <x-input-label value="Estimasi s.d. Bulan" />
                             <div class="mt-1 sm:w-44">
                                 <x-text-input type="text" wire:model.live.debounce.500ms="filterBulan" class="block w-full"
                                     placeholder="mm/yyyy" maxlength="7" />
@@ -298,7 +330,19 @@ new class extends Component {
                             </div>
                         </div>
 
-                        {{-- SISA --}}
+                        {{-- MASA AKTIF RESEP --}}
+                        <div class="w-full sm:w-auto">
+                            <x-input-label value="Masa Aktif" />
+                            <div class="mt-1 sm:w-40">
+                                <x-select-input wire:model.live="filterMasaAktif" class="w-full">
+                                    <option value="aktif">Masih aktif</option>
+                                    <option value="lewat">Sudah lewat</option>
+                                    <option value="">Semua</option>
+                                </x-select-input>
+                            </div>
+                        </div>
+
+                        {{-- RIWAYAT PENGAMBILAN --}}
                         <div class="w-full sm:w-auto">
                             <x-input-label value="Pengambilan" />
                             <div class="mt-1 sm:w-40">
@@ -336,7 +380,7 @@ new class extends Component {
                                     <th class="px-4 py-3">Poli / Dokter</th>
                                     <th class="px-4 py-3">Resep Asal</th>
                                     <th class="px-4 py-3">Riwayat Pengambilan</th>
-                                    <th class="px-4 py-3">Bisa Diambil</th>
+                                    <th class="px-4 py-3">Masa Aktif</th>
                                     <th class="px-4 py-3 text-center">Aksi</th>
                                 </tr>
                             </thead>
@@ -382,21 +426,29 @@ new class extends Component {
                                             @foreach ($row->ulangan as $kunjunganUlangan)
                                                 <div class="text-sm whitespace-nowrap text-body dark:text-gray-300">
                                                     Iter ke-{{ $loop->iteration }}: {{ $kunjunganUlangan->tanggal_ambil }}
-                                                    @if (($kunjunganUlangan->rj_status ?? 'A') === 'A')
-                                                        <span class="font-semibold text-warning-deep dark:text-amber-300">(belum selesai)</span>
-                                                    @endif
+                                                </div>
+                                            @endforeach
+                                            @foreach ($row->ulangan_antri as $kunjunganAntri)
+                                                <div class="text-sm font-semibold whitespace-nowrap text-warning-deep dark:text-amber-300">
+                                                    Antri: {{ $kunjunganAntri->tanggal_ambil }} (belum dihitung)
                                                 </div>
                                             @endforeach
                                         </td>
 
-                                        {{-- BISA DIAMBIL --}}
+                                        {{-- MASA AKTIF & ESTIMASI TIAP ITER --}}
                                         <td class="px-4 py-4 space-y-1 align-top">
-                                            @if ((int) $row->ulangan_berjalan > 0)
-                                                <x-badge variant="warning" class="whitespace-nowrap">Sedang dilayani</x-badge>
-                                            @else
-                                                <div class="text-sm font-semibold text-ink dark:text-gray-100">{{ $row->tanggal_bisa_diambil }}</div>
-                                                <x-badge :variant="$row->waktu_variant" class="whitespace-nowrap">{{ $row->waktu_label }}</x-badge>
+                                            <div class="text-sm font-semibold whitespace-nowrap text-ink dark:text-gray-100">s.d. {{ $row->tanggal_aktif_sampai }}</div>
+                                            @if ((int) $row->masa_aktif_lewat === 1)
+                                                <x-badge variant="warning" class="whitespace-nowrap">Masa iter sudah lewat</x-badge>
                                             @endif
+                                            @foreach ($row->estimasi as $iterKe => $tanggalEstimasi)
+                                                <div class="text-sm whitespace-nowrap text-body dark:text-gray-300">
+                                                    Estimasi iter ke-{{ $iterKe }}: {{ $tanggalEstimasi }}
+                                                    @if ($loop->first)
+                                                        <x-badge :variant="$row->waktu_variant">{{ $row->waktu_label }}</x-badge>
+                                                    @endif
+                                                </div>
+                                            @endforeach
                                         </td>
 
                                         {{-- AKSI --}}

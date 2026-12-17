@@ -22,6 +22,18 @@ class ResepIterTest extends TestCase
         $this->assertSame('iter 2x, det iter 1x', ResepIter::tulisanDetur(2, 1));
     }
 
+    public function test_estimasi_tiap_iter_mengikuti_pengambilan_terakhir(): void
+    {
+        $this->assertSame(
+            [1 => '16/01/2027', 2 => '15/02/2027', 3 => '17/03/2027'],
+            ResepIter::estimasiPengambilan('17/12/2026', 0, 3),
+        );
+        // Ke-1 terlambat diambil 25/01: sisanya ikut bergeser.
+        $this->assertSame([2 => '24/02/2027', 3 => '26/03/2027'], ResepIter::estimasiPengambilan('25/01/2027', 1, 3));
+        $this->assertSame([], ResepIter::estimasiPengambilan('26/03/2027', 3, 3));
+        $this->assertSame([], ResepIter::estimasiPengambilan('26/03/2027', 4, 3));
+    }
+
     public function test_nomor_sep_ulangan_mengikuti_resep_asal(): void
     {
         $this->assertSame('0184R0060626V001458/ITER', ResepIter::nomorSepUlangan(' 0184R0060626V001458 '));

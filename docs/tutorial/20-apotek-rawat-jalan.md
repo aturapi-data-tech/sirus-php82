@@ -246,8 +246,9 @@ Iter** (atau **Apotek → Pasien Iter RJ**). Resep masuk daftar sesudah kasir me
 
 | Kolom | Arti |
 |---|---|
-| **Riwayat Pengambilan** | *Sudah diambil 2 kali*, beserta tanggal tiap pengambilan |
-| **Bisa Diambil** | 30 hari sesudah pengambilan terakhir: *Kurang n hari*, *Sudah waktunya*, atau *Lewat n hari* |
+| **Riwayat Pengambilan** | *Sudah diambil 2 kali*, beserta tanggal tiap pengambilan. Dihitung sesudah kasir memposting; yang masih *Antri* atau dibatalkan tidak dihitung |
+| **Masa Aktif** | Tanggal resep asal + jumlah iter × 35 hari (iter 2x = 70 hari). Sesudah itu muncul tanda *Masa iter sudah lewat* |
+| **Estimasi iter ke-n** | Perkiraan tanggal tiap iter yang belum diambil, berjarak 30 hari dari pengambilan terakhir: *Kurang n hari*, *Sudah waktunya*, atau *Lewat n hari* |
 
 1. Klik **Salin** di baris pasien.
 2. Periksa obatnya. Matikan **Serahkan** bila obat tidak diberikan, betulkan **Jumlah** bila perlu. Harga memakai
@@ -264,7 +265,8 @@ Iter** (atau **Apotek → Pasien Iter RJ**). Resep masuk daftar sesudah kasir me
 | **iter 2x, det orig** | Boleh diulang 2 kali; obat resep asli sudah diserahkan |
 | **iter 2x, det iter 1x** (sisa 1x) | Ulangan ke-1 sudah diserahkan, tinggal 1 kali lagi |
 
-> 💡 Belum 30 hari tetap bisa disalin, hanya muncul peringatan. Bila jatah iter dari dokter sudah
+> 💡 Mencari nama, No RM, atau No SEP mengabaikan saringan bulan dan masa aktif.
+> Belum 30 hari tetap bisa disalin, hanya muncul peringatan. Bila jatah iter dari dokter sudah
 > terpakai semua, muncul tanda **Iter sudah habis**; Salin tetap bisa dilanjutkan bila memang perlu. Salah menyalin: hapus obatnya, lalu **Batal Transaksi** di tab Kasir — tidak ikut terhitung.
 
 ---

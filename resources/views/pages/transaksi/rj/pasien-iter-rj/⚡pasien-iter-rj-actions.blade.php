@@ -75,6 +75,11 @@ new class extends Component {
         $this->obatIter = $this->muatObatIter($rjNoAsal);
         $this->resepAsal['obatIterHabis'] = $this->obatIterHabis();
 
+        $aktifSampai = Carbon::createFromFormat('!d/m/Y', $this->resepAsal['tanggalResep'])
+            ->addDays((int) collect($this->obatIter)->max('iterQty') * ResepIter::HARI_AKTIF_PER_ITER);
+        $this->resepAsal['aktifSampai'] = $aktifSampai->format('d/m/Y');
+        $this->resepAsal['masaAktifLewat'] = $aktifSampai->lt(Carbon::today());
+
         foreach ($this->obatIter as $obat) {
             $this->pilihanObat[$obat['rjobatDtl']] = $obat['bisaDisalin'];
             $this->jumlahObat[$obat['rjobatDtl']] = $obat['jumlah'];
@@ -125,7 +130,7 @@ new class extends Component {
 
         $ulanganTerakhir = DB::table('rstxn_rjhdrs')
             ->where('rj_no_iter_asal', $rjNoAsal)
-            ->whereRaw("nvl(rj_status, 'A') <> 'F'")
+            ->where('rj_status', 'L')
             ->max('rj_date');
 
         $rjNoBerjalan = DB::table('rstxn_rjhdrs')
@@ -310,7 +315,7 @@ new class extends Component {
 
                     // findDataRJ membentuk JSON kunjungan dari header yang baru ditulis.
                     $this->updateJsonRJ($rjNoBaru, $this->findDataRJ($rjNoBaru));
-                    $this->appendAdminLogRJ($rjNoBaru, "Salin resep iter ke-{$this->resepAsal['ulanganKe']} dari No. RJ {$this->rjNoAsal} ({$this->resepAsal['tanggalResep']}), " . count($obatDipilih) . ' obat');
+                    $this->appendAdminLogRJ($rjNoBaru, "Salin resep iter dari No. RJ {$this->rjNoAsal} ({$this->resepAsal['tanggalResep']}), " . count($obatDipilih) . ' obat');
 
                     return $rjNoBaru;
                 }));
@@ -418,9 +423,16 @@ new class extends Component {
                     </div>
                 @endif
 
+                @if ($resepAsal['masaAktifLewat'])
+                    <div class="px-4 py-2.5 text-sm border rounded-lg text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-900/20 dark:border-amber-700">
+                        <strong>Masa iter sudah lewat:</strong> resep {{ $resepAsal['tanggalResep'] }} aktif sampai
+                        <strong>{{ $resepAsal['aktifSampai'] }}</strong>. Tetap bisa dilanjutkan bila memang perlu.
+                    </div>
+                @endif
+
                 @if ($resepAsal['rjNoBerjalan'])
                     <div class="px-4 py-2.5 text-sm border rounded-lg text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-900/20 dark:border-amber-700">
-                        Pengambilan sebelumnya (No. RJ <strong>{{ $resepAsal['rjNoBerjalan'] }}</strong>) belum selesai di kasir. Pastikan tidak menyalin dua kali.
+                        Pengambilan sebelumnya (No. RJ <strong>{{ $resepAsal['rjNoBerjalan'] }}</strong>) masih antri, belum diposting kasir, jadi belum dihitung. Pastikan tidak menyalin dua kali.
                     </div>
                 @endif
 
