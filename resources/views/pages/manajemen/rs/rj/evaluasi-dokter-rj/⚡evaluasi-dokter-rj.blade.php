@@ -695,10 +695,11 @@ new class extends Component {
                 </div>
 
                 <div class="px-4 py-2 space-y-1 text-xs border-t border-hairline text-muted dark:border-gray-700">
+                    <p class="text-sm text-amber-700 dark:text-amber-300"><span class="font-semibold">Catatan: persen terisi dan selisih jadwal adalah perkiraan.</span> Jam dan kuota di HFIS bisa berubah sesuai kebutuhan dokter (mis. kuota 10, 15, lalu 8); pembandingnya selalu jadwal terakhir.</p>
                     <p><span class="font-semibold">Lama di Poli</span>: rata-rata Task 4 → Task 5. Termasuk waktu menunggu di dalam poli bila beberapa pasien dimasukkan bersamaan. Di bawah 1 menit dan di atas 4 jam tidak dihitung.</p>
                     <p><span class="font-semibold">Waktu per Pasien</span>: lama poli terpakai (selama ada pasien di dalam) dibagi jumlah pasien, perkiraan waktu dokter untuk satu pasien. Kosong bila lebih dari separuh pasiennya tidak dihitung.</p>
                     <p><span class="font-semibold">Pelayanan vs Jadwal</span>: pasien pertama masuk poli dan pasien terakhir keluar poli, dibanding jam jadwal. Selisih sampai 15 menit dianggap sesuai. Dilayani = sudah masuk dan keluar poli.</p>
-                    <p><span class="font-semibold">Kuota</span> diambil dari jadwal dokter yang berlaku sekarang; dokter dengan dua sesi dijumlah.
+                    <p><span class="font-semibold">Kuota</span>: dokter dengan dua sesi dijumlah.
                         @if ($filterMode === 'bulanan')
                             Bulanan: hanya hari jadwal yang ada pasiennya, jadi libur dan cuti tidak mengurangi persen terisi. Hitungan bulanan diperbarui tiap {{ self::MENIT_SIMPAN_BULANAN }} menit.
                         @endif

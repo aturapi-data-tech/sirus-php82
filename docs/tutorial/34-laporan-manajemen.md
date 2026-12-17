@@ -76,6 +76,11 @@ Lihat [§4](#4-laporan-sirs-online-rl).
 | **Kasus Operasi (OK)** | Jumlah kasus per dokter operator per jenis operasi | Bulanan / Tahunan |
 | **Transfer Antar Ruangan** | Transfer stok medis & non-medis antar ruangan, rute Dari → Ke | Tahunan / Multi-Tahun |
 
+> **Evaluasi Dokter RJ: persen terisi dan selisih jadwal adalah perkiraan.** Jam dan kuota di HFIS bisa berubah
+> sesuai kebutuhan dokter, misalnya kuota 10, lalu 15, lalu 8. SIRUS hanya menyimpan jadwal terakhir, jadi angka
+> tanggal atau bulan yang sudah lewat ikut berubah setiap jadwal diubah. Jumlah pasien, lama di poli, dan waktu per
+> pasien tidak terpengaruh.
+
 ### a. Laporan Kunjungan RI dan indikatornya
 
 Laporan ini dihitung dari **tanggal pulang**, jadi hanya pasien yang sudah pulang yang masuk. Tabel periodenya
