@@ -16,6 +16,14 @@ class PermintaanDarahOptions
         'lainnya' => 'Lainnya',
     ];
 
+    /** Pilihan jenis darah saat DIBERIKAN (Pemberian Obat & Cairan) — bantuan ketik, jenis lain boleh diketik. */
+    public const JENIS_DIBERIKAN = [
+        'Whole Blood (WB)',
+        'Packed Red Cell (PRC)',
+        'Fresh Frozen Plasma (FFP)',
+        'Thrombocyte Concentrate (TC)',
+    ];
+
     public const GOLONGAN = ['A' => 'A', 'B' => 'B', 'AB' => 'AB', 'O' => 'O'];
 
     public const RHESUS = ['+' => 'Positif (+)', '-' => 'Negatif (−)'];

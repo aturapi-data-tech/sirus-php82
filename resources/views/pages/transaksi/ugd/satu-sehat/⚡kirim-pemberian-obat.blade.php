@@ -104,7 +104,11 @@ new class extends Component {
     /** @return array<int, array> */
     private function entriObat(array $data): array
     {
-        return array_values((array) ($data['observasi']['obatDanCairan']['pemberianObatDanCairan'] ?? []));
+        // Transfusi darah bukan obat: tidak dikirim sebagai MedicationAdministration & tidak dihitung "dilewati".
+        return array_values(array_filter(
+            (array) ($data['observasi']['obatDanCairan']['pemberianObatDanCairan'] ?? []),
+            fn($entri) => ($entri['jenisPemberian'] ?? 'OBAT') !== 'DARAH',
+        ));
     }
 
     /** Kunci pencatatan per entri: id entri (selalu ada sejak modul Obat & Cairan), cadangan urutan. */

@@ -501,7 +501,14 @@
                     @forelse ($obatDanCairan as $pemberian)
                         <tr>
                             <td class="ds-td-strong">{{ $pemberian['waktuPemberian'] ?? '-' }}</td>
-                            <td>{{ $pemberian['namaObatAtauJenisCairan'] ?? '-' }}</td>
+                            <td>
+                                {{ $pemberian['namaObatAtauJenisCairan'] ?? '-' }}
+                                @if (($pemberian['jenisPemberian'] ?? '') === 'DARAH')
+                                    <div class="text-xs font-normal text-muted dark:text-gray-400">
+                                        Gol. {{ $pemberian['golonganDarah'] ?? '-' }}{{ $pemberian['rhesus'] ?? '' }} · Kantong {{ $pemberian['nomorKantong'] ?? '-' }}
+                                    </div>
+                                @endif
+                            </td>
                             <td class="ds-c">{{ $pemberian['jumlah'] ?? '-' }}</td>
                             <td>{{ $pemberian['dosis'] ?? '-' }}</td>
                             <td>{{ $pemberian['rute'] ?? '-' }}</td>

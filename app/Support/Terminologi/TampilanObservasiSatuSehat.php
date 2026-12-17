@@ -87,6 +87,7 @@ final class TampilanObservasiSatuSehat
             $rute = ObservasiLanjutanMap::rute((string) ($entri['rute'] ?? ''));
 
             $kode = match (true) {
+                ($entri['jenisPemberian'] ?? 'OBAT') === 'DARAH' => 'tidak dikirim — transfusi darah',
                 $productId === '' => 'tidak dikirim — obat/cairan diketik bebas, bukan dari Master Obat',
                 $kodeKfa === '' => 'tidak dikirim — obat belum punya kode KFA (lengkapi di Master Obat)',
                 default => 'KFA ' . $kodeKfa

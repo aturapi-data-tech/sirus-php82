@@ -803,7 +803,14 @@ new class extends Component {
                                     @forelse ($ocList as $entriObatDanCairan)
                                         <tr class="border-b border-hairline-soft last:border-0 text-ink dark:text-gray-200">
                                             <td class="py-1 pr-2 whitespace-nowrap">{{ $entriObatDanCairan['waktuPemberian'] ?? '-' }}</td>
-                                            <td class="px-2">{{ $entriObatDanCairan['namaObatAtauJenisCairan'] ?? '-' }}</td>
+                                            <td class="px-2">
+                                                {{ $entriObatDanCairan['namaObatAtauJenisCairan'] ?? '-' }}
+                                                @if (($entriObatDanCairan['jenisPemberian'] ?? '') === 'DARAH')
+                                                    <div class="text-xs font-normal text-muted dark:text-gray-400">
+                                                        Gol. {{ $entriObatDanCairan['golonganDarah'] ?? '-' }}{{ $entriObatDanCairan['rhesus'] ?? '' }} · Kantong {{ $entriObatDanCairan['nomorKantong'] ?? '-' }}
+                                                    </div>
+                                                @endif
+                                            </td>
                                             <td class="px-2">{{ $entriObatDanCairan['jumlah'] ?? '-' }}</td>
                                             <td class="px-2">{{ $entriObatDanCairan['dosis'] ?? '-' }}</td>
                                             <td class="px-2">{{ $entriObatDanCairan['rute'] ?? '-' }}</td>
