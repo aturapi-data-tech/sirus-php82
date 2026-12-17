@@ -181,6 +181,7 @@ new class extends Component {
             $this->setWaktuMulaiOksigen();
             $this->incrementVersion('modal-pemakaian-oksigen-ri');
             $this->dispatch('refresh-after-ri.saved', tab: 'observasi', subTab: 'oksigen');
+            $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'oksigen', jumlah: count($this->daftarPemakaianOksigen));
             $this->dispatch('toast', type: 'success', message: 'Pemakaian oksigen berhasil ditambahkan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -306,6 +307,7 @@ new class extends Component {
 
             $this->incrementVersion('modal-pemakaian-oksigen-ri');
             $this->dispatch('refresh-after-ri.saved', tab: 'observasi', subTab: 'oksigen');
+            $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'oksigen', jumlah: count($this->daftarPemakaianOksigen));
             $this->dispatch('toast', type: 'success', message: 'Pemakaian oksigen berhasil dihapus.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());

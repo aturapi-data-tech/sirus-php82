@@ -257,7 +257,7 @@ new class extends Component {
                 $this->generateIds();
 
                 // 7. Audit log
-                $this->appendAdminLogRI((int) $this->riHdrNo, 'Tambah Obat & Cairan — ' . ($this->obatDanCairan['namaObatAtauJenisCairan'] ?? '-') . ' @ ' . ($this->obatDanCairan['waktuPemberian'] ?? '-'), 'MR');
+                $this->appendAdminLogRI((int) $this->riHdrNo, 'Tambah Obat, Cairan & Darah — ' . ($this->obatDanCairan['namaObatAtauJenisCairan'] ?? '-') . ' @ ' . ($this->obatDanCairan['waktuPemberian'] ?? '-'), 'MR');
             });
 
             // 7. Reset form + notify — di luar transaksi
@@ -265,7 +265,8 @@ new class extends Component {
             $this->setWaktuPemberian();
             $this->incrementVersion('modal-obat-cairan-ri');
             $this->dispatch('refresh-after-ri.saved', tab: 'observasi', subTab: 'obat-cairan');
-            $this->dispatch('toast', type: 'success', message: 'Obat & Cairan berhasil ditambahkan.');
+            $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'obat-cairan', jumlah: count($this->daftarObatCairan));
+            $this->dispatch('toast', type: 'success', message: 'Obat, Cairan & Darah berhasil ditambahkan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -318,7 +319,7 @@ new class extends Component {
                 }
 
                 if (!isset($data['observasi']['obatDanCairan']['pemberianObatDanCairan'])) {
-                    throw new \RuntimeException('Data obat & cairan tidak ditemukan.');
+                    throw new \RuntimeException('Data obat, cairan & darah tidak ditemukan.');
                 }
 
                 // 3. Capture identitas entri sebelum dihapus (untuk log)
@@ -337,13 +338,14 @@ new class extends Component {
                 $this->generateIds();
 
                 // 6. Audit log
-                $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Obat & Cairan — ' . ($deletedRow['namaObatAtauJenisCairan'] ?? '-') . ' @ ' . $waktuPemberian, 'MR');
+                $this->appendAdminLogRI((int) $this->riHdrNo, 'Hapus Obat, Cairan & Darah — ' . ($deletedRow['namaObatAtauJenisCairan'] ?? '-') . ' @ ' . $waktuPemberian, 'MR');
             });
 
             // 5. Notify — di luar transaksi
             $this->incrementVersion('modal-obat-cairan-ri');
             $this->dispatch('refresh-after-ri.saved', tab: 'observasi', subTab: 'obat-cairan');
-            $this->dispatch('toast', type: 'success', message: 'Obat & Cairan berhasil dihapus.');
+            $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'obat-cairan', jumlah: count($this->daftarObatCairan));
+            $this->dispatch('toast', type: 'success', message: 'Obat, Cairan & Darah berhasil dihapus.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -367,7 +369,7 @@ new class extends Component {
             ->first(fn($r) => (string) ($r['id'] ?? '') === (string) $id);
 
         if (!$row) {
-            $this->dispatch('toast', type: 'error', message: 'Data obat & cairan tidak ditemukan.');
+            $this->dispatch('toast', type: 'error', message: 'Data obat, cairan & darah tidak ditemukan.');
             return;
         }
 
@@ -621,8 +623,8 @@ new class extends Component {
             <div
                 class="overflow-hidden bg-canvas border border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
                 <div class="flex items-center justify-between px-4 py-3 border-b border-hairline dark:border-gray-700">
-                    <h3 class="text-sm font-semibold text-body dark:text-gray-300">Daftar Pemberian Obat &amp;
-                        Cairan</h3>
+                    <h3 class="text-sm font-semibold text-body dark:text-gray-300">Daftar Pemberian Obat,
+                        Cairan &amp; Darah</h3>
                     <x-badge variant="gray">{{ count($daftarObat) }} item</x-badge>
                 </div>
                 <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
@@ -631,7 +633,7 @@ new class extends Component {
                             <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">No</th>
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Waktu / Pemberi</th>
-                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Nama Obat / Cairan</th>
+                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Nama Obat / Cairan / Darah</th>
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center">Jumlah</th>
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Dosis</th>
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Rute</th>
@@ -684,7 +686,7 @@ new class extends Component {
                                                             d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                                                     </svg>
                                                 </x-outline-button>
-                                                <x-hapus-button wire:click.prevent="removeObatDanCairan('{{ $item['waktuPemberian'] }}')" confirm="Hapus data obat & cairan ini?" />
+                                                <x-hapus-button wire:click.prevent="removeObatDanCairan('{{ $item['waktuPemberian'] }}')" confirm="Hapus data obat, cairan & darah ini?" />
                                             </div>
                                         </td>
                                     @endif
@@ -698,7 +700,7 @@ new class extends Component {
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                                                 d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                         </svg>
-                                        Belum ada data pemberian obat &amp; cairan
+                                        Belum ada data pemberian obat, cairan &amp; darah
                                     </td>
                                 </tr>
                             @endforelse

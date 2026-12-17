@@ -388,7 +388,7 @@
             @endif
 
             <tr>
-                <td class="judul">OBAT-OBATAN (nama dan rute)</td>
+                <td class="judul">OBAT, CAIRAN &amp; TRANSFUSI DARAH (nama dan rute)</td>
                 <td class="judul tengah">PARAF DOKTER</td>
                 <td colspan="24" class="judul biasa">Isi sel = pukul pemberian dan dosis</td>
             </tr>

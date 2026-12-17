@@ -24,7 +24,7 @@
                 ['key' => 'penilaian', 'label' => 'Penilaian Nyeri', 'saveEvent' => 'save-active-rm-penilaian-ri', 'reloadEvent' => 'open-rm-penilaian-ri'],
                 [
                     'key' => 'observasi',
-                    'label' => 'Pemberian Obat & Cairan',
+                    'label' => 'Pemberian Obat, Cairan & Darah',
                     'saveEvent' => 'save-active-rm-observasi-ri',
                     'reloadEvent' => 'open-rm-observasi-ri',
                 ],
@@ -300,7 +300,7 @@
 
                         {{-- ────────────────────────────────────────────
                         | TAB 5 — OBSERVASI & TERAPI
-                        | Observasi | Obat & Cairan
+                        | Observasi | Obat, Cairan & Darah
                         ──────────────────────────────────────────── --}}
                         <div x-show="activeTab === 'observasi'" x-transition.opacity.duration.200ms>
                             <div class="space-y-4">

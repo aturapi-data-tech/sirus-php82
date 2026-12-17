@@ -483,13 +483,13 @@
     </x-border-form>
 
     {{-- ═══════ PEMBERIAN OBAT & CAIRAN ═══════ --}}
-    <x-border-form title="Pemberian Obat & Cairan ({{ count($obatDanCairan) }} pemberian)" :collapsible="true" :open="false">
+    <x-border-form title="Pemberian Obat, Cairan & Darah ({{ count($obatDanCairan) }} pemberian)" :collapsible="true" :open="false">
         <div class="overflow-x-auto border rounded-xl border-hairline dark:border-gray-700">
             <table class="ds-table">
                 <thead>
                     <tr>
                         <th>Waktu</th>
-                        <th>Obat / Cairan</th>
+                        <th>Obat / Cairan / Darah</th>
                         <th class="ds-c">Jumlah</th>
                         <th>Dosis</th>
                         <th>Rute</th>
@@ -517,7 +517,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="ds-c italic text-muted-soft">Belum ada pemberian obat / cairan.</td>
+                            <td colspan="7" class="ds-c italic text-muted-soft">Belum ada pemberian obat / cairan / darah.</td>
                         </tr>
                     @endforelse
                 </tbody>
