@@ -966,7 +966,7 @@ new class extends Component {
                                         </dl>
 
                                         <div class="overflow-x-auto rounded-2xl">
-                                            <table class="ds-table">
+                                            <table class="ds-table ds-table-entri">
                                                 <thead>
                                                     <tr>
                                                         <th class="ds-c w-10">No</th>
@@ -974,7 +974,7 @@ new class extends Component {
                                                         <th>Tanda Vital</th>
                                                         <th>Pemeriksaan Nifas</th>
                                                         <th>Eliminasi, Menyusui &amp; Mobilisasi</th>
-                                                        <th>Keluhan &amp; Asuhan</th>
+                                                        <th class="w-1/3">Keluhan &amp; Asuhan</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -1224,7 +1224,7 @@ new class extends Component {
                                                 <th>Tanda Vital</th>
                                                 <th>Pemeriksaan Nifas</th>
                                                 <th>Eliminasi, Menyusui &amp; Mobilisasi</th>
-                                                <th>Keluhan &amp; Asuhan</th>
+                                                <th class="w-1/3">Keluhan &amp; Asuhan</th>
                                                 <th class="ds-c w-24">Aksi</th>
                                             </tr>
                                         </thead>

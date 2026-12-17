@@ -510,10 +510,6 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
-        if (!$this->adaIntiTerisi()) {
-            $this->dispatch('toast', type: 'error', message: 'Isi minimal salah satu: Diagnosis pra anestesi, Rencana tindakan, atau Klasifikasi ASA sebelum TTD.');
-            return;
-        }
         $this->validateWithToast();
 
         // Stempel TTD petugas = user login.

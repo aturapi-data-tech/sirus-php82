@@ -387,10 +387,6 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: 'Form read-only.');
             return;
         }
-        if (!$this->adaIsiInti()) {
-            $this->dispatch('toast', type: 'error', message: 'Isi minimal salah satu: Diagnosis, Rencana Tindakan, Jenis Anestesi, atau PS ASA sebelum TTD.');
-            return;
-        }
 
         // Enforce aturan lengkap sebelum TTD.
         $this->validateWithToast();
