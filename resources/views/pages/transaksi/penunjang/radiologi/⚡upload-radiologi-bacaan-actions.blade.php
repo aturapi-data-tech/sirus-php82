@@ -58,17 +58,32 @@ new class extends Component {
         $this->reset(['selectedSource', 'selectedDtl', 'selectedRefNo', 'pdfFile']);
     }
 
+    protected function rules(): array
+    {
+        return ['pdfFile' => 'required|file|mimes:pdf,jpg,jpeg|max:5120'];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'pdfFile.required' => 'File wajib dipilih.',
+            'pdfFile.mimes' => 'Format harus PDF atau JPG.',
+            'pdfFile.max' => 'Ukuran maksimal 5 MB.',
+            'pdfFile.file' => ':attribute harus berupa berkas.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'pdfFile' => 'Berkas',
+        ];
+    }
+
     #[Authorize('penunjang.radiologi.upload.ubah')]
     public function uploadPdf(): void
     {
-        $this->validateWithToast(
-            ['pdfFile' => 'required|file|mimes:pdf,jpg,jpeg|max:5120'],
-            [
-                'pdfFile.required' => 'File harus dipilih.',
-                'pdfFile.mimes' => 'Format harus PDF atau JPG.',
-                'pdfFile.max' => 'Ukuran maksimal 5 MB.',
-            ],
-        );
+        $this->validateWithToast();
 
         // Standar private disk: storage/app/private/radiologi-hasil/{dmYHis.pdf}
         $namespace = 'upload/penunjang/radiologi';
@@ -177,8 +192,14 @@ new class extends Component {
                 'drRadiologi' => 'required|string|max:20',
             ],
             [
-                'hasilBacaan.required' => 'Hasil bacaan harus diisi.',
-                'drRadiologi.required' => 'Dokter radiolog harus dipilih.',
+                'hasilBacaan.required' => ':attribute wajib diisi.',
+                'hasilBacaan.max' => ':attribute maksimal :max karakter.',
+                'drRadiologi.required' => ':attribute wajib dipilih.',
+                'drRadiologi.max' => ':attribute maksimal :max karakter.',
+            ],
+            [
+                'hasilBacaan' => 'Hasil bacaan',
+                'drRadiologi' => 'Dokter radiolog',
             ],
         );
 

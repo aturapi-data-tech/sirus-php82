@@ -160,13 +160,29 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'max' => ':attribute maksimal :max karakter.',
-            'unique' => ':attribute sudah digunakan.',
-            'exists' => ':attribute tidak ada di master.',
-            'in' => ':attribute tidak valid.',
-            'date_format' => ':attribute harus berformat dd/mm/yyyy.',
             'formKaryawanHr.empId.regex' => ':attribute hanya boleh huruf, angka, titik, atau strip.',
+            'formKaryawanHr.empId.required' => ':attribute wajib diisi.',
+            'formKaryawanHr.empId.max' => ':attribute maksimal :max karakter.',
+            'formKaryawanHr.empId.unique' => ':attribute sudah digunakan.',
+            'formKaryawanHr.name.required' => ':attribute wajib diisi.',
+            'formKaryawanHr.name.max' => ':attribute maksimal :max karakter.',
+            'formKaryawanHr.sex.required' => ':attribute wajib diisi.',
+            'formKaryawanHr.sex.in' => ':attribute tidak valid.',
+            'formKaryawanHr.wuId.required' => ':attribute wajib diisi.',
+            'formKaryawanHr.wuId.exists' => ':attribute tidak ada di master.',
+            'formKaryawanHr.wsId.required' => ':attribute wajib diisi.',
+            'formKaryawanHr.wsId.exists' => ':attribute tidak ada di master.',
+            'formKaryawanHr.eduId.required' => ':attribute wajib diisi.',
+            'formKaryawanHr.eduId.exists' => ':attribute tidak ada di master.',
+            'formKaryawanHr.statusEd.required' => ':attribute wajib diisi.',
+            'formKaryawanHr.statusEd.in' => ':attribute tidak valid.',
+            'formKaryawanHr.omlopStatus.required' => ':attribute wajib diisi.',
+            'formKaryawanHr.omlopStatus.in' => ':attribute tidak valid.',
+            'formKaryawanHr.birthPlace.max' => ':attribute maksimal :max karakter.',
+            'formKaryawanHr.address.max' => ':attribute maksimal :max karakter.',
+            'formKaryawanHr.buId.exists' => ':attribute tidak ada di master.',
+            'formKaryawanHr.birthDate.date_format' => ':attribute harus berformat dd/mm/yyyy.',
+            'formKaryawanHr.startDate.date_format' => ':attribute harus berformat dd/mm/yyyy.',
         ];
     }
 

@@ -190,6 +190,7 @@ new class extends Component {
     {
         return [
             'form.reg_no.required' => ':attribute wajib dipilih.',
+            'form.reg_no.max' => ':attribute maksimal :max karakter.',
             'form.tanggal.required' => ':attribute wajib diisi.',
             'form.tanggal.date_format' => ':attribute harus format dd/mm/yyyy.',
             'form.jam_mulai.required' => ':attribute wajib diisi.',
@@ -197,9 +198,15 @@ new class extends Component {
             'form.jam_selesai.required' => ':attribute wajib diisi.',
             'form.jam_selesai.date_format' => ':attribute harus format HH:MM:SS.',
             'form.nm_paket.required' => ':attribute wajib diisi.',
+            'form.nm_paket.max' => ':attribute maksimal :max karakter.',
             'form.dr_id.required' => ':attribute wajib dipilih.',
+            'form.dr_id.max' => ':attribute maksimal :max karakter.',
             'form.status.required' => ':attribute wajib dipilih.',
             'form.status.in' => ':attribute tidak valid.',
+            'form.kode_paket.max' => ':attribute maksimal :max karakter.',
+            'form.kd_ruang_ok.max' => ':attribute maksimal :max karakter.',
+            'form.poli_id.max' => ':attribute maksimal :max karakter.',
+            'form.no_peserta.max' => ':attribute maksimal :max karakter.',
         ];
     }
 

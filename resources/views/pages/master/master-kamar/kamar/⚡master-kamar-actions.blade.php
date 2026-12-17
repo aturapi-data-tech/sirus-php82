@@ -110,40 +110,72 @@ new class extends Component {
     }
 
 
+    protected function rules(): array
+    {
+        return [
+            'formKamar.room_id'         => 'required|string|max:5|unique:rsmst_rooms,room_id',
+            'formKamar.room_name'       => 'required|string|max:25',
+            'formKamar.bangsal_id'      => 'required|string',
+            'formKamar.class_id'        => 'required',
+            'formKamar.aplic_kodekelas' => 'nullable|string|max:10',
+            'formKamar.sirs_id_tt'      => 'nullable|string|max:5',
+            'formKamar.sirs_id_t_tt'    => 'nullable|string|max:20',
+            'formKamar.room_price'      => 'nullable|integer|min:0',
+            'formKamar.perawatan_price' => 'nullable|integer|min:0',
+            'formKamar.common_service'  => 'nullable|integer|min:0',
+            'formKamar.active_status'   => 'required|string|max:3',
+            'formKamar.room_uuid'       => 'nullable|string|max:100',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formKamar.room_id.required' => ':attribute wajib diisi.',
+            'formKamar.room_id.max' => ':attribute maksimal :max karakter.',
+            'formKamar.room_id.unique' => ':attribute sudah dipakai.',
+            'formKamar.room_name.required' => ':attribute wajib diisi.',
+            'formKamar.room_name.max' => ':attribute maksimal :max karakter.',
+            'formKamar.bangsal_id.required' => ':attribute wajib diisi.',
+            'formKamar.class_id.required' => ':attribute wajib diisi.',
+            'formKamar.active_status.required' => ':attribute wajib diisi.',
+            'formKamar.active_status.max' => ':attribute maksimal :max karakter.',
+            'formKamar.aplic_kodekelas.max' => ':attribute maksimal :max karakter.',
+            'formKamar.sirs_id_tt.max' => ':attribute maksimal :max karakter.',
+            'formKamar.sirs_id_t_tt.max' => ':attribute maksimal :max karakter.',
+            'formKamar.room_uuid.max' => ':attribute maksimal :max karakter.',
+            'formKamar.room_price.integer' => ':attribute harus angka bulat.',
+            'formKamar.room_price.min' => ':attribute minimal :min.',
+            'formKamar.perawatan_price.integer' => ':attribute harus angka bulat.',
+            'formKamar.perawatan_price.min' => ':attribute minimal :min.',
+            'formKamar.common_service.integer' => ':attribute harus angka bulat.',
+            'formKamar.common_service.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formKamar.room_id'         => 'ID Kamar',
+            'formKamar.room_name'       => 'Nama Kamar',
+            'formKamar.bangsal_id'      => 'Bangsal',
+            'formKamar.class_id'        => 'Kelas',
+            'formKamar.aplic_kodekelas' => 'Kode Aplicares BPJS',
+            'formKamar.sirs_id_tt'      => 'SIRS id_tt',
+            'formKamar.sirs_id_t_tt'    => 'SIRS id_t_tt',
+            'formKamar.room_price'      => 'Tarif Kamar',
+            'formKamar.perawatan_price' => 'Tarif Perawatan',
+            'formKamar.common_service'  => 'Pelayanan Umum',
+            'formKamar.active_status'   => 'Status',
+            'formKamar.room_uuid' => 'UUID kamar',
+        ];
+    }
+
     public function save(): void
     {
         Gate::authorize('master.kamar.tambah');
 
-        $this->validate(
-            [
-                'formKamar.room_id'         => 'required|string|max:5|unique:rsmst_rooms,room_id',
-                'formKamar.room_name'       => 'required|string|max:25',
-                'formKamar.bangsal_id'      => 'required|string',
-                'formKamar.class_id'        => 'required',
-                'formKamar.aplic_kodekelas' => 'nullable|string|max:10',
-                'formKamar.sirs_id_tt'      => 'nullable|string|max:5',
-                'formKamar.sirs_id_t_tt'    => 'nullable|string|max:20',
-                'formKamar.room_price'      => 'nullable|integer|min:0',
-                'formKamar.perawatan_price' => 'nullable|integer|min:0',
-                'formKamar.common_service'  => 'nullable|integer|min:0',
-                'formKamar.active_status'   => 'required|string|max:3',
-                'formKamar.room_uuid'       => 'nullable|string|max:100',
-            ],
-            [],
-            [
-                'formKamar.room_id'         => 'ID Kamar',
-                'formKamar.room_name'       => 'Nama Kamar',
-                'formKamar.bangsal_id'      => 'Bangsal',
-                'formKamar.class_id'        => 'Kelas',
-                'formKamar.aplic_kodekelas' => 'Kode Aplicares BPJS',
-                'formKamar.sirs_id_tt'      => 'SIRS id_tt',
-                'formKamar.sirs_id_t_tt'    => 'SIRS id_t_tt',
-                'formKamar.room_price'      => 'Tarif Kamar',
-                'formKamar.perawatan_price' => 'Tarif Perawatan',
-                'formKamar.common_service'  => 'Pelayanan Umum',
-                'formKamar.active_status'   => 'Status',
-            ],
-        );
+        $this->validate();
 
         $payload = [
             'room_name'       => $this->formKamar['room_name'],

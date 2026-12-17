@@ -92,20 +92,41 @@ new class extends Component {
         }
     }
 
+    protected function rules(): array
+    {
+        return [
+            'form.class_id'   => $this->formMode === 'create'
+                ? 'required|integer|unique:rsmst_class,class_id'
+                : 'required|integer',
+            'form.class_desc' => 'required|string|max:20',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'form.class_id.required' => ':attribute wajib diisi.',
+            'form.class_id.integer' => ':attribute harus angka bulat.',
+            'form.class_id.unique' => ':attribute sudah dipakai.',
+            'form.class_desc.required' => ':attribute wajib diisi.',
+            'form.class_desc.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'form.class_id'   => 'ID Kelas',
+            'form.class_desc' => 'Nama Kelas',
+        ];
+    }
+
     // ─── Save ─────────────────────────────────────────────────
     public function save(): void
     {
         Gate::authorize($this->formMode === 'create' ? 'master.kelas.tambah' : 'master.kelas.ubah');
 
-        $this->validate([
-            'form.class_id'   => $this->formMode === 'create'
-                ? 'required|integer|unique:rsmst_class,class_id'
-                : 'required|integer',
-            'form.class_desc' => 'required|string|max:20',
-        ], [], [
-            'form.class_id'   => 'ID Kelas',
-            'form.class_desc' => 'Nama Kelas',
-        ]);
+        $this->validate();
 
         $payload = [
             'class_desc' => $this->form['class_desc'],

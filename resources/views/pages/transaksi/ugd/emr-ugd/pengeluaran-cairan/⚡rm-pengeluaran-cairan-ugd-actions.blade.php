@@ -120,9 +120,11 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'numeric' => ':attribute harus berupa angka.',
-            'date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'formEntryPengeluaran.waktuPengeluaran.required' => ':attribute wajib diisi.',
+            'formEntryPengeluaran.waktuPengeluaran.date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'formEntryPengeluaran.jenisOutput.required' => ':attribute wajib diisi.',
+            'formEntryPengeluaran.volume.required' => ':attribute wajib diisi.',
+            'formEntryPengeluaran.volume.numeric' => ':attribute harus berupa angka.',
         ];
     }
 

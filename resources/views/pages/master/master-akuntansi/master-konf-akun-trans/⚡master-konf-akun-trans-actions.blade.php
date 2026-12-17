@@ -89,33 +89,45 @@ new class extends Component {
         }
     }
 
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.konf-akun-trans.tambah' : 'master.konf-akun-trans.ubah');
-
-        $rules = [
+        return [
             'form.conf_id' => $this->formMode === 'create'
                 ? 'required|string|max:240|regex:/^[A-Z0-9_.-]+$/|unique:tkacc_confacctxns,conf_id'
                 : 'required|string',
             'form.conf_desc' => 'nullable|string|max:240',
             'form.acc_id'    => 'required|string|max:25|exists:acmst_accounts,acc_id',
         ];
+    }
 
-        $messages = [
-            'form.conf_id.required' => 'CONF ID wajib diisi.',
+    protected function messages(): array
+    {
+        return [
+            'form.conf_id.required' => ':attribute wajib diisi.',
             'form.conf_id.regex'    => 'CONF ID hanya boleh huruf besar/angka/underscore/dot/dash.',
-            'form.conf_id.unique'   => 'CONF ID sudah digunakan.',
-            'form.acc_id.required'  => 'Akun wajib dipilih.',
-            'form.acc_id.exists'    => 'Akun tidak valid.',
+            'form.conf_id.unique'   => ':attribute sudah digunakan.',
+            'form.conf_id.max' => ':attribute maksimal :max karakter.',
+            'form.acc_id.required'  => ':attribute wajib dipilih.',
+            'form.acc_id.exists'    => ':attribute tidak valid.',
+            'form.acc_id.max' => ':attribute maksimal :max karakter.',
+            'form.conf_desc.max' => ':attribute maksimal :max karakter.',
         ];
+    }
 
-        $attributes = [
+    protected function validationAttributes(): array
+    {
+        return [
             'form.conf_id'   => 'CONF ID',
             'form.conf_desc' => 'Deskripsi',
             'form.acc_id'    => 'Akun',
         ];
+    }
 
-        $this->validate($rules, $messages, $attributes);
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.konf-akun-trans.tambah' : 'master.konf-akun-trans.ubah');
+
+        $this->validate();
 
         $payload = [
             'conf_desc' => $this->form['conf_desc'] !== ''

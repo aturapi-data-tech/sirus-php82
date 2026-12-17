@@ -104,17 +104,37 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'newForm.tglPersalinan.required'       => 'Tanggal / jam persalinan harus diisi.',
+            'newForm.tglPersalinan.required'       => ':attribute wajib diisi.',
             'newForm.tglPersalinan.date_format'    => 'Format tanggal / jam persalinan: dd/mm/yyyy HH:mm:ss.',
-            'newForm.paritas.required'             => 'Paritas harus dipilih.',
-            'newForm.riwayatSc.required'           => 'Riwayat SC harus dipilih.',
-            'newForm.awalPersalinan.required'      => 'Awal persalinan harus dipilih.',
-            'newForm.jumlahJanin.required'         => 'Jumlah janin harus dipilih.',
-            'newForm.usiaKehamilanMinggu.required' => 'Usia kehamilan (minggu) harus diisi.',
+            'newForm.paritas.required'             => ':attribute wajib dipilih.',
+            'newForm.paritas.in' => ':attribute tidak valid.',
+            'newForm.riwayatSc.required'           => ':attribute wajib dipilih.',
+            'newForm.riwayatSc.in' => ':attribute tidak valid.',
+            'newForm.awalPersalinan.required'      => ':attribute wajib dipilih.',
+            'newForm.awalPersalinan.in' => ':attribute tidak valid.',
+            'newForm.jumlahJanin.required'         => ':attribute wajib dipilih.',
+            'newForm.jumlahJanin.in' => ':attribute tidak valid.',
+            'newForm.usiaKehamilanMinggu.required' => ':attribute wajib diisi.',
             'newForm.usiaKehamilanMinggu.integer'  => 'Usia kehamilan diisi angka minggu lengkap.',
             'newForm.usiaKehamilanMinggu.between'  => 'Usia kehamilan harus antara 20 sampai 45 minggu.',
-            'newForm.presentasiJanin.required'     => 'Presentasi janin harus dipilih.',
-            'newForm.caraPersalinan.required'      => 'Cara persalinan harus dipilih.',
+            'newForm.presentasiJanin.required'     => ':attribute wajib dipilih.',
+            'newForm.presentasiJanin.in' => ':attribute tidak valid.',
+            'newForm.caraPersalinan.required'      => ':attribute wajib dipilih.',
+            'newForm.caraPersalinan.in' => ':attribute tidak valid.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'newForm.paritas' => 'Paritas',
+            'newForm.riwayatSc' => 'Riwayat SC',
+            'newForm.awalPersalinan' => 'Awal persalinan',
+            'newForm.jumlahJanin' => 'Jumlah janin',
+            'newForm.presentasiJanin' => 'Presentasi janin',
+            'newForm.caraPersalinan' => 'Cara persalinan',
+            'newForm.tglPersalinan' => 'Tanggal / jam persalinan',
+            'newForm.usiaKehamilanMinggu' => 'Usia kehamilan (minggu)',
         ];
     }
 

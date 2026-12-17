@@ -133,6 +133,37 @@ new class extends Component {
         $this->dispatch('focus-input-konsul-price');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntry.konsulDate'  => 'bail|required|date_format:d/m/Y H:i:s',
+            'formEntry.drId'        => 'bail|required|exists:rsmst_doctors,dr_id',
+            'formEntry.konsulPrice' => 'bail|required|numeric|min:0',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntry.konsulDate.required'    => ':attribute wajib diisi.',
+            'formEntry.konsulDate.date_format' => 'Format tanggal: dd/mm/yyyy hh:mm:ss.',
+            'formEntry.drId.required'          => ':attribute wajib dipilih.',
+            'formEntry.drId.exists'            => ':attribute tidak valid.',
+            'formEntry.konsulPrice.required'   => ':attribute wajib diisi.',
+            'formEntry.konsulPrice.numeric'    => 'Tarif harus berupa angka.',
+            'formEntry.konsulPrice.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntry.konsulPrice' => 'Tarif konsul',
+            'formEntry.konsulDate' => 'Tanggal konsul',
+            'formEntry.drId' => 'Dokter',
+        ];
+    }
+
     /* ===============================
      | INSERT
      =============================== */
@@ -143,21 +174,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'formEntry.konsulDate'  => 'bail|required|date_format:d/m/Y H:i:s',
-                'formEntry.drId'        => 'bail|required|exists:rsmst_doctors,dr_id',
-                'formEntry.konsulPrice' => 'bail|required|numeric|min:0',
-            ],
-            [
-                'formEntry.konsulDate.required'    => 'Tanggal konsul wajib diisi.',
-                'formEntry.konsulDate.date_format' => 'Format tanggal: dd/mm/yyyy hh24:mi:ss.',
-                'formEntry.drId.required'          => 'Dokter wajib dipilih.',
-                'formEntry.drId.exists'            => 'Dokter tidak valid.',
-                'formEntry.konsulPrice.required'   => 'Tarif konsul wajib diisi.',
-                'formEntry.konsulPrice.numeric'    => 'Tarif harus berupa angka.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {

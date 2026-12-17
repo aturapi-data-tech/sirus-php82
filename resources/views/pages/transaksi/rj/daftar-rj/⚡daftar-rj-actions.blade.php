@@ -633,27 +633,8 @@ new class extends Component {
         }
     }
 
-    /* ===============================
-     | VALIDATE DATA RJ
-     =============================== */
-    private function validateDataRJ(): array
+    protected function rules(): array
     {
-        $attributes = [
-            'formDaftar.regNo' => 'Nomor Registrasi Pasien',
-            'formDaftar.drId' => 'ID Dokter',
-            'formDaftar.drDesc' => 'Nama Dokter',
-            'formDaftar.poliId' => 'ID Poli',
-            'formDaftar.poliDesc' => 'Nama Poli',
-            'formDaftar.rjDate' => 'Tanggal Kunjungan',
-            'formDaftar.rjNo' => 'Nomor Kunjungan',
-            'formDaftar.shift' => 'Shift',
-            'formDaftar.noAntrian' => 'Nomor Antrian',
-            'formDaftar.noBooking' => 'Nomor Booking',
-            'formDaftar.slCodeFrom' => 'Kode Sumber',
-            'formDaftar.noReferensi' => 'Nomor Referensi',
-            'formDaftar.klaimId' => 'ID Klaim',
-        ];
-
         $rules = [
             'formDaftar.regNo' => 'bail|required|exists:rsmst_pasiens,reg_no',
             'formDaftar.drId' => 'required|exists:rsmst_doctors,dr_id',
@@ -686,7 +667,83 @@ new class extends Component {
             $rules['formDaftar.noAntrian'] = 'required|numeric';
         }
 
-        return $this->validate($rules, [], $attributes);
+        return $rules;
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formDaftar.noReferensi.min' => ':attribute minimal :min karakter.',
+            'formDaftar.noReferensi.max' => ':attribute maksimal :max karakter.',
+            'formDaftar.noReferensi.required' => ':attribute wajib diisi.',
+            'formDaftar.regNo.required' => ':attribute wajib diisi.',
+            'formDaftar.regNo.exists' => ':attribute tidak ditemukan.',
+            'formDaftar.drId.required' => ':attribute wajib diisi.',
+            'formDaftar.drId.exists' => ':attribute tidak ditemukan.',
+            'formDaftar.drDesc.required' => ':attribute wajib diisi.',
+            'formDaftar.poliId.required' => ':attribute wajib diisi.',
+            'formDaftar.poliId.exists' => ':attribute tidak ditemukan.',
+            'formDaftar.poliDesc.required' => ':attribute wajib diisi.',
+            'formDaftar.rjDate.required' => ':attribute wajib diisi.',
+            'formDaftar.rjDate.date_format' => 'Format :attribute harus dd/mm/yyyy hh:mm:ss.',
+            'formDaftar.rjNo.required' => ':attribute wajib diisi.',
+            'formDaftar.rjNo.numeric' => ':attribute harus berupa angka.',
+            'formDaftar.shift.required' => ':attribute wajib diisi.',
+            'formDaftar.shift.in' => ':attribute tidak valid.',
+            'formDaftar.noAntrian.required' => ':attribute wajib diisi.',
+            'formDaftar.noAntrian.numeric' => ':attribute harus berupa angka.',
+            'formDaftar.noAntrian.min' => ':attribute minimal :min.',
+            'formDaftar.noAntrian.max' => ':attribute maksimal :max.',
+            'formDaftar.noBooking.required' => ':attribute wajib diisi.',
+            'formDaftar.slCodeFrom.required' => ':attribute wajib diisi.',
+            'formDaftar.slCodeFrom.in' => ':attribute tidak valid.',
+            'formDaftar.rjStatus.required' => ':attribute wajib diisi.',
+            'formDaftar.rjStatus.in' => ':attribute tidak valid.',
+            'formDaftar.txnStatus.required' => ':attribute wajib diisi.',
+            'formDaftar.txnStatus.in' => ':attribute tidak valid.',
+            'formDaftar.ermStatus.required' => ':attribute wajib diisi.',
+            'formDaftar.ermStatus.in' => ':attribute tidak valid.',
+            'formDaftar.cekLab.required' => ':attribute wajib diisi.',
+            'formDaftar.cekLab.in' => ':attribute tidak valid.',
+            'formDaftar.kunjunganInternalStatus.required' => ':attribute wajib diisi.',
+            'formDaftar.kunjunganInternalStatus.in' => ':attribute tidak valid.',
+            'formDaftar.klaimId.required' => ':attribute wajib diisi.',
+            'formDaftar.klaimId.exists' => ':attribute tidak ditemukan.',
+            'formDaftar.passStatus.in' => ':attribute tidak valid.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formDaftar.regNo' => 'Nomor Registrasi Pasien',
+            'formDaftar.drId' => 'ID Dokter',
+            'formDaftar.drDesc' => 'Nama Dokter',
+            'formDaftar.poliId' => 'ID Poli',
+            'formDaftar.poliDesc' => 'Nama Poli',
+            'formDaftar.rjDate' => 'Tanggal Kunjungan',
+            'formDaftar.rjNo' => 'Nomor Kunjungan',
+            'formDaftar.shift' => 'Shift',
+            'formDaftar.noAntrian' => 'Nomor Antrian',
+            'formDaftar.noBooking' => 'Nomor Booking',
+            'formDaftar.slCodeFrom' => 'Kode Sumber',
+            'formDaftar.noReferensi' => 'Nomor Referensi',
+            'formDaftar.klaimId' => 'ID Klaim',
+            'formDaftar.passStatus' => 'Status pasien baru/lama',
+            'formDaftar.rjStatus' => 'Status kunjungan',
+            'formDaftar.txnStatus' => 'Status transaksi',
+            'formDaftar.ermStatus' => 'Status rekam medis',
+            'formDaftar.cekLab' => 'Status laboratorium',
+            'formDaftar.kunjunganInternalStatus' => 'Status kunjungan internal',
+        ];
+    }
+
+    /* ===============================
+     | VALIDATE DATA RJ
+     =============================== */
+    private function validateDataRJ(): array
+    {
+        return $this->validate();
     }
 
     /* ===============================

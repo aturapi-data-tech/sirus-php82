@@ -404,6 +404,56 @@ new class extends Component {
         $this->appendAdminLogRI((int) $this->rihdrNo, $keterangan . ' (SLS ' . $this->slsNo . ')');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryObat.productId' => 'required|exists:immst_products,product_id',
+            'formEntryObat.price' => 'required|numeric|min:0',
+            'formEntryObat.qty' => 'required|numeric|min:1',
+            'formEntryObat.carapakai' => 'required|max:25',
+            'formEntryObat.kapsul' => 'required|max:25',
+            'formEntryObat.takar' => 'required|string',
+            'formEntryObat.ket' => 'nullable|string|max:100',
+            'formEntryObat.expDate' => 'required|date_format:d/m/Y',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryObat.productId.required' => ':attribute wajib dipilih.',
+            'formEntryObat.productId.exists' => ':attribute tidak ditemukan.',
+            'formEntryObat.qty.required' => ':attribute wajib diisi.',
+            'formEntryObat.qty.min' => ':attribute minimal 1.',
+            'formEntryObat.qty.numeric' => ':attribute harus berupa angka.',
+            'formEntryObat.carapakai.required' => ':attribute wajib diisi.',
+            'formEntryObat.carapakai.max' => ':attribute maksimal :max karakter.',
+            'formEntryObat.price.min' => ':attribute tidak valid.',
+            'formEntryObat.ket.max' => ':attribute maksimal 100 karakter.',
+            'formEntryObat.expDate.required' => ':attribute wajib diisi.',
+            'formEntryObat.price.required' => ':attribute wajib diisi.',
+            'formEntryObat.price.numeric' => ':attribute harus berupa angka.',
+            'formEntryObat.kapsul.required' => ':attribute wajib diisi.',
+            'formEntryObat.kapsul.max' => ':attribute maksimal :max karakter.',
+            'formEntryObat.takar.required' => ':attribute wajib diisi.',
+            'formEntryObat.expDate.date_format' => 'Exp Date harus format dd/mm/yyyy.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryObat.productId' => 'Obat',
+            'formEntryObat.qty' => 'Qty',
+            'formEntryObat.carapakai' => 'x/Hari',
+            'formEntryObat.kapsul' => 'Per minum',
+            'formEntryObat.price' => 'Harga',
+            'formEntryObat.ket' => 'Keterangan',
+            'formEntryObat.expDate' => 'Exp. Date',
+            'formEntryObat.takar' => 'Takar',
+        ];
+    }
+
     public function insertObat(): void
     {
         if ($this->isObatLocked) {
@@ -411,32 +461,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'formEntryObat.productId' => 'required|exists:immst_products,product_id',
-                'formEntryObat.price' => 'required|numeric|min:0',
-                'formEntryObat.qty' => 'required|numeric|min:1',
-                'formEntryObat.carapakai' => 'required|max:25',
-                'formEntryObat.kapsul' => 'required|max:25',
-                'formEntryObat.takar' => 'required|string',
-                'formEntryObat.ket' => 'nullable|string|max:100',
-                'formEntryObat.expDate' => 'required|date_format:d/m/Y',
-            ],
-            [
-                'formEntryObat.productId.required' => 'Obat wajib dipilih.',
-                'formEntryObat.qty.required' => 'Qty wajib diisi.',
-                'formEntryObat.qty.min' => 'Qty minimal 1.',
-                'formEntryObat.carapakai.required' => 'x/Hari wajib diisi.',
-                'formEntryObat.price.min' => 'Harga tidak valid.',
-                'formEntryObat.ket.max' => 'Keterangan maksimal 100 huruf.',
-                'formEntryObat.expDate.required' => 'Exp. Date wajib diisi.',
-                'formEntryObat.price.required' => 'Harga wajib diisi.',
-                'formEntryObat.price.numeric' => 'Harga harus berupa angka.',
-                'formEntryObat.kapsul.required' => 'Per minum wajib diisi.',
-                'formEntryObat.takar.required' => 'Takar wajib diisi.',
-                'formEntryObat.expDate.date_format' => 'Exp Date harus format dd/mm/yyyy.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {
@@ -522,14 +547,25 @@ new class extends Component {
                 'editRow.expDate' => 'required|date_format:d/m/Y',
             ],
             [
-                'editRow.qty.required' => 'Qty wajib diisi.',
-                'editRow.qty.min' => 'Qty minimal 1.',
-                'editRow.carapakai.required' => 'x/Hari wajib diisi.',
-                'editRow.kapsul.required' => 'Per minum wajib diisi.',
-                'editRow.takar.required' => 'Takar wajib diisi.',
-                'editRow.ket.max' => 'Keterangan maksimal 100 huruf.',
-                'editRow.expDate.required' => 'Exp. Date wajib diisi.',
+                'editRow.qty.required' => ':attribute wajib diisi.',
+                'editRow.qty.min' => ':attribute minimal 1.',
+                'editRow.qty.numeric' => ':attribute harus berupa angka.',
+                'editRow.carapakai.required' => ':attribute wajib diisi.',
+                'editRow.carapakai.max' => ':attribute maksimal :max karakter.',
+                'editRow.kapsul.required' => ':attribute wajib diisi.',
+                'editRow.kapsul.max' => ':attribute maksimal :max karakter.',
+                'editRow.takar.required' => ':attribute wajib diisi.',
+                'editRow.ket.max' => ':attribute maksimal 100 karakter.',
+                'editRow.expDate.required' => ':attribute wajib diisi.',
                 'editRow.expDate.date_format' => 'Format harus dd/mm/yyyy.',
+            ],
+            [
+                'editRow.qty' => 'Qty',
+                'editRow.carapakai' => 'x/Hari',
+                'editRow.kapsul' => 'Per minum',
+                'editRow.takar' => 'Takar',
+                'editRow.ket' => 'Keterangan',
+                'editRow.expDate' => 'Exp. Date',
             ],
         );
 
@@ -674,8 +710,14 @@ new class extends Component {
                 'bayar' => 'required|integer|min:0',
             ],
             [
-                'accId.required' => 'Akun kas belum dipilih.',
-                'bayar.required' => 'Nominal bayar belum diisi.',
+                'accId.required' => ':attribute belum dipilih.',
+                'bayar.required' => ':attribute belum diisi.',
+                'bayar.integer' => ':attribute harus angka bulat.',
+                'bayar.min' => ':attribute minimal :min.',
+            ],
+            [
+                'bayar' => 'Nominal bayar',
+                'accId' => 'Akun kas',
             ],
         );
 

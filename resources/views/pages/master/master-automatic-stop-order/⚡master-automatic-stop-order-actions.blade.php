@@ -139,7 +139,7 @@ new class extends Component {
     {
         Gate::authorize($this->formMode === 'create' ? 'master.automatic-stop-order.tambah' : 'master.automatic-stop-order.ubah');
 
-        $this->validate($this->rules(), $this->messages(), $this->validationAttributes());
+        $this->validate();
 
         $kode = mb_strtoupper(trim($this->form['golongan_kode']));
         $kembar = DB::table('rsmst_stop_order_golongans')
@@ -197,11 +197,23 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'integer'  => ':attribute harus bilangan bulat.',
-            'max'      => ':attribute terlalu panjang / besar.',
-            'min'      => ':attribute terlalu kecil.',
             'form.golongan_kode.regex' => 'Kode huruf/angka/garis bawah tanpa spasi (mis. KETOROLAK).',
+            'form.golongan_kode.required' => ':attribute wajib diisi.',
+            'form.golongan_kode.max' => ':attribute terlalu panjang / besar.',
+            'form.golongan_nama.required' => ':attribute wajib diisi.',
+            'form.golongan_nama.max' => ':attribute terlalu panjang / besar.',
+            'form.batas_hari.required' => ':attribute wajib diisi.',
+            'form.batas_hari.integer' => ':attribute harus bilangan bulat.',
+            'form.batas_hari.max' => ':attribute terlalu panjang / besar.',
+            'form.batas_hari.min' => ':attribute terlalu kecil.',
+            'form.urutan.required' => ':attribute wajib diisi.',
+            'form.urutan.integer' => ':attribute harus bilangan bulat.',
+            'form.urutan.max' => ':attribute terlalu panjang / besar.',
+            'form.urutan.min' => ':attribute terlalu kecil.',
+            'form.batas_minimal_hari.integer' => ':attribute harus bilangan bulat.',
+            'form.batas_minimal_hari.max' => ':attribute terlalu panjang / besar.',
+            'form.batas_minimal_hari.min' => ':attribute terlalu kecil.',
+            'form.keterangan.max' => ':attribute terlalu panjang / besar.',
         ];
     }
 

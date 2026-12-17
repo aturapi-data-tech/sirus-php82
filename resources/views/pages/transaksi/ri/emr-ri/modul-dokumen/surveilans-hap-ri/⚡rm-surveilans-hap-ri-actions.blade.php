@@ -168,9 +168,14 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
-            'max' => ':attribute maksimal :max karakter.',
+            'newForm.tanggal.required' => ':attribute wajib diisi.',
+            'newForm.tanggal.date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
+            'newForm.tglMulaiTirahBaring.required' => ':attribute wajib diisi.',
+            'newForm.tglMulaiTirahBaring.date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
+            'newForm.diagnosisAkhir.max' => ':attribute maksimal :max karakter.',
+            'newForm.catatan.max' => ':attribute maksimal :max karakter.',
+            'newForm.leukosit.numeric' => ':attribute harus berupa angka.',
+            'newForm.leukosit.min' => ':attribute minimal :min.',
         ];
     }
 

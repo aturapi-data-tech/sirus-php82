@@ -189,7 +189,11 @@ new class extends Component {
 
         $bersih = str_replace(['.', ',', ' '], '', trim((string) $nilai));
 
-        $validator = Validator::make(['jasa' => $bersih === '' ? null : $bersih], ['jasa' => 'bail|nullable|integer|min:0|max:999999999'], ['jasa.integer' => 'Jasa harus angka bulat.', 'jasa.min' => 'Jasa tidak boleh negatif.']);
+        $validator = Validator::make(['jasa' => $bersih === '' ? null : $bersih], ['jasa' => 'bail|nullable|integer|min:0|max:999999999'], [
+            'jasa.integer' => ':attribute harus angka bulat.',
+            'jasa.min' => ':attribute tidak boleh negatif.',
+            'jasa.max' => ':attribute maksimal :max.',
+        ], ['jasa' => 'Jasa']);
 
         if ($validator->fails()) {
             $this->dispatch('toast', type: 'error', message: $validator->errors()->first('jasa'));

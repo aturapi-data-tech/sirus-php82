@@ -135,10 +135,10 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'formEntryJasaKaryawan.jasaKaryawanId.required' => ':attribute harus diisi.',
+            'formEntryJasaKaryawan.jasaKaryawanId.required' => ':attribute wajib diisi.',
             'formEntryJasaKaryawan.jasaKaryawanId.exists' => ':attribute tidak valid.',
-            'formEntryJasaKaryawan.jasaKaryawanDesc.required' => ':attribute harus diisi.',
-            'formEntryJasaKaryawan.jasaKaryawanPrice.required' => ':attribute harus diisi.',
+            'formEntryJasaKaryawan.jasaKaryawanDesc.required' => ':attribute wajib diisi.',
+            'formEntryJasaKaryawan.jasaKaryawanPrice.required' => ':attribute wajib diisi.',
             'formEntryJasaKaryawan.jasaKaryawanPrice.numeric' => ':attribute harus berupa angka.',
             'formEntryJasaKaryawan.jasaKaryawanPrice.min' => ':attribute tidak boleh negatif.',
         ];
@@ -261,6 +261,22 @@ new class extends Component {
                 'acteDtl' => 'bail|required|numeric',
                 'rjNo' => 'bail|required|numeric',
             ],
+            [
+                'LainLainId.required' => ':attribute wajib diisi.',
+                'LainLainId.exists' => ':attribute tidak ditemukan.',
+                'LainLainPrice.required' => ':attribute wajib diisi.',
+                'LainLainPrice.numeric' => ':attribute harus berupa angka.',
+                'acteDtl.required' => ':attribute wajib diisi.',
+                'acteDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'LainLainId' => 'Lain-lain paket',
+                'LainLainPrice' => 'Tarif lain-lain paket',
+                'acteDtl' => 'Nomor baris jasa karyawan',
+                'rjNo' => 'Nomor kunjungan',
+            ],
         );
 
         if ($validator->fails()) {
@@ -316,6 +332,26 @@ new class extends Component {
                 'productPrice' => 'bail|required|numeric',
                 'acteDtl' => 'bail|required|numeric',
                 'rjNo' => 'bail|required|numeric',
+            ],
+            [
+                'productId.required' => ':attribute wajib diisi.',
+                'productId.exists' => ':attribute tidak ditemukan.',
+                'qty.required' => ':attribute wajib diisi.',
+                'qty.numeric' => ':attribute harus berupa angka.',
+                'qty.min' => ':attribute minimal :min.',
+                'productPrice.required' => ':attribute wajib diisi.',
+                'productPrice.numeric' => ':attribute harus berupa angka.',
+                'acteDtl.required' => ':attribute wajib diisi.',
+                'acteDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'productId' => 'Obat',
+                'qty' => 'Qty',
+                'productPrice' => 'Harga',
+                'acteDtl' => 'Nomor baris jasa karyawan',
+                'rjNo' => 'Nomor kunjungan',
             ],
         );
 

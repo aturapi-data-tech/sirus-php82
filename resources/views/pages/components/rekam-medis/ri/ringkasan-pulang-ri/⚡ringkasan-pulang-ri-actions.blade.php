@@ -282,6 +282,24 @@ new class extends Component {
         return '<table class="w-full" style="border-collapse: collapse;">' . "\n" . $rows . "\n" . '</table>';
     }
 
+    protected function rules(): array
+    {
+        return ['ringkasanPulang' => 'required|string|max:65000'];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'ringkasanPulang.required' => ':attribute wajib diisi.',
+            'ringkasanPulang.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return ['ringkasanPulang' => 'Ringkasan'];
+    }
+
     /* ═══════════════ SAVE ═══════════════ */
     public function save(): void
     {
@@ -300,10 +318,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            ['ringkasanPulang' => 'required|string|max:65000'],
-            ['ringkasanPulang.required' => 'Ringkasan harus diisi.'],
-        );
+        $this->validate();
 
         $dataRI = $this->findDataRI($this->riHdrNo);
         if (empty($dataRI)) {

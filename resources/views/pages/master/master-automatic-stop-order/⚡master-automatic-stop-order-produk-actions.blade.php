@@ -146,7 +146,7 @@ new class extends Component {
     {
         Gate::authorize($this->formMode === 'create' ? 'master.automatic-stop-order.tambah' : 'master.automatic-stop-order.ubah');
 
-        $this->validate($this->rules(), $this->messages(), $this->validationAttributes());
+        $this->validate();
 
         if ($this->formMode === 'create') {
             if (!DB::table('immst_products')->where('product_id', $this->form['product_id'])->exists()) {
@@ -195,11 +195,12 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'form.product_id.required' => 'Obat wajib dipilih dari daftar.',
-            'form.golongan_id.required'     => 'Golongan wajib dipilih.',
-            'form.golongan_id.integer'      => 'Golongan wajib dipilih.',
-            'form.golongan_id.min'          => 'Golongan wajib dipilih.',
-            'form.catatan.max'         => 'Catatan maksimal 300 karakter.',
+            'form.product_id.required' => ':attribute wajib dipilih dari daftar.',
+            'form.product_id.max' => ':attribute maksimal :max karakter.',
+            'form.golongan_id.required'     => ':attribute wajib dipilih.',
+            'form.golongan_id.integer'      => ':attribute wajib dipilih.',
+            'form.golongan_id.min'          => ':attribute wajib dipilih.',
+            'form.catatan.max'         => ':attribute maksimal 300 karakter.',
         ];
     }
 

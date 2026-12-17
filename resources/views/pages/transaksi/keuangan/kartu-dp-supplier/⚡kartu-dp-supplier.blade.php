@@ -89,6 +89,33 @@ new class extends Component {
             && (bool) auth()->user()?->can('keuangan.kartu-dp-supplier.ubah');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'saldoSebenarnya' => 'required|integer',
+            'alasan' => 'required|string|min:5|max:200',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'saldoSebenarnya.required' => ':attribute wajib diisi (boleh 0).',
+            'saldoSebenarnya.integer' => ':attribute harus angka.',
+            'alasan.required' => 'Alasan opname wajib diisi.',
+            'alasan.min' => ':attribute minimal 5 karakter.',
+            'alasan.max' => ':attribute maksimal 200 karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'saldoSebenarnya' => 'Saldo DP sebenarnya',
+            'alasan' => 'Alasan',
+        ];
+    }
+
     /* ── Opname: langkah 1 hitung selisih & konfirmasi ── */
     public function siapkanOpname(): void
     {
@@ -96,16 +123,7 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: 'Opname hanya untuk tahun berjalan (' . Carbon::now()->year . ') dan bagi yang memiliki akses opname.');
             return;
         }
-        $this->validate([
-            'saldoSebenarnya' => 'required|integer',
-            'alasan' => 'required|string|min:5|max:200',
-        ], [
-            'saldoSebenarnya.required' => 'Saldo DP sebenarnya wajib diisi (boleh 0).',
-            'saldoSebenarnya.integer' => 'Saldo DP sebenarnya harus angka.',
-            'alasan.required' => 'Alasan opname wajib diisi.',
-            'alasan.min' => 'Alasan minimal 5 karakter.',
-            'alasan.max' => 'Alasan maksimal 200 karakter.',
-        ]);
+        $this->validate();
 
         $sistem = SaldoDpSupplier::saldo($this->jenis, $this->suppId);
         $selisih = (int) $this->saldoSebenarnya - $sistem;

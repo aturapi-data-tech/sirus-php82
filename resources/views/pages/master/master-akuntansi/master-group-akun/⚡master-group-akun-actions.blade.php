@@ -85,11 +85,9 @@ new class extends Component {
         }
     }
 
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.group-akun.tambah' : 'master.group-akun.ubah');
-
-        $rules = [
+        return [
             'form.gra_id'     => $this->formMode === 'create'
                 ? 'required|string|max:25|regex:/^[A-Z0-9_-]+$/|unique:tkacc_gr_accountses,gra_id'
                 : 'required|string',
@@ -97,26 +95,39 @@ new class extends Component {
             'form.gra_status' => 'required|in:N,L',
             'form.dk_status'  => 'required|in:D,K',
         ];
+    }
 
-        $messages = [
+    protected function messages(): array
+    {
+        return [
             'form.gra_id.required' => 'ID Group Akun wajib diisi.',
             'form.gra_id.max'      => 'ID Group Akun maksimal 25 karakter.',
             'form.gra_id.regex'    => 'ID hanya boleh huruf besar/angka/underscore/dash.',
             'form.gra_id.unique'   => 'ID Group Akun sudah digunakan.',
-            'form.gra_desc.required' => 'Deskripsi wajib diisi.',
-            'form.gra_desc.max'      => 'Deskripsi maksimal 100 karakter.',
+            'form.gra_desc.required' => ':attribute wajib diisi.',
+            'form.gra_desc.max'      => ':attribute maksimal 100 karakter.',
             'form.gra_status.in'     => 'Tipe laporan hanya boleh N (Neraca) atau L (Laba-Rugi).',
+            'form.gra_status.required' => ':attribute wajib diisi.',
             'form.dk_status.in'      => 'Debit/Kredit hanya boleh D atau K.',
+            'form.dk_status.required' => ':attribute wajib diisi.',
         ];
+    }
 
-        $attributes = [
+    protected function validationAttributes(): array
+    {
+        return [
             'form.gra_id'     => 'ID Group',
             'form.gra_desc'   => 'Deskripsi',
             'form.gra_status' => 'Tipe Laporan',
             'form.dk_status'  => 'Debit/Kredit',
         ];
+    }
 
-        $this->validate($rules, $messages, $attributes);
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.group-akun.tambah' : 'master.group-akun.ubah');
+
+        $this->validate();
 
         $payload = [
             'gra_desc'   => mb_strtoupper($this->form['gra_desc']),

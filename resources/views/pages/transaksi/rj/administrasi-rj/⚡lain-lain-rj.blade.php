@@ -111,6 +111,36 @@ new class extends Component {
         $this->dispatch('focus-input-tarif-lainlain');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryLainLain.lainLainId' => 'bail|required|exists:rsmst_others,other_id',
+            'formEntryLainLain.lainLainDesc' => 'bail|required',
+            'formEntryLainLain.lainLainPrice' => 'bail|required|numeric|min:0',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryLainLain.lainLainId.required' => ':attribute wajib dipilih.',
+            'formEntryLainLain.lainLainId.exists' => ':attribute tidak valid.',
+            'formEntryLainLain.lainLainDesc.required' => ':attribute wajib diisi.',
+            'formEntryLainLain.lainLainPrice.required' => ':attribute wajib diisi.',
+            'formEntryLainLain.lainLainPrice.numeric' => ':attribute harus berupa angka.',
+            'formEntryLainLain.lainLainPrice.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryLainLain.lainLainPrice' => 'Tarif',
+            'formEntryLainLain.lainLainId' => 'Lain-lain',
+            'formEntryLainLain.lainLainDesc' => 'Deskripsi',
+        ];
+    }
+
     /* ===============================
      | INSERT LAIN-LAIN
      =============================== */
@@ -121,20 +151,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'formEntryLainLain.lainLainId' => 'bail|required|exists:rsmst_others,other_id',
-                'formEntryLainLain.lainLainDesc' => 'bail|required',
-                'formEntryLainLain.lainLainPrice' => 'bail|required|numeric|min:0',
-            ],
-            [
-                'formEntryLainLain.lainLainId.required' => 'Lain-lain harus dipilih.',
-                'formEntryLainLain.lainLainId.exists' => 'Lain-lain tidak valid.',
-                'formEntryLainLain.lainLainDesc.required' => 'Deskripsi harus diisi.',
-                'formEntryLainLain.lainLainPrice.required' => 'Tarif harus diisi.',
-                'formEntryLainLain.lainLainPrice.numeric' => 'Tarif harus berupa angka.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {
@@ -208,8 +225,12 @@ new class extends Component {
         $this->validate(
             ['editRow.lainLainPrice' => 'bail|required|numeric|min:0'],
             [
-                'editRow.lainLainPrice.required' => 'Tarif harus diisi.',
-                'editRow.lainLainPrice.numeric' => 'Tarif harus berupa angka.',
+                'editRow.lainLainPrice.required' => ':attribute wajib diisi.',
+                'editRow.lainLainPrice.numeric' => ':attribute harus berupa angka.',
+                'editRow.lainLainPrice.min' => ':attribute minimal :min.',
+            ],
+            [
+                'editRow.lainLainPrice' => 'Tarif',
             ],
         );
 

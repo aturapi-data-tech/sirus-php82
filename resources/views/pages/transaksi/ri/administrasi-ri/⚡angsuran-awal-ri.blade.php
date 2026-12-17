@@ -188,14 +188,24 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'formEntry.tanggal.required'    => 'Tanggal harus diisi.',
+            'formEntry.tanggal.required'    => ':attribute wajib diisi.',
             'formEntry.tanggal.date_format' => 'Format tanggal: dd/mm/yyyy hh:mm:ss.',
-            'formEntry.shift.required'      => 'Shift belum dipilih.',
-            'formEntry.shift.in'            => 'Shift tidak valid.',
-            'formEntry.accId.required'      => 'Akun kas belum dipilih.',
+            'formEntry.shift.required'      => ':attribute belum dipilih.',
+            'formEntry.shift.in'            => ':attribute tidak valid.',
+            'formEntry.accId.required'      => ':attribute belum dipilih.',
             'formEntry.nominal.required'    => 'Nominal titipan masih kosong.',
-            'formEntry.nominal.integer'     => 'Nominal harus berupa angka.',
+            'formEntry.nominal.integer'     => ':attribute harus berupa angka.',
             'formEntry.nominal.min'         => 'Nominal titipan harus lebih dari 0.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntry.tanggal' => 'Tanggal',
+            'formEntry.shift' => 'Shift',
+            'formEntry.accId' => 'Akun kas',
+            'formEntry.nominal' => 'Nominal',
         ];
     }
 

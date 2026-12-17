@@ -285,7 +285,14 @@ new class extends Component {
                     ? ['required', 'date_format:d/m/Y', 'before_or_equal:today']
                     : ['required', 'integer', 'min:0', 'max:120'],
             ],
-            [],
+            [
+                'required' => ':attribute wajib diisi.',
+                'date_format' => 'Format :attribute harus dd/mm/yyyy.',
+                'before_or_equal' => ':attribute tidak boleh sesudah hari ini.',
+                'integer' => ':attribute harus angka bulat.',
+                'min' => ':attribute minimal :min.',
+                'max' => ':attribute maksimal :max.',
+            ],
             [
                 "formRiwayat.{$jenis}.snomedCode" => 'Kode SNOMED',
                 "formRiwayat.{$jenis}.tglMulai" => 'Mulai Diderita',
@@ -339,7 +346,12 @@ new class extends Component {
                 'formKeluarga.snomedCode' => ['required'],
                 'formKeluarga.keterangan' => ['nullable', 'string', 'max:200'],
             ],
-            [],
+            [
+                'formKeluarga.hubungan.required' => ':attribute wajib diisi.',
+                'formKeluarga.hubungan.in' => ':attribute tidak valid.',
+                'formKeluarga.snomedCode.required' => ':attribute wajib diisi.',
+                'formKeluarga.keterangan.max' => ':attribute maksimal :max karakter.',
+            ],
             ['formKeluarga.hubungan' => 'Hubungan Keluarga', 'formKeluarga.snomedCode' => 'Kode SNOMED', 'formKeluarga.keterangan' => 'Keterangan'],
         );
 
@@ -392,7 +404,13 @@ new class extends Component {
                 'formObat.status' => ['required', 'in:' . implode(',', array_keys(RiwayatPengobatan::STATUS))],
                 'formObat.aturanPakai' => ['nullable', 'string', 'max:200'],
             ],
-            ['formObat.kfaCode.required' => 'Obat ini belum punya kode KFA di master obat.'],
+            [
+                'formObat.kfaCode.required' => 'Obat ini belum punya kode KFA di master obat.',
+                'formObat.productId.required' => ':attribute wajib diisi.',
+                'formObat.status.required' => ':attribute wajib diisi.',
+                'formObat.status.in' => ':attribute tidak valid.',
+                'formObat.aturanPakai.max' => ':attribute maksimal :max karakter.',
+            ],
             ['formObat.productId' => 'Obat', 'formObat.kfaCode' => 'Kode KFA', 'formObat.status' => 'Status Konsumsi', 'formObat.aturanPakai' => 'Aturan Pakai'],
         );
 
@@ -470,7 +488,13 @@ new class extends Component {
                 'formAlergi.kode' => ['required'],
                 'formAlergi.keparahan' => ['required', 'in:' . implode(',', array_keys(AlergiAlergen::KEPARAHAN))],
             ],
-            ['formAlergi.kode.required' => $obat ? 'Pilih obat yang sudah punya kode KFA di master obat.' : 'Pilih kode SNOMED alergen.'],
+            [
+                'formAlergi.kode.required' => $obat ? 'Pilih obat yang sudah punya kode KFA di master obat.' : 'Pilih kode SNOMED alergen.',
+                'formAlergi.jenis.required' => ':attribute wajib diisi.',
+                'formAlergi.jenis.in' => ':attribute tidak valid.',
+                'formAlergi.keparahan.required' => ':attribute wajib diisi.',
+                'formAlergi.keparahan.in' => ':attribute tidak valid.',
+            ],
             ['formAlergi.jenis' => 'Jenis Alergi', 'formAlergi.kode' => $obat ? 'Obat (KFA)' : 'Alergen (SNOMED)', 'formAlergi.keparahan' => 'Tingkat Keparahan'],
         );
 

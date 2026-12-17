@@ -229,18 +229,9 @@ new class extends Component {
         $this->penanganan['jamInformasi'] = Carbon::now(config('app.timezone'))->format('H:i');
     }
 
-    /* ══════════════════════ SIMPAN ══════════════════════ */
-
-    public function save(): void
+    protected function rules(): array
     {
-        if (! $this->siapDipakai) {
-            $this->dispatch('toast', type: 'error', message: 'Tabel laporan down time belum dipasang.');
-
-            return;
-        }
-
-        // validate() DULUAN — guard sebelum validasi menyembunyikan field merah.
-        $this->validateWithToast([
+        return [
             'kejadian.jenis' => ['required', 'in:' . implode(',', array_keys(PelaporanDowntimeOptions::JENIS))],
             'kejadian.noLog' => ['nullable', 'string', 'max:50'],
             'kejadian.waktuMulai' => ['required', 'date_format:' . SuhuRuangServerOptions::FORMAT_WAKTU],
@@ -265,15 +256,42 @@ new class extends Component {
             'evaluasi.penanggungJawab' => ['nullable', 'string', 'max:100'],
             'evaluasi.targetSelesai' => ['nullable', 'date_format:d/m/Y'],
             'evaluasi.statusBackup' => ['nullable', 'string', 'max:255'],
-        ], [
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
             'kejadian.waktuMulai.required' => 'Waktu mulai down time wajib diisi.',
-            'kejadian.waktuMulai.date_format' => 'Waktu mulai harus berformat dd/mm/yyyy HH:MM:SS.',
-            'kejadian.waktuPulih.date_format' => 'Waktu pulih harus berformat dd/mm/yyyy HH:MM:SS.',
-            'kejadian.jenis.in' => 'Jenis waktu henti tidak dikenal.',
-            'kejadian.lingkup.in' => 'Lingkup gangguan tidak dikenal.',
-            'pelaporan.mediaLaporan.in' => 'Media laporan tidak dikenal.',
-            'evaluasi.targetSelesai.date_format' => 'Target selesai harus berformat dd/mm/yyyy.',
-        ], [
+            'kejadian.waktuMulai.date_format' => ':attribute harus berformat dd/mm/yyyy HH:MM:SS.',
+            'kejadian.waktuPulih.date_format' => ':attribute harus berformat dd/mm/yyyy HH:MM:SS.',
+            'kejadian.jenis.in' => ':attribute tidak dikenal.',
+            'kejadian.jenis.required' => ':attribute wajib diisi.',
+            'kejadian.lingkup.in' => ':attribute tidak dikenal.',
+            'kejadian.lingkup.required' => ':attribute wajib diisi.',
+            'pelaporan.mediaLaporan.in' => ':attribute tidak dikenal.',
+            'pelaporan.mediaLaporan.required' => ':attribute wajib diisi.',
+            'evaluasi.targetSelesai.date_format' => ':attribute harus berformat dd/mm/yyyy.',
+            'kejadian.noLog.max' => ':attribute maksimal :max karakter.',
+            'pelaporan.dilaporkanOleh.max' => ':attribute maksimal :max karakter.',
+            'pelaporan.gejalaAwal.max' => ':attribute maksimal :max karakter.',
+            'penanganan.penyebab.max' => ':attribute maksimal :max karakter.',
+            'penanganan.estimasiPemulihan.max' => ':attribute maksimal :max karakter.',
+            'penanganan.tindakan.max' => ':attribute maksimal :max karakter.',
+            'dampak.*.jumlah.max' => ':attribute maksimal :max karakter.',
+            'dampak.*.catatan.max' => ':attribute maksimal :max karakter.',
+            'evaluasi.akarMasalah.max' => ':attribute maksimal :max karakter.',
+            'evaluasi.rencanaTindakLanjut.max' => ':attribute maksimal :max karakter.',
+            'evaluasi.penanggungJawab.max' => ':attribute maksimal :max karakter.',
+            'evaluasi.statusBackup.max' => ':attribute maksimal :max karakter.',
+            'pelaporan.jamLaporanDiterima.date_format' => 'Format :attribute harus hh:mm.',
+            'penanganan.jamInformasi.date_format' => 'Format :attribute harus hh:mm.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
             'kejadian.jenis' => 'Jenis waktu henti',
             'kejadian.noLog' => 'No. Log',
             'kejadian.waktuMulai' => 'Waktu mulai',
@@ -292,7 +310,23 @@ new class extends Component {
             'evaluasi.penanggungJawab' => 'Penanggung jawab',
             'evaluasi.targetSelesai' => 'Target selesai',
             'evaluasi.statusBackup' => 'Status pencadangan terakhir',
-        ]);
+            'dampak.*.jumlah' => 'Jumlah',
+            'dampak.*.catatan' => 'Catatan',
+        ];
+    }
+
+    /* ══════════════════════ SIMPAN ══════════════════════ */
+
+    public function save(): void
+    {
+        if (! $this->siapDipakai) {
+            $this->dispatch('toast', type: 'error', message: 'Tabel laporan down time belum dipasang.');
+
+            return;
+        }
+
+        // validate() DULUAN — guard sebelum validasi menyembunyikan field merah.
+        $this->validateWithToast();
 
         // Keduanya bertanggal penuh, jadi gangguan yang melewati tengah malam
         // tetap sah — yang ditolak hanya pulih SEBELUM mulai, yang pasti salah ketik.

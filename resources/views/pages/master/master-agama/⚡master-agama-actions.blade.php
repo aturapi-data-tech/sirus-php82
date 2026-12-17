@@ -86,34 +86,43 @@ new class extends Component {
         }
     }
 
-    // ─── Save ─────────────────────────────────────────────────────────────────
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.agama.tambah' : 'master.agama.ubah');
-
-        $rules = [
+        return [
             'form.rel_id'   => $this->formMode === 'create'
                 ? 'required|integer|min:1|max:99|unique:rsmst_religions,rel_id'
                 : 'required|integer',
             'form.rel_desc' => 'required|string|max:15',
         ];
+    }
 
-        $messages = [
-            'form.rel_id.required' => 'ID Agama wajib diisi.',
-            'form.rel_id.integer'  => 'ID Agama harus berupa angka.',
-            'form.rel_id.min'      => 'ID Agama minimal 1.',
-            'form.rel_id.max'      => 'ID Agama maksimal 99.',
-            'form.rel_id.unique'   => 'ID Agama sudah digunakan.',
-            'form.rel_desc.required' => 'Nama Agama wajib diisi.',
-            'form.rel_desc.max'      => 'Nama Agama maksimal 15 karakter.',
+    protected function messages(): array
+    {
+        return [
+            'form.rel_id.required' => ':attribute wajib diisi.',
+            'form.rel_id.integer'  => ':attribute harus berupa angka.',
+            'form.rel_id.min'      => ':attribute minimal 1.',
+            'form.rel_id.max'      => ':attribute maksimal 99.',
+            'form.rel_id.unique'   => ':attribute sudah digunakan.',
+            'form.rel_desc.required' => ':attribute wajib diisi.',
+            'form.rel_desc.max'      => ':attribute maksimal 15 karakter.',
         ];
+    }
 
-        $attributes = [
+    protected function validationAttributes(): array
+    {
+        return [
             'form.rel_id'   => 'ID Agama',
             'form.rel_desc' => 'Nama Agama',
         ];
+    }
 
-        $this->validate($rules, $messages, $attributes);
+    // ─── Save ─────────────────────────────────────────────────────────────────
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.agama.tambah' : 'master.agama.ubah');
+
+        $this->validate();
 
         $payload = ['rel_desc' => mb_strtoupper($this->form['rel_desc'])];
 

@@ -63,6 +63,32 @@ new class extends Component {
         $this->outDtlRows = $rows->map(fn($r) => (array) $r)->toArray();
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formOutDtl.laboutDesc' => 'required|string|max:1000',
+            'formOutDtl.laboutPrice' => 'nullable|numeric|min:0',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formOutDtl.laboutDesc.required' => ':attribute wajib diisi.',
+            'formOutDtl.laboutDesc.max' => ':attribute maksimal :max karakter.',
+            'formOutDtl.laboutPrice.numeric' => ':attribute harus berupa angka.',
+            'formOutDtl.laboutPrice.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formOutDtl.laboutDesc' => 'Deskripsi pemeriksaan',
+            'formOutDtl.laboutPrice' => 'Tarif',
+        ];
+    }
+
     /* =======================
      | ADD OUT DTL
      * ======================= */
@@ -77,13 +103,7 @@ new class extends Component {
 
         // Saat P hanya insert item (desc), hasil diisi nanti saat C
 
-        $this->validate([
-            'formOutDtl.laboutDesc' => 'required|string|max:1000',
-            'formOutDtl.laboutPrice' => 'nullable|numeric|min:0',
-        ], [
-            'formOutDtl.laboutDesc.required' => 'Deskripsi pemeriksaan harus diisi.',
-            'formOutDtl.laboutPrice.numeric' => 'Tarif harus berupa angka.',
-        ]);
+        $this->validate();
 
         try {
             $dtlNo = DB::scalar('SELECT NVL(TO_NUMBER(MAX(labout_dtl)) + 1, 1) FROM lbtxn_checkupoutdtls');

@@ -355,9 +355,26 @@ new class extends Component {
     protected function messages(): array
     {
         return [
+            'observasiLanjutan.sistolik.required' => ':attribute wajib diisi.',
+            'observasiLanjutan.sistolik.numeric' => ':attribute harus berupa angka.',
+            'observasiLanjutan.distolik.required' => ':attribute wajib diisi.',
+            'observasiLanjutan.distolik.numeric' => ':attribute harus berupa angka.',
+            'observasiLanjutan.frekuensiNafas.required' => ':attribute wajib diisi.',
+            'observasiLanjutan.frekuensiNafas.numeric' => ':attribute harus berupa angka.',
+            'observasiLanjutan.frekuensiNadi.required' => ':attribute wajib diisi.',
+            'observasiLanjutan.frekuensiNadi.numeric' => ':attribute harus berupa angka.',
+            'observasiLanjutan.suhu.required' => ':attribute wajib diisi.',
+            'observasiLanjutan.suhu.numeric' => ':attribute harus berupa angka.',
+            'observasiLanjutan.spo2.required' => ':attribute wajib diisi.',
+            'observasiLanjutan.spo2.numeric' => ':attribute harus berupa angka.',
+            'observasiLanjutan.waktuPemeriksaan.required' => ':attribute wajib diisi.',
+            'observasiLanjutan.waktuPemeriksaan.date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
+            'observasiLanjutan.pemeriksa.required' => ':attribute wajib diisi.',
+            'observasiLanjutan.spo2Skala2.numeric' => ':attribute harus berupa angka.',
+
+            // Isian EWS tambahan berasal dari master (kodenya tidak tetap), jadi pesannya per aturan.
             'required' => ':attribute wajib diisi.',
             'numeric' => ':attribute harus berupa angka.',
-            'date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
         ];
     }
 

@@ -327,9 +327,27 @@ new class extends Component {
     protected function messages(): array
     {
         return [
+            'jenisObservasi.required' => ':attribute wajib diisi.',
+            'jenisObservasi.in' => ':attribute tidak dikenal.',
+            'formEntryObservasi.waktuPemeriksaan.required' => ':attribute wajib diisi.',
+            'formEntryObservasi.waktuPemeriksaan.date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'formEntryObservasi.sistolik.required' => ':attribute wajib diisi.',
+            'formEntryObservasi.sistolik.numeric' => ':attribute harus berupa angka.',
+            'formEntryObservasi.distolik.required' => ':attribute wajib diisi.',
+            'formEntryObservasi.distolik.numeric' => ':attribute harus berupa angka.',
+            'formEntryObservasi.frekuensiNafas.required' => ':attribute wajib diisi.',
+            'formEntryObservasi.frekuensiNafas.numeric' => ':attribute harus berupa angka.',
+            'formEntryObservasi.frekuensiNadi.required' => ':attribute wajib diisi.',
+            'formEntryObservasi.frekuensiNadi.numeric' => ':attribute harus berupa angka.',
+            'formEntryObservasi.suhu.required' => ':attribute wajib diisi.',
+            'formEntryObservasi.suhu.numeric' => ':attribute harus berupa angka.',
+            'formEntryObservasi.spo2.required' => ':attribute wajib diisi.',
+            'formEntryObservasi.spo2.numeric' => ':attribute harus berupa angka.',
+            'formEntryObservasi.spo2Skala2.numeric' => ':attribute harus berupa angka.',
+
+            // Isian EWS tambahan & Intensif berasal dari master/daftar pilihan (kodenya tidak tetap), jadi pesannya per aturan.
             'required' => ':attribute wajib diisi.',
             'numeric' => ':attribute harus berupa angka.',
-            'date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
             'between' => ':attribute harus antara :min dan :max.',
             'max' => ':attribute maksimal :max karakter.',
             'in' => ':attribute tidak dikenal.',

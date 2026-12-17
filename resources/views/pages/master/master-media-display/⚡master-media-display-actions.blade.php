@@ -119,17 +119,24 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'form.judul.required' => 'Judul wajib diisi.',
-            'form.urutan.required' => 'Urutan wajib diisi.',
-            'form.urutan.integer' => 'Urutan harus angka.',
-            'form.durasiDetik.required' => 'Durasi wajib diisi.',
-            'form.durasiDetik.min' => 'Durasi minimal 1 detik.',
-            'form.durasiDetik.max' => 'Durasi maksimal 600 detik.',
-            'form.tglSelesai.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
+            'form.judul.required' => ':attribute wajib diisi.',
+            'form.judul.max' => ':attribute maksimal :max karakter.',
+            'form.urutan.required' => ':attribute wajib diisi.',
+            'form.urutan.integer' => ':attribute harus angka.',
+            'form.durasiDetik.required' => ':attribute wajib diisi.',
+            'form.durasiDetik.min' => ':attribute minimal 1 detik.',
+            'form.durasiDetik.max' => ':attribute maksimal 600 detik.',
+            'form.durasiDetik.integer' => ':attribute harus angka bulat.',
+            'form.tglSelesai.after_or_equal' => ':attribute tidak boleh sebelum tanggal mulai.',
+            'form.tglSelesai.date' => ':attribute bukan tanggal yang valid.',
             'fileMedia.required' => 'Pilih berkas video atau foto.',
             'fileMedia.mimes' => 'Format harus MP4/WEBM (video) atau JPG/PNG/WEBP (foto).',
             'fileMedia.max' => 'Video maksimal ' . (MediaDisplay::MAKS_VIDEO_KB / 1024) . ' MB.',
             'fileMedia.uploaded' => 'Berkas gagal diunggah — kemungkinan melebihi batas unggah server.',
+            'fileMedia.file' => ':attribute harus berupa berkas.',
+            'form.urutan.max' => ':attribute maksimal :max.',
+            'form.urutan.min' => ':attribute minimal :min.',
+            'form.tglMulai.date' => ':attribute bukan tanggal yang valid.',
         ];
     }
 

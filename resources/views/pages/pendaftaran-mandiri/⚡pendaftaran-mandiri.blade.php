@@ -58,8 +58,9 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
             'nik.regex' => ':attribute harus 16 digit angka.',
+            'nik.required' => ':attribute wajib diisi.',
+            'tglLahir.required' => ':attribute wajib diisi.',
         ];
     }
 

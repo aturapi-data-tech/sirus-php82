@@ -98,8 +98,8 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'exists' => ':attribute tidak ditemukan di master.',
+            'klaimId.required' => ':attribute wajib diisi.',
+            'klaimId.exists' => ':attribute tidak ditemukan di master.',
         ];
     }
 

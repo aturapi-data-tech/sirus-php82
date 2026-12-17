@@ -43,17 +43,32 @@ new class extends Component {
         $this->reset(['selectedSource', 'selectedDtl', 'selectedRefNo', 'fotoFile']);
     }
 
+    protected function rules(): array
+    {
+        return ['fotoFile' => 'required|file|mimes:pdf,jpg,jpeg|max:5120'];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'fotoFile.required' => 'File foto wajib dipilih.',
+            'fotoFile.mimes' => 'Format harus PDF atau JPG.',
+            'fotoFile.max' => 'Ukuran maksimal 5 MB.',
+            'fotoFile.file' => ':attribute harus berupa berkas.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'fotoFile' => 'Berkas foto',
+        ];
+    }
+
     #[Authorize('penunjang.radiologi.upload.ubah')]
     public function uploadFoto(): void
     {
-        $this->validateWithToast(
-            ['fotoFile' => 'required|file|mimes:pdf,jpg,jpeg|max:5120'],
-            [
-                'fotoFile.required' => 'File foto harus dipilih.',
-                'fotoFile.mimes' => 'Format harus PDF atau JPG.',
-                'fotoFile.max' => 'Ukuran maksimal 5 MB.',
-            ],
-        );
+        $this->validateWithToast();
 
         // Standar private disk: storage/app/private/upload/penunjang/radiologi/{dmYHis.ext}
         // (foto + hasil bacaan share folder yang sama — terhubung ke 1 share rad_path)

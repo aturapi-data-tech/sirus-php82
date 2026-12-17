@@ -102,35 +102,66 @@ new class extends Component {
         }
     }
 
+    protected function rules(): array
+    {
+        return [
+            'form.int_name' => 'required|string|max:100',
+            'form.int_city' => 'nullable|string|max:100',
+            'form.int_address' => 'nullable|string|max:300',
+            'form.int_phone1' => 'nullable|string|max:25',
+            'form.int_phone2' => 'nullable|string|max:25',
+            'form.int_fax' => 'nullable|string|max:25',
+            'form.int_dir' => 'nullable|string|max:100',
+            'form.app_desc' => 'nullable|string|max:100',
+            'form.auto_ppn_status' => 'required|in:0,1',
+            'form.ppn_value' => 'nullable|numeric|min:0|max:100',
+            'form.rcvupdate_cost_price' => 'required|in:Y,N',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'form.int_name.required' => ':attribute wajib diisi.',
+            'form.int_name.max' => ':attribute maksimal 100 karakter.',
+            'form.int_address.max' => ':attribute maksimal 300 karakter.',
+            'form.int_phone1.max' => ':attribute maksimal 25 karakter.',
+            'form.int_phone2.max' => ':attribute maksimal 25 karakter.',
+            'form.int_fax.max' => ':attribute maksimal 25 karakter.',
+            'form.ppn_value.numeric' => ':attribute harus berupa angka.',
+            'form.ppn_value.min' => ':attribute tidak boleh negatif.',
+            'form.ppn_value.max' => ':attribute maksimal 100%.',
+            'form.int_city.max' => ':attribute maksimal :max karakter.',
+            'form.int_dir.max' => ':attribute maksimal :max karakter.',
+            'form.app_desc.max' => ':attribute maksimal :max karakter.',
+            'form.auto_ppn_status.required' => ':attribute wajib diisi.',
+            'form.auto_ppn_status.in' => ':attribute tidak valid.',
+            'form.rcvupdate_cost_price.required' => ':attribute wajib diisi.',
+            'form.rcvupdate_cost_price.in' => ':attribute tidak valid.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'form.int_city' => 'Kota',
+            'form.int_dir' => 'Nama direktur',
+            'form.app_desc' => 'Judul aplikasi',
+            'form.auto_ppn_status' => 'Status PPN otomatis',
+            'form.rcvupdate_cost_price' => 'Perbarui harga beli saat penerimaan',
+            'form.int_name' => 'Nama rumah sakit',
+            'form.int_address' => 'Alamat',
+            'form.int_phone1' => 'Telepon',
+            'form.int_phone2' => 'Telepon 2',
+            'form.int_fax' => 'Fax',
+            'form.ppn_value' => 'PPN',
+        ];
+    }
+
     #[Authorize('master.identitas.ubah')]
     public function simpan(): void
     {
-        $this->validate(
-            [
-                'form.int_name' => 'required|string|max:100',
-                'form.int_city' => 'nullable|string|max:100',
-                'form.int_address' => 'nullable|string|max:300',
-                'form.int_phone1' => 'nullable|string|max:25',
-                'form.int_phone2' => 'nullable|string|max:25',
-                'form.int_fax' => 'nullable|string|max:25',
-                'form.int_dir' => 'nullable|string|max:100',
-                'form.app_desc' => 'nullable|string|max:100',
-                'form.auto_ppn_status' => 'required|in:0,1',
-                'form.ppn_value' => 'nullable|numeric|min:0|max:100',
-                'form.rcvupdate_cost_price' => 'required|in:Y,N',
-            ],
-            [
-                'form.int_name.required' => 'Nama rumah sakit wajib diisi.',
-                'form.int_name.max' => 'Nama rumah sakit maksimal 100 karakter.',
-                'form.int_address.max' => 'Alamat maksimal 300 karakter.',
-                'form.int_phone1.max' => 'Telepon maksimal 25 karakter.',
-                'form.int_phone2.max' => 'Telepon 2 maksimal 25 karakter.',
-                'form.int_fax.max' => 'Fax maksimal 25 karakter.',
-                'form.ppn_value.numeric' => 'PPN harus berupa angka.',
-                'form.ppn_value.min' => 'PPN tidak boleh negatif.',
-                'form.ppn_value.max' => 'PPN maksimal 100%.',
-            ],
-        );
+        $this->validate();
 
         try {
             // Tabel setelan satu baris — tanpa PK, jadi update tanpa where.

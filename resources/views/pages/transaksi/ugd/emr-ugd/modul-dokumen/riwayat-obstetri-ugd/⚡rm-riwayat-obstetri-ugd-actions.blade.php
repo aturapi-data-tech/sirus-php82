@@ -64,7 +64,19 @@ new class extends Component {
 
     protected function messages(): array
     {
-        return [];
+        return [
+            'barisKehamilan.required' => ':attribute wajib diisi.',
+            'barisKehamilan.max' => ':attribute maksimal :max karakter.',
+            'barisCaraPersalinan.max' => ':attribute maksimal :max karakter.',
+            'barisTempat.max' => ':attribute maksimal :max karakter.',
+            'barisPenolong.max' => ':attribute maksimal :max karakter.',
+            'barisKomplikasi.max' => ':attribute maksimal :max karakter.',
+            'barisJenisKelaminAnak.max' => ':attribute maksimal :max karakter.',
+            'barisKeadaanAnak.max' => ':attribute maksimal :max karakter.',
+            'barisUmurAnak.max' => ':attribute maksimal :max karakter.',
+            'barisKeterangan.max' => ':attribute maksimal :max karakter.',
+            'barisBbl.numeric' => ':attribute harus berupa angka.',
+        ];
     }
 
     /* ===============================

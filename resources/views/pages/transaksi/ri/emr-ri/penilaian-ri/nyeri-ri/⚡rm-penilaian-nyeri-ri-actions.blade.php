@@ -208,6 +208,78 @@ new class extends Component {
         $this->formEntryNyeri['nyeri']['nyeriKet'] = NyeriOptions::interpretasi($this->formEntryNyeri['nyeri']['nyeriMetode']['nyeriMetode'] ?? '', $this->formEntryNyeri['nyeri']['nyeriMetode']['nyeriMetodeScore'] ?? null)['label'];
     }
 
+    protected function rules(): array
+    {
+        // Skor divalidasi terhadap rentang skala yang dipilih — BPS 3–12, NIPS 0–7,
+        // CPOT 0–8, sisanya 0–10. Tanpa ini skor di luar akal (mis. 50) ikut tersimpan.
+        $rentang = NyeriOptions::rentang($this->formEntryNyeri['nyeri']['nyeriMetode']['nyeriMetode'] ?? '');
+
+        return [
+            'formEntryNyeri.nyeri.nyeri' => 'required|in:Ya,Tidak',
+            'formEntryNyeri.tglPenilaian' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryNyeri.nyeri.nyeriMetode.nyeriMetode' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|in:' . implode(',', array_keys(NyeriOptions::SKALA)),
+            'formEntryNyeri.nyeri.nyeriMetode.nyeriMetodeScore' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:' . $rentang['min'] . '|max:' . $rentang['max'],
+            'formEntryNyeri.nyeri.sistolik' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:0|max:300',
+            'formEntryNyeri.nyeri.distolik' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:0|max:200',
+            'formEntryNyeri.nyeri.frekuensiNafas' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:0|max:100',
+            'formEntryNyeri.nyeri.frekuensiNadi' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:0|max:200',
+            'formEntryNyeri.nyeri.suhu' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:30|max:45',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryNyeri.nyeri.nyeri.required' => ':attribute wajib diisi.',
+            'formEntryNyeri.nyeri.nyeri.in' => ':attribute harus salah satu dari: :values.',
+            'formEntryNyeri.tglPenilaian.required' => ':attribute wajib diisi.',
+            'formEntryNyeri.tglPenilaian.date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'formEntryNyeri.nyeri.nyeriMetode.nyeriMetode.required_if' => ':attribute wajib diisi saat Status Nyeri = Ya.',
+            'formEntryNyeri.nyeri.nyeriMetode.nyeriMetode.in' => ':attribute harus salah satu dari: :values.',
+            'formEntryNyeri.nyeri.nyeriMetode.nyeriMetodeScore.required_if' => ':attribute wajib diisi saat Status Nyeri = Ya.',
+            'formEntryNyeri.nyeri.nyeriMetode.nyeriMetodeScore.numeric' => ':attribute harus berupa angka.',
+            'formEntryNyeri.nyeri.nyeriMetode.nyeriMetodeScore.min' => ':attribute minimal :min.',
+            'formEntryNyeri.nyeri.nyeriMetode.nyeriMetodeScore.max' => ':attribute maksimal :max.',
+            'formEntryNyeri.nyeri.sistolik.required_if' => ':attribute wajib diisi saat Status Nyeri = Ya.',
+            'formEntryNyeri.nyeri.sistolik.numeric' => ':attribute harus berupa angka.',
+            'formEntryNyeri.nyeri.sistolik.min' => ':attribute minimal :min.',
+            'formEntryNyeri.nyeri.sistolik.max' => ':attribute maksimal :max.',
+            'formEntryNyeri.nyeri.distolik.required_if' => ':attribute wajib diisi saat Status Nyeri = Ya.',
+            'formEntryNyeri.nyeri.distolik.numeric' => ':attribute harus berupa angka.',
+            'formEntryNyeri.nyeri.distolik.min' => ':attribute minimal :min.',
+            'formEntryNyeri.nyeri.distolik.max' => ':attribute maksimal :max.',
+            'formEntryNyeri.nyeri.frekuensiNafas.required_if' => ':attribute wajib diisi saat Status Nyeri = Ya.',
+            'formEntryNyeri.nyeri.frekuensiNafas.numeric' => ':attribute harus berupa angka.',
+            'formEntryNyeri.nyeri.frekuensiNafas.min' => ':attribute minimal :min.',
+            'formEntryNyeri.nyeri.frekuensiNafas.max' => ':attribute maksimal :max.',
+            'formEntryNyeri.nyeri.frekuensiNadi.required_if' => ':attribute wajib diisi saat Status Nyeri = Ya.',
+            'formEntryNyeri.nyeri.frekuensiNadi.numeric' => ':attribute harus berupa angka.',
+            'formEntryNyeri.nyeri.frekuensiNadi.min' => ':attribute minimal :min.',
+            'formEntryNyeri.nyeri.frekuensiNadi.max' => ':attribute maksimal :max.',
+            'formEntryNyeri.nyeri.suhu.required_if' => ':attribute wajib diisi saat Status Nyeri = Ya.',
+            'formEntryNyeri.nyeri.suhu.numeric' => ':attribute harus berupa angka.',
+            'formEntryNyeri.nyeri.suhu.min' => ':attribute minimal :min.',
+            'formEntryNyeri.nyeri.suhu.max' => ':attribute maksimal :max.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        $metode = $this->formEntryNyeri['nyeri']['nyeriMetode']['nyeriMetode'] ?? '';
+
+        return [
+            'formEntryNyeri.nyeri.nyeri' => 'Status Nyeri',
+            'formEntryNyeri.tglPenilaian' => 'Tanggal Penilaian',
+            'formEntryNyeri.nyeri.nyeriMetode.nyeriMetode' => 'Metode Penilaian',
+            'formEntryNyeri.nyeri.nyeriMetode.nyeriMetodeScore' => 'Skor ' . ($metode ?: 'Nyeri'),
+            'formEntryNyeri.nyeri.sistolik' => 'Sistolik',
+            'formEntryNyeri.nyeri.distolik' => 'Diastolik',
+            'formEntryNyeri.nyeri.frekuensiNafas' => 'Frekuensi Nafas',
+            'formEntryNyeri.nyeri.frekuensiNadi' => 'Frekuensi Nadi',
+            'formEntryNyeri.nyeri.suhu' => 'Suhu',
+        ];
+    }
+
     #[On('save-rm-penilaian-nyeri-ri')]
     public function addAssessmentNyeri(): void
     {
@@ -224,44 +296,9 @@ new class extends Component {
             $this->setTglPenilaianNyeri();
         }
 
-        // Skor divalidasi terhadap rentang skala yang dipilih — BPS 3–12, NIPS 0–7,
-        // CPOT 0–8, sisanya 0–10. Tanpa ini skor di luar akal (mis. 50) ikut tersimpan.
         $metode = $this->formEntryNyeri['nyeri']['nyeriMetode']['nyeriMetode'] ?? '';
-        $rentang = NyeriOptions::rentang($metode);
 
-        $this->validateWithToast(
-            [
-                'formEntryNyeri.nyeri.nyeri' => 'required|in:Ya,Tidak',
-                'formEntryNyeri.tglPenilaian' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryNyeri.nyeri.nyeriMetode.nyeriMetode' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|in:' . implode(',', array_keys(NyeriOptions::SKALA)),
-                'formEntryNyeri.nyeri.nyeriMetode.nyeriMetodeScore' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:' . $rentang['min'] . '|max:' . $rentang['max'],
-                'formEntryNyeri.nyeri.sistolik' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:0|max:300',
-                'formEntryNyeri.nyeri.distolik' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:0|max:200',
-                'formEntryNyeri.nyeri.frekuensiNafas' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:0|max:100',
-                'formEntryNyeri.nyeri.frekuensiNadi' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:0|max:200',
-                'formEntryNyeri.nyeri.suhu' => 'required_if:formEntryNyeri.nyeri.nyeri,Ya|nullable|numeric|min:30|max:45',
-            ],
-            [
-                'required' => ':attribute wajib diisi.',
-                'required_if' => ':attribute wajib diisi saat Status Nyeri = Ya.',
-                'in' => ':attribute harus salah satu dari: :values.',
-                'numeric' => ':attribute harus berupa angka.',
-                'min' => ':attribute minimal :min.',
-                'max' => ':attribute maksimal :max.',
-                'date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
-            ],
-            [
-                'formEntryNyeri.nyeri.nyeri' => 'Status Nyeri',
-                'formEntryNyeri.tglPenilaian' => 'Tanggal Penilaian',
-                'formEntryNyeri.nyeri.nyeriMetode.nyeriMetode' => 'Metode Penilaian',
-                'formEntryNyeri.nyeri.nyeriMetode.nyeriMetodeScore' => 'Skor ' . ($metode ?: 'Nyeri'),
-                'formEntryNyeri.nyeri.sistolik' => 'Sistolik',
-                'formEntryNyeri.nyeri.distolik' => 'Diastolik',
-                'formEntryNyeri.nyeri.frekuensiNafas' => 'Frekuensi Nafas',
-                'formEntryNyeri.nyeri.frekuensiNadi' => 'Frekuensi Nadi',
-                'formEntryNyeri.nyeri.suhu' => 'Suhu',
-            ],
-        );
+        $this->validateWithToast();
 
         // Skala tipe 'item' (FLACC/NIPS/BPS/CPOT/PAINAD) wajib dinilai lengkap —
         // total dari sebagian aspek bukan skor yang sah.

@@ -151,7 +151,14 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'newForm.diagnosa.required' => 'Diagnosa harus diisi.',
+            'newForm.diagnosa.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'newForm.diagnosa' => 'Diagnosa',
         ];
     }
 

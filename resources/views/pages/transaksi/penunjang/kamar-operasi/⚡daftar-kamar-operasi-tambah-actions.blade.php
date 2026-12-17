@@ -184,7 +184,16 @@ new class extends Component {
         $validator = Validator::make(
             ['refNo' => $this->refNo, 'drId' => $this->drId, 'drIdOk' => $this->drIdOk],
             ['refNo' => 'bail|required|integer', 'drId' => 'bail|required|string', 'drIdOk' => 'bail|required|string'],
-            ['refNo.required' => 'Pilih pasien terlebih dahulu.', 'drId.required' => 'Dokter operator wajib dipilih.', 'drIdOk.required' => 'Dokter anestesi wajib dipilih.'],
+            [
+                'refNo.required' => 'Pilih pasien terlebih dahulu.',
+                'refNo.integer' => ':attribute harus angka bulat.',
+                'drId.required' => ':attribute wajib dipilih.',
+                'drIdOk.required' => ':attribute wajib dipilih.',
+            ], [
+                'refNo' => 'Kunjungan pasien',
+                'drId' => 'Dokter operator',
+                'drIdOk' => 'Dokter anestesi',
+            ],
         );
 
         if ($validator->fails()) {

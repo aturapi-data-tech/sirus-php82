@@ -147,7 +147,7 @@ new class extends Component {
     {
         $pre = 'pemeriksaan';
         return [
-            "{$pre}.tandaVital.waktuPemeriksaan.date_format" => ':attribute harus dalam format dd/mm/yyyy hh:mi:ss',
+            "{$pre}.tandaVital.waktuPemeriksaan.date_format" => ':attribute harus dalam format dd/mm/yyyy hh:mm:ss',
             "{$pre}.tandaVital.frekuensiNadi.required" => ':attribute wajib diisi',
             "{$pre}.tandaVital.frekuensiNadi.numeric" => ':attribute harus berupa angka',
             "{$pre}.tandaVital.frekuensiNafas.required" => ':attribute wajib diisi',
@@ -161,6 +161,15 @@ new class extends Component {
             "{$pre}.tandaVital.spo2.max" => ':attribute tidak boleh lebih dari 100',
             "{$pre}.tandaVital.gda.numeric" => ':attribute harus berupa angka',
             "{$pre}.tandaVital.gda.min" => ':attribute tidak boleh kurang dari 0',
+            "{$pre}.tandaVital.e.integer" => ':attribute harus angka bulat',
+            "{$pre}.tandaVital.e.min" => ':attribute tidak boleh kurang dari :min',
+            "{$pre}.tandaVital.e.max" => ':attribute tidak boleh lebih dari :max',
+            "{$pre}.tandaVital.v.integer" => ':attribute harus angka bulat',
+            "{$pre}.tandaVital.v.min" => ':attribute tidak boleh kurang dari :min',
+            "{$pre}.tandaVital.v.max" => ':attribute tidak boleh lebih dari :max',
+            "{$pre}.tandaVital.m.integer" => ':attribute harus angka bulat',
+            "{$pre}.tandaVital.m.min" => ':attribute tidak boleh kurang dari :min',
+            "{$pre}.tandaVital.m.max" => ':attribute tidak boleh lebih dari :max',
             "{$pre}.nutrisi.bb.required" => ':attribute wajib diisi',
             "{$pre}.nutrisi.bb.numeric" => ':attribute harus berupa angka',
             "{$pre}.nutrisi.bb.min" => ':attribute tidak boleh kurang dari 0 kg',
@@ -201,6 +210,8 @@ new class extends Component {
             "{$pre}.nutrisi.imt" => 'Indeks Massa Tubuh',
             "{$pre}.nutrisi.lk" => 'Lingkar Kepala',
             "{$pre}.nutrisi.lila" => 'Lingkar Lengan Atas',
+            'filePDF' => 'Berkas',
+            'descPDF' => 'Keterangan',
         ];
     }
 
@@ -271,8 +282,9 @@ new class extends Component {
                 'filePDF.required' => 'File wajib dipilih.',
                 'filePDF.mimes' => 'Format harus PDF atau JPG.',
                 'filePDF.max' => 'Ukuran file maksimal 5 MB.',
-                'descPDF.required' => 'Keterangan wajib diisi.',
-                'descPDF.max' => 'Keterangan maksimal 255 karakter.',
+                'filePDF.file' => ':attribute harus berupa berkas.',
+                'descPDF.required' => ':attribute wajib diisi.',
+                'descPDF.max' => ':attribute maksimal 255 karakter.',
             ],
         );
 

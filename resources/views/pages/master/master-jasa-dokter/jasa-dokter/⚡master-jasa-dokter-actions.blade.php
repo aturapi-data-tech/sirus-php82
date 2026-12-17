@@ -172,10 +172,15 @@ new class extends Component {
                 'formPaketLain.accdother_price' => ['required', 'numeric', 'min:0'],
             ],
             [
-                'formPaketLain.other_id.required' => 'Item lain-lain wajib dipilih.',
-                'formPaketLain.other_id.exists' => 'Item lain-lain tidak valid.',
-                'formPaketLain.accdother_price.required' => 'Harga wajib diisi.',
-                'formPaketLain.accdother_price.numeric' => 'Harga harus berupa angka.',
+                'formPaketLain.other_id.required' => ':attribute wajib dipilih.',
+                'formPaketLain.other_id.exists' => ':attribute tidak valid.',
+                'formPaketLain.accdother_price.required' => ':attribute wajib diisi.',
+                'formPaketLain.accdother_price.numeric' => ':attribute harus berupa angka.',
+                'formPaketLain.accdother_price.min' => ':attribute minimal :min.',
+            ],
+            [
+                'formPaketLain.accdother_price' => 'Harga',
+                'formPaketLain.other_id' => 'Item lain-lain',
             ],
         );
 
@@ -240,10 +245,15 @@ new class extends Component {
                 'formPaketObat.accdprod_qty' => ['required', 'numeric', 'min:1'],
             ],
             [
-                'formPaketObat.product_id.required' => 'Produk wajib dipilih.',
-                'formPaketObat.product_id.exists' => 'Produk tidak valid.',
-                'formPaketObat.accdprod_qty.required' => 'Qty wajib diisi.',
-                'formPaketObat.accdprod_qty.min' => 'Qty minimal 1.',
+                'formPaketObat.product_id.required' => ':attribute wajib dipilih.',
+                'formPaketObat.product_id.exists' => ':attribute tidak valid.',
+                'formPaketObat.accdprod_qty.required' => ':attribute wajib diisi.',
+                'formPaketObat.accdprod_qty.min' => ':attribute minimal 1.',
+                'formPaketObat.accdprod_qty.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'formPaketObat.accdprod_qty' => 'Qty',
+                'formPaketObat.product_id' => 'Produk',
             ],
         );
 
@@ -287,31 +297,51 @@ new class extends Component {
         abort_if($this->formMode !== 'create', 403, 'Kunci record tidak boleh diubah.');
     }
 
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.jasa-dokter.tambah' : 'master.jasa-dokter.ubah');
-
-        $rules = [
+        return [
             'accdocId' => ['required', 'string', 'max:10', $this->formMode === 'create' ? Rule::unique('rsmst_accdocs', 'accdoc_id') : Rule::unique('rsmst_accdocs', 'accdoc_id')->ignore($this->accdocId, 'accdoc_id')],
             'accdocDesc' => ['required', 'string', 'max:100'],
             'accdocPrice' => ['required', 'numeric', 'min:0'],
             'accdocPriceBpjs' => ['nullable', 'numeric', 'min:0'],
             'activeStatus' => ['required', Rule::in(['1', '0'])],
         ];
+    }
 
-        $messages = [
-            'accdocId.required' => 'Kode wajib diisi.',
-            'accdocId.max' => 'Kode maksimal 10 karakter.',
+    protected function messages(): array
+    {
+        return [
+            'accdocId.required' => ':attribute wajib diisi.',
+            'accdocId.max' => ':attribute maksimal 10 karakter.',
             'accdocId.unique' => 'Kode jasa dokter sudah dipakai.',
-            'accdocDesc.required' => 'Nama wajib diisi.',
-            'accdocDesc.max' => 'Nama maksimal 100 karakter.',
-            'accdocPrice.required' => 'Tarif Umum wajib diisi.',
-            'accdocPrice.numeric' => 'Tarif Umum harus berupa angka.',
-            'accdocPriceBpjs.numeric' => 'Tarif BPJS harus berupa angka.',
-            'activeStatus.required' => 'Status wajib dipilih.',
+            'accdocDesc.required' => ':attribute wajib diisi.',
+            'accdocDesc.max' => ':attribute maksimal 100 karakter.',
+            'accdocPrice.required' => ':attribute wajib diisi.',
+            'accdocPrice.numeric' => ':attribute harus berupa angka.',
+            'accdocPrice.min' => ':attribute minimal :min.',
+            'accdocPriceBpjs.numeric' => ':attribute harus berupa angka.',
+            'accdocPriceBpjs.min' => ':attribute minimal :min.',
+            'activeStatus.required' => ':attribute wajib dipilih.',
+            'activeStatus.in' => ':attribute tidak valid.',
         ];
+    }
 
-        $this->validate($rules, $messages);
+    protected function validationAttributes(): array
+    {
+        return [
+            'accdocPrice' => 'Tarif Umum',
+            'accdocPriceBpjs' => 'Tarif BPJS',
+            'activeStatus' => 'Status',
+            'accdocId' => 'Kode',
+            'accdocDesc' => 'Nama',
+        ];
+    }
+
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.jasa-dokter.tambah' : 'master.jasa-dokter.ubah');
+
+        $this->validate();
 
         try {
             DB::transaction(function () {

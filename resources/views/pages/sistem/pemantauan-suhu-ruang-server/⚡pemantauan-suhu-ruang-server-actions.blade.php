@@ -147,6 +147,47 @@ new class extends Component {
         return SuhuRuangServerOptions::hitungKondisi($this->form, []);
     }
 
+    protected function rules(): array
+    {
+        return [
+            'form.waktu' => ['required', 'date_format:' . SuhuRuangServerOptions::FORMAT_WAKTU],
+            'form.suhuAc' => ['required', 'numeric', 'min:-50', 'max:100'],
+            'form.suhuRuang' => ['required', 'numeric', 'min:-50', 'max:100'],
+            'form.statusAc' => ['required', 'in:' . implode(',', array_keys(SuhuRuangServerOptions::STATUS_AC))],
+            'form.tindakLanjut' => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'form.waktu.required' => ':attribute wajib diisi.',
+            'form.waktu.date_format' => 'Waktu harus berformat dd/mm/yyyy HH:MM:SS.',
+            'form.suhuAc.required' => ':attribute wajib diisi.',
+            'form.suhuAc.numeric' => ':attribute harus berupa angka.',
+            'form.suhuAc.min' => ':attribute minimal :min.',
+            'form.suhuAc.max' => ':attribute maksimal :max.',
+            'form.suhuRuang.required' => ':attribute wajib diisi.',
+            'form.suhuRuang.numeric' => ':attribute harus berupa angka.',
+            'form.suhuRuang.min' => ':attribute minimal :min.',
+            'form.suhuRuang.max' => ':attribute maksimal :max.',
+            'form.statusAc.in' => ':attribute tidak dikenal.',
+            'form.statusAc.required' => ':attribute wajib diisi.',
+            'form.tindakLanjut.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'form.waktu' => 'Waktu pemantauan',
+            'form.suhuAc' => 'Suhu AC',
+            'form.suhuRuang' => 'Suhu ruang',
+            'form.statusAc' => 'Status AC',
+            'form.tindakLanjut' => 'Tindak lanjut',
+        ];
+    }
+
     public function save(): void
     {
         if (! $this->siapDipakai) {
@@ -156,25 +197,7 @@ new class extends Component {
         }
 
         // validate() DULUAN — guard sebelum validasi menyembunyikan field merah.
-        $this->validateWithToast([
-            'form.waktu' => ['required', 'date_format:' . SuhuRuangServerOptions::FORMAT_WAKTU],
-            'form.suhuAc' => ['required', 'numeric', 'min:-50', 'max:100'],
-            'form.suhuRuang' => ['required', 'numeric', 'min:-50', 'max:100'],
-            'form.statusAc' => ['required', 'in:' . implode(',', array_keys(SuhuRuangServerOptions::STATUS_AC))],
-            'form.tindakLanjut' => ['nullable', 'string', 'max:255'],
-        ], [
-            'form.waktu.required' => 'Waktu pemantauan wajib diisi.',
-            'form.waktu.date_format' => 'Waktu harus berformat dd/mm/yyyy HH:MM:SS.',
-            'form.suhuAc.required' => 'Suhu AC wajib diisi.',
-            'form.suhuRuang.required' => 'Suhu ruang wajib diisi.',
-            'form.statusAc.in' => 'Status AC tidak dikenal.',
-        ], [
-            'form.waktu' => 'Waktu pemantauan',
-            'form.suhuAc' => 'Suhu AC',
-            'form.suhuRuang' => 'Suhu ruang',
-            'form.statusAc' => 'Status AC',
-            'form.tindakLanjut' => 'Tindak lanjut',
-        ]);
+        $this->validateWithToast();
 
         $kondisi = SuhuRuangServerOptions::hitungKondisi($this->form, []);
 

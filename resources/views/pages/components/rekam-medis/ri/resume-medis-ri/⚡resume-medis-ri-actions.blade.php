@@ -477,6 +477,24 @@ new class extends Component {
         $this->dispatch('close-modal', name: 'resume-medis-ri');
     }
 
+    protected function rules(): array
+    {
+        return ['resumeMedis' => 'required|string|max:65000'];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'resumeMedis.required' => ':attribute wajib diisi.',
+            'resumeMedis.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return ['resumeMedis' => 'Resume medis'];
+    }
+
     /* ═══════════════════════════════════════
      | SAVE — simpan ke JSON RI, modal tetap terbuka
      |
@@ -504,10 +522,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            ['resumeMedis' => 'required|string|max:65000'],
-            ['resumeMedis.required' => 'Resume medis harus diisi.'],
-        );
+        $this->validate();
 
         $dataRI = $this->findDataRI($this->riHdrNo);
         if (empty($dataRI)) {
@@ -613,10 +628,7 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: 'Resume medis masih kosong.');
             return;
         }
-        $this->validate(
-            ['resumeMedis' => 'required|string|max:65000'],
-            ['resumeMedis.required' => 'Resume medis harus diisi.'],
-        );
+        $this->validate();
 
         // Stempel SELALU atas nama dokter: DPJP Utama sendiri, atau — bila perwakilan — DPJP Utama
         // pertama di leveling (nama + kode dokter → gambar TTD dokter itu yang tercetak).

@@ -167,6 +167,55 @@ new class extends Component {
         return null;
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntry.trfrDate'       => 'bail|required|date_format:d/m/Y H:i:s',
+            'formEntry.roomId'         => 'bail|required|exists:rsmst_rooms,room_id',
+            'formEntry.roomBedNo'      => 'bail|required',
+            'formEntry.roomPrice'      => 'bail|required|numeric|min:0',
+            'formEntry.perawatanPrice' => 'bail|required|numeric|min:0',
+            'formEntry.commonService'  => 'bail|required|numeric|min:0',
+            'formEntry.roomDay'        => 'bail|required|numeric|min:1',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntry.trfrDate.required'       => ':attribute wajib diisi.',
+            'formEntry.trfrDate.date_format'    => 'Format: dd/mm/yyyy hh:mm:ss.',
+            'formEntry.roomId.required'         => ':attribute wajib dipilih.',
+            'formEntry.roomId.exists'           => 'Kamar tidak valid.',
+            'formEntry.roomBedNo.required'      => ':attribute wajib diisi.',
+            'formEntry.roomPrice.required'      => ':attribute wajib diisi.',
+            'formEntry.roomPrice.numeric' => ':attribute harus berupa angka.',
+            'formEntry.roomPrice.min' => ':attribute minimal :min.',
+            'formEntry.roomDay.required'        => ':attribute wajib diisi.',
+            'formEntry.roomDay.min'             => 'Minimal 1 hari.',
+            'formEntry.roomDay.numeric' => ':attribute harus berupa angka.',
+            'formEntry.perawatanPrice.numeric' => ':attribute harus berupa angka.',
+            'formEntry.perawatanPrice.min' => ':attribute minimal :min.',
+            'formEntry.perawatanPrice.required' => ':attribute wajib diisi.',
+            'formEntry.commonService.numeric' => ':attribute harus berupa angka.',
+            'formEntry.commonService.min' => ':attribute minimal :min.',
+            'formEntry.commonService.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntry.roomPrice' => 'Tarif kamar',
+            'formEntry.perawatanPrice' => 'Perawatan/hari',
+            'formEntry.commonService' => 'Common service/hari',
+            'formEntry.roomDay' => 'Jumlah hari',
+            'formEntry.trfrDate' => 'Tanggal pindah',
+            'formEntry.roomId' => 'Kamar baru',
+            'formEntry.roomBedNo' => 'Nomor bed',
+        ];
+    }
+
     /* ===============================
      | SIMPAN PINDAH KAMAR
      =============================== */
@@ -179,27 +228,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'formEntry.trfrDate'       => 'bail|required|date_format:d/m/Y H:i:s',
-                'formEntry.roomId'         => 'bail|required|exists:rsmst_rooms,room_id',
-                'formEntry.roomBedNo'      => 'bail|required',
-                'formEntry.roomPrice'      => 'bail|required|numeric|min:0',
-                'formEntry.perawatanPrice' => 'bail|required|numeric|min:0',
-                'formEntry.commonService'  => 'bail|required|numeric|min:0',
-                'formEntry.roomDay'        => 'bail|required|numeric|min:1',
-            ],
-            [
-                'formEntry.trfrDate.required'       => 'Tanggal pindah wajib diisi.',
-                'formEntry.trfrDate.date_format'    => 'Format: dd/mm/yyyy hh:mm:ss.',
-                'formEntry.roomId.required'         => 'Kamar baru wajib dipilih.',
-                'formEntry.roomId.exists'           => 'Kamar tidak valid.',
-                'formEntry.roomBedNo.required'      => 'Nomor bed wajib diisi.',
-                'formEntry.roomPrice.required'      => 'Tarif kamar wajib diisi.',
-                'formEntry.roomDay.required'        => 'Jumlah hari wajib diisi.',
-                'formEntry.roomDay.min'             => 'Minimal 1 hari.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {

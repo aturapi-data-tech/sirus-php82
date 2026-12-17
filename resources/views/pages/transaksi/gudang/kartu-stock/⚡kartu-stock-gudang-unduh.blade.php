@@ -64,7 +64,10 @@ new class extends Component {
 
     protected function messages(): array
     {
-        return ['required' => ':attribute wajib diisi.'];
+        return [
+            'tanggalDari.required' => ':attribute wajib diisi.',
+            'tanggalSampai.required' => ':attribute wajib diisi.',
+        ];
     }
 
     protected function validationAttributes(): array

@@ -223,9 +223,12 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'unique' => ':attribute sudah digunakan pada guard yang sama.',
-            'max' => ':attribute maksimal :max karakter.',
+            'formRole.name.required' => ':attribute wajib diisi.',
+            'formRole.name.unique' => ':attribute sudah digunakan pada guard yang sama.',
+            'formRole.name.max' => ':attribute maksimal :max karakter.',
+            'formRole.guard_name.required' => ':attribute wajib diisi.',
+            'formRole.guard_name.max' => ':attribute maksimal :max karakter.',
+            'selectedPermissions.*.integer' => ':attribute harus angka bulat.',
         ];
     }
 
@@ -235,6 +238,7 @@ new class extends Component {
             'formRole.name' => 'Nama Role',
             'formRole.guard_name' => 'Guard Name',
             'selectedPermissions' => 'Permissions',
+            'selectedPermissions.*' => 'Hak akses',
         ];
     }
 

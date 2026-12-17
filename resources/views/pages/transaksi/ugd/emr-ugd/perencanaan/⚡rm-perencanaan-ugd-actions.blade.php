@@ -175,8 +175,8 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'perencanaan.pengkajianMedis.waktuPemeriksaan.date_format' => ':attribute harus dalam format dd/mm/yyyy hh:mi:ss',
-            'perencanaan.pengkajianMedis.selesaiPemeriksaan.date_format' => ':attribute harus dalam format dd/mm/yyyy hh:mi:ss',
+            'perencanaan.pengkajianMedis.waktuPemeriksaan.date_format' => ':attribute harus dalam format dd/mm/yyyy hh:mm:ss',
+            'perencanaan.pengkajianMedis.selesaiPemeriksaan.date_format' => ':attribute harus dalam format dd/mm/yyyy hh:mm:ss',
             'perencanaan.rawatInap.tanggal.date_format' => ':attribute harus dalam format dd/mm/yyyy',
         ];
     }
@@ -187,6 +187,11 @@ new class extends Component {
             'perencanaan.pengkajianMedis.waktuPemeriksaan' => 'Waktu Pemeriksaan',
             'perencanaan.pengkajianMedis.selesaiPemeriksaan' => 'Selesai Pemeriksaan',
             'perencanaan.rawatInap.tanggal' => 'Tanggal Rawat Inap',
+            'formPelayanan.jenisPelayanan' => 'Jenis pelayanan',
+            'formPelayanan.tglRencana' => 'Tanggal rencana',
+            'formPelayanan.ketJenis' => 'Keterangan',
+            'formAlat.jenisAlat' => 'Jenis alat bantu',
+            'formAlat.ketAlat' => 'Keterangan',
         ];
     }
 
@@ -480,9 +485,20 @@ new class extends Component {
                     'prasyaratTtd.anamnesa.pengkajianPerawatan.jamDatang' => 'required|date_format:d/m/Y H:i:s',
                 ],
                 [
-                    'required' => ':attribute wajib diisi.',
-                    'numeric' => ':attribute harus berupa angka.',
-                    'date_format' => ':attribute harus dalam format dd/mm/yyyy hh:mi:ss.',
+                    'prasyaratTtd.pemeriksaan.tandaVital.frekuensiNadi.required' => ':attribute wajib diisi.',
+                    'prasyaratTtd.pemeriksaan.tandaVital.frekuensiNadi.numeric' => ':attribute harus berupa angka.',
+                    'prasyaratTtd.pemeriksaan.tandaVital.frekuensiNafas.required' => ':attribute wajib diisi.',
+                    'prasyaratTtd.pemeriksaan.tandaVital.frekuensiNafas.numeric' => ':attribute harus berupa angka.',
+                    'prasyaratTtd.pemeriksaan.tandaVital.suhu.required' => ':attribute wajib diisi.',
+                    'prasyaratTtd.pemeriksaan.tandaVital.suhu.numeric' => ':attribute harus berupa angka.',
+                    'prasyaratTtd.pemeriksaan.nutrisi.bb.required' => ':attribute wajib diisi.',
+                    'prasyaratTtd.pemeriksaan.nutrisi.bb.numeric' => ':attribute harus berupa angka.',
+                    'prasyaratTtd.pemeriksaan.nutrisi.tb.required' => ':attribute wajib diisi.',
+                    'prasyaratTtd.pemeriksaan.nutrisi.tb.numeric' => ':attribute harus berupa angka.',
+                    'prasyaratTtd.pemeriksaan.nutrisi.imt.required' => ':attribute wajib diisi.',
+                    'prasyaratTtd.pemeriksaan.nutrisi.imt.numeric' => ':attribute harus berupa angka.',
+                    'prasyaratTtd.anamnesa.pengkajianPerawatan.jamDatang.required' => ':attribute wajib diisi.',
+                    'prasyaratTtd.anamnesa.pengkajianPerawatan.jamDatang.date_format' => ':attribute harus dalam format dd/mm/yyyy hh:mi:ss.',
                 ],
                 [
                     'prasyaratTtd.pemeriksaan.tandaVital.frekuensiNadi' => 'Frekuensi Nadi',
@@ -578,9 +594,9 @@ new class extends Component {
             'formPelayanan.tglRencana' => 'nullable|date_format:d/m/Y',
             'formPelayanan.ketJenis' => 'required_if:formPelayanan.jenisPelayanan,Lainnya',
         ], [
-            'formPelayanan.jenisPelayanan.required' => 'Jenis pelayanan wajib dipilih.',
-            'formPelayanan.tglRencana.date_format' => 'Tanggal rencana harus dd/mm/yyyy.',
-            'formPelayanan.ketJenis.required_if' => 'Keterangan wajib diisi bila memilih Lainnya.',
+            'formPelayanan.jenisPelayanan.required' => ':attribute wajib dipilih.',
+            'formPelayanan.tglRencana.date_format' => ':attribute harus dd/mm/yyyy.',
+            'formPelayanan.ketJenis.required_if' => ':attribute wajib diisi bila memilih Lainnya.',
         ]);
 
         $jenis = trim((string) $this->formPelayanan['jenisPelayanan']);
@@ -629,8 +645,8 @@ new class extends Component {
             'formAlat.jenisAlat' => 'required',
             'formAlat.ketAlat' => 'required_if:formAlat.jenisAlat,Lainnya',
         ], [
-            'formAlat.jenisAlat.required' => 'Jenis alat bantu wajib dipilih.',
-            'formAlat.ketAlat.required_if' => 'Keterangan wajib diisi bila memilih Lainnya.',
+            'formAlat.jenisAlat.required' => ':attribute wajib dipilih.',
+            'formAlat.ketAlat.required_if' => ':attribute wajib diisi bila memilih Lainnya.',
         ]);
 
         $jenis = trim((string) $this->formAlat['jenisAlat']);

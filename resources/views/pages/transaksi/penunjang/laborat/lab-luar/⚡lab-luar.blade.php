@@ -149,20 +149,37 @@ new class extends Component {
         $this->pdfKeterangan = '';
     }
 
+    protected function rules(): array
+    {
+        return [
+            'pdfFile' => 'required|file|mimes:pdf,jpg,jpeg|max:5120',
+            'pdfKeterangan' => 'nullable|string|max:4000',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'pdfFile.required' => 'File wajib dipilih.',
+            'pdfFile.mimes' => 'Format harus PDF atau JPG.',
+            'pdfFile.max' => 'Ukuran maksimal 5 MB.',
+            'pdfFile.file' => ':attribute harus berupa berkas.',
+            'pdfKeterangan.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'pdfFile' => 'Berkas',
+            'pdfKeterangan' => 'Keterangan',
+        ];
+    }
+
     #[Authorize('penunjang.laborat.lab-luar.ubah')]
     public function uploadHasil(): void
     {
-        $this->validate(
-            [
-                'pdfFile' => 'required|file|mimes:pdf,jpg,jpeg|max:5120',
-                'pdfKeterangan' => 'nullable|string|max:4000',
-            ],
-            [
-                'pdfFile.required' => 'File harus dipilih.',
-                'pdfFile.mimes' => 'Format harus PDF atau JPG.',
-                'pdfFile.max' => 'Ukuran maksimal 5 MB.',
-            ],
-        );
+        $this->validate();
 
         $row = DB::table('lbtxn_checkupoutdtls')
             ->where('checkup_no', $this->selectedCheckupNo)

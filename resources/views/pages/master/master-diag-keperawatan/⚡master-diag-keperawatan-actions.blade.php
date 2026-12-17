@@ -210,9 +210,13 @@ new class extends Component {
         return [
             'diagkepId.required' => ':attribute wajib diisi.',
             'diagkepId.unique' => ':attribute sudah digunakan.',
+            'diagkepId.max' => ':attribute maksimal :max karakter.',
             'diagkepDesc.required' => ':attribute wajib diisi.',
+            'diagkepDesc.max' => ':attribute maksimal :max karakter.',
             'sdkiKategori.required' => ':attribute wajib diisi.',
+            'sdkiKategori.max' => ':attribute maksimal :max karakter.',
             'sdkiSubkategori.required' => ':attribute wajib diisi.',
+            'sdkiSubkategori.max' => ':attribute maksimal :max karakter.',
             'sdkiDefinisi.required' => ':attribute wajib diisi.',
         ];
     }

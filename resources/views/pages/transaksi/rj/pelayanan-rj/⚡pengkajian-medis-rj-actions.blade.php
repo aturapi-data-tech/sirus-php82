@@ -540,13 +540,20 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'form.tglHariIni.required' => 'Tanggal acuan wajib diisi.',
-            'form.tglHariIni.date_format' => 'Tanggal acuan harus berformat dd/mm/yyyy.',
+            'form.tglHariIni.required' => ':attribute wajib diisi.',
+            'form.tglHariIni.date_format' => ':attribute harus berformat dd/mm/yyyy.',
             'form.tglPengkajian.required' => 'Tanggal pengkajian yang ditinjau wajib diisi.',
-            'form.tglPengkajian.date_format' => 'Tanggal pengkajian harus berformat dd/mm/yyyy.',
+            'form.tglPengkajian.date_format' => ':attribute harus berformat dd/mm/yyyy.',
             'form.sumberDeskripsi.required_if' => 'Nama faskes asal pengkajian wajib diisi.',
-            'form.perubahanDesc.required_if' => 'Keterangan perubahan wajib diisi bila kondisi pasien berubah bermakna.',
-            'form.reviewCatatan.required' => 'Catatan review wajib diisi.',
+            'form.sumberDeskripsi.max' => ':attribute maksimal :max karakter.',
+            'form.perubahanDesc.required_if' => ':attribute wajib diisi bila kondisi pasien berubah bermakna.',
+            'form.perubahanDesc.max' => ':attribute maksimal :max karakter.',
+            'form.reviewCatatan.required' => ':attribute wajib diisi.',
+            'form.reviewCatatan.max' => ':attribute maksimal :max karakter.',
+            'form.sumberJenis.required' => ':attribute wajib diisi.',
+            'form.sumberJenis.in' => ':attribute tidak valid.',
+            'form.adaPerubahan.required' => ':attribute wajib diisi.',
+            'form.adaPerubahan.in' => ':attribute tidak valid.',
         ];
     }
 

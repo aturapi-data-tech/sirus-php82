@@ -118,8 +118,14 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'newForm.nomorSurat.required' => ':attribute wajib diisi.',
+            'newForm.nomorSurat.max' => ':attribute maksimal :max karakter.',
+            'newForm.tanggalMeninggal.required' => ':attribute wajib diisi.',
+            'newForm.tanggalMeninggal.date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'newForm.tempatMeninggal.required' => ':attribute wajib diisi.',
+            'newForm.tempatMeninggal.max' => ':attribute maksimal :max karakter.',
+            'newForm.sebabKematian.required' => ':attribute wajib diisi.',
+            'newForm.sebabKematian.max' => ':attribute maksimal :max karakter.',
         ];
     }
 

@@ -114,7 +114,16 @@ new class extends Component {
         $validator = Validator::make(
             ['qty' => str_replace(['.', ',', ' '], '', trim($this->formQty)), 'harga' => $this->formHarga],
             ['qty' => 'bail|required|integer|min:1|max:99999', 'harga' => 'bail|required|integer|min:0|max:999999999'],
-            ['qty.required' => 'Qty wajib diisi.', 'qty.integer' => 'Qty harus angka bulat.', 'qty.min' => 'Qty minimal 1.', 'harga.required' => 'Harga wajib diisi.', 'harga.integer' => 'Harga harus angka bulat.'],
+            [
+                'qty.required' => ':attribute wajib diisi.',
+                'qty.integer' => ':attribute harus angka bulat.',
+                'qty.min' => ':attribute minimal 1.',
+                'qty.max' => ':attribute maksimal :max.',
+                'harga.required' => ':attribute wajib diisi.',
+                'harga.integer' => ':attribute harus angka bulat.',
+                'harga.max' => ':attribute maksimal :max.',
+                'harga.min' => ':attribute minimal :min.',
+            ], ['qty' => 'Qty', 'harga' => 'Harga'],
         );
 
         if ($validator->fails()) {

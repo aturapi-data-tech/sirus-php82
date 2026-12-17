@@ -151,10 +151,12 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'exists' => ':attribute tidak ditemukan di master.',
-            'date_format' => ':attribute harus berformat dd/mm/yyyy hh:mm:ss.',
-            'in' => ':attribute harus 1, 2, atau 3.',
+            'rjDate.required' => ':attribute wajib diisi.',
+            'rjDate.date_format' => ':attribute harus berformat dd/mm/yyyy hh:mm:ss.',
+            'shift.required' => ':attribute wajib diisi.',
+            'shift.in' => ':attribute harus 1, 2, atau 3.',
+            'klaimId.required' => ':attribute wajib diisi.',
+            'klaimId.exists' => ':attribute tidak ditemukan di master.',
         ];
     }
 

@@ -139,10 +139,10 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'formEntryJasaMedis.jasaMedisId.required' => ':attribute harus diisi.',
+            'formEntryJasaMedis.jasaMedisId.required' => ':attribute wajib diisi.',
             'formEntryJasaMedis.jasaMedisId.exists' => ':attribute tidak valid.',
-            'formEntryJasaMedis.jasaMedisDesc.required' => ':attribute harus diisi.',
-            'formEntryJasaMedis.jasaMedisPrice.required' => ':attribute harus diisi.',
+            'formEntryJasaMedis.jasaMedisDesc.required' => ':attribute wajib diisi.',
+            'formEntryJasaMedis.jasaMedisPrice.required' => ':attribute wajib diisi.',
             'formEntryJasaMedis.jasaMedisPrice.numeric' => ':attribute harus berupa angka.',
             'formEntryJasaMedis.jasaMedisPrice.min' => ':attribute tidak boleh negatif.',
         ];
@@ -266,6 +266,22 @@ new class extends Component {
                 'pactDtl' => 'bail|required|numeric',
                 'rjNo' => 'bail|required|numeric',
             ],
+            [
+                'LainLainId.required' => ':attribute wajib diisi.',
+                'LainLainId.exists' => ':attribute tidak ditemukan.',
+                'LainLainPrice.required' => ':attribute wajib diisi.',
+                'LainLainPrice.numeric' => ':attribute harus berupa angka.',
+                'pactDtl.required' => ':attribute wajib diisi.',
+                'pactDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'LainLainId' => 'Lain-lain paket',
+                'LainLainPrice' => 'Tarif lain-lain paket',
+                'pactDtl' => 'Nomor baris jasa medis',
+                'rjNo' => 'Nomor kunjungan',
+            ],
         );
 
         if ($validator->fails()) {
@@ -321,6 +337,26 @@ new class extends Component {
                 'productPrice' => 'bail|required|numeric',
                 'pactDtl' => 'bail|required|numeric',
                 'rjNo' => 'bail|required|numeric',
+            ],
+            [
+                'productId.required' => ':attribute wajib diisi.',
+                'productId.exists' => ':attribute tidak ditemukan.',
+                'qty.required' => ':attribute wajib diisi.',
+                'qty.numeric' => ':attribute harus berupa angka.',
+                'qty.min' => ':attribute minimal :min.',
+                'productPrice.required' => ':attribute wajib diisi.',
+                'productPrice.numeric' => ':attribute harus berupa angka.',
+                'pactDtl.required' => ':attribute wajib diisi.',
+                'pactDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'productId' => 'Obat',
+                'qty' => 'Qty',
+                'productPrice' => 'Harga',
+                'pactDtl' => 'Nomor baris jasa medis',
+                'rjNo' => 'Nomor kunjungan',
             ],
         );
 

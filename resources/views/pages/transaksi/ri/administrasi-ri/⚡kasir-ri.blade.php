@@ -417,7 +417,7 @@ new class extends Component {
         $this->validateOnly('exitDate', [
             'exitDate' => ['required', 'date_format:d/m/Y H:i:s'],
         ], [
-            'exitDate.required'     => 'Tanggal pulang harus diisi.',
+            'exitDate.required'     => ':attribute wajib diisi.',
             'exitDate.date_format'  => 'Format tanggal: dd/mm/yyyy hh:mm:ss.',
         ]);
 
@@ -550,12 +550,26 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'exitDate.required'    => 'Tanggal pulang harus diisi.',
+            'exitDate.required'    => ':attribute wajib diisi.',
             'exitDate.date_format' => 'Format tanggal: dd/mm/yyyy hh:mm:ss.',
-            'outNo.required'       => 'Keterangan keluar belum diisi.',
-            'accId.required'       => 'Akun kas belum dipilih.',
+            'outNo.required'       => ':attribute belum diisi.',
+            'accId.required'       => ':attribute belum dipilih.',
             'bayar.required'       => 'Kolom Bayar masih kosong.',
-            'bayar.min'            => 'Nominal bayar tidak valid.',
+            'bayar.min'            => ':attribute tidak valid.',
+            'bayar.integer' => ':attribute harus angka bulat.',
+            'riDiskon.integer' => ':attribute harus angka bulat.',
+            'riDiskon.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'bayar' => 'Nominal bayar',
+            'riDiskon' => 'Diskon',
+            'exitDate' => 'Tanggal pulang',
+            'outNo' => 'Keterangan keluar',
+            'accId' => 'Akun kas',
         ];
     }
 

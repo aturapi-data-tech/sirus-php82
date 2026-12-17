@@ -106,7 +106,12 @@ new class extends Component {
             return;
         }
 
-        $validator = Validator::make(['harga' => $this->formHarga], ['harga' => 'bail|required|integer|min:0|max:999999999'], ['harga.required' => 'Tarif tindakan wajib diisi.', 'harga.integer' => 'Tarif tindakan harus angka bulat.']);
+        $validator = Validator::make(['harga' => $this->formHarga], ['harga' => 'bail|required|integer|min:0|max:999999999'], [
+            'harga.required' => ':attribute wajib diisi.',
+            'harga.integer' => ':attribute harus angka bulat.',
+            'harga.min' => ':attribute minimal :min.',
+            'harga.max' => ':attribute maksimal :max.',
+        ], ['harga' => 'Tarif tindakan']);
 
         if ($validator->fails()) {
             $this->dispatch('toast', type: 'error', message: $validator->errors()->first('harga'));

@@ -161,8 +161,18 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'max' => ':attribute maksimal :max karakter.',
+            'newForm.pembuatNama.required' => ':attribute wajib diisi.',
+            'newForm.pembuatNama.max' => ':attribute maksimal :max karakter.',
+            'newForm.hubunganPasien.required' => ':attribute wajib diisi.',
+            'newForm.hubunganPasien.max' => ':attribute maksimal :max karakter.',
+            'newForm.namaObat.required' => ':attribute wajib diisi.',
+            'newForm.namaObat.max' => ':attribute maksimal :max karakter.',
+            'newForm.saksiNama.required' => ':attribute wajib diisi.',
+            'newForm.saksiNama.max' => ':attribute maksimal :max karakter.',
+            'signature.required' => ':attribute wajib diisi.',
+            'signatureSaksi.required' => ':attribute wajib diisi.',
+            'newForm.alasanPenolakan.max' => ':attribute maksimal :max karakter.',
+            'newForm.risikoDijelaskan.max' => ':attribute maksimal :max karakter.',
         ];
     }
 

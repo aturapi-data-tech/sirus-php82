@@ -225,15 +225,30 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'rujukanAntarRS.tglRujukan.required' => 'Tanggal rujukan harus diisi.',
+            'rujukanAntarRS.tglRujukan.required' => ':attribute wajib diisi.',
             'rujukanAntarRS.tglRujukan.date_format' => 'Format tanggal rujukan harus dd/mm/yyyy.',
-            'rujukanAntarRS.tglRencanaKunjungan.required' => 'Tanggal rencana kunjungan harus diisi.',
+            'rujukanAntarRS.tglRencanaKunjungan.required' => ':attribute wajib diisi.',
             'rujukanAntarRS.tglRencanaKunjungan.date_format' => 'Format tanggal rencana kunjungan harus dd/mm/yyyy.',
-            'rujukanAntarRS.ppkDirujuk.required' => 'PPK tujuan rujukan harus diisi.',
-            'rujukanAntarRS.jnsPelayanan.required' => 'Jenis pelayanan harus dipilih.',
-            'rujukanAntarRS.diagRujukan.required' => 'Diagnosis rujukan harus diisi.',
-            'rujukanAntarRS.tipeRujukan.required' => 'Tipe rujukan harus dipilih.',
-            'rujukanAntarRS.poliRujukan.required' => 'Poli rujukan wajib diisi untuk tipe Penuh/Partial.',
+            'rujukanAntarRS.ppkDirujuk.required' => ':attribute wajib diisi.',
+            'rujukanAntarRS.jnsPelayanan.required' => ':attribute wajib dipilih.',
+            'rujukanAntarRS.jnsPelayanan.in' => ':attribute tidak valid.',
+            'rujukanAntarRS.diagRujukan.required' => ':attribute wajib diisi.',
+            'rujukanAntarRS.tipeRujukan.required' => ':attribute wajib dipilih.',
+            'rujukanAntarRS.tipeRujukan.in' => ':attribute tidak valid.',
+            'rujukanAntarRS.poliRujukan.required' => ':attribute wajib diisi untuk tipe Penuh/Partial.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'rujukanAntarRS.jnsPelayanan' => 'Jenis pelayanan',
+            'rujukanAntarRS.tipeRujukan' => 'Tipe rujukan',
+            'rujukanAntarRS.tglRujukan' => 'Tanggal rujukan',
+            'rujukanAntarRS.tglRencanaKunjungan' => 'Tanggal rencana kunjungan',
+            'rujukanAntarRS.ppkDirujuk' => 'PPK tujuan rujukan',
+            'rujukanAntarRS.diagRujukan' => 'Diagnosis rujukan',
+            'rujukanAntarRS.poliRujukan' => 'Poli rujukan',
         ];
     }
 

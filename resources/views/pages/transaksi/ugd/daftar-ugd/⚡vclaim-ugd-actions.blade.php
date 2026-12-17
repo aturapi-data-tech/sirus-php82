@@ -287,12 +287,12 @@ new class extends Component {
         }
     }
 
-    private function validateSEPForm(): void
+    protected function rules(): array
     {
         /* FIX #4: Tambah validasi KLL — propinsi/kabupaten/kecamatan wajib isi
          * jika lakaLantas !== '0' (sesuai UAT checklist 6.1.3–6.1.5)
          */
-        $rules = [
+        return [
             'SEPForm.noKartu' => 'required',
             'SEPForm.tglSep' => 'required|date_format:d/m/Y',
             'SEPForm.noMR' => 'required',
@@ -305,21 +305,45 @@ new class extends Component {
             'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKabupaten' => 'required_unless:SEPForm.jaminan.lakaLantas,0',
             'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKecamatan' => 'required_unless:SEPForm.jaminan.lakaLantas,0',
         ];
+    }
 
-        $messages = [
-            'SEPForm.noKartu.required' => 'Nomor Kartu BPJS harus diisi.',
-            'SEPForm.tglSep.required' => 'Tanggal SEP wajib diisi.',
+    protected function messages(): array
+    {
+        return [
+            'SEPForm.noKartu.required' => ':attribute wajib diisi.',
+            'SEPForm.tglSep.required' => ':attribute wajib diisi.',
             'SEPForm.tglSep.date_format' => 'Format Tanggal SEP harus DD/MM/YYYY.',
-            'SEPForm.diagAwal.required' => 'Diagnosa awal harus diisi.',
-            'SEPForm.poli.tujuan.required' => 'Poli tujuan harus diisi.',
-            'SEPForm.dpjpLayan.required' => 'DPJP harus diisi.',
-            'SEPForm.jaminan.lakaLantas.in' => 'Nilai Laka Lantas tidak valid.',
-            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdPropinsi.required_unless' => 'Kode Propinsi wajib diisi untuk kasus KLL.',
-            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKabupaten.required_unless' => 'Kode Kabupaten wajib diisi untuk kasus KLL.',
-            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKecamatan.required_unless' => 'Kode Kecamatan wajib diisi untuk kasus KLL.',
+            'SEPForm.diagAwal.required' => ':attribute wajib diisi.',
+            'SEPForm.poli.tujuan.required' => ':attribute wajib diisi.',
+            'SEPForm.dpjpLayan.required' => ':attribute wajib diisi.',
+            'SEPForm.jaminan.lakaLantas.in' => ':attribute tidak valid.',
+            'SEPForm.jaminan.lakaLantas.required' => ':attribute wajib diisi.',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdPropinsi.required_unless' => ':attribute wajib diisi untuk kasus KLL.',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKabupaten.required_unless' => ':attribute wajib diisi untuk kasus KLL.',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKecamatan.required_unless' => ':attribute wajib diisi untuk kasus KLL.',
+            'SEPForm.noMR.required' => ':attribute wajib diisi.',
         ];
+    }
 
-        $this->validate($rules, $messages);
+    protected function validationAttributes(): array
+    {
+        return [
+            'SEPForm.noMR' => 'No. RM',
+            'SEPForm.jaminan.lakaLantas' => 'Nilai Laka Lantas',
+            'SEPForm.noKartu' => 'Nomor Kartu BPJS',
+            'SEPForm.tglSep' => 'Tanggal SEP',
+            'SEPForm.diagAwal' => 'Diagnosa awal',
+            'SEPForm.poli.tujuan' => 'Poli tujuan',
+            'SEPForm.dpjpLayan' => 'DPJP',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdPropinsi' => 'Kode Propinsi',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKabupaten' => 'Kode Kabupaten',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKecamatan' => 'Kode Kecamatan',
+        ];
+    }
+
+    private function validateSEPForm(): void
+    {
+        $this->validate();
     }
 
     private function buildSEPRequest(): array

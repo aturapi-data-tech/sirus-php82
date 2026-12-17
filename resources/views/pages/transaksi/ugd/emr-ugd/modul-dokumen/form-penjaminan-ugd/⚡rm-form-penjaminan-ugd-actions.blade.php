@@ -150,12 +150,22 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'required_if' => ':attribute wajib diisi.',
-            'numeric' => ':attribute harus berupa angka.',
-            'in' => ':attribute tidak valid.',
             'accepted' => ':attribute wajib disetujui.',
-            'date_format' => ':attribute harus dengan format dd/mm/yyyy hh24:mi:ss',
+            'newForm.tanggalFormPenjaminan.required' => ':attribute wajib diisi.',
+            'newForm.tanggalFormPenjaminan.date_format' => ':attribute harus dengan format dd/mm/yyyy hh:mm:ss',
+            'newForm.pembuatNama.required' => ':attribute wajib diisi.',
+            'newForm.pembuatNama.max' => ':attribute maksimal :max karakter.',
+            'newForm.hubunganDenganPasien.required' => ':attribute wajib diisi.',
+            'newForm.hubunganDenganPasien.max' => ':attribute maksimal :max karakter.',
+            'newForm.jenisPenjamin.required' => ':attribute wajib diisi.',
+            'newForm.jenisPenjamin.in' => ':attribute tidak valid.',
+            'newForm.kelasKamar.required' => ':attribute wajib diisi.',
+            'newForm.kelasKamar.in' => ':attribute tidak valid.',
+            'newForm.namaSaksiKeluarga.required' => ':attribute wajib diisi.',
+            'newForm.namaSaksiKeluarga.max' => ':attribute maksimal :max karakter.',
+            'signature.required' => ':attribute wajib diisi.',
+            'signatureSaksi.required' => ':attribute wajib diisi.',
+            'newForm.asuransiLain.required_if' => ':attribute wajib diisi.',
         ];
     }
 

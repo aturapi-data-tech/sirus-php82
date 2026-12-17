@@ -201,12 +201,28 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'required_if' => ':attribute wajib diisi untuk anestesi regional/spinal.',
-            'in' => ':attribute tidak valid.',
-            'integer' => ':attribute harus angka.',
-            'max' => ':attribute maksimal :max.',
-            'min' => ':attribute minimal :min.',
+            'newForm.jamMasuk.required' => ':attribute wajib diisi.',
+            'newForm.jamMasuk.max' => ':attribute maksimal :max.',
+            'newForm.jenisAnestesi.required' => ':attribute wajib diisi.',
+            'newForm.aldrete.kesadaran.required' => ':attribute wajib diisi.',
+            'newForm.aldrete.kesadaran.in' => ':attribute tidak valid.',
+            'newForm.aldrete.pernafasan.required' => ':attribute wajib diisi.',
+            'newForm.aldrete.pernafasan.in' => ':attribute tidak valid.',
+            'newForm.aldrete.sirkulasi.required' => ':attribute wajib diisi.',
+            'newForm.aldrete.sirkulasi.in' => ':attribute tidak valid.',
+            'newForm.aldrete.aktivitas.required' => ':attribute wajib diisi.',
+            'newForm.aldrete.aktivitas.in' => ':attribute tidak valid.',
+            'newForm.aldrete.warnaKulit.required' => ':attribute wajib diisi.',
+            'newForm.aldrete.warnaKulit.in' => ':attribute tidak valid.',
+            'newForm.rekomendasi.required' => ':attribute wajib diisi.',
+            'newForm.bromage.required_if' => ':attribute wajib diisi untuk anestesi regional/spinal.',
+            'newForm.bromage.in' => ':attribute tidak valid.',
+            'newForm.skalaNyeri.integer' => ':attribute harus angka.',
+            'newForm.skalaNyeri.max' => ':attribute maksimal :max.',
+            'newForm.skalaNyeri.min' => ':attribute minimal :min.',
+            'newForm.jamKeluar.max' => ':attribute maksimal :max.',
+            'newForm.keadaanUmum.max' => ':attribute maksimal :max.',
+            'newForm.keteranganRekomendasi.max' => ':attribute maksimal :max.',
         ];
     }
 
@@ -223,6 +239,9 @@ new class extends Component {
             'newForm.bromage' => 'Bromage score',
             'newForm.skalaNyeri' => 'Skala nyeri',
             'newForm.rekomendasi' => 'Rekomendasi',
+            'newForm.jamKeluar' => 'Jam keluar RR',
+            'newForm.keadaanUmum' => 'Keadaan umum',
+            'newForm.keteranganRekomendasi' => 'Keterangan rekomendasi',
         ];
     }
 

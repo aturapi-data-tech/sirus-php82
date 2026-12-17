@@ -464,14 +464,23 @@ new class extends Component {
                 'SPRIForm.noKartu' => 'required',
             ],
             [
-                'SPRIForm.tglKontrol.required' => 'Tanggal kontrol harus diisi.',
+                'SPRIForm.tglKontrol.required' => ':attribute wajib diisi.',
                 'SPRIForm.tglKontrol.date_format' => 'Format tanggal kontrol harus dd/mm/yyyy.',
-                'SPRIForm.drKontrol.required' => 'Dokter kontrol harus dipilih via LOV.',
-                'SPRIForm.drKontrolDesc.required' => 'Nama dokter kontrol tidak boleh kosong.',
-                'SPRIForm.drKontrolBPJS.required' => 'Kode BPJS dokter tidak boleh kosong (pilih lewat LOV).',
-                'SPRIForm.poliKontrol.required' => 'Poli kontrol harus dipilih.',
-                'SPRIForm.poliKontrolDesc.required' => 'Nama poli kontrol tidak boleh kosong.',
-                'SPRIForm.noKartu.required' => 'Nomor Kartu BPJS harus diisi.',
+                'SPRIForm.drKontrol.required' => ':attribute wajib dipilih via LOV.',
+                'SPRIForm.drKontrolDesc.required' => ':attribute tidak boleh kosong.',
+                'SPRIForm.drKontrolBPJS.required' => ':attribute tidak boleh kosong (pilih lewat LOV).',
+                'SPRIForm.poliKontrol.required' => ':attribute wajib dipilih.',
+                'SPRIForm.poliKontrolDesc.required' => ':attribute tidak boleh kosong.',
+                'SPRIForm.noKartu.required' => ':attribute wajib diisi.',
+            ],
+            [
+                'SPRIForm.tglKontrol' => 'Tanggal kontrol',
+                'SPRIForm.drKontrol' => 'Dokter kontrol',
+                'SPRIForm.drKontrolDesc' => 'Nama dokter kontrol',
+                'SPRIForm.drKontrolBPJS' => 'Kode BPJS dokter',
+                'SPRIForm.poliKontrol' => 'Poli kontrol',
+                'SPRIForm.poliKontrolDesc' => 'Nama poli kontrol',
+                'SPRIForm.noKartu' => 'Nomor Kartu BPJS',
             ],
         );
     }
@@ -528,29 +537,50 @@ new class extends Component {
         }
     }
 
+    protected function rules(): array
+    {
+        return [
+            'SEPForm.noKartu' => 'required',
+            'SEPForm.tglSep' => 'required|date_format:d/m/Y',
+            'SEPForm.noMR' => 'required',
+            'SEPForm.diagAwal' => 'required',
+            'SEPForm.noTelp' => 'required',
+            // SEP Rawat Inap dibuat DARI SPRI — tanpa SPRI tak ada dokter yang bisa disamakan.
+            'SPRIForm.noSPRIBPJS' => 'required',
+            'SPRIForm.drKontrolBPJS' => 'required',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'SPRIForm.noSPRIBPJS.required' => ':attribute belum dibuat — buat SPRI dulu di tab SPRI.',
+            'SPRIForm.drKontrolBPJS.required' => ':attribute belum punya kode DPJP BPJS — lengkapi di tab SPRI.',
+            'SEPForm.noKartu.required' => ':attribute wajib diisi.',
+            'SEPForm.tglSep.required' => ':attribute wajib diisi.',
+            'SEPForm.tglSep.date_format' => 'Format Tanggal SEP harus dd/mm/yyyy.',
+            'SEPForm.diagAwal.required' => ':attribute wajib diisi.',
+            'SEPForm.noTelp.required' => ':attribute wajib diisi.',
+            'SEPForm.noMR.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'SEPForm.noMR' => 'No. RM',
+            'SPRIForm.noSPRIBPJS' => 'SPRI',
+            'SPRIForm.drKontrolBPJS' => 'Dokter SPRI',
+            'SEPForm.noKartu' => 'Nomor Kartu BPJS',
+            'SEPForm.tglSep' => 'Tanggal SEP',
+            'SEPForm.diagAwal' => 'Diagnosa awal',
+            'SEPForm.noTelp' => 'No. telepon pasien',
+        ];
+    }
+
     private function validateSEPForm(): void
     {
-        $this->validate(
-            [
-                'SEPForm.noKartu' => 'required',
-                'SEPForm.tglSep' => 'required|date_format:d/m/Y',
-                'SEPForm.noMR' => 'required',
-                'SEPForm.diagAwal' => 'required',
-                'SEPForm.noTelp' => 'required',
-                // SEP Rawat Inap dibuat DARI SPRI — tanpa SPRI tak ada dokter yang bisa disamakan.
-                'SPRIForm.noSPRIBPJS' => 'required',
-                'SPRIForm.drKontrolBPJS' => 'required',
-            ],
-            [
-                'SPRIForm.noSPRIBPJS.required' => 'SPRI belum dibuat — buat SPRI dulu di tab SPRI.',
-                'SPRIForm.drKontrolBPJS.required' => 'Dokter SPRI belum punya kode DPJP BPJS — lengkapi di tab SPRI.',
-                'SEPForm.noKartu.required' => 'Nomor Kartu BPJS harus diisi.',
-                'SEPForm.tglSep.required' => 'Tanggal SEP wajib diisi.',
-                'SEPForm.tglSep.date_format' => 'Format Tanggal SEP harus dd/mm/yyyy.',
-                'SEPForm.diagAwal.required' => 'Diagnosa awal harus diisi.',
-                'SEPForm.noTelp.required' => 'No. telepon pasien harus diisi.',
-            ],
-        );
+        $this->validate();
     }
 
     private function buildSEPRequest(): array

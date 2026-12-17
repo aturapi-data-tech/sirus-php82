@@ -55,8 +55,16 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'drId.required' => 'Dokter operator harus dipilih.',
-            'drIdOk.required' => 'Dokter anestesi harus dipilih.',
+            'drId.required' => ':attribute wajib dipilih.',
+            'drIdOk.required' => ':attribute wajib dipilih.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'drId' => 'Dokter operator',
+            'drIdOk' => 'Dokter anestesi',
         ];
     }
 

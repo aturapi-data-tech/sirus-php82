@@ -197,7 +197,7 @@ new class extends Component {
     {
         Gate::authorize($this->formMode === 'create' ? 'master.ews.tambah' : 'master.ews.ubah');
 
-        $this->validate($this->rules(), $this->messages(), $this->validationAttributes());
+        $this->validate();
 
         // Unik (varian, kode) — dicek manual karena rule unique bawaan tak bisa dua kolom + kecualikan diri sendiri.
         $kembar = DB::table('rsmst_ews_params')
@@ -299,15 +299,39 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'integer'  => ':attribute harus bilangan bulat.',
-            'numeric'  => ':attribute harus angka.',
-            'max'      => ':attribute terlalu panjang / besar.',
-            'min'      => ':attribute terlalu kecil.',
-            'in'       => ':attribute tidak valid.',
             'form.param_kode.regex'          => 'Kode harus camelCase huruf/angka tanpa spasi (mis. frekuensiNafas).',
+            'form.param_kode.required' => ':attribute wajib diisi.',
+            'form.param_kode.max' => ':attribute terlalu panjang / besar.',
             'form.rentang.*.pilihan_kode.regex' => 'Kode pilihan hanya huruf, angka, garis bawah (mis. ROOM_AIR).',
+            'form.rentang.*.pilihan_kode.max' => ':attribute terlalu panjang / besar.',
             'form.rentang.min'               => 'Minimal satu rentang skor.',
+            'form.rentang.required' => ':attribute wajib diisi.',
+            'form.varian.required' => ':attribute wajib diisi.',
+            'form.varian.in' => ':attribute tidak valid.',
+            'form.param_desc.required' => ':attribute wajib diisi.',
+            'form.param_desc.max' => ':attribute terlalu panjang / besar.',
+            'form.tipe.required' => ':attribute wajib diisi.',
+            'form.tipe.in' => ':attribute tidak valid.',
+            'form.urutan.required' => ':attribute wajib diisi.',
+            'form.urutan.integer' => ':attribute harus bilangan bulat.',
+            'form.urutan.max' => ':attribute terlalu panjang / besar.',
+            'form.urutan.min' => ':attribute terlalu kecil.',
+            'form.rentang.*.skor.required' => ':attribute wajib diisi.',
+            'form.rentang.*.skor.integer' => ':attribute harus bilangan bulat.',
+            'form.rentang.*.skor.max' => ':attribute terlalu panjang / besar.',
+            'form.rentang.*.skor.min' => ':attribute terlalu kecil.',
+            'form.rentang.*.usia_min_bln.integer' => ':attribute harus bilangan bulat.',
+            'form.rentang.*.usia_min_bln.max' => ':attribute terlalu panjang / besar.',
+            'form.rentang.*.usia_min_bln.min' => ':attribute terlalu kecil.',
+            'form.rentang.*.usia_max_bln.integer' => ':attribute harus bilangan bulat.',
+            'form.rentang.*.usia_max_bln.max' => ':attribute terlalu panjang / besar.',
+            'form.rentang.*.usia_max_bln.min' => ':attribute terlalu kecil.',
+            'form.rentang.*.batas_bawah.numeric' => ':attribute harus angka.',
+            'form.rentang.*.batas_atas.numeric' => ':attribute harus angka.',
+            'form.satuan.max' => ':attribute terlalu panjang / besar.',
+            'form.gantikan_kode.max' => ':attribute terlalu panjang / besar.',
+            'form.rentang.*.pilihan_desc.max' => ':attribute terlalu panjang / besar.',
+            'form.rentang.*.syarat.max' => ':attribute terlalu panjang / besar.',
         ];
     }
 

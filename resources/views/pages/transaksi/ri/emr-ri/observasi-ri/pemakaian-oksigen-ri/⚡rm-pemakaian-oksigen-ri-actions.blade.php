@@ -84,6 +84,50 @@ new class extends Component {
         $this->incrementVersion('modal-pemakaian-oksigen-ri');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryOksigen.jenisAlatOksigen' => 'required|in:Nasal Kanul,Masker Sederhana,Ventilator Non-Invasif,Lainnya',
+            'formEntryOksigen.jenisAlatOksigenDetail' => 'required_if:formEntryOksigen.jenisAlatOksigen,Lainnya',
+            'formEntryOksigen.dosisOksigen' => 'required|in:1-2 L/menit,3-4 L/menit,2-6 L/menit (Nasal Kanul),5-10 L/menit (Masker),Lainnya',
+            'formEntryOksigen.dosisOksigenDetail' => 'required_if:formEntryOksigen.dosisOksigen,Lainnya',
+            'formEntryOksigen.modelPenggunaan' => 'nullable|in:Kontinu,Intermiten',
+            'formEntryOksigen.durasiPenggunaan' => 'nullable|string',
+            'formEntryOksigen.tanggalWaktuMulai' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryOksigen.tanggalWaktuSelesai' => 'nullable|date_format:d/m/Y H:i:s|after:formEntryOksigen.tanggalWaktuMulai',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryOksigen.jenisAlatOksigen.required' => ':attribute wajib diisi.',
+            'formEntryOksigen.jenisAlatOksigen.in' => ':attribute tidak valid.',
+            'formEntryOksigen.dosisOksigen.required' => ':attribute wajib diisi.',
+            'formEntryOksigen.dosisOksigen.in' => ':attribute tidak valid.',
+            'formEntryOksigen.tanggalWaktuMulai.required' => ':attribute wajib diisi.',
+            'formEntryOksigen.tanggalWaktuMulai.date_format' => 'Format :attribute harus dd/mm/yyyy HH:ii:ss.',
+            'formEntryOksigen.modelPenggunaan.in' => ':attribute tidak valid.',
+            'formEntryOksigen.jenisAlatOksigenDetail.required_if' => 'Detail :attribute wajib diisi kalau pilih Lainnya.',
+            'formEntryOksigen.dosisOksigenDetail.required_if' => 'Detail :attribute wajib diisi kalau pilih Lainnya.',
+            'formEntryOksigen.tanggalWaktuSelesai.date_format' => 'Format :attribute harus dd/mm/yyyy HH:ii:ss.',
+            'formEntryOksigen.tanggalWaktuSelesai.after' => 'Waktu Selesai harus setelah Waktu Mulai.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryOksigen.jenisAlatOksigen' => 'Jenis alat oksigen',
+            'formEntryOksigen.jenisAlatOksigenDetail' => 'Detail alat oksigen',
+            'formEntryOksigen.dosisOksigen' => 'Dosis oksigen',
+            'formEntryOksigen.dosisOksigenDetail' => 'Detail dosis oksigen',
+            'formEntryOksigen.modelPenggunaan' => 'Model penggunaan',
+            'formEntryOksigen.tanggalWaktuMulai' => 'Waktu mulai',
+            'formEntryOksigen.tanggalWaktuSelesai' => 'Waktu selesai',
+        ];
+    }
+
     #[On('save-rm-pemakaian-oksigen-ri')]
     public function addPemakaianOksigen(): void
     {
@@ -93,34 +137,7 @@ new class extends Component {
         }
 
         $this->formEntryOksigen['pemeriksa'] = auth()->user()->myuser_name ?? '';
-        $this->validateWithToast(
-            [
-                'formEntryOksigen.jenisAlatOksigen' => 'required|in:Nasal Kanul,Masker Sederhana,Ventilator Non-Invasif,Lainnya',
-                'formEntryOksigen.jenisAlatOksigenDetail' => 'required_if:formEntryOksigen.jenisAlatOksigen,Lainnya',
-                'formEntryOksigen.dosisOksigen' => 'required|in:1-2 L/menit,3-4 L/menit,2-6 L/menit (Nasal Kanul),5-10 L/menit (Masker),Lainnya',
-                'formEntryOksigen.dosisOksigenDetail' => 'required_if:formEntryOksigen.dosisOksigen,Lainnya',
-                'formEntryOksigen.modelPenggunaan' => 'nullable|in:Kontinu,Intermiten',
-                'formEntryOksigen.durasiPenggunaan' => 'nullable|string',
-                'formEntryOksigen.tanggalWaktuMulai' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryOksigen.tanggalWaktuSelesai' => 'nullable|date_format:d/m/Y H:i:s|after:formEntryOksigen.tanggalWaktuMulai',
-            ],
-            [
-                'required' => ':attribute wajib diisi.',
-                'in' => ':attribute tidak valid.',
-                'required_if' => 'Detail :attribute wajib diisi kalau pilih Lainnya.',
-                'date_format' => 'Format :attribute harus dd/mm/yyyy HH:ii:ss.',
-                'after' => 'Waktu Selesai harus setelah Waktu Mulai.',
-            ],
-            [
-                'formEntryOksigen.jenisAlatOksigen' => 'Jenis alat oksigen',
-                'formEntryOksigen.jenisAlatOksigenDetail' => 'Detail alat oksigen',
-                'formEntryOksigen.dosisOksigen' => 'Dosis oksigen',
-                'formEntryOksigen.dosisOksigenDetail' => 'Detail dosis oksigen',
-                'formEntryOksigen.modelPenggunaan' => 'Model penggunaan',
-                'formEntryOksigen.tanggalWaktuMulai' => 'Waktu mulai',
-                'formEntryOksigen.tanggalWaktuSelesai' => 'Waktu selesai',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             DB::transaction(function () {
@@ -194,11 +211,15 @@ new class extends Component {
                 'waktuSelesai' => 'required|date_format:d/m/Y H:i:s|after:waktuMulai',
             ],
             [
-                'waktuMulai.required' => 'Waktu mulai tidak ditemukan.',
+                'waktuMulai.required' => ':attribute tidak ditemukan.',
                 'waktuMulai.date_format' => 'Format waktu mulai tidak valid.',
-                'waktuSelesai.required' => 'Waktu selesai wajib diisi.',
+                'waktuSelesai.required' => ':attribute wajib diisi.',
                 'waktuSelesai.date_format' => 'Format waktu selesai harus dd/mm/yyyy HH:ii:ss.',
-                'waktuSelesai.after' => 'Waktu selesai harus setelah waktu mulai.',
+                'waktuSelesai.after' => ':attribute harus setelah waktu mulai.',
+            ],
+            [
+                'waktuMulai' => 'Waktu mulai',
+                'waktuSelesai' => 'Waktu selesai',
             ],
         );
 

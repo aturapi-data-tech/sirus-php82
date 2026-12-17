@@ -167,10 +167,10 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'formEntryJasaDokter.jasaDokterId.required' => ':attribute harus diisi.',
+            'formEntryJasaDokter.jasaDokterId.required' => ':attribute wajib diisi.',
             'formEntryJasaDokter.jasaDokterId.exists' => ':attribute tidak valid.',
-            'formEntryJasaDokter.jasaDokterDesc.required' => ':attribute harus diisi.',
-            'formEntryJasaDokter.jasaDokterPrice.required' => ':attribute harus diisi.',
+            'formEntryJasaDokter.jasaDokterDesc.required' => ':attribute wajib diisi.',
+            'formEntryJasaDokter.jasaDokterPrice.required' => ':attribute wajib diisi.',
             'formEntryJasaDokter.jasaDokterPrice.numeric' => ':attribute harus berupa angka.',
             'formEntryJasaDokter.jasaDokterPrice.min' => ':attribute tidak boleh negatif.',
             'formEntryJasaDokter.drId.exists' => ':attribute tidak valid.',
@@ -295,6 +295,22 @@ new class extends Component {
                 'accdocDtl' => 'bail|required|numeric',
                 'rjNo' => 'bail|required|numeric',
             ],
+            [
+                'LainLainId.required' => ':attribute wajib diisi.',
+                'LainLainId.exists' => ':attribute tidak ditemukan.',
+                'LainLainPrice.required' => ':attribute wajib diisi.',
+                'LainLainPrice.numeric' => ':attribute harus berupa angka.',
+                'accdocDtl.required' => ':attribute wajib diisi.',
+                'accdocDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'LainLainId' => 'Lain-lain paket',
+                'LainLainPrice' => 'Tarif lain-lain paket',
+                'accdocDtl' => 'Nomor baris jasa dokter',
+                'rjNo' => 'Nomor kunjungan',
+            ],
         );
 
         if ($validator->fails()) {
@@ -350,6 +366,26 @@ new class extends Component {
                 'productPrice' => 'bail|required|numeric',
                 'accdocDtl' => 'bail|required|numeric',
                 'rjNo' => 'bail|required|numeric',
+            ],
+            [
+                'productId.required' => ':attribute wajib diisi.',
+                'productId.exists' => ':attribute tidak ditemukan.',
+                'qty.required' => ':attribute wajib diisi.',
+                'qty.numeric' => ':attribute harus berupa angka.',
+                'qty.min' => ':attribute minimal :min.',
+                'productPrice.required' => ':attribute wajib diisi.',
+                'productPrice.numeric' => ':attribute harus berupa angka.',
+                'accdocDtl.required' => ':attribute wajib diisi.',
+                'accdocDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'productId' => 'Obat',
+                'qty' => 'Qty',
+                'productPrice' => 'Harga',
+                'accdocDtl' => 'Nomor baris jasa dokter',
+                'rjNo' => 'Nomor kunjungan',
             ],
         );
 

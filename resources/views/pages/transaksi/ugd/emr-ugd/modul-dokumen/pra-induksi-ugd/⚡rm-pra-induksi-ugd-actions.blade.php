@@ -155,10 +155,22 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
-            'in' => ':attribute tidak valid.',
-            'max' => ':attribute maksimal :max karakter.',
+            'preMedikasiObat.required' => ':attribute wajib diisi.',
+            'preMedikasiObat.max' => ':attribute maksimal :max karakter.',
+            'newForm.tanggal.required' => ':attribute wajib diisi.',
+            'newForm.tanggal.date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
+            'newForm.diagnosisPraAnestesi.required' => ':attribute wajib diisi.',
+            'newForm.diagnosisPraAnestesi.max' => ':attribute maksimal :max karakter.',
+            'newForm.rencanaTindakan.required' => ':attribute wajib diisi.',
+            'newForm.rencanaTindakan.max' => ':attribute maksimal :max karakter.',
+            'newForm.klasifikasiAsa.required' => ':attribute wajib diisi.',
+            'newForm.klasifikasiAsa.in' => ':attribute tidak valid.',
+            'newForm.rencanaAnestesi.required' => ':attribute wajib diisi.',
+            'newForm.rencanaAnestesi.max' => ':attribute maksimal :max karakter.',
+            'preMedikasiDosis.max' => ':attribute maksimal :max karakter.',
+            'preMedikasiJam.max' => ':attribute maksimal :max karakter.',
+            'preMedikasiPelaksana.max' => ':attribute maksimal :max karakter.',
+            'newForm.transfusiJumlah.max' => ':attribute maksimal :max karakter.',
         ];
     }
 
@@ -170,6 +182,7 @@ new class extends Component {
             'newForm.rencanaTindakan' => 'Rencana tindakan',
             'newForm.klasifikasiAsa' => 'Klasifikasi ASA',
             'newForm.rencanaAnestesi' => 'Rencana anestesi',
+            'newForm.transfusiJumlah' => 'Jumlah transfusi',
         ];
     }
 

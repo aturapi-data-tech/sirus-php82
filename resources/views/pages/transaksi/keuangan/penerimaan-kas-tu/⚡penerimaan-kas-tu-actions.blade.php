@@ -58,7 +58,7 @@ new class extends Component {
     /* ===============================
      | VALIDASI
      =============================== */
-    protected function aturan(): array
+    protected function rules(): array
     {
         return [
             'formEntry.accId' => 'bail|required|string',
@@ -70,21 +70,33 @@ new class extends Component {
         ];
     }
 
-    protected function pesanAturan(): array
+    protected function messages(): array
     {
         return [
-            'formEntry.accId.required' => 'Akun penerimaan wajib dipilih.',
-            'formEntry.accIdKas.required' => 'Akun kas wajib dipilih.',
-            'formEntry.tucashkDate.required' => 'Tanggal wajib diisi.',
+            'formEntry.accId.required' => ':attribute wajib dipilih.',
+            'formEntry.accIdKas.required' => ':attribute wajib dipilih.',
+            'formEntry.tucashkDate.required' => ':attribute wajib diisi.',
             'formEntry.tucashkDate.date_format' => 'Format tanggal harus dd/mm/yyyy hh:mm:ss.',
-            'formEntry.shift.required' => 'Shift wajib dipilih.',
-            'formEntry.shift.in' => 'Shift harus 1, 2, atau 3.',
-            'formEntry.tucashkDesc.required' => 'Keterangan wajib diisi.',
-            'formEntry.tucashkDesc.min' => 'Keterangan minimal 3 karakter.',
-            'formEntry.tucashkDesc.max' => 'Keterangan maksimal 100 karakter.',
-            'formEntry.tucashkNominal.required' => 'Nominal wajib diisi.',
-            'formEntry.tucashkNominal.integer' => 'Nominal harus berupa angka.',
-            'formEntry.tucashkNominal.min' => 'Nominal minimal Rp 1.',
+            'formEntry.shift.required' => ':attribute wajib dipilih.',
+            'formEntry.shift.in' => ':attribute harus 1, 2, atau 3.',
+            'formEntry.tucashkDesc.required' => ':attribute wajib diisi.',
+            'formEntry.tucashkDesc.min' => ':attribute minimal 3 karakter.',
+            'formEntry.tucashkDesc.max' => ':attribute maksimal 100 karakter.',
+            'formEntry.tucashkNominal.required' => ':attribute wajib diisi.',
+            'formEntry.tucashkNominal.integer' => ':attribute harus berupa angka.',
+            'formEntry.tucashkNominal.min' => ':attribute minimal Rp 1.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntry.accId' => 'Akun penerimaan',
+            'formEntry.accIdKas' => 'Akun kas',
+            'formEntry.tucashkDate' => 'Tanggal',
+            'formEntry.shift' => 'Shift',
+            'formEntry.tucashkDesc' => 'Keterangan',
+            'formEntry.tucashkNominal' => 'Nominal',
         ];
     }
 
@@ -180,7 +192,7 @@ new class extends Component {
             Gate::authorize('keuangan.penerimaan-kas-tu.tambah');
         }
 
-        $this->validate($this->aturan(), $this->pesanAturan());
+        $this->validate();
 
         $empId = $this->petugasSiap();
         if (!$empId) {

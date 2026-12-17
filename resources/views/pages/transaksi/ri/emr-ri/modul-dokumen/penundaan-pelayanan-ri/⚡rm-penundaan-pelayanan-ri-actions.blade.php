@@ -158,9 +158,20 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss (cth: 25/06/2026 11:11:16).',
-            'max' => ':attribute maksimal :max karakter.',
+            'newForm.tglPemberitahuan.required' => ':attribute wajib diisi.',
+            'newForm.tglPemberitahuan.date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss (cth: 25/06/2026 11:11:16).',
+            'newForm.jenis.required' => ':attribute wajib diisi.',
+            'newForm.jenis.max' => ':attribute maksimal :max karakter.',
+            'newForm.alasan.required' => ':attribute wajib diisi.',
+            'newForm.alasan.max' => ':attribute maksimal :max karakter.',
+            'newForm.respon.required' => ':attribute wajib diisi.',
+            'newForm.namaPenanda.required' => ':attribute wajib diisi.',
+            'newForm.namaPenanda.max' => ':attribute maksimal :max karakter.',
+            'newForm.hubunganPasien.required' => ':attribute wajib diisi.',
+            'newForm.hubunganPasien.max' => ':attribute maksimal :max karakter.',
+            'signature.required' => ':attribute wajib diisi.',
+            'newForm.jadwalUlang.date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss (cth: 25/06/2026 11:11:16).',
+            'newForm.alternatif.max' => ':attribute maksimal :max karakter.',
         ];
     }
 

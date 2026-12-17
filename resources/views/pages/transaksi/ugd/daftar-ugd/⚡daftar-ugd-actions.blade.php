@@ -444,14 +444,9 @@ new class extends Component {
         $data['taskIdPelayanan'] ??= [];
     }
 
-    /* ===============================
-     | VALIDATE DATA UGD
-     |
-     | ⚠️  UGD: noReferensi TIDAK required meski BPJS
-     =============================== */
-    private function validateDataUGD(): void
+    protected function rules(): array
     {
-        $this->validate([
+        return [
             'formDaftar.regNo' => 'bail|required|exists:rsmst_pasiens,reg_no',
             'formDaftar.drId' => 'required|exists:rsmst_doctors,dr_id',
             'formDaftar.drDesc' => 'required|string',
@@ -468,7 +463,77 @@ new class extends Component {
             'formDaftar.kunjunganInternalStatus' => 'required|in:0,1',
             'formDaftar.klaimId' => 'required|exists:rsmst_klaimtypes,klaim_id',
             'formDaftar.noReferensi' => 'nullable|string|min:3|max:19',
-        ]);
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formDaftar.noReferensi.min' => ':attribute minimal :min karakter.',
+            'formDaftar.noReferensi.max' => ':attribute maksimal :max karakter.',
+            'formDaftar.regNo.required' => ':attribute wajib diisi.',
+            'formDaftar.regNo.exists' => ':attribute tidak ditemukan.',
+            'formDaftar.drId.required' => ':attribute wajib diisi.',
+            'formDaftar.drId.exists' => ':attribute tidak ditemukan.',
+            'formDaftar.drDesc.required' => ':attribute wajib diisi.',
+            'formDaftar.rjDate.required' => ':attribute wajib diisi.',
+            'formDaftar.rjDate.date_format' => 'Format :attribute harus dd/mm/yyyy hh:mm:ss.',
+            'formDaftar.rjNo.required' => ':attribute wajib diisi.',
+            'formDaftar.rjNo.numeric' => ':attribute harus berupa angka.',
+            'formDaftar.shift.required' => ':attribute wajib diisi.',
+            'formDaftar.shift.in' => ':attribute tidak valid.',
+            'formDaftar.noAntrian.required' => ':attribute wajib diisi.',
+            'formDaftar.noAntrian.numeric' => ':attribute harus berupa angka.',
+            'formDaftar.noAntrian.min' => ':attribute minimal :min.',
+            'formDaftar.noAntrian.max' => ':attribute maksimal :max.',
+            'formDaftar.noBooking.required' => ':attribute wajib diisi.',
+            'formDaftar.slCodeFrom.required' => ':attribute wajib diisi.',
+            'formDaftar.slCodeFrom.in' => ':attribute tidak valid.',
+            'formDaftar.rjStatus.required' => ':attribute wajib diisi.',
+            'formDaftar.rjStatus.in' => ':attribute tidak valid.',
+            'formDaftar.txnStatus.required' => ':attribute wajib diisi.',
+            'formDaftar.txnStatus.in' => ':attribute tidak valid.',
+            'formDaftar.ermStatus.required' => ':attribute wajib diisi.',
+            'formDaftar.ermStatus.in' => ':attribute tidak valid.',
+            'formDaftar.cekLab.required' => ':attribute wajib diisi.',
+            'formDaftar.cekLab.in' => ':attribute tidak valid.',
+            'formDaftar.kunjunganInternalStatus.required' => ':attribute wajib diisi.',
+            'formDaftar.kunjunganInternalStatus.in' => ':attribute tidak valid.',
+            'formDaftar.klaimId.required' => ':attribute wajib diisi.',
+            'formDaftar.klaimId.exists' => ':attribute tidak ditemukan.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formDaftar.regNo' => 'Pasien',
+            'formDaftar.drId' => 'Dokter',
+            'formDaftar.drDesc' => 'Dokter',
+            'formDaftar.rjDate' => 'Tanggal masuk',
+            'formDaftar.rjNo' => 'Nomor kunjungan',
+            'formDaftar.shift' => 'Shift',
+            'formDaftar.noAntrian' => 'Nomor antrean',
+            'formDaftar.noBooking' => 'Kode booking',
+            'formDaftar.slCodeFrom' => 'Asal pasien',
+            'formDaftar.rjStatus' => 'Status kunjungan',
+            'formDaftar.txnStatus' => 'Status transaksi',
+            'formDaftar.ermStatus' => 'Status rekam medis',
+            'formDaftar.cekLab' => 'Status laboratorium',
+            'formDaftar.kunjunganInternalStatus' => 'Status kunjungan internal',
+            'formDaftar.klaimId' => 'Jenis klaim',
+            'formDaftar.noReferensi' => 'Nomor referensi',
+        ];
+    }
+
+    /* ===============================
+     | VALIDATE DATA UGD
+     |
+     | ⚠️  UGD: noReferensi TIDAK required meski BPJS
+     =============================== */
+    private function validateDataUGD(): void
+    {
+        $this->validate();
     }
 
     /* ===============================

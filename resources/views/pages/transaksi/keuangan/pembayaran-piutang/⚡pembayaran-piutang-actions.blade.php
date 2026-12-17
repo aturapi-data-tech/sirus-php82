@@ -231,6 +231,41 @@ new class extends Component {
         }
     }
 
+    protected function rules(): array
+    {
+        return [
+            'tanggal' => 'required|date_format:d/m/Y H:i:s',
+            'shift' => 'required|in:1,2,3',
+            'accId' => 'required|string|exists:acmst_accounts,acc_id',
+            'bayar' => 'required|integer|min:1',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'tanggal.required' => ':attribute wajib diisi.',
+            'tanggal.date_format' => 'Format tanggal harus dd/mm/yyyy hh:mm:ss.',
+            'shift.required' => ':attribute belum dipilih.',
+            'shift.in' => ':attribute tidak valid.',
+            'accId.required' => ':attribute wajib dipilih.',
+            'accId.exists' => ':attribute tidak valid.',
+            'bayar.required' => ':attribute wajib diisi.',
+            'bayar.min' => ':attribute minimal Rp 1.',
+            'bayar.integer' => ':attribute harus angka bulat.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'bayar' => 'Nominal bayar',
+            'tanggal' => 'Tanggal pembayaran',
+            'shift' => 'Shift',
+            'accId' => 'Akun kas',
+        ];
+    }
+
     /**
      * Langkah 1 Proses: validasi + hitung pratinjau alokasi FIFO dari DB (tanpa menulis), lalu
      * tampilkan dialog konfirmasi. Salah ketik di bawah total (300.000 vs 30.000) terlihat di sini
@@ -238,24 +273,7 @@ new class extends Component {
      */
     public function siapkanKonfirmasi(): void
     {
-        $this->validate(
-            [
-                'tanggal' => 'required|date_format:d/m/Y H:i:s',
-                'shift' => 'required|in:1,2,3',
-                'accId' => 'required|string|exists:acmst_accounts,acc_id',
-                'bayar' => 'required|integer|min:1',
-            ],
-            [
-                'tanggal.required' => 'Tanggal pembayaran wajib diisi.',
-                'tanggal.date_format' => 'Format tanggal harus dd/mm/yyyy hh:mm:ss.',
-                'shift.required' => 'Shift belum dipilih.',
-                'shift.in' => 'Shift tidak valid.',
-                'accId.required' => 'Akun kas wajib dipilih.',
-                'accId.exists' => 'Akun kas tidak valid.',
-                'bayar.required' => 'Nominal bayar wajib diisi.',
-                'bayar.min' => 'Nominal bayar minimal Rp 1.',
-            ],
-        );
+        $this->validate();
 
         $barisKini = $this->ambilBarisPiutang($this->items);
         $totalKini = (int) $barisKini->sum('sisa');
@@ -314,24 +332,7 @@ new class extends Component {
 
         $this->pratinjau = [];
 
-        $this->validate(
-            [
-                'tanggal' => 'required|date_format:d/m/Y H:i:s',
-                'shift' => 'required|in:1,2,3',
-                'accId' => 'required|string|exists:acmst_accounts,acc_id',
-                'bayar' => 'required|integer|min:1',
-            ],
-            [
-                'tanggal.required' => 'Tanggal pembayaran wajib diisi.',
-                'tanggal.date_format' => 'Format tanggal harus dd/mm/yyyy hh:mm:ss.',
-                'shift.required' => 'Shift belum dipilih.',
-                'shift.in' => 'Shift tidak valid.',
-                'accId.required' => 'Akun kas wajib dipilih.',
-                'accId.exists' => 'Akun kas tidak valid.',
-                'bayar.required' => 'Nominal bayar wajib diisi.',
-                'bayar.min' => 'Nominal bayar minimal Rp 1.',
-            ],
-        );
+        $this->validate();
 
         if (empty($this->items)) {
             $this->dispatch('toast', type: 'error', message: 'Tidak ada nota terpilih.');

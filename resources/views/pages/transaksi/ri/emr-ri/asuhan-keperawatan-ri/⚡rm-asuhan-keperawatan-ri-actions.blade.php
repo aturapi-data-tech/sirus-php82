@@ -178,6 +178,36 @@ new class extends Component {
         $this->formEntryAsuhanKeperawatan['perumusanDiagnosis']['rumusanDiagnosis'] = implode(' ', $parts);
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryAsuhanKeperawatan.diagKepId' => 'required|string|exists:rsmst_diagkeperawatans,diagkep_id',
+            'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis' => 'required|string|min:5',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan.required' => ':attribute wajib diisi.',
+            'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan.date_format' => 'Format :attribute harus dd/mm/yyyy hh:mm:ss.',
+            'formEntryAsuhanKeperawatan.diagKepId.required' => ':attribute wajib dipilih.',
+            'formEntryAsuhanKeperawatan.diagKepId.exists' => ':attribute tidak ditemukan.',
+            'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis.required' => 'Pilih minimal satu penyebab/faktor risiko atau tanda gejala.',
+            'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis.min' => ':attribute minimal :min karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan' => 'Tanggal',
+            'formEntryAsuhanKeperawatan.diagKepId' => 'Diagnosis Keperawatan',
+            'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis' => 'Rumusan diagnosis',
+        ];
+    }
+
     public function addAsuhanKeperawatan(): void
     {
         if ($this->isFormLocked) {
@@ -189,18 +219,7 @@ new class extends Component {
         $this->formEntryAsuhanKeperawatan['petugasAsuhanKeperawatanCode'] = auth()->user()->myuser_code;
         $this->buildRumusanDiagnosis();
 
-        $this->validateWithToast(
-            [
-                'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryAsuhanKeperawatan.diagKepId' => 'required|string|exists:rsmst_diagkeperawatans,diagkep_id',
-                'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis' => 'required|string|min:5',
-            ],
-            [
-                'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan.required' => 'Tanggal wajib diisi.',
-                'formEntryAsuhanKeperawatan.diagKepId.required' => 'Diagnosis Keperawatan wajib dipilih.',
-                'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis.required' => 'Pilih minimal satu penyebab/faktor risiko atau tanda gejala.',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             $this->withRiLock(function () {
@@ -310,11 +329,23 @@ new class extends Component {
                 'formImpl.soap.plan' => 'required|string|max:2000',
             ],
             [
-                'formImpl.tglImpl.required' => 'Tanggal wajib diisi.',
-                'formImpl.soap.subjective.required' => 'Subjective (S) wajib diisi.',
-                'formImpl.soap.objective.required' => 'Objective (O) wajib diisi.',
-                'formImpl.soap.assessment.required' => 'Assessment (A) wajib diisi.',
-                'formImpl.soap.plan.required' => 'Plan (P) wajib diisi.',
+                'formImpl.tglImpl.required' => ':attribute wajib diisi.',
+                'formImpl.tglImpl.date_format' => 'Format :attribute harus dd/mm/yyyy hh:mm:ss.',
+                'formImpl.soap.subjective.required' => ':attribute wajib diisi.',
+                'formImpl.soap.subjective.max' => ':attribute maksimal :max karakter.',
+                'formImpl.soap.objective.required' => ':attribute wajib diisi.',
+                'formImpl.soap.objective.max' => ':attribute maksimal :max karakter.',
+                'formImpl.soap.assessment.required' => ':attribute wajib diisi.',
+                'formImpl.soap.assessment.max' => ':attribute maksimal :max karakter.',
+                'formImpl.soap.plan.required' => ':attribute wajib diisi.',
+                'formImpl.soap.plan.max' => ':attribute maksimal :max karakter.',
+            ],
+            [
+                'formImpl.tglImpl' => 'Tanggal',
+                'formImpl.soap.subjective' => 'Subjective (S)',
+                'formImpl.soap.objective' => 'Objective (O)',
+                'formImpl.soap.assessment' => 'Assessment (A)',
+                'formImpl.soap.plan' => 'Plan (P)',
             ],
         );
 

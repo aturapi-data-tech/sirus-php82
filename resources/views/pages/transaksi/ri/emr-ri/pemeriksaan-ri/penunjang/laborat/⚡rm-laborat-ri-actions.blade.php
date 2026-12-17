@@ -39,8 +39,16 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'drId.required' => 'Dokter pengirim harus dipilih.',
-            'klinisDesc.required' => 'Diagnosis/Keterangan Klinis harus diisi.',
+            'drId.required' => ':attribute wajib dipilih.',
+            'klinisDesc.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'drId' => 'Dokter pengirim',
+            'klinisDesc' => 'Diagnosis/Keterangan Klinis',
         ];
     }
 

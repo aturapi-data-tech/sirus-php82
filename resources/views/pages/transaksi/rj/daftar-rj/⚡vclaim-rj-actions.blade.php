@@ -614,7 +614,7 @@ new class extends Component {
         }
     }
 
-    private function validateSEPForm(): void
+    protected function rules(): array
     {
         $rules = [
             'SEPForm.noKartu' => 'required',
@@ -642,25 +642,56 @@ new class extends Component {
             $rules['SEPForm.assesmentPel'] = 'required';
         }
 
-        $messages = [
-            'SEPForm.noKartu.required' => 'Nomor Kartu BPJS harus diisi.',
-            'SEPForm.tglSep.required' => 'Tanggal SEP wajib diisi.',
-            'SEPForm.tglSep.date_format' => 'Format Tanggal SEP harus DD/MM/YYYY.',
-            'SEPForm.diagAwal.required' => 'Diagnosa awal harus diisi.',
-            'SEPForm.poli.tujuan.required' => 'Poli tujuan harus diisi.',
-            'SEPForm.dpjpLayan.required' => 'DPJP harus diisi.',
-            'SEPForm.klsRawat.klsRawatHak.required' => 'Kelas rawat hak belum terisi. Pilih rujukan terlebih dahulu.',
-            'SEPForm.noTelp.required' => 'No. telepon pasien harus diisi.',
-            'SEPForm.jaminan.lakaLantas.in' => 'Nilai Laka Lantas tidak valid.',
-            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdPropinsi.required_unless' => 'Kode Propinsi wajib diisi untuk kasus KLL.',
-            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKabupaten.required_unless' => 'Kode Kabupaten wajib diisi untuk kasus KLL.',
-            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKecamatan.required_unless' => 'Kode Kecamatan wajib diisi untuk kasus KLL.',
-            'SEPForm.skdp.noSurat.required' => 'No. Surat Kontrol wajib diisi untuk jenis kunjungan Kontrol.',
-            'SEPForm.skdp.kodeDPJP.required' => 'Kode DPJP Kontrol wajib diisi.',
-            'SEPForm.assesmentPel.required' => 'Assesmen Pelayanan wajib diisi untuk rujukan internal.',
-        ];
+        return $rules;
+    }
 
-        $this->validate($rules, $messages);
+    protected function messages(): array
+    {
+        return [
+            'SEPForm.noKartu.required' => ':attribute wajib diisi.',
+            'SEPForm.tglSep.required' => ':attribute wajib diisi.',
+            'SEPForm.tglSep.date_format' => 'Format Tanggal SEP harus DD/MM/YYYY.',
+            'SEPForm.diagAwal.required' => ':attribute wajib diisi.',
+            'SEPForm.poli.tujuan.required' => ':attribute wajib diisi.',
+            'SEPForm.dpjpLayan.required' => ':attribute wajib diisi.',
+            'SEPForm.klsRawat.klsRawatHak.required' => ':attribute belum terisi. Pilih rujukan terlebih dahulu.',
+            'SEPForm.noTelp.required' => ':attribute wajib diisi.',
+            'SEPForm.jaminan.lakaLantas.in' => ':attribute tidak valid.',
+            'SEPForm.jaminan.lakaLantas.required' => ':attribute wajib diisi.',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdPropinsi.required_unless' => ':attribute wajib diisi untuk kasus KLL.',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKabupaten.required_unless' => ':attribute wajib diisi untuk kasus KLL.',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKecamatan.required_unless' => ':attribute wajib diisi untuk kasus KLL.',
+            'SEPForm.skdp.noSurat.required' => ':attribute wajib diisi untuk jenis kunjungan Kontrol.',
+            'SEPForm.skdp.kodeDPJP.required' => ':attribute wajib diisi.',
+            'SEPForm.assesmentPel.required' => ':attribute wajib diisi untuk rujukan internal.',
+            'SEPForm.noMR.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'SEPForm.noMR' => 'No. RM',
+            'SEPForm.jaminan.lakaLantas' => 'Nilai Laka Lantas',
+            'SEPForm.noKartu' => 'Nomor Kartu BPJS',
+            'SEPForm.tglSep' => 'Tanggal SEP',
+            'SEPForm.diagAwal' => 'Diagnosa awal',
+            'SEPForm.poli.tujuan' => 'Poli tujuan',
+            'SEPForm.dpjpLayan' => 'DPJP',
+            'SEPForm.klsRawat.klsRawatHak' => 'Kelas rawat hak',
+            'SEPForm.noTelp' => 'No. telepon pasien',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdPropinsi' => 'Kode Propinsi',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKabupaten' => 'Kode Kabupaten',
+            'SEPForm.jaminan.penjamin.suplesi.lokasiLaka.kdKecamatan' => 'Kode Kecamatan',
+            'SEPForm.skdp.noSurat' => 'No. Surat Kontrol',
+            'SEPForm.skdp.kodeDPJP' => 'Kode DPJP Kontrol',
+            'SEPForm.assesmentPel' => 'Assesmen Pelayanan',
+        ];
+    }
+
+    private function validateSEPForm(): void
+    {
+        $this->validate();
     }
 
     private function buildSEPRequest(): array

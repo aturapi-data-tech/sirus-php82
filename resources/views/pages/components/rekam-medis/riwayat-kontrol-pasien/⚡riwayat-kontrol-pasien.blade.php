@@ -84,9 +84,16 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'tglBaru.required' => 'Tanggal kontrol baru wajib diisi.',
+            'tglBaru.required' => ':attribute wajib diisi.',
             'tglBaru.date_format' => 'Format tanggal harus dd/mm/yyyy.',
-            'tglBaru.after_or_equal' => 'Tanggal kontrol baru minimal hari ini.',
+            'tglBaru.after_or_equal' => ':attribute minimal hari ini.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'tglBaru' => 'Tanggal kontrol baru',
         ];
     }
 

@@ -146,29 +146,38 @@ new class extends Component {
     /* ===============================
      | VALIDATION
      =============================== */
-    private function darahRules(): array
+    protected function rules(): array
     {
-        $rules = [
+        return [
             'form.tglPermintaan' => 'required|date_format:d/m/Y H:i:s',
             'form.transfusiSebelumnya' => 'required|in:belum,pernah',
             'form.diagnosaSementara' => 'required|string|max:500',
             'form.indikasiTransfusi' => 'required|string|max:500',
         ];
+    }
 
-        $messages = [
-            'required' => ':attribute wajib diisi.',
-            'in' => ':attribute belum dipilih.',
+    protected function messages(): array
+    {
+        return [
             'form.tglPermintaan.date_format' => 'Tanggal permintaan — format: dd/mm/yyyy hh:mm:ss.',
+            'form.tglPermintaan.required' => ':attribute wajib diisi.',
+            'form.transfusiSebelumnya.required' => ':attribute wajib diisi.',
+            'form.transfusiSebelumnya.in' => ':attribute belum dipilih.',
+            'form.diagnosaSementara.required' => ':attribute wajib diisi.',
+            'form.diagnosaSementara.max' => ':attribute maksimal :max karakter.',
+            'form.indikasiTransfusi.required' => ':attribute wajib diisi.',
+            'form.indikasiTransfusi.max' => ':attribute maksimal :max karakter.',
         ];
+    }
 
-        $attributes = [
+    protected function validationAttributes(): array
+    {
+        return [
             'form.tglPermintaan' => 'Tanggal permintaan',
             'form.transfusiSebelumnya' => 'Transfusi sebelumnya',
             'form.diagnosaSementara' => 'Diagnosa sementara',
             'form.indikasiTransfusi' => 'Indikasi transfusi',
         ];
-
-        return [$rules, $messages, $attributes];
     }
 
     /**
@@ -254,8 +263,7 @@ new class extends Component {
         }
 
         // Field skalar wajib memerah dulu (jangan short-circuit sebelum validate).
-        [$rules, $messages, $attributes] = $this->darahRules();
-        $this->validateWithToast($rules, $messages, $attributes);
+        $this->validateWithToast();
 
         // Tabel jenis darah divalidasi manual (min. satu + golongan/jumlah).
         if ($this->validasiJenisDarah()) {

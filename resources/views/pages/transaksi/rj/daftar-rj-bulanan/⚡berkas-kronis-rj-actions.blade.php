@@ -146,6 +146,28 @@ new class extends Component {
         return $slot >= self::SLOT_AWAL && $slot <= self::SLOT_AKHIR;
     }
 
+    protected function rules(): array
+    {
+        return ['uploadFile' => 'required|file|mimes:pdf,jpg,jpeg|max:5120'];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'uploadFile.required' => 'Pilih file dulu.',
+            'uploadFile.mimes' => 'Format harus PDF atau JPG.',
+            'uploadFile.max' => 'Ukuran maksimal 5 MB.',
+            'uploadFile.file' => ':attribute harus berupa berkas.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'uploadFile' => 'Berkas',
+        ];
+    }
+
     /* ===============================
      | UPLOAD — klik Upload/Replace → pilih file → langsung tersimpan
      =============================== */
@@ -155,14 +177,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            ['uploadFile' => 'required|file|mimes:pdf,jpg,jpeg|max:5120'],
-            [
-                'uploadFile.required' => 'Pilih file dulu.',
-                'uploadFile.mimes' => 'Format harus PDF atau JPG.',
-                'uploadFile.max' => 'Ukuran maksimal 5 MB.',
-            ],
-        );
+        $this->validate();
 
         try {
             $this->simpanBerkas($this->berkasRjNo, $slot, file_get_contents($this->uploadFile->getRealPath()));

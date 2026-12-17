@@ -216,6 +216,91 @@ new class extends Component {
         $this->formEntryResikoBunuhDiri['safetyPlan'][$field] = $terpilih;
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryResikoBunuhDiri.resikoBunuhDiri' => 'required|in:Ya,Tidak',
+            'formEntryResikoBunuhDiri.tglPenilaian' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryResikoBunuhDiri.ideBunuhDiri.*' => 'required|in:Ya,Tidak',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.pernahMencoba' => 'required|in:Ya,Tidak',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.hampirMencoba' => 'required|in:Ya,Tidak',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.memulaiLaluBerhenti' => 'required|in:Ya,Tidak',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.persiapanSerius' => 'required|in:Ya,Tidak',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.kapanTerakhir' => 'nullable|string|max:100',
+            'formEntryResikoBunuhDiri.tindakLanjut' => 'array',
+            'formEntryResikoBunuhDiri.catatanKlinis' => 'nullable|string|max:1000',
+            'formEntryResikoBunuhDiri.safetyPlan.tandaBahaya' => 'array',
+            'formEntryResikoBunuhDiri.safetyPlan.strategiMandiri' => 'array',
+            'formEntryResikoBunuhDiri.safetyPlan.aktivitasPengalih' => 'array',
+            'formEntryResikoBunuhDiri.safetyPlan.amankanLingkungan' => 'array',
+            'formEntryResikoBunuhDiri.safetyPlan.komitmen' => 'boolean',
+            'formEntryResikoBunuhDiri.safetyPlan.tandaBahayaLainnya' => 'nullable|string|max:500',
+            'formEntryResikoBunuhDiri.safetyPlan.strategiPalingMembantu' => 'nullable|string|max:500',
+            'formEntryResikoBunuhDiri.safetyPlan.aktivitasPengalihLainnya' => 'nullable|string|max:500',
+            'formEntryResikoBunuhDiri.safetyPlan.orangNama' => 'nullable|string|max:150',
+            'formEntryResikoBunuhDiri.safetyPlan.orangTelp' => 'nullable|string|max:50',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalDokter' => 'nullable|string|max:150',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalPsikiater' => 'nullable|string|max:150',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalRs' => 'nullable|string|max:150',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalIgd' => 'nullable|string|max:50',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryResikoBunuhDiri.resikoBunuhDiri.required' => ':attribute wajib diisi.',
+            'formEntryResikoBunuhDiri.resikoBunuhDiri.in' => ':attribute harus salah satu dari: :values.',
+            'formEntryResikoBunuhDiri.tglPenilaian.required' => ':attribute wajib diisi.',
+            'formEntryResikoBunuhDiri.tglPenilaian.date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'formEntryResikoBunuhDiri.ideBunuhDiri.*.required' => ':attribute wajib diisi.',
+            'formEntryResikoBunuhDiri.ideBunuhDiri.*.in' => ':attribute harus salah satu dari: :values.',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.pernahMencoba.required' => ':attribute wajib diisi.',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.pernahMencoba.in' => ':attribute harus salah satu dari: :values.',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.hampirMencoba.required' => ':attribute wajib diisi.',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.hampirMencoba.in' => ':attribute harus salah satu dari: :values.',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.memulaiLaluBerhenti.required' => ':attribute wajib diisi.',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.memulaiLaluBerhenti.in' => ':attribute harus salah satu dari: :values.',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.persiapanSerius.required' => ':attribute wajib diisi.',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.persiapanSerius.in' => ':attribute harus salah satu dari: :values.',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.kapanTerakhir.max' => ':attribute maksimal :max karakter.',
+            'formEntryResikoBunuhDiri.catatanKlinis.max' => ':attribute maksimal :max karakter.',
+            'formEntryResikoBunuhDiri.safetyPlan.tandaBahayaLainnya.max' => ':attribute maksimal :max karakter.',
+            'formEntryResikoBunuhDiri.safetyPlan.strategiPalingMembantu.max' => ':attribute maksimal :max karakter.',
+            'formEntryResikoBunuhDiri.safetyPlan.aktivitasPengalihLainnya.max' => ':attribute maksimal :max karakter.',
+            'formEntryResikoBunuhDiri.safetyPlan.orangNama.max' => ':attribute maksimal :max karakter.',
+            'formEntryResikoBunuhDiri.safetyPlan.orangTelp.max' => ':attribute maksimal :max karakter.',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalDokter.max' => ':attribute maksimal :max karakter.',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalPsikiater.max' => ':attribute maksimal :max karakter.',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalRs.max' => ':attribute maksimal :max karakter.',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalIgd.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryResikoBunuhDiri.tglPenilaian' => 'Tanggal Penilaian',
+            'formEntryResikoBunuhDiri.ideBunuhDiri.*' => 'Jawaban ide bunuh diri',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.kapanTerakhir' => 'Kapan terakhir',
+            'formEntryResikoBunuhDiri.catatanKlinis' => 'Catatan klinis',
+            'formEntryResikoBunuhDiri.resikoBunuhDiri' => 'Risiko bunuh diri',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.pernahMencoba' => 'Pernah mencoba',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.hampirMencoba' => 'Hampir mencoba',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.memulaiLaluBerhenti' => 'Memulai lalu berhenti',
+            'formEntryResikoBunuhDiri.perilakuBunuhDiri.persiapanSerius' => 'Persiapan serius',
+            'formEntryResikoBunuhDiri.safetyPlan.tandaBahayaLainnya' => 'Tanda bahaya lainnya',
+            'formEntryResikoBunuhDiri.safetyPlan.strategiPalingMembantu' => 'Strategi paling membantu',
+            'formEntryResikoBunuhDiri.safetyPlan.aktivitasPengalihLainnya' => 'Aktivitas pengalih lainnya',
+            'formEntryResikoBunuhDiri.safetyPlan.orangNama' => 'Nama orang yang dihubungi',
+            'formEntryResikoBunuhDiri.safetyPlan.orangTelp' => 'Telepon orang yang dihubungi',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalDokter' => 'Dokter yang dihubungi',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalPsikiater' => 'Psikiater yang dihubungi',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalRs' => 'Rumah sakit yang dihubungi',
+            'formEntryResikoBunuhDiri.safetyPlan.profesionalIgd' => 'IGD yang dihubungi',
+        ];
+    }
+
     #[On('save-rm-penilaian-risiko-bunuh-diri-ri')]
     public function addAssessmentResikoBunuhDiri(): void
     {
@@ -240,45 +325,7 @@ new class extends Component {
             $this->setTglPenilaianResikoBunuhDiri();
         }
 
-        $this->validateWithToast(
-            [
-                'formEntryResikoBunuhDiri.resikoBunuhDiri' => 'required|in:Ya,Tidak',
-                'formEntryResikoBunuhDiri.tglPenilaian' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryResikoBunuhDiri.ideBunuhDiri.*' => 'required|in:Ya,Tidak',
-                'formEntryResikoBunuhDiri.perilakuBunuhDiri.pernahMencoba' => 'required|in:Ya,Tidak',
-                'formEntryResikoBunuhDiri.perilakuBunuhDiri.hampirMencoba' => 'required|in:Ya,Tidak',
-                'formEntryResikoBunuhDiri.perilakuBunuhDiri.memulaiLaluBerhenti' => 'required|in:Ya,Tidak',
-                'formEntryResikoBunuhDiri.perilakuBunuhDiri.persiapanSerius' => 'required|in:Ya,Tidak',
-                'formEntryResikoBunuhDiri.perilakuBunuhDiri.kapanTerakhir' => 'nullable|string|max:100',
-                'formEntryResikoBunuhDiri.tindakLanjut' => 'array',
-                'formEntryResikoBunuhDiri.catatanKlinis' => 'nullable|string|max:1000',
-                'formEntryResikoBunuhDiri.safetyPlan.tandaBahaya' => 'array',
-                'formEntryResikoBunuhDiri.safetyPlan.strategiMandiri' => 'array',
-                'formEntryResikoBunuhDiri.safetyPlan.aktivitasPengalih' => 'array',
-                'formEntryResikoBunuhDiri.safetyPlan.amankanLingkungan' => 'array',
-                'formEntryResikoBunuhDiri.safetyPlan.komitmen' => 'boolean',
-                'formEntryResikoBunuhDiri.safetyPlan.tandaBahayaLainnya' => 'nullable|string|max:500',
-                'formEntryResikoBunuhDiri.safetyPlan.strategiPalingMembantu' => 'nullable|string|max:500',
-                'formEntryResikoBunuhDiri.safetyPlan.aktivitasPengalihLainnya' => 'nullable|string|max:500',
-                'formEntryResikoBunuhDiri.safetyPlan.orangNama' => 'nullable|string|max:150',
-                'formEntryResikoBunuhDiri.safetyPlan.orangTelp' => 'nullable|string|max:50',
-                'formEntryResikoBunuhDiri.safetyPlan.profesionalDokter' => 'nullable|string|max:150',
-                'formEntryResikoBunuhDiri.safetyPlan.profesionalPsikiater' => 'nullable|string|max:150',
-                'formEntryResikoBunuhDiri.safetyPlan.profesionalRs' => 'nullable|string|max:150',
-                'formEntryResikoBunuhDiri.safetyPlan.profesionalIgd' => 'nullable|string|max:50',
-            ],
-            [
-                'required' => ':attribute wajib diisi.',
-                'in' => ':attribute harus salah satu dari: :values.',
-                'date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
-            ],
-            [
-                'formEntryResikoBunuhDiri.tglPenilaian' => 'Tanggal Penilaian',
-                'formEntryResikoBunuhDiri.ideBunuhDiri.*' => 'Jawaban ide bunuh diri',
-                'formEntryResikoBunuhDiri.perilakuBunuhDiri.kapanTerakhir' => 'Kapan terakhir',
-                'formEntryResikoBunuhDiri.catatanKlinis' => 'Catatan klinis',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             DB::transaction(function () {

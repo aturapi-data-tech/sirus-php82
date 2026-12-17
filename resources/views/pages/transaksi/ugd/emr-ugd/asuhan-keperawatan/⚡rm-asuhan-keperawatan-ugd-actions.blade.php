@@ -179,6 +179,36 @@ new class extends Component {
         $this->formEntryAsuhanKeperawatan['perumusanDiagnosis']['rumusanDiagnosis'] = implode(' ', $parts);
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryAsuhanKeperawatan.diagKepId' => 'required|string|exists:rsmst_diagkeperawatans,diagkep_id',
+            'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis' => 'required|string|min:5',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan.required' => ':attribute wajib diisi.',
+            'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan.date_format' => 'Format :attribute harus dd/mm/yyyy hh:mm:ss.',
+            'formEntryAsuhanKeperawatan.diagKepId.required' => ':attribute wajib dipilih.',
+            'formEntryAsuhanKeperawatan.diagKepId.exists' => ':attribute tidak ditemukan.',
+            'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis.required' => 'Pilih minimal satu penyebab/faktor risiko atau tanda gejala.',
+            'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis.min' => ':attribute minimal :min karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan' => 'Tanggal',
+            'formEntryAsuhanKeperawatan.diagKepId' => 'Diagnosis Keperawatan',
+            'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis' => 'Rumusan diagnosis',
+        ];
+    }
+
     public function addAsuhanKeperawatan(): void
     {
         if ($this->isFormLocked) {
@@ -190,18 +220,7 @@ new class extends Component {
         $this->formEntryAsuhanKeperawatan['petugasAsuhanKeperawatanCode'] = auth()->user()->myuser_code;
         $this->buildRumusanDiagnosis();
 
-        $this->validateWithToast(
-            [
-                'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryAsuhanKeperawatan.diagKepId' => 'required|string|exists:rsmst_diagkeperawatans,diagkep_id',
-                'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis' => 'required|string|min:5',
-            ],
-            [
-                'formEntryAsuhanKeperawatan.tglAsuhanKeperawatan.required' => 'Tanggal wajib diisi.',
-                'formEntryAsuhanKeperawatan.diagKepId.required' => 'Diagnosis Keperawatan wajib dipilih.',
-                'formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis.required' => 'Pilih minimal satu penyebab/faktor risiko atau tanda gejala.',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             $this->withUgdLock(function () {
@@ -300,7 +319,11 @@ new class extends Component {
                 'formImpl.tglImpl' => 'required|date_format:d/m/Y H:i:s',
             ],
             [
-                'formImpl.tglImpl.required' => 'Tanggal wajib diisi.',
+                'formImpl.tglImpl.required' => ':attribute wajib diisi.',
+                'formImpl.tglImpl.date_format' => 'Format :attribute harus dd/mm/yyyy hh:mm:ss.',
+            ],
+            [
+                'formImpl.tglImpl' => 'Tanggal',
             ],
         );
 

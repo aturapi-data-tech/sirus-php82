@@ -171,10 +171,25 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'max' => ':attribute maksimal :max karakter.',
             'newForm.lingkupPenolakan.required' => 'Pilih minimal satu tindakan resusitasi yang ditolak.',
             'newForm.lingkupPenolakan.min' => 'Pilih minimal satu tindakan resusitasi yang ditolak.',
+            'newForm.pembuatNama.required' => ':attribute wajib diisi.',
+            'newForm.pembuatNama.max' => ':attribute maksimal :max karakter.',
+            'newForm.hubunganPasien.required' => ':attribute wajib diisi.',
+            'newForm.hubunganPasien.max' => ':attribute maksimal :max karakter.',
+            'newForm.diagnosis.required' => ':attribute wajib diisi.',
+            'newForm.diagnosis.max' => ':attribute maksimal :max karakter.',
+            'newForm.dokterNama.required' => ':attribute wajib diisi.',
+            'newForm.dokterNama.max' => ':attribute maksimal :max karakter.',
+            'newForm.mulaiBerlaku.required' => ':attribute wajib diisi.',
+            'newForm.mulaiBerlaku.max' => ':attribute maksimal :max karakter.',
+            'newForm.saksiNama.required' => ':attribute wajib diisi.',
+            'newForm.saksiNama.max' => ':attribute maksimal :max karakter.',
+            'signature.required' => ':attribute wajib diisi.',
+            'signatureSaksi.required' => ':attribute wajib diisi.',
+            'newForm.dasarDiagnosis.max' => ':attribute maksimal :max karakter.',
+            'newForm.alasanPenolakan.max' => ':attribute maksimal :max karakter.',
+            'newForm.risikoDijelaskan.max' => ':attribute maksimal :max karakter.',
         ];
     }
 

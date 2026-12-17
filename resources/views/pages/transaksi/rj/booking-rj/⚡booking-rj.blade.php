@@ -457,10 +457,28 @@ new class extends Component {
         $this->dispatch('open-modal', name: 'batal-booking');
     }
 
+    protected function rules(): array
+    {
+        return ['batalKeterangan' => 'required|min:3'];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'batalKeterangan.required' => ':attribute wajib diisi.',
+            'batalKeterangan.min' => ':attribute minimal :min karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return ['batalKeterangan' => 'Keterangan Batal'];
+    }
+
     #[Authorize('rj.booking.hapus')]
     public function konfirmasiBatal(): void
     {
-        $this->validate(['batalKeterangan' => 'required|min:3'], [], ['batalKeterangan' => 'Keterangan Batal']);
+        $this->validate();
 
         // Booking umum belum dikirim ke BPJS sebelum check-in → batal cukup lokal.
         $sumberBooking = DB::table('referensi_mobilejkn_bpjs')->where('nobooking', $this->batalNobooking)->value('daftardariapp');

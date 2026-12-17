@@ -137,9 +137,18 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'riHdrNo.required' => 'Pasien rawat inap wajib dipilih.',
-            'drId.required' => 'Dokter penulis resep wajib dipilih.',
+            'riHdrNo.required' => ':attribute wajib dipilih.',
+            'riHdrNo.integer' => ':attribute harus angka bulat.',
+            'drId.required' => ':attribute wajib dipilih.',
             'drId.exists' => 'Dokter tidak ditemukan di master.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'riHdrNo' => 'Pasien rawat inap',
+            'drId' => 'Dokter penulis resep',
         ];
     }
 

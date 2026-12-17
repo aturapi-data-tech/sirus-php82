@@ -316,6 +316,61 @@ new class extends Component {
         return $qty > $this->stokTersedia ? 'kurang' : 'cukup';
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryObat.productId' => 'bail|required|exists:immst_products,product_id',
+            'formEntryObat.price' => 'bail|required|numeric|min:0',
+            'formEntryObat.qty' => 'bail|required|numeric|min:1',
+            'formEntryObat.carapakai' => 'bail|required|max:25',
+            'formEntryObat.kapsul' => 'bail|required|max:25',
+            'formEntryObat.takar' => 'bail|required|string',
+            'formEntryObat.expDate' => 'bail|required|date_format:d/m/Y',
+            'formEntryObat.ket' => 'bail|nullable|string|max:100',
+            'formEntryObat.catatanKhusus' => 'bail|nullable|string',
+            'formEntryObat.etiketStatus' => 'bail|required|integer',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryObat.productId.required' => ':attribute wajib dipilih.',
+            'formEntryObat.productId.exists' => ':attribute tidak valid.',
+            'formEntryObat.price.required' => ':attribute wajib diisi.',
+            'formEntryObat.price.numeric' => ':attribute harus berupa angka.',
+            'formEntryObat.price.min' => ':attribute minimal :min.',
+            'formEntryObat.qty.required' => ':attribute wajib diisi.',
+            'formEntryObat.qty.min' => ':attribute minimal 1.',
+            'formEntryObat.qty.numeric' => ':attribute harus berupa angka.',
+            'formEntryObat.carapakai.required' => ':attribute wajib diisi.',
+            'formEntryObat.carapakai.max' => ':attribute maksimal :max karakter.',
+            'formEntryObat.kapsul.required' => ':attribute wajib diisi.',
+            'formEntryObat.kapsul.max' => ':attribute maksimal :max karakter.',
+            'formEntryObat.takar.required' => ':attribute wajib diisi.',
+            'formEntryObat.ket.max' => ':attribute maksimal 100 karakter.',
+            'formEntryObat.expDate.required' => ':attribute wajib diisi.',
+            'formEntryObat.expDate.date_format' => 'Format harus dd/mm/yyyy.',
+            'formEntryObat.etiketStatus.required' => ':attribute wajib dipilih.',
+            'formEntryObat.etiketStatus.integer' => ':attribute harus angka bulat.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryObat.price' => 'Harga',
+            'formEntryObat.qty' => 'Qty',
+            'formEntryObat.carapakai' => 'x/Hari',
+            'formEntryObat.kapsul' => 'Per minum',
+            'formEntryObat.etiketStatus' => 'Etiket',
+            'formEntryObat.productId' => 'Obat',
+            'formEntryObat.takar' => 'Takar',
+            'formEntryObat.ket' => 'Keterangan',
+            'formEntryObat.expDate' => 'Exp. Date',
+        ];
+    }
+
     /* ===============================
      | INSERT OBAT
      =============================== */
@@ -325,34 +380,7 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang, transaksi terkunci.');
             return;
         }
-        $this->validate(
-            [
-                'formEntryObat.productId' => 'bail|required|exists:immst_products,product_id',
-                'formEntryObat.price' => 'bail|required|numeric|min:0',
-                'formEntryObat.qty' => 'bail|required|numeric|min:1',
-                'formEntryObat.carapakai' => 'bail|required|max:25',
-                'formEntryObat.kapsul' => 'bail|required|max:25',
-                'formEntryObat.takar' => 'bail|required|string',
-                'formEntryObat.expDate' => 'bail|required|date_format:d/m/Y',
-                'formEntryObat.ket' => 'bail|nullable|string|max:100',
-                'formEntryObat.catatanKhusus' => 'bail|nullable|string',
-                'formEntryObat.etiketStatus' => 'bail|required|integer',
-            ],
-            [
-                'formEntryObat.productId.required' => 'Obat harus dipilih.',
-                'formEntryObat.productId.exists' => 'Obat tidak valid.',
-                'formEntryObat.price.required' => 'Harga harus diisi.',
-                'formEntryObat.qty.required' => 'Jumlah harus diisi.',
-                'formEntryObat.qty.min' => 'Jumlah minimal 1.',
-                'formEntryObat.carapakai.required' => 'Cara pakai harus diisi.',
-                'formEntryObat.kapsul.required' => 'Jumlah per minum harus diisi.',
-                'formEntryObat.takar.required' => 'Takaran harus diisi.',
-                'formEntryObat.ket.max' => 'Keterangan maksimal 100 huruf.',
-                'formEntryObat.expDate.required' => 'Tanggal kadaluarsa harus diisi.',
-                'formEntryObat.expDate.date_format' => 'Tanggal kadaluarsa harus format dd/mm/yyyy.',
-                'formEntryObat.etiketStatus.required' => 'Status etiket harus dipilih.',
-            ],
-        );
+        $this->validate();
 
         // Policy stok ditentukan oleh flag 'strict' di trait — block kalau lokasi strict.
         $policy = $this->terapkanKebijakanStok(self::SL_CODE_APOTEK, (string) $this->formEntryObat['productId'], (float) $this->formEntryObat['qty']);
@@ -453,12 +481,28 @@ new class extends Component {
         if ($this->isFormLocked || !$this->editingDtl) {
             return;
         }
-        $this->validateOnly('editRow.qty', ['editRow.qty' => 'required|numeric|min:1'], ['editRow.qty.required' => 'Qty wajib diisi.', 'editRow.qty.min' => 'Qty minimal 1.']);
-        $this->validateOnly('editRow.carapakai', ['editRow.carapakai' => 'required|max:25'], ['editRow.carapakai.required' => 'x/Hari wajib diisi.']);
-        $this->validateOnly('editRow.kapsul', ['editRow.kapsul' => 'required|max:25'], ['editRow.kapsul.required' => 'Per minum wajib diisi.']);
-        $this->validateOnly('editRow.takar', ['editRow.takar' => 'required|string'], ['editRow.takar.required' => 'Takar wajib diisi.']);
-        $this->validateOnly('editRow.ket', ['editRow.ket' => 'nullable|string|max:100'], ['editRow.ket.max' => 'Keterangan maksimal 100 huruf.']);
-        $this->validateOnly('editRow.expDate', ['editRow.expDate' => 'required|date_format:d/m/Y'], ['editRow.expDate.required' => 'Exp. Date wajib diisi.', 'editRow.expDate.date_format' => 'Format harus dd/mm/yyyy.']);
+        $this->validateOnly('editRow.qty', ['editRow.qty' => 'required|numeric|min:1'], [
+            'editRow.qty.required' => ':attribute wajib diisi.',
+            'editRow.qty.min' => ':attribute minimal 1.',
+            'editRow.qty.numeric' => ':attribute harus berupa angka.',
+        ], ['editRow.qty' => 'Qty']);
+        $this->validateOnly('editRow.carapakai', ['editRow.carapakai' => 'required|max:25'], [
+            'editRow.carapakai.required' => ':attribute wajib diisi.',
+            'editRow.carapakai.max' => ':attribute maksimal :max karakter.',
+        ], ['editRow.carapakai' => 'x/Hari']);
+        $this->validateOnly('editRow.kapsul', ['editRow.kapsul' => 'required|max:25'], [
+            'editRow.kapsul.required' => ':attribute wajib diisi.',
+            'editRow.kapsul.max' => ':attribute maksimal :max karakter.',
+        ], ['editRow.kapsul' => 'Per minum']);
+        $this->validateOnly('editRow.takar', ['editRow.takar' => 'required|string'], ['editRow.takar.required' => ':attribute wajib diisi.'], [
+            'editRow.takar' => 'Takar',
+        ]);
+        $this->validateOnly('editRow.ket', ['editRow.ket' => 'nullable|string|max:100'], ['editRow.ket.max' => ':attribute maksimal 100 karakter.'], [
+            'editRow.ket' => 'Keterangan',
+        ]);
+        $this->validateOnly('editRow.expDate', ['editRow.expDate' => 'required|date_format:d/m/Y'], ['editRow.expDate.required' => ':attribute wajib diisi.', 'editRow.expDate.date_format' => 'Format harus dd/mm/yyyy.'], [
+            'editRow.expDate' => 'Exp. Date',
+        ]);
         try {
             DB::transaction(function () {
                 $this->lockUGDRow($this->rjNo);

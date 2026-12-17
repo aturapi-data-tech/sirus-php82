@@ -269,7 +269,7 @@ new class extends Component {
     {
         return [
             // TANDA VITAL
-            'pemeriksaan.tandaVital.waktuPemeriksaan.date_format' => ':attribute harus dalam format dd/mm/yyyy hh:mi:ss',
+            'pemeriksaan.tandaVital.waktuPemeriksaan.date_format' => ':attribute harus dalam format dd/mm/yyyy hh:mm:ss',
             'pemeriksaan.tandaVital.frekuensiNadi.required' => ':attribute wajib diisi',
             'pemeriksaan.tandaVital.frekuensiNadi.numeric' => ':attribute harus berupa angka',
             'pemeriksaan.tandaVital.frekuensiNafas.required' => ':attribute wajib diisi',
@@ -321,6 +321,8 @@ new class extends Component {
             'pemeriksaan.nutrisi.imt' => 'Indeks Massa Tubuh',
             'pemeriksaan.nutrisi.lk' => 'Lingkar Kepala',
             'pemeriksaan.nutrisi.lila' => 'Lingkar Lengan Atas',
+            'filePDF' => 'Berkas',
+            'descPDF' => 'Keterangan',
         ];
     }
 
@@ -460,8 +462,9 @@ new class extends Component {
                 'filePDF.required' => 'File wajib dipilih.',
                 'filePDF.mimes' => 'Format harus PDF atau JPG.',
                 'filePDF.max' => 'Ukuran file maksimal 5 MB.',
-                'descPDF.required' => 'Keterangan wajib diisi.',
-                'descPDF.max' => 'Keterangan maksimal 255 karakter.',
+                'filePDF.file' => ':attribute harus berupa berkas.',
+                'descPDF.required' => ':attribute wajib diisi.',
+                'descPDF.max' => ':attribute maksimal 255 karakter.',
             ],
         );
 

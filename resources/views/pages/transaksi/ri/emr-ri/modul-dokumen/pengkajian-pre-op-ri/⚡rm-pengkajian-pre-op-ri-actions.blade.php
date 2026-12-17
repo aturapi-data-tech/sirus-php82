@@ -202,9 +202,32 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'required_if' => ':attribute wajib diisi.',
-            'max' => ':attribute maksimal :max karakter.',
+            'newForm.diagnosaPreOp.required' => ':attribute wajib diisi.',
+            'newForm.diagnosaPreOp.max' => ':attribute maksimal :max karakter.',
+            'newForm.rencanaOperasi.required' => ':attribute wajib diisi.',
+            'newForm.rencanaOperasi.max' => ':attribute maksimal :max karakter.',
+            'newForm.dokterOperator.required' => ':attribute wajib diisi.',
+            'newForm.dokterOperator.max' => ':attribute maksimal :max karakter.',
+            'newForm.urgensi.required' => ':attribute wajib diisi.',
+            'newForm.perluPenandaan.required' => ':attribute wajib diisi.',
+            'persiapanJenis.required' => ':attribute wajib diisi.',
+            'persiapanNama.required' => ':attribute wajib diisi.',
+            'persiapanNama.max' => ':attribute maksimal :max karakter.',
+            'persiapanTglJam.required' => ':attribute wajib diisi.',
+            'newForm.alasanTidakPerlu.required_if' => ':attribute wajib diisi.',
+            'newForm.alasanTidakPerlu.max' => ':attribute maksimal :max karakter.',
+            'newForm.regionAnatomi.required_if' => ':attribute wajib diisi.',
+            'newForm.regionAnatomi.max' => ':attribute maksimal :max karakter.',
+            'newForm.sisi.required_if' => ':attribute wajib diisi.',
+            'newForm.sisi.max' => ':attribute maksimal :max karakter.',
+            'newForm.tanggalOperasi.max' => ':attribute maksimal :max karakter.',
+            'newForm.riwayatPenyakitKet.max' => ':attribute maksimal :max karakter.',
+            'newForm.radiologiJenis.max' => ':attribute maksimal :max karakter.',
+            'newForm.diagnostikJenis.max' => ':attribute maksimal :max karakter.',
+            'newForm.lainLain.max' => ':attribute maksimal :max karakter.',
+            'newForm.perjanjianPerawatOk.max' => ':attribute maksimal :max karakter.',
+            'newForm.detailLokasi.max' => ':attribute maksimal :max karakter.',
+            'newForm.metodePenandaan.max' => ':attribute maksimal :max karakter.',
         ];
     }
 
@@ -221,6 +244,12 @@ new class extends Component {
             'newForm.alasanTidakPerlu' => 'Alasan tidak perlu penandaan',
             'newForm.regionAnatomi' => 'Region anatomi',
             'newForm.sisi' => 'Sisi/lateralitas',
+            'newForm.riwayatPenyakitKet' => 'Keterangan riwayat penyakit',
+            'newForm.radiologiJenis' => 'Jenis pemeriksaan radiologi',
+            'newForm.diagnostikJenis' => 'Jenis pemeriksaan diagnostik',
+            'newForm.lainLain' => 'Lain-lain',
+            'newForm.detailLokasi' => 'Detail lokasi',
+            'newForm.metodePenandaan' => 'Metode penandaan',
         ];
     }
 

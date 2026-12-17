@@ -125,8 +125,13 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'required_if' => ':attribute wajib diisi.',
+            'screening.kesadaran.required' => ':attribute wajib diisi.',
+            'screening.pernafasan.required' => ':attribute wajib diisi.',
+            'screening.nyeriDada.required' => ':attribute wajib diisi.',
+            'screening.gawatLain.required' => ':attribute wajib diisi.',
+            'screening.alatBantu.required' => ':attribute wajib diisi.',
+            'screening.batuk.required' => ':attribute wajib diisi.',
+            'screening.gawatLainKet.required_if' => ':attribute wajib diisi.',
         ];
     }
 

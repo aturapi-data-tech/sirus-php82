@@ -202,9 +202,18 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
-            'in' => ':attribute hanya boleh Utama atau RawatGabung.',
+            'levelingDokter.drId.required' => ':attribute wajib diisi.',
+            'levelingDokter.drId.max' => ':attribute maksimal :max karakter.',
+            'levelingDokter.drName.required' => ':attribute wajib diisi.',
+            'levelingDokter.drName.max' => ':attribute maksimal :max karakter.',
+            'levelingDokter.poliId.required' => ':attribute wajib diisi.',
+            'levelingDokter.poliId.max' => ':attribute maksimal :max karakter.',
+            'levelingDokter.poliDesc.required' => ':attribute wajib diisi.',
+            'levelingDokter.poliDesc.max' => ':attribute maksimal :max karakter.',
+            'levelingDokter.tglEntry.required' => ':attribute wajib diisi.',
+            'levelingDokter.tglEntry.date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
+            'levelingDokter.levelDokter.required' => ':attribute wajib diisi.',
+            'levelingDokter.levelDokter.in' => ':attribute hanya boleh Utama atau RawatGabung.',
         ];
     }
 
@@ -217,6 +226,7 @@ new class extends Component {
             'levelingDokter.poliDesc' => 'Nama Poli',
             'levelingDokter.tglEntry' => 'Tanggal Entry',
             'levelingDokter.levelDokter' => 'Level Dokter',
+            'alat.jenis' => 'Jenis alat',
         ];
     }
 
@@ -451,7 +461,10 @@ new class extends Component {
             return;
         }
 
-        $this->validateOnly('alat.jenis', ['alat.jenis' => 'required|string|max:100'], ['alat.jenis.required' => 'Jenis alat wajib diisi.']);
+        $this->validateOnly('alat.jenis', ['alat.jenis' => 'required|string|max:100'], [
+            'alat.jenis.required' => ':attribute wajib diisi.',
+            'alat.jenis.max' => ':attribute maksimal :max karakter.',
+        ]);
 
         try {
             DB::transaction(function () {
@@ -557,9 +570,16 @@ new class extends Component {
             'trfUgd.kondisiSaatDikirim.frekuensiNafas' => 'required',
             'trfUgd.kondisiSaatDikirim.suhu' => 'required',
         ], [
-            'required' => ':attribute wajib diisi sebelum TTD Pengirim.',
-            'array' => ':attribute wajib diisi sebelum TTD Pengirim.',
-            'min' => ':attribute wajib diisi (min. 1) sebelum TTD Pengirim.',
+            'trfUgd.pindahKeRuangan.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+            'trfUgd.tglPindah.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+            'trfUgd.alasanPindah.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+            'trfUgd.metodePemindahanPasien.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+            'trfUgd.levelingDokter.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+            'trfUgd.levelingDokter.array' => ':attribute wajib diisi sebelum TTD Pengirim.',
+            'trfUgd.levelingDokter.min' => ':attribute wajib diisi (min. 1) sebelum TTD Pengirim.',
+            'trfUgd.kondisiSaatDikirim.frekuensiNadi.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+            'trfUgd.kondisiSaatDikirim.frekuensiNafas.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+            'trfUgd.kondisiSaatDikirim.suhu.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
         ], [
             'trfUgd.pindahKeRuangan' => 'Pindah ke Ruangan',
             'trfUgd.tglPindah' => 'Tanggal/Jam Pindah',
@@ -597,7 +617,11 @@ new class extends Component {
             'trfUgd.kondisiSaatDiterima.frekuensiNadi' => 'required',
             'trfUgd.kondisiSaatDiterima.frekuensiNafas' => 'required',
             'trfUgd.kondisiSaatDiterima.suhu' => 'required',
-        ], ['required' => ':attribute wajib diisi sebelum TTD Penerima.'], [
+        ], [
+            'trfUgd.kondisiSaatDiterima.frekuensiNadi.required' => ':attribute wajib diisi sebelum TTD Penerima.',
+            'trfUgd.kondisiSaatDiterima.frekuensiNafas.required' => ':attribute wajib diisi sebelum TTD Penerima.',
+            'trfUgd.kondisiSaatDiterima.suhu.required' => ':attribute wajib diisi sebelum TTD Penerima.',
+        ], [
             'trfUgd.kondisiSaatDiterima.frekuensiNadi' => 'Nadi (saat diterima)',
             'trfUgd.kondisiSaatDiterima.frekuensiNafas' => 'Nafas (saat diterima)',
             'trfUgd.kondisiSaatDiterima.suhu' => 'Suhu (saat diterima)',

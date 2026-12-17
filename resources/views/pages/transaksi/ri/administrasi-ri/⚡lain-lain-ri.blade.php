@@ -118,6 +118,33 @@ new class extends Component {
         $this->dispatch('focus-input-lain-price');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntry.lainId'    => 'bail|required|exists:rsmst_others,other_id',
+            'formEntry.lainPrice' => 'bail|required|numeric|min:0',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntry.lainId.required'    => ':attribute wajib dipilih.',
+            'formEntry.lainId.exists'      => 'Item tidak valid.',
+            'formEntry.lainPrice.required' => ':attribute wajib diisi.',
+            'formEntry.lainPrice.numeric'  => ':attribute harus berupa angka.',
+            'formEntry.lainPrice.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntry.lainPrice' => 'Tarif',
+            'formEntry.lainId' => 'Item lain-lain',
+        ];
+    }
+
     /* ===============================
      | INSERT
      =============================== */
@@ -128,18 +155,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'formEntry.lainId'    => 'bail|required|exists:rsmst_others,other_id',
-                'formEntry.lainPrice' => 'bail|required|numeric|min:0',
-            ],
-            [
-                'formEntry.lainId.required'    => 'Item lain-lain wajib dipilih.',
-                'formEntry.lainId.exists'      => 'Item tidak valid.',
-                'formEntry.lainPrice.required' => 'Tarif wajib diisi.',
-                'formEntry.lainPrice.numeric'  => 'Tarif harus berupa angka.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {

@@ -333,6 +333,19 @@ new class extends Component {
                 'LainLainPrice' => 'bail|required|numeric',
                 'riHdrNo'       => 'bail|required|numeric',
             ],
+            [
+                'LainLainId.required' => ':attribute wajib diisi.',
+                'LainLainId.exists' => ':attribute tidak ditemukan.',
+                'LainLainPrice.required' => ':attribute wajib diisi.',
+                'LainLainPrice.numeric' => ':attribute harus berupa angka.',
+                'riHdrNo.required' => ':attribute wajib diisi.',
+                'riHdrNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'LainLainId' => 'Lain-lain paket',
+                'LainLainPrice' => 'Tarif lain-lain paket',
+                'riHdrNo' => 'Nomor rawat inap',
+            ],
         );
 
         if ($validator->fails()) {
@@ -411,6 +424,23 @@ new class extends Component {
                 'productPrice' => 'bail|required|numeric',
                 'qty'          => 'bail|required|numeric|min:1',
                 'riHdrNo'      => 'bail|required|numeric',
+            ],
+            [
+                'productId.required' => ':attribute wajib diisi.',
+                'productId.exists' => ':attribute tidak ditemukan.',
+                'productPrice.required' => ':attribute wajib diisi.',
+                'productPrice.numeric' => ':attribute harus berupa angka.',
+                'qty.required' => ':attribute wajib diisi.',
+                'qty.numeric' => ':attribute harus berupa angka.',
+                'qty.min' => ':attribute minimal :min.',
+                'riHdrNo.required' => ':attribute wajib diisi.',
+                'riHdrNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'productId' => 'Obat',
+                'productPrice' => 'Harga',
+                'qty' => 'Qty',
+                'riHdrNo' => 'Nomor rawat inap',
             ],
         );
 

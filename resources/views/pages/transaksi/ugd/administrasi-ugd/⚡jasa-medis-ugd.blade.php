@@ -136,10 +136,10 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'formEntryJasaMedis.jasaMedisId.required' => ':attribute harus diisi.',
+            'formEntryJasaMedis.jasaMedisId.required' => ':attribute wajib diisi.',
             'formEntryJasaMedis.jasaMedisId.exists' => ':attribute tidak valid.',
-            'formEntryJasaMedis.jasaMedisDesc.required' => ':attribute harus diisi.',
-            'formEntryJasaMedis.jasaMedisPrice.required' => ':attribute harus diisi.',
+            'formEntryJasaMedis.jasaMedisDesc.required' => ':attribute wajib diisi.',
+            'formEntryJasaMedis.jasaMedisPrice.required' => ':attribute wajib diisi.',
             'formEntryJasaMedis.jasaMedisPrice.numeric' => ':attribute harus berupa angka.',
             'formEntryJasaMedis.jasaMedisPrice.min' => ':attribute tidak boleh negatif.',
         ];
@@ -248,7 +248,21 @@ new class extends Component {
     {
         $validator = Validator::make(
             ['LainLainId' => $otherId, 'LainLainPrice' => $otherPrice, 'pactDtl' => $pactDtl, 'rjNo' => $rjNo],
-            ['LainLainId' => 'bail|required|exists:rsmst_others,other_id', 'LainLainPrice' => 'bail|required|numeric', 'pactDtl' => 'bail|required|numeric', 'rjNo' => 'bail|required|numeric'],
+            ['LainLainId' => 'bail|required|exists:rsmst_others,other_id', 'LainLainPrice' => 'bail|required|numeric', 'pactDtl' => 'bail|required|numeric', 'rjNo' => 'bail|required|numeric'], [
+                'LainLainId.required' => ':attribute wajib diisi.',
+                'LainLainId.exists' => ':attribute tidak ditemukan.',
+                'LainLainPrice.required' => ':attribute wajib diisi.',
+                'LainLainPrice.numeric' => ':attribute harus berupa angka.',
+                'pactDtl.required' => ':attribute wajib diisi.',
+                'pactDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ], [
+                'LainLainId' => 'Lain-lain paket',
+                'LainLainPrice' => 'Tarif lain-lain paket',
+                'pactDtl' => 'Nomor baris jasa medis',
+                'rjNo' => 'Nomor kunjungan',
+            ],
         );
 
         if ($validator->fails()) {
@@ -292,7 +306,25 @@ new class extends Component {
     {
         $validator = Validator::make(
             ['productId' => $productId, 'qty' => $qty, 'productPrice' => $price, 'pactDtl' => $pactDtl, 'rjNo' => $rjNo],
-            ['productId' => 'bail|required|exists:immst_products,product_id', 'qty' => 'bail|required|numeric|min:1', 'productPrice' => 'bail|required|numeric', 'pactDtl' => 'bail|required|numeric', 'rjNo' => 'bail|required|numeric'],
+            ['productId' => 'bail|required|exists:immst_products,product_id', 'qty' => 'bail|required|numeric|min:1', 'productPrice' => 'bail|required|numeric', 'pactDtl' => 'bail|required|numeric', 'rjNo' => 'bail|required|numeric'], [
+                'productId.required' => ':attribute wajib diisi.',
+                'productId.exists' => ':attribute tidak ditemukan.',
+                'qty.required' => ':attribute wajib diisi.',
+                'qty.numeric' => ':attribute harus berupa angka.',
+                'qty.min' => ':attribute minimal :min.',
+                'productPrice.required' => ':attribute wajib diisi.',
+                'productPrice.numeric' => ':attribute harus berupa angka.',
+                'pactDtl.required' => ':attribute wajib diisi.',
+                'pactDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ], [
+                'productId' => 'Obat',
+                'qty' => 'Qty',
+                'productPrice' => 'Harga',
+                'pactDtl' => 'Nomor baris jasa medis',
+                'rjNo' => 'Nomor kunjungan',
+            ],
         );
 
         if ($validator->fails()) {

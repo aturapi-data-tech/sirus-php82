@@ -156,8 +156,8 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => ':attribute harus berformat dd/mm/yyyy hh:mm:ss.',
+            'slsDate.required' => ':attribute wajib diisi.',
+            'slsDate.date_format' => ':attribute harus berformat dd/mm/yyyy hh:mm:ss.',
         ];
     }
 

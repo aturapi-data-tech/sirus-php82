@@ -144,12 +144,14 @@ new class extends Component {
                 'formEntry.productQty'   => 'bail|required|numeric|min:1',
             ],
             [
-                'formEntry.productId.required'    => 'Produk wajib dipilih.',
-                'formEntry.productId.exists'      => 'Produk tidak valid.',
-                'formEntry.productPrice.required' => 'Harga wajib diisi.',
-                'formEntry.productPrice.numeric'  => 'Harga harus berupa angka.',
-                'formEntry.productQty.required'   => 'Jumlah wajib diisi.',
-                'formEntry.productQty.min'        => 'Jumlah minimal 1.',
+                'formEntry.productId.required'    => ':attribute wajib dipilih.',
+                'formEntry.productId.exists'      => ':attribute tidak valid.',
+                'formEntry.productPrice.required' => ':attribute wajib diisi.',
+                'formEntry.productPrice.numeric'  => ':attribute harus berupa angka.',
+                'formEntry.productPrice.min' => ':attribute minimal :min.',
+                'formEntry.productQty.required'   => ':attribute wajib diisi.',
+                'formEntry.productQty.min'        => ':attribute minimal 1.',
+                'formEntry.productQty.numeric' => ':attribute harus berupa angka.',
             ],
         );
 
@@ -243,6 +245,9 @@ new class extends Component {
     {
         return [
             'slCodeAsal' => 'Ruangan asal stok',
+            'formEntry.productPrice' => 'Harga',
+            'formEntry.productQty' => 'Jumlah',
+            'formEntry.productId' => 'Produk',
         ];
     }
 

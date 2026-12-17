@@ -277,6 +277,32 @@ new class extends Component {
         }
     }
 
+    protected function rules(): array
+    {
+        return [
+            'tarifKelas.*.actp_price' => ['nullable', 'numeric', 'min:0'],
+            'tarifKelas.*.actp_price_bpjs' => ['nullable', 'numeric', 'min:0'],
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'tarifKelas.*.actp_price.numeric' => ':attribute harus berupa angka.',
+            'tarifKelas.*.actp_price.min' => ':attribute minimal :min.',
+            'tarifKelas.*.actp_price_bpjs.numeric' => ':attribute harus berupa angka.',
+            'tarifKelas.*.actp_price_bpjs.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'tarifKelas.*.actp_price' => 'Tarif Umum',
+            'tarifKelas.*.actp_price_bpjs' => 'Tarif BPJS',
+        ];
+    }
+
     #[Authorize('master.jasa-medis.ubah')]
     public function saveTarifKelas(): void
     {
@@ -284,16 +310,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'tarifKelas.*.actp_price' => ['nullable', 'numeric', 'min:0'],
-                'tarifKelas.*.actp_price_bpjs' => ['nullable', 'numeric', 'min:0'],
-            ],
-            [
-                'tarifKelas.*.actp_price.numeric' => 'Tarif harus berupa angka.',
-                'tarifKelas.*.actp_price_bpjs.numeric' => 'Tarif harus berupa angka.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {

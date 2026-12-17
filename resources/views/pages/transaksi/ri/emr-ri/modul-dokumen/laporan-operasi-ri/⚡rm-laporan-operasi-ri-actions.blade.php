@@ -186,11 +186,38 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'required_if' => ':attribute wajib diisi bila ada pemasangan implan.',
-            'date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss (cth: 26/06/2026 02:16:00).',
-            'numeric' => ':attribute harus angka.',
-            'max' => ':attribute maksimal :max karakter.',
+            'newForm.tanggalOperasi.required' => ':attribute wajib diisi.',
+            'newForm.tanggalOperasi.date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss (cth: 26/06/2026 02:16:00).',
+            'newForm.diagnosisPraOp.required' => ':attribute wajib diisi.',
+            'newForm.diagnosisPraOp.max' => ':attribute maksimal :max karakter.',
+            'newForm.diagnosisPascaOp.required' => ':attribute wajib diisi.',
+            'newForm.diagnosisPascaOp.max' => ':attribute maksimal :max karakter.',
+            'newForm.jenisTindakan.required' => ':attribute wajib diisi.',
+            'newForm.jenisTindakan.max' => ':attribute maksimal :max karakter.',
+            'newForm.namaOperator.required' => ':attribute wajib diisi.',
+            'newForm.namaOperator.max' => ':attribute maksimal :max karakter.',
+            'newForm.golonganOperasi.required' => ':attribute wajib diisi.',
+            'newForm.macamOperasi.required' => ':attribute wajib diisi.',
+            'newForm.urgensi.required' => ':attribute wajib diisi.',
+            'newForm.pemeriksaanPa.required' => ':attribute wajib diisi.',
+            'newForm.uraianLaporan.required' => ':attribute wajib diisi.',
+            'newForm.uraianLaporan.max' => ':attribute maksimal :max karakter.',
+            'newForm.transfusiCc.required_if' => ':attribute wajib diisi bila ada pemasangan implan.',
+            'newForm.transfusiCc.numeric' => ':attribute harus angka.',
+            'newForm.transfusiCc.min' => ':attribute minimal :min.',
+            'newForm.spesimenDetail.required_if' => ':attribute wajib diisi bila ada pemasangan implan.',
+            'newForm.spesimenDetail.max' => ':attribute maksimal :max karakter.',
+            'newForm.jenisImplan.required_if' => ':attribute wajib diisi bila ada pemasangan implan.',
+            'newForm.jenisImplan.max' => ':attribute maksimal :max karakter.',
+            'newForm.merkPabrikan.required_if' => ':attribute wajib diisi bila ada pemasangan implan.',
+            'newForm.merkPabrikan.max' => ':attribute maksimal :max karakter.',
+            'newForm.nomorSerial.required_if' => ':attribute wajib diisi bila ada pemasangan implan.',
+            'newForm.nomorSerial.max' => ':attribute maksimal :max karakter.',
+            'newForm.jumlahPerdarahanCc.numeric' => ':attribute harus angka.',
+            'newForm.jumlahPerdarahanCc.min' => ':attribute minimal :min.',
+            'newForm.jamMulai.max' => ':attribute maksimal :max karakter.',
+            'newForm.jamSelesai.max' => ':attribute maksimal :max karakter.',
+            'newForm.transfusiJenis.max' => ':attribute maksimal :max karakter.',
         ];
     }
 
@@ -214,6 +241,8 @@ new class extends Component {
             'newForm.jenisImplan' => 'Jenis implan',
             'newForm.merkPabrikan' => 'Merk/pabrikan implan',
             'newForm.nomorSerial' => 'Nomor serial/lot implan',
+            'newForm.jamMulai' => 'Jam mulai',
+            'newForm.jamSelesai' => 'Jam selesai',
         ];
     }
 

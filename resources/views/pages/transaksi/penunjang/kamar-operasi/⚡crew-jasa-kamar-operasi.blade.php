@@ -211,7 +211,10 @@ new class extends Component {
         $validator = Validator::make(
             ['tarif' => $bersih === '' ? null : $bersih],
             ['tarif' => 'bail|nullable|integer|min:0|max:999999999'],
-            ['tarif.integer' => 'Tarif harus berupa angka bulat.', 'tarif.min' => 'Tarif tidak boleh negatif.', 'tarif.max' => 'Tarif melebihi batas wajar.'],
+            ['tarif.integer' => ':attribute harus berupa angka bulat.', 'tarif.min' => ':attribute tidak boleh negatif.', 'tarif.max' => 'Tarif melebihi batas wajar.'],
+            [
+                'tarif' => 'Tarif',
+            ],
         );
 
         if ($validator->fails()) {

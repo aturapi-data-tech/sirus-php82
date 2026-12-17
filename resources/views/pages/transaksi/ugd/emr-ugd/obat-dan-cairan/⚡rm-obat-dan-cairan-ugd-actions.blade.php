@@ -160,9 +160,15 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'numeric' => ':attribute harus berupa angka.',
-            'date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
+            'obatDanCairan.namaObatAtauJenisCairan.required' => ':attribute wajib diisi.',
+            'obatDanCairan.jumlah.required' => ':attribute wajib diisi.',
+            'obatDanCairan.jumlah.numeric' => ':attribute harus berupa angka.',
+            'obatDanCairan.dosis.required' => ':attribute wajib diisi.',
+            'obatDanCairan.rute.required' => ':attribute wajib diisi.',
+            'obatDanCairan.keterangan.required' => ':attribute wajib diisi.',
+            'obatDanCairan.waktuPemberian.required' => ':attribute wajib diisi.',
+            'obatDanCairan.waktuPemberian.date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
+            'obatDanCairan.pemeriksa.required' => ':attribute wajib diisi.',
         ];
     }
 

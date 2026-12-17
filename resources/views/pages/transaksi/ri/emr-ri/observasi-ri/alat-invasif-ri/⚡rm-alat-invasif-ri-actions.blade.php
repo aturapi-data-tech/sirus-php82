@@ -87,6 +87,42 @@ new class extends Component {
         $this->incrementVersion('modal-alat-invasif-ri');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryAlat.jenisAlat' => 'required|in:' . implode(',', array_keys(SurveilansHaisOptions::PENYEBUT_HAIS)),
+            'formEntryAlat.lokasi' => 'nullable|string|max:100',
+            'formEntryAlat.tanggalWaktuMulai' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryAlat.tanggalWaktuSelesai' => 'nullable|date_format:d/m/Y H:i:s|after:formEntryAlat.tanggalWaktuMulai',
+            'formEntryAlat.keterangan' => 'nullable|string|max:255',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryAlat.jenisAlat.required' => ':attribute wajib diisi.',
+            'formEntryAlat.jenisAlat.in' => ':attribute tidak valid.',
+            'formEntryAlat.tanggalWaktuMulai.required' => ':attribute wajib diisi.',
+            'formEntryAlat.tanggalWaktuMulai.date_format' => 'Format :attribute harus dd/mm/yyyy HH:ii:ss.',
+            'formEntryAlat.lokasi.max' => ':attribute maksimal :max karakter.',
+            'formEntryAlat.keterangan.max' => ':attribute maksimal :max karakter.',
+            'formEntryAlat.tanggalWaktuSelesai.date_format' => 'Format :attribute harus dd/mm/yyyy HH:ii:ss.',
+            'formEntryAlat.tanggalWaktuSelesai.after' => ':attribute harus setelah waktu pasang.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryAlat.jenisAlat' => 'Jenis',
+            'formEntryAlat.lokasi' => 'Lokasi pemasangan',
+            'formEntryAlat.tanggalWaktuMulai' => 'Waktu pasang',
+            'formEntryAlat.tanggalWaktuSelesai' => 'Waktu lepas',
+            'formEntryAlat.keterangan' => 'Keterangan',
+        ];
+    }
+
     #[On('save-rm-alat-invasif-ri')]
     public function addAlatInvasif(): void
     {
@@ -95,29 +131,7 @@ new class extends Component {
             return;
         }
 
-        $this->validateWithToast(
-            [
-                'formEntryAlat.jenisAlat' => 'required|in:' . implode(',', array_keys(SurveilansHaisOptions::PENYEBUT_HAIS)),
-                'formEntryAlat.lokasi' => 'nullable|string|max:100',
-                'formEntryAlat.tanggalWaktuMulai' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryAlat.tanggalWaktuSelesai' => 'nullable|date_format:d/m/Y H:i:s|after:formEntryAlat.tanggalWaktuMulai',
-                'formEntryAlat.keterangan' => 'nullable|string|max:255',
-            ],
-            [
-                'required' => ':attribute wajib diisi.',
-                'max' => ':attribute maksimal :max huruf.',
-                'in' => ':attribute tidak valid.',
-                'date_format' => 'Format :attribute harus dd/mm/yyyy HH:ii:ss.',
-                'after' => 'Waktu lepas harus setelah waktu pasang.',
-            ],
-            [
-                'formEntryAlat.jenisAlat' => 'Jenis',
-                'formEntryAlat.lokasi' => 'Lokasi pemasangan',
-                'formEntryAlat.tanggalWaktuMulai' => 'Waktu pasang',
-                'formEntryAlat.tanggalWaktuSelesai' => 'Waktu lepas',
-                'formEntryAlat.keterangan' => 'Keterangan',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             DB::transaction(function () {
@@ -184,11 +198,15 @@ new class extends Component {
                 'waktuLepas' => 'required|date_format:d/m/Y H:i:s|after:waktuPasang',
             ],
             [
-                'waktuPasang.required' => 'Waktu pasang tidak ditemukan.',
+                'waktuPasang.required' => ':attribute tidak ditemukan.',
                 'waktuPasang.date_format' => 'Format waktu pasang tidak valid.',
-                'waktuLepas.required' => 'Waktu lepas wajib diisi.',
+                'waktuLepas.required' => ':attribute wajib diisi.',
                 'waktuLepas.date_format' => 'Format waktu lepas harus dd/mm/yyyy HH:ii:ss.',
-                'waktuLepas.after' => 'Waktu lepas harus setelah waktu pasang.',
+                'waktuLepas.after' => ':attribute harus setelah waktu pasang.',
+            ],
+            [
+                'waktuPasang' => 'Waktu pasang',
+                'waktuLepas' => 'Waktu lepas',
             ],
         );
 

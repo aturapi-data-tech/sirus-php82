@@ -88,6 +88,35 @@ new class extends Component {
         $this->incrementVersion('modal-pengeluaran-cairan-ri');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryPengeluaran.waktuPengeluaran' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryPengeluaran.jenisOutput' => 'required',
+            'formEntryPengeluaran.volume' => 'required|numeric',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryPengeluaran.waktuPengeluaran.required' => ':attribute wajib diisi.',
+            'formEntryPengeluaran.waktuPengeluaran.date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'formEntryPengeluaran.jenisOutput.required' => ':attribute wajib diisi.',
+            'formEntryPengeluaran.volume.required' => ':attribute wajib diisi.',
+            'formEntryPengeluaran.volume.numeric' => ':attribute harus berupa angka.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryPengeluaran.waktuPengeluaran' => 'Waktu Pengeluaran',
+            'formEntryPengeluaran.jenisOutput' => 'Jenis Output',
+            'formEntryPengeluaran.volume' => 'Volume',
+        ];
+    }
+
     #[On('save-rm-pengeluaran-cairan-ri')]
     public function addPengeluaranCairan(): void
     {
@@ -98,23 +127,7 @@ new class extends Component {
 
         $this->formEntryPengeluaran['jenisOutput'] = JenisCairanKeluarOptions::seragamkan((string) ($this->formEntryPengeluaran['jenisOutput'] ?? ''), $this->pilihanJenisOutput());
         $this->formEntryPengeluaran['pemeriksa'] = auth()->user()->myuser_name ?? '';
-        $this->validateWithToast(
-            [
-                'formEntryPengeluaran.waktuPengeluaran' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryPengeluaran.jenisOutput' => 'required',
-                'formEntryPengeluaran.volume' => 'required|numeric',
-            ],
-            [
-                'required' => ':attribute wajib diisi.',
-                'numeric' => ':attribute harus berupa angka.',
-                'date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
-            ],
-            [
-                'formEntryPengeluaran.waktuPengeluaran' => 'Waktu Pengeluaran',
-                'formEntryPengeluaran.jenisOutput' => 'Jenis Output',
-                'formEntryPengeluaran.volume' => 'Volume',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             DB::transaction(function () {

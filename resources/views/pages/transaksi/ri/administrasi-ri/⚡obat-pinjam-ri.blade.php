@@ -120,6 +120,38 @@ new class extends Component {
         $this->dispatch('focus-input-obat-qty');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntry.productId'    => 'bail|required|exists:immst_products,product_id',
+            'formEntry.productPrice' => 'bail|required|numeric|min:0',
+            'formEntry.productQty'   => 'bail|required|numeric|min:1',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntry.productId.required'    => ':attribute wajib dipilih.',
+            'formEntry.productId.exists'      => ':attribute tidak valid.',
+            'formEntry.productPrice.required' => ':attribute wajib diisi.',
+            'formEntry.productPrice.numeric'  => ':attribute harus berupa angka.',
+            'formEntry.productPrice.min' => ':attribute minimal :min.',
+            'formEntry.productQty.required'   => ':attribute wajib diisi.',
+            'formEntry.productQty.min'        => ':attribute minimal 1.',
+            'formEntry.productQty.numeric' => ':attribute harus berupa angka.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntry.productPrice' => 'Harga',
+            'formEntry.productQty' => 'Jumlah',
+            'formEntry.productId' => 'Produk',
+        ];
+    }
+
     /* ===============================
      | INSERT
      =============================== */
@@ -130,21 +162,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'formEntry.productId'    => 'bail|required|exists:immst_products,product_id',
-                'formEntry.productPrice' => 'bail|required|numeric|min:0',
-                'formEntry.productQty'   => 'bail|required|numeric|min:1',
-            ],
-            [
-                'formEntry.productId.required'    => 'Produk wajib dipilih.',
-                'formEntry.productId.exists'      => 'Produk tidak valid.',
-                'formEntry.productPrice.required' => 'Harga wajib diisi.',
-                'formEntry.productPrice.numeric'  => 'Harga harus berupa angka.',
-                'formEntry.productQty.required'   => 'Jumlah wajib diisi.',
-                'formEntry.productQty.min'        => 'Jumlah minimal 1.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {

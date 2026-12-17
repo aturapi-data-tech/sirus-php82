@@ -394,8 +394,7 @@ new class extends Component {
 
         // Semua kolom wajib (termasuk TTD pasien/keluarga) divalidasi di sini agar field
         // kosong di-highlight MERAH — jangan short-circuit sebelum validate().
-        [$rules, $messages, $attributes] = $this->akhirHayatRules();
-        $this->validateWithToast($rules, $messages, $attributes);
+        $this->validateWithToast();
 
         // Stempel TTD petugas = user login
         $this->form['ttd']['petugasName'] = auth()->user()->myuser_name ?? '';
@@ -519,7 +518,7 @@ new class extends Component {
      * Aturan validasi sengaja minimal. Asesmen terminal diisi bertahap; mewajibkan
      * banyak field hanya membuat petugas mengetik asal supaya entri bisa dikunci.
      */
-    private function akhirHayatRules(): array
+    protected function rules(): array
     {
         $rules = [
             'form.tglAsesmen' => 'required|date_format:d/m/Y H:i:s',
@@ -557,12 +556,55 @@ new class extends Component {
             $rules['form.psikososial.orangDihubungi.alamat'] = 'required|string|max:250';
         }
 
-        $messages = [
-            'required' => ':attribute wajib diisi.',
-            'form.tglAsesmen.date_format' => 'Tanggal asesmen — format: dd/mm/yyyy hh:mm:ss.',
-        ];
+        return $rules;
+    }
 
-        $attributes = [
+    protected function messages(): array
+    {
+        return [
+            'form.tglAsesmen.date_format' => 'Tanggal asesmen — format: dd/mm/yyyy hh:mm:ss.',
+            'form.tglAsesmen.required' => ':attribute wajib diisi.',
+            'form.ttd.keluargaNama.required' => ':attribute wajib diisi.',
+            'form.ttd.keluargaNama.max' => ':attribute maksimal :max karakter.',
+            'form.ttd.keluargaHubungan.required' => ':attribute wajib diisi.',
+            'form.ttd.keluargaHubungan.max' => ':attribute maksimal :max karakter.',
+            'form.ttd.saksiNama.required' => ':attribute wajib diisi.',
+            'form.ttd.saksiNama.max' => ':attribute maksimal :max karakter.',
+            'keluargaSignature.required' => ':attribute wajib diisi.',
+            'saksiSignature.required' => ':attribute wajib diisi.',
+            'form.fisik.tb.required' => ':attribute wajib diisi.',
+            'form.fisik.tb.numeric' => ':attribute harus berupa angka.',
+            'form.fisik.bb.required' => ':attribute wajib diisi.',
+            'form.fisik.bb.numeric' => ':attribute harus berupa angka.',
+            'form.fisik.sistolik.required' => ':attribute wajib diisi.',
+            'form.fisik.sistolik.numeric' => ':attribute harus berupa angka.',
+            'form.fisik.distolik.required' => ':attribute wajib diisi.',
+            'form.fisik.distolik.numeric' => ':attribute harus berupa angka.',
+            'form.fisik.nadi.required' => ':attribute wajib diisi.',
+            'form.fisik.nadi.numeric' => ':attribute harus berupa angka.',
+            'form.fisik.respirasi.required' => ':attribute wajib diisi.',
+            'form.fisik.respirasi.numeric' => ':attribute harus berupa angka.',
+            'form.fisik.suhu.required' => ':attribute wajib diisi.',
+            'form.fisik.suhu.numeric' => ':attribute harus berupa angka.',
+            'form.fisik.spo2.required' => ':attribute wajib diisi.',
+            'form.fisik.spo2.numeric' => ':attribute harus berupa angka.',
+            'form.psikososial.emosional.required' => ':attribute wajib diisi.',
+            'form.psikososial.emosionalKeluarga.required' => ':attribute wajib diisi.',
+            'form.edukasi.pendidikanKesehatan.required' => ':attribute wajib diisi.',
+            'form.alternatif.donasiOrgan.required' => ':attribute wajib diisi.',
+            'form.alternatif.donasiOrgan.max' => ':attribute maksimal :max karakter.',
+            'form.psikososial.orangDihubungi.nama.required' => ':attribute wajib diisi.',
+            'form.psikososial.orangDihubungi.nama.max' => ':attribute maksimal :max karakter.',
+            'form.psikososial.orangDihubungi.hubungan.required' => ':attribute wajib diisi.',
+            'form.psikososial.orangDihubungi.hubungan.max' => ':attribute maksimal :max karakter.',
+            'form.psikososial.orangDihubungi.alamat.required' => ':attribute wajib diisi.',
+            'form.psikososial.orangDihubungi.alamat.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
             'form.tglAsesmen' => 'Tanggal asesmen',
             'form.ttd.keluargaNama' => 'Nama pasien / keluarga penanda tangan',
             'form.ttd.keluargaHubungan' => 'Hubungan dengan pasien',
@@ -585,8 +627,6 @@ new class extends Component {
             'form.psikososial.orangDihubungi.hubungan' => 'Hubungan orang yang dihubungi',
             'form.psikososial.orangDihubungi.alamat' => 'Alamat orang yang dihubungi',
         ];
-
-        return [$rules, $messages, $attributes];
     }
 
     public function saveDraft(): void

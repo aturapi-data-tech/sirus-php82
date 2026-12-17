@@ -95,12 +95,9 @@ new class extends Component {
         }
     }
 
-    // ─── Save ─────────────────────────────────────────────────────────────────
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.loinc.tambah' : 'master.loinc.ubah');
-
-        $rules = [
+        return [
             'form.loinc_code' => $this->formMode === 'create'
                 ? 'required|string|max:20|unique:rsmst_loinc_codes,loinc_code'
                 : 'required|string|max:20',
@@ -109,27 +106,39 @@ new class extends Component {
             'form.component' => 'nullable|string|max:200',
             'form.loinc_class' => 'nullable|string|max:100',
         ];
+    }
 
-        $messages = [
-            'form.loinc_code.required' => 'Kode LOINC wajib diisi.',
-            'form.loinc_code.max' => 'Kode LOINC maksimal 20 karakter.',
-            'form.loinc_code.unique' => 'Kode LOINC sudah terdaftar.',
+    protected function messages(): array
+    {
+        return [
+            'form.loinc_code.required' => ':attribute wajib diisi.',
+            'form.loinc_code.max' => ':attribute maksimal 20 karakter.',
+            'form.loinc_code.unique' => ':attribute sudah terdaftar.',
             'form.display.required' => 'Display (nama resmi LOINC) wajib diisi.',
             'form.display.max' => 'Display maksimal 500 karakter.',
-            'form.display_id.max' => 'Nama Indonesia maksimal 500 karakter.',
-            'form.component.max' => 'Komponen maksimal 200 karakter.',
-            'form.loinc_class.max' => 'Kelas LOINC maksimal 100 karakter.',
+            'form.display_id.max' => ':attribute maksimal 500 karakter.',
+            'form.component.max' => ':attribute maksimal 200 karakter.',
+            'form.loinc_class.max' => ':attribute maksimal 100 karakter.',
         ];
+    }
 
-        $attributes = [
+    protected function validationAttributes(): array
+    {
+        return [
             'form.loinc_code' => 'Kode LOINC',
             'form.display' => 'Display (LOINC)',
             'form.display_id' => 'Nama Indonesia',
             'form.component' => 'Komponen',
             'form.loinc_class' => 'Kelas LOINC',
         ];
+    }
 
-        $this->validate($rules, $messages, $attributes);
+    // ─── Save ─────────────────────────────────────────────────────────────────
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.loinc.tambah' : 'master.loinc.ubah');
+
+        $this->validate();
 
         $payload = [
             'display' => trim($this->form['display']),

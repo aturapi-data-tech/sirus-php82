@@ -215,6 +215,40 @@ new class extends Component {
         }
     }
 
+    protected function rules(): array
+    {
+        return [
+            'tarifKelas.*.visit_price' => ['nullable', 'numeric', 'min:0'],
+            'tarifKelas.*.visit_price_bpjs' => ['nullable', 'numeric', 'min:0'],
+            'tarifKelas.*.konsul_price' => ['nullable', 'numeric', 'min:0'],
+            'tarifKelas.*.konsul_price_bpjs' => ['nullable', 'numeric', 'min:0'],
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'tarifKelas.*.visit_price.numeric' => ':attribute harus berupa angka.',
+            'tarifKelas.*.visit_price.min' => ':attribute minimal :min.',
+            'tarifKelas.*.visit_price_bpjs.numeric' => ':attribute harus berupa angka.',
+            'tarifKelas.*.visit_price_bpjs.min' => ':attribute minimal :min.',
+            'tarifKelas.*.konsul_price.numeric' => ':attribute harus berupa angka.',
+            'tarifKelas.*.konsul_price.min' => ':attribute minimal :min.',
+            'tarifKelas.*.konsul_price_bpjs.numeric' => ':attribute harus berupa angka.',
+            'tarifKelas.*.konsul_price_bpjs.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'tarifKelas.*.visit_price' => 'Tarif Visit Umum',
+            'tarifKelas.*.visit_price_bpjs' => 'Tarif Visit BPJS',
+            'tarifKelas.*.konsul_price' => 'Tarif Konsul Umum',
+            'tarifKelas.*.konsul_price_bpjs' => 'Tarif Konsul BPJS',
+        ];
+    }
+
     #[Authorize('master.dokter.ubah')]
     public function saveTarifKelas(): void
     {
@@ -222,20 +256,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'tarifKelas.*.visit_price' => ['nullable', 'numeric', 'min:0'],
-                'tarifKelas.*.visit_price_bpjs' => ['nullable', 'numeric', 'min:0'],
-                'tarifKelas.*.konsul_price' => ['nullable', 'numeric', 'min:0'],
-                'tarifKelas.*.konsul_price_bpjs' => ['nullable', 'numeric', 'min:0'],
-            ],
-            [
-                'tarifKelas.*.visit_price.numeric' => 'Tarif harus berupa angka.',
-                'tarifKelas.*.visit_price_bpjs.numeric' => 'Tarif harus berupa angka.',
-                'tarifKelas.*.konsul_price.numeric' => 'Tarif harus berupa angka.',
-                'tarifKelas.*.konsul_price_bpjs.numeric' => 'Tarif harus berupa angka.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {
