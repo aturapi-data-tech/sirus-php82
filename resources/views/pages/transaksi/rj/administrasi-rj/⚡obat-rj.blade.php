@@ -1270,7 +1270,7 @@ new class extends Component {
                                                 @endif
                                                 @if ($isKronisProduct && ($editRow['statusKronis'] ?? 'N') === 'Y')
                                                     <div>
-                                                        <div class="text-[10px] font-semibold whitespace-nowrap {{ $editSumOk ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}"
+                                                        <div class="text-sm font-semibold whitespace-nowrap {{ $editSumOk ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}"
                                                             title="{{ $editSumOk ? 'BPJS + Kronis = Qty' : 'BPJS + Kronis harus = Qty' }}">
                                                             BPJS + Kronis {{ $editSumOk ? '✓' : '✗' }}
                                                             {{ $fmtNumView($editSum) }}/{{ $fmtNumView($editQtyNum) }}
@@ -1297,7 +1297,7 @@ new class extends Component {
                                                 @if (($editRow['statusIter'] ?? 'N') === 'Y')
                                                     <div>
                                                         <div
-                                                            class="text-[10px] font-semibold whitespace-nowrap text-indigo-600 dark:text-indigo-400">
+                                                            class="text-sm font-semibold whitespace-nowrap text-indigo-600 dark:text-indigo-400">
                                                             Jumlah Iter (kali)
                                                         </div>
                                                         <x-text-input type="number" min="0"
@@ -1310,10 +1310,10 @@ new class extends Component {
 
                                         {{-- Pesan validasi --}}
                                         @error('editRow.qtyBpjs')
-                                            <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
                                         @enderror
                                         @error('editRow.iterQty')
-                                            <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
+                                            <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
                                         @enderror
                                     </td>
                                 </tr>
