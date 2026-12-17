@@ -4,6 +4,8 @@
     'formulir' => [],
     // Alur yang disebut di panduan: "Urutan pengisian (…)".
     'alur' => '',
+    // false = tanpa menu kiri: formulir dipilih dari komponen menu-dokumen, subTab milik pembungkus luar.
+    'menu' => true,
 ])
 
 {{-- Kelompok formulir dalam satu tab Modul Dokumen (Pelayanan Bedah RJ/UGD/RI, VK / Kebidanan UGD/RI):
@@ -16,15 +18,16 @@
     $keterangan = collect($formulir)->keyBy('key')->map(fn($satu) => ['fase' => $satu['fase'], 'pengisi' => $satu['pengisi'], 'ket' => $satu['ket']]);
 @endphp
 
-<div x-data="{ subTab: @js($formulir[0]['key'] ?? ''), panduanTerbuka: false, keterangan: @js($keterangan) }"
-    {{ $attributes->class('grid items-start grid-cols-1 gap-4 lg:grid-cols-[minmax(16rem,auto)_minmax(0,1fr)]') }}>
+<div x-data="{ @if ($menu) subTab: @js($formulir[0]['key'] ?? ''), @endif panduanTerbuka: false, keterangan: @js($keterangan) }"
+    {{ $attributes->class(['grid items-start grid-cols-1 gap-4', 'lg:grid-cols-[minmax(16rem,auto)_minmax(0,1fr)]' => $menu]) }}>
 
     {{-- ══ KIRI: MENU FORMULIR ══ --}}
+    @if ($menu)
     <div class="flex flex-wrap gap-0.5 p-1.5 border rounded-2xl border-hairline bg-surface-soft lg:flex-col lg:flex-nowrap dark:bg-gray-800/60 dark:border-gray-700">
         @foreach ($formulir as $satu)
             <div class="lg:pb-0.5 lg:border-b border-hairline lg:last:pb-0 lg:last:border-b-0 dark:border-gray-700">
                 <x-tab variant="pill" active-expr="subTab === '{{ $satu['key'] }}'" x-on:click="subTab = '{{ $satu['key'] }}'"
-                    class="inline-flex items-center gap-2 !px-3 !py-1.5 text-left lg:w-full">
+                    class="inline-flex items-center gap-2 min-h-10 text-left lg:w-full">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $satu['icon'] }}" />
                     </svg>
@@ -33,6 +36,7 @@
             </div>
         @endforeach
     </div>
+    @endif
 
     {{-- ══ KANAN: KETERANGAN, PANDUAN, FORMULIR TERPILIH ══ --}}
     <div class="min-w-0">

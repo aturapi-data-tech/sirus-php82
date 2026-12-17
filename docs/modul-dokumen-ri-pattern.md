@@ -685,6 +685,13 @@ Pola viewer read-only (Lihat = render blade cetak ke iframe) ada di
 > tepat sesudah `DB::transaction` yang menambah atau menghapus entri (listener-nya di `modul-dokumen-<jalur>`).
 > Buka Kunci tidak perlu, jumlah entrinya tetap. Jangan dipusatkan di `updateJson*` (keputusan user 2026-12-17).
 
+> **RI memakai menu kiri, bukan deretan tab (2026-12-17):** `<x-modul-dokumen.menu-dokumen :kelompok :jumlah>`
+> berisi pencarian, kelompok "Sudah Terisi" di atas, lalu dokumen yang belum terisi per kelompok. Dokumen baru di RI =
+> satu baris di `menuDokumen()` pada `modul-dokumen-ri` (`key`, `label`, `node` = simpul JSON, `ikon`, opsional
+> `cari` = kata kunci tambahan) + panelnya; angkanya dihitung otomatis dari `node` (pengecualian: `match` di
+> `hitungRingkasan()`). Formulir di dalam Bedah / VK / Surveilans: `key` harus sama dengan `key` di `$subForms`
+> modulnya. UGD & RJ masih memakai tab seperti di bawah.
+
 Tiap `<x-tab>` di hub `modul-dokumen-<jalur>.blade.php` **wajib** menampilkan badge saat
 dokumennya sudah ada isi — supaya user tahu tab mana yang berisi tanpa membukanya. Hub sudah
 memegang seluruh JSON EMR di `$dataDaftarRi` / `$dataDaftarUGD` / `$dataDaftarPoliRJ`, jadi badge
