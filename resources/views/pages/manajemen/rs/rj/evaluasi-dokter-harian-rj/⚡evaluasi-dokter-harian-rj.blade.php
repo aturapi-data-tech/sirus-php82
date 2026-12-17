@@ -383,17 +383,17 @@ new class extends Component {
                 </div>
 
                 <div class="flex-1 min-h-0 overflow-auto">
-                    <table class="min-w-full text-sm">
+                    <table class="min-w-full text-base">
                         <thead class="sticky top-0 z-10 bg-surface-card dark:bg-gray-800">
                             <tr class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase dark:text-gray-300">
-                                <th class="w-10 px-3 py-3"></th>
-                                <th class="px-3 py-3">Dokter / Poli</th>
-                                <th class="px-3 py-3 whitespace-nowrap">Jadwal</th>
-                                <th class="px-3 py-3 text-right whitespace-nowrap">Pasien / Kuota</th>
-                                <th class="px-3 py-3 text-center whitespace-nowrap">Terisi</th>
-                                <th class="px-3 py-3 whitespace-nowrap">Pelayanan vs Jadwal</th>
-                                <th class="px-3 py-3 text-right whitespace-nowrap">Lama di Poli</th>
-                                <th class="px-3 py-3 text-right whitespace-nowrap">Waktu per Pasien</th>
+                                <th class="w-10 px-4 py-3"></th>
+                                <th class="px-4 py-3">Dokter / Poli</th>
+                                <th class="px-4 py-3 whitespace-nowrap">Jadwal</th>
+                                <th class="px-4 py-3 text-right whitespace-nowrap">Pasien / Kuota</th>
+                                <th class="px-4 py-3 text-center whitespace-nowrap">Terisi</th>
+                                <th class="px-4 py-3 whitespace-nowrap">Pelayanan vs Jadwal</th>
+                                <th class="px-4 py-3 text-right whitespace-nowrap">Lama di Poli</th>
+                                <th class="px-4 py-3 text-right whitespace-nowrap">Waktu per Pasien</th>
                             </tr>
                         </thead>
 
@@ -401,59 +401,59 @@ new class extends Component {
                             <tbody wire:key="dokter-{{ $filterTanggal }}-{{ $row['kunci'] }}" x-data="{ open: false }"
                                 class="border-t border-hairline-soft dark:border-gray-800">
                                 <tr @click="open = !open" class="cursor-pointer hover:bg-surface-soft dark:hover:bg-gray-800/50">
-                                    <td class="px-3 py-3 align-top text-muted">
+                                    <td class="px-4 py-4 align-top text-muted">
                                         <svg class="w-4 h-4 transition-transform" :class="open ? 'rotate-90' : ''" fill="none"
                                             stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                                         </svg>
                                     </td>
-                                    <td class="px-3 py-3 align-top">
-                                        <div class="font-semibold text-ink dark:text-gray-100">{{ $row['drName'] }}</div>
+                                    <td class="px-4 py-4 align-top">
+                                        <div class="text-lg font-semibold text-brand dark:text-white">{{ $row['drName'] }}</div>
                                         <div class="text-muted">{{ $row['poliDesc'] }}</div>
                                     </td>
-                                    <td class="px-3 py-3 align-top whitespace-nowrap text-body dark:text-gray-300">
+                                    <td class="px-4 py-4 align-top whitespace-nowrap text-body dark:text-gray-300">
                                         @forelse ($row['sesiList'] as $sesi)
-                                            <div>{{ $sesi['jam'] }} <span class="text-xs text-muted">· kuota {{ $sesi['kuota'] }}</span></div>
+                                            <div>{{ $sesi['jam'] }} <span class="text-sm text-muted">· kuota {{ $sesi['kuota'] }}</span></div>
                                         @empty
                                             <span class="text-muted">Tidak ada jadwal</span>
                                         @endforelse
                                     </td>
-                                    <td class="px-3 py-3 text-right align-top whitespace-nowrap tabular-nums">
-                                        <span class="text-base font-bold text-ink dark:text-gray-100">{{ $row['jumlahPasien'] }}</span>
+                                    <td class="px-4 py-4 text-right align-top whitespace-nowrap tabular-nums">
+                                        <span class="text-lg font-bold text-ink dark:text-gray-100">{{ $row['jumlahPasien'] }}</span>
                                         <span class="text-muted">/ {{ $row['kuota'] ?? '—' }}</span>
                                     </td>
-                                    <td class="px-3 py-3 text-center align-top whitespace-nowrap">
+                                    <td class="px-4 py-4 text-center align-top whitespace-nowrap">
                                         @if ($row['persenKuota'] === null)
                                             <span class="text-muted">—</span>
                                         @else
                                             <x-badge :variant="$row['jumlahPasien'] > $row['kuota'] ? 'danger' : ($row['jumlahPasien'] ? 'success' : 'gray')">{{ $row['persenKuota'] }}%</x-badge>
                                             @if ($row['jumlahPasien'] > $row['kuota'])
-                                                <div class="mt-1 text-xs text-red-600 dark:text-red-400">lebih {{ $row['jumlahPasien'] - $row['kuota'] }}</div>
+                                                <div class="mt-1 text-sm text-red-600 dark:text-red-400">lebih {{ $row['jumlahPasien'] - $row['kuota'] }}</div>
                                             @endif
                                         @endif
                                     </td>
-                                    <td class="px-3 py-3 align-top whitespace-nowrap text-body dark:text-gray-300">
+                                    <td class="px-4 py-4 align-top whitespace-nowrap text-body dark:text-gray-300">
                                         @if ($row['pasienPertama'])
-                                            <div>{{ $row['pasienPertama'] }}–{{ $row['pasienTerakhir'] }} <span class="text-xs text-muted">· {{ $row['jumlahSelesai'] }} dilayani</span></div>
+                                            <div>{{ $row['pasienPertama'] }}–{{ $row['pasienTerakhir'] }} <span class="text-sm text-muted">· {{ $row['jumlahSelesai'] }} dilayani</span></div>
                                             @foreach (array_filter([$this->keteranganJadwal('mulai', $row['selisihMulai']), $this->keteranganJadwal('selesai', $row['selisihSelesai'])]) as $keterangan)
-                                                <div class="text-xs {{ $keterangan['warna'] }}">{{ $keterangan['teks'] }}</div>
+                                                <div class="text-sm {{ $keterangan['warna'] }}">{{ $keterangan['teks'] }}</div>
                                             @endforeach
                                         @else
-                                            <span class="text-xs text-muted">{{ $row['jumlahSelesai'] }} dilayani</span>
+                                            <span class="text-sm text-muted">{{ $row['jumlahSelesai'] }} dilayani</span>
                                         @endif
                                     </td>
-                                    <td class="px-3 py-3 text-right align-top whitespace-nowrap">
+                                    <td class="px-4 py-4 text-right align-top whitespace-nowrap">
                                         <div class="font-semibold text-ink dark:text-gray-100">{{ $this->formatLama($row['rataDetik']) }}</div>
                                         @if ($row['jumlahSelesai'] > $row['jumlahDihitung'])
-                                            <div class="text-xs text-muted">{{ $row['jumlahSelesai'] - $row['jumlahDihitung'] }} tidak dihitung</div>
+                                            <div class="text-sm text-muted">{{ $row['jumlahSelesai'] - $row['jumlahDihitung'] }} tidak dihitung</div>
                                         @endif
                                     </td>
-                                    <td class="px-3 py-3 text-right align-top whitespace-nowrap">
+                                    <td class="px-4 py-4 text-right align-top whitespace-nowrap">
                                         <div class="font-semibold text-ink dark:text-gray-100">{{ $this->formatLama($row['detikPerPasien']) }}</div>
                                         @if ($row['detikTerpakai'])
-                                            <div class="text-xs text-muted">poli terpakai {{ $this->formatLama($row['detikTerpakai']) }}</div>
+                                            <div class="text-sm text-muted">poli terpakai {{ $this->formatLama($row['detikTerpakai']) }}</div>
                                         @elseif ($row['jumlahSelesai'])
-                                            <div class="text-xs text-muted">data waktu kurang</div>
+                                            <div class="text-sm text-muted">data waktu kurang</div>
                                         @endif
                                     </td>
                                 </tr>
@@ -461,13 +461,13 @@ new class extends Component {
                                 {{-- RINCIAN PASIEN --}}
                                 <tr x-show="open" x-cloak>
                                     <td></td>
-                                    <td colspan="7" class="px-3 pb-4">
+                                    <td colspan="7" class="px-4 pb-4">
                                         @if ($row['kunjunganList']->isEmpty())
                                             <p class="text-muted">Tidak ada pasien pada tanggal ini.</p>
                                         @else
-                                            <table class="w-full border rounded-lg border-hairline dark:border-gray-700">
+                                            <table class="w-full text-sm border rounded-lg border-hairline dark:border-gray-700">
                                                 <thead class="bg-surface-soft dark:bg-gray-800">
-                                                    <tr class="text-xs font-semibold text-left uppercase text-muted">
+                                                    <tr class="text-sm font-semibold text-left uppercase text-muted">
                                                         <th class="px-3 py-2">Antrian</th>
                                                         <th class="px-3 py-2">Pasien</th>
                                                         <th class="px-3 py-2">Klaim</th>
