@@ -60,14 +60,15 @@ new class extends Component {
 
         $keyword = trim($this->search);
 
-        // minimal 3 char untuk search se-Indonesia
-        if (mb_strlen($keyword) < 3) {
+        // minimal 3 huruf untuk pencarian se-Indonesia; kode angka tetap dicari walau lebih pendek
+        $kodePendek = ctype_digit($keyword) && mb_strlen($keyword) < 3;
+        if (mb_strlen($keyword) < 3 && !$kodePendek) {
             $this->closeAndResetList();
             return;
         }
 
         // ===== 1) exact match by des_id =====
-        if (ctype_digit($keyword)) {
+        if (ctype_digit($keyword) && !$kodePendek) {
             $query = $this->baseQuery()->where('rsmst_desas.des_id', $keyword);
 
             // Jika ada filter kota/propinsi, gunakan
@@ -87,9 +88,12 @@ new class extends Component {
         }
 
         // ===== 2) search gabungan: "ngunut tulungagung" → match setiap kata di desa+kec+kab+prop =====
-        $words = preg_split('/\s+/', strtoupper($keyword));
+        $words = $kodePendek ? [] : preg_split('/\s+/', strtoupper($keyword));
 
         $query = $this->baseQuery();
+        if ($kodePendek) {
+            $query->where('rsmst_desas.des_id', $keyword);
+        }
 
         // Setiap kata harus cocok di gabungan desa+kec+kab+prop
         foreach ($words as $word) {

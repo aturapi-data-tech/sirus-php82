@@ -210,15 +210,23 @@ new class extends Component {
 
         $search = trim($this->searchKeyword);
         if ($search !== '' && mb_strlen($search) >= 2) {
-            $kw = mb_strtoupper($search);
-            $query->where(function ($q) use ($search, $kw) {
+            $keyword = mb_strtoupper($search);
+            $query->where(function ($subQuery) use ($search, $keyword) {
                 if (ctype_digit($search)) {
-                    $q->orWhere('rv.rihdr_no', 'like', "%{$search}%")->orWhere('rv.reg_no', 'like', "%{$search}%");
+                    $subQuery->orWhere('rv.rihdr_no', 'like', "%{$search}%")->orWhere('rv.reg_no', 'like', "%{$search}%");
                 }
-                $q->orWhere(DB::raw('UPPER(rv.reg_no)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('UPPER(rv.reg_name)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('UPPER(rv.vno_sep)'), 'like', "%{$kw}%")
-                    ->orWhere(DB::raw('UPPER(rv.dr_name)'), 'like', "%{$kw}%");
+                $subQuery->orWhere(DB::raw('UPPER(rv.reg_no)'), 'like', "%{$keyword}%")
+                    ->orWhere(DB::raw('UPPER(rv.reg_name)'), 'like', "%{$keyword}%")
+                    ->orWhere(DB::raw('UPPER(rv.vno_sep)'), 'like', "%{$keyword}%")
+                    ->orWhere(DB::raw('UPPER(rv.dr_name)'), 'like', "%{$keyword}%");
+                // Nomor panjang baru dicari mulai 7 karakter, supaya No RM / No transaksi tidak ikut cocok ke potongan nomor lain.
+                if (mb_strlen($search) >= 7) {
+                    $subQuery->orWhereRaw(
+                        'EXISTS (SELECT 1 FROM rsmst_pasiens p WHERE p.reg_no = rv.reg_no
+                            AND (p.nik_bpjs LIKE ? OR p.nokartu_bpjs LIKE ? OR p.no_jkn LIKE ?))',
+                        ["%{$keyword}%", "%{$keyword}%", "%{$keyword}%"],
+                    );
+                }
             });
         }
 
@@ -284,7 +292,7 @@ new class extends Component {
                                 </svg>
                             </div>
                             <x-text-input wire:model.live.debounce.300ms="searchKeyword" type="text"
-                                placeholder="Cari No RM, nama pasien, no SEP, dokter..." class="block w-full pl-10" />
+                                placeholder="Cari No RI / No RM / Nama / NIK / No BPJS / No SEP / Dokter..." class="block w-full pl-10" />
                         </div>
                     </div>
 

@@ -61,7 +61,7 @@ new class extends Component {
         $exactRow = DB::table('immst_productsnon')
             ->select(['product_id', 'product_name', 'cost_price'])
             ->where('active_status', '1')
-            ->where('product_id', $keyword)
+            ->where('product_id', mb_strtoupper($keyword))
             ->first();
 
         if ($exactRow) {
@@ -75,13 +75,13 @@ new class extends Component {
         }
 
         // ===== 2) search partial by id or name =====
-        $upper = mb_strtoupper($keyword);
+        $upperKeyword = mb_strtoupper($keyword);
         $rows = DB::table('immst_productsnon')
             ->select(['product_id', 'product_name', 'cost_price'])
             ->where('active_status', '1')
-            ->where(function ($q) use ($keyword, $upper) {
-                $q->where('product_id', 'like', "%{$keyword}%")
-                  ->orWhereRaw('UPPER(product_name) LIKE ?', ["%{$upper}%"]);
+            ->where(function ($subQuery) use ($upperKeyword) {
+                $subQuery->whereRaw('UPPER(product_id) LIKE ?', ["%{$upperKeyword}%"])
+                  ->orWhereRaw('UPPER(product_name) LIKE ?', ["%{$upperKeyword}%"]);
             })
             ->orderBy('product_name')
             ->limit(50)

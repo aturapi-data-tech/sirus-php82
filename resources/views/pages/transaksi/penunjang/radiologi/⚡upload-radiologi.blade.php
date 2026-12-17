@@ -178,8 +178,15 @@ new class extends Component {
             $keywordUpper = '%' . mb_strtoupper($keyword) . '%';
             $query->where(function ($subQuery) use ($keyword, $keywordUpper) {
                 $subQuery->whereRaw('UPPER(p.reg_name) LIKE ?', [$keywordUpper])
-                    ->orWhereRaw('TO_CHAR(p.reg_no) LIKE ?', ['%' . $keyword . '%'])
+                    ->orWhereRaw('UPPER(h.reg_no) LIKE ?', [$keywordUpper])
                     ->orWhereRaw('UPPER(m.rad_desc) LIKE ?', [$keywordUpper]);
+                // Nomor panjang baru dicari mulai 7 karakter, supaya No RM / No transaksi tidak ikut cocok ke potongan nomor lain.
+                if (mb_strlen($keyword) >= 7) {
+                    $subQuery->orWhereRaw('UPPER(h.vno_sep) LIKE ?', [$keywordUpper])
+                        ->orWhere('p.nik_bpjs', 'like', $keywordUpper)
+                        ->orWhere('p.nokartu_bpjs', 'like', $keywordUpper)
+                        ->orWhere('p.no_jkn', 'like', $keywordUpper);
+                }
             });
         }
 
@@ -514,7 +521,7 @@ new class extends Component {
                                 </svg>
                             </div>
                             <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
-                                placeholder="Cari No RM / Nama Pasien / Pemeriksaan..." />
+                                placeholder="Cari No RM / Nama / NIK / No BPJS / No SEP / Pemeriksaan..." />
                         </div>
                     </div>
 

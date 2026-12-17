@@ -163,6 +163,24 @@ new class extends Component {
                       ->orWhere('reg_no', 'like', "%{$search}%");
                 }
                 $subQuery->orWhere(DB::raw('UPPER(reg_name)'), 'like', "%{$keyword}%");
+                $subQuery->orWhereRaw('UPPER(rsview_checkups.reg_no) LIKE ?', ["%{$keyword}%"]);
+                // Nomor panjang baru dicari mulai 7 karakter, supaya No RM / No transaksi tidak ikut cocok ke potongan nomor lain.
+                if (mb_strlen($search) >= 7) {
+                    $subQuery->orWhereRaw(
+                        "EXISTS (SELECT 1 FROM lbtxn_checkuphdrs induk_lab WHERE induk_lab.checkup_no = rsview_checkups.checkup_no
+                            AND UPPER(CASE UPPER(induk_lab.status_rjri)
+                                WHEN 'RJ'  THEN (SELECT vno_sep FROM rstxn_rjhdrs  WHERE rj_no    = induk_lab.ref_no)
+                                WHEN 'UGD' THEN (SELECT vno_sep FROM rstxn_ugdhdrs WHERE rj_no    = induk_lab.ref_no)
+                                WHEN 'RI'  THEN (SELECT vno_sep FROM rstxn_rihdrs  WHERE rihdr_no = induk_lab.ref_no)
+                            END) LIKE ?)",
+                        ["%{$keyword}%"],
+                    );
+                    $subQuery->orWhereRaw(
+                        'EXISTS (SELECT 1 FROM rsmst_pasiens p WHERE p.reg_no = rsview_checkups.reg_no
+                            AND (p.nik_bpjs LIKE ? OR p.nokartu_bpjs LIKE ? OR p.no_jkn LIKE ?))',
+                        ["%{$keyword}%", "%{$keyword}%", "%{$keyword}%"],
+                    );
+                }
             });
         }
 
@@ -207,7 +225,7 @@ new class extends Component {
                                 </svg>
                             </div>
                             <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
-                                placeholder="Cari No Checkup / No RM / Nama Pasien..." />
+                                placeholder="Cari No Checkup / No RM / Nama / NIK / No BPJS / No SEP..." />
                         </div>
                     </div>
 

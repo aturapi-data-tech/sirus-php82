@@ -54,17 +54,17 @@ new class extends Component {
 
         $keyword = trim($this->search);
 
-        // minimal 2 char
-        if (mb_strlen($keyword) < 2) {
+        // minimal 2 huruf; kode 1 angka tetap dicari
+        if (mb_strlen($keyword) < 2 && !ctype_digit($keyword)) {
             $this->closeAndResetList();
             return;
         }
 
-        // ===== 1) exact match by grp_id =====
-        if (ctype_digit($keyword)) {
+        // ===== 1) exact match by grp_id ===== (kode 1 angka tampil sebagai pilihan — jangan langsung terpilih saat user baru mau mengetik "11")
+        if (ctype_alnum($keyword) && mb_strlen($keyword) > 1) {
             $exactRow = DB::table('immst_groupproducts')
                 ->select(['grp_id', 'grp_name'])
-                ->where('grp_id', $keyword)
+                ->where('grp_id', mb_strtoupper($keyword))
                 ->first();
 
             if ($exactRow) {
@@ -81,10 +81,8 @@ new class extends Component {
 
         $rows = DB::table('immst_groupproducts')
             ->select(['grp_id', 'grp_name'])
-            ->where(function ($query) use ($keyword, $upperKeyword) {
-                if (ctype_digit($keyword)) {
-                    $query->orWhere('grp_id', 'like', "%{$keyword}%");
-                }
+            ->where(function ($query) use ($upperKeyword) {
+                $query->whereRaw('UPPER(grp_id) LIKE ?', ["%{$upperKeyword}%"]);
                 $query->orWhereRaw('UPPER(grp_name) LIKE ?', ["%{$upperKeyword}%"]);
             })
             ->orderBy('grp_name')

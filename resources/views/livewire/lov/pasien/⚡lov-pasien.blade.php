@@ -68,10 +68,10 @@ new class extends Component {
 
         try {
             // ===== 1) exact match by reg_no =====
-            if (ctype_digit($keyword)) {
+            if (ctype_alnum($keyword)) {
                 $exactRow = DB::table('rsmst_pasiens')
                     ->select(['reg_no', 'reg_name', 'sex', DB::raw("TO_CHAR(birth_date, 'dd/mm/yyyy') as birth_date_formatted"), 'birth_place', 'address', 'rt', 'rw', 'phone', 'kk', 'no_kk', 'no_jkn', 'nokartu_bpjs', 'nik_bpjs', 'thn', 'bln', 'hari'])
-                    ->where('reg_no', $keyword)
+                    ->where('reg_no', mb_strtoupper($keyword))
                     ->first();
 
                 if ($exactRow) {
@@ -85,11 +85,12 @@ new class extends Component {
 
             $rows = DB::table('rsmst_pasiens')
                 ->select(['reg_no', 'reg_name', 'sex', DB::raw("TO_CHAR(birth_date, 'dd/mm/yyyy') as birth_date_formatted"), 'birth_place', 'address', 'rt', 'rw', 'phone', 'kk', 'no_kk', 'no_jkn', 'nokartu_bpjs', 'nik_bpjs', 'thn', 'bln', 'hari'])
-                ->where(function ($q) use ($upperKeyword, $keyword) {
-                    $q->where(DB::raw('UPPER(reg_name)'), 'LIKE', "%{$upperKeyword}%")
+                ->where(function ($subQuery) use ($upperKeyword) {
+                    $subQuery->where(DB::raw('UPPER(reg_name)'), 'LIKE', "%{$upperKeyword}%")
                         ->orWhere(DB::raw('UPPER(nik_bpjs)'), 'LIKE', "%{$upperKeyword}%")
                         ->orWhere(DB::raw('UPPER(nokartu_bpjs)'), 'LIKE', "%{$upperKeyword}%")
-                        ->orWhere('reg_no', 'LIKE', "%{$keyword}%")
+                        ->orWhere('no_jkn', 'LIKE', "%{$upperKeyword}%")
+                        ->orWhere(DB::raw('UPPER(reg_no)'), 'LIKE', "%{$upperKeyword}%")
                         ->orWhere(DB::raw('UPPER(address)'), 'LIKE', "%{$upperKeyword}%");
                 })
                 ->orderBy('reg_name')

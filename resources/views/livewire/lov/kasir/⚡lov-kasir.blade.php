@@ -108,7 +108,7 @@ new class extends Component {
         $upperKeyword = mb_strtoupper($keyword);
 
         // Exact match by emp_id → langsung pilih
-        $exactRow = $this->baseQuery()->where('emp_id', $keyword)->first();
+        $exactRow = $this->baseQuery()->whereRaw('UPPER(emp_id) = ?', [$upperKeyword])->first();
 
         if ($exactRow) {
             $this->dispatchSelected($this->buildPayload($exactRow));
@@ -118,8 +118,8 @@ new class extends Component {
         // Partial match
         $rows = $this->baseQuery()
             ->where(
-                fn($q) => $q
-                    ->where('emp_id', 'like', "%{$keyword}%")
+                fn($subQuery) => $subQuery
+                    ->whereRaw('UPPER(emp_id) LIKE ?', ["%{$upperKeyword}%"])
                     ->orWhereRaw('UPPER(emp_name) LIKE ?', ["%{$upperKeyword}%"])
                     ->orWhereRaw('UPPER(emp_index) LIKE ?', ["%{$upperKeyword}%"]),
             )

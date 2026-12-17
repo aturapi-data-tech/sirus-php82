@@ -92,12 +92,15 @@ new class extends Component {
 
         $keyword = trim($this->search);
 
-        if (mb_strlen($keyword) < 2) {
+        // minimal 2 huruf; kode kamar 1 angka tetap dicari (dicocokkan persis, bukan sebagian)
+        $kodePendek = ctype_digit($keyword) && mb_strlen($keyword) < 2;
+        if (mb_strlen($keyword) < 2 && !$kodePendek) {
             $this->closeAndResetList();
             return;
         }
 
-        $upper = mb_strtoupper($keyword);
+        $upperKeyword = mb_strtoupper($keyword);
+        $pola = $kodePendek ? $upperKeyword : "%{$upperKeyword}%";
 
         $rows = DB::select(
             "SELECT *
@@ -119,7 +122,7 @@ new class extends Component {
                 ORDER  BY r.class_id, r.room_name, b.bed_no
              )
              WHERE ROWNUM <= 50",
-            ['kw1' => "%{$upper}%", 'kw2' => "%{$upper}%", 'kw3' => "%{$upper}%", 'kw4' => "%{$upper}%"],
+            ['kw1' => $pola, 'kw2' => $pola, 'kw3' => $pola, 'kw4' => $pola],
         );
 
         $this->options = collect($rows)

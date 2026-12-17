@@ -74,9 +74,9 @@ new class extends Component {
             ->select('acc_id', 'acc_name')
             ->where('active_status', '1')
             ->where('ci_status', '1')
-            ->where(function ($q) use ($upperKeyword, $keyword) {
-                $q->whereRaw('UPPER(acc_name) LIKE ?', ["%{$upperKeyword}%"])
-                  ->orWhere('acc_id', 'like', "%{$keyword}%");
+            ->where(function ($subQuery) use ($upperKeyword) {
+                $subQuery->whereRaw('UPPER(acc_name) LIKE ?', ["%{$upperKeyword}%"])
+                  ->orWhereRaw('UPPER(acc_id) LIKE ?', ["%{$upperKeyword}%"]);
             })
             ->orderBy('acc_id')
             ->limit(20)
