@@ -353,6 +353,30 @@ new class extends Component {
         unset($this->activePatients);
     }
 
+    protected function rules(): array
+    {
+        return [
+            'drId' => 'bail|required',
+            'klinisDesc' => 'bail|required|string',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'drId.required' => ':attribute wajib dipilih.',
+            'klinisDesc.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'drId' => 'Dokter pengirim',
+            'klinisDesc' => 'Keterangan klinis',
+        ];
+    }
+
     /* ===============================
      | INSERT ORDER RADIOLOGI (loop item)
      =============================== */
@@ -368,16 +392,7 @@ new class extends Component {
             return;
         }
 
-        $this->validateWithToast(
-            [
-                'drId' => 'bail|required',
-                'klinisDesc' => 'bail|required|string',
-            ],
-            [
-                'drId.required' => 'Dokter pengirim harus dipilih.',
-                'klinisDesc.required' => 'Keterangan klinis harus diisi.',
-            ],
-        );
+        $this->validateWithToast();
 
         // Validasi tarif per item (harus angka ≥ 0)
         foreach ($this->selectedItems as $sel) {

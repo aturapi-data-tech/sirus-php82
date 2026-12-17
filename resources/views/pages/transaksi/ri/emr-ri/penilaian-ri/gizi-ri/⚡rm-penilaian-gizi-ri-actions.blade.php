@@ -157,6 +157,38 @@ new class extends Component {
         $this->formEntryGizi['gizi']['kategoriGizi'] = $skor >= 2 ? 'Berisiko Malnutrisi' : 'Normal';
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryGizi.tglPenilaian' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryGizi.gizi.beratBadan' => 'required|numeric|min:1',
+            'formEntryGizi.gizi.tinggiBadan' => 'required|numeric|min:1',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryGizi.tglPenilaian.required' => ':attribute wajib diisi.',
+            'formEntryGizi.tglPenilaian.date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'formEntryGizi.gizi.beratBadan.required' => ':attribute wajib diisi.',
+            'formEntryGizi.gizi.beratBadan.numeric' => ':attribute harus berupa angka.',
+            'formEntryGizi.gizi.beratBadan.min' => ':attribute minimal :min.',
+            'formEntryGizi.gizi.tinggiBadan.required' => ':attribute wajib diisi.',
+            'formEntryGizi.gizi.tinggiBadan.numeric' => ':attribute harus berupa angka.',
+            'formEntryGizi.gizi.tinggiBadan.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryGizi.tglPenilaian' => 'Tanggal Penilaian',
+            'formEntryGizi.gizi.beratBadan' => 'Berat Badan',
+            'formEntryGizi.gizi.tinggiBadan' => 'Tinggi Badan',
+        ];
+    }
+
     #[On('save-rm-penilaian-gizi-ri')]
     public function addAssessmentGizi(): void
     {
@@ -176,24 +208,7 @@ new class extends Component {
             $this->setTglPenilaianGizi();
         }
 
-        $this->validateWithToast(
-            [
-                'formEntryGizi.tglPenilaian' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryGizi.gizi.beratBadan' => 'required|numeric|min:1',
-                'formEntryGizi.gizi.tinggiBadan' => 'required|numeric|min:1',
-            ],
-            [
-                'required' => ':attribute wajib diisi.',
-                'numeric' => ':attribute harus berupa angka.',
-                'min' => ':attribute minimal :min.',
-                'date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
-            ],
-            [
-                'formEntryGizi.tglPenilaian' => 'Tanggal Penilaian',
-                'formEntryGizi.gizi.beratBadan' => 'Berat Badan',
-                'formEntryGizi.gizi.tinggiBadan' => 'Tinggi Badan',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             DB::transaction(function () {

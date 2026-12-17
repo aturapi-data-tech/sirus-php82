@@ -42,9 +42,10 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'form.product_id.required' => 'Obat wajib dipilih dari daftar.',
-            'form.product_id.exists'   => 'Obat tidak ditemukan di master obat.',
-            'form.product_id.unique'   => 'Obat sudah terdaftar sebagai obat OKT.',
+            'form.product_id.required' => ':attribute wajib dipilih dari daftar.',
+            'form.product_id.exists'   => ':attribute tidak ditemukan di master obat.',
+            'form.product_id.unique'   => ':attribute sudah terdaftar sebagai obat OKT.',
+            'form.product_id.max' => ':attribute maksimal :max karakter.',
         ];
     }
 

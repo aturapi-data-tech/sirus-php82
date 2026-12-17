@@ -178,6 +178,41 @@ new class extends Component {
         $this->incrementVersion('eresep-racikan-rj');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEresepRacikan.productName' => 'required',
+            'formEresepRacikan.dosis' => 'required|max:150',
+            'formEresepRacikan.qty' => 'nullable|integer|digits_between:1,3',
+            'formEresepRacikan.catatan' => 'nullable|max:150',
+            'formEresepRacikan.catatanKhusus' => 'nullable|max:150',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEresepRacikan.productName.required' => ':attribute wajib diisi.',
+            'formEresepRacikan.dosis.required' => ':attribute wajib diisi.',
+            'formEresepRacikan.dosis.max' => ':attribute maksimal :max karakter.',
+            'formEresepRacikan.catatan.max' => ':attribute maksimal :max karakter.',
+            'formEresepRacikan.catatanKhusus.max' => ':attribute maksimal :max karakter.',
+            'formEresepRacikan.qty.integer' => ':attribute harus angka bulat.',
+            'formEresepRacikan.qty.digits_between' => ':attribute harus :min sampai :max angka.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEresepRacikan.dosis' => 'Dosis',
+            'formEresepRacikan.qty' => 'Qty',
+            'formEresepRacikan.catatan' => 'Catatan',
+            'formEresepRacikan.catatanKhusus' => 'Signa',
+            'formEresepRacikan.productName' => 'Nama obat',
+        ];
+    }
+
     /* ===============================
      | INSERT PRODUCT
      =============================== */
@@ -189,19 +224,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'formEresepRacikan.productName' => 'required',
-                'formEresepRacikan.dosis' => 'required|max:150',
-                'formEresepRacikan.qty' => 'nullable|integer|digits_between:1,3',
-                'formEresepRacikan.catatan' => 'nullable|max:150',
-                'formEresepRacikan.catatanKhusus' => 'nullable|max:150',
-            ],
-            [
-                'formEresepRacikan.productName.required' => 'Nama obat harus diisi.',
-                'formEresepRacikan.dosis.required' => 'Dosis harus diisi.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {
@@ -278,6 +301,20 @@ new class extends Component {
             'takar' => 'nullable|max:50',
             'catatan' => 'nullable|max:150',
             'catatanKhusus' => 'nullable|max:150',
+        ], [
+            'dosis.required' => ':attribute wajib diisi.',
+            'dosis.max' => ':attribute maksimal :max karakter.',
+            'takar.max' => ':attribute maksimal :max karakter.',
+            'catatan.max' => ':attribute maksimal :max karakter.',
+            'catatanKhusus.max' => ':attribute maksimal :max karakter.',
+            'qty.integer' => ':attribute harus angka bulat.',
+            'qty.digits_between' => ':attribute harus :min sampai :max angka.',
+        ], [
+            'dosis' => 'Dosis',
+            'qty' => 'Qty',
+            'takar' => 'Takar',
+            'catatan' => 'Catatan',
+            'catatanKhusus' => 'Signa',
         ]);
 
         if ($validator->fails()) {

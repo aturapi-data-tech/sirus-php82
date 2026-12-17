@@ -404,6 +404,56 @@ new class extends Component {
         $this->appendAdminLogRI((int) $this->rihdrNo, $keterangan . ' (SLS ' . $this->slsNo . ')');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryObat.productId' => 'required|exists:immst_products,product_id',
+            'formEntryObat.price' => 'required|numeric|min:0',
+            'formEntryObat.qty' => 'required|numeric|min:1',
+            'formEntryObat.carapakai' => 'required|max:25',
+            'formEntryObat.kapsul' => 'required|max:25',
+            'formEntryObat.takar' => 'required|string',
+            'formEntryObat.ket' => 'nullable|string|max:100',
+            'formEntryObat.expDate' => 'required|date_format:d/m/Y',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryObat.productId.required' => ':attribute wajib dipilih.',
+            'formEntryObat.productId.exists' => ':attribute tidak ditemukan.',
+            'formEntryObat.qty.required' => ':attribute wajib diisi.',
+            'formEntryObat.qty.min' => ':attribute minimal 1.',
+            'formEntryObat.qty.numeric' => ':attribute harus berupa angka.',
+            'formEntryObat.carapakai.required' => ':attribute wajib diisi.',
+            'formEntryObat.carapakai.max' => ':attribute maksimal :max karakter.',
+            'formEntryObat.price.min' => ':attribute tidak valid.',
+            'formEntryObat.ket.max' => ':attribute maksimal 100 karakter.',
+            'formEntryObat.expDate.required' => ':attribute wajib diisi.',
+            'formEntryObat.price.required' => ':attribute wajib diisi.',
+            'formEntryObat.price.numeric' => ':attribute harus berupa angka.',
+            'formEntryObat.kapsul.required' => ':attribute wajib diisi.',
+            'formEntryObat.kapsul.max' => ':attribute maksimal :max karakter.',
+            'formEntryObat.takar.required' => ':attribute wajib diisi.',
+            'formEntryObat.expDate.date_format' => 'Exp Date harus format dd/mm/yyyy.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryObat.productId' => 'Obat',
+            'formEntryObat.qty' => 'Qty',
+            'formEntryObat.carapakai' => 'x/Hari',
+            'formEntryObat.kapsul' => 'Per minum',
+            'formEntryObat.price' => 'Harga',
+            'formEntryObat.ket' => 'Keterangan',
+            'formEntryObat.expDate' => 'Exp. Date',
+            'formEntryObat.takar' => 'Takar',
+        ];
+    }
+
     public function insertObat(): void
     {
         if ($this->isObatLocked) {
@@ -411,28 +461,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'formEntryObat.productId' => 'required|exists:immst_products,product_id',
-                'formEntryObat.price' => 'required|numeric|min:0',
-                'formEntryObat.qty' => 'required|numeric|min:1',
-                'formEntryObat.carapakai' => 'required|max:25',
-                'formEntryObat.kapsul' => 'required|max:25',
-                'formEntryObat.takar' => 'required|string',
-                'formEntryObat.ket' => 'nullable|string|max:100',
-                'formEntryObat.expDate' => 'required|date_format:d/m/Y',
-            ],
-            [
-                'formEntryObat.productId.required' => 'Obat wajib dipilih.',
-                'formEntryObat.qty.required' => 'Qty wajib diisi.',
-                'formEntryObat.qty.min' => 'Qty minimal 1.',
-                'formEntryObat.carapakai.required' => 'x/Hari wajib diisi.',
-                'formEntryObat.price.min' => 'Harga tidak valid.',
-                'formEntryObat.ket.max' => 'Keterangan maksimal 100 huruf.',
-                'formEntryObat.expDate.required' => 'Exp Date wajib diisi.',
-                'formEntryObat.expDate.date_format' => 'Exp Date harus format dd/mm/yyyy.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {
@@ -518,10 +547,25 @@ new class extends Component {
                 'editRow.expDate' => 'required|date_format:d/m/Y',
             ],
             [
-                'editRow.qty.required' => 'Qty wajib diisi.',
-                'editRow.qty.min' => 'Qty minimal 1.',
-                'editRow.ket.max' => 'Keterangan maksimal 100 huruf.',
-                'editRow.expDate.required' => 'Exp Date wajib diisi.',
+                'editRow.qty.required' => ':attribute wajib diisi.',
+                'editRow.qty.min' => ':attribute minimal 1.',
+                'editRow.qty.numeric' => ':attribute harus berupa angka.',
+                'editRow.carapakai.required' => ':attribute wajib diisi.',
+                'editRow.carapakai.max' => ':attribute maksimal :max karakter.',
+                'editRow.kapsul.required' => ':attribute wajib diisi.',
+                'editRow.kapsul.max' => ':attribute maksimal :max karakter.',
+                'editRow.takar.required' => ':attribute wajib diisi.',
+                'editRow.ket.max' => ':attribute maksimal 100 karakter.',
+                'editRow.expDate.required' => ':attribute wajib diisi.',
+                'editRow.expDate.date_format' => 'Format harus dd/mm/yyyy.',
+            ],
+            [
+                'editRow.qty' => 'Qty',
+                'editRow.carapakai' => 'x/Hari',
+                'editRow.kapsul' => 'Per minum',
+                'editRow.takar' => 'Takar',
+                'editRow.ket' => 'Keterangan',
+                'editRow.expDate' => 'Exp. Date',
             ],
         );
 
@@ -666,8 +710,14 @@ new class extends Component {
                 'bayar' => 'required|integer|min:0',
             ],
             [
-                'accId.required' => 'Akun kas belum dipilih.',
-                'bayar.required' => 'Nominal bayar belum diisi.',
+                'accId.required' => ':attribute belum dipilih.',
+                'bayar.required' => ':attribute belum diisi.',
+                'bayar.integer' => ':attribute harus angka bulat.',
+                'bayar.min' => ':attribute minimal :min.',
+            ],
+            [
+                'bayar' => 'Nominal bayar',
+                'accId' => 'Akun kas',
             ],
         );
 
@@ -1030,54 +1080,56 @@ new class extends Component {
                                     </div>
 
                                     {{-- Semua field entri dalam satu baris (wrap otomatis di layar sempit) --}}
-                                    <div class="flex flex-wrap items-end gap-2">
+                                    <div class="flex flex-wrap items-start gap-2">
                                         <div class="w-20">
                                             <x-input-label value="Qty" class="mb-1" />
-                                            <x-text-input wire:model="formEntryObat.qty" placeholder="0" class="w-full text-sm text-right"
+                                            <x-text-input wire:model="formEntryObat.qty" :error="$errors->has('formEntryObat.qty')" placeholder="0" class="w-full text-sm text-right"
                                                 x-ref="inputQtyRi"
                                                 x-on:keyup.enter="$nextTick(() => $refs.inputHargaRi?.focus())" />
                                             <x-input-error :messages="$errors->get('formEntryObat.qty')" class="mt-1" />
                                         </div>
                                         <div class="w-28">
                                             <x-input-label value="Harga" class="mb-1" />
-                                            <x-text-input-number wire:model="formEntryObat.price" class="text-sm"
+                                            <x-text-input-number wire:model="formEntryObat.price" :error="$errors->has('formEntryObat.price')" class="text-sm"
                                                 x-ref="inputHargaRi"
                                                 x-on:keyup.enter="$el.blur(); $nextTick(() => $refs.inputCarapakaiRi?.focus())" />
                                             <x-input-error :messages="$errors->get('formEntryObat.price')" class="mt-1" />
                                         </div>
                                         <div class="w-16">
                                             <x-input-label value="x/Hari" class="mb-1" />
-                                            <x-text-input wire:model="formEntryObat.carapakai" placeholder="0"
+                                            <x-text-input wire:model="formEntryObat.carapakai" :error="$errors->has('formEntryObat.carapakai')" placeholder="0"
                                                 class="w-full text-sm text-center" x-ref="inputCarapakaiRi"
                                                 x-on:keyup.enter="$nextTick(() => $refs.inputKapsulRi?.focus())" />
                                             <x-input-error :messages="$errors->get('formEntryObat.carapakai')" class="mt-1" />
                                         </div>
                                         <div class="w-20">
                                             <x-input-label value="Per Minum" class="mb-1" />
-                                            <x-text-input wire:model="formEntryObat.kapsul" class="w-full text-sm text-center"
+                                            <x-text-input wire:model="formEntryObat.kapsul" :error="$errors->has('formEntryObat.kapsul')" class="w-full text-sm text-center"
                                                 x-ref="inputKapsulRi"
                                                 x-on:keyup.enter="$nextTick(() => $refs.inputTakarRi?.focus())" />
+                                            <x-input-error :messages="$errors->get('formEntryObat.kapsul')" class="mt-1" />
                                         </div>
                                         <div class="w-28">
                                             <x-input-label value="Takar" class="mb-1" />
-                                            <x-select-input wire:model="formEntryObat.takar" x-ref="inputTakarRi"
+                                            <x-select-input wire:model="formEntryObat.takar" :error="$errors->has('formEntryObat.takar')" x-ref="inputTakarRi"
                                                 x-on:keyup.enter="$nextTick(() => document.getElementById('ket-obat-ri')?.focus())"
-                                                class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                                                class="block w-full text-sm rounded-lg shadow-sm dark:bg-gray-700 dark:text-white">
                                                 @foreach (\App\Support\Options\TakarObatOptions::DAFTAR as $opsiTakar)
                                                     <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
                                                 @endforeach
                                             </x-select-input>
+                                            <x-input-error :messages="$errors->get('formEntryObat.takar')" class="mt-1" />
                                         </div>
-                                        <div class="flex-1 min-w-[14rem]">
+                                        <div class="flex-1 min-w-[10rem]">
                                             <x-input-label value="Keterangan" class="mb-1" />
-                                            <x-catatan-signa-combobox wireModel="formEntryObat.ket" :options="$this->signaCatatanOptions"
+                                            <x-catatan-signa-combobox wireModel="formEntryObat.ket" :error="$errors->has('formEntryObat.ket')" :options="$this->signaCatatanOptions"
                                                 inputId="ket-obat-ri" placeholder="Pilih / ketik keterangan" :maxlength="100" class="text-sm"
                                                 enterAction="$nextTick(() => $refs.inputExpDateRi?.focus())" />
                                             <x-input-error :messages="$errors->get('formEntryObat.ket')" class="mt-1" />
                                         </div>
                                         <div class="w-36">
                                             <x-input-label value="Exp. Date" class="mb-1" />
-                                            <x-text-input wire:model="formEntryObat.expDate" placeholder="dd/mm/yyyy"
+                                            <x-text-input wire:model="formEntryObat.expDate" :error="$errors->has('formEntryObat.expDate')" placeholder="dd/mm/yyyy"
                                                 inputmode="numeric" maxlength="10" class="w-full text-sm"
                                                 x-ref="inputExpDateRi"
                                                 x-on:keydown.enter.prevent="$nextTick(() => $refs.inputEtiketRi?.focus())" />
@@ -1087,12 +1139,12 @@ new class extends Component {
                                             <x-input-label value="Etiket" class="mb-1" />
                                             <x-select-input wire:model="formEntryObat.etiketStatus" x-ref="inputEtiketRi"
                                                 x-on:keydown.enter.prevent="$el.blur(); $wire.insertObat()"
-                                                class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                                                class="block w-full text-sm rounded-lg shadow-sm dark:bg-gray-700 dark:text-white">
                                                 <option value="0">Belum</option>
                                                 <option value="1">Sudah</option>
                                             </x-select-input>
                                         </div>
-                                        <div class="flex items-center gap-2 pb-0.5 shrink-0">
+                                        <div class="flex items-center gap-2 pt-6 shrink-0">
                                             <x-icon-button color="gray" type="button" wire:click.prevent="resetFormEntry"
                                                 title="Batal — kosongkan form entri">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1170,13 +1222,15 @@ new class extends Component {
                                                             </div>
 
                                                             {{-- Field — urutan & lebar mengikuti form entri --}}
-                                                            <div class="flex flex-wrap items-end gap-2">
+                                                            <div class="flex flex-wrap items-start gap-2">
                                                                 <div class="w-20">
                                                                     <x-input-label value="Qty" class="mb-1" />
                                                                     <x-text-input wire:model="editRow.qty"
+                                                                        x-on:keyup.enter="$nextTick(() => $refs.editCarapakaiRi?.focus())" :error="$errors->has('editRow.qty')"
                                                                         class="w-full text-sm text-right" x-ref="editQtyRi"
                                                                         x-init="$el.focus();
                                                                         $el.select()" />
+                                                                    <x-input-error :messages="$errors->get('editRow.qty')" class="mt-1" />
                                                                 </div>
                                                                 <div class="w-28">
                                                                     <x-input-label value="Harga" class="mb-1" />
@@ -1185,37 +1239,45 @@ new class extends Component {
                                                                 </div>
                                                                 <div class="w-16">
                                                                     <x-input-label value="x/Hari" class="mb-1" />
-                                                                    <x-text-input wire:model="editRow.carapakai"
+                                                                    <x-text-input wire:model="editRow.carapakai" x-ref="editCarapakaiRi"
+                                                                        x-on:keyup.enter="$nextTick(() => $refs.editKapsulRi?.focus())" :error="$errors->has('editRow.carapakai')"
                                                                         class="w-full text-sm text-center" placeholder="x" />
+                                                                    <x-input-error :messages="$errors->get('editRow.carapakai')" class="mt-1" />
                                                                 </div>
                                                                 <div class="w-20">
                                                                     <x-input-label value="Per Minum" class="mb-1" />
-                                                                    <x-text-input wire:model="editRow.kapsul"
+                                                                    <x-text-input wire:model="editRow.kapsul" x-ref="editKapsulRi"
+                                                                        x-on:keyup.enter="$nextTick(() => $refs.editTakarRi?.focus())" :error="$errors->has('editRow.kapsul')"
                                                                         class="w-full text-sm text-center" placeholder="dd" />
+                                                                    <x-input-error :messages="$errors->get('editRow.kapsul')" class="mt-1" />
                                                                 </div>
                                                                 <div class="w-28">
                                                                     <x-input-label value="Takar" class="mb-1" />
-                                                                    <x-select-input wire:model="editRow.takar" x-ref="editTakarRi"
+                                                                    <x-select-input wire:model="editRow.takar" :error="$errors->has('editRow.takar')" x-ref="editTakarRi"
                                                                         x-on:keyup.enter="$nextTick(() => document.getElementById('edit-ket-obat-ri')?.focus())"
-                                                                        class="block w-full text-sm border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                                                                        class="block w-full text-sm rounded-lg shadow-sm dark:bg-gray-700 dark:text-white">
                                                                         @foreach (\App\Support\Options\TakarObatOptions::denganNilai($editRow['takar'] ?? null) as $opsiTakar)
                                                                             <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
                                                                         @endforeach
                                                                     </x-select-input>
+                                                                    <x-input-error :messages="$errors->get('editRow.takar')" class="mt-1" />
                                                                 </div>
                                                                 <div class="flex-1 min-w-[14rem]">
                                                                     <x-input-label value="Keterangan" class="mb-1" />
-                                                                    <x-catatan-signa-combobox wireModel="editRow.ket" :options="$this->signaCatatanOptions"
-                                                                        inputId="edit-ket-obat-ri" placeholder="Pilih / ketik keterangan" :maxlength="100" class="text-sm" />
+                                                                    <x-catatan-signa-combobox wireModel="editRow.ket" :error="$errors->has('editRow.ket')" :options="$this->signaCatatanOptions"
+                                                                        inputId="edit-ket-obat-ri" placeholder="Pilih / ketik keterangan" :maxlength="100" class="text-sm"
+                                                                        enterAction="$nextTick(() => $refs.editExpDateRi?.focus())" />
                                                                     <x-input-error :messages="$errors->get('editRow.ket')" class="mt-1" />
                                                                 </div>
                                                                 <div class="w-36">
                                                                     <x-input-label value="Exp. Date" class="mb-1" />
-                                                                    <x-text-input wire:model="editRow.expDate"
+                                                                    <x-text-input wire:model="editRow.expDate" x-ref="editExpDateRi"
+                                                                        x-on:keydown.enter.prevent="$el.blur(); $wire.saveEdit()" :error="$errors->has('editRow.expDate')"
                                                                         placeholder="dd/mm/yyyy" inputmode="numeric"
                                                                         maxlength="10" class="w-full text-sm" />
+                                                                    <x-input-error :messages="$errors->get('editRow.expDate')" class="mt-1" />
                                                                 </div>
-                                                                <div class="flex items-center gap-2 pb-0.5 shrink-0">
+                                                                <div class="flex items-center gap-2 pt-6 shrink-0">
                                                                     <x-primary-button type="button" wire:click="saveEdit"
                                                                         wire:loading.attr="disabled" wire:target="saveEdit">
                                                                         <span wire:loading.remove
@@ -1233,12 +1295,6 @@ new class extends Component {
                                                                 </div>
                                                             </div>
 
-                                                            @error('editRow.qty')
-                                                                <p class="mt-2 text-xs text-red-500">{{ $message }}</p>
-                                                            @enderror
-                                                            @error('editRow.expDate')
-                                                                <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
-                                                            @enderror
                                                         </td>
                                                     </tr>
                                                 @else

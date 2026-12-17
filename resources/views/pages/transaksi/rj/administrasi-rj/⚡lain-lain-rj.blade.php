@@ -111,6 +111,36 @@ new class extends Component {
         $this->dispatch('focus-input-tarif-lainlain');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryLainLain.lainLainId' => 'bail|required|exists:rsmst_others,other_id',
+            'formEntryLainLain.lainLainDesc' => 'bail|required',
+            'formEntryLainLain.lainLainPrice' => 'bail|required|numeric|min:0',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryLainLain.lainLainId.required' => ':attribute wajib dipilih.',
+            'formEntryLainLain.lainLainId.exists' => ':attribute tidak valid.',
+            'formEntryLainLain.lainLainDesc.required' => ':attribute wajib diisi.',
+            'formEntryLainLain.lainLainPrice.required' => ':attribute wajib diisi.',
+            'formEntryLainLain.lainLainPrice.numeric' => ':attribute harus berupa angka.',
+            'formEntryLainLain.lainLainPrice.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryLainLain.lainLainPrice' => 'Tarif',
+            'formEntryLainLain.lainLainId' => 'Lain-lain',
+            'formEntryLainLain.lainLainDesc' => 'Deskripsi',
+        ];
+    }
+
     /* ===============================
      | INSERT LAIN-LAIN
      =============================== */
@@ -121,20 +151,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'formEntryLainLain.lainLainId' => 'bail|required|exists:rsmst_others,other_id',
-                'formEntryLainLain.lainLainDesc' => 'bail|required',
-                'formEntryLainLain.lainLainPrice' => 'bail|required|numeric|min:0',
-            ],
-            [
-                'formEntryLainLain.lainLainId.required' => 'Lain-lain harus dipilih.',
-                'formEntryLainLain.lainLainId.exists' => 'Lain-lain tidak valid.',
-                'formEntryLainLain.lainLainDesc.required' => 'Deskripsi harus diisi.',
-                'formEntryLainLain.lainLainPrice.required' => 'Tarif harus diisi.',
-                'formEntryLainLain.lainLainPrice.numeric' => 'Tarif harus berupa angka.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {
@@ -208,8 +225,12 @@ new class extends Component {
         $this->validate(
             ['editRow.lainLainPrice' => 'bail|required|numeric|min:0'],
             [
-                'editRow.lainLainPrice.required' => 'Tarif harus diisi.',
-                'editRow.lainLainPrice.numeric' => 'Tarif harus berupa angka.',
+                'editRow.lainLainPrice.required' => ':attribute wajib diisi.',
+                'editRow.lainLainPrice.numeric' => ':attribute harus berupa angka.',
+                'editRow.lainLainPrice.min' => ':attribute minimal :min.',
+            ],
+            [
+                'editRow.lainLainPrice' => 'Tarif',
             ],
         );
 
@@ -334,27 +355,28 @@ new class extends Component {
                         wire:key="lov-lainlain-rj-{{ $rjNo }}-{{ $renderVersions['modal-lainlain-rj'] ?? 0 }}" />
                 </div>
             @else
-                <div class="flex flex-wrap items-end gap-3">
+                <div class="flex flex-wrap items-start gap-3">
                     {{-- Kode --}}
                     <div class="w-28">
                         <x-input-label value="Kode" class="mb-1" />
-                        <x-text-input wire:model="formEntryLainLain.lainLainId" disabled class="w-full text-sm" />
+                        <x-text-input wire:model="formEntryLainLain.lainLainId" :error="$errors->has('formEntryLainLain.lainLainId')" disabled class="w-full text-sm" />
                     </div>
 
                     {{-- Deskripsi --}}
                     <div class="flex-1">
                         <x-input-label value="Lain-lain" class="mb-1" />
-                        <x-text-input wire:model="formEntryLainLain.lainLainDesc" disabled class="w-full text-sm" />
+                        <x-text-input wire:model="formEntryLainLain.lainLainDesc" :error="$errors->has('formEntryLainLain.lainLainDesc')" disabled class="w-full text-sm" />
                         @error('formEntryLainLain.lainLainId')
                             <x-input-error :messages="$message" class="mt-1" />
                         @enderror
+                        <x-input-error :messages="$errors->get('formEntryLainLain.lainLainDesc')" class="mt-1" />
                     </div>
 
                     {{-- Tarif --}}
                     <div class="w-44" x-data
                         x-init="$nextTick(() => { $refs.inputTarifLainLain?.focus(); $refs.inputTarifLainLain?.select(); })">
                         <x-input-label value="Tarif" class="mb-1" />
-                        <x-text-input-number wire:model="formEntryLainLain.lainLainPrice" placeholder="Tarif"
+                        <x-text-input-number wire:model="formEntryLainLain.lainLainPrice" :error="$errors->has('formEntryLainLain.lainLainPrice')" placeholder="Tarif"
                             class="text-sm" x-ref="inputTarifLainLain"
                             x-on:keydown.enter.prevent="$el.blur(); $wire.insertLainLain()" />
                         @error('formEntryLainLain.lainLainPrice')
@@ -363,7 +385,7 @@ new class extends Component {
                     </div>
 
                     {{-- Tombol --}}
-                    <div class="flex items-center gap-2 pb-0.5">
+                    <div class="flex items-center gap-2 pt-6">
                         <x-icon-button color="gray" type="button" wire:click.prevent="resetFormEntry"
                             title="Batal — kosongkan form entri">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

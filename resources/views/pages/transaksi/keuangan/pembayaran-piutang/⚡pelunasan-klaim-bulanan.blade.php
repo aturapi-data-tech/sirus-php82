@@ -132,15 +132,27 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'tanggal.required' => 'Tanggal pelunasan wajib diisi.',
+            'tanggal.required' => ':attribute wajib diisi.',
             'tanggal.date_format' => 'Format tanggal harus dd/mm/yyyy hh:mm:ss.',
-            'shift.required' => 'Shift belum dipilih.',
-            'shift.in' => 'Shift tidak valid.',
-            'keterangan.max' => 'Keterangan maksimal 150 karakter.',
+            'shift.required' => ':attribute belum dipilih.',
+            'shift.in' => ':attribute tidak valid.',
+            'keterangan.max' => ':attribute maksimal 150 karakter.',
             'cair.required' => 'Isi uang yang cair dari BPJS (0 bila belum cair).',
-            'cair.min' => 'Uang cair tidak boleh minus.',
+            'cair.min' => ':attribute tidak boleh minus.',
+            'cair.integer' => ':attribute harus angka bulat.',
             'accIdKas.required_unless' => 'Pilih akun kas penerima uang cair.',
-            'accIdKas.exists' => 'Akun kas tidak valid.',
+            'accIdKas.exists' => ':attribute tidak valid.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'cair' => 'Uang cair',
+            'tanggal' => 'Tanggal pelunasan',
+            'shift' => 'Shift',
+            'keterangan' => 'Keterangan',
+            'accIdKas' => 'Akun kas',
         ];
     }
 

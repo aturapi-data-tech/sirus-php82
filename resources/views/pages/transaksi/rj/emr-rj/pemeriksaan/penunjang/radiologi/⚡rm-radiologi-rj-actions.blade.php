@@ -47,7 +47,14 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'klinisDesc.required' => 'Diagnosis/Keterangan Klinis harus diisi.',
+            'klinisDesc.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'klinisDesc' => 'Diagnosis/Keterangan Klinis',
         ];
     }
 

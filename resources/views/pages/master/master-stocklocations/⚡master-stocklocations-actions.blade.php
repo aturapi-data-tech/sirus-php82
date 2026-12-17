@@ -95,10 +95,8 @@ new class extends Component {
         }
     }
 
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.stocklocations.tambah' : 'master.stocklocations.ubah');
-
         $codeRule = $this->formMode === 'create'
             ? ['required', 'string', 'max:10', 'unique:immst_stocklocations,sl_code']
             : ['required', 'string', 'max:10'];
@@ -112,15 +110,31 @@ new class extends Component {
             'form.nonmedis' => ['required', 'in:0,1'],
         ];
 
-        $messages = [
+        return $rules;
+    }
+
+    protected function messages(): array
+    {
+        return [
             'form.sl_code.required' => 'Kode Lokasi wajib diisi.',
             'form.sl_code.max' => 'Kode Lokasi maksimal 10 karakter.',
             'form.sl_code.unique' => 'Kode Lokasi sudah digunakan.',
-            'form.sl_name.required' => 'Nama Lokasi wajib diisi.',
-            'form.sl_name.max' => 'Nama Lokasi maksimal 50 karakter.',
+            'form.sl_name.required' => ':attribute wajib diisi.',
+            'form.sl_name.max' => ':attribute maksimal 50 karakter.',
+            'form.stock_status.required' => ':attribute wajib diisi.',
+            'form.stock_status.in' => ':attribute tidak valid.',
+            'form.active_status.required' => ':attribute wajib diisi.',
+            'form.active_status.in' => ':attribute tidak valid.',
+            'form.medis.required' => ':attribute wajib diisi.',
+            'form.medis.in' => ':attribute tidak valid.',
+            'form.nonmedis.required' => ':attribute wajib diisi.',
+            'form.nonmedis.in' => ':attribute tidak valid.',
         ];
+    }
 
-        $attributes = [
+    protected function validationAttributes(): array
+    {
+        return [
             'form.sl_code' => 'Kode Lokasi',
             'form.sl_name' => 'Nama Lokasi',
             'form.stock_status' => 'Status Stok',
@@ -128,8 +142,13 @@ new class extends Component {
             'form.medis' => 'Tipe Medis',
             'form.nonmedis' => 'Tipe Non-Medis',
         ];
+    }
 
-        $this->validate($rules, $messages, $attributes);
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.stocklocations.tambah' : 'master.stocklocations.ubah');
+
+        $this->validate();
 
         if ($this->form['medis'] !== '1' && $this->form['nonmedis'] !== '1') {
             $this->addError('form.medis', 'Pilih minimal salah satu: Medis atau Non-Medis.');

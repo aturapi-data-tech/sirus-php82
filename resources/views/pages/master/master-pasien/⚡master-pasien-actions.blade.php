@@ -207,88 +207,121 @@ new class extends Component {
     {
         return [
             // RegNo
-            'dataPasien.pasien.regNo.required' => 'ID Pasien wajib diisi.',
-            'dataPasien.pasien.regNo.unique' => 'ID Pasien sudah digunakan, silakan gunakan ID lain.',
-            'dataPasien.pasien.regNo.max' => 'ID Pasien maksimal :max karakter.',
+            'dataPasien.pasien.regNo.required' => ':attribute wajib diisi.',
+            'dataPasien.pasien.regNo.unique' => ':attribute sudah digunakan, silakan gunakan ID lain.',
+            'dataPasien.pasien.regNo.max' => ':attribute maksimal :max karakter.',
 
             // RegName
-            'dataPasien.pasien.regName.required' => 'Nama Pasien wajib diisi.',
-            'dataPasien.pasien.regName.min' => 'Nama Pasien minimal :min karakter.',
-            'dataPasien.pasien.regName.max' => 'Nama Pasien maksimal :max karakter.',
+            'dataPasien.pasien.regName.required' => ':attribute wajib diisi.',
+            'dataPasien.pasien.regName.min' => ':attribute minimal :min karakter.',
+            'dataPasien.pasien.regName.max' => ':attribute maksimal :max karakter.',
 
             // Tempat Lahir
-            'dataPasien.pasien.tempatLahir.required' => 'Tempat Lahir wajib diisi.',
-            'dataPasien.pasien.tempatLahir.max' => 'Tempat Lahir maksimal :max karakter.',
+            'dataPasien.pasien.tempatLahir.required' => ':attribute wajib diisi.',
+            'dataPasien.pasien.tempatLahir.max' => ':attribute maksimal :max karakter.',
 
             // Tanggal Lahir
-            'dataPasien.pasien.tglLahir.required' => 'Tanggal Lahir wajib diisi.',
+            'dataPasien.pasien.tglLahir.required' => ':attribute wajib diisi.',
             'dataPasien.pasien.tglLahir.date_format' => 'Format Tanggal Lahir harus dd/mm/yyyy.',
 
             // Jenis Kelamin
-            'dataPasien.pasien.jenisKelamin.jenisKelaminId.required' => 'Jenis Kelamin wajib dipilih.',
-            'dataPasien.pasien.jenisKelamin.jenisKelaminId.numeric' => 'Jenis Kelamin harus berupa angka.',
-            'dataPasien.pasien.jenisKelamin.jenisKelaminId.in' => 'Jenis Kelamin harus Laki-laki atau Perempuan.',
+            'dataPasien.pasien.jenisKelamin.jenisKelaminId.required' => ':attribute wajib dipilih.',
+            'dataPasien.pasien.jenisKelamin.jenisKelaminId.numeric' => ':attribute harus berupa angka.',
+            'dataPasien.pasien.jenisKelamin.jenisKelaminId.in' => ':attribute harus Laki-laki atau Perempuan.',
 
             // Agama
-            'dataPasien.pasien.agama.agamaId.required' => 'Agama wajib dipilih.',
-            'dataPasien.pasien.agama.agamaId.numeric' => 'Agama harus berupa angka.',
+            'dataPasien.pasien.agama.agamaId.required' => ':attribute wajib dipilih.',
+            'dataPasien.pasien.agama.agamaId.numeric' => ':attribute harus berupa angka.',
 
             // Status Perkawinan
-            'dataPasien.pasien.statusPerkawinan.statusPerkawinanId.required' => 'Status Perkawinan wajib dipilih.',
-            'dataPasien.pasien.statusPerkawinan.statusPerkawinanId.numeric' => 'Status Perkawinan harus berupa angka.',
+            'dataPasien.pasien.statusPerkawinan.statusPerkawinanId.required' => ':attribute wajib dipilih.',
+            'dataPasien.pasien.statusPerkawinan.statusPerkawinanId.numeric' => ':attribute harus berupa angka.',
 
             // Pendidikan
-            'dataPasien.pasien.pendidikan.pendidikanId.required' => 'Pendidikan wajib dipilih.',
-            'dataPasien.pasien.pendidikan.pendidikanId.numeric' => 'Pendidikan harus berupa angka.',
+            'dataPasien.pasien.pendidikan.pendidikanId.required' => ':attribute wajib dipilih.',
+            'dataPasien.pasien.pendidikan.pendidikanId.numeric' => ':attribute harus berupa angka.',
 
             // Pekerjaan
-            'dataPasien.pasien.pekerjaan.pekerjaanId.required' => 'Pekerjaan wajib dipilih.',
-            'dataPasien.pasien.pekerjaan.pekerjaanId.numeric' => 'Pekerjaan harus berupa angka.',
+            'dataPasien.pasien.pekerjaan.pekerjaanId.required' => ':attribute wajib dipilih.',
+            'dataPasien.pasien.pekerjaan.pekerjaanId.numeric' => ':attribute harus berupa angka.',
 
             // Identitas - NIK
-            'dataPasien.pasien.identitas.nik.required' => 'NIK wajib diisi.',
-            'dataPasien.pasien.bayi.nikIbu.regex' => 'NIK Ibu harus 16 digit.',
-            'dataPasien.pasien.bayi.urutanLahir.integer' => 'Urutan Lahir harus angka.',
-            'dataPasien.pasien.identitas.nik.regex' => 'NIK harus 16 digit angka.',
+            'dataPasien.pasien.identitas.nik.required' => ':attribute wajib diisi.',
+            'dataPasien.pasien.bayi.nikIbu.regex' => ':attribute harus 16 digit.',
+            'dataPasien.pasien.bayi.urutanLahir.integer' => ':attribute harus angka.',
+            'dataPasien.pasien.bayi.urutanLahir.min' => ':attribute minimal :min.',
+            'dataPasien.pasien.bayi.urutanLahir.max' => ':attribute maksimal :max.',
+            'dataPasien.pasien.identitas.nik.regex' => ':attribute harus 16 digit angka.',
 
             // Identitas - Alamat
-            'dataPasien.pasien.identitas.alamat.required' => 'Alamat wajib diisi.',
-            'dataPasien.pasien.identitas.alamat.max' => 'Alamat maksimal :max karakter.',
+            'dataPasien.pasien.identitas.alamat.required' => ':attribute wajib diisi.',
+            'dataPasien.pasien.identitas.alamat.max' => ':attribute maksimal :max karakter.',
 
             // Identitas - RT
-            'dataPasien.pasien.identitas.rt.required' => 'RT wajib diisi.',
-            'dataPasien.pasien.identitas.rt.max' => 'RT maksimal :max karakter.',
+            'dataPasien.pasien.identitas.rt.required' => ':attribute wajib diisi.',
+            'dataPasien.pasien.identitas.rt.max' => ':attribute maksimal :max karakter.',
 
             // Identitas - RW
-            'dataPasien.pasien.identitas.rw.required' => 'RW wajib diisi.',
-            'dataPasien.pasien.identitas.rw.max' => 'RW maksimal :max karakter.',
+            'dataPasien.pasien.identitas.rw.required' => ':attribute wajib diisi.',
+            'dataPasien.pasien.identitas.rw.max' => ':attribute maksimal :max karakter.',
 
             // Identitas - Desa & Kota
-            'dataPasien.pasien.identitas.desaId.required' => 'Desa wajib dipilih (cari nama desa, kecamatan, atau kota).',
-            'dataPasien.pasien.identitas.kotaId.required' => 'Kota/Kabupaten wajib diisi (otomatis dari pilihan desa).',
-            'dataPasien.pasien.identitas.propinsiId.required' => 'Provinsi wajib diisi (otomatis dari pilihan desa).',
+            'dataPasien.pasien.identitas.desaId.required' => ':attribute wajib dipilih (cari nama desa, kecamatan, atau kota).',
+            'dataPasien.pasien.identitas.kotaId.required' => ':attribute wajib diisi (otomatis dari pilihan desa).',
+            'dataPasien.pasien.identitas.propinsiId.required' => ':attribute wajib diisi (otomatis dari pilihan desa).',
 
             // Kontak - No HP Pasien
-            'dataPasien.pasien.kontak.nomerTelponSelulerPasien.required' => 'No. HP Pasien wajib diisi.',
-            'dataPasien.pasien.kontak.nomerTelponSelulerPasien.regex' => 'No. HP Pasien harus 6-15 digit angka.',
+            'dataPasien.pasien.kontak.nomerTelponSelulerPasien.required' => ':attribute wajib diisi.',
+            'dataPasien.pasien.kontak.nomerTelponSelulerPasien.regex' => ':attribute harus 6-15 digit angka.',
 
             // Hubungan - Nama Penanggung Jawab
-            'dataPasien.pasien.hubungan.namaPenanggungJawab.max' => 'Nama Penanggung Jawab maksimal :max karakter.',
+            'dataPasien.pasien.hubungan.namaPenanggungJawab.max' => ':attribute maksimal :max karakter.',
 
             // Hubungan - No HP Penanggung Jawab
-            'dataPasien.pasien.hubungan.nomerTelponSelulerPenanggungJawab.regex' => 'No. HP Penanggung Jawab harus 6-15 digit angka.',
+            'dataPasien.pasien.hubungan.nomerTelponSelulerPenanggungJawab.regex' => ':attribute harus 6-15 digit angka.',
 
             // Hubungan - Nama Ayah
-            'dataPasien.pasien.hubungan.namaAyah.max' => 'Nama Ayah maksimal :max karakter.',
+            'dataPasien.pasien.hubungan.namaAyah.max' => ':attribute maksimal :max karakter.',
 
             // Hubungan - No HP Ayah
-            'dataPasien.pasien.hubungan.nomerTelponSelulerAyah.regex' => 'No. HP Ayah harus 6-15 digit angka.',
+            'dataPasien.pasien.hubungan.nomerTelponSelulerAyah.regex' => ':attribute harus 6-15 digit angka.',
 
             // Hubungan - Nama Ibu
-            'dataPasien.pasien.hubungan.namaIbu.max' => 'Nama Ibu maksimal :max karakter.',
+            'dataPasien.pasien.hubungan.namaIbu.max' => ':attribute maksimal :max karakter.',
 
             // Hubungan - No HP Ibu
-            'dataPasien.pasien.hubungan.nomerTelponSelulerIbu.regex' => 'No. HP Ibu harus 6-15 digit angka.',
+            'dataPasien.pasien.hubungan.nomerTelponSelulerIbu.regex' => ':attribute harus 6-15 digit angka.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'dataPasien.pasien.bayi.urutanLahir' => 'Urutan Lahir',
+            'dataPasien.pasien.regNo' => 'ID Pasien',
+            'dataPasien.pasien.regName' => 'Nama Pasien',
+            'dataPasien.pasien.tempatLahir' => 'Tempat Lahir',
+            'dataPasien.pasien.tglLahir' => 'Tanggal Lahir',
+            'dataPasien.pasien.jenisKelamin.jenisKelaminId' => 'Jenis Kelamin',
+            'dataPasien.pasien.agama.agamaId' => 'Agama',
+            'dataPasien.pasien.statusPerkawinan.statusPerkawinanId' => 'Status Perkawinan',
+            'dataPasien.pasien.pendidikan.pendidikanId' => 'Pendidikan',
+            'dataPasien.pasien.pekerjaan.pekerjaanId' => 'Pekerjaan',
+            'dataPasien.pasien.identitas.nik' => 'NIK',
+            'dataPasien.pasien.bayi.nikIbu' => 'NIK Ibu',
+            'dataPasien.pasien.identitas.alamat' => 'Alamat',
+            'dataPasien.pasien.identitas.rt' => 'RT',
+            'dataPasien.pasien.identitas.rw' => 'RW',
+            'dataPasien.pasien.identitas.desaId' => 'Desa',
+            'dataPasien.pasien.identitas.kotaId' => 'Kota/Kabupaten',
+            'dataPasien.pasien.identitas.propinsiId' => 'Provinsi',
+            'dataPasien.pasien.kontak.nomerTelponSelulerPasien' => 'No. HP Pasien',
+            'dataPasien.pasien.hubungan.namaPenanggungJawab' => 'Nama Penanggung Jawab',
+            'dataPasien.pasien.hubungan.nomerTelponSelulerPenanggungJawab' => 'No. HP Penanggung Jawab',
+            'dataPasien.pasien.hubungan.namaAyah' => 'Nama Ayah',
+            'dataPasien.pasien.hubungan.nomerTelponSelulerAyah' => 'No. HP Ayah',
+            'dataPasien.pasien.hubungan.namaIbu' => 'Nama Ibu',
+            'dataPasien.pasien.hubungan.nomerTelponSelulerIbu' => 'No. HP Ibu',
         ];
     }
 

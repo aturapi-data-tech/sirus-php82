@@ -172,10 +172,15 @@ new class extends Component {
                 'formPaketLain.acto_price' => ['required', 'numeric', 'min:0'],
             ],
             [
-                'formPaketLain.other_id.required' => 'Item lain-lain wajib dipilih.',
-                'formPaketLain.other_id.exists' => 'Item lain-lain tidak valid.',
-                'formPaketLain.acto_price.required' => 'Harga wajib diisi.',
-                'formPaketLain.acto_price.numeric' => 'Harga harus berupa angka.',
+                'formPaketLain.other_id.required' => ':attribute wajib dipilih.',
+                'formPaketLain.other_id.exists' => ':attribute tidak valid.',
+                'formPaketLain.acto_price.required' => ':attribute wajib diisi.',
+                'formPaketLain.acto_price.numeric' => ':attribute harus berupa angka.',
+                'formPaketLain.acto_price.min' => ':attribute minimal :min.',
+            ],
+            [
+                'formPaketLain.acto_price' => 'Harga',
+                'formPaketLain.other_id' => 'Item lain-lain',
             ],
         );
 
@@ -240,10 +245,15 @@ new class extends Component {
                 'formPaketObat.actprod_qty' => ['required', 'numeric', 'min:1'],
             ],
             [
-                'formPaketObat.product_id.required' => 'Produk wajib dipilih.',
-                'formPaketObat.product_id.exists' => 'Produk tidak valid.',
-                'formPaketObat.actprod_qty.required' => 'Qty wajib diisi.',
-                'formPaketObat.actprod_qty.min' => 'Qty minimal 1.',
+                'formPaketObat.product_id.required' => ':attribute wajib dipilih.',
+                'formPaketObat.product_id.exists' => ':attribute tidak valid.',
+                'formPaketObat.actprod_qty.required' => ':attribute wajib diisi.',
+                'formPaketObat.actprod_qty.min' => ':attribute minimal 1.',
+                'formPaketObat.actprod_qty.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'formPaketObat.actprod_qty' => 'Qty',
+                'formPaketObat.product_id' => 'Produk',
             ],
         );
 
@@ -287,31 +297,51 @@ new class extends Component {
         abort_if($this->formMode !== 'create', 403, 'Kunci record tidak boleh diubah.');
     }
 
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.jasa-medis.tambah' : 'master.jasa-medis.ubah');
-
-        $rules = [
+        return [
             'pactId' => ['required', 'string', 'max:10', $this->formMode === 'create' ? Rule::unique('rsmst_actparamedics', 'pact_id') : Rule::unique('rsmst_actparamedics', 'pact_id')->ignore($this->pactId, 'pact_id')],
             'pactDesc' => ['required', 'string', 'max:100'],
             'pactPrice' => ['required', 'numeric', 'min:0'],
             'pactPriceBpjs' => ['nullable', 'numeric', 'min:0'],
             'activeStatus' => ['required', Rule::in(['1', '0'])],
         ];
+    }
 
-        $messages = [
-            'pactId.required' => 'Kode wajib diisi.',
-            'pactId.max' => 'Kode maksimal 10 karakter.',
+    protected function messages(): array
+    {
+        return [
+            'pactId.required' => ':attribute wajib diisi.',
+            'pactId.max' => ':attribute maksimal 10 karakter.',
             'pactId.unique' => 'Kode jasa medis sudah dipakai.',
-            'pactDesc.required' => 'Nama wajib diisi.',
-            'pactDesc.max' => 'Nama maksimal 100 karakter.',
-            'pactPrice.required' => 'Tarif Umum wajib diisi.',
-            'pactPrice.numeric' => 'Tarif Umum harus berupa angka.',
-            'pactPriceBpjs.numeric' => 'Tarif BPJS harus berupa angka.',
-            'activeStatus.required' => 'Status wajib dipilih.',
+            'pactDesc.required' => ':attribute wajib diisi.',
+            'pactDesc.max' => ':attribute maksimal 100 karakter.',
+            'pactPrice.required' => ':attribute wajib diisi.',
+            'pactPrice.numeric' => ':attribute harus berupa angka.',
+            'pactPrice.min' => ':attribute minimal :min.',
+            'pactPriceBpjs.numeric' => ':attribute harus berupa angka.',
+            'pactPriceBpjs.min' => ':attribute minimal :min.',
+            'activeStatus.required' => ':attribute wajib dipilih.',
+            'activeStatus.in' => ':attribute tidak valid.',
         ];
+    }
 
-        $this->validate($rules, $messages);
+    protected function validationAttributes(): array
+    {
+        return [
+            'pactPrice' => 'Tarif Umum',
+            'pactPriceBpjs' => 'Tarif BPJS',
+            'activeStatus' => 'Status',
+            'pactId' => 'Kode',
+            'pactDesc' => 'Nama',
+        ];
+    }
+
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.jasa-medis.tambah' : 'master.jasa-medis.ubah');
+
+        $this->validate();
 
         try {
             DB::transaction(function () {
@@ -508,11 +538,12 @@ new class extends Component {
                                     placeholder="Ketik kode / nama lain-lain..."
                                     wire:key="lov-paket-lain-{{ $renderVersions['modal'] ?? 0 }}" />
                             @else
-                                <div class="flex flex-wrap gap-3 items-end">
+                                <div class="flex flex-wrap gap-3 items-start">
                                     <div class="w-24">
                                         <x-input-label value="Kode" class="mb-1" />
-                                        <x-text-input wire:model="formPaketLain.other_id" disabled
+                                        <x-text-input wire:model="formPaketLain.other_id" :error="$errors->has('formPaketLain.other_id')" disabled
                                             class="w-full text-sm font-mono" />
+                                        <x-input-error :messages="$errors->get('formPaketLain.other_id')" class="mt-1" />
                                     </div>
                                     <div class="flex-1 min-w-[10rem]">
                                         <x-input-label value="Nama" class="mb-1" />
@@ -521,17 +552,22 @@ new class extends Component {
                                     </div>
                                     <div class="w-32">
                                         <x-input-label value="Harga" class="mb-1" />
-                                        <x-text-input-number wire:model="formPaketLain.acto_price"
+                                        <x-text-input-number wire:model="formPaketLain.acto_price" :error="$errors->has('formPaketLain.acto_price')"
                                             x-ref="inputPaketLainPrice"
                                             x-on:keydown.enter.prevent="$el.blur(); $wire.addPaketLainLain()" />
                                         <x-input-error :messages="$errors->get('formPaketLain.acto_price')" class="mt-1" />
                                     </div>
-                                    <div class="flex gap-2 items-end shrink-0">
-                                        <x-primary-button type="button" wire:click="addPaketLainLain"
-                                            class="text-xs px-3 py-1.5"><x-ikon nama="tambah" ukuran="w-3.5 h-3.5" /> Tambah</x-primary-button>
-                                        <x-secondary-button type="button" wire:click="cancelFormPaketLain"
-                                            class="text-xs px-3 py-1.5"><x-ikon nama="batal" ukuran="w-3.5 h-3.5" /> Batal</x-secondary-button>
+                                    <div class="flex gap-2 items-center pt-6 shrink-0">
+                                        <x-icon-button color="gray" type="button" wire:click="cancelFormPaketLain"
+                                            title="Batal — kosongkan form entri">
+                                            <x-ikon nama="batal" />
+                                        </x-icon-button>
                                     </div>
+                                    {{-- Petunjuk cara simpan — tombol Tambah ditiadakan --}}
+                                    <p class="w-full text-xs text-muted dark:text-gray-400">
+                                        Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
+                                        di Harga untuk menambahkan ke paket.
+                                    </p>
                                 </div>
                             @endif
                             <x-input-error :messages="$errors->get('formPaketLain.other_id')" class="mt-1" />
@@ -595,11 +631,12 @@ new class extends Component {
                                     placeholder="Ketik kode / nama produk..."
                                     wire:key="lov-paket-obat-{{ $renderVersions['modal'] ?? 0 }}" />
                             @else
-                                <div class="flex flex-wrap gap-3 items-end">
-                                    <div class="w-20">
+                                <div class="flex flex-wrap gap-3 items-start">
+                                    <div class="w-24">
                                         <x-input-label value="Kode" class="mb-1" />
-                                        <x-text-input wire:model="formPaketObat.product_id" disabled
+                                        <x-text-input wire:model="formPaketObat.product_id" :error="$errors->has('formPaketObat.product_id')" disabled
                                             class="w-full text-sm font-mono" />
+                                        <x-input-error :messages="$errors->get('formPaketObat.product_id')" class="mt-1" />
                                     </div>
                                     <div class="flex-1 min-w-[8rem]">
                                         <x-input-label value="Produk" class="mb-1" />
@@ -612,17 +649,22 @@ new class extends Component {
                                     </div>
                                     <div class="w-20">
                                         <x-input-label value="Qty" class="mb-1" />
-                                        <x-text-input-number wire:model="formPaketObat.actprod_qty"
+                                        <x-text-input-number wire:model="formPaketObat.actprod_qty" :error="$errors->has('formPaketObat.actprod_qty')"
                                             x-ref="inputPaketObatQty"
                                             x-on:keydown.enter.prevent="$el.blur(); $wire.addPaketObat()" />
                                         <x-input-error :messages="$errors->get('formPaketObat.actprod_qty')" class="mt-1" />
                                     </div>
-                                    <div class="flex gap-2 items-end shrink-0">
-                                        <x-primary-button type="button" wire:click="addPaketObat"
-                                            class="text-xs px-3 py-1.5"><x-ikon nama="tambah" ukuran="w-3.5 h-3.5" /> Tambah</x-primary-button>
-                                        <x-secondary-button type="button" wire:click="cancelFormPaketObat"
-                                            class="text-xs px-3 py-1.5"><x-ikon nama="batal" ukuran="w-3.5 h-3.5" /> Batal</x-secondary-button>
+                                    <div class="flex gap-2 items-center pt-6 shrink-0">
+                                        <x-icon-button color="gray" type="button" wire:click="cancelFormPaketObat"
+                                            title="Batal — kosongkan form entri">
+                                            <x-ikon nama="batal" />
+                                        </x-icon-button>
                                     </div>
+                                    {{-- Petunjuk cara simpan — tombol Tambah ditiadakan --}}
+                                    <p class="w-full text-xs text-muted dark:text-gray-400">
+                                        Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
+                                        di Qty untuk menambahkan ke paket.
+                                    </p>
                                 </div>
                             @endif
                             <x-input-error :messages="$errors->get('formPaketObat.product_id')" class="mt-1" />

@@ -132,6 +132,28 @@ new class extends Component {
             ->all();
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formResepHdr.resepDate' => 'required|date_format:d/m/Y H:i:s',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formResepHdr.resepDate.required' => ':attribute wajib diisi.',
+            'formResepHdr.resepDate.date_format' => 'Format tanggal harus d/m/Y H:i:s.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formResepHdr.resepDate' => 'Tanggal resep',
+        ];
+    }
+
     /* ===============================
      | TAMBAH RESEP HEADER BARU
      =============================== */
@@ -142,15 +164,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'formResepHdr.resepDate' => 'required|date_format:d/m/Y H:i:s',
-            ],
-            [
-                'formResepHdr.resepDate.required' => 'Tanggal resep wajib diisi.',
-                'formResepHdr.resepDate.date_format' => 'Format tanggal harus d/m/Y H:i:s.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {

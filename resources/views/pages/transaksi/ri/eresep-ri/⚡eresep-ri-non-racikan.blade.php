@@ -109,6 +109,49 @@ new class extends Component {
         $this->incrementVersion('eresep-non-racikan-ri');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEresep.productId'    => 'required',
+            'formEresep.productName'  => 'required',
+            'formEresep.signaX'       => 'required',
+            'formEresep.signaHari'    => 'required',
+            'formEresep.qty'          => 'required|integer|min:1|max:999',
+            'formEresep.productPrice' => 'required|numeric',
+            'formEresep.catatanKhusus' => 'nullable|string|max:100',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEresep.productId.required'   => ':attribute belum dipilih.',
+            'formEresep.catatanKhusus.max' => ':attribute maksimal 100 karakter.',
+            'formEresep.signaX.required'      => ':attribute wajib diisi.',
+            'formEresep.signaHari.required'   => ':attribute wajib diisi.',
+            'formEresep.qty.required'         => ':attribute wajib diisi.',
+            'formEresep.qty.integer' => ':attribute harus angka bulat.',
+            'formEresep.qty.min' => ':attribute minimal :min.',
+            'formEresep.qty.max' => ':attribute maksimal :max.',
+            'formEresep.productPrice.required' => ':attribute wajib diisi.',
+            'formEresep.productPrice.numeric' => ':attribute harus berupa angka.',
+            'formEresep.productName.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEresep.productName' => 'Nama obat',
+            'formEresep.qty' => 'Jumlah',
+            'formEresep.productPrice' => 'Harga',
+            'formEresep.productId' => 'Obat',
+            'formEresep.catatanKhusus' => 'Catatan Khusus',
+            'formEresep.signaX' => 'Signa',
+            'formEresep.signaHari' => 'Hari',
+        ];
+    }
+
     /* ===============================
      | INSERT PRODUCT
      =============================== */
@@ -120,25 +163,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate(
-            [
-                'formEresep.productId'    => 'required',
-                'formEresep.productName'  => 'required',
-                'formEresep.signaX'       => 'required',
-                'formEresep.signaHari'    => 'required',
-                'formEresep.qty'          => 'required|integer|min:1|max:999',
-                'formEresep.productPrice' => 'required|numeric',
-                'formEresep.catatanKhusus' => 'nullable|string|max:100',
-            ],
-            [
-                'formEresep.productId.required'   => 'Obat belum dipilih.',
-                'formEresep.catatanKhusus.max' => 'Catatan Khusus maksimal 100 huruf.',
-                'formEresep.signaX.required'      => 'Signa wajib diisi.',
-                'formEresep.signaHari.required'   => 'Hari wajib diisi.',
-                'formEresep.qty.required'         => 'Jumlah wajib diisi.',
-                'formEresep.productPrice.required' => 'Harga wajib diisi.',
-            ],
-        );
+        $this->validate();
 
         try {
             DB::transaction(function () {
@@ -187,7 +212,20 @@ new class extends Component {
             'signaX'        => 'required',
             'signaHari'     => 'required',
             'catatanKhusus' => 'nullable|string|max:100',
-        ], ['catatanKhusus.max' => 'Catatan Khusus maksimal 100 huruf.']);
+        ], [
+            'catatanKhusus.max' => ':attribute maksimal 100 karakter.',
+            'qty.required' => ':attribute wajib diisi.',
+            'qty.integer' => ':attribute harus angka bulat.',
+            'qty.min' => ':attribute minimal :min.',
+            'qty.max' => ':attribute maksimal :max.',
+            'signaX.required' => ':attribute wajib diisi.',
+            'signaHari.required' => ':attribute wajib diisi.',
+        ], [
+            'qty' => 'Qty',
+            'signaX' => 'Signa x',
+            'signaHari' => 'Signa hari',
+            'catatanKhusus' => 'Catatan Khusus',
+        ]);
 
         if ($validator->fails()) {
             $this->dispatch('toast', type: 'error', message: $validator->errors()->first());

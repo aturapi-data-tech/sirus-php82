@@ -177,9 +177,11 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
-            'max' => ':attribute maksimal :max karakter.',
+            'newForm.tanggal.required' => ':attribute wajib diisi.',
+            'newForm.tanggal.date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
+            'newForm.kelompokUsia.required' => ':attribute wajib diisi.',
+            'newForm.diagnosisAkhir.max' => ':attribute maksimal :max karakter.',
+            'newForm.catatan.max' => ':attribute maksimal :max karakter.',
         ];
     }
 

@@ -198,10 +198,25 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
-            'in' => ':attribute tidak valid.',
-            'max' => ':attribute maksimal :max karakter.',
+            'newForm.tanggal.required' => ':attribute wajib diisi.',
+            'newForm.tanggal.date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
+            'newForm.kriteria.required' => ':attribute wajib diisi.',
+            'newForm.diagnosisPraAnestesi.required' => ':attribute wajib diisi.',
+            'newForm.diagnosisPraAnestesi.max' => ':attribute maksimal :max karakter.',
+            'newForm.rencanaTindakan.required' => ':attribute wajib diisi.',
+            'newForm.rencanaTindakan.max' => ':attribute maksimal :max karakter.',
+            'newForm.mallampati.required' => ':attribute wajib diisi.',
+            'newForm.mallampati.in' => ':attribute tidak valid.',
+            'newForm.psAsa.required' => ':attribute wajib diisi.',
+            'newForm.jenisAnestesi.required' => ':attribute wajib diisi.',
+            'newForm.jenisAnestesi.max' => ':attribute maksimal :max karakter.',
+            'newForm.alatBantuNafas.max' => ':attribute maksimal :max karakter.',
+            'newForm.jarakMentohyoid.max' => ':attribute maksimal :max karakter.',
+            'newForm.jarakHyothyroid.max' => ':attribute maksimal :max karakter.',
+            'newForm.riwayatAnestesiKet.max' => ':attribute maksimal :max karakter.',
+            'newForm.riwayatAlergiKet.max' => ':attribute maksimal :max karakter.',
+            'newForm.merokokKet.max' => ':attribute maksimal :max karakter.',
+            'newForm.alkoholKet.max' => ':attribute maksimal :max karakter.',
         ];
     }
 
@@ -215,6 +230,13 @@ new class extends Component {
             'newForm.mallampati' => 'Mallampati',
             'newForm.psAsa' => 'PS ASA',
             'newForm.jenisAnestesi' => 'Jenis anestesi',
+            'newForm.alatBantuNafas' => 'Alat bantu nafas',
+            'newForm.jarakMentohyoid' => 'Jarak mentohyoid',
+            'newForm.jarakHyothyroid' => 'Jarak hyothyroid',
+            'newForm.riwayatAnestesiKet' => 'Keterangan riwayat anestesi',
+            'newForm.riwayatAlergiKet' => 'Keterangan riwayat alergi',
+            'newForm.merokokKet' => 'Keterangan merokok',
+            'newForm.alkoholKet' => 'Keterangan alkohol',
         ];
     }
 

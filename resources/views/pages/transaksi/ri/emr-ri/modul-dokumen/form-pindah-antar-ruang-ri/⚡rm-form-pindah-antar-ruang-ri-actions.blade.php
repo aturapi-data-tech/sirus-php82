@@ -245,9 +245,14 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
-            'max' => ':attribute maksimal :max karakter.',
+            'newPindah.tglPindah.required' => ':attribute wajib diisi.',
+            'newPindah.tglPindah.date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
+            'newPindah.keRoomDesc.required' => ':attribute wajib diisi.',
+            'newPindah.keRoomDesc.max' => ':attribute maksimal :max karakter.',
+            'newPindah.alasanPindah.required' => ':attribute wajib diisi.',
+            'newPindah.alasanPindah.max' => ':attribute maksimal :max karakter.',
+            'newPindah.tglTerima.required' => ':attribute wajib diisi.',
+            'newPindah.tglTerima.date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
         ];
     }
 
@@ -299,7 +304,11 @@ new class extends Component {
             'newPindah.kondisiKirim.frekuensiNadi' => 'required',
             'newPindah.kondisiKirim.frekuensiNafas' => 'required',
             'newPindah.kondisiKirim.suhu' => 'required',
-        ], ['required' => ':attribute wajib diisi sebelum TTD Pengirim.'], [
+        ], [
+            'newPindah.kondisiKirim.frekuensiNadi.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+            'newPindah.kondisiKirim.frekuensiNafas.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+            'newPindah.kondisiKirim.suhu.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+        ], [
             'newPindah.kondisiKirim.frekuensiNadi' => 'Nadi (saat dikirim)',
             'newPindah.kondisiKirim.frekuensiNafas' => 'Nafas (saat dikirim)',
             'newPindah.kondisiKirim.suhu' => 'Suhu (saat dikirim)',
@@ -310,7 +319,10 @@ new class extends Component {
         $this->validateWithToast([
             'newPindah.keRoomDesc' => 'required',
             'newPindah.alasanPindah' => 'required',
-        ], ['required' => ':attribute wajib diisi sebelum TTD Pengirim.'], [
+        ], [
+            'newPindah.keRoomDesc.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+            'newPindah.alasanPindah.required' => ':attribute wajib diisi sebelum TTD Pengirim.',
+        ], [
             'newPindah.keRoomDesc' => 'Ke Ruangan',
             'newPindah.alasanPindah' => 'Alasan Pindah',
         ]);
@@ -352,7 +364,11 @@ new class extends Component {
             'newPindah.kondisiTerima.frekuensiNadi' => 'required',
             'newPindah.kondisiTerima.frekuensiNafas' => 'required',
             'newPindah.kondisiTerima.suhu' => 'required',
-        ], ['required' => ':attribute wajib diisi sebelum TTD Penerima.'], [
+        ], [
+            'newPindah.kondisiTerima.frekuensiNadi.required' => ':attribute wajib diisi sebelum TTD Penerima.',
+            'newPindah.kondisiTerima.frekuensiNafas.required' => ':attribute wajib diisi sebelum TTD Penerima.',
+            'newPindah.kondisiTerima.suhu.required' => ':attribute wajib diisi sebelum TTD Penerima.',
+        ], [
             'newPindah.kondisiTerima.frekuensiNadi' => 'Nadi (saat diterima)',
             'newPindah.kondisiTerima.frekuensiNafas' => 'Nafas (saat diterima)',
             'newPindah.kondisiTerima.suhu' => 'Suhu (saat diterima)',

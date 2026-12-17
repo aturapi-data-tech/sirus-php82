@@ -158,6 +158,44 @@ new class extends Component {
         $this->incrementVersion('modal-cppt-ri');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryCPPT.tglCPPT' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryCPPT.soap.subjective' => 'required|string|max:2000',
+            'formEntryCPPT.soap.objective' => 'required|string|max:2000',
+            'formEntryCPPT.soap.assessment' => 'required|string|max:2000',
+            'formEntryCPPT.soap.plan' => 'required|string|max:2000',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryCPPT.tglCPPT.required' => ':attribute wajib diisi.',
+            'formEntryCPPT.tglCPPT.date_format' => 'Format :attribute harus dd/mm/yyyy hh:mm:ss.',
+            'formEntryCPPT.soap.subjective.required' => ':attribute wajib diisi.',
+            'formEntryCPPT.soap.subjective.max' => ':attribute maksimal :max karakter.',
+            'formEntryCPPT.soap.objective.required' => ':attribute wajib diisi.',
+            'formEntryCPPT.soap.objective.max' => ':attribute maksimal :max karakter.',
+            'formEntryCPPT.soap.assessment.required' => ':attribute wajib diisi.',
+            'formEntryCPPT.soap.assessment.max' => ':attribute maksimal :max karakter.',
+            'formEntryCPPT.soap.plan.required' => ':attribute wajib diisi.',
+            'formEntryCPPT.soap.plan.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryCPPT.tglCPPT' => 'Tanggal CPPT',
+            'formEntryCPPT.soap.subjective' => 'Subjective (S)',
+            'formEntryCPPT.soap.objective' => 'Objective (O)',
+            'formEntryCPPT.soap.assessment' => 'Assessment (A)',
+            'formEntryCPPT.soap.plan' => 'Plan (P)',
+        ];
+    }
+
     #[On('save-rm-cppt-ri')]
     public function addCPPT(): void
     {
@@ -176,22 +214,7 @@ new class extends Component {
         $this->formEntryCPPT['petugasCPPTCode'] = auth()->user()->myuser_code;
         $this->formEntryCPPT['profession'] = auth()->user()->profesiKlinis();
 
-        $this->validateWithToast(
-            [
-                'formEntryCPPT.tglCPPT' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryCPPT.soap.subjective' => 'required|string|max:2000',
-                'formEntryCPPT.soap.objective' => 'required|string|max:2000',
-                'formEntryCPPT.soap.assessment' => 'required|string|max:2000',
-                'formEntryCPPT.soap.plan' => 'required|string|max:2000',
-            ],
-            [
-                'formEntryCPPT.tglCPPT.required' => 'Tanggal CPPT wajib diisi.',
-                'formEntryCPPT.soap.subjective.required' => 'Subjective (S) wajib diisi.',
-                'formEntryCPPT.soap.objective.required' => 'Objective (O) wajib diisi.',
-                'formEntryCPPT.soap.assessment.required' => 'Assessment (A) wajib diisi.',
-                'formEntryCPPT.soap.plan.required' => 'Plan (P) wajib diisi.',
-            ],
-        );
+        $this->validateWithToast();
 
         $fingerprint = md5(json_encode([$this->formEntryCPPT['tglCPPT'], $this->formEntryCPPT['soap']], JSON_UNESCAPED_UNICODE));
 
@@ -296,22 +319,7 @@ new class extends Component {
 
     private function updateCPPT(): void
     {
-        $this->validateWithToast(
-            [
-                'formEntryCPPT.tglCPPT' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryCPPT.soap.subjective' => 'required|string|max:2000',
-                'formEntryCPPT.soap.objective' => 'required|string|max:2000',
-                'formEntryCPPT.soap.assessment' => 'required|string|max:2000',
-                'formEntryCPPT.soap.plan' => 'required|string|max:2000',
-            ],
-            [
-                'formEntryCPPT.tglCPPT.required' => 'Tanggal CPPT wajib diisi.',
-                'formEntryCPPT.soap.subjective.required' => 'Subjective (S) wajib diisi.',
-                'formEntryCPPT.soap.objective.required' => 'Objective (O) wajib diisi.',
-                'formEntryCPPT.soap.assessment.required' => 'Assessment (A) wajib diisi.',
-                'formEntryCPPT.soap.plan.required' => 'Plan (P) wajib diisi.',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             $updated = false;

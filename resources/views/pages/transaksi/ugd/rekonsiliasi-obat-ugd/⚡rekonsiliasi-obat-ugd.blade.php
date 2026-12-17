@@ -72,23 +72,40 @@ new class extends Component {
         $this->dispatch('open-modal', name: 'rekonsiliasi-obat-ugd');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryRekonsiliasi.namaObat' => ['required', 'string', 'max:200'],
+            'formEntryRekonsiliasi.dosis' => ['required', 'string', 'max:100'],
+            'formEntryRekonsiliasi.rute' => ['required', 'string'],
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryRekonsiliasi.namaObat.required' => ':attribute wajib diisi.',
+            'formEntryRekonsiliasi.namaObat.max' => ':attribute maksimal :max karakter.',
+            'formEntryRekonsiliasi.dosis.required' => ':attribute wajib diisi.',
+            'formEntryRekonsiliasi.dosis.max' => ':attribute maksimal :max karakter.',
+            'formEntryRekonsiliasi.rute.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryRekonsiliasi.namaObat' => 'Nama Obat',
+            'formEntryRekonsiliasi.dosis' => 'Dosis',
+            'formEntryRekonsiliasi.rute' => 'Rute',
+        ];
+    }
+
     public function addRekonsiliasiObat(): void
     {
         // validate() didahulukan supaya field yang kosong tetap ditandai merah
         // (guard/early-return sebelum validate bikin border error tak muncul).
-        $this->validateWithToast(
-            [
-                'formEntryRekonsiliasi.namaObat' => ['required', 'string', 'max:200'],
-                'formEntryRekonsiliasi.dosis' => ['required', 'string', 'max:100'],
-                'formEntryRekonsiliasi.rute' => ['required', 'string'],
-            ],
-            [],
-            [
-                'formEntryRekonsiliasi.namaObat' => 'Nama Obat',
-                'formEntryRekonsiliasi.dosis' => 'Dosis',
-                'formEntryRekonsiliasi.rute' => 'Rute',
-            ],
-        );
+        $this->validateWithToast();
 
         if (!$this->siapDiubah()) {
             return;

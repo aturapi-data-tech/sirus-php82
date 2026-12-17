@@ -300,7 +300,7 @@ new class extends Component {
     /* ===============================
      | VALIDATION RULES (dipakai ttdPetugas)
      =============================== */
-    private function edukasiRules(): array
+    protected function rules(): array
     {
         $rules = [
             // HEADER
@@ -383,7 +383,92 @@ new class extends Component {
             $rules['form.materi.topik'] = 'nullable|string|max:150';
         }
 
-        $attributes = [
+        return $rules;
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'max.string'  => ':attribute maksimal :max karakter.',
+            'form.tglEdukasi.required' => ':attribute wajib diisi.',
+            'form.tglEdukasi.date_format' => 'Format :attribute tidak sesuai (harus :format).',
+            'form.pemberiInformasi.petugasCode.required' => ':attribute wajib diisi.',
+            'form.pemberiInformasi.petugasCode.string' => ':attribute harus berupa teks.',
+            'form.pemberiInformasi.petugasCode.max' => ':attribute maksimal :max karakter.',
+            'form.pemberiInformasi.petugasName.required' => ':attribute wajib diisi.',
+            'form.pemberiInformasi.petugasName.string' => ':attribute harus berupa teks.',
+            'form.pemberiInformasi.petugasName.max' => ':attribute maksimal :max karakter.',
+            'form.sasaran.nama.required' => ':attribute wajib diisi.',
+            'form.sasaran.nama.string' => ':attribute harus berupa teks.',
+            'form.sasaran.nama.max' => ':attribute maksimal :max karakter.',
+            'form.sasaran.hubungan.required' => ':attribute wajib diisi.',
+            'form.sasaran.hubungan.string' => ':attribute harus berupa teks.',
+            'form.sasaran.hubungan.max' => ':attribute maksimal :max karakter.',
+            'form.tujuan.lainnya.required' => ':attribute wajib diisi.',
+            'form.tujuan.lainnya.string' => ':attribute harus berupa teks.',
+            'form.tujuan.lainnya.max' => ':attribute maksimal :max karakter.',
+            'form.evaluasiAwal.preferensiInformasi.lainnya.required' => ':attribute wajib diisi.',
+            'form.evaluasiAwal.preferensiInformasi.lainnya.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.preferensiInformasi.lainnya.max' => ':attribute maksimal :max karakter.',
+            'form.kebutuhan.lainnya.required' => ':attribute wajib diisi.',
+            'form.kebutuhan.lainnya.string' => ':attribute harus berupa teks.',
+            'form.kebutuhan.lainnya.max' => ':attribute maksimal :max karakter.',
+            'form.materi.topik.required' => ':attribute wajib diisi.',
+            'form.materi.topik.string' => ':attribute harus berupa teks.',
+            'form.materi.topik.max' => ':attribute maksimal :max karakter.',
+            'form.metodeMedia.lainnya.required' => ':attribute wajib diisi.',
+            'form.metodeMedia.lainnya.string' => ':attribute harus berupa teks.',
+            'form.metodeMedia.lainnya.max' => ':attribute maksimal :max karakter.',
+            'form.ttd.pasienKeluargaNama.required' => ':attribute wajib diisi.',
+            'form.ttd.pasienKeluargaNama.string' => ':attribute harus berupa teks.',
+            'form.ttd.pasienKeluargaNama.max' => ':attribute maksimal :max karakter.',
+            'form.ttd.pasienKeluargaHubungan.required' => ':attribute wajib diisi.',
+            'form.ttd.pasienKeluargaHubungan.string' => ':attribute harus berupa teks.',
+            'form.ttd.pasienKeluargaHubungan.max' => ':attribute maksimal :max karakter.',
+            'form.ttd.pasienKeluargaTTD.required' => ':attribute wajib diisi.',
+            'form.ttd.pasienKeluargaTTD.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.bahasa.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.bahasa.max' => ':attribute maksimal :max karakter.',
+            'form.evaluasiAwal.tingkatPendidikan.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.tingkatPendidikan.max' => ':attribute maksimal :max karakter.',
+            'form.evaluasiAwal.hambatanEmosional.keterangan.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.hambatanEmosional.keterangan.max' => ':attribute maksimal :max karakter.',
+            'form.evaluasiAwal.keterbatasanFisikKognitif.keterangan.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.keterbatasanFisikKognitif.keterangan.max' => ':attribute maksimal :max karakter.',
+            'form.evaluasiAwal.nilaiKeyakinanBudaya.deskripsi.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.nilaiKeyakinanBudaya.deskripsi.max' => ':attribute maksimal :max karakter.',
+            'form.materi.keterangan.string' => ':attribute harus berupa teks.',
+            'form.materi.keterangan.max' => ':attribute maksimal :max karakter.',
+            'form.hasil.*.keterangan.string' => ':attribute harus berupa teks.',
+            'form.hasil.*.keterangan.max' => ':attribute maksimal :max karakter.',
+            'form.tindakLanjut.edukasiLanjutanKeterangan.string' => ':attribute harus berupa teks.',
+            'form.tindakLanjut.edukasiLanjutanKeterangan.max' => ':attribute maksimal :max karakter.',
+            'form.tindakLanjut.dirujukKe.*.string' => ':attribute harus berupa teks.',
+            'form.tindakLanjut.dirujukKe.*.max' => ':attribute maksimal :max karakter.',
+            'form.tujuan.opsi.array' => ':attribute harus berupa daftar.',
+            'form.evaluasiAwal.preferensiInformasi.opsi.array' => ':attribute harus berupa daftar.',
+            'form.kebutuhan.opsi.array' => ':attribute harus berupa daftar.',
+            'form.metodeMedia.opsi.array' => ':attribute harus berupa daftar.',
+            'form.tindakLanjut.dirujukKe.array' => ':attribute harus berupa daftar.',
+            'form.bersediaMenerimaInformasi.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.evaluasiAwal.hambatanEmosional.ada.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.evaluasiAwal.keterbatasanFisikKognitif.ada.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.evaluasiAwal.nilaiKeyakinanBudaya.ada.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.hasil.*.ya.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.tindakLanjut.tidakPerluTL.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.tujuan.opsi.*.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.evaluasiAwal.literasi.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.evaluasiAwal.motivasiBelajar.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.evaluasiAwal.preferensiInformasi.opsi.*.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.kebutuhan.opsi.*.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.metodeMedia.opsi.*.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.tindakLanjut.edukasiLanjutanTanggal.date_format' => 'Format :attribute tidak sesuai (harus :format).',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
             'form.tglEdukasi'                   => 'Tanggal edukasi',
             'form.pemberiInformasi.petugasCode' => 'Kode petugas',
             'form.pemberiInformasi.petugasName' => 'Nama petugas',
@@ -398,19 +483,22 @@ new class extends Component {
             'form.ttd.pasienKeluargaNama'       => 'Nama penanda tangan',
             'form.ttd.pasienKeluargaHubungan'   => 'Hubungan penanda tangan dengan pasien',
             'form.ttd.pasienKeluargaTTD'        => 'TTD pasien/keluarga',
+            'form.tujuan.opsi.*' => 'Tujuan edukasi',
+            'form.evaluasiAwal.literasi' => 'Literasi',
+            'form.evaluasiAwal.motivasiBelajar' => 'Motivasi belajar',
+            'form.evaluasiAwal.bahasa' => 'Bahasa',
+            'form.evaluasiAwal.tingkatPendidikan' => 'Tingkat pendidikan',
+            'form.evaluasiAwal.hambatanEmosional.keterangan' => 'Keterangan',
+            'form.evaluasiAwal.keterbatasanFisikKognitif.keterangan' => 'Keterangan',
+            'form.evaluasiAwal.nilaiKeyakinanBudaya.deskripsi' => 'Keterangan',
+            'form.evaluasiAwal.preferensiInformasi.opsi.*' => 'Preferensi informasi',
+            'form.kebutuhan.opsi.*' => 'Kebutuhan edukasi',
+            'form.metodeMedia.opsi.*' => 'Metode/media edukasi',
+            'form.hasil.*.keterangan' => 'Keterangan',
+            'form.tindakLanjut.edukasiLanjutanTanggal' => 'Tanggal edukasi lanjutan',
+            'form.tindakLanjut.edukasiLanjutanKeterangan' => 'Keterangan edukasi lanjutan',
+            'form.tindakLanjut.dirujukKe.*' => 'Tujuan rujukan',
         ];
-
-        $messages = [
-            'required'    => ':attribute wajib diisi.',
-            'string'      => ':attribute harus berupa teks.',
-            'array'       => ':attribute harus berupa daftar.',
-            'boolean'     => ':attribute harus bernilai ya/tidak.',
-            'in'          => ':attribute berisi nilai yang tidak valid.',
-            'max.string'  => ':attribute maksimal :max karakter.',
-            'date_format' => 'Format :attribute tidak sesuai (harus :format).',
-        ];
-
-        return [$rules, $messages, $attributes];
     }
 
     /* ===============================
@@ -477,9 +565,8 @@ new class extends Component {
 
         $this->normalizeBooleansOnForm();
 
-        [$rules, $messages, $attributes] = $this->edukasiRules();
         try {
-            $this->validateWithToast($rules, $messages, $attributes);
+            $this->validateWithToast();
         } catch (ValidationException $exception) {
             $this->form['pemberiInformasi'] = $stempelSebelumnya;
             throw $exception;

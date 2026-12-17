@@ -128,9 +128,15 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'numeric' => ':attribute harus berupa angka.',
-            'date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
+            'obatDanCairan.namaObatAtauJenisCairan.required' => ':attribute wajib diisi.',
+            'obatDanCairan.jumlah.required' => ':attribute wajib diisi.',
+            'obatDanCairan.jumlah.numeric' => ':attribute harus berupa angka.',
+            'obatDanCairan.dosis.required' => ':attribute wajib diisi.',
+            'obatDanCairan.rute.required' => ':attribute wajib diisi.',
+            'obatDanCairan.keterangan.required' => ':attribute wajib diisi.',
+            'obatDanCairan.waktuPemberian.required' => ':attribute wajib diisi.',
+            'obatDanCairan.waktuPemberian.date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
+            'obatDanCairan.pemeriksa.required' => ':attribute wajib diisi.',
         ];
     }
 
@@ -367,13 +373,14 @@ new class extends Component {
                             wire:key="lov-obat-cairan-ri-{{ $riHdrNo }}-{{ $renderVersions['modal-obat-cairan-ri'] ?? 0 }}" />
                     @else
                         {{-- Fase 2: form isian 1 baris.
-                             Enter-chain (pola e-resep): waktu → jumlah → dosis → rute → keterangan → simpan. --}}
-                        <div class="flex flex-wrap items-end gap-2">
+                             Enter-chain (pola e-resep): waktu → jumlah → dosis → rute → keterangan → simpan.
+                             Kolom pendek berlebar tetap; sisanya 2:1 untuk nama obat (terpanjang 31 huruf) dan keterangan. --}}
+                        <div class="flex flex-wrap items-start gap-2">
                             {{-- Waktu Pemberian (DEPAN) — auto-focus, Enter → jumlah --}}
-                            <div class="w-64">
+                            <div class="w-56">
                                 <x-input-label value="Waktu *" class="mb-1" />
                                 <div class="flex items-center gap-1">
-                                    <x-text-input wire:model="obatDanCairan.waktuPemberian"
+                                    <x-text-input wire:model="obatDanCairan.waktuPemberian" :error="$errors->has('obatDanCairan.waktuPemberian')"
                                         placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="ocWaktu"
                                         x-init="$nextTick(() => $el.focus())"
                                         x-on:keydown.enter.prevent="$refs.ocJumlah.focus()" />
@@ -383,11 +390,11 @@ new class extends Component {
                             </div>
 
                             {{-- Nama Obat (disabled) + tombol Ganti --}}
-                            <div class="flex-1 min-w-[200px]">
+                            <div class="flex-[2] min-w-[280px]">
                                 <x-input-label value="Nama Obat / Jenis Cairan *" class="mb-1" />
                                 <div class="flex items-center gap-2">
-                                    <x-text-input wire:model="obatDanCairan.namaObatAtauJenisCairan" disabled
-                                        class="flex-1 text-sm" />
+                                    <x-text-input wire:model="obatDanCairan.namaObatAtauJenisCairan" :error="$errors->has('obatDanCairan.namaObatAtauJenisCairan')" disabled
+                                        title="{{ $obatDanCairan['namaObatAtauJenisCairan'] }}" class="flex-1" />
                                     <x-secondary-button type="button" wire:click="$set('obatDanCairan.productId', '')"
                                         class="text-xs whitespace-nowrap shrink-0">
                                         <x-ikon nama="ubah" ukuran="w-3.5 h-3.5" />
@@ -398,17 +405,17 @@ new class extends Component {
                             </div>
 
                             {{-- Jumlah --}}
-                            <div class="w-24">
+                            <div class="w-20">
                                 <x-input-label value="Jumlah *" class="mb-1" />
-                                <x-text-input wire:model="obatDanCairan.jumlah" placeholder="Jumlah" class="w-full"
+                                <x-text-input wire:model="obatDanCairan.jumlah" :error="$errors->has('obatDanCairan.jumlah')" placeholder="Jumlah" class="w-full"
                                     x-ref="ocJumlah" x-on:keydown.enter.prevent="$refs.ocDosis.focus()" />
                                 <x-input-error :messages="$errors->get('obatDanCairan.jumlah')" class="mt-1" />
                             </div>
 
                             {{-- Dosis --}}
-                            <div class="w-24">
+                            <div class="w-28">
                                 <x-input-label value="Dosis *" class="mb-1" />
-                                <x-text-input wire:model="obatDanCairan.dosis" placeholder="Dosis" class="w-full"
+                                <x-text-input wire:model="obatDanCairan.dosis" :error="$errors->has('obatDanCairan.dosis')" placeholder="Dosis" class="w-full"
                                     x-ref="ocDosis" x-on:keydown.enter.prevent="$refs.ocRute.focus()" />
                                 <x-input-error :messages="$errors->get('obatDanCairan.dosis')" class="mt-1" />
                             </div>
@@ -416,17 +423,17 @@ new class extends Component {
                             {{-- Rute --}}
                             <div class="w-28">
                                 <x-input-label value="Rute *" class="mb-1" />
-                                <x-text-input wire:model="obatDanCairan.rute" placeholder="IV / PO / SC ..."
+                                <x-text-input wire:model="obatDanCairan.rute" :error="$errors->has('obatDanCairan.rute')" placeholder="IV / PO"
                                     class="w-full" x-ref="ocRute"
                                     x-on:keydown.enter.prevent="$refs.ocKeterangan.focus()" />
                                 <x-input-error :messages="$errors->get('obatDanCairan.rute')" class="mt-1" />
                             </div>
 
                             {{-- Keterangan — field terakhir, Enter = simpan (pola #3: blur dulu) --}}
-                            <div class="flex-1 min-w-[180px]">
+                            <div class="flex-[1] min-w-[150px]">
                                 <x-input-label value="Keterangan *" class="mb-1" />
-                                <x-text-input wire:model="obatDanCairan.keterangan"
-                                    placeholder="Keterangan pemberian..." class="w-full" x-ref="ocKeterangan"
+                                <x-text-input wire:model="obatDanCairan.keterangan" :error="$errors->has('obatDanCairan.keterangan')"
+                                    placeholder="Keterangan..." class="w-full" x-ref="ocKeterangan"
                                     x-on:keydown.enter.prevent="$el.blur(); $wire.addObatDanCairan()" />
                                 <x-input-error :messages="$errors->get('obatDanCairan.keterangan')" class="mt-1" />
                             </div>

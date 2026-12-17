@@ -39,7 +39,7 @@ Susunan layar EMR UGD (format SOAP):
 | Bawah **Assessment — Diagnosis** | ICD-10 dan prosedur ICD-9-CM |
 | Bawah **Plan — Perencanaan** | Terapi, TTD-E dokter, tindak lanjut, discharge planning |
 | Kanan bawah **Rekam Medis** | Riwayat kunjungan pasien sebelumnya |
-| Tab bawah | **Penilaian** · **Observasi Lanjutan** ★ · **Pemberian Obat & Cairan** ★ · **CPPT** · **SBAR** |
+| Tab bawah | **Penilaian** · **Observasi Lanjutan** ★ · **Pemberian Obat & Cairan** ★ · **Pengeluaran Cairan** · **CPPT** · **SBAR** · **Monitoring Harian** |
 
 Tombol di kaki layar: **Screening** ★, **i-Care** (hanya bila SEP sudah terbit), **Administrasi**,
 **Modul Dokumen**, **Log Aktivitas** (manajer), **E-Resep**, **Cetak E-Resep**, **Rekam Medis Nasional**,
@@ -309,16 +309,34 @@ Tabel riwayat menampilkan kolom **EWS / Pantau Ulang**: badge warna, kategori, *
 > ⚠️ Bila baris Skor EWS tidak muncul sama sekali, master EWS belum dipasang di server. Tanda vital tetap
 > bisa disimpan — laporkan ke admin.
 
+### Monitoring Harian (lembar A3)
+
+Klik **Monitoring Harian**, tab paling kanan di deretan tab bawah. Lembarnya sama dengan Rawat Inap: satu lembar = pukul
+**07:00 sampai 06:59 besoknya**. Tanggal yang bisa dipilih hanya dari tanggal masuk sampai tanggal keluar UGD.
+
+- Isinya diambil dari **Observasi Lanjutan**, **Pemberian Obat & Cairan**, **Pengeluaran Cairan**, dan **Penilaian
+  Nyeri**; tidak ada yang diketik di lembar ini.
+- Baris bertanda oranye *belum ada isiannya* (cairan masuk dalam cc dan balance) tercetak **kosong** untuk
+  ditulis tangan. Tandanya tidak ikut tercetak.
+- **Cetak PDF** → kertas **A3 mendatar**. Cara membacanya: [Bagian 40](40-observasi-intensif-monitoring-harian.md).
+
 ---
 
 ## 7. ★ Pemberian Obat & Cairan
 
 Tab **Pemberian Obat & Cairan** mencatat obat/infus yang **diberikan langsung** saat tindakan:
-**Nama Obat / Jenis Cairan**, Jumlah, Dosis, Rute, **Waktu Pemberian**, Keterangan → **Tambah**.
+pilih **Nama Obat / Jenis Cairan**, lalu **Waktu**, Jumlah, Dosis, Rute, Keterangan. **Enter** pindah ke isian
+berikutnya; **Enter** di Keterangan menyimpan.
 Tombol salin (**Salin ke form**) memudahkan mencatat pemberian ulang.
 
 > ⚠️ Tab ini adalah **catatan klinis** (siapa memberi apa, kapan, lewat rute apa). Ia **tidak** membuat
 > tagihan obat. Tagihan obat tetap lewat **Administrasi → Obat** atau resep yang dilayani apotek.
+
+### Pengeluaran Cairan
+
+Tab **Pengeluaran Cairan** mencatat cairan yang **keluar**: **Waktu**, **Jenis Output** (pilih *Urine*, *Muntah*, *NGT*,
+*Drain*, *Feses*, atau ketik jenis lain), **Volume (ml)**, Warna/Karakteristik, Keterangan. Tekan **Enter** di Keterangan
+untuk menyimpan. Jumlah dan kumulatifnya dihitung otomatis di **Monitoring Harian**.
 
 ---
 

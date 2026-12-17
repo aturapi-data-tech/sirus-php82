@@ -302,6 +302,19 @@ new class extends Component {
                 'LainLainPrice' => 'bail|required|numeric',
                 'riHdrNo'       => 'bail|required|numeric',
             ],
+            [
+                'LainLainId.required' => ':attribute wajib diisi.',
+                'LainLainId.exists' => ':attribute tidak ditemukan.',
+                'LainLainPrice.required' => ':attribute wajib diisi.',
+                'LainLainPrice.numeric' => ':attribute harus berupa angka.',
+                'riHdrNo.required' => ':attribute wajib diisi.',
+                'riHdrNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'LainLainId' => 'Lain-lain paket',
+                'LainLainPrice' => 'Tarif lain-lain paket',
+                'riHdrNo' => 'Nomor rawat inap',
+            ],
         );
 
         if ($validator->fails()) {
@@ -380,6 +393,23 @@ new class extends Component {
                 'productPrice' => 'bail|required|numeric',
                 'qty'          => 'bail|required|numeric|min:1',
                 'riHdrNo'      => 'bail|required|numeric',
+            ],
+            [
+                'productId.required' => ':attribute wajib diisi.',
+                'productId.exists' => ':attribute tidak ditemukan.',
+                'productPrice.required' => ':attribute wajib diisi.',
+                'productPrice.numeric' => ':attribute harus berupa angka.',
+                'qty.required' => ':attribute wajib diisi.',
+                'qty.numeric' => ':attribute harus berupa angka.',
+                'qty.min' => ':attribute minimal :min.',
+                'riHdrNo.required' => ':attribute wajib diisi.',
+                'riHdrNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'productId' => 'Obat',
+                'productPrice' => 'Harga',
+                'qty' => 'Qty',
+                'riHdrNo' => 'Nomor rawat inap',
             ],
         );
 
@@ -487,9 +517,9 @@ new class extends Component {
                             wire:key="lov-jm-{{ $riHdrNo }}-{{ $renderVersions['modal-jasa-medis-ri'] ?? 0 }}" />
                     </div>
                 @else
-                    <div class="grid grid-cols-12 gap-3 items-end">
+                    <div class="grid grid-cols-12 gap-3 items-start">
                         {{-- Tanggal --}}
-                        <div class="col-span-2">
+                        <div class="col-span-5">
                             <x-input-label value="Tanggal" class="mb-1" />
                             <div class="flex gap-1">
                                 <x-text-input wire:model="formEntry.actpDate" placeholder="dd/mm/yyyy hh:mm:ss"
@@ -504,34 +534,34 @@ new class extends Component {
                             </div>
                         </div>
                         {{-- Kode --}}
-                        <div class="col-span-1">
+                        <div class="col-span-2">
                             <x-input-label value="Kode" class="mb-1" />
                             <x-text-input wire:model="formEntry.jasaMedisId" disabled class="w-full text-sm" />
                         </div>
                         {{-- Nama --}}
-                        <div class="col-span-3">
+                        <div class="col-span-5">
                             <x-input-label value="Jasa Medis" class="mb-1" />
                             <x-text-input wire:model="formEntry.jasaMedisDesc" disabled class="w-full text-sm" />
                         </div>
                         {{-- Tarif --}}
-                        <div class="col-span-2">
+                        <div class="col-span-3">
                             <x-input-label value="Tarif" class="mb-1" />
-                            <x-text-input-number wire:model="formEntry.jasaMedisPrice"
+                            <x-text-input-number wire:model="formEntry.jasaMedisPrice" :error="$errors->has('formEntry.jasaMedisPrice')"
                                 x-ref="inputJmPrice"
                                 x-on:keydown.enter.prevent="$refs.inputJmQty?.focus()" />
                             @error('formEntry.jasaMedisPrice') <x-input-error :messages="$message" class="mt-1" /> @enderror
                         </div>
                         {{-- Qty --}}
-                        <div class="col-span-2">
+                        <div class="col-span-3">
                             <x-input-label value="Qty" class="mb-1" />
-                            <x-text-input-number wire:model="formEntry.jasaMedisQty"
+                            <x-text-input-number wire:model="formEntry.jasaMedisQty" :error="$errors->has('formEntry.jasaMedisQty')"
                                 placeholder="1"
                                 x-ref="inputJmQty"
                                 x-on:keydown.enter.prevent="$el.blur(); $wire.insertJasaMedis()" />
                             @error('formEntry.jasaMedisQty') <x-input-error :messages="$message" class="mt-1" /> @enderror
                         </div>
                         {{-- Buttons --}}
-                        <div class="col-span-2 flex gap-2 items-end">
+                        <div class="col-span-2 flex gap-2 items-center pt-6">
                             <x-icon-button color="gray" type="button" wire:click.prevent="resetFormEntry"
                                 title="Batal — kosongkan form entri">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -540,7 +570,7 @@ new class extends Component {
                             </x-icon-button>
                         </div>
                         {{-- Petunjuk cara simpan — tombol Simpan/Tambah ditiadakan --}}
-                        <p class="mt-3 text-xs text-muted dark:text-gray-400">
+                        <p class="col-span-full text-xs text-muted dark:text-gray-400">
                             Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
                             di kolom terakhir untuk menyimpan.
                         </p>

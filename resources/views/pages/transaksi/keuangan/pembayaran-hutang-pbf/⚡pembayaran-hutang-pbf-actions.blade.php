@@ -230,15 +230,30 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'suppId.required'     => 'Supplier tidak terdeteksi.',
-            'tanggal.required'    => 'Tanggal wajib diisi.',
+            'suppId.required'     => ':attribute tidak terdeteksi.',
+            'tanggal.required'    => ':attribute wajib diisi.',
             'tanggal.date_format' => 'Format tanggal harus dd/mm/yyyy hh:mm:ss.',
-            'shift.required'      => 'Shift belum dipilih.',
-            'shift.in'            => 'Shift tidak valid.',
-            'accId.required'      => 'Akun pengeluaran wajib dipilih.',
-            'accId.exists'        => 'Akun pengeluaran tidak valid.',
-            'bayar.required'      => 'Nominal bayar wajib diisi.',
-            'bayar.min'           => 'Nominal bayar minimal Rp 1.',
+            'shift.required'      => ':attribute belum dipilih.',
+            'shift.in'            => ':attribute tidak valid.',
+            'accId.required'      => ':attribute wajib dipilih.',
+            'accId.exists'        => ':attribute tidak valid.',
+            'bayar.required'      => ':attribute wajib diisi.',
+            'bayar.min'           => ':attribute minimal Rp 1.',
+            'bayar.integer' => ':attribute harus angka bulat.',
+            'sumberDana.required' => ':attribute wajib diisi.',
+            'sumberDana.in' => ':attribute tidak valid.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'bayar' => 'Nominal bayar',
+            'sumberDana' => 'Sumber dana',
+            'suppId' => 'Supplier',
+            'tanggal' => 'Tanggal',
+            'shift' => 'Shift',
+            'accId' => 'Akun pengeluaran',
         ];
     }
 

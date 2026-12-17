@@ -1,5 +1,5 @@
 {{-- resources/views/pages/components/modul-dokumen/ri/monitoring-harian-ri/cetak-monitoring-harian-ri-print.blade.php --}}
-{{-- A3 mendatar, 2 halaman (depan–belakang). Semua angka disusun di komponen monitoring-harian-ri.
+{{-- A3 mendatar, 2 halaman (depan–belakang). Dipakai RI & UGD; semua angka disusun di MonitoringHarianTrait.
 
      SENGAJA TIDAK memakai x-pdf.layout-a4*: layout itu menyisipkan seluruh CSS aplikasi, dan untuk
      ±1.600 sel di lembar ini dompdf butuh ±30 detik (dengan CSS kecil di bawah: ±2 detik).
@@ -10,7 +10,7 @@
 
 <head>
     <meta charset="utf-8">
-    <title>MONITORING HARIAN RAWAT INAP</title>
+    <title>MONITORING HARIAN {{ $judulUnit }}</title>
     <style>
         @page { size: A3 landscape; margin: 20px 28px 26px 28px; }
         body { margin: 0; padding: 0; font-family: sans-serif; font-size: 10px; color: #111827; }
@@ -107,7 +107,7 @@
             :umur="$pasien['thn'] ?? null"
             :alamat="$alamatPasien">
             <tr>
-                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Ruang / Kelas</td>
+                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">{{ $perawatan['labelRuang'] }}</td>
                 <td class="py-0.5 text-[11px] px-1">:</td>
                 <td class="py-0.5 text-[11px]">{{ $perawatan['ruang'] ?: '-' }} / {{ $perawatan['kelas'] ?: '-' }}</td>
             </tr>
@@ -121,7 +121,7 @@
             <td class="lebar-765" valign="bottom"><x-logo.identitas :showGaris="false" /></td>
         </tr>
     </table>
-    <div class="judul-dokumen">MONITORING HARIAN RAWAT INAP</div>
+    <div class="judul-dokumen">MONITORING HARIAN {{ $judulUnit }}</div>
 
     @php
         $angka = fn($nilai) => is_float($nilai) || is_int($nilai) ? rtrim(rtrim(number_format($nilai, 1, '.', ''), '0'), '.') : $nilai;
@@ -308,7 +308,7 @@
     {{-- ═════════ HALAMAN 2 ═════════ --}}
     <table class="lebar-1530 halaman-baru">
         <tr>
-            <td class="tinggi-22 tebal">MONITORING HARIAN RAWAT INAP (lanjutan)</td>
+            <td class="tinggi-22 tebal">MONITORING HARIAN {{ $judulUnit }} (lanjutan)</td>
             <td class="tinggi-22" align="right">
                 No. RM <span class="font-bold">{{ $pasien['regNo'] ?? '-' }}</span> ·
                 <span class="font-bold">{{ strtoupper($pasien['regName'] ?? '-') }}</span> ·

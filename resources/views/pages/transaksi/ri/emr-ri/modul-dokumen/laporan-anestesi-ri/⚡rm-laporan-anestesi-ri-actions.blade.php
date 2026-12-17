@@ -163,9 +163,17 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
-            'max' => ':attribute maksimal :max karakter.',
+            'newForm.tanggal.required' => ':attribute wajib diisi.',
+            'newForm.tanggal.date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
+            'newForm.diagnosaPascaBedah.required' => ':attribute wajib diisi.',
+            'newForm.diagnosaPascaBedah.max' => ':attribute maksimal :max karakter.',
+            'newForm.jenisPembedahan.required' => ':attribute wajib diisi.',
+            'newForm.jenisPembedahan.max' => ':attribute maksimal :max karakter.',
+            'newForm.jenisAnestesi.required' => ':attribute wajib diisi.',
+            'newForm.jenisAnestesi.max' => ':attribute maksimal :max karakter.',
+            'newForm.teknikAnestesi.required' => ':attribute wajib diisi.',
+            'newForm.teknikAnestesi.max' => ':attribute maksimal :max karakter.',
+            'newForm.asa.required' => ':attribute wajib diisi.',
         ];
     }
 

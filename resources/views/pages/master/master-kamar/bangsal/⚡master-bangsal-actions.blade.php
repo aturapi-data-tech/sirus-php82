@@ -120,27 +120,49 @@ new class extends Component {
         abort_if(in_array(explode('.', $key)[0], $dijaga, true), 403, 'Kunci record tidak boleh diubah.');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formBangsal.bangsal_id'   => $this->formMode === 'create' ? 'required|string|max:5|unique:rsmst_bangsals,bangsal_id' : 'required|string|max:5',
+            'formBangsal.bangsal_name' => 'required|string|max:25',
+            'formBangsal.sl_codefrom'  => 'nullable|string|max:3',
+            'formBangsal.bangsal_seq'  => 'nullable|integer|min:0',
+            'formBangsal.bed_bangsal'  => 'nullable|integer|min:0',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formBangsal.bangsal_id.required' => ':attribute wajib diisi.',
+            'formBangsal.bangsal_id.max' => ':attribute maksimal :max karakter.',
+            'formBangsal.bangsal_id.unique' => ':attribute sudah dipakai.',
+            'formBangsal.bangsal_name.required' => ':attribute wajib diisi.',
+            'formBangsal.bangsal_name.max' => ':attribute maksimal :max karakter.',
+            'formBangsal.sl_codefrom.max' => ':attribute maksimal :max karakter.',
+            'formBangsal.bangsal_seq.integer' => ':attribute harus angka bulat.',
+            'formBangsal.bangsal_seq.min' => ':attribute minimal :min.',
+            'formBangsal.bed_bangsal.integer' => ':attribute harus angka bulat.',
+            'formBangsal.bed_bangsal.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formBangsal.bangsal_id'   => 'ID Bangsal',
+            'formBangsal.bangsal_name' => 'Nama Bangsal',
+            'formBangsal.sl_codefrom'  => 'Kode SL',
+            'formBangsal.bangsal_seq'  => 'Urutan',
+            'formBangsal.bed_bangsal'  => 'Bed Bangsal',
+        ];
+    }
+
     public function save(): void
     {
         Gate::authorize($this->formMode === 'create' ? 'master.kamar.tambah' : 'master.kamar.ubah');
 
-        $this->validate(
-            [
-                'formBangsal.bangsal_id'   => $this->formMode === 'create' ? 'required|string|max:5|unique:rsmst_bangsals,bangsal_id' : 'required|string|max:5',
-                'formBangsal.bangsal_name' => 'required|string|max:25',
-                'formBangsal.sl_codefrom'  => 'nullable|string|max:3',
-                'formBangsal.bangsal_seq'  => 'nullable|integer|min:0',
-                'formBangsal.bed_bangsal'  => 'nullable|integer|min:0',
-            ],
-            [],
-            [
-                'formBangsal.bangsal_id'   => 'ID Bangsal',
-                'formBangsal.bangsal_name' => 'Nama Bangsal',
-                'formBangsal.sl_codefrom'  => 'Kode SL',
-                'formBangsal.bangsal_seq'  => 'Urutan',
-                'formBangsal.bed_bangsal'  => 'Bed Bangsal',
-            ],
-        );
+        $this->validate();
 
         $payload = [
             'bangsal_name' => $this->formBangsal['bangsal_name'],

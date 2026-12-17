@@ -121,19 +121,37 @@ new class extends Component {
             ->all();
     }
 
+    protected function rules(): array
+    {
+        return [
+            'form.drId' => 'bail|required',
+            'form.namaPemeriksaan' => 'bail|required|string|max:500',
+            'form.catatanKlinis' => 'nullable|string|max:1000',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'form.drId.required' => ':attribute wajib dipilih.',
+            'form.namaPemeriksaan.required' => ':attribute wajib diisi.',
+            'form.namaPemeriksaan.max' => ':attribute maksimal :max karakter.',
+            'form.catatanKlinis.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'form.namaPemeriksaan' => 'Nama pemeriksaan',
+            'form.catatanKlinis' => 'Catatan klinis',
+            'form.drId' => 'Dokter pengirim',
+        ];
+    }
+
     public function kirimOrderLabLuar(): void
     {
-        $this->validateWithToast(
-            [
-                'form.drId' => 'bail|required',
-                'form.namaPemeriksaan' => 'bail|required|string|max:500',
-                'form.catatanKlinis' => 'nullable|string|max:1000',
-            ],
-            [
-                'form.drId.required' => 'Dokter pengirim harus dipilih.',
-                'form.namaPemeriksaan.required' => 'Nama pemeriksaan harus diisi.',
-            ],
-        );
+        $this->validateWithToast();
 
         if ($this->checkRIStatus($this->riHdrNo)) {
             $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang, tidak dapat menambah order.');

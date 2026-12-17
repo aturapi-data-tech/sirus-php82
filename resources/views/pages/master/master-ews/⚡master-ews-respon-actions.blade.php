@@ -121,11 +121,9 @@ new class extends Component {
         }
     }
 
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.ews.tambah' : 'master.ews.ubah');
-
-        $this->validate([
+        return [
             'form.varian'          => 'required|in:' . implode(',', array_keys(EwsDefault::VARIAN)),
             'form.urutan'          => 'required|integer|min:0|max:999',
             'form.skor_min'        => 'nullable|integer|min:0|max:99',
@@ -135,13 +133,41 @@ new class extends Component {
             'form.frekuensi'       => 'required|string|max:50',
             'form.frekuensi_menit' => 'nullable|integer|min:1|max:99999',
             'form.respon'          => 'required|string|max:600',
-        ], [
-            'required' => ':attribute wajib diisi.',
-            'integer'  => ':attribute harus bilangan bulat.',
-            'max'      => ':attribute terlalu panjang / besar.',
-            'min'      => ':attribute terlalu kecil.',
-            'in'       => ':attribute tidak valid.',
-        ], [
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'form.varian.required' => ':attribute wajib diisi.',
+            'form.varian.in' => ':attribute tidak valid.',
+            'form.urutan.required' => ':attribute wajib diisi.',
+            'form.urutan.integer' => ':attribute harus bilangan bulat.',
+            'form.urutan.max' => ':attribute terlalu panjang / besar.',
+            'form.urutan.min' => ':attribute terlalu kecil.',
+            'form.kategori.required' => ':attribute wajib diisi.',
+            'form.kategori.max' => ':attribute terlalu panjang / besar.',
+            'form.warna.required' => ':attribute wajib diisi.',
+            'form.warna.in' => ':attribute tidak valid.',
+            'form.frekuensi.required' => ':attribute wajib diisi.',
+            'form.frekuensi.max' => ':attribute terlalu panjang / besar.',
+            'form.respon.required' => ':attribute wajib diisi.',
+            'form.respon.max' => ':attribute terlalu panjang / besar.',
+            'form.skor_min.integer' => ':attribute harus bilangan bulat.',
+            'form.skor_min.max' => ':attribute terlalu panjang / besar.',
+            'form.skor_min.min' => ':attribute terlalu kecil.',
+            'form.skor_max.integer' => ':attribute harus bilangan bulat.',
+            'form.skor_max.max' => ':attribute terlalu panjang / besar.',
+            'form.skor_max.min' => ':attribute terlalu kecil.',
+            'form.frekuensi_menit.integer' => ':attribute harus bilangan bulat.',
+            'form.frekuensi_menit.max' => ':attribute terlalu panjang / besar.',
+            'form.frekuensi_menit.min' => ':attribute terlalu kecil.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
             'form.varian'          => 'Varian',
             'form.urutan'          => 'Urutan',
             'form.skor_min'        => 'Skor minimal',
@@ -151,7 +177,14 @@ new class extends Component {
             'form.frekuensi'       => 'Frekuensi pantau',
             'form.frekuensi_menit' => 'Frekuensi (menit)',
             'form.respon'          => 'Respon klinis',
-        ]);
+        ];
+    }
+
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.ews.tambah' : 'master.ews.ubah');
+
+        $this->validate();
 
         if ($this->form['skor_min'] === '' && $this->form['skor_max'] === '' && $this->form['param_merah'] !== '1') {
             $this->addError('form.skor_min', 'Isi rentang skor, atau centang "berlaku bila ada parameter merah" — kalau tidak, baris ini tak pernah cocok.');

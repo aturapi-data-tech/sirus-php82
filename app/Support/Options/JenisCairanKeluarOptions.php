@@ -3,7 +3,7 @@
 namespace App\Support\Options;
 
 /**
- * SUMBER TUNGGAL pilihan "Jenis Output" di Pengeluaran Cairan RI.
+ * SUMBER TUNGGAL pilihan "Jenis Output" di Pengeluaran Cairan RI & UGD.
  *
  * Daftar ini bantuan ketik, bukan pagar: jenis lain tetap boleh diketik dan tersimpan apa adanya
  * (teks) di observasi.pengeluaranCairan.pengeluaranCairan[].jenisOutput.

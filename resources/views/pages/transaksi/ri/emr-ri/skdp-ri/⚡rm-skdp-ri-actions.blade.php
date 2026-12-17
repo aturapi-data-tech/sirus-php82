@@ -192,12 +192,22 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'formKontrol.tglKontrol.required' => 'Tanggal kontrol wajib diisi.',
+            'formKontrol.tglKontrol.required' => ':attribute wajib diisi.',
             'formKontrol.tglKontrol.date_format' => 'Format tanggal harus dd/mm/yyyy.',
-            'formKontrol.tglKontrol.after' => 'Tanggal kontrol harus setelah hari ini.',
-            'formKontrol.drKontrol.required' => 'Dokter kontrol wajib dipilih.',
-            'formKontrol.poliKontrol.required' => 'Poli kontrol wajib dipilih.',
-            'formKontrol.noKontrolRS.required' => 'No kontrol RS wajib diisi.',
+            'formKontrol.tglKontrol.after' => ':attribute harus setelah hari ini.',
+            'formKontrol.drKontrol.required' => ':attribute wajib dipilih.',
+            'formKontrol.poliKontrol.required' => ':attribute wajib dipilih.',
+            'formKontrol.noKontrolRS.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formKontrol.tglKontrol' => 'Tanggal kontrol',
+            'formKontrol.drKontrol' => 'Dokter kontrol',
+            'formKontrol.poliKontrol' => 'Poli kontrol',
+            'formKontrol.noKontrolRS' => 'No kontrol RS',
         ];
     }
 

@@ -191,9 +191,32 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
-            'max' => ':attribute maksimal :max karakter.',
+            'newForm.tanggal.required' => ':attribute wajib diisi.',
+            'newForm.tanggal.date_format' => 'Format :attribute harus dd/mm/yyyy HH:mm:ss.',
+            'newForm.diagnosa.required' => ':attribute wajib diisi.',
+            'newForm.diagnosa.max' => ':attribute maksimal :max karakter.',
+            'newForm.tindakan.required' => ':attribute wajib diisi.',
+            'newForm.tindakan.max' => ':attribute maksimal :max karakter.',
+            'newForm.operator.required' => ':attribute wajib diisi.',
+            'newForm.operator.max' => ':attribute maksimal :max karakter.',
+            'newForm.anestesi.required' => ':attribute wajib diisi.',
+            'newForm.anestesi.max' => ':attribute maksimal :max karakter.',
+            'newForm.instrumen.required' => ':attribute wajib diisi.',
+            'newForm.instrumen.max' => ':attribute maksimal :max karakter.',
+            'newForm.asisten1.max' => ':attribute maksimal :max karakter.',
+            'newForm.asisten2.max' => ':attribute maksimal :max karakter.',
+            'newForm.jamInduksi.max' => ':attribute maksimal :max karakter.',
+            'newForm.jamInsisi.max' => ':attribute maksimal :max karakter.',
+            'newForm.jamSelesai.max' => ':attribute maksimal :max karakter.',
+            'newForm.jamSignIn.max' => ':attribute maksimal :max karakter.',
+            'newForm.jamTimeOut.max' => ':attribute maksimal :max karakter.',
+            'newForm.jamSignOut.max' => ':attribute maksimal :max karakter.',
+            'newForm.riwayatAlergiKet.max' => ':attribute maksimal :max karakter.',
+            'newForm.penyulitAirwayKet.max' => ':attribute maksimal :max karakter.',
+            'newForm.operatorLamaOperasi.max' => ':attribute maksimal :max karakter.',
+            'newForm.operatorAntisipasiKehilanganDarah.max' => ':attribute maksimal :max karakter.',
+            'newForm.instrumenPerhatianKhususPeralatan.max' => ':attribute maksimal :max karakter.',
+            'newForm.perhatianKhususRecovery.max' => ':attribute maksimal :max karakter.',
         ];
     }
 
@@ -206,6 +229,20 @@ new class extends Component {
             'newForm.operator' => 'Operator',
             'newForm.anestesi' => 'Anestesi',
             'newForm.instrumen' => 'Instrumen',
+            'newForm.asisten1' => 'Asisten 1',
+            'newForm.asisten2' => 'Asisten 2',
+            'newForm.jamInduksi' => 'Jam induksi',
+            'newForm.jamInsisi' => 'Jam insisi',
+            'newForm.jamSelesai' => 'Jam selesai',
+            'newForm.jamSignIn' => 'Jam sign in',
+            'newForm.jamTimeOut' => 'Jam time out',
+            'newForm.jamSignOut' => 'Jam sign out',
+            'newForm.riwayatAlergiKet' => 'Keterangan riwayat alergi',
+            'newForm.penyulitAirwayKet' => 'Keterangan penyulit airway',
+            'newForm.operatorLamaOperasi' => 'Lama operasi',
+            'newForm.operatorAntisipasiKehilanganDarah' => 'Antisipasi kehilangan darah',
+            'newForm.instrumenPerhatianKhususPeralatan' => 'Perhatian khusus peralatan',
+            'newForm.perhatianKhususRecovery' => 'Perhatian khusus masa pemulihan',
         ];
     }
 

@@ -84,6 +84,50 @@ new class extends Component {
         $this->incrementVersion('modal-pemakaian-oksigen-ri');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryOksigen.jenisAlatOksigen' => 'required|in:Nasal Kanul,Masker Sederhana,Ventilator Non-Invasif,Lainnya',
+            'formEntryOksigen.jenisAlatOksigenDetail' => 'required_if:formEntryOksigen.jenisAlatOksigen,Lainnya',
+            'formEntryOksigen.dosisOksigen' => 'required|in:1-2 L/menit,3-4 L/menit,2-6 L/menit (Nasal Kanul),5-10 L/menit (Masker),Lainnya',
+            'formEntryOksigen.dosisOksigenDetail' => 'required_if:formEntryOksigen.dosisOksigen,Lainnya',
+            'formEntryOksigen.modelPenggunaan' => 'nullable|in:Kontinu,Intermiten',
+            'formEntryOksigen.durasiPenggunaan' => 'nullable|string',
+            'formEntryOksigen.tanggalWaktuMulai' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryOksigen.tanggalWaktuSelesai' => 'nullable|date_format:d/m/Y H:i:s|after:formEntryOksigen.tanggalWaktuMulai',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryOksigen.jenisAlatOksigen.required' => ':attribute wajib diisi.',
+            'formEntryOksigen.jenisAlatOksigen.in' => ':attribute tidak valid.',
+            'formEntryOksigen.dosisOksigen.required' => ':attribute wajib diisi.',
+            'formEntryOksigen.dosisOksigen.in' => ':attribute tidak valid.',
+            'formEntryOksigen.tanggalWaktuMulai.required' => ':attribute wajib diisi.',
+            'formEntryOksigen.tanggalWaktuMulai.date_format' => 'Format :attribute harus dd/mm/yyyy HH:ii:ss.',
+            'formEntryOksigen.modelPenggunaan.in' => ':attribute tidak valid.',
+            'formEntryOksigen.jenisAlatOksigenDetail.required_if' => 'Detail :attribute wajib diisi kalau pilih Lainnya.',
+            'formEntryOksigen.dosisOksigenDetail.required_if' => 'Detail :attribute wajib diisi kalau pilih Lainnya.',
+            'formEntryOksigen.tanggalWaktuSelesai.date_format' => 'Format :attribute harus dd/mm/yyyy HH:ii:ss.',
+            'formEntryOksigen.tanggalWaktuSelesai.after' => 'Waktu Selesai harus setelah Waktu Mulai.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryOksigen.jenisAlatOksigen' => 'Jenis alat oksigen',
+            'formEntryOksigen.jenisAlatOksigenDetail' => 'Detail alat oksigen',
+            'formEntryOksigen.dosisOksigen' => 'Dosis oksigen',
+            'formEntryOksigen.dosisOksigenDetail' => 'Detail dosis oksigen',
+            'formEntryOksigen.modelPenggunaan' => 'Model penggunaan',
+            'formEntryOksigen.tanggalWaktuMulai' => 'Waktu mulai',
+            'formEntryOksigen.tanggalWaktuSelesai' => 'Waktu selesai',
+        ];
+    }
+
     #[On('save-rm-pemakaian-oksigen-ri')]
     public function addPemakaianOksigen(): void
     {
@@ -93,33 +137,7 @@ new class extends Component {
         }
 
         $this->formEntryOksigen['pemeriksa'] = auth()->user()->myuser_name ?? '';
-        $this->validateWithToast(
-            [
-                'formEntryOksigen.jenisAlatOksigen' => 'required|in:Nasal Kanul,Masker Sederhana,Ventilator Non-Invasif,Lainnya',
-                'formEntryOksigen.jenisAlatOksigenDetail' => 'required_if:formEntryOksigen.jenisAlatOksigen,Lainnya',
-                'formEntryOksigen.dosisOksigen' => 'required|in:1-2 L/menit,3-4 L/menit,2-6 L/menit (Nasal Kanul),5-10 L/menit (Masker),Lainnya',
-                'formEntryOksigen.dosisOksigenDetail' => 'required_if:formEntryOksigen.dosisOksigen,Lainnya',
-                'formEntryOksigen.modelPenggunaan' => 'nullable|in:Kontinu,Intermiten',
-                'formEntryOksigen.durasiPenggunaan' => 'nullable|string',
-                'formEntryOksigen.tanggalWaktuMulai' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryOksigen.tanggalWaktuSelesai' => 'nullable|date_format:d/m/Y H:i:s|after:formEntryOksigen.tanggalWaktuMulai',
-            ],
-            [
-                'in' => ':attribute tidak valid.',
-                'required_if' => 'Detail :attribute wajib diisi kalau pilih Lainnya.',
-                'date_format' => 'Format :attribute harus dd/mm/yyyy HH:ii:ss.',
-                'after' => 'Waktu Selesai harus setelah Waktu Mulai.',
-            ],
-            [
-                'formEntryOksigen.jenisAlatOksigen' => 'Jenis alat oksigen',
-                'formEntryOksigen.jenisAlatOksigenDetail' => 'Detail alat oksigen',
-                'formEntryOksigen.dosisOksigen' => 'Dosis oksigen',
-                'formEntryOksigen.dosisOksigenDetail' => 'Detail dosis oksigen',
-                'formEntryOksigen.modelPenggunaan' => 'Model penggunaan',
-                'formEntryOksigen.tanggalWaktuMulai' => 'Waktu mulai',
-                'formEntryOksigen.tanggalWaktuSelesai' => 'Waktu selesai',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             DB::transaction(function () {
@@ -193,11 +211,15 @@ new class extends Component {
                 'waktuSelesai' => 'required|date_format:d/m/Y H:i:s|after:waktuMulai',
             ],
             [
-                'waktuMulai.required' => 'Waktu mulai tidak ditemukan.',
+                'waktuMulai.required' => ':attribute tidak ditemukan.',
                 'waktuMulai.date_format' => 'Format waktu mulai tidak valid.',
-                'waktuSelesai.required' => 'Waktu selesai wajib diisi.',
+                'waktuSelesai.required' => ':attribute wajib diisi.',
                 'waktuSelesai.date_format' => 'Format waktu selesai harus dd/mm/yyyy HH:ii:ss.',
-                'waktuSelesai.after' => 'Waktu selesai harus setelah waktu mulai.',
+                'waktuSelesai.after' => ':attribute harus setelah waktu mulai.',
+            ],
+            [
+                'waktuMulai' => 'Waktu mulai',
+                'waktuSelesai' => 'Waktu selesai',
             ],
         );
 
@@ -330,7 +352,7 @@ new class extends Component {
                         <div class="col-span-3">
                             <x-input-label value="Waktu Mulai *" class="mb-1" />
                             <div class="flex items-center gap-1">
-                                <x-text-input wire:model="formEntryOksigen.tanggalWaktuMulai"
+                                <x-text-input wire:model="formEntryOksigen.tanggalWaktuMulai" :error="$errors->has('formEntryOksigen.tanggalWaktuMulai')"
                                     placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="poWaktuMulai"
                                     x-init="$nextTick(() => $el.focus())"
                                     x-on:keydown.enter.prevent="$refs.poJenis.focus()" />
@@ -342,7 +364,7 @@ new class extends Component {
                         {{-- Jenis Alat Oksigen --}}
                         <div class="col-span-2">
                             <x-input-label value="Jenis Alat *" class="mb-1" />
-                            <x-select-input wire:model="formEntryOksigen.jenisAlatOksigen" class="w-full"
+                            <x-select-input wire:model="formEntryOksigen.jenisAlatOksigen" :error="$errors->has('formEntryOksigen.jenisAlatOksigen')" class="w-full"
                                 x-ref="poJenis" x-on:keydown.enter.prevent="$refs.poDosis.focus()">
                                 <option value="Nasal Kanul">Nasal Kanul</option>
                                 <option value="Masker Sederhana">Masker Sederhana</option>
@@ -356,7 +378,7 @@ new class extends Component {
                         @if ($formEntryOksigen['jenisAlatOksigen'] === 'Lainnya')
                             <div class="col-span-2">
                                 <x-input-label value="Detail Alat" class="mb-1" />
-                                <x-text-input wire:model="formEntryOksigen.jenisAlatOksigenDetail"
+                                <x-text-input wire:model="formEntryOksigen.jenisAlatOksigenDetail" :error="$errors->has('formEntryOksigen.jenisAlatOksigenDetail')"
                                     placeholder="Sebutkan..." class="w-full" />
                                 <x-input-error :messages="$errors->get('formEntryOksigen.jenisAlatOksigenDetail')" class="mt-1" />
                             </div>
@@ -365,7 +387,7 @@ new class extends Component {
                         {{-- Dosis Oksigen --}}
                         <div class="col-span-2">
                             <x-input-label value="Dosis *" class="mb-1" />
-                            <x-select-input wire:model="formEntryOksigen.dosisOksigen" class="w-full"
+                            <x-select-input wire:model="formEntryOksigen.dosisOksigen" :error="$errors->has('formEntryOksigen.dosisOksigen')" class="w-full"
                                 x-ref="poDosis" x-on:keydown.enter.prevent="$refs.poModel.focus()">
                                 <option value="1-2 L/menit">1-2 L/menit</option>
                                 <option value="3-4 L/menit">3-4 L/menit</option>
@@ -380,7 +402,7 @@ new class extends Component {
                         @if ($formEntryOksigen['dosisOksigen'] === 'Lainnya')
                             <div class="col-span-2">
                                 <x-input-label value="Detail Dosis" class="mb-1" />
-                                <x-text-input wire:model="formEntryOksigen.dosisOksigenDetail"
+                                <x-text-input wire:model="formEntryOksigen.dosisOksigenDetail" :error="$errors->has('formEntryOksigen.dosisOksigenDetail')"
                                     placeholder="cth: 6 L/menit" class="w-full" />
                                 <x-input-error :messages="$errors->get('formEntryOksigen.dosisOksigenDetail')" class="mt-1" />
                             </div>
@@ -389,7 +411,7 @@ new class extends Component {
                         {{-- Model Penggunaan --}}
                         <div class="col-span-1">
                             <x-input-label value="Model" class="mb-1" />
-                            <x-select-input wire:model="formEntryOksigen.modelPenggunaan" class="w-full"
+                            <x-select-input wire:model="formEntryOksigen.modelPenggunaan" :error="$errors->has('formEntryOksigen.modelPenggunaan')" class="w-full"
                                 x-ref="poModel" x-on:keydown.enter.prevent="$refs.poWaktuSelesai.focus()">
                                 <option value="Kontinu">Kontinu</option>
                                 <option value="Intermiten">Intermiten</option>
@@ -403,7 +425,7 @@ new class extends Component {
                         <div class="col-span-3">
                             <x-input-label value="Waktu Selesai" class="mb-1" />
                             <div class="flex items-center gap-1">
-                                <x-text-input wire:model="formEntryOksigen.tanggalWaktuSelesai"
+                                <x-text-input wire:model="formEntryOksigen.tanggalWaktuSelesai" :error="$errors->has('formEntryOksigen.tanggalWaktuSelesai')"
                                     placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="poWaktuSelesai"
                                     x-on:keydown.enter.prevent="$el.blur(); $wire.addPemakaianOksigen()" />
                                 <x-now-button wire:click.prevent="setWaktuSelesaiOksigen" />

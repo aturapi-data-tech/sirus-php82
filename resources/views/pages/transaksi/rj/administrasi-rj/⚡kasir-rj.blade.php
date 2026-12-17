@@ -180,9 +180,21 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'accId.required' => 'Akun kas belum dipilih.',
+            'accId.required' => ':attribute belum dipilih.',
             'bayar.required' => 'Kolom Bayar masih kosong.',
-            'bayar.min'            => 'Nominal bayar tidak valid.',
+            'bayar.min'            => ':attribute tidak valid.',
+            'bayar.integer' => ':attribute harus angka bulat.',
+            'rjDiskon.integer' => ':attribute harus angka bulat.',
+            'rjDiskon.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'bayar' => 'Nominal bayar',
+            'rjDiskon' => 'Diskon',
+            'accId' => 'Akun kas',
         ];
     }
 

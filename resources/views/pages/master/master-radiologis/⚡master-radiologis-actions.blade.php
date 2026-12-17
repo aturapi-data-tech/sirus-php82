@@ -146,6 +146,8 @@ new class extends Component {
 
             'radJd.max' => ':attribute maksimal :max karakter.',
             'radJm.max' => ':attribute maksimal :max karakter.',
+            'loincCode.max' => ':attribute maksimal :max karakter.',
+            'loincDisplay.max' => ':attribute maksimal :max karakter.',
         ];
     }
 

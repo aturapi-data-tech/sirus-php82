@@ -78,6 +78,34 @@ new class extends Component {
         $this->incrementVersion('modal-pemeriksaan-ri');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'filePDF' => 'required|file|mimes:pdf,jpg,jpeg|max:5120',
+            'descPDF' => 'required|string|max:255',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'filePDF.required' => 'File wajib dipilih.',
+            'filePDF.mimes' => 'Format harus PDF atau JPG.',
+            'filePDF.max' => 'Ukuran maksimal 5 MB.',
+            'filePDF.file' => ':attribute harus berupa berkas.',
+            'descPDF.required' => ':attribute wajib diisi.',
+            'descPDF.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'filePDF' => 'Berkas',
+            'descPDF' => 'Keterangan',
+        ];
+    }
+
     #[Authorize('ri.emr.uploadPenunjang')]
 
     public function uploadHasilPenunjang(): void
@@ -87,18 +115,7 @@ new class extends Component {
             return;
         }
 
-        $this->validateWithToast(
-            [
-                'filePDF' => 'required|file|mimes:pdf,jpg,jpeg|max:5120',
-                'descPDF' => 'required|string|max:255',
-            ],
-            [
-                'filePDF.required' => 'File wajib dipilih.',
-                'filePDF.mimes' => 'Format harus PDF atau JPG.',
-                'filePDF.max' => 'Ukuran maksimal 5 MB.',
-                'descPDF.required' => 'Keterangan wajib diisi.',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             // Standar: storeAs dengan filename dmYHis.{ext}, simpan filename only di JSON.

@@ -174,7 +174,7 @@ new class extends Component {
         $this->formEntryCPPT['petugasCPPTCode'] = auth()->user()->myuser_code;
         $this->formEntryCPPT['profession'] = $this->profesiSaya();
 
-        $this->validateWithToast($this->aturanCPPT(), $this->pesanCPPT());
+        $this->validateWithToast();
 
         $fingerprint = md5(json_encode([$this->formEntryCPPT['tglCPPT'], $this->formEntryCPPT['soap']], JSON_UNESCAPED_UNICODE));
 
@@ -275,7 +275,7 @@ new class extends Component {
 
     private function updateCPPT(): void
     {
-        $this->validateWithToast($this->aturanCPPT(), $this->pesanCPPT());
+        $this->validateWithToast();
 
         try {
             $updated = false;
@@ -554,7 +554,7 @@ new class extends Component {
         return trim((string) auth()->user()->profesiKlinis());
     }
 
-    private function aturanCPPT(): array
+    protected function rules(): array
     {
         return [
             'formEntryCPPT.tglCPPT' => 'required|date_format:d/m/Y H:i:s',
@@ -565,15 +565,30 @@ new class extends Component {
         ];
     }
 
-    private function pesanCPPT(): array
+    protected function messages(): array
     {
         return [
-            'formEntryCPPT.tglCPPT.required' => 'Tanggal CPPT wajib diisi.',
-            'formEntryCPPT.tglCPPT.date_format' => 'Tanggal CPPT harus format dd/mm/yyyy HH:ii:ss.',
-            'formEntryCPPT.soap.subjective.required' => 'Subjective (S) wajib diisi.',
-            'formEntryCPPT.soap.objective.required' => 'Objective (O) wajib diisi.',
-            'formEntryCPPT.soap.assessment.required' => 'Assessment (A) wajib diisi.',
-            'formEntryCPPT.soap.plan.required' => 'Plan (P) wajib diisi.',
+            'formEntryCPPT.tglCPPT.required' => ':attribute wajib diisi.',
+            'formEntryCPPT.tglCPPT.date_format' => ':attribute harus format dd/mm/yyyy HH:ii:ss.',
+            'formEntryCPPT.soap.subjective.required' => ':attribute wajib diisi.',
+            'formEntryCPPT.soap.subjective.max' => ':attribute maksimal :max karakter.',
+            'formEntryCPPT.soap.objective.required' => ':attribute wajib diisi.',
+            'formEntryCPPT.soap.objective.max' => ':attribute maksimal :max karakter.',
+            'formEntryCPPT.soap.assessment.required' => ':attribute wajib diisi.',
+            'formEntryCPPT.soap.assessment.max' => ':attribute maksimal :max karakter.',
+            'formEntryCPPT.soap.plan.required' => ':attribute wajib diisi.',
+            'formEntryCPPT.soap.plan.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryCPPT.soap.subjective' => 'Subjective (S)',
+            'formEntryCPPT.soap.objective' => 'Objective (O)',
+            'formEntryCPPT.soap.assessment' => 'Assessment (A)',
+            'formEntryCPPT.soap.plan' => 'Plan (P)',
+            'formEntryCPPT.tglCPPT' => 'Tanggal CPPT',
         ];
     }
 

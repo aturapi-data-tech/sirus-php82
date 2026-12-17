@@ -202,20 +202,42 @@ new class extends Component {
         $this->resetValidation();
     }
 
+    protected function rules(): array
+    {
+        return [
+            'uploadFile' => 'required|file|mimes:pdf,jpg,jpeg|max:5120',
+            'uploadSlot' => 'required|integer|min:1',
+            'berkasRiHdrNo' => 'required|integer',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'uploadFile.required' => 'Pilih file dulu.',
+            'uploadFile.mimes' => 'Format harus PDF atau JPG.',
+            'uploadFile.max' => 'Ukuran maksimal 5 MB.',
+            'uploadFile.file' => ':attribute harus berupa berkas.',
+            'uploadSlot.required' => ':attribute wajib diisi.',
+            'uploadSlot.integer' => ':attribute harus angka bulat.',
+            'uploadSlot.min' => ':attribute minimal :min.',
+            'berkasRiHdrNo.required' => ':attribute wajib diisi.',
+            'berkasRiHdrNo.integer' => ':attribute harus angka bulat.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'uploadFile' => 'Berkas',
+            'uploadSlot' => 'Jenis berkas',
+            'berkasRiHdrNo' => 'Nomor rawat inap',
+        ];
+    }
+
     public function uploadBerkas(): void
     {
-        $this->validate(
-            [
-                'uploadFile' => 'required|file|mimes:pdf,jpg,jpeg|max:5120',
-                'uploadSlot' => 'required|integer|min:1',
-                'berkasRiHdrNo' => 'required|integer',
-            ],
-            [
-                'uploadFile.required' => 'Pilih file dulu.',
-                'uploadFile.mimes' => 'Format harus PDF atau JPG.',
-                'uploadFile.max' => 'Ukuran maksimal 5 MB.',
-            ],
-        );
+        $this->validate();
 
         try {
             $content = file_get_contents($this->uploadFile->getRealPath());

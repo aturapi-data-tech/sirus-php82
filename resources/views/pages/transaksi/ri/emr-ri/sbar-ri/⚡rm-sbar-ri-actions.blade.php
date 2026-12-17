@@ -102,6 +102,44 @@ new class extends Component {
         $this->incrementVersion('modal-sbar-ri');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntrySBAR.tglSBAR' => 'required|date_format:d/m/Y H:i:s',
+            'formEntrySBAR.sbar.situation' => 'required|string|max:2000',
+            'formEntrySBAR.sbar.background' => 'required|string|max:2000',
+            'formEntrySBAR.sbar.assessment' => 'required|string|max:2000',
+            'formEntrySBAR.sbar.recommendation' => 'required|string|max:2000',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntrySBAR.tglSBAR.required' => ':attribute wajib diisi.',
+            'formEntrySBAR.tglSBAR.date_format' => 'Format :attribute harus dd/mm/yyyy hh:mm:ss.',
+            'formEntrySBAR.sbar.situation.required' => ':attribute wajib diisi.',
+            'formEntrySBAR.sbar.situation.max' => ':attribute maksimal :max karakter.',
+            'formEntrySBAR.sbar.background.required' => ':attribute wajib diisi.',
+            'formEntrySBAR.sbar.background.max' => ':attribute maksimal :max karakter.',
+            'formEntrySBAR.sbar.assessment.required' => ':attribute wajib diisi.',
+            'formEntrySBAR.sbar.assessment.max' => ':attribute maksimal :max karakter.',
+            'formEntrySBAR.sbar.recommendation.required' => ':attribute wajib diisi.',
+            'formEntrySBAR.sbar.recommendation.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntrySBAR.tglSBAR' => 'Tanggal SBAR',
+            'formEntrySBAR.sbar.situation' => 'Subjective (S)',
+            'formEntrySBAR.sbar.background' => 'Objective (O)',
+            'formEntrySBAR.sbar.assessment' => 'Assessment (A)',
+            'formEntrySBAR.sbar.recommendation' => 'Plan (P)',
+        ];
+    }
+
     #[On('save-rm-sbar-ri')]
     public function addSBAR(): void
     {
@@ -120,22 +158,7 @@ new class extends Component {
         $this->formEntrySBAR['petugasSBARCode'] = auth()->user()->myuser_code;
         $this->formEntrySBAR['profession'] = auth()->user()->profesiKlinis();
 
-        $this->validateWithToast(
-            [
-                'formEntrySBAR.tglSBAR' => 'required|date_format:d/m/Y H:i:s',
-                'formEntrySBAR.sbar.situation' => 'required|string|max:2000',
-                'formEntrySBAR.sbar.background' => 'required|string|max:2000',
-                'formEntrySBAR.sbar.assessment' => 'required|string|max:2000',
-                'formEntrySBAR.sbar.recommendation' => 'required|string|max:2000',
-            ],
-            [
-                'formEntrySBAR.tglSBAR.required' => 'Tanggal SBAR wajib diisi.',
-                'formEntrySBAR.sbar.situation.required' => 'Subjective (S) wajib diisi.',
-                'formEntrySBAR.sbar.background.required' => 'Objective (O) wajib diisi.',
-                'formEntrySBAR.sbar.assessment.required' => 'Assessment (A) wajib diisi.',
-                'formEntrySBAR.sbar.recommendation.required' => 'Plan (P) wajib diisi.',
-            ],
-        );
+        $this->validateWithToast();
 
         $fingerprint = md5(json_encode([$this->formEntrySBAR['tglSBAR'], $this->formEntrySBAR['sbar']], JSON_UNESCAPED_UNICODE));
 
@@ -232,22 +255,7 @@ new class extends Component {
 
     private function updateSBAR(): void
     {
-        $this->validateWithToast(
-            [
-                'formEntrySBAR.tglSBAR' => 'required|date_format:d/m/Y H:i:s',
-                'formEntrySBAR.sbar.situation' => 'required|string|max:2000',
-                'formEntrySBAR.sbar.background' => 'required|string|max:2000',
-                'formEntrySBAR.sbar.assessment' => 'required|string|max:2000',
-                'formEntrySBAR.sbar.recommendation' => 'required|string|max:2000',
-            ],
-            [
-                'formEntrySBAR.tglSBAR.required' => 'Tanggal SBAR wajib diisi.',
-                'formEntrySBAR.sbar.situation.required' => 'Subjective (S) wajib diisi.',
-                'formEntrySBAR.sbar.background.required' => 'Objective (O) wajib diisi.',
-                'formEntrySBAR.sbar.assessment.required' => 'Assessment (A) wajib diisi.',
-                'formEntrySBAR.sbar.recommendation.required' => 'Plan (P) wajib diisi.',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             $updated = false;

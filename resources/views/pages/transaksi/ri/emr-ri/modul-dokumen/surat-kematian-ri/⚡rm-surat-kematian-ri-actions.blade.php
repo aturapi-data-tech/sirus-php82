@@ -130,7 +130,12 @@ new class extends Component {
 
     protected function messages(): array
     {
-        return ['required' => ':attribute wajib diisi.'];
+        return [
+            'newForm.tempatMeninggal.required' => ':attribute wajib diisi.',
+            'newForm.tempatMeninggal.max' => ':attribute maksimal :max karakter.',
+            'newForm.sebabKematian.required' => ':attribute wajib diisi.',
+            'newForm.sebabKematian.max' => ':attribute maksimal :max karakter.',
+        ];
     }
 
     protected function validationAttributes(): array

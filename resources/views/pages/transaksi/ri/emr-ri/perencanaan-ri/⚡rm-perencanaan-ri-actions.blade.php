@@ -166,6 +166,33 @@ new class extends Component {
         return ['jenisAlat' => '', 'ketAlat' => '', 'durasi' => '', 'sumberAlat' => ''];
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formPelayanan.jenisPelayanan' => 'required',
+            'formPelayanan.tglRencana' => 'nullable|date_format:d/m/Y',
+            'formPelayanan.ketJenis' => 'required_if:formPelayanan.jenisPelayanan,Lainnya',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formPelayanan.jenisPelayanan.required' => ':attribute wajib dipilih.',
+            'formPelayanan.tglRencana.date_format' => ':attribute harus dd/mm/yyyy.',
+            'formPelayanan.ketJenis.required_if' => ':attribute wajib diisi bila memilih Lainnya.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formPelayanan.jenisPelayanan' => 'Jenis pelayanan',
+            'formPelayanan.tglRencana' => 'Tanggal rencana',
+            'formPelayanan.ketJenis' => 'Keterangan',
+        ];
+    }
+
     /**
      * Tambah entri pelayanan berkelanjutan.
      * snomedCode disimpan PER ENTRI (bukan dicari saat kirim) supaya record lama tetap
@@ -179,15 +206,7 @@ new class extends Component {
         }
         // validate() DULU, sebelum guard lain — kalau di-guard duluan, field wajib
         // tak pernah dapat border merah.
-        $this->validateWithToast([
-            'formPelayanan.jenisPelayanan' => 'required',
-            'formPelayanan.tglRencana' => 'nullable|date_format:d/m/Y',
-            'formPelayanan.ketJenis' => 'required_if:formPelayanan.jenisPelayanan,Lainnya',
-        ], [
-            'formPelayanan.jenisPelayanan.required' => 'Jenis pelayanan wajib dipilih.',
-            'formPelayanan.tglRencana.date_format' => 'Tanggal rencana harus dd/mm/yyyy.',
-            'formPelayanan.ketJenis.required_if' => 'Keterangan wajib diisi bila memilih Lainnya.',
-        ]);
+        $this->validateWithToast();
 
         $jenis = trim((string) $this->formPelayanan['jenisPelayanan']);
         $snomed = DischargePlanningOptions::pelayanan($jenis);
@@ -235,8 +254,11 @@ new class extends Component {
             'formAlat.jenisAlat' => 'required',
             'formAlat.ketAlat' => 'required_if:formAlat.jenisAlat,Lainnya',
         ], [
-            'formAlat.jenisAlat.required' => 'Jenis alat bantu wajib dipilih.',
-            'formAlat.ketAlat.required_if' => 'Keterangan wajib diisi bila memilih Lainnya.',
+            'formAlat.jenisAlat.required' => ':attribute wajib dipilih.',
+            'formAlat.ketAlat.required_if' => ':attribute wajib diisi bila memilih Lainnya.',
+        ], [
+            'formAlat.jenisAlat' => 'Jenis alat bantu',
+            'formAlat.ketAlat' => 'Keterangan',
         ]);
 
         $jenis = trim((string) $this->formAlat['jenisAlat']);

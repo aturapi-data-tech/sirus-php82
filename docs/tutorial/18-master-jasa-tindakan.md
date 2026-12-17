@@ -61,8 +61,8 @@ Dua kotak di bawah form membuat tindakan menjadi **paket**: saat tindakan dipili
 
 | Kotak | Cara | Contoh |
 |---|---|---|
-| **Paket Lain-Lain (auto-tambah saat jasa medis dipilih di transaksi)** | **Tambah Item Lain-Lain** → cari item dari Master Lain-lain → **Harga** | Pasang infus + biaya set infus |
-| **Paket Obat (auto-tambah saat jasa medis dipilih di transaksi)** | **Tambah Item Obat** → cari produk → **Harga Jual**, **Qty** | Rawat luka + kasa 2, NaCl 1 |
+| **Paket Lain-Lain (auto-tambah saat jasa medis dipilih di transaksi)** | **Tambah Item Lain-Lain** → cari item dari Master Lain-lain → **Harga** → *Enter* | Pasang infus + biaya set infus |
+| **Paket Obat (auto-tambah saat jasa medis dipilih di transaksi)** | **Tambah Item Obat** → cari produk → **Harga Jual**, **Qty** → *Enter* | Rawat luka + kasa 2, NaCl 1 |
 
 Item paket ikut terhapus bila tindakannya dihapus dari kunjungan.
 

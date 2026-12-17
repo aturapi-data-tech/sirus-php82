@@ -112,23 +112,39 @@ new class extends Component {
         abort_if(in_array(explode('.', $key)[0], $dijaga, true), 403, 'Kunci record tidak boleh diubah.');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formBed.bed_no'   => 'required|string|max:5',
+            'formBed.bed_desc' => 'nullable|string|max:50',
+            'formBed.room_id'  => 'required|string',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formBed.bed_no.required' => ':attribute wajib diisi.',
+            'formBed.bed_no.max' => ':attribute maksimal :max karakter.',
+            'formBed.room_id.required' => ':attribute wajib diisi.',
+            'formBed.bed_desc.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formBed.bed_no'   => 'No Bed',
+            'formBed.bed_desc' => 'Keterangan Bed',
+            'formBed.room_id'  => 'Kamar',
+        ];
+    }
+
     public function save(): void
     {
         Gate::authorize($this->formMode === 'create' ? 'master.kamar.tambah' : 'master.kamar.ubah');
 
-        $this->validate(
-            [
-                'formBed.bed_no'   => 'required|string|max:5',
-                'formBed.bed_desc' => 'nullable|string|max:50',
-                'formBed.room_id'  => 'required|string',
-            ],
-            [],
-            [
-                'formBed.bed_no'   => 'No Bed',
-                'formBed.bed_desc' => 'Keterangan Bed',
-                'formBed.room_id'  => 'Kamar',
-            ],
-        );
+        $this->validate();
 
         if ($this->formMode === 'create') {
             $exists = DB::table('rsmst_beds')

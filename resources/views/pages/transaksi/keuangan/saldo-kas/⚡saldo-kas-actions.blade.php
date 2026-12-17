@@ -62,6 +62,28 @@ new class extends Component {
         $this->dispatch('open-modal', name: 'saldo-kas-actions');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'saldoTarget' => 'required|numeric',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'saldoTarget.required' => ':attribute wajib diisi.',
+            'saldoTarget.numeric'  => ':attribute harus berupa angka.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'saldoTarget' => 'Saldo target',
+        ];
+    }
+
     public function save(): void
     {
         if (!auth()->user()?->can('keuangan.saldo-kas.ubah')) {
@@ -69,12 +91,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate([
-            'saldoTarget' => 'required|numeric',
-        ], [
-            'saldoTarget.required' => 'Saldo target wajib diisi.',
-            'saldoTarget.numeric'  => 'Saldo target harus berupa angka.',
-        ]);
+        $this->validate();
 
         $target = (float) $this->saldoTarget;
         $tahun  = (int) $this->tahun;

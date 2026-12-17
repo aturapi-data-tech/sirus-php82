@@ -99,11 +99,9 @@ new class extends Component {
         }
     }
 
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.akun.tambah' : 'master.akun.ubah');
-
-        $rules = [
+        return [
             'form.acc_id'        => $this->formMode === 'create'
                 ? 'required|string|max:25|regex:/^[A-Z0-9_.-]+$/|unique:acmst_accounts,acc_id'
                 : 'required|string',
@@ -113,25 +111,46 @@ new class extends Component {
             'form.gra_id'        => 'required|string|max:25|exists:tkacc_gr_accountses,gra_id',
             'form.acc_dk_status' => 'required|in:D,K',
         ];
+    }
 
-        $messages = [
-            'form.acc_id.required' => 'ID Akun wajib diisi.',
+    protected function messages(): array
+    {
+        return [
+            'form.acc_id.required' => ':attribute wajib diisi.',
             'form.acc_id.regex'    => 'ID hanya boleh huruf besar/angka/underscore/dot/dash.',
-            'form.acc_id.unique'   => 'ID Akun sudah digunakan.',
-            'form.gra_id.required' => 'Group Akun wajib dipilih.',
-            'form.gra_id.exists'   => 'Group Akun tidak valid.',
+            'form.acc_id.unique'   => ':attribute sudah digunakan.',
+            'form.acc_id.max' => ':attribute maksimal :max karakter.',
+            'form.gra_id.required' => ':attribute wajib dipilih.',
+            'form.gra_id.exists'   => ':attribute tidak valid.',
+            'form.gra_id.max' => ':attribute maksimal :max karakter.',
             'form.acc_dk_status.in' => 'Debit/Kredit hanya D atau K.',
+            'form.acc_dk_status.required' => ':attribute wajib diisi.',
+            'form.acc_name.max' => ':attribute maksimal :max karakter.',
+            'form.acc_name.required' => ':attribute wajib diisi.',
+            'form.active_status.required' => ':attribute wajib diisi.',
+            'form.active_status.in' => ':attribute tidak valid.',
+            'form.kas_status.required' => ':attribute wajib diisi.',
+            'form.kas_status.in' => ':attribute tidak valid.',
         ];
+    }
 
-        $attributes = [
+    protected function validationAttributes(): array
+    {
+        return [
             'form.acc_id'        => 'ID Akun',
             'form.acc_name'      => 'Deskripsi',
             'form.gra_id'        => 'Group Akun',
             'form.kas_status'    => 'Tipe Kas',
             'form.acc_dk_status' => 'Debit/Kredit',
+            'form.active_status' => 'Status aktif',
         ];
+    }
 
-        $this->validate($rules, $messages, $attributes);
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.akun.tambah' : 'master.akun.ubah');
+
+        $this->validate();
 
         $payload = [
             'acc_name'      => mb_strtoupper($this->form['acc_name']),

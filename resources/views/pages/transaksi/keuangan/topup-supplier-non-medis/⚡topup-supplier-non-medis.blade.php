@@ -281,15 +281,27 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'suppId.required'     => 'Supplier wajib dipilih.',
-            'tanggal.required'    => 'Tanggal wajib diisi.',
+            'suppId.required'     => ':attribute wajib dipilih.',
+            'tanggal.required'    => ':attribute wajib diisi.',
             'tanggal.date_format' => 'Format tanggal harus dd/mm/yyyy hh:mm:ss.',
-            'shift.required'      => 'Shift belum dipilih.',
-            'shift.in'            => 'Shift tidak valid.',
-            'accId.required'      => 'Akun kas wajib dipilih.',
-            'accId.exists'        => 'Akun kas tidak valid.',
-            'nominal.required'    => 'Nominal wajib diisi.',
-            'nominal.min'         => 'Nominal minimal Rp 1.',
+            'shift.required'      => ':attribute belum dipilih.',
+            'shift.in'            => ':attribute tidak valid.',
+            'accId.required'      => ':attribute wajib dipilih.',
+            'accId.exists'        => ':attribute tidak valid.',
+            'nominal.required'    => ':attribute wajib diisi.',
+            'nominal.min'         => ':attribute minimal Rp 1.',
+            'nominal.integer' => ':attribute harus angka bulat.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'nominal' => 'Nominal',
+            'suppId' => 'Supplier',
+            'tanggal' => 'Tanggal',
+            'shift' => 'Shift',
+            'accId' => 'Akun kas',
         ];
     }
 

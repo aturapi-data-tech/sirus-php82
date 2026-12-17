@@ -144,12 +144,14 @@ new class extends Component {
                 'formEntry.productQty'   => 'bail|required|numeric|min:1',
             ],
             [
-                'formEntry.productId.required'    => 'Produk wajib dipilih.',
-                'formEntry.productId.exists'      => 'Produk tidak valid.',
-                'formEntry.productPrice.required' => 'Harga wajib diisi.',
-                'formEntry.productPrice.numeric'  => 'Harga harus berupa angka.',
-                'formEntry.productQty.required'   => 'Jumlah wajib diisi.',
-                'formEntry.productQty.min'        => 'Jumlah minimal 1.',
+                'formEntry.productId.required'    => ':attribute wajib dipilih.',
+                'formEntry.productId.exists'      => ':attribute tidak valid.',
+                'formEntry.productPrice.required' => ':attribute wajib diisi.',
+                'formEntry.productPrice.numeric'  => ':attribute harus berupa angka.',
+                'formEntry.productPrice.min' => ':attribute minimal :min.',
+                'formEntry.productQty.required'   => ':attribute wajib diisi.',
+                'formEntry.productQty.min'        => ':attribute minimal 1.',
+                'formEntry.productQty.numeric' => ':attribute harus berupa angka.',
             ],
         );
 
@@ -243,6 +245,9 @@ new class extends Component {
     {
         return [
             'slCodeAsal' => 'Ruangan asal stok',
+            'formEntry.productPrice' => 'Harga',
+            'formEntry.productQty' => 'Jumlah',
+            'formEntry.productId' => 'Produk',
         ];
     }
 
@@ -445,9 +450,9 @@ new class extends Component {
                             wire:key="lov-product-rtn-{{ $riHdrNo }}-{{ $renderVersions['modal-rtn-obat-ri'] ?? 0 }}" />
                     </div>
                 @else
-                    <div class="grid grid-cols-12 gap-3 items-end">
+                    <div class="grid grid-cols-12 gap-3 items-start">
                         {{-- Tanggal --}}
-                        <div class="col-span-2">
+                        <div class="col-span-5">
                             <x-input-label value="Tanggal" class="mb-1" />
                             <div class="flex gap-1">
                                 <x-text-input wire:model="formEntry.riobatDate" placeholder="dd/mm/yyyy hh:mm:ss"
@@ -462,33 +467,33 @@ new class extends Component {
                             </div>
                         </div>
                         {{-- Kode --}}
-                        <div class="col-span-1">
+                        <div class="col-span-2">
                             <x-input-label value="Kode" class="mb-1" />
                             <x-text-input wire:model="formEntry.productId" disabled class="w-full text-sm" />
                         </div>
                         {{-- Produk --}}
-                        <div class="col-span-3">
+                        <div class="col-span-5">
                             <x-input-label value="Produk" class="mb-1" />
                             <x-text-input wire:model="formEntry.productName" disabled class="w-full text-sm" />
                         </div>
                         {{-- Harga --}}
-                        <div class="col-span-2">
+                        <div class="col-span-3">
                             <x-input-label value="Harga" class="mb-1" />
-                            <x-text-input-number wire:model="formEntry.productPrice"
+                            <x-text-input-number wire:model="formEntry.productPrice" :error="$errors->has('formEntry.productPrice')"
                                 x-on:keydown.enter.prevent="$nextTick(() => $refs.inputRtnQty?.focus())" />
                             @error('formEntry.productPrice') <x-input-error :messages="$message" class="mt-1" /> @enderror
                         </div>
                         {{-- Qty --}}
-                        <div class="col-span-2">
+                        <div class="col-span-3">
                             <x-input-label value="Qty" class="mb-1" />
-                            <x-text-input-number wire:model="formEntry.productQty"
+                            <x-text-input-number wire:model="formEntry.productQty" :error="$errors->has('formEntry.productQty')"
                                 placeholder="Qty"
                                 x-ref="inputRtnQty"
                                 x-on:keydown.enter.prevent="$el.blur(); $wire.insertRtnObat()" />
                             @error('formEntry.productQty') <x-input-error :messages="$message" class="mt-1" /> @enderror
                         </div>
                         {{-- Buttons --}}
-                        <div class="col-span-2 flex gap-2 items-end">
+                        <div class="col-span-2 flex gap-2 items-center pt-6">
                             <x-icon-button color="gray" type="button" wire:click.prevent="resetFormEntry"
                                 title="Batal — kosongkan form entri">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -497,7 +502,7 @@ new class extends Component {
                             </x-icon-button>
                         </div>
                         {{-- Petunjuk cara simpan — tombol Simpan/Tambah ditiadakan --}}
-                        <p class="mt-3 text-xs text-muted dark:text-gray-400">
+                        <p class="col-span-full text-xs text-muted dark:text-gray-400">
                             Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
                             di kolom terakhir untuk menyimpan.
                         </p>

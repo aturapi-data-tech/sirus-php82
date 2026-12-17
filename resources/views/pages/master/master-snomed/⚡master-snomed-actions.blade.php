@@ -103,12 +103,9 @@ new class extends Component {
         }
     }
 
-    // ─── Save ─────────────────────────────────────────────────────────────────
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.snomed.tambah' : 'master.snomed.ubah');
-
-        $rules = [
+        return [
             'form.snomed_code' => $this->formMode === 'create'
                 ? 'required|string|max:20|unique:rsmst_snomed_codes,snomed_code'
                 : 'required|string|max:20',
@@ -116,26 +113,39 @@ new class extends Component {
             'form.display_id' => 'nullable|string|max:500',
             'form.value_set' => 'required|string|max:50|in:' . implode(',', self::VALUE_SETS),
         ];
+    }
 
-        $messages = [
-            'form.snomed_code.required' => 'Kode SNOMED wajib diisi.',
-            'form.snomed_code.max' => 'Kode SNOMED maksimal 20 karakter.',
-            'form.snomed_code.unique' => 'Kode SNOMED sudah terdaftar.',
+    protected function messages(): array
+    {
+        return [
+            'form.snomed_code.required' => ':attribute wajib diisi.',
+            'form.snomed_code.max' => ':attribute maksimal 20 karakter.',
+            'form.snomed_code.unique' => ':attribute sudah terdaftar.',
             'form.display_en.required' => 'Display (istilah resmi SNOMED) wajib diisi.',
             'form.display_en.max' => 'Display maksimal 500 karakter.',
-            'form.display_id.max' => 'Istilah Indonesia maksimal 500 karakter.',
-            'form.value_set.required' => 'Value set wajib dipilih.',
-            'form.value_set.in' => 'Value set tidak dikenal.',
+            'form.display_id.max' => ':attribute maksimal 500 karakter.',
+            'form.value_set.required' => ':attribute wajib dipilih.',
+            'form.value_set.in' => ':attribute tidak dikenal.',
+            'form.value_set.max' => ':attribute maksimal :max karakter.',
         ];
+    }
 
-        $attributes = [
+    protected function validationAttributes(): array
+    {
+        return [
             'form.snomed_code' => 'Kode SNOMED',
             'form.display_en' => 'Display (SNOMED)',
             'form.display_id' => 'Istilah Indonesia',
             'form.value_set' => 'Value set',
         ];
+    }
 
-        $this->validate($rules, $messages, $attributes);
+    // ─── Save ─────────────────────────────────────────────────────────────────
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.snomed.tambah' : 'master.snomed.ubah');
+
+        $this->validate();
 
         $payload = [
             'display_en' => trim($this->form['display_en']),

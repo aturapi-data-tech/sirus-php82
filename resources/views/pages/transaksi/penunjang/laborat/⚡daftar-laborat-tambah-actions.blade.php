@@ -348,6 +348,30 @@ new class extends Component {
         unset($this->activePatients);
     }
 
+    protected function rules(): array
+    {
+        return [
+            'drId' => 'bail|required',
+            'klinisDesc' => 'bail|required|string',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'drId.required' => ':attribute wajib dipilih.',
+            'klinisDesc.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'drId' => 'Dokter pengirim',
+            'klinisDesc' => 'Diagnosis/Keterangan Klinis',
+        ];
+    }
+
     /* ===============================
      | INSERT ORDER LAB
      =============================== */
@@ -363,16 +387,7 @@ new class extends Component {
             return;
         }
 
-        $this->validateWithToast(
-            [
-                'drId' => 'bail|required',
-                'klinisDesc' => 'bail|required|string',
-            ],
-            [
-                'drId.required' => 'Dokter pengirim harus dipilih.',
-                'klinisDesc.required' => 'Diagnosis/Keterangan Klinis harus diisi.',
-            ],
-        );
+        $this->validateWithToast();
 
         $klinis = trim((string) $this->klinisDesc);
 

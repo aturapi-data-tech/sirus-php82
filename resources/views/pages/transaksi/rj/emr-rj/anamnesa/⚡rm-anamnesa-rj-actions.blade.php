@@ -373,7 +373,7 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'anamnesa.pengkajianPerawatan.jamDatang.date_format' => ':attribute harus dalam format dd/mm/yyyy hh:mi:ss',
+            'anamnesa.pengkajianPerawatan.jamDatang.date_format' => ':attribute harus dalam format dd/mm/yyyy hh:mm:ss',
         ];
     }
 

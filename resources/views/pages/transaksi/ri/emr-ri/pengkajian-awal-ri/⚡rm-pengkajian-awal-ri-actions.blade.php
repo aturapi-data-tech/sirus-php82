@@ -360,24 +360,49 @@ new class extends Component {
         $this->levelingDokter['levelDokter'] = $sudahAdaUtama ? 'RawatGabung' : 'Utama';
     }
 
+    protected function rules(): array
+    {
+        return [
+            'levelingDokter.drId' => 'required|string|max:10',
+            'levelingDokter.drName' => 'required|string|max:200',
+            'levelingDokter.poliId' => 'required|string|max:10',
+            'levelingDokter.poliDesc' => 'required|string|max:50',
+            'levelingDokter.levelDokter' => 'required|in:Utama,RawatGabung',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'levelingDokter.drId.required' => ':attribute wajib dipilih.',
+            'levelingDokter.drId.max' => ':attribute maksimal :max karakter.',
+            'levelingDokter.poliId.required' => ':attribute wajib dipilih.',
+            'levelingDokter.poliId.max' => ':attribute maksimal :max karakter.',
+            'levelingDokter.levelDokter.required' => ':attribute wajib dipilih.',
+            'levelingDokter.levelDokter.in' => ':attribute tidak valid.',
+            'levelingDokter.drName.max' => ':attribute maksimal :max karakter.',
+            'levelingDokter.drName.required' => ':attribute wajib diisi.',
+            'levelingDokter.poliDesc.max' => ':attribute maksimal :max karakter.',
+            'levelingDokter.poliDesc.required' => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'levelingDokter.drId' => 'Dokter',
+            'levelingDokter.drName' => 'Dokter',
+            'levelingDokter.poliId' => 'Poli',
+            'levelingDokter.poliDesc' => 'Poli',
+            'levelingDokter.levelDokter' => 'Level dokter',
+        ];
+    }
+
     public function addLevelingDokter(): void
     {
         $this->levelingDokter['tglEntry'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
 
-        $this->validateWithToast(
-            [
-                'levelingDokter.drId' => 'required|string|max:10',
-                'levelingDokter.drName' => 'required|string|max:200',
-                'levelingDokter.poliId' => 'required|string|max:10',
-                'levelingDokter.poliDesc' => 'required|string|max:50',
-                'levelingDokter.levelDokter' => 'required|in:Utama,RawatGabung',
-            ],
-            [
-                'levelingDokter.drId.required' => 'Dokter harus dipilih.',
-                'levelingDokter.poliId.required' => 'Poli harus dipilih.',
-                'levelingDokter.levelDokter.required' => 'Level dokter harus dipilih.',
-            ],
-        );
+        $this->validateWithToast();
 
         $existing = collect($this->pengkajianAwal['levelingDokter'] ?? [])
             ->where('drId', $this->levelingDokter['drId'])

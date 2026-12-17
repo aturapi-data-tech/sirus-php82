@@ -391,6 +391,64 @@ new class extends Component {
         $data['kasusPolisi'] = $this->kasusPolisi ? '1' : '0';
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formDaftar.regNo' => 'bail|required|exists:rsmst_pasiens,reg_no',
+            'formDaftar.drId' => 'required|exists:rsmst_doctors,dr_id',
+            'formDaftar.drDesc' => 'required|string',
+            'formDaftar.entryDate' => 'required|date_format:d/m/Y H:i:s',
+            'formDaftar.riHdrNo' => 'required|numeric',
+            'formDaftar.roomId' => 'required|exists:rsmst_rooms,room_id',
+            'formDaftar.bedNo' => 'required',
+            'formDaftar.shift' => 'required|in:1,2,3',
+            'formDaftar.riStatus' => 'required|in:I,P,F',
+            'formDaftar.klaimId' => 'required|exists:rsmst_klaimtypes,klaim_id',
+            // bangsalId: tidak ada kolom BANGSAL_ID di RSTXN_RIHDRS → tidak divalidasi DB-level
+            // noAntrian, noReferensi, slCodeFrom: disimpan di JSON saja
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formDaftar.regNo.required' => ':attribute wajib dipilih.',
+            'formDaftar.regNo.exists' => ':attribute tidak ditemukan di master.',
+            'formDaftar.drId.required' => ':attribute wajib dipilih.',
+            'formDaftar.drId.exists' => ':attribute tidak ditemukan di master.',
+            'formDaftar.drDesc.required' => ':attribute wajib diisi.',
+            'formDaftar.entryDate.required' => ':attribute wajib diisi.',
+            'formDaftar.entryDate.date_format' => 'Format tanggal masuk harus dd/mm/yyyy hh:mm:ss.',
+            'formDaftar.riHdrNo.required' => ':attribute belum ter-generate.',
+            'formDaftar.riHdrNo.numeric' => ':attribute harus numerik.',
+            'formDaftar.roomId.required' => ':attribute wajib dipilih.',
+            'formDaftar.roomId.exists' => 'Ruangan tidak ditemukan di master.',
+            'formDaftar.bedNo.required' => ':attribute wajib dipilih.',
+            'formDaftar.shift.required' => ':attribute wajib dipilih.',
+            'formDaftar.shift.in' => ':attribute harus 1, 2, atau 3.',
+            'formDaftar.riStatus.required' => ':attribute wajib dipilih.',
+            'formDaftar.riStatus.in' => ':attribute tidak valid.',
+            'formDaftar.klaimId.required' => ':attribute wajib dipilih.',
+            'formDaftar.klaimId.exists' => ':attribute tidak ditemukan di master.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formDaftar.regNo' => 'Pasien',
+            'formDaftar.drId' => 'Dokter',
+            'formDaftar.drDesc' => 'Nama dokter',
+            'formDaftar.entryDate' => 'Tanggal masuk',
+            'formDaftar.riHdrNo' => 'Nomor RI',
+            'formDaftar.roomId' => 'Ruangan / kamar',
+            'formDaftar.bedNo' => 'Bed',
+            'formDaftar.shift' => 'Shift',
+            'formDaftar.riStatus' => 'Status RI',
+            'formDaftar.klaimId' => 'Jenis klaim',
+        ];
+    }
+
     /* ===============================
      | VALIDATE DATA RI
      | Hanya validasi field yang wajib diisi user.
@@ -398,42 +456,7 @@ new class extends Component {
      =============================== */
     private function validateDataRI(): void
     {
-        $this->validate(
-            [
-                'formDaftar.regNo' => 'bail|required|exists:rsmst_pasiens,reg_no',
-                'formDaftar.drId' => 'required|exists:rsmst_doctors,dr_id',
-                'formDaftar.drDesc' => 'required|string',
-                'formDaftar.entryDate' => 'required|date_format:d/m/Y H:i:s',
-                'formDaftar.riHdrNo' => 'required|numeric',
-                'formDaftar.roomId' => 'required|exists:rsmst_rooms,room_id',
-                'formDaftar.bedNo' => 'required',
-                'formDaftar.shift' => 'required|in:1,2,3',
-                'formDaftar.riStatus' => 'required|in:I,P,F',
-                'formDaftar.klaimId' => 'required|exists:rsmst_klaimtypes,klaim_id',
-                // bangsalId: tidak ada kolom BANGSAL_ID di RSTXN_RIHDRS → tidak divalidasi DB-level
-                // noAntrian, noReferensi, slCodeFrom: disimpan di JSON saja
-            ],
-            [
-                'formDaftar.regNo.required' => 'Pasien wajib dipilih.',
-                'formDaftar.regNo.exists' => 'Pasien tidak ditemukan di master.',
-                'formDaftar.drId.required' => 'Dokter wajib dipilih.',
-                'formDaftar.drId.exists' => 'Dokter tidak ditemukan di master.',
-                'formDaftar.drDesc.required' => 'Nama dokter wajib diisi.',
-                'formDaftar.entryDate.required' => 'Tanggal masuk wajib diisi.',
-                'formDaftar.entryDate.date_format' => 'Format tanggal masuk harus dd/mm/yyyy hh:mm:ss.',
-                'formDaftar.riHdrNo.required' => 'Nomor RI belum ter-generate.',
-                'formDaftar.riHdrNo.numeric' => 'Nomor RI harus numerik.',
-                'formDaftar.roomId.required' => 'Ruangan / kamar wajib dipilih.',
-                'formDaftar.roomId.exists' => 'Ruangan tidak ditemukan di master.',
-                'formDaftar.bedNo.required' => 'Bed wajib dipilih.',
-                'formDaftar.shift.required' => 'Shift wajib dipilih.',
-                'formDaftar.shift.in' => 'Shift harus 1, 2, atau 3.',
-                'formDaftar.riStatus.required' => 'Status RI wajib dipilih.',
-                'formDaftar.riStatus.in' => 'Status RI tidak valid.',
-                'formDaftar.klaimId.required' => 'Jenis klaim wajib dipilih.',
-                'formDaftar.klaimId.exists' => 'Jenis klaim tidak ditemukan di master.',
-            ],
-        );
+        $this->validate();
     }
 
     /* ===============================

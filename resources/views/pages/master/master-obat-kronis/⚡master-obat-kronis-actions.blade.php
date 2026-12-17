@@ -96,11 +96,9 @@ new class extends Component {
         $this->resetValidation('form.product_id');
     }
 
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.obat-kronis.tambah' : 'master.obat-kronis.ubah');
-
-        $rules = [
+        return [
             'form.product_id' => [
                 'required', 'string', 'max:50',
                 Rule::exists('immst_products', 'product_id'),
@@ -112,24 +110,40 @@ new class extends Component {
             'form.tarif_klaim'      => 'nullable|numeric|min:0|max:9999999.99',
             'form.obat_kronis_bpjs' => 'nullable|string|max:1000',
         ];
+    }
 
-        $messages = [
-            'form.product_id.required' => 'Obat wajib dipilih dari daftar.',
-            'form.product_id.exists'   => 'Obat tidak ditemukan di master obat.',
-            'form.product_id.unique'   => 'Obat sudah terdaftar sebagai obat kronis.',
-            'form.maxqty.numeric'      => 'Max Qty harus berupa angka.',
-            'form.tarif_klaim.numeric' => 'Tarif Klaim harus berupa angka.',
-            'form.obat_kronis_bpjs.max' => 'Nama BPJS maksimal 1000 karakter.',
+    protected function messages(): array
+    {
+        return [
+            'form.product_id.required' => ':attribute wajib dipilih dari daftar.',
+            'form.product_id.exists'   => ':attribute tidak ditemukan di master obat.',
+            'form.product_id.unique'   => ':attribute sudah terdaftar sebagai obat kronis.',
+            'form.maxqty.numeric'      => ':attribute harus berupa angka.',
+            'form.maxqty.max' => ':attribute maksimal :max.',
+            'form.maxqty.min' => ':attribute minimal :min.',
+            'form.tarif_klaim.numeric' => ':attribute harus berupa angka.',
+            'form.tarif_klaim.max' => ':attribute maksimal :max.',
+            'form.tarif_klaim.min' => ':attribute minimal :min.',
+            'form.obat_kronis_bpjs.max' => ':attribute maksimal 1000 karakter.',
+            'form.product_id.max' => ':attribute maksimal :max karakter.',
         ];
+    }
 
-        $attributes = [
+    protected function validationAttributes(): array
+    {
+        return [
             'form.product_id'       => 'Obat',
             'form.maxqty'           => 'Max Qty',
             'form.tarif_klaim'      => 'Tarif Klaim',
             'form.obat_kronis_bpjs' => 'Nama BPJS',
         ];
+    }
 
-        $this->validate($rules, $messages, $attributes);
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.obat-kronis.tambah' : 'master.obat-kronis.ubah');
+
+        $this->validate();
 
         $payload = [
             'maxqty'           => $this->form['maxqty'] === '' ? null : (float) $this->form['maxqty'],

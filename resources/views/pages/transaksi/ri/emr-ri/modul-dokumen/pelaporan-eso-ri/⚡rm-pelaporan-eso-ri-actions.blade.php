@@ -292,8 +292,14 @@ new class extends Component {
             ],
             [
                 'formEntryObat.tglMula.date_format' => 'Format Tgl. Mula harus dd/mm/yyyy.',
+                'formEntryObat.tglMula.required' => ':attribute wajib diisi.',
                 'formEntryObat.tglAkhir.date_format' => 'Format Tgl. Akhir harus dd/mm/yyyy.',
-                'formEntryObat.tglAkhir.after_or_equal' => 'Tgl. Akhir tidak boleh sebelum Tgl. Mula.',
+                'formEntryObat.tglAkhir.after_or_equal' => ':attribute tidak boleh sebelum Tgl. Mula.',
+                'formEntryObat.namaObat.required' => ':attribute wajib diisi.',
+                'formEntryObat.namaObat.max' => ':attribute maksimal :max karakter.',
+                'formEntryObat.cara.required' => ':attribute wajib diisi.',
+                'formEntryObat.dosisWaktu.required' => ':attribute wajib diisi.',
+                'formEntryObat.dosisWaktu.max' => ':attribute maksimal :max karakter.',
             ],
             [
                 'formEntryObat.namaObat' => 'Nama Obat',
@@ -352,39 +358,50 @@ new class extends Component {
         return (bool) ($entri['finalized'] ?? false);
     }
 
-    private function esoRules(): array
+    protected function rules(): array
     {
         return [
-            [
-                'form.tglLaporan' => ['required', 'date_format:d/m/Y H:i:s'],
-                'form.penderita.namaSingkatan' => ['required', 'string', 'max:150'],
-                'form.penderita.kelamin' => ['required', 'string'],
-                'form.eso.manifestasi' => ['required', 'string', 'max:2000'],
-                'form.eso.tglMulaTerjadi' => ['required', 'date_format:d/m/Y'],
-                'form.eso.tglKesudahanEso' => ['nullable', 'date_format:d/m/Y', 'after_or_equal:form.eso.tglMulaTerjadi'],
-                'form.tglPemeriksaanLab' => ['nullable', 'date_format:d/m/Y'],
-                'form.obat' => ['required', 'array', 'min:1'],
-            ],
-            [
-                'form.obat.required' => 'Minimal satu obat harus diisi — laporan ESO tanpa obat tidak bisa dievaluasi.',
-                'form.obat.min' => 'Minimal satu obat harus diisi — laporan ESO tanpa obat tidak bisa dievaluasi.',
-                'form.penderita.namaSingkatan.required' => 'Nama pasien belum ada di Master Pasien.',
-                'form.penderita.kelamin.required' => 'Jenis kelamin pasien belum diisi di Master Pasien.',
-                'form.tglLaporan.date_format' => 'Format Tanggal Laporan harus dd/mm/yyyy hh:mm:ss.',
-                'form.eso.tglMulaTerjadi.date_format' => 'Format tanggal harus dd/mm/yyyy.',
-                'form.eso.tglKesudahanEso.date_format' => 'Format tanggal harus dd/mm/yyyy.',
-                'form.eso.tglKesudahanEso.after_or_equal' => 'Tgl. Kesudahan ESO tidak boleh sebelum Tgl. Mula Terjadi.',
-                'form.tglPemeriksaanLab.date_format' => 'Format tanggal harus dd/mm/yyyy.',
-            ],
-            [
-                'form.tglLaporan' => 'Tanggal Laporan',
-                'form.penderita.namaSingkatan' => 'Nama (Singkatan)',
-                'form.penderita.kelamin' => 'Kelamin',
-                'form.eso.manifestasi' => 'Bentuk / Manifestasi ESO',
-                'form.eso.tglMulaTerjadi' => 'Saat / Tanggal Mula Terjadi',
-                'form.eso.tglKesudahanEso' => 'Tgl. Kesudahan ESO',
-                'form.tglPemeriksaanLab' => 'Tgl. Pemeriksaan Lab',
-            ],
+            'form.tglLaporan' => ['required', 'date_format:d/m/Y H:i:s'],
+            'form.penderita.namaSingkatan' => ['required', 'string', 'max:150'],
+            'form.penderita.kelamin' => ['required', 'string'],
+            'form.eso.manifestasi' => ['required', 'string', 'max:2000'],
+            'form.eso.tglMulaTerjadi' => ['required', 'date_format:d/m/Y'],
+            'form.eso.tglKesudahanEso' => ['nullable', 'date_format:d/m/Y', 'after_or_equal:form.eso.tglMulaTerjadi'],
+            'form.tglPemeriksaanLab' => ['nullable', 'date_format:d/m/Y'],
+            'form.obat' => ['required', 'array', 'min:1'],
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'form.obat.required' => 'Minimal satu obat wajib diisi — laporan ESO tanpa obat tidak bisa dievaluasi.',
+            'form.obat.min' => 'Minimal satu obat harus diisi — laporan ESO tanpa obat tidak bisa dievaluasi.',
+            'form.penderita.namaSingkatan.required' => 'Nama pasien belum ada di Master Pasien.',
+            'form.penderita.namaSingkatan.max' => ':attribute maksimal :max karakter.',
+            'form.penderita.kelamin.required' => 'Jenis kelamin pasien belum diisi di Master Pasien.',
+            'form.tglLaporan.date_format' => 'Format Tanggal Laporan harus dd/mm/yyyy hh:mm:ss.',
+            'form.tglLaporan.required' => ':attribute wajib diisi.',
+            'form.eso.tglMulaTerjadi.date_format' => 'Format tanggal harus dd/mm/yyyy.',
+            'form.eso.tglMulaTerjadi.required' => ':attribute wajib diisi.',
+            'form.eso.tglKesudahanEso.date_format' => 'Format tanggal harus dd/mm/yyyy.',
+            'form.eso.tglKesudahanEso.after_or_equal' => ':attribute tidak boleh sebelum Tgl. Mula Terjadi.',
+            'form.tglPemeriksaanLab.date_format' => 'Format tanggal harus dd/mm/yyyy.',
+            'form.eso.manifestasi.required' => ':attribute wajib diisi.',
+            'form.eso.manifestasi.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'form.tglLaporan' => 'Tanggal Laporan',
+            'form.penderita.namaSingkatan' => 'Nama (Singkatan)',
+            'form.penderita.kelamin' => 'Kelamin',
+            'form.eso.manifestasi' => 'Bentuk / Manifestasi ESO',
+            'form.eso.tglMulaTerjadi' => 'Saat / Tanggal Mula Terjadi',
+            'form.eso.tglKesudahanEso' => 'Tgl. Kesudahan ESO',
+            'form.tglPemeriksaanLab' => 'Tgl. Pemeriksaan Lab',
         ];
     }
 
@@ -475,8 +492,7 @@ new class extends Component {
 
         // validate() DIDAHULUKAN supaya field kosong ditandai merah — jangan
         // short-circuit sebelum validate.
-        [$rules, $messages, $attributes] = $this->esoRules();
-        $this->validateWithToast($rules, $messages, $attributes);
+        $this->validateWithToast();
 
         $this->form['ttd']['petugasName'] = auth()->user()->myuser_name ?? '';
         $this->form['ttd']['petugasCode'] = auth()->user()->myuser_code ?? '';

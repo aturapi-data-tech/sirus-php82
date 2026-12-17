@@ -167,10 +167,10 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'formEntryJasaDokter.jasaDokterId.required' => ':attribute harus diisi.',
+            'formEntryJasaDokter.jasaDokterId.required' => ':attribute wajib diisi.',
             'formEntryJasaDokter.jasaDokterId.exists' => ':attribute tidak valid.',
-            'formEntryJasaDokter.jasaDokterDesc.required' => ':attribute harus diisi.',
-            'formEntryJasaDokter.jasaDokterPrice.required' => ':attribute harus diisi.',
+            'formEntryJasaDokter.jasaDokterDesc.required' => ':attribute wajib diisi.',
+            'formEntryJasaDokter.jasaDokterPrice.required' => ':attribute wajib diisi.',
             'formEntryJasaDokter.jasaDokterPrice.numeric' => ':attribute harus berupa angka.',
             'formEntryJasaDokter.jasaDokterPrice.min' => ':attribute tidak boleh negatif.',
             'formEntryJasaDokter.drId.exists' => ':attribute tidak valid.',
@@ -295,6 +295,22 @@ new class extends Component {
                 'accdocDtl' => 'bail|required|numeric',
                 'rjNo' => 'bail|required|numeric',
             ],
+            [
+                'LainLainId.required' => ':attribute wajib diisi.',
+                'LainLainId.exists' => ':attribute tidak ditemukan.',
+                'LainLainPrice.required' => ':attribute wajib diisi.',
+                'LainLainPrice.numeric' => ':attribute harus berupa angka.',
+                'accdocDtl.required' => ':attribute wajib diisi.',
+                'accdocDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'LainLainId' => 'Lain-lain paket',
+                'LainLainPrice' => 'Tarif lain-lain paket',
+                'accdocDtl' => 'Nomor baris jasa dokter',
+                'rjNo' => 'Nomor kunjungan',
+            ],
         );
 
         if ($validator->fails()) {
@@ -350,6 +366,26 @@ new class extends Component {
                 'productPrice' => 'bail|required|numeric',
                 'accdocDtl' => 'bail|required|numeric',
                 'rjNo' => 'bail|required|numeric',
+            ],
+            [
+                'productId.required' => ':attribute wajib diisi.',
+                'productId.exists' => ':attribute tidak ditemukan.',
+                'qty.required' => ':attribute wajib diisi.',
+                'qty.numeric' => ':attribute harus berupa angka.',
+                'qty.min' => ':attribute minimal :min.',
+                'productPrice.required' => ':attribute wajib diisi.',
+                'productPrice.numeric' => ':attribute harus berupa angka.',
+                'accdocDtl.required' => ':attribute wajib diisi.',
+                'accdocDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ],
+            [
+                'productId' => 'Obat',
+                'qty' => 'Qty',
+                'productPrice' => 'Harga',
+                'accdocDtl' => 'Nomor baris jasa dokter',
+                'rjNo' => 'Nomor kunjungan',
             ],
         );
 
@@ -443,7 +479,7 @@ new class extends Component {
                     </div>
                 </div>
             @else
-                <div class="flex flex-wrap items-end gap-3">
+                <div class="flex flex-wrap items-start gap-3">
                     <div class="w-48">
                         <x-input-label value="Dokter" class="mb-1" />
                         <x-text-input wire:model="formEntryJasaDokter.drName" placeholder="Dokter" disabled
@@ -451,15 +487,15 @@ new class extends Component {
                     </div>
                     <div class="w-28">
                         <x-input-label value="Kode" class="mb-1" />
-                        <x-text-input wire:model="formEntryJasaDokter.jasaDokterId" placeholder="Kode" disabled
+                        <x-text-input wire:model="formEntryJasaDokter.jasaDokterId" :error="$errors->has('formEntryJasaDokter.jasaDokterId')" placeholder="Kode" disabled
                             class="w-full text-sm" />
                         @error('formEntryJasaDokter.jasaDokterId')
                             <x-input-error :messages="$message" class="mt-1" />
                         @enderror
                     </div>
-                    <div class="flex-1">
+                    <div class="flex-1 min-w-[14rem]">
                         <x-input-label value="Jasa Dokter" class="mb-1" />
-                        <x-text-input wire:model="formEntryJasaDokter.jasaDokterDesc" placeholder="Jasa Dokter" disabled
+                        <x-text-input wire:model="formEntryJasaDokter.jasaDokterDesc" :error="$errors->has('formEntryJasaDokter.jasaDokterDesc')" placeholder="Jasa Dokter" disabled
                             class="w-full text-sm" />
                         @error('formEntryJasaDokter.jasaDokterDesc')
                             <x-input-error :messages="$message" class="mt-1" />
@@ -467,14 +503,14 @@ new class extends Component {
                     </div>
                     <div class="w-40" x-data x-init="$nextTick(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })">
                         <x-input-label value="Tarif" class="mb-1" />
-                        <x-text-input-number wire:model="formEntryJasaDokter.jasaDokterPrice" placeholder="Tarif"
+                        <x-text-input-number wire:model="formEntryJasaDokter.jasaDokterPrice" :error="$errors->has('formEntryJasaDokter.jasaDokterPrice')" placeholder="Tarif"
                             class="text-sm" x-ref="inputTarif"
                             x-on:keydown.enter.prevent="$el.blur(); $wire.insertJasaDokter().then(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })" />
                         @error('formEntryJasaDokter.jasaDokterPrice')
                             <x-input-error :messages="$message" class="mt-1" />
                         @enderror
                     </div>
-                    <div class="flex items-center gap-2 pb-0.5">
+                    <div class="flex items-center gap-2 pt-6">
                         <x-icon-button color="gray" type="button" wire:click.prevent="resetFormEntry"
                             title="Batal — kosongkan form entri">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

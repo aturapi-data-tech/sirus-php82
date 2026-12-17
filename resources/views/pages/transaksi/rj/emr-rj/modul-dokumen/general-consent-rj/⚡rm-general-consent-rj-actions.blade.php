@@ -162,10 +162,13 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'in' => ':attribute tidak valid.',
             'agreement.in' => 'Persetujuan Pelayanan harus "Setuju" agar General Consent dapat diproses.',
-            'max' => ':attribute maksimal :max karakter.',
+            'agreement.required' => ':attribute wajib diisi.',
+            'signature.required' => ':attribute wajib diisi.',
+            'wali.required' => ':attribute wajib diisi.',
+            'wali.max' => ':attribute maksimal :max karakter.',
+            'waliHubungan.required' => ':attribute wajib diisi.',
+            'waliHubungan.max' => ':attribute maksimal :max karakter.',
         ];
     }
 

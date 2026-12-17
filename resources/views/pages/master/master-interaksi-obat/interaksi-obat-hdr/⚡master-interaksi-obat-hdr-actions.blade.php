@@ -82,19 +82,33 @@ new class extends Component {
         }
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formInteraksi.int_desc' => 'required|string|max:100',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formInteraksi.int_desc.required' => ':attribute wajib diisi.',
+            'formInteraksi.int_desc.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formInteraksi.int_desc' => 'Nama Interaksi',
+        ];
+    }
+
     public function save(): void
     {
         Gate::authorize($this->formMode === 'create' ? 'master.interaksi-obat.tambah' : 'master.interaksi-obat.ubah');
 
-        $this->validate(
-            [
-                'formInteraksi.int_desc' => 'required|string|max:100',
-            ],
-            [],
-            [
-                'formInteraksi.int_desc' => 'Nama Interaksi',
-            ],
-        );
+        $this->validate();
 
         $newDesc = trim($this->formInteraksi['int_desc']);
         $oldDesc = $this->formInteraksi['int_desc_old'];

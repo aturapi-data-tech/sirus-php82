@@ -136,10 +136,10 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'formEntryJasaKaryawan.jasaKaryawanId.required' => ':attribute harus diisi.',
+            'formEntryJasaKaryawan.jasaKaryawanId.required' => ':attribute wajib diisi.',
             'formEntryJasaKaryawan.jasaKaryawanId.exists' => ':attribute tidak valid.',
-            'formEntryJasaKaryawan.jasaKaryawanDesc.required' => ':attribute harus diisi.',
-            'formEntryJasaKaryawan.jasaKaryawanPrice.required' => ':attribute harus diisi.',
+            'formEntryJasaKaryawan.jasaKaryawanDesc.required' => ':attribute wajib diisi.',
+            'formEntryJasaKaryawan.jasaKaryawanPrice.required' => ':attribute wajib diisi.',
             'formEntryJasaKaryawan.jasaKaryawanPrice.numeric' => ':attribute harus berupa angka.',
             'formEntryJasaKaryawan.jasaKaryawanPrice.min' => ':attribute tidak boleh negatif.',
         ];
@@ -249,7 +249,21 @@ new class extends Component {
     {
         $validator = Validator::make(
             ['LainLainId' => $otherId, 'LainLainPrice' => $otherPrice, 'acteDtl' => $acteDtl, 'rjNo' => $rjNo],
-            ['LainLainId' => 'bail|required|exists:rsmst_others,other_id', 'LainLainPrice' => 'bail|required|numeric', 'acteDtl' => 'bail|required|numeric', 'rjNo' => 'bail|required|numeric'],
+            ['LainLainId' => 'bail|required|exists:rsmst_others,other_id', 'LainLainPrice' => 'bail|required|numeric', 'acteDtl' => 'bail|required|numeric', 'rjNo' => 'bail|required|numeric'], [
+                'LainLainId.required' => ':attribute wajib diisi.',
+                'LainLainId.exists' => ':attribute tidak ditemukan.',
+                'LainLainPrice.required' => ':attribute wajib diisi.',
+                'LainLainPrice.numeric' => ':attribute harus berupa angka.',
+                'acteDtl.required' => ':attribute wajib diisi.',
+                'acteDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ], [
+                'LainLainId' => 'Lain-lain paket',
+                'LainLainPrice' => 'Tarif lain-lain paket',
+                'acteDtl' => 'Nomor baris jasa karyawan',
+                'rjNo' => 'Nomor kunjungan',
+            ],
         );
 
         if ($validator->fails()) {
@@ -293,7 +307,25 @@ new class extends Component {
     {
         $validator = Validator::make(
             ['productId' => $productId, 'qty' => $qty, 'productPrice' => $price, 'acteDtl' => $acteDtl, 'rjNo' => $rjNo],
-            ['productId' => 'bail|required|exists:immst_products,product_id', 'qty' => 'bail|required|numeric|min:1', 'productPrice' => 'bail|required|numeric', 'acteDtl' => 'bail|required|numeric', 'rjNo' => 'bail|required|numeric'],
+            ['productId' => 'bail|required|exists:immst_products,product_id', 'qty' => 'bail|required|numeric|min:1', 'productPrice' => 'bail|required|numeric', 'acteDtl' => 'bail|required|numeric', 'rjNo' => 'bail|required|numeric'], [
+                'productId.required' => ':attribute wajib diisi.',
+                'productId.exists' => ':attribute tidak ditemukan.',
+                'qty.required' => ':attribute wajib diisi.',
+                'qty.numeric' => ':attribute harus berupa angka.',
+                'qty.min' => ':attribute minimal :min.',
+                'productPrice.required' => ':attribute wajib diisi.',
+                'productPrice.numeric' => ':attribute harus berupa angka.',
+                'acteDtl.required' => ':attribute wajib diisi.',
+                'acteDtl.numeric' => ':attribute harus berupa angka.',
+                'rjNo.required' => ':attribute wajib diisi.',
+                'rjNo.numeric' => ':attribute harus berupa angka.',
+            ], [
+                'productId' => 'Obat',
+                'qty' => 'Qty',
+                'productPrice' => 'Harga',
+                'acteDtl' => 'Nomor baris jasa karyawan',
+                'rjNo' => 'Nomor kunjungan',
+            ],
         );
 
         if ($validator->fails()) {
@@ -376,10 +408,10 @@ new class extends Component {
                         wire:key="lov-jk-{{ $rjNo }}-{{ $renderVersions['modal-jasa-karyawan-ugd'] ?? 0 }}" />
                 </div>
             @else
-                <div class="flex flex-wrap items-end gap-3" x-data>
+                <div class="flex flex-wrap items-start gap-3" x-data>
                     <div class="w-28">
                         <x-input-label value="Kode" class="mb-1" />
-                        <x-text-input wire:model="formEntryJasaKaryawan.jasaKaryawanId" placeholder="Kode" disabled
+                        <x-text-input wire:model="formEntryJasaKaryawan.jasaKaryawanId" :error="$errors->has('formEntryJasaKaryawan.jasaKaryawanId')" placeholder="Kode" disabled
                             class="w-full text-sm" />
                         @error('formEntryJasaKaryawan.jasaKaryawanId')
                             <x-input-error :messages="$message" class="mt-1" />
@@ -387,7 +419,7 @@ new class extends Component {
                     </div>
                     <div class="flex-1">
                         <x-input-label value="Jasa Karyawan" class="mb-1" />
-                        <x-text-input wire:model="formEntryJasaKaryawan.jasaKaryawanDesc" placeholder="Jasa Karyawan"
+                        <x-text-input wire:model="formEntryJasaKaryawan.jasaKaryawanDesc" :error="$errors->has('formEntryJasaKaryawan.jasaKaryawanDesc')" placeholder="Jasa Karyawan"
                             disabled class="w-full text-sm" />
                         @error('formEntryJasaKaryawan.jasaKaryawanDesc')
                             <x-input-error :messages="$message" class="mt-1" />
@@ -395,14 +427,14 @@ new class extends Component {
                     </div>
                     <div class="w-40" x-data x-init="$nextTick(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })">
                         <x-input-label value="Tarif" class="mb-1" />
-                        <x-text-input-number wire:model="formEntryJasaKaryawan.jasaKaryawanPrice" placeholder="Tarif"
+                        <x-text-input-number wire:model="formEntryJasaKaryawan.jasaKaryawanPrice" :error="$errors->has('formEntryJasaKaryawan.jasaKaryawanPrice')" placeholder="Tarif"
                             class="text-sm" x-ref="inputTarif"
                             x-on:keydown.enter.prevent="$el.blur(); $wire.insertJasaKaryawan().then(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })" />
                         @error('formEntryJasaKaryawan.jasaKaryawanPrice')
                             <x-input-error :messages="$message" class="mt-1" />
                         @enderror
                     </div>
-                    <div class="flex items-center gap-2 pb-0.5">
+                    <div class="flex items-center gap-2 pt-6">
                         <x-icon-button color="gray" type="button" wire:click.prevent="resetFormEntry"
                             title="Batal — kosongkan form entri">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

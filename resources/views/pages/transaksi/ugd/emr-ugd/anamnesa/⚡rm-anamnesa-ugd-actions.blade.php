@@ -207,8 +207,15 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'date_format' => ':attribute harus dalam format dd/mm/yyyy HH:ii:ss.',
+            'anamnesa.pengkajianPerawatan.caraMasukIgd.required' => ':attribute wajib diisi.',
+            'anamnesa.pengkajianPerawatan.tingkatKegawatan.required' => ':attribute wajib diisi.',
+            'anamnesa.keluhanUtama.keluhanUtama.required' => ':attribute wajib diisi.',
+            'formEntryRekonsiliasi.namaObat.required' => ':attribute wajib diisi.',
+            'formEntryRekonsiliasi.namaObat.max' => ':attribute maksimal :max karakter.',
+            'formEntryRekonsiliasi.dosis.required' => ':attribute wajib diisi.',
+            'formEntryRekonsiliasi.dosis.max' => ':attribute maksimal :max karakter.',
+            'formEntryRekonsiliasi.rute.required' => ':attribute wajib diisi.',
+            'anamnesa.pengkajianPerawatan.jamDatang.date_format' => ':attribute harus dalam format dd/mm/yyyy HH:ii:ss.',
         ];
     }
 

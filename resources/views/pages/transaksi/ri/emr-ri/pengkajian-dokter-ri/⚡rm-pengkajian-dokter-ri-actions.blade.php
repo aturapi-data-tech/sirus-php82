@@ -298,6 +298,24 @@ new class extends Component {
         $this->pengkajianDokter['anamnesa'] = AlergiSnomed::normalisasiRi($this->pengkajianDokter['anamnesa'] ?? []);
     }
 
+    protected function rules(): array
+    {
+        return ['pengkajianDokter.anamnesa.keluhanUtama' => 'required|string|max:1000'];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'pengkajianDokter.anamnesa.keluhanUtama.required' => ':attribute wajib diisi.',
+            'pengkajianDokter.anamnesa.keluhanUtama.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return ['pengkajianDokter.anamnesa.keluhanUtama' => 'Keluhan utama'];
+    }
+
     #[On('save-rm-pengkajian-dokter-ri')]
     public function store(?string $logKeterangan = null): void
     {
@@ -312,7 +330,7 @@ new class extends Component {
             return;
         }
 
-        $this->validateWithToast(['pengkajianDokter.anamnesa.keluhanUtama' => 'required|string|max:1000'], ['pengkajianDokter.anamnesa.keluhanUtama.required' => 'Keluhan utama wajib diisi.']);
+        $this->validateWithToast();
 
         try {
             DB::transaction(function () use ($logKeterangan) {
@@ -453,7 +471,13 @@ new class extends Component {
                 'formEntryRekonsiliasi.dosis' => ['required', 'string', 'max:100'],
                 'formEntryRekonsiliasi.rute' => ['required', 'string'],
             ],
-            [],
+            [
+                'formEntryRekonsiliasi.namaObat.required' => ':attribute wajib diisi.',
+                'formEntryRekonsiliasi.namaObat.max' => ':attribute maksimal :max karakter.',
+                'formEntryRekonsiliasi.dosis.required' => ':attribute wajib diisi.',
+                'formEntryRekonsiliasi.dosis.max' => ':attribute maksimal :max karakter.',
+                'formEntryRekonsiliasi.rute.required' => ':attribute wajib diisi.',
+            ],
             [
                 'formEntryRekonsiliasi.namaObat' => 'Nama Obat',
                 'formEntryRekonsiliasi.dosis' => 'Dosis',

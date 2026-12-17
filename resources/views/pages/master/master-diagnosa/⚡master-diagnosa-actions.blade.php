@@ -116,6 +116,14 @@ $this->incrementVersion('modal');
 
             'icdx.required' => ':attribute wajib diisi.',
             'icdx.max' => ':attribute maksimal :max karakter.',
+            'validCode.required' => ':attribute wajib diisi.',
+            'validCode.in' => ':attribute tidak valid.',
+            'accpdx.required' => ':attribute wajib diisi.',
+            'accpdx.in' => ':attribute tidak valid.',
+            'asterisk.required' => ':attribute wajib diisi.',
+            'asterisk.in' => ':attribute tidak valid.',
+            'im.required' => ':attribute wajib diisi.',
+            'im.in' => ':attribute tidak valid.',
         ];
     }
 
@@ -125,6 +133,10 @@ $this->incrementVersion('modal');
             'diagId' => 'ID Diagnosa',
             'diagDesc' => 'Nama Diagnosa',
             'icdx' => 'Kode ICD X',
+            'validCode' => 'Status kode valid',
+            'accpdx' => 'Boleh diagnosa primer',
+            'asterisk' => 'Kode asterisk',
+            'im' => 'Kode IM',
         ];
     }
 

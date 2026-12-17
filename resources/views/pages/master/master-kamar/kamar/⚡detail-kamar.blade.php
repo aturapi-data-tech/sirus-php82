@@ -72,6 +72,25 @@ new class extends Component {
         ];
     }
 
+    protected function messages(): array
+    {
+        return [
+            'formKamar.room_name.required' => ':attribute wajib diisi.',
+            'formKamar.room_name.max' => ':attribute maksimal :max karakter.',
+            'formKamar.class_id.required' => ':attribute wajib diisi.',
+            'formKamar.class_id.exists' => ':attribute tidak ditemukan.',
+            'tarifKamar.room_price.required' => ':attribute wajib diisi.',
+            'tarifKamar.room_price.integer' => ':attribute harus angka bulat.',
+            'tarifKamar.room_price.min' => ':attribute minimal :min.',
+            'tarifKamar.perawatan_price.required' => ':attribute wajib diisi.',
+            'tarifKamar.perawatan_price.integer' => ':attribute harus angka bulat.',
+            'tarifKamar.perawatan_price.min' => ':attribute minimal :min.',
+            'tarifKamar.common_service.required' => ':attribute wajib diisi.',
+            'tarifKamar.common_service.integer' => ':attribute harus angka bulat.',
+            'tarifKamar.common_service.min' => ':attribute minimal :min.',
+        ];
+    }
+
     protected function validationAttributes(): array
     {
         return [

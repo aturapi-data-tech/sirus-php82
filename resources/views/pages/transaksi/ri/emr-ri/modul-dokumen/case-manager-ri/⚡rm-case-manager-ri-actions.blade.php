@@ -334,6 +334,45 @@ new class extends Component {
         }
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formA.tanggal' => 'required|date_format:d/m/Y H:i:s',
+            'formA.indentifikasiKasus' => 'required|string',
+            'formA.assessment' => 'required|string',
+            'formA.perencanaan' => 'required|string',
+            'formA.tandaTanganPetugas.petugasCode' => 'required|string|max:50',
+            'formA.tandaTanganPetugas.petugasName' => 'required|string|max:150',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formA.tanggal.required' => ':attribute wajib diisi.',
+            'formA.tanggal.date_format' => 'Format :attribute harus dd/mm/yyyy hh:mm:ss.',
+            'formA.indentifikasiKasus.required' => ':attribute wajib diisi.',
+            'formA.assessment.required' => ':attribute wajib diisi.',
+            'formA.perencanaan.required' => ':attribute wajib diisi.',
+            'formA.tandaTanganPetugas.petugasCode.required' => ':attribute wajib diisi.',
+            'formA.tandaTanganPetugas.petugasCode.max' => ':attribute maksimal :max karakter.',
+            'formA.tandaTanganPetugas.petugasName.required' => ':attribute wajib diisi.',
+            'formA.tandaTanganPetugas.petugasName.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formA.tanggal' => 'Tanggal',
+            'formA.tandaTanganPetugas.petugasCode' => 'Kode petugas',
+            'formA.tandaTanganPetugas.petugasName' => 'Nama petugas',
+            'formA.indentifikasiKasus' => 'Identifikasi Kasus',
+            'formA.assessment' => 'Assessment',
+            'formA.perencanaan' => 'Perencanaan',
+        ];
+    }
+
     /* ===============================
      | FINALIZE (TTD Petugas & Kunci)
      =============================== */
@@ -355,24 +394,7 @@ new class extends Component {
         ];
 
         try {
-            $this->validateWithToast(
-                [
-                    'formA.tanggal' => 'required|date_format:d/m/Y H:i:s',
-                    'formA.indentifikasiKasus' => 'required|string',
-                    'formA.assessment' => 'required|string',
-                    'formA.perencanaan' => 'required|string',
-                    'formA.tandaTanganPetugas.petugasCode' => 'required|string|max:50',
-                    'formA.tandaTanganPetugas.petugasName' => 'required|string|max:150',
-                ],
-                [
-                    'formA.tanggal.required' => 'Tanggal wajib diisi.',
-                    'formA.indentifikasiKasus.required' => 'Identifikasi Kasus wajib diisi.',
-                    'formA.assessment.required' => 'Assessment wajib diisi.',
-                    'formA.perencanaan.required' => 'Perencanaan wajib diisi.',
-                    'formA.tandaTanganPetugas.petugasCode.required' => 'Kode petugas wajib diisi.',
-                    'formA.tandaTanganPetugas.petugasName.required' => 'Nama petugas wajib diisi.',
-                ],
-            );
+            $this->validateWithToast();
         } catch (ValidationException $exception) {
             $this->formA['tandaTanganPetugas'] = $stempelSebelumnya;
             throw $exception;
@@ -422,13 +444,25 @@ new class extends Component {
                     'formB.tandaTanganPetugas.petugasName' => 'required|string|max:150',
                 ],
                 [
-                    'formB.formA_id.required' => 'Referensi Form A wajib dipilih.',
-                    'formB.tanggal.required' => 'Tanggal wajib diisi.',
-                    'formB.pelaksanaanMonitoring.required' => 'Pelaksanaan & Monitoring wajib diisi.',
-                    'formB.advokasiKolaborasi.required' => 'Advokasi / Kolaborasi wajib diisi.',
-                    'formB.terminasi.required' => 'Terminasi wajib diisi.',
-                    'formB.tandaTanganPetugas.petugasCode.required' => 'Kode petugas wajib diisi.',
-                    'formB.tandaTanganPetugas.petugasName.required' => 'Nama petugas wajib diisi.',
+                    'formB.formA_id.required' => ':attribute wajib dipilih.',
+                    'formB.tanggal.required' => ':attribute wajib diisi.',
+                    'formB.tanggal.date_format' => 'Format :attribute harus dd/mm/yyyy hh:mm:ss.',
+                    'formB.pelaksanaanMonitoring.required' => ':attribute wajib diisi.',
+                    'formB.advokasiKolaborasi.required' => ':attribute wajib diisi.',
+                    'formB.terminasi.required' => ':attribute wajib diisi.',
+                    'formB.tandaTanganPetugas.petugasCode.required' => ':attribute wajib diisi.',
+                    'formB.tandaTanganPetugas.petugasCode.max' => ':attribute maksimal :max karakter.',
+                    'formB.tandaTanganPetugas.petugasName.required' => ':attribute wajib diisi.',
+                    'formB.tandaTanganPetugas.petugasName.max' => ':attribute maksimal :max karakter.',
+                ],
+                [
+                    'formB.tanggal' => 'Tanggal',
+                    'formB.tandaTanganPetugas.petugasCode' => 'Kode petugas',
+                    'formB.tandaTanganPetugas.petugasName' => 'Nama petugas',
+                    'formB.formA_id' => 'Referensi Form A',
+                    'formB.pelaksanaanMonitoring' => 'Pelaksanaan & Monitoring',
+                    'formB.advokasiKolaborasi' => 'Advokasi / Kolaborasi',
+                    'formB.terminasi' => 'Terminasi',
                 ],
             );
         } catch (ValidationException $exception) {

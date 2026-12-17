@@ -85,8 +85,17 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'newForm.namaBayi.required' => 'Nama bayi harus diisi.',
-            'newForm.saksiPerawat.required' => 'Nama saksi (perawat/bidan) harus diisi.',
+            'newForm.namaBayi.required' => ':attribute wajib diisi.',
+            'newForm.saksiPerawat.required' => ':attribute wajib diisi.',
+            'newForm.saksiPerawat.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'newForm.saksiPerawat' => 'Nama saksi (perawat/bidan)',
+            'newForm.namaBayi' => 'Nama bayi',
         ];
     }
 

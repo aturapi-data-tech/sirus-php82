@@ -77,11 +77,9 @@ new class extends Component {
         $this->dispatch('master.signa-catatan.saved');
     }
 
-    public function save(): void
+    protected function rules(): array
     {
-        Gate::authorize($this->formMode === 'create' ? 'master.signa-catatan.tambah' : 'master.signa-catatan.ubah');
-
-        $rules = [
+        return [
             'form.catatan' => [
                 'required', 'string', 'max:255',
                 $this->formMode === 'create'
@@ -90,20 +88,32 @@ new class extends Component {
             ],
             'form.active_status' => 'required|in:0,1',
         ];
+    }
 
-        $messages = [
+    protected function messages(): array
+    {
+        return [
             'form.catatan.required' => 'Teks catatan wajib diisi.',
             'form.catatan.max'      => 'Teks catatan maksimal 255 karakter.',
             'form.catatan.unique'   => 'Catatan ini sudah terdaftar.',
-            'form.active_status.in' => 'Status tidak valid.',
+            'form.active_status.in' => ':attribute tidak valid.',
+            'form.active_status.required' => ':attribute wajib diisi.',
         ];
+    }
 
-        $attributes = [
+    protected function validationAttributes(): array
+    {
+        return [
             'form.catatan'       => 'Catatan',
             'form.active_status' => 'Status',
         ];
+    }
 
-        $this->validate($rules, $messages, $attributes);
+    public function save(): void
+    {
+        Gate::authorize($this->formMode === 'create' ? 'master.signa-catatan.tambah' : 'master.signa-catatan.ubah');
+
+        $this->validate();
 
         $catatan       = trim($this->form['catatan']);
         $activeStatus  = $this->form['active_status'] === '0' ? '0' : '1';

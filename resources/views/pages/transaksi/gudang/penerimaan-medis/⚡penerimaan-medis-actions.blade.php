@@ -217,7 +217,7 @@ new class extends Component {
     /* ══════════════════════════════
      | KEPALA NOTA
      ══════════════════════════════ */
-    protected function kepalaRules(): array
+    protected function rules(): array
     {
         return [
             'rcvDate' => 'required|date_format:d/m/Y H:i:s',
@@ -226,13 +226,22 @@ new class extends Component {
         ];
     }
 
-    protected function kepalaMessages(): array
+    protected function messages(): array
     {
         return [
-            'rcvDate.required' => 'Tanggal wajib diisi.',
+            'rcvDate.required' => ':attribute wajib diisi.',
             'rcvDate.date_format' => 'Format tanggal harus dd/mm/yyyy hh:mm:ss.',
-            'suppId.required' => 'Supplier wajib dipilih.',
-            'rcvDesc.max' => 'Keterangan maksimal 100 karakter.',
+            'suppId.required' => ':attribute wajib dipilih.',
+            'rcvDesc.max' => ':attribute maksimal 100 karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'rcvDate' => 'Tanggal',
+            'suppId' => 'Supplier',
+            'rcvDesc' => 'Keterangan',
         ];
     }
 
@@ -268,7 +277,7 @@ new class extends Component {
             return;
         }
         $this->izinkanEntri();
-        $this->validate($this->kepalaRules(), $this->kepalaMessages());
+        $this->validate();
 
         try {
             DB::transaction(function () {
@@ -341,14 +350,16 @@ new class extends Component {
     protected function entryMessages(): array
     {
         return [
-            'entryProductId.required' => 'Barang wajib dipilih.',
-            'entryQty.required' => 'Qty wajib diisi.',
-            'entryQty.min' => 'Qty minimal 1.',
-            'entryCostPrice.required' => 'Harga wajib diisi.',
-            'entryCostPrice.min' => 'Harga tidak boleh negatif.',
-            'entryRcvBath.required' => 'Batch wajib diisi.',
-            'entryRcvBath.max' => 'Batch maksimal 25 karakter.',
-            'entryRcvEd.required' => 'Exp. Date wajib diisi.',
+            'entryProductId.required' => ':attribute wajib dipilih.',
+            'entryQty.required' => ':attribute wajib diisi.',
+            'entryQty.min' => ':attribute minimal 1.',
+            'entryQty.integer' => ':attribute harus angka bulat.',
+            'entryCostPrice.required' => ':attribute wajib diisi.',
+            'entryCostPrice.min' => ':attribute tidak boleh negatif.',
+            'entryCostPrice.integer' => ':attribute harus angka bulat.',
+            'entryRcvBath.required' => ':attribute wajib diisi.',
+            'entryRcvBath.max' => ':attribute maksimal 25 karakter.',
+            'entryRcvEd.required' => ':attribute wajib diisi.',
             'entryRcvEd.date_format' => 'Format Exp. Date harus dd/mm/yyyy.',
         ];
     }
@@ -360,7 +371,16 @@ new class extends Component {
         }
         $this->izinkanEntri();
         // Kepala & entri divalidasi bersama supaya semua field salah ditandai merah sekaligus.
-        $this->validate(array_merge($this->kepalaRules(), $this->entryRules()), array_merge($this->kepalaMessages(), $this->entryMessages()));
+        $this->validate(array_merge($this->rules(), $this->entryRules()), array_merge($this->messages(), $this->entryMessages()), [
+            'entryQty' => 'Qty',
+            'entryCostPrice' => 'Harga',
+            'rcvDate' => 'Tanggal',
+            'suppId' => 'Supplier',
+            'rcvDesc' => 'Keterangan',
+            'entryProductId' => 'Barang',
+            'entryRcvBath' => 'Batch',
+            'entryRcvEd' => 'Exp. Date',
+        ]);
 
         $empId = auth()->user()->emp_id ?? null;
         if (!$empId) {
@@ -704,6 +724,11 @@ new class extends Component {
                 'rcvMaterai' => 'nullable|numeric|min:0',
             ],
             $this->pembayaranMessages(),
+            [
+                'rcvPpn' => 'PPN',
+                'rcvDiskon' => 'Diskon faktur',
+                'rcvMaterai' => 'Materai',
+            ],
         );
 
         try {
@@ -726,17 +751,17 @@ new class extends Component {
     protected function pembayaranMessages(): array
     {
         return [
-            'rcvPpn.numeric' => 'PPN harus berupa angka.',
-            'rcvPpn.min' => 'PPN tidak boleh negatif.',
-            'rcvPpn.max' => 'PPN maksimal 100%.',
-            'rcvDiskon.numeric' => 'Diskon faktur harus berupa angka.',
-            'rcvDiskon.min' => 'Diskon faktur tidak boleh negatif.',
-            'rcvMaterai.numeric' => 'Materai harus berupa angka.',
-            'rcvMaterai.min' => 'Materai tidak boleh negatif.',
-            'bayar.numeric' => 'Nominal bayar harus berupa angka.',
-            'bayar.min' => 'Nominal bayar tidak boleh negatif.',
-            'shift.required' => 'Shift belum dipilih.',
-            'shift.in' => 'Shift tidak valid.',
+            'rcvPpn.numeric' => ':attribute harus berupa angka.',
+            'rcvPpn.min' => ':attribute tidak boleh negatif.',
+            'rcvPpn.max' => ':attribute maksimal 100%.',
+            'rcvDiskon.numeric' => ':attribute harus berupa angka.',
+            'rcvDiskon.min' => ':attribute tidak boleh negatif.',
+            'rcvMaterai.numeric' => ':attribute harus berupa angka.',
+            'rcvMaterai.min' => ':attribute tidak boleh negatif.',
+            'bayar.numeric' => ':attribute harus berupa angka.',
+            'bayar.min' => ':attribute tidak boleh negatif.',
+            'shift.required' => ':attribute belum dipilih.',
+            'shift.in' => ':attribute tidak valid.',
         ];
     }
 
@@ -761,14 +786,24 @@ new class extends Component {
         // validate() DULUAN, sebelum guard toast lain — kalau ditaruh setelahnya,
         // early-return bikin field bernilai salah tidak pernah ditandai merah.
         $this->validate(
-            array_merge($this->kepalaRules(), [
+            array_merge($this->rules(), [
                 'rcvPpn' => 'nullable|numeric|min:0|max:100',
                 'rcvDiskon' => 'nullable|numeric|min:0',
                 'rcvMaterai' => 'nullable|numeric|min:0',
                 'bayar' => 'nullable|numeric|min:0',
                 'shift' => 'required|in:1,2,3',
             ]),
-            array_merge($this->kepalaMessages(), $this->pembayaranMessages()),
+            array_merge($this->messages(), $this->pembayaranMessages()),
+            [
+                'rcvDate' => 'Tanggal',
+                'suppId' => 'Supplier',
+                'rcvDesc' => 'Keterangan',
+                'rcvPpn' => 'PPN',
+                'rcvDiskon' => 'Diskon faktur',
+                'rcvMaterai' => 'Materai',
+                'bayar' => 'Nominal bayar',
+                'shift' => 'Shift',
+            ],
         );
 
         if ($this->rcvNo === null) {

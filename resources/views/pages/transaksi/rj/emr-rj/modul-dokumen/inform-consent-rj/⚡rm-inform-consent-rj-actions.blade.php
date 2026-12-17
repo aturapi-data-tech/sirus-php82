@@ -166,9 +166,27 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'in' => ':attribute tidak valid.',
-            'max' => ':attribute maksimal :max karakter.',
+            'newConsent.petugasPemeriksa.required' => ':attribute wajib diisi.',
+            'newConsent.petugasPemeriksa.max' => ':attribute maksimal :max karakter.',
+            'newConsent.tindakan.required' => ':attribute wajib diisi.',
+            'newConsent.tindakan.max' => ':attribute maksimal :max karakter.',
+            'newConsent.diagnosa.required' => ':attribute wajib diisi.',
+            'newConsent.diagnosa.max' => ':attribute maksimal :max karakter.',
+            'newConsent.komplikasi.required' => ':attribute wajib diisi.',
+            'newConsent.komplikasi.max' => ':attribute maksimal :max karakter.',
+            'newConsent.tujuan.required' => ':attribute wajib diisi.',
+            'newConsent.resiko.required' => ':attribute wajib diisi.',
+            'newConsent.alternatif.required' => ':attribute wajib diisi.',
+            'newConsent.wali.required' => ':attribute wajib diisi.',
+            'newConsent.wali.max' => ':attribute maksimal :max karakter.',
+            'newConsent.waliHubungan.required' => ':attribute wajib diisi.',
+            'newConsent.waliHubungan.max' => ':attribute maksimal :max karakter.',
+            'newConsent.saksi.required' => ':attribute wajib diisi.',
+            'newConsent.saksi.max' => ':attribute maksimal :max karakter.',
+            'newConsent.agreement.required' => ':attribute wajib diisi.',
+            'newConsent.agreement.in' => ':attribute tidak valid.',
+            'signature.required' => ':attribute wajib diisi.',
+            'signatureSaksi.required' => ':attribute wajib diisi.',
         ];
     }
 

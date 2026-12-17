@@ -152,13 +152,26 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'required' => ':attribute wajib diisi.',
-            'unique' => ':attribute sudah digunakan.',
-            'email' => 'Format email tidak valid.',
-            'min' => ':attribute minimal :min karakter.',
-            'confirmed' => 'Konfirmasi password tidak cocok.',
-            'image' => 'File harus berupa gambar (jpg, png, jpeg).',
-            'max' => 'Ukuran file maksimal 1MB.',
+            'myuser_code.required' => ':attribute wajib diisi.',
+            'myuser_code.unique' => ':attribute sudah digunakan.',
+            'myuser_code.max' => 'Ukuran file maksimal 1MB.',
+            'myuser_name.required' => ':attribute wajib diisi.',
+            'myuser_name.max' => 'Ukuran file maksimal 1MB.',
+            'email.required' => ':attribute wajib diisi.',
+            'email.unique' => ':attribute sudah digunakan.',
+            'email.email' => 'Format email tidak valid.',
+            'email.max' => 'Ukuran file maksimal 1MB.',
+            'active_status.required' => ':attribute wajib diisi.',
+            'active_status.in' => ':attribute tidak valid.',
+            'password.required' => ':attribute wajib diisi.',
+            'password.min' => ':attribute minimal :min karakter.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
+            'myuser_sip.max' => 'Ukuran file maksimal 1MB.',
+            'emp_id.max' => 'Ukuran file maksimal 1MB.',
+            'myuser_ttd_image.max' => 'Ukuran file maksimal 1MB.',
+            'myuser_ttd_image.file' => ':attribute harus berupa berkas.',
+            'myuser_ttd_image.mimes' => ':attribute harus berjenis :values.',
+            'myuser_profesi.in' => ':attribute tidak valid.',
         ];
     }
 
@@ -173,6 +186,7 @@ new class extends Component {
             'myuser_profesi' => 'Profesi Klinis',
             'emp_id' => 'EMP ID Karyawan',
             'myuser_ttd_image' => 'Gambar TTD',
+            'active_status' => 'Status aktif',
         ];
     }
 

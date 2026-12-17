@@ -306,13 +306,26 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'formPRB.noSep.required'      => 'No. SEP wajib diisi.',
-            'formPRB.noKartu.required'    => 'No. Kartu BPJS wajib diisi.',
-            'formPRB.alamat.required'     => 'Alamat wajib diisi.',
-            'formPRB.programPRB.required' => 'Program PRB wajib dipilih.',
-            'formPRB.kodeDPJP.required'   => 'Kode DPJP wajib diisi.',
-            'formPRB.keterangan.required' => 'Keterangan wajib diisi.',
-            'formPRB.saran.required'      => 'Saran dokter wajib diisi.',
+            'formPRB.noSep.required'      => ':attribute wajib diisi.',
+            'formPRB.noKartu.required'    => ':attribute wajib diisi.',
+            'formPRB.alamat.required'     => ':attribute wajib diisi.',
+            'formPRB.programPRB.required' => ':attribute wajib dipilih.',
+            'formPRB.kodeDPJP.required'   => ':attribute wajib diisi.',
+            'formPRB.keterangan.required' => ':attribute wajib diisi.',
+            'formPRB.saran.required'      => ':attribute wajib diisi.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formPRB.noSep' => 'No. SEP',
+            'formPRB.noKartu' => 'No. Kartu BPJS',
+            'formPRB.alamat' => 'Alamat',
+            'formPRB.programPRB' => 'Program PRB',
+            'formPRB.kodeDPJP' => 'Kode DPJP',
+            'formPRB.keterangan' => 'Keterangan',
+            'formPRB.saran' => 'Saran dokter',
         ];
     }
 

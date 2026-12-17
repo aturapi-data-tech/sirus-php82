@@ -77,6 +77,31 @@ new class extends Component {
         $this->formObat['qty'] = '1';
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formObat.productId' => 'required',
+            'formObat.qty' => 'required|numeric|min:0.01',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formObat.productId.required' => 'Pilih obat terlebih dahulu.',
+            'formObat.qty.required' => ':attribute wajib diisi.',
+            'formObat.qty.min' => ':attribute minimal 0.01.',
+            'formObat.qty.numeric' => ':attribute harus berupa angka.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formObat.qty' => 'Jumlah',
+        ];
+    }
+
     /* =======================
      | ADD OBAT
      * ======================= */
@@ -89,14 +114,7 @@ new class extends Component {
             return;
         }
 
-        $this->validate([
-            'formObat.productId' => 'required',
-            'formObat.qty' => 'required|numeric|min:0.01',
-        ], [
-            'formObat.productId.required' => 'Pilih obat terlebih dahulu.',
-            'formObat.qty.required' => 'Jumlah harus diisi.',
-            'formObat.qty.min' => 'Jumlah minimal 0.01.',
-        ]);
+        $this->validate();
 
         try {
             $id = DB::scalar('SELECT NVL(TO_NUMBER(MAX(id)) + 1, 1) FROM lbtxn_checkupobats');

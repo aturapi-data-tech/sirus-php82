@@ -203,16 +203,9 @@ new class extends Component {
         $this->dispatch('pemantauan-akses-ruang-server.saved');
     }
 
-    public function save(): void
+    protected function rules(): array
     {
-        if (! $this->siapDipakai) {
-            $this->dispatch('toast', type: 'error', message: 'Tabel akses ruang server belum dipasang.');
-
-            return;
-        }
-
-        // validate() DULUAN — guard sebelum validasi menyembunyikan field merah.
-        $this->validateWithToast([
+        return [
             'form.waktu' => ['required', 'date_format:' . SuhuRuangServerOptions::FORMAT_WAKTU],
             'form.waktuKeluar' => ['nullable', 'date_format:' . SuhuRuangServerOptions::FORMAT_WAKTU],
             'form.nama' => ['required', 'string', 'max:100'],
@@ -223,14 +216,32 @@ new class extends Component {
             'form.membawaPerangkat' => ['nullable', 'string', 'max:255'],
             'form.didampingi' => ['nullable', 'string', 'max:100'],
             'form.catatan' => ['nullable', 'string', 'max:255'],
-        ], [
-            'form.waktu.required' => 'Waktu masuk wajib diisi.',
-            'form.waktu.date_format' => 'Waktu masuk harus berformat dd/mm/yyyy HH:MM:SS.',
-            'form.waktuKeluar.date_format' => 'Waktu keluar harus berformat dd/mm/yyyy HH:MM:SS.',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'form.waktu.required' => ':attribute wajib diisi.',
+            'form.waktu.date_format' => ':attribute harus berformat dd/mm/yyyy HH:MM:SS.',
+            'form.waktuKeluar.date_format' => ':attribute harus berformat dd/mm/yyyy HH:MM:SS.',
             'form.nama.required' => 'Nama yang masuk wajib diisi.',
-            'form.jenisPengunjung.in' => 'Jenis pengunjung tidak dikenal.',
-            'form.keperluan.in' => 'Keperluan tidak dikenal.',
-        ], [
+            'form.nama.max' => ':attribute maksimal :max karakter.',
+            'form.jenisPengunjung.in' => ':attribute tidak dikenal.',
+            'form.jenisPengunjung.required' => ':attribute wajib diisi.',
+            'form.keperluan.in' => ':attribute tidak dikenal.',
+            'form.keperluan.required' => ':attribute wajib diisi.',
+            'form.unitInstansi.max' => ':attribute maksimal :max karakter.',
+            'form.keperluanLain.max' => ':attribute maksimal :max karakter.',
+            'form.membawaPerangkat.max' => ':attribute maksimal :max karakter.',
+            'form.didampingi.max' => ':attribute maksimal :max karakter.',
+            'form.catatan.max' => ':attribute maksimal :max karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
             'form.waktu' => 'Waktu masuk',
             'form.waktuKeluar' => 'Waktu keluar',
             'form.nama' => 'Nama',
@@ -241,7 +252,19 @@ new class extends Component {
             'form.membawaPerangkat' => 'Perangkat yang dibawa',
             'form.didampingi' => 'Didampingi',
             'form.catatan' => 'Catatan',
-        ]);
+        ];
+    }
+
+    public function save(): void
+    {
+        if (! $this->siapDipakai) {
+            $this->dispatch('toast', type: 'error', message: 'Tabel akses ruang server belum dipasang.');
+
+            return;
+        }
+
+        // validate() DULUAN — guard sebelum validasi menyembunyikan field merah.
+        $this->validateWithToast();
 
         // Keduanya bertanggal penuh, jadi kunjungan yang melewati tengah malam
         // tetap sah — yang ditolak hanya keluar SEBELUM masuk, yang pasti salah ketik.

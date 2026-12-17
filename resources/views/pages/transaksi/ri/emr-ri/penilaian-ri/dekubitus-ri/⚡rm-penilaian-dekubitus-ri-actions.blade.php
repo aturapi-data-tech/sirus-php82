@@ -106,6 +106,32 @@ new class extends Component {
         $this->formEntryDekubitus['dekubitus']['kategoriResiko'] = $skor <= 12 ? 'Sangat Tinggi' : ($skor <= 14 ? 'Tinggi' : ($skor <= 18 ? 'Sedang' : 'Rendah'));
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formEntryDekubitus.tglPenilaian' => 'required|date_format:d/m/Y H:i:s',
+            'formEntryDekubitus.dekubitus.dekubitus' => 'required|in:Ya,Tidak',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formEntryDekubitus.tglPenilaian.required' => ':attribute wajib diisi.',
+            'formEntryDekubitus.tglPenilaian.date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'formEntryDekubitus.dekubitus.dekubitus.required' => ':attribute wajib diisi.',
+            'formEntryDekubitus.dekubitus.dekubitus.in' => ':attribute harus salah satu dari: :values.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formEntryDekubitus.tglPenilaian' => 'Tanggal Penilaian',
+            'formEntryDekubitus.dekubitus.dekubitus' => 'Status Dekubitus',
+        ];
+    }
+
     #[On('save-rm-penilaian-dekubitus-ri')]
     public function addAssessmentDekubitus(): void
     {
@@ -122,21 +148,7 @@ new class extends Component {
             $this->setTglPenilaianDekubitus();
         }
 
-        $this->validateWithToast(
-            [
-                'formEntryDekubitus.tglPenilaian' => 'required|date_format:d/m/Y H:i:s',
-                'formEntryDekubitus.dekubitus.dekubitus' => 'required|in:Ya,Tidak',
-            ],
-            [
-                'required' => ':attribute wajib diisi.',
-                'in' => ':attribute harus salah satu dari: :values.',
-                'date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
-            ],
-            [
-                'formEntryDekubitus.tglPenilaian' => 'Tanggal Penilaian',
-                'formEntryDekubitus.dekubitus.dekubitus' => 'Status Dekubitus',
-            ],
-        );
+        $this->validateWithToast();
 
         try {
             DB::transaction(function () {

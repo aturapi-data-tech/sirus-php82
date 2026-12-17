@@ -116,23 +116,42 @@ new class extends Component {
         abort_if(in_array(explode('.', $key)[0], $dijaga, true), 403, 'Kunci record tidak boleh diubah.');
     }
 
+    protected function rules(): array
+    {
+        return [
+            'formClab.clab_id'   => $this->formMode === 'create' ? 'required|string|max:5|unique:lbmst_clabs,clab_id' : 'required|string|max:5',
+            'formClab.clab_desc' => 'required|string|max:50',
+            'formClab.app_seq'   => 'nullable|integer|min:0',
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'formClab.clab_id.required' => ':attribute wajib diisi.',
+            'formClab.clab_id.max' => ':attribute maksimal :max karakter.',
+            'formClab.clab_id.unique' => ':attribute sudah dipakai.',
+            'formClab.clab_desc.required' => ':attribute wajib diisi.',
+            'formClab.clab_desc.max' => ':attribute maksimal :max karakter.',
+            'formClab.app_seq.integer' => ':attribute harus angka bulat.',
+            'formClab.app_seq.min' => ':attribute minimal :min.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'formClab.clab_id'   => 'ID Kategori',
+            'formClab.clab_desc' => 'Nama Kategori',
+            'formClab.app_seq'   => 'Urutan',
+        ];
+    }
+
     public function save(): void
     {
         Gate::authorize($this->formMode === 'create' ? 'master.laborat.tambah' : 'master.laborat.ubah');
 
-        $this->validate(
-            [
-                'formClab.clab_id'   => $this->formMode === 'create' ? 'required|string|max:5|unique:lbmst_clabs,clab_id' : 'required|string|max:5',
-                'formClab.clab_desc' => 'required|string|max:50',
-                'formClab.app_seq'   => 'nullable|integer|min:0',
-            ],
-            [],
-            [
-                'formClab.clab_id'   => 'ID Kategori',
-                'formClab.clab_desc' => 'Nama Kategori',
-                'formClab.app_seq'   => 'Urutan',
-            ],
-        );
+        $this->validate();
 
         $payload = [
             'clab_desc' => $this->formClab['clab_desc'],

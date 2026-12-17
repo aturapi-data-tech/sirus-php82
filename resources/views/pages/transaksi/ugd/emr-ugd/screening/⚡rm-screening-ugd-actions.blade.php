@@ -237,7 +237,20 @@ new class extends Component {
 
     protected function messages(): array
     {
-        return ['required' => ':attribute wajib diisi.'];
+        return [
+            'screening.keluhanUtama.required' => ':attribute wajib diisi.',
+            'screening.pernafasan.required' => ':attribute wajib diisi.',
+            'screening.kesadaran.required' => ':attribute wajib diisi.',
+            'screening.nadi.required' => ':attribute wajib diisi.',
+            'screening.nyeriDada.required' => ':attribute wajib diisi.',
+            'screening.prioritasPelayanan.required' => ':attribute wajib diisi.',
+            'screening.tandaKematianPasti.required' => ':attribute wajib diisi.',
+            'screening.tindakanResusitasi.required' => ':attribute wajib diisi.',
+            'screening.dinyatakanMeninggal.required' => ':attribute wajib diisi.',
+            'screening.tandaKematianKeterangan.required' => ':attribute wajib diisi.',
+            'screening.waktuMeninggal.required' => ':attribute wajib diisi.',
+            'screening.dokterPenyataMeninggal.required' => ':attribute wajib diisi.',
+        ];
     }
 
     protected function validationAttributes(): array

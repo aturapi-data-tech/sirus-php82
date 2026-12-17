@@ -117,7 +117,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
 
     protected function messages(): array
     {
-        return ['required' => ':attribute wajib diisi.'];
+        return ['tglLahirUlang.required' => ':attribute wajib diisi.'];
     }
 
     protected function validationAttributes(): array

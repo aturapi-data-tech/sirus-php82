@@ -244,7 +244,9 @@ new class extends Component {
     public function messages(): array
     {
         return [
-            'form.ttdPrmrj.required' => 'Tanda tangan DPJP belum ada.',
+            'form.ttdPrmrj.required' => ':attribute belum ada.',
+            'form.kriteriaCatatan.max' => ':attribute maksimal :max karakter.',
+            'form.obatKhusus.max' => ':attribute maksimal :max karakter.',
         ];
     }
 

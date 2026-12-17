@@ -137,14 +137,24 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'fileBerkas.required' => 'Berkas wajib dipilih.',
+            'fileBerkas.required' => ':attribute wajib dipilih.',
             'fileBerkas.mimes' => 'Format harus PDF, JPG, atau PNG.',
             'fileBerkas.max' => 'Ukuran berkas maksimal 10 MB.',
-            'formBerkas.jenis.required' => 'Jenis berkas wajib dipilih.',
-            'formBerkas.jenis.in' => 'Jenis berkas tidak dikenal.',
+            'fileBerkas.file' => ':attribute harus berupa berkas.',
+            'formBerkas.jenis.required' => ':attribute wajib dipilih.',
+            'formBerkas.jenis.in' => ':attribute tidak dikenal.',
             'formBerkas.tglBerkas.date_format' => 'Format tanggal dd/mm/yyyy.',
-            'formBerkas.keterangan.required' => 'Keterangan wajib diisi.',
-            'formBerkas.keterangan.max' => 'Keterangan maksimal 255 karakter.',
+            'formBerkas.keterangan.required' => ':attribute wajib diisi.',
+            'formBerkas.keterangan.max' => ':attribute maksimal 255 karakter.',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'fileBerkas' => 'Berkas',
+            'formBerkas.jenis' => 'Jenis berkas',
+            'formBerkas.keterangan' => 'Keterangan',
         ];
     }
 
