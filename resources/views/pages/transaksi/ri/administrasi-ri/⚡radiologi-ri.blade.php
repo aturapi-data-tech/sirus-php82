@@ -60,7 +60,6 @@ new class extends Component {
                 <thead class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
                     <tr>
                         <th class="px-4 py-3">Tanggal</th>
-                        <th class="px-4 py-3">Kode</th>
                         <th class="px-4 py-3">Radiologi</th>
                         <th class="px-4 py-3 text-right">Tarif</th>
                     </tr>
@@ -69,15 +68,14 @@ new class extends Component {
                     @forelse ($dataRad as $item)
                         <tr wire:key="radiologi-ri-{{ $item['rirad_no'] ?? $loop->index }}" class="transition hover:bg-surface-soft dark:hover:bg-gray-800/40">
                             <td class="px-4 py-1.5 font-mono text-sm text-muted whitespace-nowrap">{{ $item['rirad_date'] ?? '-' }}</td>
-                            <td class="px-4 py-1.5 font-mono text-sm text-muted dark:text-gray-400 whitespace-nowrap">{{ $item['rad_id'] }}</td>
-                            <td class="px-4 py-1.5 text-ink dark:text-gray-200 whitespace-nowrap">{{ $item['rad_desc'] }}</td>
+                            <td class="px-4 py-1.5 text-ink dark:text-gray-200"><span class="text-muted dark:text-gray-400">{{ $item['rad_id'] }} -</span> {{ $item['rad_desc'] }}</td>
                             <td class="px-4 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
                                 Rp {{ number_format($item['rirad_price'] ?? 0) }}
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
+                            <td colspan="3" class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
                                 Belum ada data radiologi
                             </td>
                         </tr>
@@ -86,8 +84,8 @@ new class extends Component {
                 @if (!empty($dataRad))
                     <tfoot class="border-t border-hairline bg-surface-soft dark:bg-gray-800/50 dark:border-gray-700">
                         <tr>
-                            <td colspan="3" class="px-4 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
-                            <td class="px-4 py-3 text-sm font-bold text-right text-ink dark:text-white">
+                            <td colspan="2" class="px-4 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
+                            <td class="px-4 py-3 text-sm font-bold text-right whitespace-nowrap text-ink dark:text-white">
                                 Rp {{ number_format(collect($dataRad)->sum('rirad_price')) }}
                             </td>
                         </tr>

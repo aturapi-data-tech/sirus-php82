@@ -156,10 +156,10 @@ new class extends Component {
     protected function validationAttributes(): array
     {
         return [
-            'formEntryJasaDokter.jasaDokterId' => 'ID jasa dokter',
-            'formEntryJasaDokter.jasaDokterDesc' => 'Deskripsi jasa dokter',
-            'formEntryJasaDokter.jasaDokterPrice' => 'Harga jasa dokter',
-            'formEntryJasaDokter.drId' => 'ID dokter',
+            'formEntryJasaDokter.jasaDokterId' => 'Jasa Dokter',
+            'formEntryJasaDokter.jasaDokterDesc' => 'Jasa Dokter',
+            'formEntryJasaDokter.jasaDokterPrice' => 'Tarif',
+            'formEntryJasaDokter.drId' => 'Dokter',
         ];
     }
 
@@ -377,15 +377,15 @@ new class extends Component {
             @if ($isFormLocked)
                 <p class="text-sm italic text-muted-soft dark:text-gray-600">Form input dinonaktifkan.</p>
             @elseif (empty($formEntryJasaDokter['drId']) || empty($formEntryJasaDokter['jasaDokterId']))
-                <div class="flex flex-wrap gap-3">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {{-- Enter saat kolom cari masih kosong = selesai di tab ini → lompat ke Jasa Medis. --}}
-                    <div class="w-64" x-ref="lovDokter"
+                    <div x-ref="lovDokter"
                         x-on:keydown.enter="if (!$event.target.value?.trim()) $dispatch('administrasi-ugd-goto-tab', { tab: 'JasaMedis', focus: 'focus-lov-jasa-medis-ugd' })">
                         <livewire:lov.dokter.lov-dokter target="dokter-jasa-dokter" label="Dokter"
                             placeholder="Ketik kode/nama dokter..."
                             wire:key="lov-dokter-jd-{{ $rjNo }}-{{ $renderVersions['modal-jasa-dokter-ugd'] ?? 0 }}" />
                     </div>
-                    <div class="flex-1" x-ref="lovJasaDokter">
+                    <div x-ref="lovJasaDokter">
                         <livewire:lov.jasa-dokter.lov-jasa-dokter target="jasa-dokter" label="Jasa Dokter"
                             placeholder="Ketik kode/nama jasa dokter..."
                             wire:key="lov-jasa-dokter-{{ $rjNo }}-{{ $renderVersions['modal-jasa-dokter-ugd'] ?? 0 }}" />
@@ -393,25 +393,17 @@ new class extends Component {
                 </div>
             @else
                 <div class="flex flex-wrap items-start gap-3">
-                    <div class="w-48">
+                    <div class="w-40">
                         <x-input-label value="Dokter" class="mb-1" />
                         <x-text-input wire:model="formEntryJasaDokter.drName" disabled class="w-full text-sm" />
                     </div>
-                    <div class="w-28">
-                        <x-input-label value="Kode" class="mb-1" />
-                        <x-text-input wire:model="formEntryJasaDokter.jasaDokterId" :error="$errors->has('formEntryJasaDokter.jasaDokterId')" disabled class="w-full text-sm" />
-                        @error('formEntryJasaDokter.jasaDokterId')
-                            <x-input-error :messages="$message" class="mt-1" />
-                        @enderror
-                    </div>
-                    <div class="flex-1 min-w-[14rem]">
+                    <div class="flex-1 min-w-[8rem]">
                         <x-input-label value="Jasa Dokter" class="mb-1" />
-                        <x-text-input wire:model="formEntryJasaDokter.jasaDokterDesc" :error="$errors->has('formEntryJasaDokter.jasaDokterDesc')" disabled class="w-full text-sm" />
-                        @error('formEntryJasaDokter.jasaDokterDesc')
-                            <x-input-error :messages="$message" class="mt-1" />
-                        @enderror
+                        <x-text-input :value="trim($formEntryJasaDokter['jasaDokterId'] . ' - ' . $formEntryJasaDokter['jasaDokterDesc'], ' -')" :title="$formEntryJasaDokter['jasaDokterDesc']"
+                            :error="$errors->hasAny(['formEntryJasaDokter.jasaDokterId', 'formEntryJasaDokter.jasaDokterDesc'])" disabled class="w-full text-sm" />
+                        <x-input-error :messages="$errors->first('formEntryJasaDokter.jasaDokterId') ?: $errors->first('formEntryJasaDokter.jasaDokterDesc')" class="mt-1" />
                     </div>
-                    <div class="w-40" x-data x-init="$nextTick(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })">
+                    <div class="w-36" x-data x-init="$nextTick(() => { $refs.inputTarif?.focus(); $refs.inputTarif?.select(); })">
                         <x-input-label value="Tarif" class="mb-1" />
                         <x-text-input-number wire:model="formEntryJasaDokter.jasaDokterPrice" :error="$errors->has('formEntryJasaDokter.jasaDokterPrice')" placeholder="Tarif"
                             class="text-sm" x-ref="inputTarif"
@@ -444,9 +436,7 @@ new class extends Component {
                     <thead
                         class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
                         <tr>
-                            <th class="px-4 py-3">Dokter</th>
-                            <th class="px-4 py-3">Kode</th>
-                            <th class="px-4 py-3">Jasa Dokter</th>
+                            <th class="px-4 py-3">Dokter / Jasa Dokter</th>
                             <th class="px-4 py-3 text-right">Tarif</th>
                             @if (!$isFormLocked)
                                 <th class="w-20 px-4 py-3 text-center">Hapus</th>
@@ -456,12 +446,10 @@ new class extends Component {
                     <tbody class="divide-y divide-hairline-soft dark:divide-gray-800">
                         @forelse ($ugdJasaDokter as $item)
                             <tr wire:key="jasa-dokter-ugd-{{ $item['rjaccdocDtl'] ?? $loop->index }}" class="transition group hover:bg-surface-soft dark:hover:bg-gray-800/40">
-                                <td class="px-4 py-1.5 text-sm text-muted dark:text-gray-400 whitespace-nowrap">
-                                    {{ $item['DokterName'] ?? '-' }}</td>
-                                <td class="px-4 py-1.5 font-mono text-sm text-muted dark:text-gray-400 whitespace-nowrap">
-                                    {{ $item['JasaDokterId'] }}</td>
-                                <td class="px-4 py-1.5 text-ink dark:text-gray-200 whitespace-nowrap">
-                                    {{ $item['JasaDokterDesc'] }}</td>
+                                <td class="px-4 py-1.5 text-ink dark:text-gray-200">
+                                    <div class="text-muted dark:text-gray-400">{{ trim(($item['DokterId'] ?? '') . ' - ' . ($item['DokterName'] ?? ''), ' -') ?: '-' }}</div>
+                                    <div><span class="text-muted dark:text-gray-400">{{ $item['JasaDokterId'] }} -</span> {{ $item['JasaDokterDesc'] }}</div>
+                                </td>
                                 <td
                                     class="px-4 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
                                     Rp {{ number_format($item['JasaDokterPrice']) }}</td>
@@ -473,7 +461,7 @@ new class extends Component {
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ $isFormLocked ? 4 : 5 }}"
+                                <td colspan="{{ $isFormLocked ? 2 : 3 }}"
                                     class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">Belum ada jasa
                                     dokter</td>
                             </tr>
@@ -482,9 +470,9 @@ new class extends Component {
                     @if (!empty($ugdJasaDokter))
                         <tfoot class="border-t border-hairline bg-surface-soft dark:bg-gray-800/50 dark:border-gray-700">
                             <tr>
-                                <td colspan="3"
+                                <td
                                     class="px-4 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
-                                <td class="px-4 py-3 text-sm font-bold text-right text-ink dark:text-white">
+                                <td class="px-4 py-3 text-sm font-bold text-right whitespace-nowrap text-ink dark:text-white">
                                     Rp {{ number_format(collect($ugdJasaDokter)->sum('JasaDokterPrice')) }}
                                 </td>
                                 @if (!$isFormLocked)

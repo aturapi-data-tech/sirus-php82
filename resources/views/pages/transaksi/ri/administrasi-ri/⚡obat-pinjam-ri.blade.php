@@ -292,18 +292,14 @@ new class extends Component {
                                 </button>
                             </div>
                         </div>
-                        {{-- Kode --}}
-                        <div class="col-span-2">
-                            <x-input-label value="Kode" class="mb-1" />
-                            <x-text-input wire:model="formEntry.productId" disabled class="w-full text-sm" />
-                        </div>
-                        {{-- Produk --}}
-                        <div class="col-span-5">
+                        {{-- Kode & nama --}}
+                        <div class="col-span-7">
                             <x-input-label value="Produk" class="mb-1" />
-                            <x-text-input wire:model="formEntry.productName" disabled class="w-full text-sm" />
+                            <x-text-input :value="trim($formEntry['productId'] . ' - ' . $formEntry['productName'], ' -')" :title="$formEntry['productName']" disabled
+                                class="w-full text-sm" />
                         </div>
                         {{-- Harga --}}
-                        <div class="col-span-3">
+                        <div class="col-span-5">
                             <x-input-label value="Harga" class="mb-1" />
                             <x-text-input-number wire:model="formEntry.productPrice" :error="$errors->has('formEntry.productPrice')"
                                 x-on:keydown.enter.prevent="$nextTick(() => $refs.inputObatQty?.focus())" />
@@ -358,7 +354,7 @@ new class extends Component {
                         @forelse ($daftarObatPinjam ?? [] as $item)
                             <tr wire:key="obat-pinjam-ri-{{ $item['riobat_no'] ?? $loop->index }}" class="transition hover:bg-surface-soft dark:hover:bg-gray-800/40">
                                 <td class="px-4 py-1.5 font-mono text-sm text-muted whitespace-nowrap">{{ $item['riobat_date'] ?? '-' }}</td>
-                                <td class="px-4 py-1.5 text-ink dark:text-gray-200 whitespace-nowrap">{{ $item['product_name'] ?? $item['product_id'] }}</td>
+                                <td class="px-4 py-1.5 text-ink dark:text-gray-200"><span class="text-muted dark:text-gray-400">{{ $item['product_id'] }} -</span> {{ $item['product_name'] ?? '-' }}</td>
                                 <td class="px-4 py-1.5 text-right text-body dark:text-gray-300">{{ $item['riobat_qty'] ?? 0 }}</td>
                                 <td class="px-4 py-1.5 text-right text-body dark:text-gray-300 whitespace-nowrap">Rp {{ number_format($item['riobat_price'] ?? 0) }}</td>
                                 <td class="px-4 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
@@ -383,7 +379,7 @@ new class extends Component {
                         <tfoot class="border-t border-hairline bg-surface-soft dark:bg-gray-800/50 dark:border-gray-700">
                             <tr>
                                 <td colspan="4" class="px-4 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
-                                <td class="px-4 py-3 text-sm font-bold text-right text-ink dark:text-white">
+                                <td class="px-4 py-3 text-sm font-bold text-right whitespace-nowrap text-ink dark:text-white">
                                     Rp {{ number_format(collect($daftarObatPinjam)->sum(fn($i) => ($i['riobat_qty'] ?? 0) * ($i['riobat_price'] ?? 0))) }}
                                 </td>
                                 @if (!$isFormLocked) <td></td> @endif

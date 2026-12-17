@@ -1323,11 +1323,9 @@ new class extends Component {
                                     class="hover:bg-surface-soft dark:hover:bg-gray-800/40 transition">
                                     {{-- Obat --}}
                                     <td class="px-3 py-1.5 whitespace-nowrap">
-                                        {{-- Badge KRONIS/ITER di baris kode (atas) — baris nama bersih & kolom tak melebar --}}
+                                        {{-- Badge KRONIS/ITER di baris atas — baris kode & nama bersih, kolom tak melebar --}}
                                         <div class="flex flex-col leading-tight">
                                             <div class="flex items-center gap-1.5">
-                                                <span
-                                                    class="font-mono text-[11px] text-muted dark:text-gray-400">{{ $item['productId'] }}</span>
                                                 @if ($isKronisProduct)
                                                     <span
                                                         class="inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200"
@@ -1343,7 +1341,7 @@ new class extends Component {
                                                     </span>
                                                 @endif
                                             </div>
-                                            <span class="text-ink dark:text-gray-200">{{ $item['productName'] }}</span>
+                                            <span class="text-ink dark:text-gray-200"><span class="text-muted dark:text-gray-400">{{ $item['productId'] }} -</span> {{ $item['productName'] }}</span>
                                         </div>
                                     </td>
                                     {{-- Qty (+ breakdown saat status_kronis='Y') --}}
@@ -1443,7 +1441,7 @@ new class extends Component {
                             <tr>
                                 <td colspan="3"
                                     class="px-3 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
-                                <td class="px-3 py-3 text-sm font-bold text-right text-ink dark:text-white">
+                                <td class="px-3 py-3 text-sm font-bold text-right whitespace-nowrap text-ink dark:text-white">
                                     Rp {{ number_format(collect($rjObat)->sum('total')) }}
                                 </td>
                                 <td colspan="{{ $isFormLocked ? 2 : 3 }}"></td>

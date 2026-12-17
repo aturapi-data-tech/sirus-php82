@@ -352,7 +352,7 @@ new class extends Component {
                         @forelse ($daftarKonsul ?? [] as $item)
                             <tr wire:key="konsul-ri-{{ $item['konsul_no'] ?? $loop->index }}" class="transition hover:bg-surface-soft dark:hover:bg-gray-800/40">
                                 <td class="px-4 py-1.5 font-mono text-sm text-muted whitespace-nowrap">{{ $item['konsul_date'] ?? '-' }}</td>
-                                <td class="px-4 py-1.5 text-ink dark:text-gray-200 whitespace-nowrap">{{ $item['dr_name'] ?? '-' }}</td>
+                                <td class="px-4 py-1.5 text-ink dark:text-gray-200"><span class="text-muted dark:text-gray-400">{{ $item['dr_id'] }} -</span> {{ $item['dr_name'] ?? '-' }}</td>
                                 <td class="px-4 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
                                     Rp {{ number_format($item['konsul_price'] ?? 0) }}
                                 </td>
@@ -375,7 +375,7 @@ new class extends Component {
                         <tfoot class="border-t border-hairline bg-surface-soft dark:bg-gray-800/50 dark:border-gray-700">
                             <tr>
                                 <td colspan="2" class="px-4 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
-                                <td class="px-4 py-3 text-sm font-bold text-right text-ink dark:text-white">
+                                <td class="px-4 py-3 text-sm font-bold text-right whitespace-nowrap text-ink dark:text-white">
                                     Rp {{ number_format(collect($daftarKonsul)->sum('konsul_price')) }}
                                 </td>
                                 @if (!$isFormLocked) <td></td> @endif

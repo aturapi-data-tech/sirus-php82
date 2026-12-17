@@ -284,18 +284,14 @@ new class extends Component {
                                 </button>
                             </div>
                         </div>
-                        {{-- Kode --}}
-                        <div class="col-span-2">
-                            <x-input-label value="Kode" class="mb-1" />
-                            <x-text-input wire:model="formEntry.lainId" disabled class="w-full text-sm" />
-                        </div>
-                        {{-- Keterangan --}}
-                        <div class="col-span-5">
-                            <x-input-label value="Keterangan" class="mb-1" />
-                            <x-text-input wire:model="formEntry.lainDesc" disabled class="w-full text-sm" />
+                        {{-- Kode & nama --}}
+                        <div class="col-span-7">
+                            <x-input-label value="Lain-lain" class="mb-1" />
+                            <x-text-input :value="trim($formEntry['lainId'] . ' - ' . $formEntry['lainDesc'], ' -')" :title="$formEntry['lainDesc']" disabled
+                                class="w-full text-sm" />
                         </div>
                         {{-- Tarif --}}
-                        <div class="col-span-3">
+                        <div class="col-span-5">
                             <x-input-label value="Tarif" class="mb-1" />
                             <x-text-input-number wire:model="formEntry.lainPrice" :error="$errors->has('formEntry.lainPrice')"
                                 x-ref="inputLainPrice"
@@ -330,31 +326,31 @@ new class extends Component {
                 <table class="w-full text-sm text-left">
                     <thead class="text-sm font-semibold tracking-wide text-left text-gray-600 uppercase dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
                         <tr>
-                            <th class="px-4 py-3">Tanggal</th>
-                            <th class="px-4 py-3">Kode</th>
-                            <th class="px-4 py-3">Keterangan</th>
-                            <th class="px-4 py-3 text-right">Tarif</th>
-                            @if (!$isFormLocked) <th class="w-20 px-4 py-3 text-center">Hapus</th> @endif
+                            <th class="pl-4 pr-2 py-3">Tanggal</th>
+                            <th class="px-2 py-3">Lain-lain</th>
+                            <th class="px-2 py-3 text-right">Tarif</th>
+                            @if (!$isFormLocked) <th class="w-20 px-2 py-3 text-center">Hapus</th> @endif
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-hairline-soft dark:divide-gray-800">
                         @forelse ($daftarLainLain ?? [] as $item)
                             <tr wire:key="lain-lain-ri-{{ $item['other_no'] ?? $loop->index }}" class="transition hover:bg-surface-soft dark:hover:bg-gray-800/40">
-                                <td class="px-4 py-1.5 font-mono text-sm text-muted whitespace-nowrap">{{ $item['other_date'] ?? '-' }}</td>
-                                <td class="px-4 py-1.5 font-mono text-sm text-muted dark:text-gray-400 whitespace-nowrap">{{ $item['other_id'] }}</td>
-                                <td class="px-4 py-1.5 text-ink dark:text-gray-200 whitespace-nowrap">{{ $item['other_desc'] }}</td>
-                                <td class="px-4 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
+                                <td class="pl-4 pr-2 py-1.5 font-mono text-sm text-muted whitespace-nowrap">{{ $item['other_date'] ?? '-' }}</td>
+                                <td class="px-2 py-1.5 min-w-[9rem] text-ink dark:text-gray-200">
+                                    <span class="text-muted dark:text-gray-400">{{ $item['other_id'] }} -</span> {{ $item['other_desc'] }}
+                                </td>
+                                <td class="px-2 py-1.5 font-semibold text-right text-ink dark:text-gray-200 whitespace-nowrap">
                                     Rp {{ number_format($item['other_price'] ?? 0) }}
                                 </td>
                                 @if (!$isFormLocked)
-                                    <td class="px-4 py-1.5 text-center">
+                                    <td class="px-2 py-1.5 text-center">
                                         <x-hapus-button action="removeLainLain({{ $item['other_no'] }})" title="Hapus Item" message="Item ini akan dihapus. Lanjutkan?" />
                                     </td>
                                 @endif
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ $isFormLocked ? 4 : 5 }}"
+                                <td colspan="{{ $isFormLocked ? 3 : 4 }}"
                                     class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
                                     Belum ada item lain-lain
                                 </td>
@@ -364,8 +360,8 @@ new class extends Component {
                     @if (!empty($daftarLainLain))
                         <tfoot class="border-t border-hairline bg-surface-soft dark:bg-gray-800/50 dark:border-gray-700">
                             <tr>
-                                <td colspan="3" class="px-4 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
-                                <td class="px-4 py-3 text-sm font-bold text-right text-ink dark:text-white">
+                                <td colspan="2" class="pl-4 pr-2 py-3 text-sm font-semibold text-muted dark:text-gray-400">Total</td>
+                                <td class="px-2 py-3 text-sm font-bold text-right whitespace-nowrap text-ink dark:text-white">
                                     Rp {{ number_format(collect($daftarLainLain)->sum('other_price')) }}
                                 </td>
                                 @if (!$isFormLocked) <td></td> @endif
