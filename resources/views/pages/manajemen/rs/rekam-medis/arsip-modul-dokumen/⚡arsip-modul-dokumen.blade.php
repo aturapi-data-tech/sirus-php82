@@ -26,7 +26,7 @@ new class extends Component {
         'UGD' => [
             'generalConsentPasienUGD' => 'General Consent', 'informConsentPasienUGD' => 'Inform Consent',
             'trfUgd' => 'Transfer UGD ke RI', 'formPenjaminanOrientasiKamar' => 'Form Penjaminan', 'suratKematianUGD' => 'Surat Kematian',
-            'pelaporanEsoUGD' => 'Pelaporan ESO', 'pengkajianAkhirHayatUGD' => 'Akhir Hayat', 'penolakanObatUGD' => 'Penolakan Obat',
+            'pelaporanEsoUGD' => 'Pelaporan ESO', 'reaksiTransfusiUGD' => 'Reaksi Transfusi', 'pengkajianAkhirHayatUGD' => 'Akhir Hayat', 'penolakanObatUGD' => 'Penolakan Obat',
             'penolakanResusitasiUGD' => 'Penolakan Resusitasi', 'pulangApsUGD' => 'Pulang APS', 'secondOpinionUGD' => 'Second Opinion',
             'permintaanRawatInapUGD' => 'Permintaan Rawat Inap',
             'pengkajianPreOpUGD' => 'Pengkajian Pre-Op', 'praAnestesiUGD' => 'Pra Anestesi', 'praInduksiUGD' => 'Pra Induksi',
@@ -48,7 +48,7 @@ new class extends Component {
             'penundaanPelayananRI' => 'Penundaan Pelayanan', 'permintaanKerohanianRI' => 'Permintaan Kerohanian',
             'penolakanObatRI' => 'Penolakan Obat', 'penolakanResusitasiRI' => 'Penolakan Resusitasi', 'pulangApsRI' => 'Pulang APS',
             'secondOpinionRI' => 'Second Opinion', 'pengkajianAkhirHayatRI' => 'Akhir Hayat', 'pelaporanEsoRI' => 'Pelaporan ESO',
-            'permintaanDarahRI' => 'Permintaan Darah',
+            'permintaanDarahRI' => 'Permintaan Darah', 'reaksiTransfusiRI' => 'Reaksi Transfusi',
             'pengkajianAwalObstetriRI' => 'Pengkajian Awal Obstetri', 'riwayatObstetriRI' => 'Riwayat Obstetri',
             'observasiPersalinanRI' => 'Observasi Persalinan', 'laporanPersalinanRI' => 'Laporan Persalinan', 'kriteriaRobsonRI' => 'Kriteria Robson', 'indikatorScRI' => 'Indikator SC',
             'observasiNifasRI' => 'Observasi Nifas', 'pengkajianAwalGinekologiRI' => 'Pengkajian Awal Ginekologi',

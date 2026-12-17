@@ -1011,6 +1011,10 @@ new class extends Component {
                     <livewire:pages::components.rekam-medis.ugd.dokumen-view.pelaporan-eso-view-ugd :rjNo="$rjNo"
                         :entries="$dataDaftarTxn['pelaporanEsoUGD'] ?? []" wire:key="rm-view-pelaporan-eso-ugd-{{ $rjNo }}" />
 
+                    {{-- ── Laporan Reaksi Transfusi Darah — viewer (Lihat + Cetak dalam modal) ── --}}
+                    <livewire:pages::components.rekam-medis.ugd.dokumen-view.reaksi-transfusi-view-ugd :rjNo="$rjNo"
+                        :entries="$dataDaftarTxn['reaksiTransfusiUGD'] ?? []" wire:key="rm-view-reaksi-transfusi-ugd-{{ $rjNo }}" />
+
                     {{-- ── Pengkajian Akhir Hayat — viewer (Lihat + Cetak dalam modal) ── --}}
                     <livewire:pages::components.rekam-medis.ugd.dokumen-view.akhir-hayat-view-ugd :rjNo="$rjNo"
                         :entries="$dataDaftarTxn['pengkajianAkhirHayatUGD'] ?? []" wire:key="rm-view-akhir-hayat-ugd-{{ $rjNo }}" />

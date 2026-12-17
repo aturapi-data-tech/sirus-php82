@@ -344,7 +344,7 @@ Rawat Inap dan dipakai untuk resume, klaim, dan pelaporan.
 Tombol **Modul Dokumen** (di bawah EMR, atau ••• di Daftar Rawat Inap). Tab yang tersedia antara lain:
 **General Consent**, **Inform Consent**, **Penundaan Pelayanan**, **Penolakan Obat**, **Penolakan Resusitasi
 (DNR)**, **Pulang APS**, **Second Opinion**, **Kerohanian**, **Akhir Hayat**, **Pelaporan ESO**, **Permintaan
-Darah**, **Case Manager (MPP)**, **Edukasi Terintegrasi**, **Pindah Antar Ruang**, **Pelayanan Bedah**,
+Darah**, **Reaksi Transfusi**, **Case Manager (MPP)**, **Edukasi Terintegrasi**, **Pindah Antar Ruang**, **Pelayanan Bedah**,
 **VK / Kebidanan**, **Surveilans HAIs**, **Berkas Scan Luar**. Tab **Surat Kematian** hanya muncul untuk pasien
 yang tindak lanjutnya *Meninggal* ([Bagian 10](10-pulang-rawat-inap.md)).
 
@@ -390,6 +390,7 @@ kunjungan. Angka di tab = jumlah entri (draft ikut dihitung); ✓ = sudah ada is
 | **Akhir Hayat** (03.10) | UGD RI | Pengkajian pasien menjelang akhir hayat. Multi | Keluarga + saksi → **petugas** | TTV, psikososial, edukasi |
 | **Pelaporan ESO** (07.04) | UGD RI | Laporan efek samping obat. Multi | **Petugas** saja | Manifestasi, tanggal mulai, minimal 1 obat |
 | **Permintaan Darah** (06.03) | RI | Permintaan transfusi. Multi | **Dokter** saja (Dokter/Admin) | Jenis darah |
+| **Reaksi Transfusi** (06.04) | UGD RI | Laporan tiap kantong darah selesai diberikan, dikembalikan ke Bank Darah. Multi | **Petugas** saja | Data kantong, 3 pemeriksaan identitas, demam sebelum transfusi |
 | **Case Manager (MPP)** (04.07 / 04.08) | RI | Form A skrining, Form B pelaksanaan MPP. Multi | **Petugas MPP** | Tab hanya tampil bagi Perawat dan Admin |
 | **Edukasi Terintegrasi** (04.03) | RI | Catatan edukasi antar-PPA. Multi | Sasaran edukasi → **petugas** | Topik, nama & hubungan sasaran |
 | **Pindah Antar Ruang** (08.02) | RI | Serah terima antar ruang. Multi | **Pengirim** → **penerima** | Penerima tidak bisa TTD sebelum pengirim |

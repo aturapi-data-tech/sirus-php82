@@ -464,7 +464,7 @@ Tombol **Modul Dokumen** membuka kumpulan formulir UGD, antara lain: **Surat Ket
 **Permintaan Rawat Inap**, **Form Transfer UGD → RI**, **General Consent**, **Inform Consent**,
 **Form Penjaminan & Orientasi Kamar**, **Penundaan Pelayanan**, **Penolakan Obat**,
 **Penolakan Resusitasi (DNR)**, **Pulang APS**, **Second Opinion**, **Pelayanan Bedah**,
-**VK / Kebidanan**, **Pelaporan ESO**, **Akhir Hayat**, **Berkas Scan Luar**, **Surat Kematian**.
+**VK / Kebidanan**, **Pelaporan ESO**, **Reaksi Transfusi**, **Akhir Hayat**, **Berkas Scan Luar**, **Surat Kematian**.
 Tab yang sudah berisi diberi tanda ✓ atau jumlah entri.
 
 Polanya sama dengan rawat jalan: isi → TTD pasien/keluarga → TTD petugas → dokumen **terkunci** dan bisa

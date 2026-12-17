@@ -87,6 +87,7 @@ new class extends Component {
             'RM-06.01' => 'Hasil Pemeriksaan Laboratorium',
             'RM-06.02' => 'Hasil Pemeriksaan Radiologi',
             'RM-06.03' => 'Permintaan Darah',
+            'RM-06.04' => 'Laporan Reaksi Transfusi Darah',
 
             'RM-07.01' => 'Resep Elektronik',
             'RM-07.02' => 'Resep Iterasi',

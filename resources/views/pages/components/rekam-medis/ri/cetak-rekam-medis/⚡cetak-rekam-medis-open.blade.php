@@ -722,6 +722,10 @@ new class extends Component {
                     <livewire:pages::components.rekam-medis.ri.dokumen-view.permintaan-darah-view-ri :riHdrNo="(string) $riHdrNo"
                         :entries="$ri['permintaanDarahRI'] ?? []" wire:key="rm-view-permintaan-darah-{{ $riHdrNo }}" />
 
+                    {{-- ── Laporan Reaksi Transfusi Darah — viewer (Lihat + Cetak dalam modal) ── --}}
+                    <livewire:pages::components.rekam-medis.ri.dokumen-view.reaksi-transfusi-view-ri :riHdrNo="(string) $riHdrNo"
+                        :entries="$ri['reaksiTransfusiRI'] ?? []" wire:key="rm-view-reaksi-transfusi-{{ $riHdrNo }}" />
+
                     {{-- ════ VK / Kebidanan — viewer per dokumen (Lihat + Cetak dalam modal) ════ --}}
                     <div class="pt-2 mt-2 text-xs font-semibold tracking-wide uppercase text-muted-soft border-t border-hairline dark:border-gray-700">
                         VK / Kebidanan (Obstetri, Ginekologi &amp; Neonatal)

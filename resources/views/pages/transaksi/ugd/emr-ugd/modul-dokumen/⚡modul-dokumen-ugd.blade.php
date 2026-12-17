@@ -36,6 +36,7 @@ new class extends Component {
     public int $jumlahSecondOpinion = 0;
     public int $jumlahPermintaanRawatInap = 0;
     public int $jumlahEso = 0;
+    public int $jumlahReaksiTransfusi = 0;
     public int $jumlahAkhirHayat = 0;
     public int $jumlahBerkasLuar = 0;
 
@@ -56,6 +57,7 @@ new class extends Component {
         $this->jumlahSecondOpinion = count($data['secondOpinionUGD'] ?? []);
         $this->jumlahPermintaanRawatInap = count($data['permintaanRawatInapUGD'] ?? []);
         $this->jumlahEso = count($data['pelaporanEsoUGD'] ?? []);
+        $this->jumlahReaksiTransfusi = count($data['reaksiTransfusiUGD'] ?? []);
         $this->jumlahAkhirHayat = count($data['pengkajianAkhirHayatUGD'] ?? []);
         $this->jumlahBerkasLuar = count($data[BerkasLuar::NODE['UGD']] ?? []);
         $this->adaBedah = collect([
@@ -148,7 +150,7 @@ new class extends Component {
             'rjNo', 'adaSuket', 'adaTrfUgd', 'adaGeneralConsent', 'adaBedah', 'adaObstetriNeonatal',
             'adaSuratKematianFinal', 'triaseSaran', 'jumlahInformConsent', 'jumlahPenjaminan',
             'jumlahPenundaan', 'jumlahPenolakanObat', 'jumlahPenolakanResusitasi', 'jumlahPulangAps',
-            'jumlahSecondOpinion', 'jumlahEso', 'jumlahAkhirHayat', 'jumlahPermintaanRawatInap', 'jumlahBerkasLuar',
+            'jumlahSecondOpinion', 'jumlahEso', 'jumlahReaksiTransfusi', 'jumlahAkhirHayat', 'jumlahPermintaanRawatInap', 'jumlahBerkasLuar',
         ]);
         $this->resetVersion();
         $this->isFormLocked = false;
@@ -393,6 +395,18 @@ new class extends Component {
                                         @endif
                                     </x-tab>
 
+                                    {{-- Laporan Reaksi Transfusi Darah --}}
+                                    <x-tab variant="underline" active-expr="activeTab === 'reaksi-transfusi'"
+                                        x-on:click="activeTab = 'reaksi-transfusi'" class="inline-flex items-center gap-2">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3l5.5 6.5a5.5 5.5 0 11-11 0L12 3z" />
+                                        </svg>
+                                        Reaksi Transfusi
+                                        @if ($jumlahReaksiTransfusi > 0)
+                                            <x-badge variant="success" class="text-[10px] px-1.5 py-0">{{ $jumlahReaksiTransfusi }}</x-badge>
+                                        @endif
+                                    </x-tab>
+
                                     {{-- Pengkajian Akhir Hayat --}}
                                     <x-tab variant="underline" active-expr="activeTab === 'akhir-hayat'"
                                         x-on:click="activeTab = 'akhir-hayat'"
@@ -538,6 +552,13 @@ new class extends Component {
                                 <livewire:pages::transaksi.ugd.emr-ugd.modul-dokumen.pelaporan-eso-ugd.rm-pelaporan-eso-ugd-actions
                                     :rjNo="$rjNo" :disabled="$isFormLocked"
                                     wire:key="pelaporan-eso-ugd-{{ $rjNo ?? 'init' }}" />
+                            </div>
+
+                            {{-- Panel: Laporan Reaksi Transfusi Darah --}}
+                            <div x-show="activeTab === 'reaksi-transfusi'" x-transition.opacity.duration.300ms>
+                                <livewire:pages::transaksi.ugd.emr-ugd.modul-dokumen.reaksi-transfusi-ugd.rm-reaksi-transfusi-ugd-actions
+                                    :rjNo="$rjNo" :disabled="$isFormLocked"
+                                    wire:key="reaksi-transfusi-ugd-{{ $rjNo ?? 'init' }}" />
                             </div>
 
                             <div x-show="activeTab === 'akhir-hayat'" x-transition.opacity.duration.300ms>
