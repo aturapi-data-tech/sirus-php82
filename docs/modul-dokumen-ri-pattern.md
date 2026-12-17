@@ -681,6 +681,10 @@ Pola viewer read-only (Lihat = render blade cetak ke iframe) ada di
 
 ## 11. Penanda tab (badge "ada data")
 
+> **Penyegaran otomatis (sejak 2026-12-17):** `updateJsonRJ/UGD/RI` mengabari jendela Modul Dokumen lewat
+> `App\Support\PenandaTabModulDokumen`, jadi angka tab berubah begitu simpan/TTD/Buka Kunci/Hapus. Modul **jangan**
+> memancarkan `refresh-modul-dokumen-*-data` sendiri (event dobel). Induk tidak menggambar ulang bila angkanya sama.
+
 Tiap `<x-tab>` di hub `modul-dokumen-<jalur>.blade.php` **wajib** menampilkan badge saat
 dokumennya sudah ada isi — supaya user tahu tab mana yang berisi tanpa membukanya. Hub sudah
 memegang seluruh JSON EMR di `$dataDaftarRi` / `$dataDaftarUGD` / `$dataDaftarPoliRJ`, jadi badge

@@ -6,6 +6,8 @@
     'patientData' => null,
     // Kode formulir RM (mis. "RM-02.01 · Rev.0") — lihat /panduan-dev/koding-formulir-rm.
     'kode' => null,
+    // 'landscape' untuk tabel berkolom banyak. Wajib di sini: @page mengalahkan setPaper() di pemanggil.
+    'orientasi' => 'portrait',
 ])
 
 <!DOCTYPE html>
@@ -20,7 +22,7 @@
     @endphp
     <style>
         @page {
-            size: A4;
+            size: A4 {{ $orientasi }};
             margin: 30px 0 20px 0;
         }
 

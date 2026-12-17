@@ -204,7 +204,6 @@ new class extends Component {
         }
 
         $this->closeModal();
-        $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         $this->dispatch('toast', type: 'success', message: 'Berkas berhasil diupload.');
     }
 
@@ -247,7 +246,6 @@ new class extends Component {
             return;
         }
 
-        $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         $this->dispatch('toast', type: 'success', message: 'Berkas dihapus.');
     }
 

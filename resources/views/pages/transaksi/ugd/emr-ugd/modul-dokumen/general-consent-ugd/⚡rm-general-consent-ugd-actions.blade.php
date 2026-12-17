@@ -318,7 +318,6 @@ new class extends Component {
             $this->isFormLocked = true;
             $this->incrementVersion('modal-general-consent-ugd');
             $this->dispatch('toast', type: 'success', message: 'General Consent tervalidasi, tersimpan, dan terkunci.');
-            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -364,7 +363,6 @@ new class extends Component {
                 || !empty($this->generalConsent['petugasPemeriksa'] ?? '');
             $this->incrementVersion('modal-general-consent-ugd');
             $this->dispatch('toast', type: 'success', message: 'Kunci dibuka — TTD petugas dicabut. Silakan koreksi lalu TTD & kunci ulang.');
-            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
         } catch (\Throwable $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal membuka kunci: ' . $e->getMessage());
         }
@@ -415,7 +413,6 @@ new class extends Component {
 
             $this->incrementVersion('modal-general-consent-ugd');
             $this->dispatch('toast', type: 'success', message: 'General Consent berhasil disimpan.');
-            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

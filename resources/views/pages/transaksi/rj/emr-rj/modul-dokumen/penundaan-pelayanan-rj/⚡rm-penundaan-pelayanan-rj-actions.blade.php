@@ -268,7 +268,6 @@ new class extends Component {
             $this->persistEntry($key, true, 'Kunci (TTD Petugas)');
             $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Penundaan ditandatangani petugas dan terkunci.');
-            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -363,7 +362,6 @@ new class extends Component {
             $this->persistEntry($key, false, 'Simpan draft');
             $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Draft tersimpan.');
-            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -507,7 +505,6 @@ new class extends Component {
 
             $this->incrementVersion('modal-penundaan-pelayanan-rj');
             $this->dispatch('toast', type: 'success', message: 'Formulir penundaan berhasil dihapus.');
-            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

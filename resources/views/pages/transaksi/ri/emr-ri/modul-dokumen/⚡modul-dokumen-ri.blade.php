@@ -127,9 +127,15 @@ new class extends Component {
             return;
         }
 
+        $sebelum = $this->all();
         $data = $this->findDataRI($riHdrNo);
         if ($data) {
             $this->hitungRingkasan($data);
+        }
+
+        // Angka tab tidak berubah (mis. menyimpan ulang draft) — tidak perlu menggambar ulang.
+        if ($sebelum === $this->all()) {
+            $this->skipRender();
         }
     }
 

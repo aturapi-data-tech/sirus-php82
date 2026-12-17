@@ -259,7 +259,6 @@ new class extends Component {
             $this->resetValidation();
             $this->incrementVersion('modal-surat-kematian-ugd');
             $this->dispatch('toast', type: 'success', message: $pesan);
-            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
@@ -308,7 +307,6 @@ new class extends Component {
             $this->muatData();
             $this->incrementVersion('modal-surat-kematian-ugd');
             $this->dispatch('toast', type: 'success', message: $final ? 'Surat kematian ditandatangani & dikunci.' : 'Draft surat kematian tersimpan.');
-            $this->dispatch('refresh-modul-dokumen-ugd-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {

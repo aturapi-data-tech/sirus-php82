@@ -284,7 +284,6 @@ new class extends Component {
             $this->persistEntry($key, true, 'Kunci (TTD Petugas)');
             $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Inform Consent ditandatangani petugas dan terkunci.');
-            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -371,7 +370,6 @@ new class extends Component {
             });
             $this->incrementVersion('modal-inform-consent-rj');
             $this->dispatch('toast', type: 'success', message: 'Kunci dibuka — entri kembali draft & TTD petugas dicabut. Silakan koreksi lalu kunci ulang.');
-            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
@@ -506,7 +504,6 @@ new class extends Component {
             $this->persistEntry($key, false, 'Simpan draft');
             $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Draft Inform Consent tersimpan.');
-            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -662,7 +659,6 @@ new class extends Component {
 
             $this->incrementVersion('modal-inform-consent-rj');
             $this->dispatch('toast', type: 'success', message: 'Inform Consent berhasil dihapus.');
-            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

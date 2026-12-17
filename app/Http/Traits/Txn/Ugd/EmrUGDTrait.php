@@ -126,6 +126,8 @@ trait EmrUGDTrait
                     JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
                 ),
             ]);
+
+        \App\Support\PenandaTabModulDokumen::kabari($this, 'ugd', 'rjNo', $rjNo);
     }
 
     /**
