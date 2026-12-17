@@ -67,6 +67,57 @@ new class extends Component {
         }
     }
 
+    /*
+     | ── FORMULIR DI MODAL ──
+     | Riwayat beserta aksinya (hapus, salin, dst.) ada di kartu tab EMR; modal penuh HANYA formulir.
+     | Tombol kartu langsung membuka formulir kosong; Simpan = modal ditutup, entri baru tampil di kartu.
+     */
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka EMR tetap ringan. */
+    public bool $modalTerbuka = false;
+
+    public function namaModal(): string
+    {
+        return 'asuhan-keperawatan-ugd-' . ($this->rjNo ?? 'init');
+    }
+
+    /** Dipanggil tombol kartu Penilaian saat tab Diagnosa Keperawatan dibuka. */
+    #[On('isi-asuhan-keperawatan-ugd')]
+    public function openModal(): void
+    {
+        if (empty($this->rjNo)) {
+            return;
+        }
+        // Dibaca ulang dari DB: petugas lain bisa saja sudah menambah entri / EMR baru saja terkunci.
+        $this->open($this->rjNo);
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'EMR terkunci — data tidak dapat diubah.');
+            return;
+        }
+        $this->kosongkanFormulir();
+        $this->bukaFormulir();
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, edit, atau salinan). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
+        $this->dispatch('open-modal', name: $this->namaModal());
+    }
+
+    /** Dipanggil sesudah simpan, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
+    public function closeModal(): void
+    {
+        $this->kosongkanFormulir();
+        $this->dispatch('close-modal', name: $this->namaModal());
+    }
+
+    private function kosongkanFormulir(): void
+    {
+        $this->resetFormEntry();
+        $this->incrementVersion('modal-asuhan-keperawatan-ugd');
+        $this->dispatch('asuhan-keperawatan-ugd-bersih');
+    }
+
     #[On('open-rm-asuhan-keperawatan-ugd')]
     public function open(int $rjNo): void
     {
@@ -209,6 +260,7 @@ new class extends Component {
         ];
     }
 
+    #[On('save-rm-asuhan-keperawatan-ugd')]
     public function addAsuhanKeperawatan(): void
     {
         if ($this->isFormLocked) {
@@ -231,7 +283,7 @@ new class extends Component {
                 $this->muatDariDokumen($fresh);
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Tambah Asuhan Keperawatan — entri ' . ($this->formEntryAsuhanKeperawatan['tglAsuhanKeperawatan'] ?: '-') . ' (' . ($this->formEntryAsuhanKeperawatan['diagKepId'] ?: '-') . ')', 'MR');
             });
-            $this->resetFormEntry();
+            $this->closeModal(); // riwayat terbaru langsung terlihat di kartu tab EMR
             $this->afterSave('Asuhan Keperawatan berhasil ditambahkan.');
         } catch (LockTimeoutException) {
             $this->dispatch('toast', type: 'error', message: 'Sistem sibuk, coba lagi.');
@@ -427,19 +479,70 @@ new class extends Component {
 };
 ?>
 
-<div class="space-y-4" wire:key="{{ $this->renderKey('modal-asuhan-keperawatan-ugd', [$rjNo ?? 'new']) }}">
+{{-- Tampil di kartu Penilaian (tab Diagnosa Keperawatan): riwayat + implementasi. Formulir perencanaannya
+     di modal penuh, dibuka dari tombol kartu Penilaian. --}}
+<div>
+    <div class="space-y-4">
+        {{-- ============================================================
+        | RIWAYAT ASUHAN KEPERAWATAN
+        ============================================================= --}}
+        @forelse (array_reverse($daftarAskep, true) as $idx => $askep)
+            <div wire:key="askep-{{ $idx }}-{{ $this->renderKey('modal-asuhan-keperawatan-ugd') }}"
+                class="grid grid-cols-1 lg:grid-cols-2 gap-2">
 
-    @if ($isFormLocked)
-        <div
-            class="flex items-center gap-2 px-4 py-2.5 mb-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-300 text-sm">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-            </svg>
-            Pasien sudah pulang — form dalam mode <strong>read-only</strong>.
-        </div>
-    @endif
+                {{-- Kolom Kiri: Data Diagnosis (riwayat-asuhan-keperawatan.blade.php) --}}
+                <div>
+                    @include('pages::transaksi.ugd.emr-ugd.asuhan-keperawatan.riwayat-asuhan-keperawatan', [
+                        'askep' => $askep,
+                        'idx' => $idx,
+                        'isFormLocked' => $isFormLocked,
+                    ])
+                </div>
 
+                {{-- Kolom Kanan: Implementasi & Evaluasi (implementasi-asuhan-keperawatan.blade.php) --}}
+                <div>
+                    @include(
+                        'pages::transaksi.ugd.emr-ugd.asuhan-keperawatan.implementasi-asuhan-keperawatan',
+                        [
+                            'askep' => $askep,
+                            'idx' => $idx,
+                            'isFormLocked' => $isFormLocked,
+                            'activeImplIndex' => $activeImplIndex,
+                            'formImpl' => $formImpl,
+                            'errors' => $errors,
+                        ]
+                    )
+                </div>
+
+            </div>
+        @empty
+            <x-border-form title="Riwayat Asuhan Keperawatan" align="start" bgcolor="bg-surface-soft">
+                <p class="text-sm text-center text-muted-soft py-6 mt-2">
+                    Belum ada Asuhan Keperawatan.
+                </p>
+            </x-border-form>
+        @endforelse
+    </div>
+
+    <x-modal :name="$this->namaModal()" size="full" height="full">
+        @if ($modalTerbuka)
+            <x-tabbed-dirty-modal-content :name="$this->namaModal()" :wireKey="$this->namaModal() . '-isi'" wrapperClass="flex flex-col min-h-full"
+                :tabs="[['key' => 'formulir', 'label' => 'Diagnosa Keperawatan', 'saveEvent' => 'save-rm-asuhan-keperawatan-ugd']]">
+
+                {{-- Server memberi tahu formulir sudah tersimpan / dikosongkan → penanda "belum disimpan" dicabut --}}
+                <div class="hidden" x-on:asuhan-keperawatan-ugd-bersih.window="markClean('formulir')"></div>
+
+                <x-modul-dokumen.header judul="Diagnosa Keperawatan" ikon="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+                    jalur="UGD" :jumlah="count($daftarAskep)" :readOnly="$isFormLocked" tutupAlpine="tryClose()">
+                    Pilih satu diagnosis, centang yang sesuai, lalu Simpan.
+                </x-modul-dokumen.header>
+
+                <div class="px-4 pt-2">
+                    <livewire:pages::transaksi.ugd.display-pasien-ugd.display-pasien-ugd :rjNo="$rjNo" wire:key="asuhan-keperawatan-display-pasien-{{ $rjNo }}" />
+                </div>
+
+                <div class="flex-1 p-4 space-y-4" wire:key="{{ $this->renderKey('modal-asuhan-keperawatan-ugd', [$rjNo ?? 'new']) }}"
+                    x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
     {{-- ============================================================
     | PANDUAN PENGISIAN
     ============================================================= --}}
@@ -501,10 +604,6 @@ new class extends Component {
         </div>
     </div>
 
-    {{-- ============================================================
-    | FORM ENTRY
-    ============================================================= --}}
-    @if (!$isFormLocked)
         <x-border-form title="Perencanaan Asuhan Keperawatan" align="start" bgcolor="bg-surface-soft">
             <div class="mt-3 space-y-4">
 
@@ -860,61 +959,21 @@ new class extends Component {
                     @endif
                     <x-input-error :messages="$errors->get('formEntryAsuhanKeperawatan.perumusanDiagnosis.rumusanDiagnosis')" class="mt-1" />
 
-                    {{-- Buttons --}}
-                    <div class="flex items-center justify-between pt-1">
-                        <x-secondary-button wire:click="resetFormEntry" type="button" class="text-sm">
-                            <x-ikon nama="kembalikan" ukuran="w-3.5 h-3.5" class="mr-1" />
-                            Reset
-                        </x-secondary-button>
-                        <x-primary-button wire:click="addAsuhanKeperawatan" type="button">
-                            <x-ikon nama="simpan" class="mr-1" />
-                            Simpan Asuhan Keperawatan
-                        </x-primary-button>
-                    </div>
                 @endif
 
             </div>
         </x-border-form>
-    @endif
+                </div>
 
-    {{-- ============================================================
-    | RIWAYAT ASUHAN KEPERAWATAN
-    ============================================================= --}}
-    @forelse (array_reverse($daftarAskep, true) as $idx => $askep)
-        <div wire:key="askep-{{ $idx }}-{{ $this->renderKey('modal-asuhan-keperawatan-ugd') }}"
-            class="grid grid-cols-1 lg:grid-cols-2 gap-2">
-
-            {{-- Kolom Kiri: Data Diagnosis (riwayat-asuhan-keperawatan.blade.php) --}}
-            <div>
-                @include('pages::transaksi.ugd.emr-ugd.asuhan-keperawatan.riwayat-asuhan-keperawatan', [
-                    'askep' => $askep,
-                    'idx' => $idx,
-                    'isFormLocked' => $isFormLocked,
-                ])
-            </div>
-
-            {{-- Kolom Kanan: Implementasi & Evaluasi (implementasi-asuhan-keperawatan.blade.php) --}}
-            <div>
-                @include(
-                    'pages::transaksi.ugd.emr-ugd.asuhan-keperawatan.implementasi-asuhan-keperawatan',
-                    [
-                        'askep' => $askep,
-                        'idx' => $idx,
-                        'isFormLocked' => $isFormLocked,
-                        'activeImplIndex' => $activeImplIndex,
-                        'formImpl' => $formImpl,
-                        'errors' => $errors,
-                    ]
-                )
-            </div>
-
-        </div>
-    @empty
-        <x-border-form title="Riwayat Asuhan Keperawatan" align="start" bgcolor="bg-surface-soft">
-            <p class="text-sm text-center text-muted-soft py-6 mt-2">
-                Belum ada Asuhan Keperawatan.
-            </p>
-        </x-border-form>
-    @endforelse
-
+                <div class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
+                    <div class="flex flex-wrap items-center justify-end gap-3">
+                        <p class="mr-auto text-sm text-muted dark:text-gray-400">Simpan menyimpan diagnosa ini dan menutup.</p>
+                        <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" ukuran="w-5 h-5" /> Tutup</x-secondary-button>
+                        <x-primary-button type="button" wire:click="addAsuhanKeperawatan" wire:target="addAsuhanKeperawatan"
+                            wire:loading.attr="disabled" class="gap-1.5 min-w-[150px] justify-center"><x-ikon nama="simpan" ukuran="w-5 h-5" /> Simpan</x-primary-button>
+                    </div>
+                </div>
+            </x-tabbed-dirty-modal-content>
+        @endif
+    </x-modal>
 </div>

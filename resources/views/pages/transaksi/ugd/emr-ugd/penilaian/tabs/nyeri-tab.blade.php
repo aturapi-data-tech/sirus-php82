@@ -1,7 +1,8 @@
 {{-- pages/transaksi/rj/emr-rj/penilaian/tabs/nyeri-tab.blade.php --}}
 <div class="space-y-4">
 
-    @if (!$isFormLocked)
+    {{-- $bagian: 'formulir' = isi modal (tombol Simpan ada di kaki modal), 'riwayat' = isi kartu di tab EMR --}}
+    @if ($bagian === 'formulir')
         <x-border-form :title="__('Tambah Penilaian Nyeri')" :align="__('start')" :bgcolor="__('bg-surface-soft')">
             <div class="space-y-4">
 
@@ -166,20 +167,10 @@
                     </x-border-form>
                 @endif
 
-                <div class="flex justify-end pt-2">
-                    <x-primary-button wire:click="addAssessmentNyeri" wire:loading.attr="disabled"
-                        wire:target="addAssessmentNyeri">
-                        <span wire:loading.remove wire:target="addAssessmentNyeri" class="inline-flex items-center gap-2"><x-ikon nama="simpan" /> Simpan Penilaian Nyeri</span>
-                        <span wire:loading wire:target="addAssessmentNyeri">Menyimpan...</span>
-                    </x-primary-button>
-                </div>
             </div>
         </x-border-form>
-    @endif
-
-    {{-- ===== TABEL RIWAYAT ===== --}}
-    @if (collect($penilaian['nyeri'] ?? [])->filter(fn($r) => filled(data_get($r, 'tglPenilaian')))->isNotEmpty())
-        <x-border-form :title="__('Riwayat Penilaian Nyeri')" :align="__('start')" :bgcolor="__('bg-canvas')">
+    @elseif (collect($penilaian['nyeri'] ?? [])->filter(fn($r) => filled(data_get($r, 'tglPenilaian')))->isNotEmpty())
+        <div>
             <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
                 <table class="min-w-full text-sm">
                     <thead class="bg-surface-card dark:bg-gray-800">
@@ -257,7 +248,7 @@
                     </tbody>
                 </table>
             </div>
-        </x-border-form>
+        </div>
     @else
         <p class="text-sm text-center text-muted-soft py-6">Belum ada data penilaian nyeri.</p>
     @endif

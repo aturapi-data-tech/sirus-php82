@@ -78,6 +78,70 @@ new class extends Component {
         }
     }
 
+    /*
+     | ── FORMULIR DI MODAL ──
+     | Riwayat beserta aksinya (hapus, salin, dst.) ada di kartu tab EMR; modal penuh HANYA formulir.
+     | Tombol kartu langsung membuka formulir kosong; Simpan = modal ditutup, entri baru tampil di kartu.
+     */
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka EMR tetap ringan. */
+    public bool $modalTerbuka = false;
+
+    public function namaModal(): string
+    {
+        return 'obat-dan-cairan-ugd-' . ($this->rjNo ?? 'init');
+    }
+
+    public function openModal(): void
+    {
+        if (empty($this->rjNo)) {
+            return;
+        }
+        // Dibaca ulang dari DB: petugas lain bisa saja sudah menambah entri / EMR baru saja terkunci.
+        $this->openObatDanCairan($this->rjNo);
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'EMR terkunci — data tidak dapat diubah.');
+            return;
+        }
+        $this->kosongkanFormulir();
+        $this->bukaFormulir();
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, edit, atau salinan). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
+        $this->dispatch('open-modal', name: $this->namaModal());
+    }
+
+    /** Dipanggil sesudah simpan, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
+    public function closeModal(): void
+    {
+        $this->kosongkanFormulir();
+        $this->dispatch('close-modal', name: $this->namaModal());
+    }
+
+    private function kosongkanFormulir(): void
+    {
+        $this->resetObatForm();
+        $this->setWaktuPemberian();
+        $this->incrementVersion('modal-obat-cairan-ugd');
+        $this->dispatch('obat-dan-cairan-ugd-bersih');
+    }
+
+    /** Dipakai kartu di tab dan daftar di modal: terbaru di atas. */
+    private function pemberianTerurut(): array
+    {
+        return collect($this->daftarObatCairan)
+            ->sortByDesc(fn($pemberian) => strtotime(str_replace('/', '-', $pemberian['waktuPemberian'] ?? '')) ?: 0)
+            ->values()
+            ->all();
+    }
+
+    public function with(): array
+    {
+        return ['pemberianTerurut' => $this->pemberianTerurut()];
+    }
+
     /* ===============================
      | LOV SELECTED — PRODUCT
      =============================== */
@@ -293,9 +357,7 @@ new class extends Component {
             });
 
             // 7. Reset form + notify — di luar transaksi
-            $this->resetObatForm();
-            $this->setWaktuPemberian();
-            $this->incrementVersion('modal-obat-cairan-ugd');
+            $this->closeModal(); // riwayat terbaru langsung terlihat di kartu tab EMR
             $this->dispatch('toast', type: 'success', message: 'Obat, Cairan & Darah berhasil ditambahkan.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -421,7 +483,8 @@ new class extends Component {
         $this->setWaktuPemberian();
         $this->resetValidation();
         $this->incrementVersion('modal-obat-cairan-ugd');
-        $this->dispatch('toast', type: 'success', message: 'Data disalin ke form. Sesuaikan lalu klik Tambah.');
+        $this->bukaFormulir();
+        $this->dispatch('toast', type: 'success', message: 'Data disalin ke form. Sesuaikan lalu Simpan.');
     }
 
     /* ===============================
@@ -460,29 +523,99 @@ new class extends Component {
 };
 ?>
 
-<div>
-    <div class="flex flex-col w-full" wire:key="{{ $this->renderKey('modal-obat-cairan-ugd', [$rjNo ?? 'new']) }}">
-        <div
-            class="w-full p-4 space-y-6 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700">
+{{-- Kartu di tab = riwayat + aksinya; tombolnya membuka modal penuh yang HANYA berisi formulir.
+     Isian di modal ditahan di sini supaya tidak menandai tab EMR "belum disimpan": simpannya di modal. --}}
+<div x-on:input.stop x-on:change.stop>
+    <x-modul-dokumen.kartu judul="Pemberian Obat, Cairan & Darah" :jumlah="count($daftarObatCairan)" satuan="pemberian"
+        tombol="Isi Pemberian" :nonaktif="blank($regNoPasien) || $isFormLocked">
+        @if ($isFormLocked)
+            <x-slot:badge><x-badge variant="danger" class="shrink-0 whitespace-nowrap">Read Only</x-badge></x-slot:badge>
+        @endif
+        <x-slot:deskripsi>Obat, cairan infus, dan transfusi darah yang diberikan selama pasien di UGD.</x-slot:deskripsi>
+        <div class="overflow-auto border max-h-96 rounded-2xl border-hairline bg-canvas dark:border-gray-700 dark:bg-gray-900">
+            <table class="min-w-full text-sm">
+                <thead>
+                    <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
+                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Waktu / Pemberi</th>
+                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Nama Obat / Cairan / Darah</th>
+                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Jumlah</th>
+                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Dosis / Rute</th>
+                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Keterangan</th>
+                        @if (!$isFormLocked)
+                            <th class="px-4 py-3 text-center whitespace-nowrap border-b border-hairline dark:border-gray-700 bg-surface-card dark:bg-gray-800 sticky top-0 z-10">Aksi</th>
+                        @endif
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($pemberianTerurut as $pemberian)
+                        <tr wire:key="pemberian-kartu-{{ $pemberian['id'] ?? $loop->index }}" class="align-top border-b border-hairline dark:border-gray-700">
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                <div class="font-medium text-ink dark:text-gray-100">{{ $pemberian['waktuPemberian'] ?? '-' }}</div>
+                                <div class="text-muted dark:text-gray-400">{{ $pemberian['pemeriksa'] ?? '-' }}</div>
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="font-medium text-ink dark:text-gray-200">{{ $pemberian['namaObatAtauJenisCairan'] ?? '-' }}</div>
+                                @if (($pemberian['jenisPemberian'] ?? '') === 'DARAH')
+                                    <div class="text-xs text-muted dark:text-gray-400">
+                                        Gol. {{ $pemberian['golonganDarah'] ?? '-' }}{{ $pemberian['rhesus'] ?? '' }} · Kantong {{ $pemberian['nomorKantong'] ?? '-' }}
+                                    </div>
+                                @endif
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap">{{ $pemberian['jumlah'] ?? '-' }}</td>
+                            <td class="px-4 py-3">{{ $pemberian['dosis'] ?? '-' }} / {{ $pemberian['rute'] ?? '-' }}</td>
+                            <td class="px-4 py-3">{{ filled($pemberian['keterangan'] ?? null) ? $pemberian['keterangan'] : '-' }}</td>
+                            @if (!$isFormLocked)
+                                <td class="px-4 py-3">
+                                    <div class="flex items-center justify-center gap-2">
+                                        <x-outline-button type="button"
+                                            wire:click.prevent="copyObatDanCairan('{{ $pemberian['id'] ?? '' }}')"
+                                            wire:loading.attr="disabled"
+                                            class="!text-blue-600 !bg-blue-50 !border-blue-200 hover:!bg-blue-100 hover:!text-blue-700 hover:!border-blue-300 dark:!text-blue-400 dark:!bg-blue-900/20 dark:!border-blue-800/30 dark:hover:!bg-blue-900/30 dark:hover:!text-blue-300"
+                                            title="Salin ke form">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor"
+                                                viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                            </svg>
+                                        </x-outline-button>
+                                        <x-hapus-button wire:click.prevent="removeObatDanCairan('{{ $pemberian['waktuPemberian'] ?? '' }}')" confirm="Hapus data obat, cairan & darah ini?" />
+                                    </div>
+                                </td>
+                            @endif
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="{{ $isFormLocked ? 5 : 6 }}" class="px-4 py-8 text-center text-muted dark:text-gray-400">Belum ada pemberian obat, cairan, atau darah.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </x-modul-dokumen.kartu>
 
-            @if ($isFormLocked)
-                <div
-                    class="flex items-center gap-2 px-4 py-2.5 text-base font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl dark:bg-amber-900/20 dark:border-amber-600 dark:text-amber-300">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
-                    EMR terkunci — data tidak dapat diubah.
+    <x-modal :name="$this->namaModal()" size="full" height="full">
+        @if ($modalTerbuka)
+            <x-tabbed-dirty-modal-content :name="$this->namaModal()" :wireKey="$this->namaModal() . '-isi'" wrapperClass="flex flex-col min-h-full"
+                :tabs="[['key' => 'formulir', 'label' => 'Pemberian Obat, Cairan & Darah', 'saveEvent' => 'save-rm-obat-dan-cairan-ugd']]">
+
+                {{-- Server memberi tahu formulir sudah tersimpan / dikosongkan → penanda "belum disimpan" dicabut --}}
+                <div class="hidden" x-on:obat-dan-cairan-ugd-bersih.window="markClean('formulir')"></div>
+
+                <x-modul-dokumen.header judul="Pemberian Obat, Cairan & Darah"
+                    ikon="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"
+                    jalur="UGD" :jumlah="count($daftarObatCairan)" :readOnly="$isFormLocked" tutupAlpine="tryClose()">
+                    Isi satu pemberian, lalu Simpan.
+                </x-modul-dokumen.header>
+
+                <div class="px-4 pt-2">
+                    <livewire:pages::transaksi.ugd.display-pasien-ugd.display-pasien-ugd :rjNo="$rjNo" wire:key="obat-dan-cairan-display-pasien-{{ $rjNo }}" />
                 </div>
-            @endif
 
-            @if (filled($regNoPasien))
-
-                {{-- FORM INPUT --}}
-                @if (!$isFormLocked)
-                    <div
-                        class="p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-surface-soft dark:bg-gray-800/40">
-
+                    <div class="flex-1 p-4" wire:key="{{ $this->renderKey('modal-obat-cairan-ugd', [$rjNo ?? 'new']) }}"
+                        x-effect="if (show) setTimeout(() => [...$el.querySelectorAll('input:not([type=checkbox]):not([disabled]), select, textarea')].find(isian => isian.offsetParent)?.focus(), 150)"
+                        x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+                        <x-border-form title="Pemberian Obat, Cairan & Darah">
                         {{-- Jenis pemberian: mati = obat/cairan (LOV produk), nyala = darah. Darah TIDAK ada di master obat. --}}
                         <div class="mb-3">
                             <x-toggle wire:model.live="obatDanCairan.jenisPemberian" trueValue="DARAH" falseValue="OBAT" label="Transfusi Darah" />
@@ -496,7 +629,7 @@ new class extends Component {
                                     <x-input-label value="Waktu *" class="mb-1" />
                                     <div class="flex items-center gap-1">
                                         <x-text-input wire:model="obatDanCairan.waktuPemberian" :error="$errors->has('obatDanCairan.waktuPemberian')"
-                                            placeholder="dd/mm/yyyy hh:mm:ss" class="flex-1" x-init="$nextTick(() => $el.focus())"
+                                            placeholder="dd/mm/yyyy hh:mm:ss" class="flex-1"
                                             x-on:keydown.enter.prevent="document.getElementById('jenis-darah-ugd')?.focus()" />
                                         <x-now-button wire:click.prevent="setWaktuPemberian" />
                                     </div>
@@ -587,7 +720,6 @@ new class extends Component {
                                     <div class="flex items-center gap-1">
                                         <x-text-input wire:model="obatDanCairan.waktuPemberian" :error="$errors->has('obatDanCairan.waktuPemberian')"
                                             placeholder="dd/mm/yyyy hh:mm:ss" class="grow" x-ref="ocWaktu"
-                                            x-init="$nextTick(() => $el.focus())"
                                             x-on:keydown.enter.prevent="$refs.ocJumlah?.focus()" />
                                         <x-now-button wire:click.prevent="setWaktuPemberian" />
                                     </div>
@@ -646,128 +778,19 @@ new class extends Component {
                                 </div>
 
                             </div>
-                            {{-- Petunjuk Enter: form ini tanpa tombol simpan, dan Simpan di kaki EMR tidak menyimpannya --}}
-                            <p class="mt-2 text-xs text-muted dark:text-gray-400">
-                                Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
-                                di Keterangan untuk menyimpan.
-                            </p>
                         @endif
+                        </x-border-form>
                     </div>
-                @endif
 
-                {{-- TABEL DATA --}}
-                @php
-                    $daftarObat = $daftarObatCairan;
-                    $sortedObat = collect($daftarObat)
-                        ->sortByDesc(
-                            fn($item) => \Carbon\Carbon::createFromFormat(
-                                'd/m/Y H:i:s',
-                                $item['waktuPemberian'] ?? '01/01/2000 00:00:00',
-                            )->timestamp,
-                        )
-                        ->values();
-                @endphp
-
-                <div
-                    class="overflow-hidden bg-canvas border border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-                    <div
-                        class="flex items-center justify-between px-4 py-3 border-b border-hairline dark:border-gray-700">
-                        <h3 class="text-base font-semibold text-body dark:text-gray-300">Daftar Pemberian Obat,
-                            Cairan &amp; Darah</h3>
-                        <x-badge variant="gray">{{ count($daftarObat) }} item</x-badge>
-                    </div>
-                    <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
-                        <table class="min-w-full text-sm">
-                            <thead class="bg-surface-card dark:bg-gray-800">
-                                <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">No</th>
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Waktu / Pemberi</th>
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Nama Obat / Cairan / Darah</th>
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center">Jumlah</th>
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Dosis</th>
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Rute</th>
-                                    <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Keterangan</th>
-                                    @if (!$isFormLocked)
-                                        <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center w-28">Aksi</th>
-                                    @endif
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse ($sortedObat as $item)
-                                    <tr wire:key="obat-{{ $item['id'] ?? $item['waktuPemberian'] }}"
-                                        class="border-b border-hairline dark:border-gray-700 hover:bg-surface-soft dark:hover:bg-gray-800/60">
-                                        <td class="px-4 py-3 text-muted dark:text-gray-400">{{ $loop->iteration }}
-                                        </td>
-                                        <td class="px-4 py-3 whitespace-nowrap">
-                                            <div class="text-sm font-medium text-ink dark:text-gray-100">
-                                                {{ $item['waktuPemberian'] ?? '-' }}</div>
-                                            <div class="text-sm text-muted-soft">{{ $item['pemeriksa'] ?? '-' }}</div>
-                                        </td>
-                                        <td
-                                            class="px-4 py-3 font-medium text-ink dark:text-gray-200 whitespace-nowrap">
-                                            {{ $item['namaObatAtauJenisCairan'] ?? '-' }}
-                                            @if (($item['jenisPemberian'] ?? '') === 'DARAH')
-                                                <div class="text-xs font-normal text-muted dark:text-gray-400">
-                                                    Gol. {{ $item['golonganDarah'] ?? '-' }}{{ $item['rhesus'] ?? '' }} · Kantong {{ $item['nomorKantong'] ?? '-' }}
-                                                </div>
-                                            @endif
-                                        </td>
-                                        <td class="px-4 py-3 text-center text-body dark:text-gray-300">
-                                            {{ $item['jumlah'] ?? '-' }}</td>
-                                        <td class="px-4 py-3 text-body dark:text-gray-300 whitespace-nowrap">
-                                            {{ $item['dosis'] ?? '-' }}</td>
-                                        <td class="px-4 py-3 text-body dark:text-gray-300 whitespace-nowrap">
-                                            {{ $item['rute'] ?? '-' }}</td>
-                                        <td class="px-4 py-3 text-body dark:text-gray-300">
-                                            {{ $item['keterangan'] ?? '-' }}</td>
-                                        @if (!$isFormLocked)
-                                            <td class="px-4 py-3">
-                                                <div class="flex items-center justify-center gap-2">
-                                                    <x-outline-button type="button"
-                                                        wire:click.prevent="copyObatDanCairan('{{ $item['id'] ?? '' }}')"
-                                                        wire:loading.attr="disabled"
-                                                        class="!text-blue-600 !bg-blue-50 !border-blue-200 hover:!bg-blue-100 hover:!text-blue-700 hover:!border-blue-300 dark:!text-blue-400 dark:!bg-blue-900/20 dark:!border-blue-800/30 dark:hover:!bg-blue-900/30 dark:hover:!text-blue-300"
-                                                        title="Salin ke form">
-                                                        <svg class="w-5 h-5" fill="none" stroke="currentColor"
-                                                            viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                                stroke-width="2"
-                                                                d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                                        </svg>
-                                                    </x-outline-button>
-                                                    <x-hapus-button wire:click.prevent="removeObatDanCairan('{{ $item['waktuPemberian'] }}')" confirm="Hapus data obat, cairan & darah ini?" />
-                                                </div>
-                                            </td>
-                                        @endif
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="{{ $isFormLocked ? 7 : 8 }}"
-                                            class="px-4 py-8 text-center text-muted-soft">
-                                            <svg class="w-8 h-8 mx-auto mb-2 opacity-40" fill="none"
-                                                stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round"
-                                                    stroke-width="1.5"
-                                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                            </svg>
-                                            Belum ada data pemberian obat, cairan &amp; darah
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
+                <div class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
+                    <div class="flex flex-wrap items-center justify-end gap-3">
+                        <p class="mr-auto text-sm text-muted dark:text-gray-400">Enter pindah ke isian berikutnya; Enter di Keterangan menyimpan dan menutup.</p>
+                        <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" ukuran="w-5 h-5" /> Tutup</x-secondary-button>
+                        <x-primary-button type="button" wire:click="addObatDanCairan" wire:target="addObatDanCairan"
+                            wire:loading.attr="disabled" class="gap-1.5 min-w-[150px] justify-center"><x-ikon nama="simpan" ukuran="w-5 h-5" /> Simpan</x-primary-button>
                     </div>
                 </div>
-            @else
-                <div class="flex flex-col items-center justify-center py-16 text-gray-300 dark:text-gray-600">
-                    <svg class="w-10 h-10 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    <p class="text-base font-medium">Data UGD belum dimuat</p>
-                </div>
-            @endif
-
-        </div>
-    </div>
+            </x-tabbed-dirty-modal-content>
+        @endif
+    </x-modal>
 </div>

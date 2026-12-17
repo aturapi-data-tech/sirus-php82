@@ -2,7 +2,8 @@
 {{-- Skrining C-SSRS (Columbia Suicide Severity Rating Scale) — markup murni, state di file induk. --}}
 <div class="space-y-4">
 
-    @if (!$isFormLocked)
+    {{-- $bagian: 'formulir' = isi modal (tombol Simpan ada di kaki modal), 'riwayat' = isi kartu di tab EMR --}}
+    @if ($bagian === 'formulir')
         <x-border-form :title="__('Tambah Skrining Risiko Bunuh Diri — C-SSRS')" :align="__('start')" :bgcolor="__('bg-surface-soft')">
             <div class="space-y-4">
 
@@ -123,20 +124,10 @@
                 @endif
                 @endif
 
-                <div class="flex justify-end pt-2">
-                    <x-primary-button wire:click="addAssessmentResikoBunuhDiri" wire:loading.attr="disabled"
-                        wire:target="addAssessmentResikoBunuhDiri">
-                        <span wire:loading.remove wire:target="addAssessmentResikoBunuhDiri" class="inline-flex items-center gap-2"><x-ikon nama="simpan" /> Simpan Skrining Risiko
-                            Bunuh Diri</span>
-                        <span wire:loading wire:target="addAssessmentResikoBunuhDiri">Menyimpan...</span>
-                    </x-primary-button>
-                </div>
             </div>
         </x-border-form>
-    @endif
-
-    @if (collect($penilaian['resikoBunuhDiri'] ?? [])->filter(fn($entri) => filled(data_get($entri, 'tglPenilaian')))->isNotEmpty())
-        <x-border-form :title="__('Riwayat Skrining Risiko Bunuh Diri')" :align="__('start')" :bgcolor="__('bg-canvas')">
+    @elseif (collect($penilaian['resikoBunuhDiri'] ?? [])->filter(fn($entri) => filled(data_get($entri, 'tglPenilaian')))->isNotEmpty())
+        <div>
             <div class="overflow-x-auto rounded-2xl border border-hairline dark:border-gray-700">
                 <table class="min-w-full text-sm">
                     <thead class="bg-surface-card dark:bg-gray-800">
@@ -203,7 +194,7 @@
                     </tbody>
                 </table>
             </div>
-        </x-border-form>
+        </div>
     @else
         <p class="py-6 text-sm text-center text-muted-soft">Belum ada data skrining risiko bunuh diri.</p>
     @endif

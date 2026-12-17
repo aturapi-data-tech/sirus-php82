@@ -220,18 +220,12 @@ new class extends Component {
     }
 
     /*
-     | ── DUA LAYAR DALAM MODAL (pola modul dokumen) ──
-     | Kartu di tab EMR = riwayat baca saja; isi & hapus ada di modal penuh.
-     | Simpan = formulir dikosongkan dan modal ditutup.
+     | ── FORMULIR DI MODAL ──
+     | Riwayat beserta aksinya (hapus, salin, dst.) ada di kartu tab EMR; modal penuh HANYA formulir.
+     | Tombol kartu langsung membuka formulir kosong; Simpan = modal ditutup, entri baru tampil di kartu.
      */
-    public string $layar = 'daftar';
     /** Isi modal baru dirender sesudah dibuka, supaya membuka EMR tetap ringan. */
     public bool $modalTerbuka = false;
-
-    public function diForm(): bool
-    {
-        return !$this->isFormLocked && $this->layar === 'form';
-    }
 
     public function namaModal(): string
     {
@@ -243,32 +237,28 @@ new class extends Component {
         if (empty($this->rjNo)) {
             return;
         }
-        // Dibaca ulang dari DB: petugas lain bisa saja sudah menambah observasi sejak EMR dibuka.
+        // Dibaca ulang dari DB: petugas lain bisa saja sudah menambah entri / EMR baru saja terkunci.
         $this->openObservasi($this->rjNo);
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'EMR terkunci — data tidak dapat diubah.');
+            return;
+        }
+        $this->kosongkanFormulir();
+        $this->bukaFormulir();
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, edit, atau salinan). */
+    private function bukaFormulir(): void
+    {
         $this->modalTerbuka = true;
         $this->dispatch('open-modal', name: $this->namaModal());
     }
 
-    /** Dipanggil peringatan "belum disimpan" & tombol Tutup; isian yang tersisa sengaja dibuang. */
+    /** Dipanggil sesudah simpan, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
     public function closeModal(): void
     {
-        $this->kembaliKeDaftar();
+        $this->kosongkanFormulir();
         $this->dispatch('close-modal', name: $this->namaModal());
-    }
-
-    public function tambahEntri(): void
-    {
-        if ($this->isFormLocked) {
-            return;
-        }
-        $this->kosongkanFormulir();
-        $this->layar = 'form';
-    }
-
-    public function kembaliKeDaftar(): void
-    {
-        $this->kosongkanFormulir();
-        $this->layar = 'daftar';
     }
 
     private function kosongkanFormulir(): void
@@ -561,7 +551,6 @@ new class extends Component {
     protected function resetForm(): void
     {
         $this->resetVersion();
-        $this->layar = 'daftar';
         $this->isFormLocked = false;
         $this->daftarTandaVital = [];
         $this->regNoPasien = null;
@@ -570,16 +559,19 @@ new class extends Component {
 };
 ?>
 
-{{-- Pola dua layar seperti modul dokumen: kartu riwayat di tab → modal penuh (daftar ⇄ formulir).
+{{-- Kartu di tab = riwayat + aksinya; tombolnya membuka modal penuh yang HANYA berisi formulir.
      Isian di modal ditahan di sini supaya tidak menandai tab EMR "belum disimpan": simpannya di modal. --}}
 <div x-on:input.stop x-on:change.stop>
     <x-modul-dokumen.kartu judul="Observasi Lanjutan" :jumlah="count($daftarTandaVital)" satuan="observasi"
-        tombol="Buka Observasi" :nonaktif="blank($regNoPasien)">
+        tombol="Isi Observasi" :nonaktif="blank($regNoPasien) || $isFormLocked">
+        @if ($isFormLocked)
+            <x-slot:badge><x-badge variant="danger" class="shrink-0 whitespace-nowrap">Read Only</x-badge></x-slot:badge>
+        @endif
         <x-slot:deskripsi>Tanda vital berkala dan skor EWS selama pasien di UGD.</x-slot:deskripsi>
-        <x-observasi-lanjutan.tabel :daftar="$daftarTandaVital" kartu />
+        <x-observasi-lanjutan.tabel :daftar="$daftarTandaVital" :hapus="$isFormLocked ? null : 'removeObservasiLanjutan'" kartu />
     </x-modul-dokumen.kartu>
 
-    <x-modal :name="$this->namaModal()" size="full" height="full" focusable>
+    <x-modal :name="$this->namaModal()" size="full" height="full">
         @if ($modalTerbuka)
             <x-tabbed-dirty-modal-content :name="$this->namaModal()" :wireKey="$this->namaModal() . '-isi'" wrapperClass="flex flex-col min-h-full"
                 :tabs="[['key' => 'formulir', 'label' => 'Observasi Lanjutan', 'saveEvent' => 'save-rm-observasi-ugd']]">
@@ -590,15 +582,15 @@ new class extends Component {
                 <x-modul-dokumen.header judul="Observasi Lanjutan"
                     ikon="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
                     jalur="UGD" :jumlah="count($daftarTandaVital)" :readOnly="$isFormLocked" tutupAlpine="tryClose()">
-                    {{ $this->diForm() ? 'Isi satu pemeriksaan, lalu Simpan.' : 'Klik baris untuk melihat rincian skor EWS.' }}
+                    Isi satu pemeriksaan, lalu Simpan.
                 </x-modul-dokumen.header>
 
                 <div class="px-4 pt-2">
                     <livewire:pages::transaksi.ugd.display-pasien-ugd.display-pasien-ugd :rjNo="$rjNo" wire:key="observasi-lanjutan-display-pasien-{{ $rjNo }}" />
                 </div>
 
-                @if ($this->diForm())
                     <div class="flex-1 p-4" wire:key="{{ $this->renderKey('modal-observasi-ugd', [$rjNo ?? 'new']) }}"
+                        x-effect="if (show) setTimeout(() => [...$el.querySelectorAll('input:not([type=checkbox]):not([disabled]), select, textarea')].find(isian => isian.offsetParent)?.focus(), 150)"
                         x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
                 {{-- FORM INPUT --}}
                 @if (!$isFormLocked)
@@ -732,7 +724,6 @@ new class extends Component {
                                 <div class="flex items-center gap-1 mt-auto">
                                     <x-text-input wire:model="observasiLanjutan.waktuPemeriksaan" :error="$errors->has('observasiLanjutan.waktuPemeriksaan')"
                                         placeholder="dd/mm/yyyy HH:ii:ss" class="flex-1" x-ref="olWaktu"
-                                        x-init="$nextTick(() => (document.getElementById('ews-ugd-first') ?? $el).focus())"
                                         x-on:keydown.enter.prevent="$refs.olCairan.focus()" />
                                     <x-now-button wire:click.prevent="setWaktuPemeriksaan" />
                                 </div>
@@ -823,11 +814,8 @@ new class extends Component {
 
                     </div>
                 @endif
-                    </div>
-                @else
-                    <div class="flex-1 p-4 space-y-4" wire:key="observasi-lanjutan-daftar-{{ $rjNo }}">
-                        <x-observasi-lanjutan.tabel :daftar="$daftarTandaVital" :hapus="$isFormLocked ? null : 'removeObservasiLanjutan'" />
 
+                        <div class="mt-3">
                 {{-- KETERANGAN SKOR EWS — tabel respon varian aktif (dari master), tertutup secara bawaan --}}
                 @if ($this->ewsTersedia())
                     <div x-data="{ terbuka: false }"
@@ -862,86 +850,15 @@ new class extends Component {
                         </div>
                     </div>
                 @endif
-
-                {{-- GRAFIK --}}
-                @if (!empty($daftarTandaVital))
-                    @php
-                        $sortedForChart = collect($daftarTandaVital)
-                            ->sortBy(
-                                fn($item) => Carbon::createFromFormat(
-                                    'd/m/Y H:i:s',
-                                    $item['waktuPemeriksaan'] ?? '01/01/2000 00:00:00',
-                                )->timestamp,
-                            )
-                            ->values();
-                        $chartLabels = $sortedForChart->pluck('waktuPemeriksaan')->toArray();
-                        $chartSuhu = $sortedForChart
-                            ->map(fn($i) => is_numeric($i['suhu'] ?? null) ? (float) $i['suhu'] : null)
-                            ->toArray();
-                        $chartNadi = $sortedForChart
-                            ->map(fn($i) => is_numeric($i['frekuensiNadi'] ?? null) ? (int) $i['frekuensiNadi'] : null)
-                            ->toArray();
-                    @endphp
-                    <div class="p-4 bg-canvas border border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900"
-                        wire:key="observasi-ugd-grafik-{{ $rjNo }}-{{ count($daftarTandaVital) }}"
-                        x-data="{
-                            chart: null,
-                            initChart() {
-                                const ctx = document.getElementById('observasiChart-{{ $rjNo }}');
-                                if (!ctx || typeof Chart === 'undefined') return;
-                                if (this.chart) {
-                                    this.chart.destroy();
-                                    this.chart = null;
-                                }
-                                this.chart = new Chart(ctx, {
-                                    type: 'line',
-                                    data: {
-                                        labels: {{ Js::from($chartLabels) }},
-                                        datasets: [{
-                                                label: 'Suhu (°C)',
-                                                data: {{ Js::from($chartSuhu) }},
-                                                borderColor: 'rgba(54,162,235,1)',
-                                                borderWidth: 2,
-                                                fill: false
-                                            },
-                                            {
-                                                label: 'Nadi (x/mnt)',
-                                                data: {{ Js::from($chartNadi) }},
-                                                borderColor: 'rgba(255,99,132,1)',
-                                                borderWidth: 2,
-                                                fill: false
-                                            }
-                                        ]
-                                    },
-                                    options: { scales: { y: { beginAtZero: false } } }
-                                });
-                            }
-                        }" x-init="$nextTick(() => initChart())"
-                        x-on:livewire:navigated.window="$nextTick(() => initChart())">
-                        <p class="mb-2 text-base font-semibold text-body dark:text-gray-300">Grafik Suhu &amp; Nadi
-                        </p>
-                        <div wire:ignore>
-                            <canvas id="observasiChart-{{ $rjNo }}"></canvas>
                         </div>
                     </div>
-                @endif
-                    </div>
-                @endif
 
                 <div class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
                     <div class="flex flex-wrap items-center justify-end gap-3">
-                        @if ($this->diForm())
-                            <p class="mr-auto text-sm text-muted dark:text-gray-400">Enter pindah ke isian berikutnya; Enter di isian terakhir menyimpan dan menutup.</p>
-                            <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" ukuran="w-5 h-5" /> Tutup</x-secondary-button>
-                            <x-primary-button type="button" wire:click="addObservasiLanjutan" wire:target="addObservasiLanjutan"
-                                wire:loading.attr="disabled" class="gap-1.5 min-w-[150px] justify-center"><x-ikon nama="simpan" ukuran="w-5 h-5" /> Simpan</x-primary-button>
-                        @else
-                            <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" ukuran="w-5 h-5" /> Tutup</x-secondary-button>
-                            @if (!$isFormLocked)
-                                <x-primary-button type="button" wire:click="tambahEntri" wire:target="tambahEntri" wire:loading.attr="disabled"
-                                    class="gap-1.5 min-w-[150px] justify-center"><x-ikon nama="tambah" ukuran="w-5 h-5" /> Isi Observasi Baru</x-primary-button>
-                            @endif
-                        @endif
+                        <p class="mr-auto text-sm text-muted dark:text-gray-400">Enter pindah ke isian berikutnya; Enter di isian terakhir menyimpan dan menutup.</p>
+                        <x-secondary-button type="button" x-on:click="tryClose()"><x-ikon nama="batal" ukuran="w-5 h-5" /> Tutup</x-secondary-button>
+                        <x-primary-button type="button" wire:click="addObservasiLanjutan" wire:target="addObservasiLanjutan"
+                            wire:loading.attr="disabled" class="gap-1.5 min-w-[150px] justify-center"><x-ikon nama="simpan" ukuran="w-5 h-5" /> Simpan</x-primary-button>
                     </div>
                 </div>
             </x-tabbed-dirty-modal-content>
