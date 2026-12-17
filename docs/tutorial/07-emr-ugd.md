@@ -285,7 +285,7 @@ dan semua tampil di **Riwayat Asuhan Keperawatan**. Langkah rincinya sama dengan
 ([Bagian 9 §5](09-emr-rawat-inap.md#5-penilaian-asuhan-keperawatan-observasi)); buka juga **Panduan Pengisian
 Asuhan Keperawatan** di atas form.
 
-![Sub-tab Diagnosa Keperawatan](img/ugd-28-askep.jpg)
+![Jendela Isi Diagnosa Keperawatan — diagnosis, luaran, dan intervensi](img/ugd-28-askep.jpg)
 
 
 ---

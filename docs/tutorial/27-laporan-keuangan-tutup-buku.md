@@ -174,7 +174,10 @@ Catatan per tab:
   (Awal · + Setor · − Pakai · Awal tahun depan). Tab ini tidak punya sakelar Timpa — baris yang berbeda
   langsung diperbarui saat diproses.
 
-> 📷 *Gambar menyusul:* dialog konfirmasi Tutup Buku Saldo Akun dengan jumlah baris baru & akun beda (img/lap-05-konfirmasi-tutup-buku.jpg)
+Sebelum ditulis, dialog konfirmasi menyebut jumlah baris baru dan akun yang beda. Bila **Timpa** menyala, muncul
+peringatan kuning; klik **Batal** bila ragu:
+
+![Dialog konfirmasi Tutup Buku Saldo Akun dengan Timpa menyala](img/lap-05-konfirmasi-tutup-buku.jpg)
 
 > 💡 Tutup buku **boleh dijalankan sebelum** 31 Desember (layar memberi tahu *"Tahun … belum berakhir — angka
 > masih akan berubah."*), misalnya untuk uji coba. Jalankan ulang dengan **Timpa** sesudah tahun benar-benar
