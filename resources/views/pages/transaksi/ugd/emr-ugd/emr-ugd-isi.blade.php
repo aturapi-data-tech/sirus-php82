@@ -131,6 +131,12 @@
                                         class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-sm font-bold dark:bg-indigo-900/40 dark:text-indigo-300">S</span>
                                     SBAR
                                 </x-tab>
+
+                                {{-- Monitoring Harian: bertampilan tab, tapi membuka modal lihat & cetak (tab aktif tidak berpindah) --}}
+                                @if ($rjNo)
+                                    <livewire:pages::components.modul-dokumen.ugd.monitoring-harian-ugd.monitoring-harian-ugd :rjNo="$rjNo"
+                                        wire:key="monitoring-harian-ugd-{{ $rjNo }}" />
+                                @endif
                             </div>
                         </div>
 
