@@ -43,7 +43,7 @@ new class extends Component {
         'ttdCode'  => '',   // myuser_code penanda-tangan
     ];
 
-    // Field penyusun baris baru (di atas tabel) — dikosongkan lagi tiap kali Tambah.
+    // Field penyusun baris baru (di atas tabel) — dikosongkan lagi tiap kali tersimpan.
     public string $barisJam = '';
     public string $barisSistolik = '';
     public string $barisDiastolik = '';
@@ -170,7 +170,7 @@ new class extends Component {
             'his'            => '',   // teks, mis. 3x10 menit / 40 detik
             'ewsScore'       => '',   // [akr] Maternal Early Warning Score
             'obatKeterangan' => '',   // drip / infus / obat / keterangan
-            // Petugas penambah baris — di-stempel otomatis saat Tambah (pola Obat & Cairan RI).
+            // Petugas penambah baris — di-stempel otomatis saat baris disimpan (pola Obat & Cairan RI).
             // Sifat lembar ini evaluatif: tiap titik-waktu bisa diisi petugas/shift berbeda,
             // jadi TTD lembar saja tak cukup untuk menelusuri siapa mencatat apa.
             'petugas'        => '',   // myuser_name saat baris ditambahkan
@@ -207,24 +207,25 @@ new class extends Component {
         return $baris;
     }
 
-    public function tambahBaris(): void
+    /** Enter di kolom terakhir (x-modul-dokumen.kotak-entri): true = tersimpan, kursor kembali ke kolom pertama. */
+    public function tambahBaris(): bool
     {
         if ($this->isFormLocked || $this->viewOnly) {
-            return;
+            return false;
         }
 
         // validate() didahulukan supaya kolom kosong tetap ditandai merah.
         $this->validateWithToast(
             [
                 'barisJam' => ['required', 'string', 'date_format:d/m/Y H:i:s'],
-                'barisSistolik' => ['nullable', 'numeric'],
-                'barisDiastolik' => ['nullable', 'numeric'],
-                'barisNadi' => ['nullable', 'numeric'],
-                'barisRr' => ['nullable', 'numeric'],
-                'barisSuhu' => ['nullable', 'numeric'],
-                'barisDjj' => ['nullable', 'numeric'],
+                'barisSistolik' => ['nullable', 'numeric', 'min:0'],
+                'barisDiastolik' => ['nullable', 'numeric', 'min:0'],
+                'barisNadi' => ['nullable', 'numeric', 'min:0'],
+                'barisRr' => ['nullable', 'numeric', 'min:0'],
+                'barisSuhu' => ['nullable', 'numeric', 'min:0'],
+                'barisDjj' => ['nullable', 'numeric', 'min:0'],
                 'barisHis' => ['nullable', 'string', 'max:100'],
-                'barisEwsScore' => ['nullable', 'numeric'],
+                'barisEwsScore' => ['nullable', 'numeric', 'min:0'],
                 'barisObatKeterangan' => ['nullable', 'string', 'max:255'],
             ],
             [
@@ -237,6 +238,13 @@ new class extends Component {
                 'barisSuhu.numeric' => ':attribute harus berupa angka.',
                 'barisDjj.numeric' => ':attribute harus berupa angka.',
                 'barisEwsScore.numeric' => ':attribute harus berupa angka.',
+                'barisSistolik.min' => ':attribute tidak boleh kurang dari 0.',
+                'barisDiastolik.min' => ':attribute tidak boleh kurang dari 0.',
+                'barisNadi.min' => ':attribute tidak boleh kurang dari 0.',
+                'barisRr.min' => ':attribute tidak boleh kurang dari 0.',
+                'barisSuhu.min' => ':attribute tidak boleh kurang dari 0.',
+                'barisDjj.min' => ':attribute tidak boleh kurang dari 0.',
+                'barisEwsScore.min' => ':attribute tidak boleh kurang dari 0.',
                 'barisHis.max' => ':attribute maksimal :max karakter.',
                 'barisObatKeterangan.max' => ':attribute maksimal :max karakter.',
             ],
@@ -254,8 +262,13 @@ new class extends Component {
             ],
         );
 
-        $rows = $this->normalizeRows($this->newForm);
-        $rows[] = [
+        // Jam saja belum berarti ada hasil observasi — jangan sampai baris kosong ikut tersimpan.
+        if (!$this->adaBarisBelumDitambahkan()) {
+            $this->dispatch('toast', type: 'error', message: 'Isi minimal satu hasil observasi.');
+            return false;
+        }
+
+        $barisBaru = [
             'jam'            => $this->barisJam,
             'sistolik'       => $this->barisSistolik,
             'diastolik'      => $this->barisDiastolik,
@@ -269,9 +282,17 @@ new class extends Component {
             'petugas'        => auth()->user()->myuser_name ?? '',
             'petugasCode'    => auth()->user()->myuser_code ?? '',
         ];
-        $this->newForm['rows'] = $this->urutKronologis($rows);
 
-        $this->resetBarisInput();
+        $tersimpan = $this->simpanPerubahanBaris(
+            fn(array $rows) => [...$rows, $barisBaru],
+            'Tambah titik-waktu ' . $this->barisJam,
+            'Titik-waktu tersimpan.',
+        );
+        if ($tersimpan) {
+            $this->resetBarisInput();
+        }
+
+        return $tersimpan;
     }
 
     public function hapusBaris(int $index): void
@@ -279,9 +300,52 @@ new class extends Component {
         if ($this->isFormLocked || $this->viewOnly) {
             return;
         }
-        $rows = $this->normalizeRows($this->newForm);
-        unset($rows[$index]);
-        $this->newForm['rows'] = array_values($rows);
+        $barisDihapus = $this->normalizeRows($this->newForm)[$index] ?? null;
+        if (!$barisDihapus) {
+            return;
+        }
+
+        // Dicocokkan lewat ISI baris, bukan nomor urut: petugas lain bisa baru saja menambah baris.
+        $this->simpanPerubahanBaris(
+            function (array $rows) use ($barisDihapus) {
+                $posisi = array_search($barisDihapus, $rows);
+                if ($posisi !== false) {
+                    unset($rows[$posisi]);
+                }
+                return array_values($rows);
+            },
+            'Hapus titik-waktu ' . ($barisDihapus['jam'] ?: '-'),
+            'Titik-waktu dihapus.',
+        );
+    }
+
+    /** Tambah/hapus baris langsung tersimpan sebagai draft; isian lain di formulir ikut tersimpan. */
+    private function simpanPerubahanBaris(callable $ubahRows, string $logVerb, string $pesan): bool
+    {
+        $key = $this->editingKey ?: Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+
+        try {
+            $this->persistEntry($key, false, $logVerb, $ubahRows);
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+            return false;
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan titik-waktu: ' . $e->getMessage());
+            return false;
+        }
+
+        $this->editingKey = $key;
+        $this->dispatch('observasi-persalinan-ri-bersih');
+        $this->dispatch('toast', type: 'success', message: $pesan);
+
+        return true;
+    }
+
+    /** Tombol × di baris isian. */
+    public function batalBaris(): void
+    {
+        $this->resetBarisInput();
+        $this->resetValidation();
     }
 
     private function resetBarisInput(): void
@@ -360,11 +424,13 @@ new class extends Component {
     }
 
     // Simpan entri (add/update by createdAt) dengan status $finalized. Dipakai draft & kunci.
-    private function persistEntry(string $key, bool $finalized, string $logVerb): void
+    // Baris titik-waktu SELALU diambil dari DB (bukan dari layar) lalu diubah lewat $ubahRows, supaya
+    // baris yang baru ditambahkan petugas lain di lembar yang sama tidak tertimpa.
+    private function persistEntry(string $key, bool $finalized, string $logVerb, ?callable $ubahRows = null): void
     {
         $entry = $this->buildEntry($key, $finalized);
 
-        DB::transaction(function () use ($entry, $key, $logVerb) {
+        DB::transaction(function () use ($entry, $key, $logVerb, $ubahRows) {
             $this->lockRIRow($this->riHdrNo);
 
             $fresh = $this->findDataRI($this->riHdrNo) ?: [];
@@ -377,6 +443,11 @@ new class extends Component {
 
             $list = $fresh[$this->jsonKey];
             $idx = collect($list)->search(fn($it) => ($it['createdAt'] ?? '') === $key);
+            if ($idx === false && $this->editingKey) {
+                throw new \RuntimeException('Lembar ini sudah dihapus petugas lain, simpan dibatalkan.');
+            }
+            $rowsTersimpan = $idx === false ? [] : $this->normalizeRows($list[$idx]);
+            $entry['rows'] = $this->urutKronologis($ubahRows ? $ubahRows($rowsTersimpan) : $rowsTersimpan);
             if ($idx === false) {
                 $list[] = $entry;
             } else {
@@ -389,8 +460,9 @@ new class extends Component {
 
             $this->updateJsonRI((int) $this->riHdrNo, $fresh);
             $this->muatDariDokumen($fresh);
+            $this->newForm['rows'] = $entry['rows'];
 
-            $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Observasi Persalinan — ' . (($entry['jam'] ?? '') ?: '-') . ' (' . $key . ')', 'MR');
+            $this->appendAdminLogRI((int) $this->riHdrNo, $logVerb . ' Observasi Persalinan (' . $key . ')', 'MR');
         });
     }
 
@@ -421,7 +493,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaObservasiInti()) {
@@ -453,7 +525,7 @@ new class extends Component {
             return;
         }
         if ($this->adaBarisBelumDitambahkan()) {
-            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum ditambahkan. Tekan Tambah atau kosongkan dulu.');
+            $this->dispatch('toast', type: 'error', message: 'Masih ada baris yang diketik tapi belum tersimpan. Tekan Enter di kolom terakhir, atau kosongkan dengan tombol ×.');
             return;
         }
         if (!$this->adaObservasiInti()) {
@@ -816,37 +888,36 @@ new class extends Component {
                                             <table class="ds-table">
                                                 <thead>
                                                     <tr>
-                                                        <th class="whitespace-nowrap ds-c w-10">No</th>
-                                                        <th class="whitespace-nowrap">Tgl / Jam</th>
-                                                        <th class="whitespace-nowrap">TD (mmHg)</th>
-                                                        <th class="whitespace-nowrap">Nadi</th>
-                                                        <th class="whitespace-nowrap">RR</th>
-                                                        <th class="whitespace-nowrap">Suhu</th>
-                                                        <th class="whitespace-nowrap">DJJ</th>
-                                                        <th class="whitespace-nowrap">His</th>
-                                                        <th class="whitespace-nowrap">EWS</th>
-                                                        <th class="whitespace-nowrap">Obat / Drip / Keterangan</th>
-                                                        <th class="whitespace-nowrap">Petugas</th>
+                                                        <th class="ds-c w-10">No</th>
+                                                        <th class="w-48">Tgl / Jam &amp; Petugas</th>
+                                                        <th>Tanda Vital</th>
+                                                        <th>DJJ / His</th>
+                                                        <th>Obat / Drip / Keterangan</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
                                                     @forelse ($barisLembar as $nomorBaris => $barisDetail)
                                                         <tr>
                                                             <td class="ds-c ds-td-meta">{{ $nomorBaris + 1 }}</td>
-                                                            <td class="ds-td-strong">{{ ($barisDetail['jam'] ?? '') ?: '-' }}</td>
-                                                            <td>{{ filled($barisDetail['sistolik'] ?? '') || filled($barisDetail['diastolik'] ?? '') ? ($barisDetail['sistolik'] ?? '-') . '/' . ($barisDetail['diastolik'] ?? '-') : '-' }}</td>
-                                                            <td>{{ ($barisDetail['nadi'] ?? '') ?: '-' }}</td>
-                                                            <td>{{ ($barisDetail['rr'] ?? '') ?: '-' }}</td>
-                                                            <td>{{ ($barisDetail['suhu'] ?? '') ?: '-' }}</td>
-                                                            <td>{{ ($barisDetail['djj'] ?? '') ?: '-' }}</td>
-                                                            <td>{{ ($barisDetail['his'] ?? '') ?: '-' }}</td>
-                                                            <td>{{ ($barisDetail['ewsScore'] ?? '') ?: '-' }}</td>
-                                                            <td>{{ ($barisDetail['obatKeterangan'] ?? '') ?: '-' }}</td>
-                                                            <td class="ds-td-meta">{{ ($barisDetail['petugas'] ?? '') ?: '-' }}</td>
+                                                            <td>
+                                                                <div class="ds-td-strong !text-base">{{ ($barisDetail['jam'] ?? '') ?: '-' }}</div>
+                                                                <div class="ds-td-meta !text-sm">{{ ($barisDetail['petugas'] ?? '') ?: '-' }}</div>
+                                                            </td>
+                                                            <td>
+                                                                <x-modul-dokumen.nilai-berlabel :isi="[
+                                                                    'TD' => [filled($barisDetail['sistolik'] ?? '') || filled($barisDetail['diastolik'] ?? '') ? (($barisDetail['sistolik'] ?? '') ?: '-') . '/' . (($barisDetail['diastolik'] ?? '') ?: '-') : '', 'mmHg'],
+                                                                    'Nadi' => [$barisDetail['nadi'] ?? '', 'x/mnt'],
+                                                                    'RR' => [$barisDetail['rr'] ?? '', 'x/mnt'],
+                                                                    'Suhu' => [$barisDetail['suhu'] ?? '', '°C'],
+                                                                    'EWS' => $barisDetail['ewsScore'] ?? '',
+                                                                ]" />
+                                                            </td>
+                                                            <td><x-modul-dokumen.nilai-berlabel :isi="['DJJ' => [$barisDetail['djj'] ?? '', 'x/mnt'], 'His' => $barisDetail['his'] ?? '']" /></td>
+                                                            <td class="!text-base">{{ ($barisDetail['obatKeterangan'] ?? '') ?: '-' }}</td>
                                                         </tr>
                                                     @empty
                                                         <tr>
-                                                            <td colspan="11" class="ds-c italic text-muted-soft">Lembar ini belum berisi baris titik-waktu.</td>
+                                                            <td colspan="5" class="ds-c italic text-muted-soft">Lembar ini belum berisi baris titik-waktu.</td>
                                                         </tr>
                                                     @endforelse
                                                 </tbody>
@@ -921,80 +992,94 @@ new class extends Component {
 
                         {{-- Titik-waktu observasi — input MENYATU dengan tabel (satu baris, kolom sejajar) --}}
                         <x-border-form title="Observasi (Titik-Waktu)">
-                            <div class="space-y-2">
+                            <div class="space-y-3">
+                                @if (!$formReadOnly)
+                                    <x-modul-dokumen.kotak-entri simpan="tambahBaris" batal="batalBaris" wire:key="observasi-baris-entri"
+                                        class="grid-cols-2 sm:grid-cols-4 min-[1360px]:grid-cols-[14.5rem_auto_repeat(6,5.5rem)_minmax(0,1fr)_auto]">
+                                        <div class="col-span-2 min-[1360px]:col-span-1">
+                                            <x-input-label value="Tgl / Jam" required />
+                                            <div class="flex gap-1 mt-1">
+                                                <x-text-input wire:model="barisJam" x-on:keydown.enter="if (!$el.value.trim()) $wire.setNow()" placeholder="dd/mm/yyyy HH:mm:ss" :error="$errors->has('barisJam')" class="w-full !px-2" />
+                                                <x-now-button wire:click="setNow" x-on:click="fokus(1)" class="!p-2 shrink-0" />
+                                            </div>
+                                            <x-input-error :messages="$errors->get('barisJam')" class="mt-1" />
+                                        </div>
+                                        <div>
+                                            <x-input-label value="TD (mmHg)" />
+                                            <div class="flex items-center gap-1 mt-1">
+                                                <x-text-input type="number" wire:model="barisSistolik" :error="$errors->has('barisSistolik')" class="w-full !px-2 min-[1360px]:w-[5.5rem]" placeholder="120" />
+                                                <span class="text-muted-soft">/</span>
+                                                <x-text-input type="number" wire:model="barisDiastolik" :error="$errors->has('barisDiastolik')" class="w-full !px-2 min-[1360px]:w-[5.5rem]" placeholder="80" />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <x-input-label value="Nadi (x/mnt)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" wire:model="barisNadi" :error="$errors->has('barisNadi')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div>
+                                            <x-input-label value="RR (x/mnt)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" wire:model="barisRr" :error="$errors->has('barisRr')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div>
+                                            <x-input-label value="Suhu (°C)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" step="0.1" wire:model="barisSuhu" :error="$errors->has('barisSuhu')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div>
+                                            <x-input-label value="DJJ (x/mnt)" class="whitespace-nowrap" />
+                                            <x-text-input type="number" wire:model="barisDjj" :error="$errors->has('barisDjj')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div>
+                                            <x-input-label value="His" />
+                                            <x-text-input wire:model="barisHis" :error="$errors->has('barisHis')" class="w-full mt-1 !px-2" placeholder="3x10/40" />
+                                        </div>
+                                        <div>
+                                            <x-input-label value="EWS" />
+                                            <x-text-input type="number" wire:model="barisEwsScore" :error="$errors->has('barisEwsScore')" class="w-full mt-1 !px-2" />
+                                        </div>
+                                        <div class="col-span-2 min-[1360px]:col-span-1">
+                                            <x-input-label value="Obat / Drip / Keterangan" />
+                                            <x-text-input wire:model="barisObatKeterangan" :error="$errors->has('barisObatKeterangan')" class="w-full mt-1 !px-2" placeholder="mis. RL 20 tpm" />
+                                        </div>
+                                        <x-slot:petunjuk>
+                                            <strong>Enter</strong> = pindah kolom (di Tgl / Jam yang kosong: isi waktu sekarang). <strong>Enter</strong> di kolom Keterangan = langsung tersimpan beserta nama petugasnya.
+                                        </x-slot:petunjuk>
+                                    </x-modul-dokumen.kotak-entri>
+                                @endif
+
                                 <div class="overflow-x-auto bg-canvas border rounded-2xl border-hairline dark:border-gray-700">
-                                    <table class="ds-table ds-table-entri min-w-[1180px]">
+                                    <table class="ds-table ds-table-entri min-w-[900px]">
                                         <thead>
                                             <tr>
                                                 <th class="ds-c w-10">No</th>
-                                                <th class="w-44">Tgl / Jam</th>
-                                                <th class="w-28">TD (mmHg)</th>
-                                                <th class="w-20">Nadi</th>
-                                                <th class="w-20">RR</th>
-                                                <th class="w-20">Suhu</th>
-                                                <th class="w-20">DJJ</th>
-                                                <th class="w-28">His</th>
-                                                <th class="w-20">EWS</th>
+                                                <th class="w-48">Tgl / Jam &amp; Petugas</th>
+                                                <th>Tanda Vital</th>
+                                                <th>DJJ / His</th>
                                                 <th>Obat / Drip / Keterangan</th>
-                                                <th class="w-36">Petugas</th>
                                                 <th class="ds-c w-24">Aksi</th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            @if (!$formReadOnly)
-                                                {{-- Baris ENTRI: sejajar kolom tabel, sekali Tambah langsung masuk daftar --}}
-                                                <tr class="align-top bg-surface-soft/70 dark:bg-gray-800/40">
-                                                    <td class="ds-c ds-td-meta">+</td>
-                                                    <td>
-                                                        <div class="flex gap-1">
-                                                            <x-text-input wire:model="barisJam" placeholder="dd/mm/yyyy HH:mm:ss" :error="$errors->has('barisJam')" class="w-full px-2" />
-                                                            <x-now-button wire:click="setNow" class="!p-2 shrink-0" />
-                                                        </div>
-                                                        <x-input-error :messages="$errors->get('barisJam')" class="mt-1" />
-                                                    </td>
-                                                    <td>
-                                                        <div class="flex items-center gap-1">
-                                                            <x-text-input type="number" wire:model="barisSistolik" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisSistolik')" class="w-full px-1" placeholder="120" />
-                                                            <span class="text-muted-soft">/</span>
-                                                            <x-text-input type="number" wire:model="barisDiastolik" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisDiastolik')" class="w-full px-1" placeholder="80" />
-                                                        </div>
-                                                    </td>
-                                                    <td><x-text-input type="number" wire:model="barisNadi" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisNadi')" class="w-full px-1" /></td>
-                                                    <td><x-text-input type="number" wire:model="barisRr" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisRr')" class="w-full px-1" /></td>
-                                                    <td><x-text-input type="number" step="0.1" wire:model="barisSuhu" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisSuhu')" class="w-full px-1" /></td>
-                                                    <td><x-text-input type="number" wire:model="barisDjj" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisDjj')" class="w-full px-1" /></td>
-                                                    <td><x-text-input wire:model="barisHis" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisHis')" class="w-full px-1" placeholder="3x10/40" /></td>
-                                                    <td><x-text-input type="number" wire:model="barisEwsScore" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisEwsScore')" class="w-full px-1" /></td>
-                                                    <td><x-text-input wire:model="barisObatKeterangan" wire:keydown.enter.prevent="tambahBaris" :error="$errors->has('barisObatKeterangan')" class="w-full px-2" placeholder="mis. RL 20 tpm + Oksitosin 5 IU" /></td>
-                                                    <td class="ds-td-meta">{{ auth()->user()->myuser_name ?? '-' }}</td>
-                                                    <td class="ds-c">
-                                                        <x-primary-button type="button" wire:click="tambahBaris" wire:loading.attr="disabled" wire:target="tambahBaris" class="justify-center gap-1 w-full">
-                                                            <span wire:loading.remove wire:target="tambahBaris" class="flex items-center gap-1">
-                                                                <x-ikon nama="tambah" />
-                                                                Tambah
-                                                            </span>
-                                                            <span wire:loading wire:target="tambahBaris"><x-loading class="w-4 h-4" /></span>
-                                                        </x-primary-button>
-                                                    </td>
-                                                </tr>
-                                            @endif
-
                                             @forelse ($newForm['rows'] ?? [] as $nomor => $baris)
                                                 <tr wire:key="observasi-baris-{{ $nomor }}">
                                                     <td class="ds-c ds-td-meta">{{ $nomor + 1 }}</td>
-                                                    <td class="ds-td-strong">{{ ($baris['jam'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ filled($baris['sistolik'] ?? '') || filled($baris['diastolik'] ?? '') ? ($baris['sistolik'] ?? '-') . '/' . ($baris['diastolik'] ?? '-') : '-' }}</td>
-                                                    <td>{{ ($baris['nadi'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['rr'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['suhu'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['djj'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['his'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['ewsScore'] ?? '') ?: '-' }}</td>
-                                                    <td>{{ ($baris['obatKeterangan'] ?? '') ?: '-' }}</td>
-                                                    <td class="ds-td-meta">{{ ($baris['petugas'] ?? '') ?: '-' }}</td>
+                                                    <td>
+                                                        <div class="ds-td-strong !text-base">{{ ($baris['jam'] ?? '') ?: '-' }}</div>
+                                                        <div class="ds-td-meta !text-sm">{{ ($baris['petugas'] ?? '') ?: '-' }}</div>
+                                                    </td>
+                                                    <td>
+                                                        <x-modul-dokumen.nilai-berlabel :isi="[
+                                                            'TD' => [filled($baris['sistolik'] ?? '') || filled($baris['diastolik'] ?? '') ? (($baris['sistolik'] ?? '') ?: '-') . '/' . (($baris['diastolik'] ?? '') ?: '-') : '', 'mmHg'],
+                                                            'Nadi' => [$baris['nadi'] ?? '', 'x/mnt'],
+                                                            'RR' => [$baris['rr'] ?? '', 'x/mnt'],
+                                                            'Suhu' => [$baris['suhu'] ?? '', '°C'],
+                                                            'EWS' => $baris['ewsScore'] ?? '',
+                                                        ]" />
+                                                    </td>
+                                                    <td><x-modul-dokumen.nilai-berlabel :isi="['DJJ' => [$baris['djj'] ?? '', 'x/mnt'], 'His' => $baris['his'] ?? '']" /></td>
+                                                    <td class="!text-base">{{ ($baris['obatKeterangan'] ?? '') ?: '-' }}</td>
                                                     <td class="ds-c">
                                                         @if (!$formReadOnly)
-                                                            <x-hapus-button :action="'hapusBaris(' . $nomor . ')'" title="Hapus Baris" :message="'Yakin hapus baris titik-waktu ' . (($baris['jam'] ?? '') ?: 'ini') . ' dari lembar?'" />
+                                                            <x-hapus-button :action="'hapusBaris(' . $nomor . ')'" title="Hapus Baris" :message="'Yakin hapus baris titik-waktu ' . (($baris['jam'] ?? '') ?: 'ini') . '? Baris langsung terhapus dari lembar tersimpan.'" />
                                                         @else
                                                             <span class="text-muted-soft">—</span>
                                                         @endif
@@ -1002,15 +1087,12 @@ new class extends Component {
                                                 </tr>
                                             @empty
                                                 <tr>
-                                                    <td colspan="12" class="ds-c italic text-muted-soft">Belum ada baris titik-waktu observasi.</td>
+                                                    <td colspan="6" class="ds-c italic text-muted-soft">Belum ada baris titik-waktu observasi.</td>
                                                 </tr>
                                             @endforelse
                                         </tbody>
                                     </table>
                                 </div>
-                                @if (!$formReadOnly)
-                                    <p class="text-xs text-muted-soft">Isi baris paling atas lalu klik <strong>Tambah</strong> (atau tekan Enter). Petugas penambah baris ikut tercatat.</p>
-                                @endif
                             </div>
                         </x-border-form>
 
