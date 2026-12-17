@@ -67,7 +67,7 @@ Lihat [§4](#4-laporan-sirs-online-rl).
 | **Kunjungan RJ / UGD per Hak Kelas**, **Rawat Inap per Hak Kelas** | Pasien BPJS menurut hak kelas 1/2/3 di SEP; RI juga menghitung yang **naik kelas** | Tahunan / Multi-Tahun |
 | **Task ID Antrian RJ** | Waktu pelayanan BPJS Antrol (Task 1–7) per kunjungan; bisa disaring hanya yang belum lengkap | Bulanan |
 | **Task ID Antrian UGD** | Waktu datang → periksa → apotek → obat selesai | Bulanan |
-| **Evaluasi Dokter Harian RJ** | Per dokter: jumlah pasien dibanding kuota jadwal, lama pasien di poli (Task 4 → 5), dan waktu per pasien; klik baris untuk daftar pasiennya | Harian |
+| **Evaluasi Dokter Harian RJ** | Per dokter: jumlah pasien dibanding kuota jadwal, jam mulai & selesai dibanding jadwal, lama pasien di poli (Task 4 → 5), dan waktu per pasien; klik baris untuk daftar pasiennya | Harian |
 | **Evaluasi Rujukan Keluar** | Rujukan keluar dari VClaim BPJS: poli & dokter perujuk, faskes tujuan, diagnosa | Rentang tanggal |
 | **Evaluasi Rujukan Masuk** | Rujukan masuk RJ: faskes perujuk, poli penerima, diagnosa | Rentang tanggal |
 | **Monitoring Pengiriman SATUSEHAT** | Kunjungan yang sudah/belum terkirim per bulan, capaian kelengkapan | Bulanan |

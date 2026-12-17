@@ -21,6 +21,9 @@ new class extends Component {
     /** Batas outlier, sama dengan Laporan Task ID (4 jam). */
     private const DETIK_MAKSIMAL = 14400;
 
+    /** Selisih dengan jam jadwal sampai sekian detik masih dianggap sesuai jadwal (15 menit). */
+    private const DETIK_TOLERANSI_JADWAL = 900;
+
     public string $searchKeyword = ''; // nama dokter / poli
     public string $filterTanggal = ''; // dd/mm/yyyy
     public string $filterPoli = '';
@@ -74,7 +77,7 @@ new class extends Component {
             ->keys()
             ->merge($kunjunganList->keys())
             ->unique()
-            ->map(fn($kunci) => $this->susunBaris($kunci, $jadwalList->get($kunci), $kunjunganList->get($kunci, collect())))
+            ->map(fn($kunci) => $this->susunBaris($kunci, $jadwalList->get($kunci), $kunjunganList->get($kunci, collect()), $tanggal))
             ->filter(fn($row) => $keyword === '' || str_contains(mb_strtoupper($row['drName'] . ' ' . $row['poliDesc']), $keyword))
             ->sortBy([['poliDesc', 'asc'], ['drName', 'asc']])
             ->values();
@@ -132,7 +135,7 @@ new class extends Component {
         return Carbon::hasFormat($waktu, 'd/m/Y H:i:s') ? Carbon::createFromFormat('d/m/Y H:i:s', $waktu) : null;
     }
 
-    private function susunBaris(string $kunci, ?Collection $jadwalList, Collection $kunjunganList): array
+    private function susunBaris(string $kunci, ?Collection $jadwalList, Collection $kunjunganList, Carbon $tanggal): array
     {
         $identitas = $jadwalList?->first() ?? $kunjunganList->first();
         $dihitungList = $kunjunganList->where('dihitung', true);
@@ -143,23 +146,75 @@ new class extends Component {
         // Kurang dari separuh waktunya bisa dipakai → waktu per pasien tidak mewakili dokter itu.
         $waktuMewakili = $dihitungList->isNotEmpty() && $dihitungList->count() * 2 >= $jumlahSelesai;
 
+        $pasienPertama = $dihitungList->min('masukPoli');
+        $pasienTerakhir = $dihitungList->max('keluarPoli');
+        // Jadwal hari ini belum lewat → pasien terakhir belum tentu yang terakhir.
+        $masihPraktek = $jadwalList && Carbon::now()->lt($this->waktuJadwal($tanggal, $jadwalList->max('selesai_praktek')));
+
         return [
             'kunci' => $kunci,
             'poliDesc' => $identitas->poli_desc ?? '-',
             'drName' => $identitas->dr_name ?? '-',
-            'jamPraktek' => $jadwalList?->map(fn($row) => substr((string) $row->mulai_praktek, 0, 5) . '–' . substr((string) $row->selesai_praktek, 0, 5))->all() ?? [],
+            'sesiList' => $jadwalList?->map(fn($row) => [
+                'jam' => substr((string) $row->mulai_praktek, 0, 5) . '–' . substr((string) $row->selesai_praktek, 0, 5),
+                'kuota' => (int) $row->kuota,
+            ])->all() ?? [],
             'kuota' => $kuota,
             'jumlahPasien' => $jumlahPasien,
             'persenKuota' => $kuota ? (int) round(($jumlahPasien / $kuota) * 100) : null,
             'jumlahSelesai' => $jumlahSelesai,
             'jumlahDihitung' => $dihitungList->count(),
-            'pasienPertama' => $dihitungList->min('masukPoli')?->format('H:i'),
-            'pasienTerakhir' => $dihitungList->max('keluarPoli')?->format('H:i'),
+            'pasienPertama' => $pasienPertama?->format('H:i'),
+            'pasienTerakhir' => $pasienTerakhir?->format('H:i'),
+            'selisihMulai' => $this->selisihJadwal($pasienPertama, $jadwalList, 'mulai_praktek', $tanggal),
+            'selisihSelesai' => $masihPraktek ? null : $this->selisihJadwal($pasienTerakhir, $jadwalList, 'selesai_praktek', $tanggal),
             'rataDetik' => $dihitungList->avg('lamaDetik'),
             'detikTerpakai' => $waktuMewakili ? $detikTerpakai : null,
             'detikPerPasien' => $waktuMewakili ? $detikTerpakai / $dihitungList->count() : null,
             'kunjunganList' => $kunjunganList->sortBy(fn($row) => $row->masukPoli?->getTimestamp() ?? PHP_INT_MAX)->values(),
         ];
+    }
+
+    private function waktuJadwal(Carbon $tanggal, ?string $jam): Carbon
+    {
+        return $tanggal->copy()->setTimeFromTimeString($jam ?: '00:00:00');
+    }
+
+    /**
+     * Selisih waktu nyata dengan jadwal dalam detik: negatif = lebih awal, positif = lebih lambat.
+     * Dokter dengan dua sesi dibandingkan dengan sesi yang jamnya paling dekat.
+     */
+    private function selisihJadwal(?Carbon $waktu, ?Collection $jadwalList, string $kolomJam, Carbon $tanggal): ?int
+    {
+        if (!$waktu || !$jadwalList) {
+            return null;
+        }
+
+        return $jadwalList
+            ->filter(fn($row) => filled($row->{$kolomJam}))
+            ->map(fn($row) => $waktu->getTimestamp() - $this->waktuJadwal($tanggal, $row->{$kolomJam})->getTimestamp())
+            ->sortBy(fn($selisih) => abs($selisih))
+            ->first();
+    }
+
+    /** Kalimat selisih jadwal untuk satu ujung pelayanan; null = tidak bisa dibandingkan. */
+    public function keteranganJadwal(string $ujung, ?int $selisih): ?array
+    {
+        if ($selisih === null) {
+            return null;
+        }
+
+        $lama = $this->formatLama(abs($selisih));
+        $isMulai = $ujung === 'mulai';
+
+        return match (true) {
+            abs($selisih) <= self::DETIK_TOLERANSI_JADWAL => ['teks' => ucfirst($ujung) . ' sesuai jadwal', 'warna' => 'text-emerald-700 dark:text-emerald-300'],
+            $selisih < 0 => ['teks' => ucfirst($ujung) . " {$lama} lebih awal", 'warna' => 'text-muted'],
+            default => [
+                'teks' => $isMulai ? "Mulai terlambat {$lama}" : "Selesai lewat {$lama}",
+                'warna' => $isMulai ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-300',
+            ],
+        };
     }
 
     /**
@@ -336,7 +391,7 @@ new class extends Component {
                                 <th class="px-3 py-3 whitespace-nowrap">Jadwal</th>
                                 <th class="px-3 py-3 text-right whitespace-nowrap">Pasien / Kuota</th>
                                 <th class="px-3 py-3 text-center whitespace-nowrap">Terisi</th>
-                                <th class="px-3 py-3 whitespace-nowrap">Pelayanan</th>
+                                <th class="px-3 py-3 whitespace-nowrap">Pelayanan vs Jadwal</th>
                                 <th class="px-3 py-3 text-right whitespace-nowrap">Lama di Poli</th>
                                 <th class="px-3 py-3 text-right whitespace-nowrap">Waktu per Pasien</th>
                             </tr>
@@ -357,8 +412,8 @@ new class extends Component {
                                         <div class="text-muted">{{ $row['poliDesc'] }}</div>
                                     </td>
                                     <td class="px-3 py-3 align-top whitespace-nowrap text-body dark:text-gray-300">
-                                        @forelse ($row['jamPraktek'] as $jamPraktek)
-                                            <div>{{ $jamPraktek }}</div>
+                                        @forelse ($row['sesiList'] as $sesi)
+                                            <div>{{ $sesi['jam'] }} <span class="text-xs text-muted">· kuota {{ $sesi['kuota'] }}</span></div>
                                         @empty
                                             <span class="text-muted">Tidak ada jadwal</span>
                                         @endforelse
@@ -379,9 +434,13 @@ new class extends Component {
                                     </td>
                                     <td class="px-3 py-3 align-top whitespace-nowrap text-body dark:text-gray-300">
                                         @if ($row['pasienPertama'])
-                                            <div>{{ $row['pasienPertama'] }}–{{ $row['pasienTerakhir'] }}</div>
+                                            <div>{{ $row['pasienPertama'] }}–{{ $row['pasienTerakhir'] }} <span class="text-xs text-muted">· {{ $row['jumlahSelesai'] }} dilayani</span></div>
+                                            @foreach (array_filter([$this->keteranganJadwal('mulai', $row['selisihMulai']), $this->keteranganJadwal('selesai', $row['selisihSelesai'])]) as $keterangan)
+                                                <div class="text-xs {{ $keterangan['warna'] }}">{{ $keterangan['teks'] }}</div>
+                                            @endforeach
+                                        @else
+                                            <span class="text-xs text-muted">{{ $row['jumlahSelesai'] }} dilayani</span>
                                         @endif
-                                        <div class="text-xs text-muted">{{ $row['jumlahSelesai'] }} keluar poli</div>
                                     </td>
                                     <td class="px-3 py-3 text-right align-top whitespace-nowrap">
                                         <div class="font-semibold text-ink dark:text-gray-100">{{ $this->formatLama($row['rataDetik']) }}</div>
@@ -449,6 +508,7 @@ new class extends Component {
                 <div class="px-4 py-2 space-y-1 text-xs border-t border-hairline text-muted dark:border-gray-700">
                     <p><span class="font-semibold">Lama di Poli</span>: rata-rata Task 4 → Task 5. Termasuk waktu menunggu di dalam poli bila beberapa pasien dimasukkan bersamaan. Di bawah 1 menit dan di atas 4 jam tidak dihitung.</p>
                     <p><span class="font-semibold">Waktu per Pasien</span>: lama poli terpakai (selama ada pasien di dalam) dibagi jumlah pasien, perkiraan waktu dokter untuk satu pasien. Kosong bila lebih dari separuh pasiennya tidak dihitung.</p>
+                    <p><span class="font-semibold">Pelayanan vs Jadwal</span>: pasien pertama masuk poli dan pasien terakhir keluar poli, dibanding jam jadwal. Selisih sampai 15 menit dianggap sesuai. Dilayani = sudah masuk dan keluar poli.</p>
                     <p><span class="font-semibold">Kuota</span> diambil dari jadwal dokter yang berlaku sekarang; dokter dengan dua sesi dijumlah.</p>
                 </div>
             </div>
