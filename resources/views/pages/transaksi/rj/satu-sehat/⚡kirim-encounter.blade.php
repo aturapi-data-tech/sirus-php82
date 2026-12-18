@@ -12,6 +12,7 @@ use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Support\IhsPasienSatuSehat;
 use App\Http\Traits\SATUSEHAT\EncounterTrait;
 use App\Support\Terminologi\DischargeDisposition;
+use App\Support\Terminologi\EncounterNovelty;
 
 new class extends Component {
     // EmrUGDTrait HANYA untuk transferKeUgd() (baca Jam Datang UGD tujuan) — pola sama
@@ -95,6 +96,29 @@ new class extends Component {
         );
     }
 
+    /**
+     * Jam pasien masuk ruang periksa = TaskId4 (mulai dilayani poli), dari JSON kunjungan.
+     * Dulu in-progress memakai rjDate (jam daftar), sehingga waktu tunggu poli hilang di SATUSEHAT.
+     */
+    private function jamMasukRuang(array $dataRJ): string
+    {
+        return trim((string) ($dataRJ['taskIdPelayanan']['taskId4'] ?? ''));
+    }
+
+    /**
+     * Kirim status in-progress. Jam = TaskId4, dijepit agar tidak mendahului jam daftar
+     * (data waktu bisa tak rapi; SATUSEHAT menolak riwayat status yang mundur).
+     */
+    private function kirimMasukRuang(array &$satuSehat, string $jamMasukRuang, Carbon $rjDate, string $locationId): void
+    {
+        $mulaiIso = $this->waktuTerakhir($rjDate->toIso8601String(), $this->parseDate($jamMasukRuang)->toIso8601String());
+        $this->startRoomEncounter($satuSehat['encounterId'], [
+            'startDate' => $mulaiIso,
+            'locationId' => $locationId,
+        ]);
+        $satuSehat['encounterInProgress'] = true;
+    }
+
     #[Computed]
     public function pratinjau(): array
     {
@@ -104,6 +128,7 @@ new class extends Component {
 
         $data = $this->findDataRJ($this->rjNo);
         $tanggal = trim((string) ($data['rjDate'] ?? ''));
+        $jamMasukRuang = $this->jamMasukRuang($data);
 
         return [
             ['label' => 'Pasien', 'nilai' => (string) ($data['regName'] ?? '-'),
@@ -111,8 +136,12 @@ new class extends Component {
             ['label' => 'Dokter', 'nilai' => (string) ($data['drDesc'] ?? '-')],
             ['label' => 'Waktu mulai (period.start)',
              'nilai' => $tanggal ?: '(KOSONG — Kirim akan ditolak)',
-             'ket' => $tanggal ? 'dibekukan di SATUSEHAT begitu Encounter terbentuk' : 'betulkan dulu di pendaftaran'],
+             'ket' => $tanggal ? 'status arrived (jam pendaftaran); dibekukan di SATUSEHAT begitu Encounter terbentuk' : 'betulkan dulu di pendaftaran'],
+            ['label' => 'Masuk ruang periksa (in-progress)',
+             'nilai' => $jamMasukRuang ?: '(belum ada TaskId4)',
+             'ket' => $jamMasukRuang ? 'TaskId4: mulai dilayani poli' : 'dikirim menyusul begitu pasien dipanggil poli'],
             ['label' => 'Kelas kunjungan', 'nilai' => 'AMB (rawat jalan)'],
+            ...EncounterNovelty::ringkas(EncounterNovelty::rawatJalan($data)),
         ];
     }
 
@@ -232,6 +261,14 @@ new class extends Component {
 
             $rjDate = $this->parseDate($tanggalKunjungan);
 
+            if (!empty($satuSehat['encounterId']) && !empty($satuSehat['encounterInProgress'])) {
+                $this->dispatch('toast', type: 'info', message: 'Encounter sudah terkirim (datang + masuk ruang periksa).');
+                return;
+            }
+
+            // Status pengunjung baru/lama dari JSON kunjungan (toggle Pasien Baru di pendaftaran).
+            $kebaruan = EncounterNovelty::rawatJalan($dataRJ);
+
             if (empty($satuSehat['encounterId'])) {
                 $respons = $this->createNewEncounter([
                     'encounterId' => 'RJ-' . $rjNo,
@@ -242,16 +279,25 @@ new class extends Component {
                     'locationId' => $locationId,
                     'class_code' => 'AMB',
                     'startDate' => $rjDate->toIso8601String(),
+                    'kebaruan' => $kebaruan,
                 ]);
                 $satuSehat['encounterId'] = $respons['id'] ?? null;
+                $satuSehat['kebaruan'] = $kebaruan;
+                // Simpan SEGERA: bila langkah in-progress di bawah gagal, id ini tetap tercatat
+                // dan kirim ulang tidak membuat Encounter kedua.
+                $this->saveResult($rjNo, $dataRJ, $satuSehat);
             }
 
-            if (!empty($satuSehat['encounterId']) && empty($satuSehat['encounterInProgress'])) {
-                $this->startRoomEncounter($satuSehat['encounterId'], [
-                    'startDate' => $rjDate->toIso8601String(),
-                    'locationId' => $locationId,
-                ]);
-                $satuSehat['encounterInProgress'] = true;
+            // in-progress hanya bila TaskId4 sudah tercatat — belum dipanggil poli = menyusul.
+            $jamMasukRuang = $this->jamMasukRuang($dataRJ);
+            if (!empty($satuSehat['encounterId']) && $jamMasukRuang === '') {
+                $this->dispatch('toast', type: 'info',
+                    message: 'Encounter terkirim (status datang): ' . $satuSehat['encounterId'] . '. Masuk ruang periksa menyusul setelah TaskId4 (pasien dipanggil poli) tercatat — tekan Kirim lagi.');
+                $this->dispatch('rj-satu-sehat.refresh', rjNo: $rjNo);
+                return;
+            }
+            if (!empty($satuSehat['encounterId'])) {
+                $this->kirimMasukRuang($satuSehat, $jamMasukRuang, $rjDate, $locationId);
             }
 
             $this->saveResult($rjNo, $dataRJ, $satuSehat);
@@ -283,6 +329,21 @@ new class extends Component {
             if (!empty($satuSehat['encounterFinished'])) {
                 $this->dispatch('toast', type: 'info', message: 'Encounter sudah finished.');
                 return;
+            }
+
+            // Belum masuk ruang periksa (TaskId4 belum ada saat Kirim): lengkapi dulu sebelum finish.
+            // TaskId4 tetap kosong → cadangan jam daftar (data, bukan jam sekarang), dengan peringatan.
+            $catatanMasukRuang = '';
+            if (empty($satuSehat['encounterInProgress'])) {
+                $tanggalKunjungan = trim((string) ($dataRJ['rjDate'] ?? ''));
+                $jamMasukRuang = $this->jamMasukRuang($dataRJ) ?: $tanggalKunjungan;
+                if ($this->jamMasukRuang($dataRJ) === '') {
+                    $catatanMasukRuang = ' Catatan: TaskId4 kosong, jam masuk ruang periksa = jam daftar.';
+                }
+                $poliId = $dataRJ['poliId'] ?? '';
+                $locationId = $poliId ? (string) (DB::table('rsmst_polis')->where('poli_id', $poliId)->value('poli_uuid') ?? '') : '';
+                $this->kirimMasukRuang($satuSehat, $jamMasukRuang, $this->parseDate($tanggalKunjungan), $locationId);
+                $this->saveResult($rjNo, $dataRJ, $satuSehat);
             }
 
             // Waktu selesai = jam layanan berakhir, bukan now() (jam petugas mengklik):
@@ -323,14 +384,20 @@ new class extends Component {
                 $encounterTersimpan['hospitalization']['dischargeDisposition'] = $caraKeluar;
             }
 
+            // Status pengunjung ikut dilengkapi — Encounter yang terbentuk sebelum extension
+            // ini dipakai jadi ikut membawanya. Nilai yang sudah dikirim saat create dipakai lagi.
+            $kebaruan = $satuSehat['kebaruan'] ?? EncounterNovelty::rawatJalan($dataRJ);
+            $encounterTersimpan = $this->pasangKebaruan($encounterTersimpan, $kebaruan);
+            $satuSehat['kebaruan'] = $kebaruan;
+
             $this->makeRequest('put', "Encounter/{$satuSehat['encounterId']}", $encounterTersimpan);
 
             $satuSehat['encounterFinished'] = true;
 
             $this->saveResult($rjNo, $dataRJ, $satuSehat);
             $caraKeluar !== null
-                ? $this->dispatch('toast', type: 'success', message: 'Encounter finished — cara keluar: ' . $caraKeluar['text'] . '.')
-                : $this->dispatch('toast', type: 'warning', message: 'Encounter finished, tapi TANPA cara keluar: Tindak Lanjut di Perencanaan belum diisi.');
+                ? $this->dispatch('toast', type: $catatanMasukRuang === '' ? 'success' : 'warning', message: 'Encounter finished — cara keluar: ' . $caraKeluar['text'] . '.' . $catatanMasukRuang)
+                : $this->dispatch('toast', type: 'warning', message: 'Encounter finished, tapi TANPA cara keluar: Tindak Lanjut di Perencanaan belum diisi.' . $catatanMasukRuang);
             $this->dispatch('rj-satu-sehat.refresh', rjNo: $rjNo);
         } catch (\Throwable $e) {
             $this->dispatch('toast', type: 'error', message: 'Finish Encounter gagal: ' . $e->getMessage());
@@ -407,15 +474,18 @@ new class extends Component {
                         <div class="mt-1 font-mono text-xs text-success dark:text-success">
                             ID: {{ $encounterId }}
                         </div>
+                        @if (!$encounterInProgress)
+                            <div class="text-xs text-warning-deep dark:text-amber-200">Status datang terkirim — masuk ruang periksa menunggu TaskId4.</div>
+                        @endif
                     @endif
                 </div>
             </div>
             <x-primary-button type="button" wire:click="kirimForCurrent" wire:loading.attr="disabled"
-                class="!bg-teal-600 hover:!bg-teal-700 {{ !empty($encounterId) ? '!bg-emerald-600' : '' }}">
+                class="!bg-teal-600 hover:!bg-teal-700 {{ !empty($encounterId) && $encounterInProgress ? '!bg-emerald-600' : '' }}">
                 <span wire:loading.remove wire:target="kirimForCurrent,kirim">
                     <span class="inline-flex items-center gap-1.5">
-                        <x-satu-sehat.ikon-tombol :selesai="!empty($encounterId)" jenis="kirim" />
-                        {{ !empty($encounterId) ? 'Terkirim' : 'Kirim' }}
+                        <x-satu-sehat.ikon-tombol :selesai="!empty($encounterId) && $encounterInProgress" jenis="kirim" />
+                        {{ empty($encounterId) ? 'Kirim' : ($encounterInProgress ? 'Terkirim' : 'Kirim Masuk Ruang') }}
                     </span>
                 </span>
                 <span wire:loading wire:target="kirimForCurrent,kirim"><x-loading />...</span>

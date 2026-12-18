@@ -132,7 +132,7 @@ trait KirimRawatJalanTrait
         try {
             if (empty($ss['encounterId'])) {
                 $encRes = $this->createNewEncounter([
-                    'encounterId'      => 'RJ-' . ($dataRJ['rjNo'] ?? uniqid()),
+                    'encounterId'      => 'RJ-' . ($dataRJ['rjNo'] ?? ''),
                     'patientId'        => $patientId,
                     'patientName'      => $patientName,
                     'practitionerId'   => $practitionerId,

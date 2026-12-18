@@ -37,6 +37,12 @@ trait EncounterTrait
                 $data['kelasLayanan']['code'], $data['kelasLayanan']['display']);
         }
 
+        // Opsional: status pengunjung baru/lama — ['EncounterToFacility' => 'new', ...]
+        // (App\Support\Terminologi\EncounterNovelty).
+        if (!empty($data['kebaruan'])) {
+            $payload = $this->pasangKebaruan($payload, $data['kebaruan']);
+        }
+
         // Opsional: Encounter ini terjadi karena permintaan resmi — id ServiceRequest
         // (mis. rujukan rawat inap dari IGD, lihat RujukanRawatInapTrait).
         if (!empty($data['basedOn'])) {
@@ -77,6 +83,30 @@ trait EncounterTrait
                 $encounter['location'][$indeks]['extension'][] = $extension;
             }
         }
+
+        return $encounter;
+    }
+
+    /**
+     * Pasang/ganti extension status pengunjung (EncounterToFacility / EncounterToSpecialty /
+     * EncounterToEpisode, valueCode new|returning|unknown). Dipakai saat create dan saat
+     * finish (Encounter lama yang terbentuk sebelum extension ini ada ikut dilengkapi).
+     *
+     * @param  array<string, string> $kebaruan nama extension => valueCode
+     */
+    public function pasangKebaruan(array $encounter, array $kebaruan): array
+    {
+        $urlDasar = \App\Support\Terminologi\EncounterNovelty::URL_DASAR;
+        $urlBaruList = array_map(fn($nama) => $urlDasar . $nama, array_keys($kebaruan));
+
+        $extensionList = array_values(array_filter(
+            $encounter['extension'] ?? [],
+            fn($ext) => !in_array($ext['url'] ?? '', $urlBaruList, true)
+        ));
+        foreach ($kebaruan as $nama => $nilai) {
+            $extensionList[] = ['url' => $urlDasar . $nama, 'valueCode' => $nilai];
+        }
+        $encounter['extension'] = $extensionList;
 
         return $encounter;
     }
@@ -156,7 +186,11 @@ trait EncounterTrait
 
         // Identifier dengan sistem resmi SatuSehat
         $identifierSystem = 'http://sys-ids.kemkes.go.id/encounter/' . $this->organizationId;
-        $identifierValue  = $data['encounterId'] ?? uniqid('enc-');
+        // Nilai identifier WAJIB stabil per kunjungan (RJ-{rj_no}, UGD-{rj_no}, RI-{rihdr_no}):
+        // dulu cadangan uniqid() membuat kirim ulang tercatat sebagai kunjungan baru (dobel).
+        $identifierValue  = filled($data['encounterId'] ?? null)
+            ? (string) $data['encounterId']
+            : throw new \InvalidArgumentException('Parameter encounterId (identifier lokal kunjungan) wajib disertakan.');
 
         // Bangun payload
         $payload = [

@@ -82,6 +82,13 @@ racikan disebut **nama bahan** yang menghalangi supaya bisa langsung dilengkapi 
 RJ `taskId7` → `taskId5`; UGD `taskId7` → `perencanaan.pengkajianMedis.selesaiPemeriksaan`
 (task5 tak pernah dipakai UGD); RI `exitDate`. Lihat skill `bpjs-antrean-task-id`.
 
+Status antara RJ (`arrived → in-progress`): arrived = `rjDate`; in-progress = `taskIdPelayanan.taskId4`
+(dijepit ≥ rjDate). TaskId4 kosong → kartu hanya mengirim arrived (tombol jadi "Kirim Masuk Ruang");
+Finish melengkapi in-progress dengan cadangan rjDate + toast peringatan. Status pengunjung baru/lama:
+`App\Support\Terminologi\EncounterNovelty::rawatJalan()` dari JSON (`passStatus`, `kunjunganId`, `postInap`),
+tersimpan di `satusehat.kebaruan`, dipasang `EncounterTrait::pasangKebaruan()` saat create & finish.
+`buildBaseEncounterPayload()` kini MELEMPAR bila `encounterId` kosong (cadangan uniqid() dibuang).
+
 Status antara UGD (`arrived → triaged → in-progress`): triaged = `screening.tanggalPelayanan`
 (TTD Screening) → cadangan `anamnesa.pengkajianPerawatan.jamDatang`, hanya bila tingkat triase ada
 (`KedatanganIgd::tingkatTriase`); in-progress = `perencanaan.pengkajianMedis.waktuPemeriksaan`.
