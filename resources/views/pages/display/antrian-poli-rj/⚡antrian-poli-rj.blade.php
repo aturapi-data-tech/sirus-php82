@@ -105,7 +105,7 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Poli Rawat Jalan')] cla
             ->pluck('rj_no')
             ->all();
         $penandaPerRjNo = OracleLob::penandaMany('rstxn_rjhdrs', 'rj_no', $rjNoBelumSelesai, [
-            'keluar_poli' => "CASE WHEN DBMS_LOB.INSTR(datadaftarpolirj_json, '\"taskId5\":\"') > 0 AND DBMS_LOB.INSTR(datadaftarpolirj_json, '\"taskId5\":\"\"') = 0 THEN 1 ELSE 0 END",
+            'keluar_poli' => 'CASE WHEN ' . OracleLob::sqlKunciTerisi('datadaftarpolirj_json', 'taskId5') . ' THEN 1 ELSE 0 END',
         ]);
 
         $pasienList = $pasienMentah

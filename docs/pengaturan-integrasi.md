@@ -6,7 +6,7 @@ Pola sama dengan SIKLIK (`SKMST_INTEGRASIS`).
 
 | Grup | Isi |
 |---|---|
-| BPJS VClaim / Antrean RS / Aplicares / i-Care / SISRUTE | URL, cons ID, secret & user key (+ PPK Aplicares, tolak antrean hari yang sama) |
+| BPJS VClaim / Antrean RS / Aplicares / i-Care / SISRUTE / Apotek Online | URL, cons ID, secret & user key (+ PPK Aplicares, Kode PPK Apotek, tolak antrean hari yang sama) |
 | SATUSEHAT | auth/base URL, client ID/secret, organization, location IGD, URL SSRME |
 | E-Klaim iDRG | URL WS, encryption key, kode tarif, payor, mode debug |
 | SIRS Online | URL, kode RS, password |

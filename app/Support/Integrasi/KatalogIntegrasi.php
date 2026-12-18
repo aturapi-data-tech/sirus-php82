@@ -75,6 +75,13 @@ final class KatalogIntegrasi
                     'bpjs.connect_timeout' => ['label' => 'Connect timeout (detik)', 'env' => 'BPJS_HTTP_CONNECT_TIMEOUT', 'tipe' => 'angka'],
                 ],
             ],
+            'apotek' => [
+                'judul' => 'BPJS Apotek Online',
+                'ket' => 'Klaim obat PRB / kronis / kemoterapi (apotek-rest). Cons ID bisa berbeda dari VClaim.',
+                'kolom' => $bpjs('bpjs.apotek', 'APOTEK') + [
+                    'bpjs.apotek.kdppk' => ['label' => 'Kode PPK Apotek', 'env' => 'APOTEK_KDPPK', 'tipe' => 'teks'],
+                ],
+            ],
             'satusehat' => [
                 'judul' => 'SATUSEHAT',
                 'ket' => 'Kirim Encounter, Condition, Observation, dll. ke Kemenkes. Token akses ikut dibuang saat disimpan.',

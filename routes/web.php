@@ -135,6 +135,9 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     // operasional petugas & penanganan masalah — docs/mobile-jkn-api.md versi web
     Route::livewire('/panduan-dev/mobile-jkn', 'pages::panduan-dev.mobile-jkn.mobile-jkn')
         ->name('panduan-dev.mobile-jkn');
+    // Apotek Online BPJS (apotek-rest): katalog 18 endpoint, alur klaim, & jebakannya
+    Route::livewire('/panduan-dev/apotek-online', 'pages::panduan-dev.apotek-online.apotek-online')
+        ->name('panduan-dev.apotek-online');
 
     // Panduan API SIAP (bridging penggajian, SIRUS sebagai server) — akun & JWT, endpoint, pengaman,
     // setup, uji, penanganan masalah — docs/siap-api.md versi web. Versi client ada di SIAP.
@@ -357,6 +360,10 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     // ===========================================
     Route::livewire('/rj/antrian-apotek', 'pages::transaksi.rj.antrian-apotek-rj.antrian-apotek-rj')
         ->name('rj.antrian-apotek');
+
+    // Apotek Online BPJS — klaim per kunjungan dibuka dari Casemix → Obat Kronis RJ (tombol Apotek Online)
+    Route::livewire('/apotek-online/referensi', 'pages::transaksi.rj.apotek-online-referensi.apotek-online-referensi')
+        ->name('apotek-online.referensi');
 
     // ===========================================
     // TRANSAKSI RJ - PASIEN ITER (resep iter & riwayat pengambilannya; juga tab di /apotek)
@@ -747,6 +754,10 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
 
     Route::livewire('/manajemen/rs/rekam-medis/arsip-modul-dokumen', 'pages::manajemen.rs.rekam-medis.arsip-modul-dokumen.arsip-modul-dokumen')
         ->name('manajemen.rs.rekam-medis.arsip-modul-dokumen');
+
+    // Monitoring klaim Apotek Online BPJS — rekap per periode (apotek_monitoring_klaim)
+    Route::livewire('/manajemen/rs/apotek-online/laporan-klaim', 'pages::manajemen.rs.apotek-online.laporan-klaim-apotek.laporan-klaim-apotek')
+        ->name('manajemen.rs.apotek-online.laporan-klaim');
 
     Route::livewire('/manajemen/laporan-diagnosa/hitung-diagnosa', 'pages::manajemen.laporan-diagnosa.hitung-diagnosa.hitung-diagnosa')
         ->name('manajemen.laporan-diagnosa.hitung-diagnosa');
