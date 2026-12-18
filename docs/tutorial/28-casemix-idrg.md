@@ -296,14 +296,22 @@ Label tombol menunjukkan keadaannya:
 
 Tgl Resep diambil dari tanggal kunjungan (dd/mm/yyyy jam). Resep paling lambat **15 hari** dari tanggal SEP.
 
+Di bawah Data Resep ada daftar **Obat kronis kunjungan**: obat porsi **kronis** yang diserahkan apotek di
+kunjungan ini (bukan qty resep utuh — porsi BPJS sudah ikut INA-CBG). Tiap baris menampilkan nama obat,
+**Jml**, **Signa**, **JHO** (hari), dan catatan. Daftar ini hanya **contekan** — tidak ikut terkirim. Model kronis
+lama memakai judul **Obat kunjungan** dan berisi seluruh obat kunjungan.
+
 ### 8.2 Obat non racikan
 
-Obat terisi sendiri dari porsi **kronis** kunjungan (bukan qty resep utuh — porsi BPJS sudah ikut INA-CBG).
+Daftar obat kiriman **mulai kosong**. Apoteker mengentri sendiri satu per satu, mengikuti daftar
+**Obat kronis kunjungan** di kolom kiri.
 
-1. Tiap obat wajib punya **kode DPHO**. Baris bertanda *Belum ada kode DPHO* → hapus baris itu, lalu cari ulang
-   obatnya di kotak **Ketik kode/nama obat DPHO…** dan pilih dari daftar.
+1. Cari obatnya di kotak **Ketik kode/nama obat DPHO…** dan **pilih** dari daftar (jangan diketik kodenya —
+   salah satu digit berarti obat lain).
 2. Isi **Jml** · **Signa** (mis. 1 dd 1) · **JHO** (jumlah hari obat) · **Catatan**, lalu **Enter**.
+   Angkanya disalin dari daftar di kolom kiri.
 3. JHO dihitung otomatis = Jml ÷ (Signa1 × Signa2), dibulatkan ke atas. Contoh: 30 tablet, 1 dd 1 → JHO 30.
+4. Ulangi untuk obat berikutnya. Salah entri → hapus barisnya dengan tombol tong sampah, lalu entri ulang.
 
 ### 8.3 Obat racikan
 
