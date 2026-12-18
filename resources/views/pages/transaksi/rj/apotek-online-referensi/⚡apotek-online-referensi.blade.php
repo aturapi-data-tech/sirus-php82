@@ -272,184 +272,187 @@ new class extends Component {
     <x-page-title title="Referensi Apotek Online"
         subtitle="Penelusuran data acuan BPJS — setting apotek, faskes, poli, spesialis, obat DPHO & riwayat obat peserta" />
 
-    <div class="px-4">
+    <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-800">
+        <div class="flex flex-col flex-1 min-h-0 px-6 pt-0 pb-6">
 
-        {{-- TAB: dikendalikan server. Tiap tab = satu modul checklist BPJS. --}}
-        <x-tabs variant="underline">
-            <x-tab :active="$tab === 'setting'" wire:click="setTab('setting')">Setting Apotek</x-tab>
-            <x-tab :active="$tab === 'faskes'" wire:click="setTab('faskes')">Faskes</x-tab>
-            <x-tab :active="$tab === 'poli'" wire:click="setTab('poli')">Poli</x-tab>
-            <x-tab :active="$tab === 'spesialis'" wire:click="setTab('spesialis')">Spesialis</x-tab>
-            <x-tab :active="$tab === 'obat'" wire:click="setTab('obat')">Obat DPHO</x-tab>
-            <x-tab :active="$tab === 'riwayat'" wire:click="setTab('riwayat')">Riwayat Peserta</x-tab>
-        </x-tabs>
+            {{-- TOOLBAR — pola Pelayanan RJ (menempel di atas). Tab = satu modul checklist BPJS (dikendalikan
+                 server); baris isian ikut tab, tombol tarik selalu di ujung kanan. --}}
+            <div class="sticky z-30 px-4 pt-1 pb-2 border-b bg-surface-soft border-hairline top-16 dark:bg-gray-900 dark:border-gray-700">
+                <x-tabs variant="underline">
+                    <x-tab :active="$tab === 'setting'" wire:click="setTab('setting')">Setting Apotek</x-tab>
+                    <x-tab :active="$tab === 'faskes'" wire:click="setTab('faskes')">Faskes</x-tab>
+                    <x-tab :active="$tab === 'poli'" wire:click="setTab('poli')">Poli</x-tab>
+                    <x-tab :active="$tab === 'spesialis'" wire:click="setTab('spesialis')">Spesialis</x-tab>
+                    <x-tab :active="$tab === 'obat'" wire:click="setTab('obat')">Obat DPHO</x-tab>
+                    <x-tab :active="$tab === 'riwayat'" wire:click="setTab('riwayat')">Riwayat Peserta</x-tab>
+                </x-tabs>
 
-        {{-- FORM PENCARIAN — isinya ikut tab, tombol tarik selalu di ujung kanan --}}
-        <div class="p-4 mt-3 border rounded-2xl bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
-            <div class="flex flex-wrap items-end gap-3">
+                <div class="flex flex-wrap items-end gap-3 mt-2">
 
-                @if ($tab === 'setting')
-                    <div class="w-full sm:w-64">
-                        <x-input-label value="Kode Apotek (KDPPK)" />
-                        <x-text-input wire:model="kodeApotek" class="w-full mt-1" placeholder="mis. 0184A012" />
-                    </div>
-                    <p class="flex-1 min-w-[16rem] text-xs text-muted dark:text-gray-400">
-                        Balasannya memuat identitas apoteker &amp; verifikator, dan penanda
-                        <strong>checkstock</strong> — bila bernilai aktif, BPJS ikut memvalidasi stok saat obat disimpan.
+                        @if ($tab === 'setting')
+                            <div class="w-full sm:w-64">
+                                <x-input-label value="Kode Apotek (KDPPK)" />
+                                <x-text-input wire:model="kodeApotek" class="w-full mt-1" placeholder="mis. 0184A012" />
+                            </div>
+                            <p class="flex-1 min-w-[16rem] text-xs text-muted dark:text-gray-400">
+                                Balasannya memuat identitas apoteker &amp; verifikator, dan penanda
+                                <strong>checkstock</strong> — bila bernilai aktif, BPJS ikut memvalidasi stok saat obat disimpan.
+                            </p>
+                            <x-primary-button type="button" class="shrink-0" wire:click="tarikSettingApotek"
+                                wire:loading.attr="disabled" wire:target="tarikSettingApotek">
+                                <span wire:loading.remove wire:target="tarikSettingApotek" class="inline-flex items-center gap-1.5"><x-ikon nama="muat-ulang" /> Tarik Setting</span>
+                                <span wire:loading wire:target="tarikSettingApotek"><x-loading /> Menarik...</span>
+                            </x-primary-button>
+                        @endif
+
+                        @if ($tab === 'faskes')
+                            <div class="w-full sm:w-40">
+                                <x-input-label value="Jenis Faskes" />
+                                <x-select-input wire:model="jenisFaskes" class="w-full mt-1">
+                                    <option value="1">1 — FKTP</option>
+                                    <option value="2">2 — FKRTL</option>
+                                </x-select-input>
+                            </div>
+                            <div class="w-full sm:w-72">
+                                <x-input-label value="Nama Faskes" />
+                                <x-text-input wire:model="cariFaskes" class="w-full mt-1" placeholder="mis. MADINAH"
+                                    wire:keydown.enter="tarikReferensiFaskes" />
+                            </div>
+                            <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikReferensiFaskes"
+                                wire:loading.attr="disabled" wire:target="tarikReferensiFaskes">
+                                <span wire:loading.remove wire:target="tarikReferensiFaskes" class="inline-flex items-center gap-1.5"><x-ikon nama="muat-ulang" /> Cari Faskes</span>
+                                <span wire:loading wire:target="tarikReferensiFaskes"><x-loading /> Menarik...</span>
+                            </x-primary-button>
+                        @endif
+
+                        @if ($tab === 'poli')
+                            <div class="w-full sm:w-72">
+                                <x-input-label value="Nama Poli" />
+                                <x-text-input wire:model="cariPoli" class="w-full mt-1" placeholder="mis. JANTUNG"
+                                    wire:keydown.enter="tarikReferensiPoli" />
+                            </div>
+                            <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikReferensiPoli"
+                                wire:loading.attr="disabled" wire:target="tarikReferensiPoli">
+                                <span wire:loading.remove wire:target="tarikReferensiPoli" class="inline-flex items-center gap-1.5"><x-ikon nama="muat-ulang" /> Cari Poli</span>
+                                <span wire:loading wire:target="tarikReferensiPoli"><x-loading /> Menarik...</span>
+                            </x-primary-button>
+                        @endif
+
+                        @if ($tab === 'spesialis')
+                            <p class="flex-1 min-w-[16rem] text-xs text-muted dark:text-gray-400">
+                                Daftar spesialistik tidak memerlukan kata kunci — BPJS mengembalikan seluruhnya sekaligus.
+                            </p>
+                            <x-primary-button type="button" class="shrink-0" wire:click="tarikReferensiSpesialis"
+                                wire:loading.attr="disabled" wire:target="tarikReferensiSpesialis">
+                                <span wire:loading.remove wire:target="tarikReferensiSpesialis" class="inline-flex items-center gap-1.5"><x-ikon nama="muat-ulang" /> Tarik Daftar Spesialis</span>
+                                <span wire:loading wire:target="tarikReferensiSpesialis"><x-loading /> Menarik...</span>
+                            </x-primary-button>
+                        @endif
+
+                        @if ($tab === 'obat')
+                            <div class="w-full sm:w-52">
+                                <x-input-label value="Jenis Obat" />
+                                <x-select-input wire:model="jenisObat" class="w-full mt-1">
+                                    <option value="1">1 — Obat PRB</option>
+                                    <option value="2">2 — Obat Kronis Belum Stabil</option>
+                                    <option value="3">3 — Obat Kemoterapi</option>
+                                </x-select-input>
+                            </div>
+                            <div class="w-full sm:w-44">
+                                <x-input-label value="Tanggal Resep" />
+                                <x-text-input type="date" wire:model="tglResepObat" class="w-full mt-1" />
+                            </div>
+                            <div class="w-full sm:w-56">
+                                <x-input-label value="Nama Obat" :required="true" />
+                                <x-text-input wire:model="filterObat" class="w-full mt-1" placeholder="mis. risperid"
+                                    wire:keydown.enter="tarikReferensiObatDpho" />
+                            </div>
+                            <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikReferensiObatDpho"
+                                wire:loading.attr="disabled" wire:target="tarikReferensiObatDpho">
+                                <span wire:loading.remove wire:target="tarikReferensiObatDpho" class="inline-flex items-center gap-1.5"><x-ikon nama="muat-ulang" /> Tarik Obat</span>
+                                <span wire:loading wire:target="tarikReferensiObatDpho"><x-loading /> Menarik...</span>
+                            </x-primary-button>
+                        @endif
+
+                        @if ($tab === 'riwayat')
+                            <div class="w-full sm:w-60">
+                                <x-input-label value="No. Kartu Peserta" />
+                                <x-text-input wire:model="noKartu" class="w-full mt-1" placeholder="13 digit"
+                                    wire:keydown.enter="tarikRiwayatObatPeserta" />
+                            </div>
+                            <div class="w-full sm:w-44">
+                                <x-input-label value="Tanggal Awal" />
+                                <x-text-input type="date" wire:model="riwayatAwal" class="w-full mt-1" />
+                            </div>
+                            <div class="w-full sm:w-44">
+                                <x-input-label value="Tanggal Akhir" />
+                                <x-text-input type="date" wire:model="riwayatAkhir" class="w-full mt-1" />
+                            </div>
+                            <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikRiwayatObatPeserta"
+                                wire:loading.attr="disabled" wire:target="tarikRiwayatObatPeserta">
+                                <span wire:loading.remove wire:target="tarikRiwayatObatPeserta" class="inline-flex items-center gap-1.5"><x-ikon nama="muat-ulang" /> Tarik Riwayat</span>
+                                <span wire:loading wire:target="tarikRiwayatObatPeserta"><x-loading /> Menarik...</span>
+                            </x-primary-button>
+                        @endif
+
+                </div>
+
+                {{-- KETERANGAN HASIL — sukses maupun ditolak ditampilkan apa adanya, karena pesan
+                   | penolakan BPJS itulah yang perlu ikut ter-tangkapan-layar. --}}
+                @if ($hasilTarikan)
+                    <p class="flex items-center gap-1.5 mt-2 text-sm {{ $hasilTarikan['ok'] ? 'text-success' : 'text-error-deep dark:text-red-300' }}">
+                        <x-ikon :nama="$hasilTarikan['ok'] ? 'setujui' : 'batal'" />
+                        {{ $hasilTarikan['pesan'] }}
+                        @if (($hasilTarikan['rows'] ?? []) !== [])
+                            <x-badge variant="brand" class="ml-1">{{ count($hasilTarikan['rows']) }} baris</x-badge>
+                        @endif
                     </p>
-                    <x-primary-button type="button" class="shrink-0" wire:click="tarikSettingApotek"
-                        wire:loading.attr="disabled" wire:target="tarikSettingApotek">
-                        <span wire:loading.remove wire:target="tarikSettingApotek">Tarik Setting</span>
-                        <span wire:loading wire:target="tarikSettingApotek"><x-loading /> Menarik...</span>
-                    </x-primary-button>
                 @endif
-
-                @if ($tab === 'faskes')
-                    <div class="w-full sm:w-40">
-                        <x-input-label value="Jenis Faskes" />
-                        <x-select-input wire:model="jenisFaskes" class="w-full mt-1">
-                            <option value="1">1 — FKTP</option>
-                            <option value="2">2 — FKRTL</option>
-                        </x-select-input>
-                    </div>
-                    <div class="w-full sm:w-72">
-                        <x-input-label value="Nama Faskes" />
-                        <x-text-input wire:model="cariFaskes" class="w-full mt-1" placeholder="mis. MADINAH"
-                            wire:keydown.enter="tarikReferensiFaskes" />
-                    </div>
-                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikReferensiFaskes"
-                        wire:loading.attr="disabled" wire:target="tarikReferensiFaskes">
-                        <span wire:loading.remove wire:target="tarikReferensiFaskes">Cari Faskes</span>
-                        <span wire:loading wire:target="tarikReferensiFaskes"><x-loading /> Menarik...</span>
-                    </x-primary-button>
-                @endif
-
-                @if ($tab === 'poli')
-                    <div class="w-full sm:w-72">
-                        <x-input-label value="Nama Poli" />
-                        <x-text-input wire:model="cariPoli" class="w-full mt-1" placeholder="mis. JANTUNG"
-                            wire:keydown.enter="tarikReferensiPoli" />
-                    </div>
-                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikReferensiPoli"
-                        wire:loading.attr="disabled" wire:target="tarikReferensiPoli">
-                        <span wire:loading.remove wire:target="tarikReferensiPoli">Cari Poli</span>
-                        <span wire:loading wire:target="tarikReferensiPoli"><x-loading /> Menarik...</span>
-                    </x-primary-button>
-                @endif
-
-                @if ($tab === 'spesialis')
-                    <p class="flex-1 min-w-[16rem] text-xs text-muted dark:text-gray-400">
-                        Daftar spesialistik tidak memerlukan kata kunci — BPJS mengembalikan seluruhnya sekaligus.
-                    </p>
-                    <x-primary-button type="button" class="shrink-0" wire:click="tarikReferensiSpesialis"
-                        wire:loading.attr="disabled" wire:target="tarikReferensiSpesialis">
-                        <span wire:loading.remove wire:target="tarikReferensiSpesialis">Tarik Daftar Spesialis</span>
-                        <span wire:loading wire:target="tarikReferensiSpesialis"><x-loading /> Menarik...</span>
-                    </x-primary-button>
-                @endif
-
-                @if ($tab === 'obat')
-                    <div class="w-full sm:w-52">
-                        <x-input-label value="Jenis Obat" />
-                        <x-select-input wire:model="jenisObat" class="w-full mt-1">
-                            <option value="1">1 — Obat PRB</option>
-                            <option value="2">2 — Obat Kronis Belum Stabil</option>
-                            <option value="3">3 — Obat Kemoterapi</option>
-                        </x-select-input>
-                    </div>
-                    <div class="w-full sm:w-44">
-                        <x-input-label value="Tanggal Resep" />
-                        <x-text-input type="date" wire:model="tglResepObat" class="w-full mt-1" />
-                    </div>
-                    <div class="w-full sm:w-56">
-                        <x-input-label value="Nama Obat" :required="true" />
-                        <x-text-input wire:model="filterObat" class="w-full mt-1" placeholder="mis. risperid"
-                            wire:keydown.enter="tarikReferensiObatDpho" />
-                    </div>
-                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikReferensiObatDpho"
-                        wire:loading.attr="disabled" wire:target="tarikReferensiObatDpho">
-                        <span wire:loading.remove wire:target="tarikReferensiObatDpho">Tarik Obat</span>
-                        <span wire:loading wire:target="tarikReferensiObatDpho"><x-loading /> Menarik...</span>
-                    </x-primary-button>
-                @endif
-
-                @if ($tab === 'riwayat')
-                    <div class="w-full sm:w-60">
-                        <x-input-label value="No. Kartu Peserta" />
-                        <x-text-input wire:model="noKartu" class="w-full mt-1" placeholder="13 digit"
-                            wire:keydown.enter="tarikRiwayatObatPeserta" />
-                    </div>
-                    <div class="w-full sm:w-44">
-                        <x-input-label value="Tanggal Awal" />
-                        <x-text-input type="date" wire:model="riwayatAwal" class="w-full mt-1" />
-                    </div>
-                    <div class="w-full sm:w-44">
-                        <x-input-label value="Tanggal Akhir" />
-                        <x-text-input type="date" wire:model="riwayatAkhir" class="w-full mt-1" />
-                    </div>
-                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikRiwayatObatPeserta"
-                        wire:loading.attr="disabled" wire:target="tarikRiwayatObatPeserta">
-                        <span wire:loading.remove wire:target="tarikRiwayatObatPeserta">Tarik Riwayat</span>
-                        <span wire:loading wire:target="tarikRiwayatObatPeserta"><x-loading /> Menarik...</span>
-                    </x-primary-button>
-                @endif
-
             </div>
-        </div>
 
-        {{-- KETERANGAN HASIL — sukses maupun ditolak sama-sama ditampilkan apa adanya,
-           | karena pesan penolakan BPJS itulah yang perlu ikut ter-tangkapan-layar. --}}
-        @if ($hasilTarikan)
-            <div class="px-4 py-3 mt-3 text-sm border rounded-xl
-                {{ $hasilTarikan['ok']
-                    ? 'bg-success/10 border-success/30 text-success'
-                    : 'bg-error/10 border-error/30 text-error-deep dark:text-red-300' }}">
-                {{ $hasilTarikan['pesan'] }}
+            {{-- TABEL HASIL — pola Pelayanan RJ: kartu tinggi penuh, judul kolom menempel, baris kartu.
+                 Field BPJS yang berkaitan digabung per sel (tabelHasil()); bentuk tak dikenal tampil mentah. --}}
+            @php $tabel = $this->tabelHasil(); @endphp
+            <div class="flex flex-col flex-1 min-h-0 mt-4 border shadow-sm bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
+                <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
+                    <table class="w-full text-base -mt-3 border-separate border-spacing-y-3">
+                        <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
+                            <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
+                                @forelse ($tabel['kolom'] as $judulKolom)
+                                    <th class="px-6 py-3 whitespace-nowrap">{{ $judulKolom }}</th>
+                                @empty
+                                    <th class="px-6 py-3">Hasil</th>
+                                @endforelse
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($tabel['rows'] as $indeksRow => $selList)
+                                <tr wire:key="hasil-{{ $tab }}-{{ $indeksRow }}"
+                                    class="transition shadow-sm rounded-2xl ring-1 ring-hairline bg-canvas hover:shadow-lg hover:bg-surface-soft dark:ring-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800">
+                                    @foreach ($selList as [$utama, $keterangan])
+                                        <td class="px-6 py-4 align-top">
+                                            <div class="font-medium text-ink dark:text-gray-100">{{ $utama !== '' ? $utama : '-' }}</div>
+                                            @if ($keterangan !== '')
+                                                <div class="mt-0.5 text-sm text-muted dark:text-gray-400">{{ $keterangan }}</div>
+                                            @endif
+                                        </td>
+                                    @endforeach
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="{{ max(1, count($tabel['kolom'])) }}" class="px-6 py-16 text-center">
+                                        <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada hasil</p>
+                                        <p class="mt-1 text-sm text-muted dark:text-gray-400">
+                                            Tekan tombol tarik di atas. Tiap penarikan menembak BPJS sungguhan, jadi tidak dijalankan otomatis.
+                                        </p>
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
-        @endif
 
-        {{-- TABEL HASIL — field BPJS yang berkaitan digabung per sel (tabelHasil()); bentuk tak dikenal tampil mentah. --}}
-        @php $tabel = $this->tabelHasil(); @endphp
-        <div class="mt-3 overflow-x-auto border shadow-sm rounded-2xl bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
-            <table class="min-w-full text-base">
-                <thead class="bg-surface-card dark:bg-gray-800">
-                    <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                        @forelse ($tabel['kolom'] as $judulKolom)
-                            <th class="px-4 py-3 border-b whitespace-nowrap border-hairline dark:border-gray-700">{{ $judulKolom }}</th>
-                        @empty
-                            <th class="px-4 py-3 border-b border-hairline dark:border-gray-700">Hasil</th>
-                        @endforelse
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($tabel['rows'] as $indeksRow => $selList)
-                        <tr wire:key="hasil-{{ $tab }}-{{ $indeksRow }}" class="border-t border-hairline dark:border-gray-700">
-                            @foreach ($selList as [$utama, $keterangan])
-                                <td class="px-4 py-3 align-top">
-                                    <div class="font-medium text-ink dark:text-gray-100">{{ $utama !== '' ? $utama : '-' }}</div>
-                                    @if ($keterangan !== '')
-                                        <div class="mt-0.5 text-sm text-muted dark:text-gray-400">{{ $keterangan }}</div>
-                                    @endif
-                                </td>
-                            @endforeach
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="{{ max(1, count($tabel['kolom'])) }}" class="px-4 py-14 text-center">
-                                <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada hasil</p>
-                                <p class="mt-1 text-sm text-muted-soft">
-                                    Tekan tombol tarik di atas. Tiap penarikan menembak BPJS sungguhan, jadi tidak dijalankan otomatis.
-                                </p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
         </div>
-
-        @if (($hasilTarikan['rows'] ?? []) !== [])
-            <p class="mt-2 text-sm text-muted-soft">{{ count($hasilTarikan['rows']) }} baris diterima dari BPJS.</p>
-        @endif
-
     </div>
 </div>
