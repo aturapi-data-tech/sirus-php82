@@ -130,7 +130,7 @@ new class extends Component {
             ->leftJoin('rsmst_polis as po', 'h.poli_id', '=', 'po.poli_id')
             ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
             ->where('h.rj_no', $this->rjNo)
-            ->select('h.vno_sep', 'h.rj_status', 'h.status_kronis', 'h.status_iter', 'd.dr_name', 'po.poli_desc',
+            ->select('h.vno_sep', 'h.rj_status', 'h.status_kronis', 'h.status_iter', 'd.dr_name', 'd.kd_dr_bpjs', 'po.poli_desc', 'po.kd_poli_bpjs',
                 'k.klaim_status', DB::raw("to_char(h.rj_date,'yyyy-mm-dd hh24:mi:ss') as rj_date"),
                 DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi:ss') as rj_date_tampil"))
             ->first();
@@ -142,6 +142,10 @@ new class extends Component {
             'noSepAsli' => trim((string) ($kunjungan->vno_sep ?? '')),
             'drName' => $kunjungan->dr_name ?? '-',
             'poliDesc' => $kunjungan->poli_desc ?? '-',
+            // KdDokter & POLIRSP resep Apotek Online = KODE BPJS dokter & poli kunjungan: balasan baca SEP apotek
+            // memuat poli berupa NAMA dan kodedokter bisa kosong (terbukti di server uji 2026-12-18).
+            'kdDokterBpjs' => trim((string) ($kunjungan->kd_dr_bpjs ?? '')),
+            'kdPoliBpjs' => trim((string) ($kunjungan->kd_poli_bpjs ?? '')),
             'rjDate' => $kunjungan->rj_date ?? '',              // format kirim BPJS (yyyy-mm-dd …)
             'rjDateTampil' => $kunjungan->rj_date_tampil ?? '', // format layar dd/mm/yyyy hh24:mi:ss
             // Model kronis LAMA = klaim KRONIS (seluruh obat kronis); BARU = split BPJS/kronis di apotek.

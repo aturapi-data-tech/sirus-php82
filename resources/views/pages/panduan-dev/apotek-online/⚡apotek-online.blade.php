@@ -10,7 +10,7 @@ new class extends Component {
     public function alur(): array
     {
         return [
-            ['1', 'Baca SEP asal', 'apotek_sep($noSep)', 'Bukan sekadar verifikasi peserta — response.poli mengisi POLIRSP, response.flagprb menentukan KDJNSOBAT, response.noSep jadi REFASALSJP. Tanpa langkah ini dua field resep hanya bisa ditebak.'],
+            ['1', 'Baca SEP asal', 'apotek_sep($noSep)', 'Bukan sekadar verifikasi peserta — response.noSep jadi REFASALSJP. response.poli berisi NAMA poli, jadi POLIRSP diambil dari kode poli BPJS kunjungan (kd_poli_bpjs; IGD = UGD); kodedokter bisa kosong → KdDokter dari kd_dr_bpjs dokter kunjungan. TGLSJP wajib hari ini.'],
             ['2', 'Simpan resep', 'apotek_resep_insert($r)', 'Menghasilkan No. SJP apotek (noApotik) — dipakai SEMUA langkah sesudahnya sebagai NOSJP. Simpan nomornya.'],
             ['3', 'Simpan obat', 'apotek_obat_nonracikan_insert() / apotek_obat_racikan_insert()', 'Satu panggilan per baris obat. Untuk racikan, semua bahan dikirim terpisah dengan JNSROBT yang SAMA.'],
             ['4', 'Periksa hasil', 'apotek_pelayanan_daftar($noSjpApotek)', 'Memastikan yang tersimpan di BPJS sama dengan yang kita kirim. Parameternya SJP apotek, bukan SEP asal.'],
@@ -36,9 +36,9 @@ new class extends Component {
                 ['apotek_update_stok', 'POST', 'UpdateStokObat/updatestok', 'Relevan hanya bila checkstock pada Setting Apotek "True".'],
             ]],
             ['Pelayanan Obat', [
-                ['apotek_pelayanan_daftar', 'GET', 'obat/daftar/{noSjpApotek}', 'Katalog menulis "Nomor Kunjungan/SEP", tapi yang diminta SJP apotek.'],
+                ['apotek_pelayanan_daftar', 'GET', 'pelayanan/obat/daftar/{noSjpApotek}', 'Katalog menulis obat/daftar/{Nomor Kunjungan/SEP} — keduanya salah: path itu 404, yang hidup pelayanan/obat/daftar/{SJP apotek}.'],
                 ['apotek_pelayanan_riwayat', 'GET', 'riwayatobat/{tglAwal}/{tglAkhir}/{noKartu}', 'Riwayat per peserta lintas SJP — memeriksa obat kronis yang sama sudah pernah ditebus.'],
-                ['apotek_pelayanan_hapus', 'DELETE', 'pelayanan/obat/hapus/', 'Menghapus SATU BARIS obat. Kriteria dikirim di body.'],
+                ['apotek_pelayanan_hapus', 'DELETE', 'pelayanan/obat/hapus', 'Menghapus SATU BARIS obat. Kriteria dikirim di body (x-www-form-urlencoded berisi JSON). Tanpa / di ujung — dengan / dibalas 404.'],
             ]],
             ['Resep', [
                 ['apotek_resep_insert', 'POST', 'sjpresep/v3/insert', 'KDJNSOBAT 1 PRB / 2 Kronis / 3 Kemoterapi; iterasi 0/1.'],
@@ -176,7 +176,7 @@ new class extends Component {
             'apotek_update_stok'             => 'Sinkron stok ke BPJS — hanya relevan bila flag checkstock pada Setting Apotek bernilai "True". Belum diaktifkan.',
             'apotek_prb_rekap_peserta'       => 'Rekap peserta PRB per bulan. Laporan PRB terpisah belum dibuat (dan barisnya ganda — perlu penyaringan di pemanggil).',
             'apotek_referensi_setting'       => 'Identitas apoteker/kepala/verifikator + flag checkstock. Belum ditampilkan di layar mana pun.',
-            'apotek_referensi_poli'          => 'Lookup kode poli BPJS. Poli sudah datang dari response apotek_sep (POLIRSP), jadi lookup manual belum perlu.',
+            'apotek_referensi_poli'          => 'Lookup kode poli BPJS. POLIRSP diambil dari kd_poli_bpjs kunjungan (response apotek_sep hanya memuat NAMA poli), jadi lookup manual belum perlu.',
             'apotek_referensi_faskes'        => 'Cari kode faskes. Faskes = milik sendiri (Kode PPK Apotek, config bpjs.apotek.kdppk), tak perlu dicari.',
             'apotek_referensi_obat'          => 'Harga obat berlaku per tanggal. DPHO penuh sudah cukup untuk kotak cari DPHO di modal; harga-per-tanggal baru perlu saat verifikasi biaya.',
             'apotek_referensi_spesialistik'  => 'Daftar spesialistik. Belum ada pemakainya.',
