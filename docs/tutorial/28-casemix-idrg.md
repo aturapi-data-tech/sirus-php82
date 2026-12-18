@@ -296,14 +296,22 @@ Label tombol menunjukkan keadaannya:
 
 Tgl Resep diambil dari tanggal kunjungan (dd/mm/yyyy jam). Resep paling lambat **15 hari** dari tanggal SEP.
 
+Di bawah Data Resep ada daftar **Obat kronis kunjungan**: obat porsi **kronis** yang diserahkan apotek di
+kunjungan ini (bukan qty resep utuh — porsi BPJS sudah ikut INA-CBG). Tiap baris menampilkan nama obat,
+**Jml**, **Signa**, **JHO** (hari), dan catatan. Daftar ini hanya **contekan** — tidak ikut terkirim. Model kronis
+lama memakai judul **Obat kunjungan** dan berisi seluruh obat kunjungan.
+
 ### 8.2 Obat non racikan
 
-Obat terisi sendiri dari porsi **kronis** kunjungan (bukan qty resep utuh — porsi BPJS sudah ikut INA-CBG).
+Daftar obat kiriman **mulai kosong**. Apoteker mengentri sendiri satu per satu, mengikuti daftar
+**Obat kronis kunjungan** di kolom kiri.
 
-1. Tiap obat wajib punya **kode DPHO**. Baris bertanda *Belum ada kode DPHO* → hapus baris itu, lalu cari ulang
-   obatnya di kotak **Ketik kode/nama obat DPHO…** dan pilih dari daftar.
+1. Cari obatnya di kotak **Ketik kode/nama obat DPHO…** dan **pilih** dari daftar (jangan diketik kodenya —
+   salah satu digit berarti obat lain).
 2. Isi **Jml** · **Signa** (mis. 1 dd 1) · **JHO** (jumlah hari obat) · **Catatan**, lalu **Enter**.
+   Angkanya disalin dari daftar di kolom kiri.
 3. JHO dihitung otomatis = Jml ÷ (Signa1 × Signa2), dibulatkan ke atas. Contoh: 30 tablet, 1 dd 1 → JHO 30.
+4. Ulangi untuk obat berikutnya. Salah entri → hapus barisnya dengan tombol tong sampah, lalu entri ulang.
 
 ### 8.3 Obat racikan
 
@@ -338,6 +346,71 @@ tabel hanya menampilkan bahan racikan yang tabnya aktif.
 > 💡 Resep **iter** bulan berikutnya: buat kunjungan ulangan dari **Salin** di Daftar Pasien Iter
 > ([Bagian 20](20-apotek-rawat-jalan.md)), selesaikan Administrasi, lalu kirim dari menu ini seperti biasa —
 > jangan lupa hapus **/ITER** di No. SEP Asal.
+
+### 8.5 Checklist UAT BPJS (Web Service Apotek 2.0)
+
+> Untuk **Tim IT** dan **Tim Farmasi** saat pengujian bersama BPJS (PMR & ITHD KC). Dokumen BPJS:
+> *Checklist Pengujian Integrasi Sistem — Web Service Apotek 2.0 (User Acceptance Test)*. Kolom **HASIL** diisi
+> Sesuai/Tidak, kolom **SCREEN CAPTURE** diisi tangkapan layar SIRUS dari langkah di bawah.
+> Syarat: kredensial di **Sistem → Pengaturan Integrasi → BPJS Apotek Online** sudah aktif (Cons ID terdaftar
+> untuk Apotek), dan SEP uji masih ≤ 15 hari.
+
+Tiga layar yang dipakai:
+
+- **Apotek → Referensi Apotek Online** — tab *Setting Apotek · Faskes · Poli · Spesialis · Obat DPHO · Riwayat Peserta*.
+- **Casemix → Obat Kronis Rawat Jalan → Apotek Online** — modal klaim (§8.1–8.4).
+- **Apotek → Laporan Klaim Apotek Online** — monitoring klaim.
+
+**Modul referensi (1–6)**
+
+| No | Butir checklist | Cara di SIRUS |
+|---|---|---|
+| 1 | Get Referensi Apotek | Referensi Apotek Online → tab **Setting Apotek** → isi **Kode Apotek (KDPPK)** → tarik |
+| 2 | Get Referensi PPK | Tab **Faskes** → pilih jenis faskes, ketik nama → tarik |
+| 3 | Get Referensi Obat | Tab **Obat DPHO** → pilih jenis obat & tanggal resep → tarik. Juga terlihat di kotak cari DPHO di modal |
+| 4 | Get Referensi Poli | Tab **Poli** → ketik nama poli → tarik |
+| 5 | Get No Kunjungan / SEP | Modal Apotek Online → **Kirim**. Langkah pertama di kotak hasil: *SEP terbaca. Poli resep: …* |
+| 6 | Get Referensi Spesialis | Tab **Spesialis** → tarik |
+
+**Modul resep (9–11)** — semuanya dari modal Apotek Online.
+
+| No | Butir checklist | Cara di SIRUS |
+|---|---|---|
+| 9.1 | Pembuatan resep RJTL | Pasien RJ kronis → entri obat → **Kirim**. Kotak hasil menampilkan **No. SJP apotek** |
+| 9.2 | Pembuatan resep RITL | ⚠️ Belum tersedia — Apotek Online di SIRUS baru untuk Rawat Jalan |
+| 9.3 | Pembuatan resep RJTP | ⚠️ Belum tersedia — sama dengan 9.2 |
+| 9.4 | Resep iterasi 1 (kemo/kronis) | **Iterasi** = *Iterasi* → Kirim |
+| 9.5–9.6 | Resep iterasi 2 & 3 | Kunjungan iter bulan berikutnya (Salin di Daftar Pasien Iter) → Iterasi = *Iterasi* → Kirim |
+| 9.7 | Validasi melebihi batas iterasi | Kirim iterasi ke-4 untuk resep yang sama → tangkap tolakan BPJS di kotak hasil |
+| 9.8 | Validasi No. Resep sudah digunakan | SIRUS memberi nomor urut sendiri dan **mencoba ulang sekali** dengan nomor berikutnya bila ditolak. Tangkap kotak hasil yang memuat tolakan pertama |
+| 9.9 | Validasi resep > 15 hari dari tgl SEP | Kirim memakai SEP berumur > 15 hari → *Resep melewati batas 15 hari dari tanggal SEP …* |
+| 9.10 | Validasi obat PRB membaca status PRB | **Jenis Obat** = *1 PRB* untuk peserta bukan PRB → tangkap tolakan |
+| 9.11 | Validasi status keaktifan peserta | Kirim memakai SEP peserta tidak aktif → tangkap tolakan |
+| 9.12 | Validasi kode jenis obat tidak sesuai | Pilih **Jenis Obat** yang tidak sesuai SEP → tangkap tolakan |
+| 9.13 | Validasi SEP RITL tidak boleh iterasi | ⚠️ Belum bisa diuji — butuh resep RITL (lihat 9.2) |
+| 10 | Get Daftar Resep | ⚠️ Belum ada layarnya (fungsi sudah ada di sistem, belum dipasang di menu) |
+| 11.1 | Hapus resep | Resep yang sudah punya SJP → **Hapus Resep** (kiri bawah) → konfirmasi. Data kembali jadi draf |
+| 11.2 | Validasi hapus resep sudah diverifikasi | Ulangi 11.1 pada resep yang sudah diverifikasi BPJS → tangkap tolakan |
+
+**Modul obat & klaim (12–16)**
+
+| No | Butir checklist | Cara di SIRUS |
+|---|---|---|
+| 12.1 | Insert obat non racikan / racikan | Entri obat di tab **Non Racikan** dan **Racikan** → **Kirim**. Tiap obat bertanda *Terkirim* |
+| 12.2 | Validasi peserta mendapat obat yang sama | Kirim obat yang sama dengan resep sebelumnya → tangkap tolakan (baris tetap *Belum terkirim*) |
+| 12.3 | Validasi kode obat tak sesuai jenis resep | Pilih obat DPHO di luar jenis obat resep → Kirim → tangkap tolakan |
+| 12.4 | Validasi tambah obat sudah diverifikasi | Tambah obat pada resep yang sudah diverifikasi → **Kirim Obat yang Belum** → tangkap tolakan |
+| 12.5–12.6 | Entri obat iterasi 1 & 2 | Entri obat pada resep 9.4 dan 9.5 → Kirim |
+| 12.7 | Validasi obat tidak ada di referensi iterasi | Pada resep iterasi 2, entri obat yang tidak ada di iterasi 1 → tangkap tolakan |
+| 13.1 | Hapus data obat | Baris obat *Terkirim* → tombol tong sampah → konfirmasi (terhapus di BPJS juga) |
+| 13.2 | Validasi hapus obat sudah diverifikasi | Ulangi 13.1 pada resep terverifikasi → tangkap tolakan |
+| 14 | Get Data Obat | Modal → **Cek di BPJS**. Tampil daftar obat yang tercatat di BPJS untuk SJP itu |
+| 15 | Daftar Pelayanan Obat | Referensi Apotek Online → tab **Riwayat Peserta** → No. Kartu & rentang tanggal → tarik |
+| 16 | Monitoring Data Klaim | **Laporan Klaim Apotek Online** → pilih periode, jenis obat, status (Baru / Verifikasi) → **Tarik** |
+
+> ⚠️ Sampai tutorial ini ditulis, belum satu pun butir diuji ke BPJS sungguhan (Cons ID Apotek belum aktif).
+> Tolakan pada butir validasi berasal dari BPJS; SIRUS menampilkannya apa adanya di kotak hasil, jadi kalimatnya
+> bisa berbeda dari contoh.
 
 ---
 

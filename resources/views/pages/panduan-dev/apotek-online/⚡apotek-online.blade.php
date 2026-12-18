@@ -110,9 +110,9 @@ new class extends Component {
     public function modul(): array
     {
         return [
-            ['Kode DPHO dipilih di modal', 'modal Apotek Online (kotak cari DPHO)', 'TIDAK ada pemetaan obat lokal → DPHO di Master Obat (kolom immst_products.kode_dpho DIBATALKAN 2026-12-18, DDL-nya dihapus). Obat kronis dibibitkan tanpa kode; apoteker memilih KODE DPHO (KDOBT) tiap obat lewat LOV bersumber referensi/dpho. DIPILIH bukan diketik — salah satu digit = obat berbeda. LOV hidup sebelum CID aktif: tampilkan "belum bisa diakses" sampai koneksi hidup.'],
+            ['Kode DPHO dipilih di modal', 'modal Apotek Online (kotak cari DPHO)', 'TIDAK ada pemetaan obat lokal → DPHO di Master Obat (kolom immst_products.kode_dpho DIBATALKAN 2026-12-18, DDL-nya dihapus). Obat kronis TIDAK dibibitkan (hanya rujukan di kolom kiri); apoteker mengentri sendiri dan memilih KODE DPHO (KDOBT) tiap obat lewat LOV bersumber referensi/dpho. DIPILIH bukan diketik — salah satu digit = obat berbeda. LOV hidup sebelum CID aktif: tampilkan "belum bisa diakses" sampai koneksi hidup.'],
             ['Casemix → Obat Kronis RJ', '/casemix/kronis-rj (tombol Apotek Online)', 'Halaman worklist lama /apotek-online/rj DIHAPUS 2026-12-18; klaim dibuka dari kolom Aksi rekap kronis (model LAMA klaim KR & BARU split). Label tombol: Apotek Online / (draf) / · Terdaftar, dibaca dari node JSON lewat OracleLob::penandaMany. Hak: casemix.kronis-rj.kirimApotekOnline.'],
-            ['Modal Apotek Online', 'dari Casemix kronis', 'Pola SEP/PRB: buka = susunan di memori (draf dimuat; belum ada → bibit obat kronis), tanpa tulis DB & tanpa BPJS. Entri ala E-Resep (cari DPHO → Jml → Signa dd Signa → JHO → Catatan → Enter), tab Non Racikan/Racikan. Kirim = simpan JSON → resep (sekali, No. SJP langsung disimpan) → obat yang belum terkirim; gagal → klik Kirim lagi tanpa resep dobel.'],
+            ['Modal Apotek Online', 'dari Casemix kronis', 'Pola SEP/PRB: buka = susunan di memori (draf dimuat; belum ada → daftar obat kosong, obat kronis rjobats hanya rujukan di kolom kiri), tanpa tulis DB & tanpa BPJS. Entri ala E-Resep (cari DPHO → Jml → Signa dd Signa → JHO → Catatan → Enter), tab Non Racikan/Racikan. Kirim = simpan JSON → resep (sekali, No. SJP langsung disimpan) → obat yang belum terkirim; gagal → klik Kirim lagi tanpa resep dobel.'],
             ['Laporan Klaim', '/manajemen/rs/apotek-online/laporan-klaim', 'Monitoring rekap per periode (apotek_monitoring_klaim) ala Evaluasi Rujukan Keluar: tarik manual, kartu rekap, tabel listsep, unduh CSV.'],
         ];
     }
@@ -134,7 +134,7 @@ new class extends Component {
     public function peta(): array
     {
         return [
-            ['Casemix', 'Obat Kronis RJ → Apotek Online', 'Kunjungan kronis dipilih dari rekap kronis; sistem membibitkan porsi KRONIS yang layak klaim.'],
+            ['Casemix', 'Obat Kronis RJ → Apotek Online', 'Kunjungan kronis dipilih dari rekap kronis; porsi KRONIS yang layak klaim tampil sebagai rujukan, apoteker mengentri kiriman manual.'],
             ['Modal', 'Daftarkan & Kirim', 'Payload dirakit dari SEP + obat kronis; apoteker memilih kode DPHO tiap obat dan boleh menyunting.'],
             ['BPJS', 'Rantai sep→resep→obat', 'Lima panggilan berurutan ke apotek-rest. Butuh CID aktif.'],
             ['Jejak', 'Node JSON + Laporan', 'Hasil disimpan penuh di apotekOnline; rekap klaim ditarik di Laporan.'],
@@ -423,10 +423,12 @@ new class extends Component {
 
                         <h2 class="ds-title-lg mt-8 mb-3">Sumber obat = porsi KRONIS, bukan e-resep penuh</h2>
                         <p class="ds-body-md mb-4" style="max-width:64ch">
-                            Ini keputusan paling menentukan seluruh modul. Bibit obat modal diambil dari
-                            baris <code class="ds-code">rstxn_rjobats</code> WHERE
+                            Ini keputusan paling menentukan seluruh modul. Rujukan obat di kolom kiri modal
+                            ("Obat kronis kunjungan") diambil dari baris <code class="ds-code">rstxn_rjobats</code> WHERE
                             <code class="ds-code">status_kronis='Y'</code> (model BARU) atau seluruh obat kunjungan
-                            klaim KRONIS (model LAMA) — bukan seluruh e-resep. Racikan tidak dibibitkan.
+                            klaim KRONIS (model LAMA) — bukan seluruh e-resep. Sejak 2026-12-18 daftar itu
+                            <strong>tidak dibibitkan</strong> ke kiriman: kiriman baru mulai kosong dan apoteker
+                            mengentri sendiri lewat LOV DPHO (<code class="ds-code">muatObatRujukan()</code> → <code class="ds-code">$obatRujukan</code>).
                         </p>
                         <div class="ds-card-outline" style="padding:14px 18px">
                             <span class="ds-spike" style="vertical-align:middle"></span>
