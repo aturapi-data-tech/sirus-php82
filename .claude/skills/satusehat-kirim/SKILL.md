@@ -30,6 +30,18 @@ Setiap file di `app/Http/Traits/SATUSEHAT` dan `app/Support/Terminologi` diawali
 Urutan kirim · Dipakai oleh · Catatan. Isinya dari kode (reference yang dirakit, grep pemakai), bukan tebakan.
 Nama file terminologi: huruf kelompok peta + nomor + Resource (lihat `app/Support/Terminologi/README.md`).
 
+## 1b. Layanan kirim (app/Services/SatuSehat) — pola baru, dipakai tombol & antrean
+
+Logika kirim dipindah dari kartu Volt ke kelas layanan (mulai Encounter RJ: `Rj\KirimEncounterRj`,
+dasar `Rj\LayananKirimRj`, hasil `HasilKirim`). Kartu hanya memanggil layanan lalu toast. Aturan wajib:
+- **Kunci** `satusehat:RJ:{rjNo}:{langkah}` di `Cache::store('database')` (CACHE_LOCKS) — BUKAN Redis,
+  supaya tombol manual tetap jalan saat Redis/antrean mati. Kunci dipegang → `HasilKirim::terkunci`.
+- Keputusan kirim dari JSON yang dibaca SESUDAH kunci didapat.
+- **Simpan hanya key milik langkah** (`simpanKeySatuSehat`), jangan `$data['satusehat'] = $salinanLama`
+  (menghapus id langkah lain bila dua pengirim berjalan bersamaan).
+- **Cari dulu lewat identifier** sebelum POST; ada → pulihkan id, jangan POST ulang.
+- Layanan TIDAK memanggil toast/dispatch (worker tak punya layar) — kembalikan `HasilKirim`.
+
 ## 2. Pakai helper bersama, jangan menyalin logika
 
 | Helper | Untuk |
