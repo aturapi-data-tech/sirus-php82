@@ -1158,10 +1158,7 @@ new class extends Component {
                         <div class="flex items-center justify-between mb-2">
                             <span class="text-sm font-semibold text-ink dark:text-gray-100">Kelahiran #{{ $i + 1 }}</span>
                             @if (!$idrgFinal)
-                                <x-icon-button color="red" wire:click="removeDelivery({{ $i }})"
-                                    wire:confirm="Hapus data Kelahiran #{{ $i + 1 }}?">
-                                    <span class="text-base font-bold leading-none">×</span>
-                                </x-icon-button>
+                                <x-hapus-button action="removeDelivery({{ $i }})" title="Hapus Data Kelahiran" message="Hapus data Kelahiran #{{ $i + 1 }}?" confirmText="Ya, Hapus" />
                             @endif
                         </div>
                         <div class="grid grid-cols-2 gap-3 md:grid-cols-4">

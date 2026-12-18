@@ -340,7 +340,10 @@ tabel hanya menampilkan bahan racikan yang tabnya aktif.
    *Terkirim*. Ditolak: pesan BPJS tampil di **kotak merah** di bawah daftar obat.
 2. Obat yang ditolak tetap bertanda *Belum terkirim* — perbaiki atau buang barisnya, lalu klik **Kirim** lagi.
    Hanya obat yang belum terkirim yang dikirim ulang.
-3. **Cek di BPJS** menampilkan tabel **Obat Tercatat di BPJS** (obat, jumlah · signa · hari, permintaan racikan,
+3. Sebelum kirim, klik **Riwayat Obat Peserta** di kaki modal: obat yang diklaim peserta 90 hari terakhir di BPJS.
+   Obat yang juga ada di daftar kirim diberi tanda **Ada di daftar kirim** — bila masih dalam masa pakai, BPJS
+   menolaknya (*Obat Beirisan dengan pemakaian obat*), jadi ganti obat atau tunggu masa pakainya habis.
+   **Cek di BPJS** menampilkan tabel **Obat Tercatat di BPJS** (obat, jumlah · signa · hari, permintaan racikan,
    harga) untuk dicocokkan.
 4. **Dokter Resep**, **Poli Resep**, dan **Tgl Resep** di kolom kiri ikut dikirim ke BPJS (kode BPJS-nya tampil di
    bawah isian). Bawaannya dari kunjungan RJ; klik **Ubah** untuk memilih dokter/poli lain atau ketik tanggal lain

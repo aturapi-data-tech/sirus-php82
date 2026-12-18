@@ -54,7 +54,6 @@ new class extends Component {
     /** Hasil tarikan terakhir tab aktif: ['ok' => bool, 'pesan' => string, 'rows' => array]. */
     public array $hasilTarikan = [];
 
-    public bool $sedangTarik = false;
 
     public function mount(): void
     {
@@ -82,16 +81,14 @@ new class extends Component {
      * daftar langsung, ada yang membungkusnya dalam satu key. Perataannya
      * dikerjakan di satu tempat ini supaya tabel penampilnya cukup satu.
      */
-    private function tarik(string $judul, callable $panggil): void
+    private function tarikDataBpjs(string $judul, callable $panggilEndpoint): void
     {
-        $this->sedangTarik = true;
         $this->hasilTarikan = [];
 
         try {
-            $balasan = $panggil()->getData(true);
+            $balasan = $panggilEndpoint()->getData(true);
         } catch (\Throwable $e) {
             $this->hasilTarikan = ['ok' => false, 'pesan' => 'Gagal memanggil BPJS: ' . $e->getMessage(), 'rows' => []];
-            $this->sedangTarik = false;
             return;
         }
 
@@ -100,7 +97,6 @@ new class extends Component {
 
         if ($kode !== '200') {
             $this->hasilTarikan = ['ok' => false, 'pesan' => $judul . ' ditolak — ' . $pesan, 'rows' => []];
-            $this->sedangTarik = false;
             return;
         }
 
@@ -109,7 +105,6 @@ new class extends Component {
             'pesan' => $judul . ' berhasil — ' . $pesan,
             'rows' => self::ratakan($balasan['response'] ?? []),
         ];
-        $this->sedangTarik = false;
     }
 
     /**
@@ -151,41 +146,46 @@ new class extends Component {
     }
 
     /* ── modul 1 ── */
-    public function tarikSetting(): void
+    public function tarikSettingApotek(): void
     {
-        $this->tarik('Setting Apotek', fn() => $this->apotek_referensi_setting($this->kodeApotek ?: null));
+        $this->tarikDataBpjs('Setting Apotek', fn() => $this->apotek_referensi_setting($this->kodeApotek ?: null));
     }
 
     /* ── modul 2 ── */
-    public function tarikFaskes(): void
+    public function tarikReferensiFaskes(): void
     {
         if (trim($this->cariFaskes) === '') {
             $this->dispatch('toast', type: 'error', message: 'Isi nama faskes lebih dulu.');
             return;
         }
-        $this->tarik('Referensi Faskes', fn() => $this->apotek_referensi_faskes($this->jenisFaskes, trim($this->cariFaskes)));
+        $this->tarikDataBpjs('Referensi Faskes', fn() => $this->apotek_referensi_faskes($this->jenisFaskes, trim($this->cariFaskes)));
     }
 
     /* ── modul 4 ── */
-    public function tarikPoli(): void
+    public function tarikReferensiPoli(): void
     {
         if (trim($this->cariPoli) === '') {
             $this->dispatch('toast', type: 'error', message: 'Isi nama poli lebih dulu.');
             return;
         }
-        $this->tarik('Referensi Poli', fn() => $this->apotek_referensi_poli(trim($this->cariPoli)));
+        $this->tarikDataBpjs('Referensi Poli', fn() => $this->apotek_referensi_poli(trim($this->cariPoli)));
     }
 
     /* ── modul 6 ── */
-    public function tarikSpesialis(): void
+    public function tarikReferensiSpesialis(): void
     {
-        $this->tarik('Referensi Spesialis', fn() => $this->apotek_referensi_spesialistik());
+        $this->tarikDataBpjs('Referensi Spesialis', fn() => $this->apotek_referensi_spesialistik());
     }
 
     /* ── modul 3 (sisi referensi/obat) ── */
-    public function tarikObat(): void
+    public function tarikReferensiObatDpho(): void
     {
-        $this->tarik('Referensi Obat', fn() => $this->apotek_referensi_obat(
+        // BPJS menolak filter kosong: "Parameter nama tidak boleh kosong" (terbukti 2026-12-18).
+        if (trim($this->filterObat) === '') {
+            $this->dispatch('toast', type: 'error', message: 'Isi nama obat lebih dulu (mis. risperid).');
+            return;
+        }
+        $this->tarikDataBpjs('Referensi Obat', fn() => $this->apotek_referensi_obat(
             $this->jenisObat,
             $this->tglResepObat,
             trim($this->filterObat)
@@ -193,13 +193,13 @@ new class extends Component {
     }
 
     /* ── modul 15 ── */
-    public function tarikRiwayat(): void
+    public function tarikRiwayatObatPeserta(): void
     {
         if (trim($this->noKartu) === '') {
             $this->dispatch('toast', type: 'error', message: 'Isi nomor kartu peserta lebih dulu.');
             return;
         }
-        $this->tarik('Riwayat Pelayanan Obat', fn() => $this->apotek_pelayanan_riwayat(
+        $this->tarikDataBpjs('Riwayat Pelayanan Obat', fn() => $this->apotek_pelayanan_riwayat(
             $this->riwayatAwal,
             $this->riwayatAkhir,
             trim($this->noKartu)
@@ -297,10 +297,10 @@ new class extends Component {
                         Balasannya memuat identitas apoteker &amp; verifikator, dan penanda
                         <strong>checkstock</strong> — bila bernilai aktif, BPJS ikut memvalidasi stok saat obat disimpan.
                     </p>
-                    <x-primary-button type="button" class="shrink-0" wire:click="tarikSetting"
-                        wire:loading.attr="disabled" wire:target="tarikSetting">
-                        <span wire:loading.remove wire:target="tarikSetting">Tarik Setting</span>
-                        <span wire:loading wire:target="tarikSetting"><x-loading /> Menarik...</span>
+                    <x-primary-button type="button" class="shrink-0" wire:click="tarikSettingApotek"
+                        wire:loading.attr="disabled" wire:target="tarikSettingApotek">
+                        <span wire:loading.remove wire:target="tarikSettingApotek">Tarik Setting</span>
+                        <span wire:loading wire:target="tarikSettingApotek"><x-loading /> Menarik...</span>
                     </x-primary-button>
                 @endif
 
@@ -315,12 +315,12 @@ new class extends Component {
                     <div class="w-full sm:w-72">
                         <x-input-label value="Nama Faskes" />
                         <x-text-input wire:model="cariFaskes" class="w-full mt-1" placeholder="mis. MADINAH"
-                            wire:keydown.enter="tarikFaskes" />
+                            wire:keydown.enter="tarikReferensiFaskes" />
                     </div>
-                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikFaskes"
-                        wire:loading.attr="disabled" wire:target="tarikFaskes">
-                        <span wire:loading.remove wire:target="tarikFaskes">Cari Faskes</span>
-                        <span wire:loading wire:target="tarikFaskes"><x-loading /> Menarik...</span>
+                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikReferensiFaskes"
+                        wire:loading.attr="disabled" wire:target="tarikReferensiFaskes">
+                        <span wire:loading.remove wire:target="tarikReferensiFaskes">Cari Faskes</span>
+                        <span wire:loading wire:target="tarikReferensiFaskes"><x-loading /> Menarik...</span>
                     </x-primary-button>
                 @endif
 
@@ -328,12 +328,12 @@ new class extends Component {
                     <div class="w-full sm:w-72">
                         <x-input-label value="Nama Poli" />
                         <x-text-input wire:model="cariPoli" class="w-full mt-1" placeholder="mis. JANTUNG"
-                            wire:keydown.enter="tarikPoli" />
+                            wire:keydown.enter="tarikReferensiPoli" />
                     </div>
-                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikPoli"
-                        wire:loading.attr="disabled" wire:target="tarikPoli">
-                        <span wire:loading.remove wire:target="tarikPoli">Cari Poli</span>
-                        <span wire:loading wire:target="tarikPoli"><x-loading /> Menarik...</span>
+                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikReferensiPoli"
+                        wire:loading.attr="disabled" wire:target="tarikReferensiPoli">
+                        <span wire:loading.remove wire:target="tarikReferensiPoli">Cari Poli</span>
+                        <span wire:loading wire:target="tarikReferensiPoli"><x-loading /> Menarik...</span>
                     </x-primary-button>
                 @endif
 
@@ -341,10 +341,10 @@ new class extends Component {
                     <p class="flex-1 min-w-[16rem] text-xs text-muted dark:text-gray-400">
                         Daftar spesialistik tidak memerlukan kata kunci — BPJS mengembalikan seluruhnya sekaligus.
                     </p>
-                    <x-primary-button type="button" class="shrink-0" wire:click="tarikSpesialis"
-                        wire:loading.attr="disabled" wire:target="tarikSpesialis">
-                        <span wire:loading.remove wire:target="tarikSpesialis">Tarik Daftar Spesialis</span>
-                        <span wire:loading wire:target="tarikSpesialis"><x-loading /> Menarik...</span>
+                    <x-primary-button type="button" class="shrink-0" wire:click="tarikReferensiSpesialis"
+                        wire:loading.attr="disabled" wire:target="tarikReferensiSpesialis">
+                        <span wire:loading.remove wire:target="tarikReferensiSpesialis">Tarik Daftar Spesialis</span>
+                        <span wire:loading wire:target="tarikReferensiSpesialis"><x-loading /> Menarik...</span>
                     </x-primary-button>
                 @endif
 
@@ -362,14 +362,14 @@ new class extends Component {
                         <x-text-input type="date" wire:model="tglResepObat" class="w-full mt-1" />
                     </div>
                     <div class="w-full sm:w-56">
-                        <x-input-label value="Filter Nama Obat" />
-                        <x-text-input wire:model="filterObat" class="w-full mt-1" placeholder="opsional"
-                            wire:keydown.enter="tarikObat" />
+                        <x-input-label value="Nama Obat" :required="true" />
+                        <x-text-input wire:model="filterObat" class="w-full mt-1" placeholder="mis. risperid"
+                            wire:keydown.enter="tarikReferensiObatDpho" />
                     </div>
-                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikObat"
-                        wire:loading.attr="disabled" wire:target="tarikObat">
-                        <span wire:loading.remove wire:target="tarikObat">Tarik Obat</span>
-                        <span wire:loading wire:target="tarikObat"><x-loading /> Menarik...</span>
+                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikReferensiObatDpho"
+                        wire:loading.attr="disabled" wire:target="tarikReferensiObatDpho">
+                        <span wire:loading.remove wire:target="tarikReferensiObatDpho">Tarik Obat</span>
+                        <span wire:loading wire:target="tarikReferensiObatDpho"><x-loading /> Menarik...</span>
                     </x-primary-button>
                 @endif
 
@@ -377,7 +377,7 @@ new class extends Component {
                     <div class="w-full sm:w-60">
                         <x-input-label value="No. Kartu Peserta" />
                         <x-text-input wire:model="noKartu" class="w-full mt-1" placeholder="13 digit"
-                            wire:keydown.enter="tarikRiwayat" />
+                            wire:keydown.enter="tarikRiwayatObatPeserta" />
                     </div>
                     <div class="w-full sm:w-44">
                         <x-input-label value="Tanggal Awal" />
@@ -387,10 +387,10 @@ new class extends Component {
                         <x-input-label value="Tanggal Akhir" />
                         <x-text-input type="date" wire:model="riwayatAkhir" class="w-full mt-1" />
                     </div>
-                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikRiwayat"
-                        wire:loading.attr="disabled" wire:target="tarikRiwayat">
-                        <span wire:loading.remove wire:target="tarikRiwayat">Tarik Riwayat</span>
-                        <span wire:loading wire:target="tarikRiwayat"><x-loading /> Menarik...</span>
+                    <x-primary-button type="button" class="ml-auto shrink-0" wire:click="tarikRiwayatObatPeserta"
+                        wire:loading.attr="disabled" wire:target="tarikRiwayatObatPeserta">
+                        <span wire:loading.remove wire:target="tarikRiwayatObatPeserta">Tarik Riwayat</span>
+                        <span wire:loading wire:target="tarikRiwayatObatPeserta"><x-loading /> Menarik...</span>
                     </x-primary-button>
                 @endif
 

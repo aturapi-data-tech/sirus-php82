@@ -168,6 +168,49 @@ trait ApotekOnlineKlaimRJTrait
         $balasan = $this->apotek_pelayanan_daftar($this->formApotek['noSjp'])->getData(true);
         $this->catatHasilBpjs($balasan, 'Daftar obat di BPJS');
         $this->daftarObatBpjs = $this->hasilBpjsGagal ? [] : self::daftarBarisDariBalasan($balasan['response'] ?? []);
+
+        if ($this->hasilBpjsGagal) {
+            $this->dispatch('toast', type: 'error', message: 'Cek di BPJS gagal — ' . $this->pesanBalasanBpjs($balasan), duration: 8000);
+            return;
+        }
+        $jumlahObatBpjs = count($this->daftarObatBpjs);
+        $jumlahObatBpjs > 0
+            ? $this->dispatch('toast', type: 'success', message: "{$jumlahObatBpjs} obat tercatat di BPJS untuk SJP {$this->formApotek['noSjp']}.")
+            : $this->dispatch('toast', type: 'warning', message: "Belum ada obat tercatat di BPJS untuk SJP {$this->formApotek['noSjp']}.");
+    }
+
+    /** Hari ke belakang yang ditarik tombol Riwayat Obat Peserta (cukup untuk 2–3 bulan iter). */
+    private const HARI_RIWAYAT_OBAT = 90;
+
+    /**
+     * Riwayat obat peserta di BPJS (riwayatobat) — untuk memeriksa obat yang masih dalam masa pakai
+     * SEBELUM kirim (BPJS menolak obat sama: "Obat Beirisan dengan pemakaian obat"). Hanya membaca.
+     */
+    public function tarikRiwayatObatPeserta(): void
+    {
+        $noKartuBpjs = $this->infoKunjungan['noKartuBpjs'] ?? '';
+        if (!preg_match('/^\d{13}$/', $noKartuBpjs)) {
+            $this->dispatch('toast', type: 'error', message: 'No. kartu BPJS pasien belum benar di Master Pasien (harus 13 digit).');
+            return;
+        }
+        $tglAkhir = now();
+        $tglAwal = now()->subDays(self::HARI_RIWAYAT_OBAT);
+        $balasan = $this->apotek_pelayanan_riwayat($tglAwal->format('Y-m-d'), $tglAkhir->format('Y-m-d'), $noKartuBpjs)->getData(true);
+
+        if ((string) ($balasan['metadata']['code'] ?? '') !== '200') {
+            $this->riwayatObatPeserta = [];
+            $this->dispatch('toast', type: 'error', message: 'Riwayat obat peserta gagal — ' . $this->pesanBalasanBpjs($balasan), duration: 8000);
+            return;
+        }
+        // Bentuk balasan: {"list": {"nokartu", "namapeserta", "tgllhr", "history": [ {nosjp, tglpelayanan, noresep, kodeobat, namaobat, jmlobat} ]}}
+        $history = $balasan['response']['list']['history'] ?? [];
+        $rows = is_array($history) ? array_values(array_filter($history, 'is_array')) : [];
+        usort($rows, fn($rowKiri, $rowKanan) => strcmp((string) ($rowKanan['tglpelayanan'] ?? ''), (string) ($rowKiri['tglpelayanan'] ?? '')));
+        $this->riwayatObatPeserta = ['periode' => $tglAwal->format('d/m/Y') . ' – ' . $tglAkhir->format('d/m/Y'), 'rows' => $rows];
+
+        $rows === []
+            ? $this->dispatch('toast', type: 'warning', message: 'Tidak ada riwayat obat peserta di BPJS ' . self::HARI_RIWAYAT_OBAT . ' hari terakhir.')
+            : $this->dispatch('toast', type: 'success', message: count($rows) . ' obat dalam riwayat peserta (' . self::HARI_RIWAYAT_OBAT . ' hari terakhir).');
     }
 
     /** Hapus SATU obat yang sudah terkirim — di BPJS dulu, sukses baru dari daftar. */

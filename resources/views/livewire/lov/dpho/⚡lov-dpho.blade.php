@@ -71,31 +71,31 @@ new class extends Component {
      */
     private function katalog(): array
     {
-        $cached = Cache::get('apotek_dpho_katalog');
-        if (is_array($cached)) {
-            return $cached;
+        $katalogTersimpan = Cache::get('apotek_dpho_katalog');
+        if (is_array($katalogTersimpan)) {
+            return $katalogTersimpan;
         }
 
-        $hasil = $this->apotek_referensi_dpho();
-        $body = $hasil->getData(true);
-        $code = $body['metadata']['code'] ?? null;
+        $balasanDpho = $this->apotek_referensi_dpho();
+        $isiBalasan = $balasanDpho->getData(true);
+        $kodeBalasan = $isiBalasan['metadata']['code'] ?? null;
 
-        if ((string) $code !== '200') {
-            $this->gangguan = 'Daftar DPHO belum bisa diakses: ' . ($body['metadata']['message'] ?? 'gangguan BPJS')
+        if ((string) $kodeBalasan !== '200') {
+            $this->gangguan = 'Daftar DPHO belum bisa diakses: ' . ($isiBalasan['metadata']['message'] ?? 'gangguan BPJS')
                 . '. Fitur siap begitu koneksi Apotek Online aktif.';
             return [];
         }
 
-        $list = $body['response']['list'] ?? [];
-        if (!is_array($list)) {
+        $katalogDpho = $isiBalasan['response']['list'] ?? [];
+        if (!is_array($katalogDpho)) {
             return [];
         }
 
         // Sukses = cache. Kegagalan TIDAK di-cache, supaya begitu CID aktif LOV
         // langsung pulih tanpa menunggu cache kedaluwarsa.
-        Cache::put('apotek_dpho_katalog', $list, now()->addHour());
+        Cache::put('apotek_dpho_katalog', $katalogDpho, now()->addHour());
 
-        return $list;
+        return $katalogDpho;
     }
 
     public function updatedSearch(): void
@@ -166,11 +166,11 @@ new class extends Component {
 
     public function choose(int $index): void
     {
-        $opt = $this->options[$index] ?? null;
-        if (!$opt) {
+        $opsi = $this->options[$index] ?? null;
+        if (!$opsi) {
             return;
         }
-        $this->dispatchSelected(['kode' => $opt['kode'], 'nama' => $opt['nama']]);
+        $this->dispatchSelected(['kode' => $opsi['kode'], 'nama' => $opsi['nama']]);
     }
 
     public function chooseHighlighted(): void
@@ -277,12 +277,12 @@ new class extends Component {
                         @if ($gangguan !== '')
                             <div class="px-3 py-2 text-xs text-warning-deep dark:text-amber-300">{{ $gangguan }}</div>
                         @else
-                            @foreach ($options as $i => $opt)
-                                <button type="button" wire:key="dpho-{{ $opt['kode'] }}" wire:click="choose({{ $i }})"
-                                    x-ref="lovItem{{ $i }}"
-                                    class="block w-full px-3 py-2 text-left transition hover:bg-surface-soft dark:hover:bg-gray-800 {{ $i === $selectedIndex ? 'bg-surface-soft dark:bg-gray-800' : '' }}">
-                                    <div class="text-base font-medium text-ink dark:text-gray-100">{{ $opt['label'] }}</div>
-                                    <div class="text-sm text-muted dark:text-gray-400">{{ $opt['hint'] }}</div>
+                            @foreach ($options as $indeksOpsi => $opsi)
+                                <button type="button" wire:key="dpho-{{ $opsi['kode'] }}" wire:click="choose({{ $indeksOpsi }})"
+                                    x-ref="lovItem{{ $indeksOpsi }}"
+                                    class="block w-full px-3 py-2 text-left transition hover:bg-surface-soft dark:hover:bg-gray-800 {{ $indeksOpsi === $selectedIndex ? 'bg-surface-soft dark:bg-gray-800' : '' }}">
+                                    <div class="text-base font-medium text-ink dark:text-gray-100">{{ $opsi['label'] }}</div>
+                                    <div class="text-sm text-muted dark:text-gray-400">{{ $opsi['hint'] }}</div>
                                 </button>
                             @endforeach
                         @endif

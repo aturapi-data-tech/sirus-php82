@@ -63,6 +63,9 @@ new class extends Component {
     /** Jejak langkah Kirim terakhir & hasil cek di BPJS. */
     public array $langkahKirim = [];
     public array $daftarObatBpjs = [];
+
+    /** Riwayat obat peserta dari BPJS (Referensi → Riwayat Peserta, di dalam modal): ['periode' => …, 'rows' => […]]; kosong = belum ditarik. */
+    public array $riwayatObatPeserta = [];
     public string $pesanHasilBpjs = '';
     public bool $hasilBpjsGagal = false;
 
@@ -117,7 +120,7 @@ new class extends Component {
     private function kosongkanModal(): void
     {
         $this->reset(['rjNo', 'infoKunjungan', 'eresepLembar', 'obatRujukan', 'formApotek', 'isFormLocked', 'tabObat', 'langkahKirim',
-            'daftarObatBpjs', 'pesanHasilBpjs', 'hasilBpjsGagal']);
+            'daftarObatBpjs', 'pesanHasilBpjs', 'hasilBpjsGagal', 'riwayatObatPeserta']);
         $this->formEntriObat = $this->formEntriObatKosong();
         $this->resetValidation();
         $this->resetVersion();
@@ -131,7 +134,7 @@ new class extends Component {
             ->leftJoin('rsmst_polis as po', 'h.poli_id', '=', 'po.poli_id')
             ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
             ->where('h.rj_no', $this->rjNo)
-            ->select('h.vno_sep', 'h.rj_status', 'h.dr_id', 'h.poli_id', 'h.status_kronis', 'h.status_iter', 'd.dr_name', 'd.kd_dr_bpjs', 'po.poli_desc', 'po.kd_poli_bpjs',
+            ->select('h.vno_sep', 'h.rj_status', 'h.dr_id', 'h.poli_id', 'p.nokartu_bpjs', 'h.status_kronis', 'h.status_iter', 'd.dr_name', 'd.kd_dr_bpjs', 'po.poli_desc', 'po.kd_poli_bpjs',
                 'k.klaim_status', DB::raw("to_char(h.rj_date,'yyyy-mm-dd hh24:mi:ss') as rj_date"),
                 DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi:ss') as rj_date_tampil"))
             ->first();
@@ -141,6 +144,7 @@ new class extends Component {
             // vno_sep kolom TEKS BEBAS (…/ITER, LAB, BATAL) — ditampilkan apa adanya di isian No. SEP Asal;
             // user sendiri yang membuang tambahannya (formApotek.noSepAsal).
             'noSepAsli' => trim((string) ($kunjungan->vno_sep ?? '')),
+            'noKartuBpjs' => trim((string) ($kunjungan->nokartu_bpjs ?? '')),
             'drId' => (string) ($kunjungan->dr_id ?? ''),
             'drName' => $kunjungan->dr_name ?? '-',
             'poliId' => (string) ($kunjungan->poli_id ?? ''),
@@ -364,9 +368,9 @@ new class extends Component {
     /** Daftar No. Racikan yang sudah punya bahan, urut R1, R2, … */
     public function daftarNoRacikan(): array
     {
-        $daftar = array_values(array_unique(array_column($this->formApotek['obatRacikan'] ?? [], 'noRacikan')));
-        usort($daftar, fn($kiri, $kanan) => (int) substr($kiri, 1) <=> (int) substr($kanan, 1));
-        return $daftar;
+        $noRacikanList = array_values(array_unique(array_column($this->formApotek['obatRacikan'] ?? [], 'noRacikan')));
+        usort($noRacikanList, fn($noRacikanKiri, $noRacikanKanan) => (int) substr($noRacikanKiri, 1) <=> (int) substr($noRacikanKanan, 1));
+        return $noRacikanList;
     }
 
     /** Pindah mengisi bahan ke racikan yang sudah ada. */
@@ -765,6 +769,7 @@ new class extends Component {
                             @endif
 
                             @include('pages::transaksi.rj.apotek-online-rj.partials.hasil-bpjs')
+                            @include('pages::transaksi.rj.apotek-online-rj.partials.riwayat-obat-peserta')
                         </div>
                     </div>
                 </div>

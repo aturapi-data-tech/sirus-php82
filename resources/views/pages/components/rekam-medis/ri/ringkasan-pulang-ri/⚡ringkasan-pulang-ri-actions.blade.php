@@ -790,15 +790,10 @@ new class extends Component {
                         <span></span>
                     @endcan
                 @else
-                    <x-secondary-button type="button"
-                        wire:click="resetToDefault"
-                        wire:confirm="Reset isi ke template default dari data EMR terbaru? Perubahan yang belum disimpan akan hilang."
-                        wire:loading.attr="disabled" wire:target="resetToDefault"
-                        class="text-xs">
-                        <x-ikon nama="kembalikan" ukuran="w-3.5 h-3.5" class="mr-1" />
-                        <span wire:loading.remove wire:target="resetToDefault">Reset ke Default</span>
-                        <span wire:loading wire:target="resetToDefault"><x-loading /> Reset...</span>
-                    </x-secondary-button>
+                    <x-confirm-button variant="warning-soft" action="resetToDefault()" title="Reset ke Default"
+                        message="Reset isi ke template default dari data EMR terbaru? Perubahan yang belum disimpan akan hilang." confirmText="Ya, reset" cancelText="Batal" class="text-xs !px-3 !py-1.5">
+                        <x-ikon nama="kembalikan" ukuran="w-3.5 h-3.5" /> Reset ke Default
+                    </x-confirm-button>
                 @endif
 
                 <div class="flex items-center gap-2">

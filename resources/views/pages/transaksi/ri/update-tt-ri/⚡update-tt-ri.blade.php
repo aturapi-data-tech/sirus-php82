@@ -473,20 +473,14 @@ new class extends Component {
                     {{-- Tombol Kirim Semua --}}
                     @can('ri.update-tt.kirim')
                     <div class="flex items-center gap-2 shrink-0">
-                        <x-primary-button wire:click="kirimAplicSemua" wire:loading.attr="disabled"
-                            wire:target="kirimAplicSemua" wire:confirm="Kirim semua kamar ke Aplicares BPJS?"
-                            class="gap-2">
-                            <x-loading size="xs" wire:loading wire:target="kirimAplicSemua" />
-                            <x-ikon nama="kirim" ukuran="w-3.5 h-3.5" wire:loading.remove wire:target="kirimAplicSemua" />
-                            Kirim Semua ke Aplicares
-                        </x-primary-button>
-                        <x-primary-button wire:click="kirimSirsSemua" wire:loading.attr="disabled"
-                            wire:target="kirimSirsSemua" wire:confirm="Kirim semua kamar ke SIRS Kemenkes?"
-                            class="gap-2">
-                            <x-loading size="xs" wire:loading wire:target="kirimSirsSemua" />
-                            <x-ikon nama="kirim" ukuran="w-3.5 h-3.5" wire:loading.remove wire:target="kirimSirsSemua" />
-                            Kirim Semua ke SIRS
-                        </x-primary-button>
+                        <x-confirm-button variant="primary" action="kirimAplicSemua()" title="Kirim ke Aplicares"
+                            message="Kirim semua kamar ke Aplicares BPJS?" confirmText="Ya, kirim" cancelText="Batal">
+                            <x-ikon nama="kirim" ukuran="w-3.5 h-3.5" /> Kirim Semua ke Aplicares
+                        </x-confirm-button>
+                        <x-confirm-button variant="primary" action="kirimSirsSemua()" title="Kirim ke SIRS"
+                            message="Kirim semua kamar ke SIRS Kemenkes?" confirmText="Ya, kirim" cancelText="Batal">
+                            <x-ikon nama="kirim" ukuran="w-3.5 h-3.5" /> Kirim Semua ke SIRS
+                        </x-confirm-button>
                     </div>
                     @endcan
                 </div>

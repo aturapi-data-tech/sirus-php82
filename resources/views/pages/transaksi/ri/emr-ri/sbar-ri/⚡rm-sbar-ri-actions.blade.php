@@ -797,29 +797,15 @@ new class extends Component {
                                     <div class="flex gap-1.5">
                                         @if ($canReviewDpjp)
                                             @if (empty($sbar['reviewDpjp']['drName']))
-                                            <x-outline-button type="button"
-                                                wire:click="reviewSbarDpjp('{{ $sbar['sbarId'] }}')"
-                                                wire:confirm="Review & TTD SBAR ini sebagai DPJP Utama?"
-                                                wire:loading.attr="disabled"
-                                               
-                                                title="Review / TTD DPJP Utama">
-                                                <span class="inline-flex items-center gap-1">
-                                                    <x-ikon nama="setujui" ukuran="w-5 h-5" />
-                                                    <span class="text-sm font-semibold">Review DPJP</span>
-                                                </span>
-                                            </x-outline-button>
+                                            <x-confirm-button variant="outline" action="reviewSbarDpjp('{{ $sbar['sbarId'] }}')" title="Review DPJP"
+                                                message="Review & TTD SBAR ini sebagai DPJP Utama?" confirmText="Ya, review" cancelText="Batal" class="!px-3 !py-2">
+                                                <x-ikon nama="setujui" ukuran="w-5 h-5" /> Review DPJP
+                                            </x-confirm-button>
                                             @else
-                                            <x-secondary-button type="button"
-                                                wire:click="batalReviewSbarDpjp('{{ $sbar['sbarId'] }}')"
-                                                wire:confirm="Batalkan review DPJP pada SBAR ini?"
-                                                wire:loading.attr="disabled"
-                                               
-                                                title="Batal review DPJP">
-                                                <span class="inline-flex items-center gap-1">
-                                                <x-ikon nama="batal" ukuran="w-5 h-5" />
-                                                    <span class="text-sm font-semibold">Batal Review</span>
-                                                </span>
-                                            </x-secondary-button>
+                                            <x-confirm-button variant="warning-soft" action="batalReviewSbarDpjp('{{ $sbar['sbarId'] }}')" title="Batal Review DPJP"
+                                                message="Batalkan review DPJP pada SBAR ini?" confirmText="Ya, batalkan" cancelText="Batal" class="!px-3 !py-2">
+                                                <x-ikon nama="batal" ukuran="w-5 h-5" /> Batal Review
+                                            </x-confirm-button>
                                             @endif
                                         @endif
                                         @if ($canEdit)

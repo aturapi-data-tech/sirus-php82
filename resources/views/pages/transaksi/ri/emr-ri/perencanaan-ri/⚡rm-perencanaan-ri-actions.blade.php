@@ -615,17 +615,10 @@ new class extends Component {
                             <x-text-input wire:model.live="perencanaan.tindakLanjut.noSep"
                                 class="flex-1 font-mono" :disabled="$isFormLocked" />
                             @if (!$isFormLocked)
-                                <x-info-button wire:click="updateTglPulangBPJS" type="button"
-                                    wire:confirm="Kirim update tanggal pulang ke BPJS?"
-                                    wire:loading.attr="disabled">
-                                    <span wire:loading.remove wire:target="updateTglPulangBPJS" class="inline-flex items-center gap-2">
-                                        <x-ikon nama="kirim" />
-                                        Update Pasien Pulang BPJS
-                                    </span>
-                                    <span wire:loading wire:target="updateTglPulangBPJS" class="inline-flex items-center gap-2">
-                                        <x-loading /> Mengirim ke BPJS...
-                                    </span>
-                                </x-info-button>
+                                <x-confirm-button variant="primary" action="updateTglPulangBPJS()" title="Update Pasien Pulang BPJS"
+                                    message="Kirim update tanggal pulang ke BPJS?" confirmText="Ya, kirim" cancelText="Batal">
+                                    <x-ikon nama="kirim" /> Update Pasien Pulang BPJS
+                                </x-confirm-button>
                             @endif
                         </div>
                         <p class="mt-1 text-xs text-muted">

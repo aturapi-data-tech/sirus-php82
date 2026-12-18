@@ -81,19 +81,19 @@ new class extends Component {
         $bulan = (int) $tanggalPeriode->format('m');
         $tahun = $tanggalPeriode->format('Y');
 
-        $hasil = $this->apotek_monitoring_klaim($bulan, $tahun, $this->jenisObat, $this->status);
-        $body = $hasil->getData(true);
-        $code = $body['metadata']['code'] ?? null;
+        $balasanKlaim = $this->apotek_monitoring_klaim($bulan, $tahun, $this->jenisObat, $this->status);
+        $isiBalasan = $balasanKlaim->getData(true);
+        $kodeBalasan = $isiBalasan['metadata']['code'] ?? null;
 
-        if ((string) $code !== '200') {
+        if ((string) $kodeBalasan !== '200') {
             $this->kosongkanHasil();
             $this->sudahTarik = true;
-            $this->infoTarik = 'BPJS: ' . ($body['metadata']['message'] ?? 'gangguan tanpa keterangan');
+            $this->infoTarik = 'BPJS: ' . ($isiBalasan['metadata']['message'] ?? 'gangguan tanpa keterangan');
             $this->dispatch('toast', type: 'error', message: $this->infoTarik);
             return;
         }
 
-        $rekap = $body['response']['rekap'] ?? [];
+        $rekap = $isiBalasan['response']['rekap'] ?? [];
         $this->rekap = [
             'jumlahdata' => (int) ($rekap['jumlahdata'] ?? 0),
             'totalbiayapengajuan' => (float) ($rekap['totalbiayapengajuan'] ?? 0),
@@ -106,7 +106,7 @@ new class extends Component {
     }
 
     /** Baris tampil sesudah filter pencarian di memori (data sudah di tangan). */
-    public function barisTampil(): array
+    public function klaimTampil(): array
     {
         $keyword = trim(mb_strtolower($this->cari));
         if ($keyword === '') {
@@ -114,11 +114,11 @@ new class extends Component {
         }
 
         return array_values(array_filter($this->listSep, function ($klaim) use ($keyword) {
-            $gabung = mb_strtolower(implode(' ', [
+            $teksPencarian = mb_strtolower(implode(' ', [
                 $klaim['namapeserta'] ?? '', $klaim['nokartu'] ?? '',
                 $klaim['noresep'] ?? '', $klaim['nosepapotek'] ?? '', $klaim['nosepaasal'] ?? '',
             ]));
-            return str_contains($gabung, $keyword);
+            return str_contains($teksPencarian, $keyword);
         }));
     }
 
@@ -130,18 +130,18 @@ new class extends Component {
             return;
         }
 
-        $baris = $this->barisTampil();
+        $klaimList = $this->klaimTampil();
         $rekap = $this->rekap;
         $periode = $this->periode;
         $jenis = $this->jenisLabel[$this->jenisObat];
         $statusTeks = $this->statusLabel[$this->status];
         $nama = 'klaim-apotek-' . str_replace('/', '-', $periode) . '.csv';
 
-        return response()->streamDownload(function () use ($baris, $rekap, $periode, $jenis, $statusTeks) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8
-            $tulis = fn(array $kolom) => fputcsv($out, $kolom, ';');
-            $kosong = fn() => fputcsv($out, [], ';');
+        return response()->streamDownload(function () use ($klaimList, $rekap, $periode, $jenis, $statusTeks) {
+            $berkasCsv = fopen('php://output', 'w');
+            fwrite($berkasCsv, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8
+            $tulis = fn(array $isiBaris) => fputcsv($berkasCsv, $isiBaris, ';');
+            $kosong = fn() => fputcsv($berkasCsv, [], ';');
 
             $tulis(['Laporan Klaim Apotek Online']);
             $tulis(['Periode', $periode, 'Jenis', $jenis, 'Status', $statusTeks]);
@@ -150,14 +150,14 @@ new class extends Component {
             $tulis(['Total Biaya Disetujui', $rekap['totalbiayasetuju'] ?? 0]);
             $kosong();
             $tulis(['No SEP Apotek', 'No SEP Asal', 'No Kartu', 'Nama Peserta', 'No Resep', 'Jenis Obat', 'Tgl Pelayanan', 'Biaya Pengajuan', 'Biaya Disetujui']);
-            foreach ($baris as $klaim) {
+            foreach ($klaimList as $klaim) {
                 $tulis([
                     $klaim['nosepapotek'] ?? '', $klaim['nosepaasal'] ?? '', $klaim['nokartu'] ?? '',
                     $klaim['namapeserta'] ?? '', $klaim['noresep'] ?? '', $klaim['jnsobat'] ?? '',
                     $klaim['tglpelayanan'] ?? '', $klaim['biayapengajuan'] ?? 0, $klaim['biayasetuju'] ?? 0,
                 ]);
             }
-            fclose($out);
+            fclose($berkasCsv);
         }, $nama, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 };
@@ -275,7 +275,7 @@ new class extends Component {
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($this->barisTampil() as $klaim)
+                            @forelse ($this->klaimTampil() as $klaim)
                                 <tr class="border-b border-hairline last:border-0 dark:border-gray-800">
                                     <td class="px-4 py-3">
                                         <div class="font-medium text-ink dark:text-gray-100">{{ $klaim['namapeserta'] ?? '-' }}</div>

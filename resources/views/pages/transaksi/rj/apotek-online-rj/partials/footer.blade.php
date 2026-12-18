@@ -25,7 +25,12 @@
                             </p>
                         </div>
 
-                        <div class="shrink-0">
+                        <div class="flex items-center gap-3 shrink-0">
+                            {{-- Riwayat obat peserta: cek obat yang masih dalam masa pakai sebelum kirim (hanya membaca) --}}
+                            <x-secondary-button type="button" wire:click="tarikRiwayatObatPeserta" wire:loading.attr="disabled" wire:target="tarikRiwayatObatPeserta">
+                                <span wire:loading.remove wire:target="tarikRiwayatObatPeserta" class="flex items-center gap-1.5"><x-ikon nama="riwayat" ukuran="w-5 h-5" /> Riwayat Obat Peserta</span>
+                                <span wire:loading wire:target="tarikRiwayatObatPeserta"><x-loading class="w-4 h-4" /> Menarik...</span>
+                            </x-secondary-button>
                             @if ($sudahAdaSjp)
                                 <x-secondary-button type="button" wire:click="tarikDaftarObatDiBpjs" wire:loading.attr="disabled" wire:target="tarikDaftarObatDiBpjs">
                                     <x-ikon nama="cari" ukuran="w-5 h-5" /> Cek di BPJS

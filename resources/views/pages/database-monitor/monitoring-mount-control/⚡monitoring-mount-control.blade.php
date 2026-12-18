@@ -548,19 +548,10 @@ new class extends Component {
                     </span>
                 @else
                     <div class="flex flex-col items-end gap-1">
-                        <x-info-button type="button" wire:click="installPdfunite"
-                            wire:loading.attr="disabled" wire:target="installPdfunite"
-                            wire:confirm="Jalankan: sudo apt-get install -y poppler-utils ?"
-                            class="whitespace-nowrap"
-                            title="Install paket poppler-utils (pdfunite) — perlu untuk fitur Gabung Berkas BPJS">
-                            <span wire:loading.remove wire:target="installPdfunite" class="flex items-center gap-1">
-                                <x-ikon nama="proses" />
-                                Install poppler-utils
-                            </span>
-                            <span wire:loading wire:target="installPdfunite" class="flex items-center gap-1">
-                                <x-loading /> Installing...
-                            </span>
-                        </x-info-button>
+                        <x-confirm-button variant="primary" action="installPdfunite()" title="Install poppler-utils"
+                            message="Jalankan: sudo apt-get install -y poppler-utils ?" confirmText="Ya, jalankan" cancelText="Batal">
+                            <x-ikon nama="proses" /> Install poppler-utils
+                        </x-confirm-button>
                         <code class="px-1.5 py-0.5 text-[11px] font-mono text-muted dark:text-gray-400 bg-surface-soft dark:bg-gray-800 rounded">
                             sudo apt install poppler-utils
                         </code>
