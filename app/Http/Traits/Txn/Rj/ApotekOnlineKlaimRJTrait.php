@@ -45,11 +45,19 @@ trait ApotekOnlineKlaimRJTrait
         if ((string) ($balasanSep['metadata']['code'] ?? '') !== '200') {
             return $this->laporkanGagalKirim('Baca SEP gagal — ' . $this->pesanBalasanBpjs($balasanSep));
         }
-        $poliResep = (string) ($balasanSep['response']['poli'] ?? '');
-        // SEP asal & kode dokter dari BALASAN BPJS — bentuk yang mereka akui sendiri.
+        // SEP asal dari BALASAN BPJS — bentuk yang mereka akui sendiri.
         $sepAsal = (string) ($balasanSep['response']['noSep'] ?? '') ?: $noSepAsal;
-        $kodeDokter = (string) ($balasanSep['response']['kodedokter'] ?? '');
-        $this->langkahKirim[] = ['ok' => true, 'teks' => 'SEP terbaca. Poli resep: ' . ($poliResep ?: '(kosong)')];
+        // POLIRSP wajib KODE poli referensi Apotek Online: balasan SEP memuat NAMA poli ("INSTALASI GAWAT DARURAT")
+        // → ditolak "Poli tidak sesuai". Pakai kode poli BPJS kunjungan RJ (rsmst_polis.kd_poli_bpjs).
+        $poliResep = $this->infoKunjungan['kdPoliBpjs'] ?? '';
+        // KdDokter: kodedokter balasan SEP bisa KOSONG (SEP IGD) → "param kdDokter harus diisi".
+        // Utamakan balasan SEP bila ada, selain itu kode BPJS dokter kunjungan (rsmst_doctors.kd_dr_bpjs).
+        $kodeDokter = trim((string) ($balasanSep['response']['kodedokter'] ?? '')) ?: ($this->infoKunjungan['kdDokterBpjs'] ?? '');
+        if ($poliResep === '' || $kodeDokter === '') {
+            return $this->laporkanGagalKirim('Kode BPJS ' . ($poliResep === '' ? 'poli' : 'dokter') . ' kunjungan belum diisi di master'
+                . ($poliResep === '' ? ' Poli (kd_poli_bpjs).' : ' Dokter (kd_dr_bpjs).'));
+        }
+        $this->langkahKirim[] = ['ok' => true, 'teks' => "SEP terbaca. Poli resep: {$poliResep} · Dokter: {$kodeDokter}"];
 
         $selisihHari = self::selisihHariResepDariSep((string) ($balasanSep['response']['tglsep'] ?? ''), $tglKunjungan);
         if ($selisihHari !== null && $selisihHari > self::BATAS_HARI_RESEP) {
@@ -64,7 +72,9 @@ trait ApotekOnlineKlaimRJTrait
                 return false;
             }
             $balasanResep = $this->apotek_resep_insert([
-                'TGLSJP' => $tglKunjungan->format('Y-m-d H:i:s'),
+                // TGLSJP = saat SJP apotek dibuat = HARI INI (BPJS: "TGLSJP harus sesuai dengan Tanggal hari ini",
+                // terbukti di server uji 2026-12-18). Tanggal kunjungan tetap jadi TGLRSP (tanggal resep).
+                'TGLSJP' => now()->format('Y-m-d H:i:s'),
                 'REFASALSJP' => $sepAsal,
                 'POLIRSP' => $poliResep,
                 'KDJNSOBAT' => $this->formApotek['kdJnsObat'],

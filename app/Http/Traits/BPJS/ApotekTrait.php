@@ -193,12 +193,10 @@ trait ApotekTrait
     /**
      * Panggilan DELETE baku — BPJS mengirim kriteria hapus lewat BODY, bukan URL.
      *
-     * PENGECUALIAN CONTENT-TYPE: kedua endpoint DELETE apotek (hapusresep dan
-     * pelayanan/obat/hapus) menuntut `application/json` SUNGGUHAN, bukan tipuan
-     * `x-www-form-urlencoded` yang dipakai seluruh endpoint POST. Awalnya di sini
-     * disamakan dengan POST — keliru, dan dikoreksi setelah dicocokkan dengan
-     * implementasi pihak ketiga ssecd/jkn yang secara eksplisit menandai kedua
-     * endpoint ini sebagai "skipContentTypeHack".
+     * CONTENT-TYPE = `x-www-form-urlencoded` dengan isi JSON mentah — persis katalog BPJS, sama
+     * dengan POST. TERBUKTI di server uji 2026-12-18: `application/json` dibalas 400 Bad Request
+     * (hapusresep) / 404 (pelayanan/obat/hapus), form-urlencoded + JSON dibalas 200 OK.
+     * (Catatan lama yang mengikuti ssecd/jkn "skipContentTypeHack" keliru.)
      */
     private static function apotekDelete(string $endpoint, array $data)
     {
@@ -206,11 +204,12 @@ trait ApotekTrait
 
         try {
             $signature = self::apotekSignature();
-            $signature['Content-Type'] = 'application/json';
+            $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
             $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
-                ->delete($url, $data);
+                ->withBody(json_encode($data), 'application/x-www-form-urlencoded')
+                ->delete($url);
 
             return self::apotekResponse($response, $signature, $url, $response->transferStats?->getTransferTime());
         } catch (Exception $e) {
@@ -650,8 +649,10 @@ trait ApotekTrait
      ═══════════════════════════════════════════════════════════════════ */
 
     /**
-     * Daftar Pelayanan Obat — GET obat/daftar/{noSepApotek}
+     * Daftar Pelayanan Obat — GET pelayanan/obat/daftar/{noSepApotek}
      *
+     * PATH BUKAN seperti katalog: katalog menulis `obat/daftar/{..}`, tapi server BPJS membalas
+     * 404 halaman HTML; yang hidup `pelayanan/obat/daftar/{SJP}` (terbukti di server uji 2026-12-18).
      * Parameternya SJP APOTEK (hasil apotek_resep_insert), bukan SEP asal — meski
      * katalog menuliskannya "Nomor Kunjungan/SEP". Respons memuat detailsep +
      * listobat: itulah cara memastikan obat yang kita kirim benar-benar tercatat.
@@ -669,7 +670,7 @@ trait ApotekTrait
             return self::apotekSendError($validator->errors()->first(), null, 400);
         }
 
-        return self::apotekGet('obat/daftar/' . rawurlencode($noSepApotek));
+        return self::apotekGet('pelayanan/obat/daftar/' . rawurlencode($noSepApotek));
     }
 
     /**
@@ -714,7 +715,8 @@ trait ApotekTrait
      * tipe berarti baris yang dimaksud tidak ketemu dan BPJS membalas seolah tak
      * ada yang perlu dihapus.
      *
-     * Perhatikan garis miring di ujung path — ditulis begitu di katalog.
+     * TANPA garis miring di ujung path, walau katalog menulis `pelayanan/obat/hapus/`: dengan
+     * garis miring server membalas 404 (terbukti di server uji 2026-12-18).
      */
     public static function apotek_pelayanan_hapus(array $r)
     {
@@ -736,7 +738,7 @@ trait ApotekTrait
             return self::apotekSendError($validator->errors()->first(), null, 400);
         }
 
-        return self::apotekDelete('pelayanan/obat/hapus/', $r);
+        return self::apotekDelete('pelayanan/obat/hapus', $r);
     }
 
     /* ═══════════════════════════════════════════════════════════════════

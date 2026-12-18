@@ -11,10 +11,13 @@ BUKAN pelayanan apotek harian (itu `/transaksi/apotek`). Bridging terpisah dari 
 Dokumentasi web lengkap & mutakhir: **`/panduan-dev/apotek-online`** (halaman memeriksa dirinya
 sendiri terhadap trait). Katalog resmi: Trust Mark → Katalog WS → Apotek.
 
-## Status (per 2026-08-16)
-- **CID 6323 BELUM aktif** → semua kirim dibalas `Unauthorized! Consumer ID is expired!`.
-  URL/nama service/signature sudah TERKONFIRMASI benar (dibuktikan vs ssecd/jkn + nama service
-  karangan dibalas HTML gateway, nama benar dibalas JSON BPJS).
+## Status (per 2026-12-18)
+- **CID 6323 AKTIF lagi** (diperpanjang BPJS). Kode apotek (KDPPK) = **0184A012**, BUKAN kode RS 0184R006.
+  Server uji `apotek-rest-dev` hanya terjangkau lewat proxy VPS (BpjsHttp / `Http::globalOptions(['proxy'=>…])`).
+- **Alur penuh TERUJI di server uji 2026-12-18** lewat komponen SIRUS: SEP UGD dev 0184R0061226V000002 →
+  Kirim (resep + obat) → Cek di BPJS → hapus obat → hapus resep, semua 200. Peserta uji harus punya
+  `provUmum` terisi di server uji (kalau kosong SEP ditolak "Invalid PPKPST"); DPJP harus ada di referensi
+  dokter server uji (`referensi/dokter/pelayanan/2/tglPelayanan/{tgl}/Spesialis/{kode}`).
 - **Kode DPHO dipilih apoteker di modal** per obat (TIDAK ada pemetaan di Master Obat) → obat tanpa kode menahan Kirim.
 - Keduanya di luar kode. Yang murni lokal (LOV, modal dari Casemix kronis) sudah bisa dipakai.
 
@@ -38,12 +41,15 @@ sendiri terhadap trait). Katalog resmi: Trust Mark → Katalog WS → Apotek.
   Laporan `/manajemen/rs/apotek-online/laporan-klaim`.
 
 ## Alur klaim (5 langkah)
-1. `apotek_sep($noSep)` — BUKAN sekadar verifikasi: `response.poli`→POLIRSP, `flagprb`→KDJNSOBAT,
-   `noSep`→REFASALSJP. Panggil dulu atau dua field resep cuma tebakan.
+1. `apotek_sep($noSep)` — `noSep`→REFASALSJP. **`response.poli` berisi NAMA poli** ("INSTALASI GAWAT DARURAT")
+   → JANGAN jadi POLIRSP (ditolak "Poli tidak sesuai"); POLIRSP = `rsmst_polis.kd_poli_bpjs` kunjungan
+   (kode Apotek Online: IGD = `UGD`, bukan `IGD`). `kodedokter` bisa KOSONG → KdDokter jatuh ke
+   `rsmst_doctors.kd_dr_bpjs` (kosong = "param kdDokter harus diisi").
 2. `apotek_resep_insert()` → `response.noApotik` = **No. SJP apotek**. SIMPAN — dipakai semua
    langkah sesudahnya sebagai NOSJP.
 3. `apotek_obat_nonracikan_insert()` / `apotek_obat_racikan_insert()` — satu panggilan per obat.
-4. `apotek_pelayanan_daftar($noSjpApotek)` — verifikasi (param SJP apotek, bukan SEP asal).
+4. `apotek_pelayanan_daftar($noSjpApotek)` — verifikasi (param SJP apotek). PATH `pelayanan/obat/daftar/{SJP}`,
+   BUKAN `obat/daftar/` seperti katalog (404 HTML). Balasan `detailsep.listobat` (objek tunggal bila 1 obat).
 5. `apotek_monitoring_klaim($bulan,$tahun,$jenis,$status)` — rekap.
 
 ## SUMBER OBAT = kronis, bukan e-resep penuh
@@ -58,7 +64,9 @@ Klaim hanya untuk **porsi KRONIS**. Sumber: `rstxn_rjobats` WHERE `status_kronis
 - **SEP alfanumerik 19 char** ("0184R0060726V001670" ada R/V) → `size:19`, BUKAN `digits:19`.
 - **Huruf besar/kecil resep** — Hapus Resep huruf KECIL (nosjp/refasalsjp/noresep); Simpan Resep
   huruf BESAR (NORESEP/REFASALSJP). Menyalin nama antar keduanya ditolak.
-- **DELETE butuh application/json ASLI**, bukan x-www-form-urlencoded (hapusresep, pelayanan/obat/hapus).
+- **DELETE = x-www-form-urlencoded + isi JSON mentah** (sesuai katalog; `application/json` dibalas 400/404 —
+  catatan lama dari ssecd/jkn KELIRU). Path hapus obat `pelayanan/obat/hapus` TANPA `/` di ujung (dengan `/` = 404).
+- **TGLSJP = HARI INI** ("TGLSJP harus sesuai dengan Tanggal hari ini"); tanggal kunjungan → TGLRSP.
 - **NORESEP maks 5 digit & unik per bulan klaim** — SIRUS memberi nomor URUT BULANAN 00001–99999
   (bulan = bulan rj_date), diambil saat Kirim tepat sebelum resep_insert, TANPA tabel penghitung:
   terbesar dicari dari node apotekOnline kunjungan kronis bulan itu (`noResepBulan` = yyyymm; nomor skema
