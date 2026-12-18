@@ -125,9 +125,7 @@ new class extends Component {
                     </div>
 
                 @empty
-                    <div class="py-10 text-sm text-center text-muted dark:text-gray-400">
-                        Menu tidak ditemukan / tidak ada akses.
-                    </div>
+                    <x-pesan-kosong pesan="Menu tidak ditemukan / tidak ada akses." />
                 @endforelse
 
             </div>

@@ -974,11 +974,9 @@ new class extends Component {
                                 </td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="5" class="ds-c italic text-muted-soft">
-                                    {{ RekonsiliasiObat::teksDaftarKosong($statusRekonsiliasi) }}
-                                </td>
-                            </tr>
+                            <x-baris-kosong :kolom="5" :rapat="true">
+                                {{ RekonsiliasiObat::teksDaftarKosong($statusRekonsiliasi) }}
+                            </x-baris-kosong>
                         @endforelse
                     </tbody>
                 </table>

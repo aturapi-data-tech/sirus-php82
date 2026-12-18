@@ -235,11 +235,7 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="4" class="px-4 py-10 text-sm text-center text-muted dark:text-gray-400">
-                                            Belum ada kejadian pada rentang tanggal ini.
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="4" pesan="Belum ada kejadian pada rentang tanggal ini." />
                                 @endforelse
                             </tbody>
                         </table>

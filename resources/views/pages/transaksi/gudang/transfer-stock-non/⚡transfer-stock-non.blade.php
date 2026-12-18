@@ -253,11 +253,7 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="9" class="px-4 py-10 text-center text-muted dark:text-gray-400">
-                                        Tidak ada data transfer.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="9" pesan="Tidak ada data transfer." />
                             @endforelse
                         </tbody>
                     </table>

@@ -785,11 +785,7 @@ new class extends Component {
                                         </tr>
                                     @endif
                                 @empty
-                                    <tr>
-                                        <td colspan="6" class="px-4 py-10 text-center text-muted dark:text-gray-400">
-                                            Tidak ada transaksi pada tanggal ini.
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="6" pesan="Tidak ada transaksi pada tanggal ini." />
                                 @endforelse
                             @else
                                 {{-- Mode Harian: daftar transaksi datar --}}
@@ -826,11 +822,7 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="6" class="px-4 py-10 text-center text-muted dark:text-gray-400">
-                                            Tidak ada transaksi pada periode ini.
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="6" pesan="Tidak ada transaksi pada periode ini." />
                                 @endforelse
                             @endif
 

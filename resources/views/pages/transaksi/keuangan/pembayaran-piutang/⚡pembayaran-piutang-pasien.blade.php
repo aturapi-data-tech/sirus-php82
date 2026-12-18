@@ -383,11 +383,9 @@ new class extends Component {
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
-                                            <td colspan="3" class="px-6 py-16 text-center text-muted dark:text-gray-400">
-                                                {{ $regNo ? 'Tidak ada nota pasien ini yang lunas lewat menu piutang pada ' . now()->year . '.' : 'Pilih pasien dulu untuk melihat notanya.' }}
-                                            </td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="3">
+                                            {{ $regNo ? 'Tidak ada nota pasien ini yang lunas lewat menu piutang pada ' . now()->year . '.' : 'Pilih pasien dulu untuk melihat notanya.' }}
+                                        </x-baris-kosong>
                                     @endforelse
                                 @else
                                 @forelse ($this->rows as $row)

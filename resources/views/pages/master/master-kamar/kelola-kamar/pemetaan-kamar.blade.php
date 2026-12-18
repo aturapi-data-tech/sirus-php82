@@ -170,9 +170,7 @@
                     @endif
                 </tr>
             @empty
-                <tr>
-                    <td colspan="9" class="px-5 py-8 text-sm text-center text-muted dark:text-gray-400">Tidak ada kamar untuk dipetakan.</td>
-                </tr>
+                <x-baris-kosong :kolom="9" :rapat="true" pesan="Tidak ada kamar untuk dipetakan." />
             @endforelse
         </tbody>
     </table>

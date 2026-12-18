@@ -318,7 +318,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                                             </div>
                                         </label>
                                     @empty
-                                        <div class="text-sm text-muted">Tidak ada jadwal dokter pada tanggal ini.</div>
+                                        <x-pesan-kosong :rapat="true" pesan="Tidak ada jadwal dokter pada tanggal ini." />
                                     @endforelse
                                 </div>
                                 <x-input-error :messages="$errors->get('jadwalDipilih')" class="mt-1" />

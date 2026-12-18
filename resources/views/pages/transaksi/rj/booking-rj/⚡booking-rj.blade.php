@@ -958,18 +958,15 @@ new class extends Component {
                                     $prevDokter = $row->kodedokter;
                                 @endphp
                             @empty
-                                <tr>
-                                    <td colspan="5"
-                                        class="px-6 py-16 text-center text-muted dark:text-gray-400">
-                                        Tidak ada data booking
-                                        <span class="font-semibold">{{ $filterStatus ?: 'Semua Status' }}</span>
-                                        @if ($filterMode === 'bulan')
-                                            untuk bulan <span class="font-semibold font-mono">{{ $filterBulan }}</span>
-                                        @elseif ($filterMode === 'tanggal')
-                                            untuk tanggal <span class="font-semibold font-mono">{{ $filterTanggal }}</span>
-                                        @endif
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="5">
+                                    Tidak ada data booking
+                                    <span class="font-semibold">{{ $filterStatus ?: 'Semua Status' }}</span>
+                                    @if ($filterMode === 'bulan')
+                                    untuk bulan <span class="font-semibold font-mono">{{ $filterBulan }}</span>
+                                    @elseif ($filterMode === 'tanggal')
+                                    untuk tanggal <span class="font-semibold font-mono">{{ $filterTanggal }}</span>
+                                    @endif
+                                </x-baris-kosong>
                             @endforelse
                         </tbody>
 

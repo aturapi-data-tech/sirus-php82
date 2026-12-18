@@ -640,11 +640,7 @@ new class extends Component {
 
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="2" class="px-6 py-10 text-center text-muted dark:text-gray-400">
-                                        Data belum ada.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="2" pesan="Data belum ada." />
                             @endforelse
                         </tbody>
                     </table>
@@ -736,11 +732,7 @@ new class extends Component {
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
-                                            <td colspan="6" class="px-3 py-6 text-center text-xs text-muted italic">
-                                                Data kelas belum tersedia.
-                                            </td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="6" :rapat="true" pesan="Data kelas belum tersedia." />
                                     @endforelse
                                 </tbody>
                             </table>

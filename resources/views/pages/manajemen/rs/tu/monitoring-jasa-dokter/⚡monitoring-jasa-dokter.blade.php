@@ -418,12 +418,10 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="{{ 5 + count(MonitoringJasaDokter::JALUR) }}" class="px-6 py-16 text-center text-muted dark:text-gray-400">
-                                        Tidak ada transaksi jasa dokter pada {{ $this->periodeJasaLabel }}
-                                        @if (trim($cariDokter) !== '') untuk pencarian &ldquo;{{ $cariDokter }}&rdquo; @endif.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="5 + count(MonitoringJasaDokter::JALUR)">
+                                    Tidak ada transaksi jasa dokter pada {{ $this->periodeJasaLabel }}
+                                    @if (trim($cariDokter) !== '') untuk pencarian &ldquo;{{ $cariDokter }}&rdquo; @endif.
+                                </x-baris-kosong>
                             @endforelse
                         </tbody>
                     </table>

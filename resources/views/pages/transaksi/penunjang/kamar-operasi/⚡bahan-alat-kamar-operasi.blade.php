@@ -279,9 +279,7 @@ new class extends Component {
                             @endunless
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-muted-soft">Belum ada bahan dan alat</td>
-                        </tr>
+                        <x-baris-kosong :kolom="6" :rapat="true" pesan="Belum ada bahan dan alat" />
                     @endforelse
                 </tbody>
                 @if (!empty($rows))

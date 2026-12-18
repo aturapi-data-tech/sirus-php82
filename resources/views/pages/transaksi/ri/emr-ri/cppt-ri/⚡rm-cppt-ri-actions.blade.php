@@ -965,11 +965,9 @@ new class extends Component {
                                     </div>
                                 </div>
                             @empty
-                                <div
-                                    class="px-4 py-8 text-center text-sm text-muted-soft border border-dashed border-hairline dark:border-gray-700 rounded-lg">
-                                    Belum ada catatan MPP. Isi lewat <span class="font-medium">Modul Dokumen → Case
-                                        Manager</span> (Form A / Form B).
-                                </div>
+                                <x-pesan-kosong :rapat="true" pesan="Belum ada catatan MPP">
+                                    Isi lewat <span class="font-medium">Modul Dokumen → Case Manager</span> (Form A / Form B).
+                                </x-pesan-kosong>
                             @endforelse
                         @else
                             <p class="text-sm text-center text-muted-soft py-6">Akses terbatas.</p>
@@ -1200,14 +1198,9 @@ new class extends Component {
 
                             </div>
                         @empty
-                            <p wire:key="cppt-empty-{{ $activeProfession }}-{{ $this->renderKey('modal-cppt-ri') }}"
-                                class="text-sm text-center text-muted-soft py-6">
-                                @if ($activeProfession === 'Semua')
-                                    Belum ada CPPT.
-                                @else
-                                    Belum ada CPPT dari <strong>{{ $activeProfession }}</strong>.
-                                @endif
-                            </p>
+                            <x-pesan-kosong wire:key="cppt-empty-{{ $activeProfession }}-{{ $this->renderKey('modal-cppt-ri') }}" :rapat="true">
+                                {{ $activeProfession === 'Semua' ? 'Belum ada CPPT.' : 'Belum ada CPPT dari ' . $activeProfession . '.' }}
+                            </x-pesan-kosong>
                         @endforelse
                     @endif
 

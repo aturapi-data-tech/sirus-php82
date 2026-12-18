@@ -868,7 +868,7 @@ new class extends Component {
                                         @endif
                                     </div>
                                 @empty
-                                    <p class="text-sm text-center text-muted-soft py-4">Belum ada resep.</p>
+                                    <x-pesan-kosong :rapat="true" pesan="Belum ada resep." />
                                 @endforelse
                             </div>
 

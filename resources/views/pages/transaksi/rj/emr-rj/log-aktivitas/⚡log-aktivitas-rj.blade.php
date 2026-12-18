@@ -147,11 +147,7 @@ new class extends Component {
                                         <td class="px-4 py-3 text-ink dark:text-gray-200">{{ $log['userLogDesc'] ?? '-' }}</td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="4" class="px-4 py-8 text-center text-muted-soft">
-                                            Belum ada log aktivitas
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="4" :rapat="true" pesan="Belum ada log aktivitas" />
                                 @endforelse
                             </tbody>
                         </table>

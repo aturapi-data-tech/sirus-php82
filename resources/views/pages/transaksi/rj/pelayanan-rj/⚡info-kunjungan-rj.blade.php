@@ -532,7 +532,7 @@ new class extends Component {
                         </div>
                     </section>
                 @empty
-                    <p class="text-sm text-center text-muted dark:text-gray-400">Data kunjungan tidak ditemukan.</p>
+                    <x-pesan-kosong :rapat="true" pesan="Data kunjungan tidak ditemukan." />
                 @endforelse
             </div>
 

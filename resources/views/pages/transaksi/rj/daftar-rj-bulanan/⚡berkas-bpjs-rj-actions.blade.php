@@ -958,11 +958,7 @@ new class extends Component {
                                 </td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="4" class="px-3 py-8 text-sm text-center text-muted-soft">
-                                    Slot belum tersedia.
-                                </td>
-                            </tr>
+                            <x-baris-kosong :kolom="4" :rapat="true" pesan="Slot belum tersedia." />
                         @endforelse
                     </tbody>
                 </table>

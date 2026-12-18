@@ -1063,9 +1063,7 @@ new class extends Component {
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
-                                            <td colspan="5" class="px-3 py-10 text-center text-muted-soft">Tidak ada rujukan pada periode / filter ini.</td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="5" pesan="Tidak ada rujukan pada periode / filter ini." />
                                     @endforelse
                                 </tbody>
                             </table>
@@ -1125,9 +1123,7 @@ new class extends Component {
                                             </tr>
                                         @endforeach
                                     @empty
-                                        <tr>
-                                            <td colspan="4" class="px-3 py-10 text-center text-muted-soft">Belum ada data.</td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="4" pesan="Belum ada data." />
                                     @endforelse
                                 </tbody>
                                 @if ($totalPerujuk > 0)
@@ -1195,9 +1191,7 @@ new class extends Component {
                                             </tr>
                                         @endforeach
                                     @empty
-                                        <tr>
-                                            <td colspan="4" class="px-3 py-10 text-center text-muted-soft">Belum ada data.</td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="4" pesan="Belum ada data." />
                                     @endforelse
                                 </tbody>
                                 @if ($totalFaskes > 0)
@@ -1246,9 +1240,7 @@ new class extends Component {
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
-                                            <td colspan="4" class="px-3 py-10 text-center text-muted-soft">Belum ada data.</td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="4" pesan="Belum ada data." />
                                     @endforelse
                                 </tbody>
                                 @if ($totalRekap > 0)

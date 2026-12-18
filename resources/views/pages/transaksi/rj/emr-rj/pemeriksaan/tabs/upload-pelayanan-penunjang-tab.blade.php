@@ -127,11 +127,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr>
-                        <td colspan="3" class="px-4 py-8 text-center text-muted-soft">
-                            Belum ada file penunjang yang diupload.
-                        </td>
-                    </tr>
+                    <x-baris-kosong :kolom="3" :rapat="true" pesan="Belum ada file penunjang yang diupload." />
                 @endforelse
             </tbody>
         </table>

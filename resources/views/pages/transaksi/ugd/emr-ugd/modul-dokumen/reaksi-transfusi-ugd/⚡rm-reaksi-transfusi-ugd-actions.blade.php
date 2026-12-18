@@ -1007,9 +1007,7 @@ new class extends Component {
                                                 </td>
                                             </tr>
                                         @empty
-                                            <tr>
-                                                <td colspan="6" class="italic ds-c text-muted-soft">Belum ada produk darah lain dalam 12 jam sebelumnya.</td>
-                                            </tr>
+                                            <x-baris-kosong :kolom="6" :rapat="true" pesan="Belum ada produk darah lain dalam 12 jam sebelumnya." />
                                         @endforelse
                                     </tbody>
                                 </table>

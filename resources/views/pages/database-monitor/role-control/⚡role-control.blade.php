@@ -263,11 +263,7 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="7" class="px-4 py-10 text-center text-muted dark:text-gray-400">
-                                        Data role belum ada.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="7" pesan="Data role belum ada." />
                             @endforelse
                         </tbody>
                     </table>

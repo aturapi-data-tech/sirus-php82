@@ -150,7 +150,5 @@
         </div>
     </div>
 @empty
-    <div class="p-6 text-sm text-center border border-dashed rounded-xl text-muted border-gray-300 dark:text-gray-400 dark:border-gray-700">
-        Tidak ada transaksi pasien pada periode ini.
-    </div>
+    <x-pesan-kosong :rapat="true" pesan="Tidak ada transaksi pasien pada periode ini." />
 @endforelse

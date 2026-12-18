@@ -297,24 +297,14 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="6" class="px-6 py-16 text-center">
-                                            <p class="text-base font-medium text-muted dark:text-gray-400">
-                                                {{ $listSep === [] ? 'Tidak ada data klaim' : 'Tidak ada SEP apotek yang cocok' }}
-                                            </p>
-                                            <p class="mt-1 text-sm text-muted dark:text-gray-400">
-                                                {{ $listSep === [] ? 'Tidak ada SEP apotek pada periode & filter ini.' : 'Ubah kata pencarian.' }}
-                                            </p>
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="6" :pesan="$listSep === [] ? 'Tidak ada data klaim' : 'Tidak ada SEP apotek yang cocok'">
+                                        {{ $listSep === [] ? 'Tidak ada SEP apotek pada periode & filter ini.' : 'Ubah kata pencarian.' }}
+                                    </x-baris-kosong>
                                 @endforelse
                             @else
-                                <tr>
-                                    <td colspan="6" class="px-6 py-16 text-center">
-                                        <p class="text-base font-medium text-muted dark:text-gray-400">Belum ditarik</p>
-                                        <p class="mt-1 text-sm text-muted dark:text-gray-400">Atur periode & filter, lalu tekan <strong>Tarik Data</strong>.</p>
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="6" pesan="Belum ditarik">
+                                    Atur periode &amp; filter, lalu tekan <strong>Tarik Data</strong>.
+                                </x-baris-kosong>
                             @endif
                         </tbody>
                     </table>

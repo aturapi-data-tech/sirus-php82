@@ -328,14 +328,12 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="7" class="px-6 py-10">
-                                            <div class="flex flex-col items-center justify-center gap-3">
-                                                <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada respon skor untuk varian ini.</p>
-                                                <p class="text-sm text-muted-soft">Isi awal: <code>php artisan ews:seed</code> setelah DDL <code>docs/ddl-ews.sql</code> dijalankan.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="7">
+                                        <div class="flex flex-col items-center justify-center gap-3">
+                                        <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada respon skor untuk varian ini.</p>
+                                        <p class="text-sm text-muted-soft">Isi awal: <code>php artisan ews:seed</code> setelah DDL <code>docs/ddl-ews.sql</code> dijalankan.</p>
+                                        </div>
+                                    </x-baris-kosong>
                                 @endforelse
                             </tbody>
                         </table>
@@ -391,14 +389,12 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="10" class="px-6 py-10">
-                                            <div class="flex flex-col items-center justify-center gap-3">
-                                                <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada parameter untuk varian ini.</p>
-                                                <p class="text-sm text-muted-soft">Isi awal: <code>php artisan ews:seed</code> setelah DDL <code>docs/ddl-ews.sql</code> dijalankan.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="10">
+                                        <div class="flex flex-col items-center justify-center gap-3">
+                                        <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada parameter untuk varian ini.</p>
+                                        <p class="text-sm text-muted-soft">Isi awal: <code>php artisan ews:seed</code> setelah DDL <code>docs/ddl-ews.sql</code> dijalankan.</p>
+                                        </div>
+                                    </x-baris-kosong>
                                 @endforelse
                             </tbody>
                         </table>

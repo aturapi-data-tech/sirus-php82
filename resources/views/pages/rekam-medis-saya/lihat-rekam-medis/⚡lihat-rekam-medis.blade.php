@@ -1178,7 +1178,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                                     @endforelse
                                 </div>
                             @empty
-                                <div class="text-center p-4 border shadow-sm bg-canvas border-hairline rounded-2xl text-muted">Belum ada data kunjungan.</div>
+                                <x-pesan-kosong class="border shadow-sm bg-canvas border-hairline rounded-2xl" pesan="Belum ada data kunjungan." />
                             @endforelse
                             <div class="text-sm text-muted">Resep yang ditulis dokter. Obat yang Anda terima dari apotek bisa berbeda merek atau jumlah.</div>
                             @if ($semuaKunjungan)

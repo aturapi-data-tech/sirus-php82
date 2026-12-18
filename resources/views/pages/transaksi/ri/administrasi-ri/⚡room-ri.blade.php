@@ -584,12 +584,7 @@ new class extends Component {
                             @endif
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="{{ $isFormLocked ? 9 : 10 }}"
-                                class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
-                                Belum ada data kamar
-                            </td>
-                        </tr>
+                        <x-baris-kosong :kolom="$isFormLocked ? 9 : 10" pesan="Belum ada data kamar" />
                     @endforelse
                 </tbody>
                 @if (!empty($daftarRoom))

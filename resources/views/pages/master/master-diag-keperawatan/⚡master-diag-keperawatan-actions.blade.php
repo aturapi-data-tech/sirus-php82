@@ -622,7 +622,7 @@ new class extends Component {
                                 </div>
                             </div>
                         @empty
-                            <p class="py-4 text-sm text-center text-muted-soft">Belum ada data SLKI. Klik "+ Tambah SLKI" untuk menambah.</p>
+                            <x-pesan-kosong :rapat="true" pesan="Belum ada data SLKI">Klik "+ Tambah SLKI" untuk menambah.</x-pesan-kosong>
                         @endforelse
                     </div>
 
@@ -683,7 +683,7 @@ new class extends Component {
                                 </div>
                             </div>
                         @empty
-                            <p class="py-4 text-sm text-center text-muted-soft">Belum ada data SIKI. Klik "+ Tambah SIKI" untuk menambah.</p>
+                            <x-pesan-kosong :rapat="true" pesan="Belum ada data SIKI">Klik "+ Tambah SIKI" untuk menambah.</x-pesan-kosong>
                         @endforelse
                     </div>
 

@@ -758,12 +758,7 @@ new class extends Component {
                             </tbody>
                         @empty
                             <tbody>
-                                <tr>
-                                    <td colspan="3"
-                                        class="px-6 py-16 text-center text-body dark:text-gray-400">
-                                        Tidak ada log untuk filter yang dipilih.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="3" pesan="Tidak ada log untuk filter yang dipilih." />
                             </tbody>
                         @endforelse
 

@@ -960,12 +960,7 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="4"
-                                        class="px-6 py-10 text-center text-muted dark:text-gray-400 bg-canvas dark:bg-gray-900 rounded-2xl">
-                                        Tidak ada order radiologi.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="4" pesan="Tidak ada order radiologi." />
                             @endforelse
                         </tbody>
                     </table>

@@ -386,7 +386,7 @@ new class extends Component {
                                             <td class="px-3 py-2.5 text-right tabular-nums text-blue-700 dark:text-blue-300">{{ number_format($jenis->rendah) }}</td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="5" class="px-6 py-10 text-center text-muted dark:text-gray-400">Tidak ada nilai kritis pada periode ini</td></tr>
+                                        <x-baris-kosong :kolom="5" pesan="Tidak ada nilai kritis pada periode ini" />
                                     @endforelse
                                 </tbody>
                                 @if (count($this->perJenis))

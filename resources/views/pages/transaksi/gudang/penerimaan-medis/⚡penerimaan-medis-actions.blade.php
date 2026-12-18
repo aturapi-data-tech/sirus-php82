@@ -1533,11 +1533,9 @@ new class extends Component {
                                                         @endif
                                                     </tr>
                                                 @empty
-                                                    <tr>
-                                                        <td colspan="{{ $isReadOnly ? 6 : 7 }}" class="px-4 py-10 text-sm text-center text-muted-soft">
-                                                            Belum ada barang{{ $isReadOnly ? '.' : ' — isi di kiri, tiap baris langsung tersimpan.' }}
-                                                        </td>
-                                                    </tr>
+                                                    <x-baris-kosong :kolom="$isReadOnly ? 6 : 7">
+                                                        Belum ada barang{{ $isReadOnly ? '.' : ' — isi di kiri, tiap baris langsung tersimpan.' }}
+                                                    </x-baris-kosong>
                                                 @endforelse
                                             </tbody>
                                             @if (count($details) > 0)
@@ -1749,11 +1747,9 @@ new class extends Component {
                                                         <td class="px-3 py-1.5 font-semibold text-right tabular-nums whitespace-nowrap text-ink dark:text-gray-100">Rp {{ number_format($row['nominal']) }}</td>
                                                     </tr>
                                                 @empty
-                                                    <tr>
-                                                        <td colspan="3" class="px-3 py-4 text-sm text-center text-muted-soft dark:text-gray-500">
-                                                            {{ $rcvStatus === 'L' ? 'Rincian pembayaran tidak tercatat (data lama).' : 'Belum ada pembayaran — seluruh nota masih hutang.' }}
-                                                        </td>
-                                                    </tr>
+                                                    <x-baris-kosong :kolom="3" :rapat="true">
+                                                        {{ $rcvStatus === 'L' ? 'Rincian pembayaran tidak tercatat (data lama).' : 'Belum ada pembayaran — seluruh nota masih hutang.' }}
+                                                    </x-baris-kosong>
                                                 @endforelse
                                             </tbody>
                                         </table>

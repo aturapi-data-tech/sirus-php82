@@ -871,14 +871,9 @@ new class extends Component {
 
                         </div>
                     @empty
-                        <p wire:key="sbar-empty-{{ $activeProfession }}-{{ $this->renderKey('modal-sbar-ri') }}"
-                            class="text-sm text-center text-muted-soft py-6">
-                            @if ($activeProfession === 'Semua')
-                                Belum ada SBAR.
-                            @else
-                                Belum ada SBAR dari <strong>{{ $activeProfession }}</strong>.
-                            @endif
-                        </p>
+                        <x-pesan-kosong wire:key="sbar-empty-{{ $activeProfession }}-{{ $this->renderKey('modal-sbar-ri') }}" :rapat="true">
+                            {{ $activeProfession === 'Semua' ? 'Belum ada SBAR.' : 'Belum ada SBAR dari ' . $activeProfession . '.' }}
+                        </x-pesan-kosong>
                     @endforelse
 
                 </div>

@@ -324,9 +324,7 @@ new class extends Component {
                         @endif
                     </div>
                 @empty
-                    <div class="py-10 text-center text-muted dark:text-gray-400">
-                        Pasien ini belum memiliki e-resep.
-                    </div>
+                    <x-pesan-kosong pesan="Pasien ini belum memiliki e-resep." />
                 @endforelse
 
             </div>

@@ -686,9 +686,7 @@ new class extends Component {
                             </tbody>
                         @empty
                             <tbody>
-                                <tr>
-                                    <td colspan="8" class="py-16 text-center text-muted">Tidak ada jadwal maupun pasien pada periode ini.</td>
-                                </tr>
+                                <x-baris-kosong :kolom="8" pesan="Tidak ada jadwal maupun pasien pada periode ini." />
                             </tbody>
                         @endforelse
                     </table>

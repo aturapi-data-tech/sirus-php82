@@ -858,7 +858,7 @@ new class extends Component {
                                         <hr class="border-hairline dark:border-gray-700">
                                     @endif
                                 @empty
-                                    <p class="text-muted-soft text-center py-4">Tidak ada data luaran.</p>
+                                    <x-pesan-kosong :rapat="true" pesan="Tidak ada data luaran." />
                                 @endforelse
                             </div>
                         </div>
@@ -911,7 +911,7 @@ new class extends Component {
                                         <hr class="border-hairline dark:border-gray-700 my-2">
                                     @endif
                                 @empty
-                                    <p class="text-muted-soft text-center py-4">Tidak ada data intervensi.</p>
+                                    <x-pesan-kosong :rapat="true" pesan="Tidak ada data intervensi." />
                                 @endforelse
                             </div>
                         </div>
@@ -985,9 +985,7 @@ new class extends Component {
         </div>
     @empty
         <x-border-form title="Riwayat Asuhan Keperawatan" align="start" bgcolor="bg-surface-soft">
-            <p class="text-sm text-center text-muted-soft py-6 mt-2">
-                Belum ada Asuhan Keperawatan.
-            </p>
+            <x-pesan-kosong :rapat="true" pesan="Belum ada Asuhan Keperawatan." />
         </x-border-form>
     @endforelse
 

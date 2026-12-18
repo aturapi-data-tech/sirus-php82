@@ -804,9 +804,7 @@ new class extends Component {
                                     <td class="px-4 py-2 font-mono">{{ $row['halaman'] }}</td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="3" class="px-4 py-10 text-center text-muted dark:text-gray-400">Tidak ada timeout AH01075 di log.</td>
-                                </tr>
+                                <x-baris-kosong :kolom="3" pesan="Tidak ada timeout AH01075 di log." />
                             @endforelse
                         </tbody>
                     </table>
@@ -848,9 +846,7 @@ new class extends Component {
                                     <td class="px-4 py-2 font-mono break-all">{{ $row['pesan'] }}</td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="3" class="px-4 py-10 text-center text-muted dark:text-gray-400">Tidak ada WARNING/ERROR di log PHP-FPM.</td>
-                                </tr>
+                                <x-baris-kosong :kolom="3" pesan="Tidak ada WARNING/ERROR di log PHP-FPM." />
                             @endforelse
                         </tbody>
                     </table>
@@ -888,7 +884,7 @@ new class extends Component {
                             </div>
                         </details>
                     @empty
-                        <p class="px-4 py-10 text-center text-muted dark:text-gray-400">Belum ada entri slowlog.</p>
+                        <x-pesan-kosong pesan="Belum ada entri slowlog." />
                     @endforelse
                 </div>
             @endif
@@ -936,9 +932,7 @@ new class extends Component {
                                     <td class="px-4 py-2 font-mono break-all">{{ $row['pesan'] }}</td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="3" class="px-4 py-10 text-center text-muted dark:text-gray-400">Tidak ada ERROR di bagian akhir laravel.log.</td>
-                                </tr>
+                                <x-baris-kosong :kolom="3" pesan="Tidak ada ERROR di bagian akhir laravel.log." />
                             @endforelse
                         </tbody>
                     </table>
