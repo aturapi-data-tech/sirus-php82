@@ -20,8 +20,8 @@ new class extends Component {
             return null;
         }
         $dataRJ = $this->findDataRJ($rjNo);
-        if (empty($dataRJ) || empty($dataRJ['prb'])) {
-            $this->dispatch('toast', type: 'error', message: 'Data PRB belum tersedia.');
+        if (empty($dataRJ) || empty($dataRJ['prb']['noSrb'])) {
+            $this->dispatch('toast', type: 'error', message: 'SRB belum terbit, belum bisa dicetak.');
             return null;
         }
         return $this->generatePdf($dataRJ);
@@ -62,7 +62,8 @@ new class extends Component {
             '07' => 'Stroke', '08' => 'Epilepsi', '09' => 'Systemic Lupus Erythematosus',
         ];
         $kodePrb = trim($prb['programPRB'] ?? '');
-        $programNama = $prb['programPRBNama'] ?? ($programMap[$kodePrb] ?? $kodePrb);
+        // ?: bukan ?? — node lama menyimpan programPRBNama '' (string kosong).
+        $programNama = ($prb['programPRBNama'] ?? '') ?: ($programMap[$kodePrb] ?? $kodePrb);
 
         $data = [
             'prb' => $prb,
@@ -72,7 +73,10 @@ new class extends Component {
             'programNama' => $programNama,
             'namaRs' => $identitasRs->int_name ?? 'RSI MADINAH',
             'tglCetak' => Carbon::now(config('app.timezone'))->translatedFormat('d-m-Y h:i:s A'),
-            'tglSRB' => Carbon::now(config('app.timezone'))->translatedFormat('j F Y'),
+            // Tanggal terbit SRB dari BPJS (yyyy-mm-dd); cetak ulang tidak boleh berganti tanggal.
+            'tglSRB' => !empty($prb['tglSrb'])
+                ? Carbon::parse($prb['tglSrb'])->translatedFormat('j F Y')
+                : Carbon::now(config('app.timezone'))->translatedFormat('j F Y'),
         ];
 
         set_time_limit(300);

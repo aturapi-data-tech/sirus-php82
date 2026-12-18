@@ -28,10 +28,15 @@ new class extends Component {
     {
         $this->administrasiRj = $data['AdministrasiRj'] ?? [];
         $this->statusPRB = !empty($data['statusPRB']['penanggungJawab']['statusPRB']);
+        $this->noSrb = (string) ($data['prb']['noSrb'] ?? '');
         $this->dokumenTermuat = true;
     }
     /** Dinyalakan dokter di E-Resep; memunculkan Cetak Salinan Resep PRB. */
     public bool $statusPRB = false;
+    /** Klaim kunjungan BPJS — syarat tombol PRB BPJS (daftar SRB ke VClaim). */
+    public bool $klaimBpjs = false;
+    /** No. SRB yang sudah terbit, untuk label tombol PRB BPJS. */
+    public string $noSrb = '';
     public array $renderVersions = [];
     public string $statusKronisHdr = 'N'; // sync dari rstxn_rjhdrs.status_kronis
     public string $statusIterHdr = 'N'; // sync dari rstxn_rjhdrs.status_iter
@@ -104,7 +109,8 @@ new class extends Component {
             $this->isFormLocked = true;
         }
 
-        $hdr = DB::table('rstxn_rjhdrs')->where('rj_no', $rjNo)->select('status_kronis', 'status_iter', 'rj_status')->first();
+        $hdr = DB::table('rstxn_rjhdrs')->where('rj_no', $rjNo)->select('status_kronis', 'status_iter', 'rj_status', 'klaim_id')->first();
+        $this->klaimBpjs = DB::table('rsmst_klaimtypes')->where('klaim_id', $hdr->klaim_id ?? '')->value('klaim_status') === 'BPJS';
         $this->statusKronisHdr = $hdr->status_kronis ?? 'N';
         $this->statusIterHdr = $hdr->status_iter ?? 'N';
         $this->statusUlanganIter = ResepIter::statusUlangan((int) $this->rjNo);
@@ -496,6 +502,24 @@ new class extends Component {
         $this->dispatch('cetak-salinan-resep-prb-rj.open', rjNo: $this->rjNo);
     }
 
+    /** Daftar PRB ke BPJS (SRB) — modal prb-rj-actions. */
+    public function openPRB(): void
+    {
+        if (!$this->rjNo) {
+            return;
+        }
+        $this->dispatch('prb-rj.open', rjNo: $this->rjNo);
+    }
+
+    #[On('prb-rj.tersimpan')]
+    public function segarkanNoSrb(int $rjNo): void
+    {
+        if ($rjNo !== $this->rjNo) {
+            return;
+        }
+        $this->noSrb = (string) ($this->findDataRJ($rjNo)['prb']['noSrb'] ?? '');
+    }
+
     /* ===============================
      | HELPERS
      =============================== */
@@ -514,6 +538,8 @@ new class extends Component {
         $this->statusIterHdr = 'N';
         $this->statusUlanganIter = null;
         $this->statusPRB = false;
+        $this->klaimBpjs = false;
+        $this->noSrb = '';
         $this->rjStatus = 'A';
     }
 
@@ -806,6 +832,15 @@ new class extends Component {
                     {{-- KANAN: Cetak + Tutup --}}
                     <div class="flex items-center gap-2">
 
+                    {{-- PRB BPJS — daftar SRB ke VClaim & cetak; tidak menunggu posting kasir --}}
+                    @if ($statusPRB && $klaimBpjs)
+                        <x-info-button type="button" wire:click="openPRB" wire:loading.attr="disabled" wire:target="openPRB"
+                            title="{{ $noSrb ? 'SRB ' . $noSrb . ' — lihat, ubah, atau cetak' : 'Daftarkan pasien PRB ke BPJS' }}">
+                            <x-ikon nama="kirim" />
+                            {{ $noSrb ? 'PRB BPJS: ' . $noSrb : 'PRB BPJS' }}
+                        </x-info-button>
+                    @endif
+
                     {{-- Tombol cetak hanya muncul saat transaksi selesai (bukan A/F) --}}
                     @if (!in_array($rjStatus, ['A', 'F']))
                         {{-- Cetak Kwitansi Obat (full) --}}
@@ -850,4 +885,5 @@ new class extends Component {
     <livewire:pages::components.modul-dokumen.rj.kwitansi.cetak-kwitansi-rj-obat wire:key="cetak-kwitansi-rj-obat" />
     <livewire:pages::components.modul-dokumen.rj.resep-iter.cetak-resep-iter-rj wire:key="cetak-resep-iter-rj" />
     <livewire:pages::components.modul-dokumen.rj.salinan-resep-prb.cetak-salinan-resep-prb-rj wire:key="cetak-salinan-resep-prb-rj" />
+    <livewire:pages::transaksi.rj.administrasi-rj.prb-rj-actions wire:key="prb-rj-actions" />
 </div>

@@ -1640,4 +1640,269 @@ trait VclaimTrait
             return self::sendError($e->getMessage(), [], 408, $url, null);
         }
     }
+
+    // =========================================================
+    // PRB — Program Rujuk Balik (katalog: docs/referensi/bpjs-katalog/vclaim.txt)
+    // =========================================================
+
+    /**
+     * Referensi Diagnosa Program PRB (kode 01–09, kode berisi spasi di belakang).
+     * Endpoint: GET referensi/diagnosaprb
+     */
+    public static function ref_diagnosa_prb()
+    {
+        try {
+            $url = config('bpjs.vclaim.url') . 'referensi/diagnosaprb';
+            $signature = self::signature();
+
+            $response = Http::timeout(8)->connectTimeout(3)
+                ->withHeaders($signature)
+                ->get($url);
+
+            return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
+        } catch (\Throwable $e) {
+            return self::sendError($e->getMessage(), [], 408, $url ?? null, null);
+        }
+    }
+
+    /**
+     * Referensi Obat Generik Program PRB.
+     * Endpoint: GET referensi/obatprb/{nama obat generik}
+     */
+    public static function ref_obat_prb(string $namaObat)
+    {
+        $validator = Validator::make(['namaObat' => $namaObat], [
+            'namaObat' => 'required|min:3',
+        ], [
+            'namaObat.required' => 'Nama obat wajib diisi.',
+            'namaObat.min' => 'Nama obat minimal 3 huruf.',
+        ]);
+
+        if ($validator->fails()) {
+            return self::sendError($validator->errors()->first(), $validator->errors(), 201, null, null);
+        }
+
+        try {
+            $url = config('bpjs.vclaim.url') . 'referensi/obatprb/' . rawurlencode($namaObat);
+            $signature = self::signature();
+
+            $response = Http::timeout(8)->connectTimeout(3)
+                ->withHeaders($signature)
+                ->get($url);
+
+            return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
+        } catch (\Throwable $e) {
+            return self::sendError($e->getMessage(), [], 408, $url ?? null, null);
+        }
+    }
+
+    /**
+     * Aturan validasi bersama insert & update PRB.
+     * $prb = isi t_prb (noSep, noKartu, alamat, email, programPRB, kodeDPJP, keterangan, saran, user, obat[]).
+     */
+    private static function validasiPrb(array $prb, bool $isUpdate)
+    {
+        $rules = [
+            'noSep' => 'required',
+            'alamat' => 'required',
+            'kodeDPJP' => 'required',
+            'keterangan' => 'required',
+            'saran' => 'required',
+            'user' => 'required',
+            'obat' => 'required|array|min:1',
+            'obat.*.kdObat' => 'required',
+            'obat.*.signa1' => 'required',
+            'obat.*.signa2' => 'required',
+            'obat.*.jmlObat' => 'required',
+        ];
+        $rules += $isUpdate
+            ? ['noSrb' => 'required']
+            : ['noKartu' => 'required', 'programPRB' => 'required'];
+
+        return Validator::make($prb, $rules, [
+            'required' => ':attribute wajib diisi.',
+            'obat.min' => 'Minimal satu obat PRB.',
+        ], [
+            'noSrb' => 'No. SRB',
+            'noSep' => 'No. SEP',
+            'noKartu' => 'No. Kartu',
+            'alamat' => 'Alamat',
+            'programPRB' => 'Program PRB',
+            'kodeDPJP' => 'Kode DPJP',
+            'keterangan' => 'Keterangan',
+            'saran' => 'Saran',
+            'user' => 'User',
+            'obat' => 'Obat PRB',
+            'obat.*.kdObat' => 'Kode obat',
+            'obat.*.signa1' => 'Signa',
+            'obat.*.signa2' => 'Signa',
+            'obat.*.jmlObat' => 'Jumlah obat',
+        ]);
+    }
+
+    /**
+     * Insert Rujuk Balik — menerbitkan No. SRB.
+     * Endpoint: POST PRB/insert
+     */
+    public static function prb_insert(array $prb)
+    {
+        $validator = self::validasiPrb($prb, false);
+        if ($validator->fails()) {
+            return self::sendError($validator->errors()->first(), $validator->errors(), 201, null, null);
+        }
+
+        $payload = [
+            'request' => [
+                't_prb' => [
+                    'noSep' => $prb['noSep'],
+                    'noKartu' => $prb['noKartu'],
+                    'alamat' => $prb['alamat'],
+                    'email' => $prb['email'] ?? '',
+                    'programPRB' => trim((string) $prb['programPRB']),
+                    'kodeDPJP' => $prb['kodeDPJP'],
+                    'keterangan' => $prb['keterangan'],
+                    'saran' => $prb['saran'],
+                    'user' => $prb['user'],
+                    'obat' => self::obatPrbPayload($prb['obat']),
+                ],
+            ],
+        ];
+
+        try {
+            $url = config('bpjs.vclaim.url') . 'PRB/insert';
+            $signature = self::signature();
+            $signature['Content-Type'] = 'application/x-www-form-urlencoded';
+
+            $response = Http::timeout(8)->connectTimeout(3)
+                ->withHeaders($signature)
+                ->post($url, $payload);
+
+            return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
+        } catch (\Throwable $e) {
+            return self::sendError($e->getMessage(), [], 408, $url ?? null, null);
+        }
+    }
+
+    /**
+     * Update PRB (No. SRB tetap).
+     * Endpoint: PUT PRB/Update
+     */
+    public static function prb_update(array $prb)
+    {
+        $validator = self::validasiPrb($prb, true);
+        if ($validator->fails()) {
+            return self::sendError($validator->errors()->first(), $validator->errors(), 201, null, null);
+        }
+
+        $payload = [
+            'request' => [
+                't_prb' => [
+                    'noSrb' => $prb['noSrb'],
+                    'noSep' => $prb['noSep'],
+                    'alamat' => $prb['alamat'],
+                    'email' => $prb['email'] ?? '',
+                    'kodeDPJP' => $prb['kodeDPJP'],
+                    'keterangan' => $prb['keterangan'],
+                    'saran' => $prb['saran'],
+                    'user' => $prb['user'],
+                    'obat' => self::obatPrbPayload($prb['obat']),
+                ],
+            ],
+        ];
+
+        try {
+            $url = config('bpjs.vclaim.url') . 'PRB/Update';
+            $signature = self::signature();
+            $signature['Content-Type'] = 'application/x-www-form-urlencoded';
+
+            $response = Http::timeout(8)->connectTimeout(3)
+                ->withHeaders($signature)
+                ->put($url, $payload);
+
+            return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
+        } catch (\Throwable $e) {
+            return self::sendError($e->getMessage(), [], 408, $url ?? null, null);
+        }
+    }
+
+    /**
+     * Hapus PRB.
+     * Endpoint: DELETE PRB/Delete
+     */
+    public static function prb_delete(array $prb)
+    {
+        $validator = Validator::make($prb, [
+            'noSrb' => 'required',
+            'noSep' => 'required',
+            'user' => 'required',
+        ], ['required' => ':attribute wajib diisi.'], ['noSrb' => 'No. SRB', 'noSep' => 'No. SEP', 'user' => 'User']);
+
+        if ($validator->fails()) {
+            return self::sendError($validator->errors()->first(), $validator->errors(), 201, null, null);
+        }
+
+        $payload = [
+            'request' => [
+                't_prb' => [
+                    'noSrb' => $prb['noSrb'],
+                    'noSep' => $prb['noSep'],
+                    'user' => $prb['user'],
+                ],
+            ],
+        ];
+
+        try {
+            $url = config('bpjs.vclaim.url') . 'PRB/Delete';
+            $signature = self::signature();
+            $signature['Content-Type'] = 'application/x-www-form-urlencoded';
+
+            $response = Http::timeout(8)->connectTimeout(3)
+                ->withHeaders($signature)
+                ->delete($url, $payload);
+
+            return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
+        } catch (\Throwable $e) {
+            return self::sendError($e->getMessage(), [], 408, $url ?? null, null);
+        }
+    }
+
+    /**
+     * Cari PRB berdasarkan No. SRB + No. SEP.
+     * Endpoint: GET prb/{noSrb}/nosep/{noSep}
+     */
+    public static function prb_nomor(string $noSrb, string $noSep)
+    {
+        $validator = Validator::make(['noSrb' => $noSrb, 'noSep' => $noSep], [
+            'noSrb' => 'required',
+            'noSep' => 'required',
+        ], ['required' => ':attribute wajib diisi.'], ['noSrb' => 'No. SRB', 'noSep' => 'No. SEP']);
+
+        if ($validator->fails()) {
+            return self::sendError($validator->errors()->first(), $validator->errors(), 201, null, null);
+        }
+
+        try {
+            $url = config('bpjs.vclaim.url') . "prb/{$noSrb}/nosep/{$noSep}";
+            $signature = self::signature();
+
+            $response = Http::timeout(8)->connectTimeout(3)
+                ->withHeaders($signature)
+                ->get($url);
+
+            return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
+        } catch (\Throwable $e) {
+            return self::sendError($e->getMessage(), [], 408, $url ?? null, null);
+        }
+    }
+
+    /** Obat PRB untuk BPJS: hanya 4 field katalog, nilai sebagai string. */
+    private static function obatPrbPayload(array $obatList): array
+    {
+        return array_values(array_map(fn(array $obat) => [
+            'kdObat' => (string) $obat['kdObat'],
+            'signa1' => (string) $obat['signa1'],
+            'signa2' => (string) $obat['signa2'],
+            'jmlObat' => (string) $obat['jmlObat'],
+        ], $obatList));
+    }
 }
