@@ -5,7 +5,8 @@
 //          seluruh obat kunjungan = obat kronis.
 //   BARU → satu kunjungan BPJS, apotek membagi qty obat (status_kronis 'Y' di header rstxn_rjhdrs,
 //          per obat qty_bpjs = paket INA-CBG, qty_kronis = luar paket). Obat kronis = porsi qty_kronis.
-// Hanya lihat + unduh CSV; belum menyentuh iDRG maupun piutang.
+// Hanya lihat + unduh CSV; belum menyentuh iDRG maupun piutang. Per kunjungan: Berkas Kronis &
+// Apotek Online (klaim obat ke BPJS apotek-rest, modal apotek-online-rj-actions).
 
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -13,6 +14,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Session;
 use Livewire\Attributes\Authorize;
 use Livewire\Attributes\Renderless;
+use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Query\Builder;
 use Carbon\Carbon;
@@ -20,6 +22,7 @@ use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Support\Casemix\KronisRj;
 use App\Support\Casemix\GabungKronisRjMassal;
 use App\Support\Casemix\GabungMassalLatar;
+use App\Support\OracleLob;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait;
@@ -174,7 +177,14 @@ new class extends Component {
                 ->get(['o.rj_no', 'm.product_name', 'o.qty', 'o.price', 'o.status_kronis', 'o.qty_kronis', 'o.qty_bpjs'])
                 ->groupBy('rj_no');
 
-        $paginator->getCollection()->transform(function ($row) use ($obatPerKunjungan) {
+        // Status Apotek Online dari node JSON — hanya untuk halaman aktif (penandaMany: aman ORA-22924).
+        // 2 = sudah punya No. SJP, 1 = draf tersimpan, 0 = belum.
+        $penandaApotek = empty($rjNoList) ? [] : OracleLob::penandaMany('rstxn_rjhdrs', 'rj_no', $rjNoList, [
+            'apotek_online' => 'CASE WHEN ' . OracleLob::sqlKunciTerisi('datadaftarpolirj_json', 'noSjp') . " THEN 2
+                                     WHEN DBMS_LOB.INSTR(datadaftarpolirj_json, '\"apotekOnline\"') > 0 THEN 1 ELSE 0 END",
+        ]);
+
+        $paginator->getCollection()->transform(function ($row) use ($obatPerKunjungan, $penandaApotek) {
             $lama = $row->model_kronis === 'LAMA';
             $obatKronis = [];
             $nilaiBpjs = 0;
@@ -191,6 +201,7 @@ new class extends Component {
                 }
             }
 
+            $row->statusApotekOnline = $penandaApotek[$row->rj_no]['apotek_online'] ?? 0;
             $row->obatKronis = $obatKronis;
             $row->nilaiKronis = array_sum(array_column($obatKronis, 'nilai'));
             $row->nilaiBpjs = $nilaiBpjs;
@@ -235,6 +246,20 @@ new class extends Component {
     public function openBerkas(int $rjNo): void
     {
         $this->dispatch('berkas-kronis.open', rjNo: $rjNo);
+    }
+
+    /** Buka modal Apotek Online — klaim obat kronis kunjungan ini ke BPJS. */
+    #[Authorize('casemix.kronis-rj.kirimApotekOnline')]
+    public function openApotekOnline(int $rjNo): void
+    {
+        $this->dispatch('apotek-online-rj.daftarkan', rjNo: (string) $rjNo);
+    }
+
+    /** Modal Apotek Online menyimpan → status tombol di baris ikut segar. */
+    #[On('apotek-online-rj.refresh')]
+    public function segarkanApotekOnline(): void
+    {
+        unset($this->rows);
     }
 
     /** Ringkasan seluruh hasil filter (bukan hanya halaman ini). */
@@ -549,6 +574,30 @@ new class extends Component {
                                                 <x-ikon nama="dokumen" class="mr-1" /> Berkas Kronis
                                             </x-secondary-button>
                                         @endcan
+                                        @can('casemix.kronis-rj.kirimApotekOnline')
+                                            @php
+                                                [$labelApotek, $varianApotek] = match ((int) $row->statusApotekOnline) {
+                                                    2 => ['Apotek Online · Terdaftar', 'info'],
+                                                    1 => ['Apotek Online (draf)', 'secondary'],
+                                                    default => ['Apotek Online', 'secondary'],
+                                                };
+                                            @endphp
+                                            <div class="mt-2">
+                                                @if ($varianApotek === 'info')
+                                                    <x-info-button type="button" wire:click="openApotekOnline({{ $row->rj_no }})"
+                                                        wire:loading.attr="disabled" wire:target="openApotekOnline({{ $row->rj_no }})"
+                                                        class="whitespace-nowrap" title="Sudah terdaftar di Apotek Online BPJS">
+                                                        <x-ikon nama="kirim" class="mr-1" /> {{ $labelApotek }}
+                                                    </x-info-button>
+                                                @else
+                                                    <x-secondary-button type="button" wire:click="openApotekOnline({{ $row->rj_no }})"
+                                                        wire:loading.attr="disabled" wire:target="openApotekOnline({{ $row->rj_no }})"
+                                                        class="whitespace-nowrap" title="Klaim obat kunjungan ini ke Apotek Online BPJS">
+                                                        <x-ikon nama="kirim" class="mr-1" /> {{ $labelApotek }}
+                                                    </x-secondary-button>
+                                                @endif
+                                            </div>
+                                        @endcan
                                     </td>
                                 </tr>
                             @empty
@@ -573,4 +622,7 @@ new class extends Component {
 
     {{-- Modal Berkas Kronis — dipasang sekali, untuk model baru & lama (KR). --}}
     <livewire:pages::transaksi.rj.daftar-rj-bulanan.berkas-kronis-rj-actions wire:key="berkas-kronis-rj-actions-tab-kronis" />
+
+    {{-- Modal Apotek Online — dipasang sekali; dibuka per kunjungan dari kolom Aksi. --}}
+    <livewire:pages::transaksi.rj.apotek-online-rj.apotek-online-rj-actions wire:key="apotek-online-rj-actions-tab-kronis" />
 </div>

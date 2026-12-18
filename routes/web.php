@@ -354,10 +354,7 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/rj/antrian-apotek', 'pages::transaksi.rj.antrian-apotek-rj.antrian-apotek-rj')
         ->name('rj.antrian-apotek');
 
-    // Apotek Online BPJS RJ — worklist klaim obat PRB/kronis/kemo (harian & bulanan)
-    Route::livewire('/apotek-online/rj', 'pages::transaksi.rj.apotek-online-rj.apotek-online-rj')
-        ->name('apotek-online.rj');
-
+    // Apotek Online BPJS — klaim per kunjungan dibuka dari Casemix → Obat Kronis RJ (tombol Apotek Online)
     Route::livewire('/apotek-online/referensi', 'pages::transaksi.rj.apotek-online-referensi.apotek-online-referensi')
         ->name('apotek-online.referensi');
 

@@ -318,7 +318,7 @@ new class extends Component {
         // kunci bernilai string dan bukan string kosong. Baris gagal dibaca → urut bawah (1).
         $penandaPerRjNo = OracleLob::penandaMany('rstxn_rjhdrs', 'rj_no', $all->pluck('rj_no')->all(), [
             'urut_administrasi' => "CASE WHEN DBMS_LOB.INSTR(datadaftarpolirj_json, '\"AdministrasiRj\"') > 0 THEN 0 ELSE 1 END",
-            'urut_keluar_poli' => "CASE WHEN DBMS_LOB.INSTR(datadaftarpolirj_json, '\"taskId5\":\"') > 0 AND DBMS_LOB.INSTR(datadaftarpolirj_json, '\"taskId5\":\"\"') = 0 THEN 0 ELSE 1 END",
+            'urut_keluar_poli' => 'CASE WHEN ' . OracleLob::sqlKunciTerisi('datadaftarpolirj_json', 'taskId5') . ' THEN 0 ELSE 1 END',
         ]);
         foreach ($all as $row) {
             $row->urut_administrasi = $penandaPerRjNo[$row->rj_no]['urut_administrasi'] ?? 1;

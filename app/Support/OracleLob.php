@@ -92,6 +92,27 @@ class OracleLob
     }
 
     /**
+     * Kondisi SQL "kunci JSON ada dan bernilai string TIDAK kosong" di kolom CLOB — untuk
+     * dirangkai di CASE WHEN penandaMany(). Contoh: sqlKunciTerisi('datadaftarpolirj_json', 'taskId5')
+     * → benar bila ada "taskId5":"…" dan bukan "taskId5":"".
+     *
+     * Pencarian teks biasa: kunci yang sama di node JSON LAIN ikut terhitung. Pilih nama kunci
+     * yang hanya dipakai satu node. Nama kolom & kunci disisipkan langsung ke SQL → hanya huruf,
+     * angka, garis bawah (selain itu dilempar).
+     */
+    public static function sqlKunciTerisi(string $kolomLob, string $kunciJson): string
+    {
+        foreach ([$kolomLob, $kunciJson] as $nama) {
+            if (!preg_match('/^[A-Za-z0-9_]+$/', $nama)) {
+                throw new \InvalidArgumentException("Nama kolom/kunci tidak sah untuk SQL: {$nama}");
+            }
+        }
+
+        return "DBMS_LOB.INSTR({$kolomLob}, '\"{$kunciJson}\":\"') > 0"
+            . " AND DBMS_LOB.INSTR({$kolomLob}, '\"{$kunciJson}\":\"\"') = 0";
+    }
+
+    /**
      * Hitung penanda angka dari isi CLOB (mis. CASE WHEN DBMS_LOB.INSTR(...)) untuk banyak
      * baris → [kunci => [alias => int]]. Baris yang gagal dibaca TIDAK ada di hasil
      * (pemanggil memakai nilai bawaan).

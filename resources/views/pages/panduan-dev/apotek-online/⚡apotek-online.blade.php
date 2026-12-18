@@ -111,8 +111,8 @@ new class extends Component {
     {
         return [
             ['Master Obat — LOV kode DPHO', '/master/obat (bagian 8)', 'Memetakan tiap obat ke KODE DPHO (KDOBT) lewat LOV bersumber referensi/dpho. Kolom immst_products.kode_dpho. DIPILIH bukan diketik — salah satu digit = obat berbeda. Hidup sebelum CID aktif: tampilkan "belum bisa diakses" sampai koneksi hidup.'],
-            ['Worklist Apotek Online RJ', '/apotek-online/rj', 'Daftar resep BPJS ber-SEP, mode Harian/Bulanan ala Casemix. Kolom obat menghitung obat KRONIS (rstxn_rjobats status_kronis=Y) + berapa yang siap (ber-DPHO). Tombol Daftarkan membuka modal.'],
-            ['Modal Daftarkan & Kirim', 'dari worklist', 'Merakit payload dari SEP + obat kronis + kode_dpho, jalankan rantai sep→resep_insert→obat_*_insert. Obat BISA disusun ulang (hapus/tambah DPHO/edit signa) seperti e-resep. Simpan Draf terpisah dari Kirim; setelah terkirim terkunci.'],
+            ['Casemix → Obat Kronis RJ', '/casemix/kronis-rj (tombol Apotek Online)', 'Halaman worklist lama /apotek-online/rj DIHAPUS 2026-12-18; klaim dibuka dari kolom Aksi rekap kronis (model LAMA klaim KR & BARU split). Label tombol: Apotek Online / (draf) / · Terdaftar, dibaca dari node JSON lewat OracleLob::penandaMany. Hak: casemix.kronis-rj.kirimApotekOnline.'],
+            ['Modal Apotek Online', 'dari Casemix kronis', 'Pola SEP/PRB: buka = susunan di memori (draf dimuat; belum ada → bibit obat kronis), tanpa tulis DB & tanpa BPJS. Entri ala E-Resep (cari DPHO → Jml → Signa dd Signa → JHO → Catatan → Enter), tab Non Racikan/Racikan. Kirim = simpan JSON → resep (sekali, No. SJP langsung disimpan) → obat yang belum terkirim; gagal → klik Kirim lagi tanpa resep dobel.'],
             ['Laporan Klaim', '/manajemen/rs/apotek-online/laporan-klaim', 'Monitoring rekap per periode (apotek_monitoring_klaim) ala Evaluasi Rujukan Keluar: tarik manual, kartu rekap, tabel listsep, unduh CSV.'],
         ];
     }
@@ -135,7 +135,7 @@ new class extends Component {
     {
         return [
             ['Master', 'Master Obat → kode DPHO', 'Tiap obat lokal dipetakan ke KDOBT DPHO. Lokal, tak butuh BPJS aktif.'],
-            ['Worklist', 'Apotek Online RJ', 'Resep ber-SEP dipilih; sistem menghitung porsi KRONIS yang layak klaim.'],
+            ['Casemix', 'Obat Kronis RJ → Apotek Online', 'Kunjungan kronis dipilih dari rekap kronis; sistem membibitkan porsi KRONIS yang layak klaim.'],
             ['Modal', 'Daftarkan & Kirim', 'Payload dirakit dari SEP + obat kronis + kode DPHO; petugas boleh menyunting.'],
             ['BPJS', 'Rantai sep→resep→obat', 'Lima panggilan berurutan ke apotek-rest. Butuh CID aktif.'],
             ['Jejak', 'Node JSON + Laporan', 'Hasil disimpan penuh di apotekOnline; rekap klaim ditarik di Laporan.'],
@@ -151,10 +151,10 @@ new class extends Component {
     {
         return [
             'apotek_referensi_dpho'         => 'Master Obat — LOV kode DPHO',
-            'apotek_sep'                    => 'Modal — kirim() langkah 1',
-            'apotek_resep_insert'           => 'Modal — kirim() langkah 2',
-            'apotek_obat_nonracikan_insert' => 'Modal — kirim() langkah 3',
-            'apotek_obat_racikan_insert'    => 'Modal — kirim() langkah 3',
+            'apotek_sep'                    => 'Modal — daftarkanResepKeBpjs() (baca SEP)',
+            'apotek_resep_insert'           => 'Modal — daftarkanResepKeBpjs() → No. SJP',
+            'apotek_obat_nonracikan_insert' => 'Modal — kirimObatKeBpjs()',
+            'apotek_obat_racikan_insert'    => 'Modal — kirimObatKeBpjs()',
             'apotek_monitoring_klaim'       => 'Laporan Klaim',
         ];
     }
@@ -227,7 +227,7 @@ new class extends Component {
                 'master-dpho' => 'Master Obat → kode DPHO',
             ],
             'Alur Klaim' => [
-                'worklist' => 'Worklist Apotek RJ',
+                'worklist' => 'Pintu Masuk: Casemix Kronis',
                 'modal'    => 'Modal Daftarkan & Kirim',
                 'rantai'   => 'Rantai Kirim ke BPJS',
                 'laporan'  => 'Laporan & Monitoring',
@@ -319,7 +319,7 @@ new class extends Component {
                             <strong>obat PRB, kronis belum stabil, dan kemoterapi</strong> — BUKAN pelayanan
                             apotek harian (itu <code class="ds-code">/transaksi/apotek</code>). Tutorial ini
                             mengikuti <strong>satu perjalanan data</strong>: dari pemetaan obat di Master,
-                            lewat worklist &amp; modal, sampai lima panggilan ke BPJS dan jejaknya di JSON.
+                            lewat Casemix kronis &amp; modal, sampai lima panggilan ke BPJS dan jejaknya di JSON.
                             Seluruh <strong>{{ $totalEndpoint }} endpoint</strong> katalog Trust Mark sudah
                             terbungkus di <code class="ds-code">App\Http\Traits\BPJS\ApotekTrait</code>.
                         </p>
@@ -350,7 +350,7 @@ new class extends Component {
                                 diaktifkan BPJS. (2) <code class="ds-code">kode_dpho</code> belum dipetakan.
                                 Yang SUDAH terbukti benar: URL, nama service, dan signature — permintaan sampai
                                 ke layanan Apotek, bukan tersasar ke gateway. Yang murni lokal (Master Obat,
-                                Worklist) sudah bisa dipakai sekarang.
+                                tombol di Casemix kronis) sudah bisa dipakai sekarang.
                             </span>
                         </div>
 
@@ -417,11 +417,11 @@ new class extends Component {
                     {{-- ====== 03 WORKLIST ====== --}}
                     <section x-show="section === 'worklist'" x-cloak>
                         <div class="ds-eyebrow mb-3">03 — Alur Klaim</div>
-                        <h1 class="ds-display-md mb-4">Worklist Apotek Online RJ</h1>
+                        <h1 class="ds-display-md mb-4">Pintu Masuk: Casemix → Obat Kronis RJ</h1>
                         <p class="ds-body-md mb-4" style="max-width:64ch">
-                            Layar tempat petugas memilih resep yang akan diklaim. Meniru Casemix: mode
-                            <strong>Harian/Bulanan</strong>, filter tanggal <code class="ds-code">dd/mm/yyyy</code>
-                            &amp; <code class="ds-code">mm/yyyy</code>, paginasi bernomor.
+                            Sejak 2026-12-18 tidak ada lagi halaman worklist tersendiri. Petugas membuka klaim dari
+                            kolom Aksi <strong>Obat Kronis Rawat Jalan</strong> (menu Casemix, juga tab Kronis di Casemix):
+                            tombol <strong>Apotek Online</strong> di samping Berkas Kronis.
                         </p>
 
                         <div class="ds-card-outline mb-6" style="display:flex;flex-direction:column;gap:8px">
@@ -432,9 +432,10 @@ new class extends Component {
 
                         <h2 class="ds-title-lg mt-8 mb-3">Sumber obat = porsi KRONIS, bukan e-resep penuh</h2>
                         <p class="ds-body-md mb-4" style="max-width:64ch">
-                            Ini keputusan paling menentukan seluruh modul. Kolom obat pada worklist menghitung
+                            Ini keputusan paling menentukan seluruh modul. Bibit obat modal diambil dari
                             baris <code class="ds-code">rstxn_rjobats</code> WHERE
-                            <code class="ds-code">status_kronis='Y'</code> — bukan seluruh e-resep.
+                            <code class="ds-code">status_kronis='Y'</code> (model BARU) atau seluruh obat kunjungan
+                            klaim KRONIS (model LAMA) — bukan seluruh e-resep. Racikan tidak dibibitkan.
                         </p>
                         <div class="ds-card-outline" style="padding:14px 18px">
                             <span class="ds-spike" style="vertical-align:middle"></span>
@@ -442,7 +443,7 @@ new class extends Component {
                                 <code class="ds-code">JMLOBT = qty_kronis</code> (porsi di luar paket INA-CBG),
                                 <strong>BUKAN qty resep utuh</strong>. <code class="ds-code">qty_bpjs</code> sudah
                                 ditagihkan lewat INA-CBG; mengklaimnya lagi = <strong>klaim ganda</strong>.
-                                Worklist juga menandai berapa obat yang sudah ber-DPHO (siap kirim).
+                                Baris tanpa kode DPHO ditandai merah di modal dan menahan Kirim.
                             </span>
                         </div>
                     </section>
@@ -485,7 +486,7 @@ new class extends Component {
                         </div>
                         <p class="ds-body-sm mt-4" style="color:var(--muted-soft)">
                             Nama key obat memakai bentuk MODAL (bukan <code class="ds-code">KDOBT</code>/<code class="ds-code">SIGNA1OBT</code>)
-                            supaya restore ke modal langsung nyambung; konversi ke nama BPJS dilakukan saat <code class="ds-code">kirim()</code>.
+                            supaya restore ke modal langsung nyambung; konversi ke nama BPJS dilakukan saat <code class="ds-code">kirimObatKeBpjs()</code>.
                         </p>
                     </section>
 
