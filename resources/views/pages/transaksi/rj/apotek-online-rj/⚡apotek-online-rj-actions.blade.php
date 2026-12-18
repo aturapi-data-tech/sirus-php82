@@ -364,9 +364,9 @@ new class extends Component {
     /** Daftar No. Racikan yang sudah punya bahan, urut R1, R2, … */
     public function daftarNoRacikan(): array
     {
-        $daftar = array_values(array_unique(array_column($this->formApotek['obatRacikan'] ?? [], 'noRacikan')));
-        usort($daftar, fn($kiri, $kanan) => (int) substr($kiri, 1) <=> (int) substr($kanan, 1));
-        return $daftar;
+        $noRacikanList = array_values(array_unique(array_column($this->formApotek['obatRacikan'] ?? [], 'noRacikan')));
+        usort($noRacikanList, fn($noRacikanKiri, $noRacikanKanan) => (int) substr($noRacikanKiri, 1) <=> (int) substr($noRacikanKanan, 1));
+        return $noRacikanList;
     }
 
     /** Pindah mengisi bahan ke racikan yang sudah ada. */

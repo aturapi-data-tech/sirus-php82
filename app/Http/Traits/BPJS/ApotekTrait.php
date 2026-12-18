@@ -75,10 +75,10 @@ trait ApotekTrait
         return \LZCompressor\LZString::decompressFromEncodedURIComponent($output);
     }
 
-    public static function apotekSendResponse($message, $data, $code = 200, $url = null, $requestTransferTime = null, $payload = null)
+    public static function apotekSendResponse($message, $isiResponse, $code = 200, $url = null, $requestTransferTime = null, $payload = null)
     {
         $response = [
-            'response' => $data,
+            'response' => $isiResponse,
             'metadata' => ['message' => $message, 'code' => $code],
         ];
 
@@ -172,7 +172,7 @@ trait ApotekTrait
      * Content-Type x-www-form-urlencoded padahal isinya JSON — itu memang kehendak
      * BPJS (sama seperti VClaim RencanaKontrol/insert), bukan salah tulis.
      */
-    private static function apotekPost(string $endpoint, array $data)
+    private static function apotekPost(string $endpoint, array $isiKirim)
     {
         $url = rtrim((string) config('bpjs.apotek.url'), '/') . '/' . ltrim($endpoint, '/');
 
@@ -182,7 +182,7 @@ trait ApotekTrait
 
             $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
-                ->post($url, $data);
+                ->post($url, $isiKirim);
 
             return self::apotekResponse($response, $signature, $url, $response->transferStats?->getTransferTime());
         } catch (Exception $e) {
@@ -198,7 +198,7 @@ trait ApotekTrait
      * (hapusresep) / 404 (pelayanan/obat/hapus), form-urlencoded + JSON dibalas 200 OK.
      * (Catatan lama yang mengikuti ssecd/jkn "skipContentTypeHack" keliru.)
      */
-    private static function apotekDelete(string $endpoint, array $data)
+    private static function apotekDelete(string $endpoint, array $isiKirim)
     {
         $url = rtrim((string) config('bpjs.apotek.url'), '/') . '/' . ltrim($endpoint, '/');
 
@@ -208,7 +208,7 @@ trait ApotekTrait
 
             $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
-                ->withBody(json_encode($data), 'application/x-www-form-urlencoded')
+                ->withBody(json_encode($isiKirim), 'application/x-www-form-urlencoded')
                 ->delete($url);
 
             return self::apotekResponse($response, $signature, $url, $response->transferStats?->getTransferTime());
@@ -402,9 +402,9 @@ trait ApotekTrait
      * Respons memuat `noApotik` = No. SJP apotek. SIMPAN NOMOR ITU: seluruh langkah
      * sesudahnya (simpan obat, daftar pelayanan, hapus) memakainya sebagai NOSJP.
      */
-    public static function apotek_resep_insert(array $r)
+    public static function apotek_resep_insert(array $dataResep)
     {
-        $validator = Validator::make($r, [
+        $validator = Validator::make($dataResep, [
             'TGLSJP' => 'required',
             'REFASALSJP' => 'required',
             'POLIRSP' => 'required',
@@ -439,7 +439,7 @@ trait ApotekTrait
             return self::apotekSendError($validator->errors()->first(), null, 400);
         }
 
-        return self::apotekPost('sjpresep/v3/insert', $r);
+        return self::apotekPost('sjpresep/v3/insert', $dataResep);
     }
 
     /**
@@ -452,9 +452,9 @@ trait ApotekTrait
      * padahal saat menyimpan resep field yang sama ditulis HURUF BESAR (NORESEP,
      * REFASALSJP). Menyalin nama field dari method simpan ke sini akan ditolak.
      */
-    public static function apotek_resep_hapus(array $r)
+    public static function apotek_resep_hapus(array $dataHapusResep)
     {
-        $validator = Validator::make($r, [
+        $validator = Validator::make($dataHapusResep, [
             'nosjp' => 'required',
             'refasalsjp' => 'required',
             'noresep' => 'required',
@@ -470,7 +470,7 @@ trait ApotekTrait
             return self::apotekSendError($validator->errors()->first(), null, 400);
         }
 
-        return self::apotekDelete('hapusresep', $r);
+        return self::apotekDelete('hapusresep', $dataHapusResep);
     }
 
     /**
@@ -492,11 +492,11 @@ trait ApotekTrait
      * sisanya kapital campur (KdJnsObat, JnsTgl, TglMulai, TglAkhir). Jangan
      * "dirapikan" jadi seragam.
      */
-    public static function apotek_resep_daftar(array $r)
+    public static function apotek_resep_daftar(array $filterDaftarResep)
     {
-        $r['kdppk'] = $r['kdppk'] ?? (string) config('bpjs.apotek.kdppk');
+        $filterDaftarResep['kdppk'] = $filterDaftarResep['kdppk'] ?? (string) config('bpjs.apotek.kdppk');
 
-        $validator = Validator::make($r, [
+        $validator = Validator::make($filterDaftarResep, [
             'kdppk' => 'required',
             'KdJnsObat' => 'required|in:0,1,2,3',
             'JnsTgl' => 'required|in:TGLPELSJP,TGLRSP',
@@ -519,7 +519,7 @@ trait ApotekTrait
             return self::apotekSendError($validator->errors()->first(), null, 400);
         }
 
-        return self::apotekPost('daftarresep', $r);
+        return self::apotekPost('daftarresep', $filterDaftarResep);
     }
 
     /* ═══════════════════════════════════════════════════════════════════
@@ -532,9 +532,9 @@ trait ApotekTrait
      * NOSJP = SJP apotek hasil apotek_resep_insert(), BUKAN SEP asal.
      * SIGNA1OBT/SIGNA2OBT = aturan pakai (berapa kali × berapa), JHO = jumlah hari obat.
      */
-    public static function apotek_obat_nonracikan_insert(array $r)
+    public static function apotek_obat_nonracikan_insert(array $dataObat)
     {
-        $validator = Validator::make($r, [
+        $validator = Validator::make($dataObat, [
             'NOSJP' => 'required',
             'NORESEP' => 'required',
             'KDOBT' => 'required',
@@ -561,7 +561,7 @@ trait ApotekTrait
             return self::apotekSendError($validator->errors()->first(), null, 400);
         }
 
-        return self::apotekPost('obatnonracikan/v3/insert', $r);
+        return self::apotekPost('obatnonracikan/v3/insert', $dataObat);
     }
 
     /**
@@ -575,9 +575,9 @@ trait ApotekTrait
      *   PERMINTAAN jumlah permintaan racikan (berapa bungkus/puyer diminta), berbeda
      *              dari JMLOBT yang jumlah bahannya.
      */
-    public static function apotek_obat_racikan_insert(array $r)
+    public static function apotek_obat_racikan_insert(array $dataObat)
     {
-        $validator = Validator::make($r, [
+        $validator = Validator::make($dataObat, [
             'NOSJP' => 'required',
             'NORESEP' => 'required',
             'JNSROBT' => 'required',
@@ -608,7 +608,7 @@ trait ApotekTrait
             return self::apotekSendError($validator->errors()->first(), null, 400);
         }
 
-        return self::apotekPost('obatracikan/v3/insert', $r);
+        return self::apotekPost('obatracikan/v3/insert', $dataObat);
     }
 
     /**
@@ -624,9 +624,9 @@ trait ApotekTrait
      * Dipakai mendorong stok dari SIMRS ke Apotek Online; relevan hanya bila
      * `checkstock` pada Setting Apotek bernilai "True".
      */
-    public static function apotek_update_stok(array $r)
+    public static function apotek_update_stok(array $dataStok)
     {
-        $validator = Validator::make($r, [
+        $validator = Validator::make($dataStok, [
             'KDOBAT' => 'required',
             'STOK' => 'required|numeric',
         ], [
@@ -641,7 +641,7 @@ trait ApotekTrait
             return self::apotekSendError($validator->errors()->first(), null, 400);
         }
 
-        return self::apotekPost('UpdateStokObat/updatestok', $r);
+        return self::apotekPost('UpdateStokObat/updatestok', $dataStok);
     }
 
     /* ═══════════════════════════════════════════════════════════════════
@@ -718,9 +718,9 @@ trait ApotekTrait
      * TANPA garis miring di ujung path, walau katalog menulis `pelayanan/obat/hapus/`: dengan
      * garis miring server membalas 404 (terbukti di server uji 2026-12-18).
      */
-    public static function apotek_pelayanan_hapus(array $r)
+    public static function apotek_pelayanan_hapus(array $dataHapusObat)
     {
-        $validator = Validator::make($r, [
+        $validator = Validator::make($dataHapusObat, [
             'nosepapotek' => 'required',
             'noresep' => 'required',
             'kodeobat' => 'required',
@@ -738,7 +738,7 @@ trait ApotekTrait
             return self::apotekSendError($validator->errors()->first(), null, 400);
         }
 
-        return self::apotekDelete('pelayanan/obat/hapus', $r);
+        return self::apotekDelete('pelayanan/obat/hapus', $dataHapusObat);
     }
 
     /* ═══════════════════════════════════════════════════════════════════
