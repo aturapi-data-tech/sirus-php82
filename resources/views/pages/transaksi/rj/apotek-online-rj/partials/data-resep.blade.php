@@ -4,17 +4,20 @@
                         <div class="p-4 space-y-4 border shadow-sm bg-canvas border-hairline rounded-2xl dark:bg-gray-900 dark:border-gray-700">
                             <h3 class="text-base font-semibold text-ink dark:text-gray-100">Data Resep</h3>
 
-                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <div>
+                            {{-- SEP 19 karakter → 2/3 lebar; No. Resep cuma 5 digit → 1/3 (selaras Jenis Obat · Iterasi) --}}
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                <div class="sm:col-span-2">
                                     <x-input-label value="No. SEP Asal" class="mb-1" />
-                                    <x-text-input :value="$infoKunjungan['noSep'] ?: '—'" :disabled="true" />
-                                    @if (!empty($infoKunjungan['sepCatatan']))
-                                        <p class="mt-1 text-sm text-muted">Kolom SEP: {{ $infoKunjungan['noSepAsli'] }}</p>
+                                    {{-- Apa adanya dari kolom SEP kunjungan; user membuang tambahan (mis. /ITER). Dikunci setelah No. SJP terbit. --}}
+                                    <x-text-input wire:model.live.debounce.500ms="formApotek.noSepAsal" :disabled="$isFormLocked || $sudahAdaSjp" />
+                                    @if (!$sudahAdaSjp && !preg_match('/^[A-Za-z0-9]{19}$/', trim($formApotek['noSepAsal'] ?? '')))
+                                        <p class="mt-1 text-sm text-error">Harus 19 karakter huruf/angka — hapus tambahan seperti /ITER.</p>
                                     @endif
                                 </div>
                                 <div>
                                     <x-input-label value="No. Resep" class="mb-1" />
-                                    <x-text-input :value="$formApotek['noResep'] ?? ''" :disabled="true" title="5 digit terakhir No. RJ — unik per bulan" />
+                                    <x-text-input :value="($formApotek['noResep'] ?? '') ?: 'otomatis'" :disabled="true"
+                                        title="Nomor urut per bulan (00001, 00002, …), diambil saat Kirim; mulai lagi dari 00001 tiap bulan" />
                                 </div>
                             </div>
 
@@ -40,7 +43,7 @@
                             <div class="space-y-1 text-base">
                                 <div class="flex gap-3"><span class="w-28 shrink-0 text-muted">Dokter</span><span class="text-ink dark:text-gray-100">{{ $infoKunjungan['drName'] ?? '-' }}</span></div>
                                 <div class="flex gap-3"><span class="w-28 shrink-0 text-muted">Poli</span><span class="text-ink dark:text-gray-100">{{ $infoKunjungan['poliDesc'] ?? '-' }}</span></div>
-                                <div class="flex gap-3"><span class="w-28 shrink-0 text-muted">Tgl Resep</span><span class="font-mono text-ink dark:text-gray-100">{{ $infoKunjungan['rjDate'] ?? '-' }}</span></div>
+                                <div class="flex gap-3"><span class="w-28 shrink-0 text-muted">Tgl Resep</span><span class="font-mono text-ink dark:text-gray-100">{{ ($infoKunjungan['rjDateTampil'] ?? '') ?: '-' }}</span></div>
                                 <div class="flex gap-3"><span class="w-28 shrink-0 text-muted">Model</span>
                                     <span class="text-ink dark:text-gray-100">{{ ($infoKunjungan['modelLama'] ?? false) ? 'Kronis lama (klaim KR, seluruh obat)' : 'Split BPJS + kronis (porsi kronis)' }}</span></div>
                             </div>

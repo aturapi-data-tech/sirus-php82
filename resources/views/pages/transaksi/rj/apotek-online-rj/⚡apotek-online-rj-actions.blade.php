@@ -15,7 +15,8 @@
 //           tidak dibuat ulang, hanya obat yang belum terkirim yang dikirim.
 //
 // Node JSON datadaftarpolirj_json.apotekOnline (kompatibel dgn versi lama): status draft|sebagian|terkirim,
-// noSjp, kdJnsObat, iterasi, noResep, obat[], obatRacikan[], permintaanRacikan{R1:n}, ubahAt/Oleh,
+// noSjp, kdJnsObat, iterasi, noResep (urut bulanan, diambil saat Kirim), noResepBulan (yyyymm),
+// noResepTerpakai[] (nomor yang pernah dipakai di BPJS lalu dihapus), obat[], obatRacikan[], permintaanRacikan{R1:n}, ubahAt/Oleh,
 // kirimAt/Oleh, jmlObatTerkirim. Baris obat: jenis, noRacikan, productId, nama, kodeDpho, signa1, signa2,
 // jml, jho, catatan, terkirim(bool). Jebakan payload BPJS: skill apotek-online.
 
@@ -28,7 +29,6 @@ use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Rj\ApotekOnlineKlaimRJTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Support\EresepJson;
-use App\Support\NoSep;
 use App\Support\RacikanEresep;
 
 new class extends Component {
@@ -126,18 +126,19 @@ new class extends Component {
             ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
             ->where('h.rj_no', $this->rjNo)
             ->select('h.vno_sep', 'h.rj_status', 'h.status_kronis', 'h.status_iter', 'd.dr_name', 'po.poli_desc',
-                'k.klaim_status', DB::raw("to_char(h.rj_date,'yyyy-mm-dd hh24:mi:ss') as rj_date"))
+                'k.klaim_status', DB::raw("to_char(h.rj_date,'yyyy-mm-dd hh24:mi:ss') as rj_date"),
+                DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi:ss') as rj_date_tampil"))
             ->first();
 
         $this->isFormLocked = ($kunjungan->rj_status ?? '') === 'F';
         $this->infoKunjungan = [
-            // vno_sep kolom TEKS BEBAS (ITER/…, LAB, BATAL) — wajib diekstrak.
-            'noSep' => NoSep::ekstrak($kunjungan->vno_sep ?? null),
-            'noSepAsli' => (string) ($kunjungan->vno_sep ?? ''),
-            'sepCatatan' => NoSep::catatan($kunjungan->vno_sep ?? null),
+            // vno_sep kolom TEKS BEBAS (…/ITER, LAB, BATAL) — ditampilkan apa adanya di isian No. SEP Asal;
+            // user sendiri yang membuang tambahannya (formApotek.noSepAsal).
+            'noSepAsli' => trim((string) ($kunjungan->vno_sep ?? '')),
             'drName' => $kunjungan->dr_name ?? '-',
             'poliDesc' => $kunjungan->poli_desc ?? '-',
-            'rjDate' => $kunjungan->rj_date ?? '',
+            'rjDate' => $kunjungan->rj_date ?? '',              // format kirim BPJS (yyyy-mm-dd …)
+            'rjDateTampil' => $kunjungan->rj_date_tampil ?? '', // format layar dd/mm/yyyy hh24:mi:ss
             // Model kronis LAMA = klaim KRONIS (seluruh obat kronis); BARU = split BPJS/kronis di apotek.
             'modelLama' => ($kunjungan->klaim_status ?? '') === 'KRONIS',
             'statusKronisHdr' => $kunjungan->status_kronis ?? 'N',
@@ -177,8 +178,12 @@ new class extends Component {
             'noSjp' => (string) ($node['noSjp'] ?? ''),
             'kdJnsObat' => (string) ($node['kdJnsObat'] ?? '2'),
             'iterasi' => (string) ($node['iterasi'] ?? '0'),
-            // Klaim lama menampilkan nomor yang BENAR-BENAR dikirim.
-            'noResep' => (string) ($node['noResep'] ?? '') ?: self::noResepDariRjNo($this->rjNo),
+            // No. Resep diambil saat Kirim (nomor urut bulanan); klaim lama tetap menampilkan nomor yang dikirim.
+            // Draf skema lama (5 digit No. RJ, belum pernah punya SJP) → nomornya dibuang, dapat nomor urut saat Kirim.
+            'noResep' => (($node['noSjp'] ?? '') === '' && ($node['noResepBulan'] ?? '') === '') ? '' : (string) ($node['noResep'] ?? ''),
+            'noResepBulan' => (string) ($node['noResepBulan'] ?? ''),
+            'noSepAsal' => (string) ($node['noSepAsal'] ?? '') ?: $this->infoKunjungan['noSepAsli'],
+            'noResepTerpakai' => array_values(array_filter((array) ($node['noResepTerpakai'] ?? []), 'is_string')),
             'obat' => $lengkapiDaftarObat($node['obat'] ?? [], 'nonRacikan'),
             'obatRacikan' => $lengkapiDaftarObat($node['obatRacikan'] ?? [], 'racikan'),
             'permintaanRacikan' => array_filter((array) ($node['permintaanRacikan'] ?? []), 'is_numeric'),
@@ -245,21 +250,14 @@ new class extends Component {
             'noSjp' => '',
             'kdJnsObat' => ($this->infoKunjungan['modelLama'] || $this->infoKunjungan['statusKronisHdr'] === 'Y') ? '2' : '1',
             'iterasi' => $this->infoKunjungan['statusIterHdr'] === 'Y' ? '1' : '0',
-            'noResep' => self::noResepDariRjNo($this->rjNo),
+            'noResep' => '',
+            'noResepBulan' => '',
+            'noSepAsal' => $this->infoKunjungan['noSepAsli'],
+            'noResepTerpakai' => [],
             'obat' => $obat,
             'obatRacikan' => [],
             'permintaanRacikan' => [],
         ];
-    }
-
-    /**
-     * No. Resep apotek = 5 digit terakhir No. RJ, TIDAK bisa diubah. BPJS menuntut NORESEP maks 5 digit
-     * & unik per bulan klaim; rj_no primary key → unik dengan sendirinya (tabrakan baru mungkin bila
-     * dua No. RJ berselisih tepat 100.000 dalam sebulan).
-     */
-    private static function noResepDariRjNo(?string $rjNo): string
-    {
-        return substr(preg_replace('/\D/', '', (string) $rjNo), -5);
     }
 
     /* ═══════════════════════════════════════
@@ -280,7 +278,11 @@ new class extends Component {
     public function batalEntriObat(): void
     {
         $noRacikan = $this->formEntriObat['noRacikan'] ?: 'R1';
-        $this->formEntriObat = array_merge($this->formEntriObatKosong(), ['noRacikan' => $noRacikan]);
+        // Permintaan racikan baru (diisi di toolbar) tetap — yang dibatalkan hanya obat yang sedang diisi.
+        $this->formEntriObat = array_merge($this->formEntriObatKosong(), [
+            'noRacikan' => $noRacikan,
+            'permintaan' => $this->formEntriObat['permintaan'] ?? '',
+        ]);
         $this->incrementVersion('modal-apotek-online');
     }
 
@@ -520,8 +522,10 @@ new class extends Component {
     /** Pemeriksaan lokal sebelum menyentuh BPJS. String kosong = siap. */
     private function cariKesalahanSebelumKirim(): string
     {
-        if (blank($this->infoKunjungan['noSep'] ?? '')) {
-            return 'Kolom SEP kunjungan ini tidak memuat nomor SEP (' . (($this->infoKunjungan['noSepAsli'] ?? '') ?: 'kosong') . '). Betulkan di Pendaftaran dulu.';
+        // SEP asal harus persis 19 karakter huruf/angka — tambahan seperti /ITER dibuang user di isian.
+        $noSepAsal = trim((string) ($this->formApotek['noSepAsal'] ?? ''));
+        if ($this->formApotek['noSjp'] === '' && !preg_match('/^[A-Za-z0-9]{19}$/', $noSepAsal)) {
+            return "No. SEP Asal \"{$noSepAsal}\" belum benar: harus 19 karakter huruf/angka. Hapus tambahan seperti /ITER di isian No. SEP Asal.";
         }
         $semuaObat = array_merge($this->formApotek['obat'] ?? [], $this->formApotek['obatRacikan'] ?? []);
         if (!$semuaObat) {

@@ -17,6 +17,7 @@ Semua layar ada di kelompok menu **Casemix**:
 | **Rekap iDRG Rawat Jalan / Rawat Inap** | Langsung membuka tab rekap di halaman Casemix |
 | **Arsip Modul Dokumen** | Kunjungan per bulan → buka Rekam Medis untuk melihat & mencetak dokumen |
 | **Kontrol Klaim Rawat Inap** | Pantau tarif RS vs INA-CBG pasien yang **masih dirawat** |
+| **Obat Kronis Rawat Jalan** | Rekap obat kronis RJ per bulan + tombol **Apotek Online** untuk klaim obat ke BPJS ([§8](#8-apotek-online-bpjs-klaim-obat-kronis-rj)) |
 
 ```
  Pelayanan selesai (RJ/UGD: Selesai · RI: Pulang)
@@ -270,6 +271,76 @@ Gunanya memberi tanda dini bila biaya perawatan mulai melampaui tarif paket, seb
 
 ---
 
+## 8. Apotek Online BPJS — klaim obat kronis RJ
+
+> Untuk **casemix** dan **apoteker**. Obat kronis (porsi di luar INA-CBG) diklaim ke BPJS lewat web service
+> **Apotek Online** langsung dari SIRUS, tanpa membuka web Apotek Online. Hak akses: *Kirim klaim Apotek Online BPJS*.
+
+Buka menu **Casemix → Obat Kronis Rawat Jalan**, saring bulan, lalu klik **Apotek Online** di kolom Aksi pasien.
+Label tombol menunjukkan keadaannya:
+
+| Tombol | Arti |
+|---|---|
+| **Apotek Online** | Belum pernah diisi |
+| **Apotek Online (draf)** | Sudah diisi/disimpan, belum terdaftar di BPJS |
+| **Apotek Online · Terdaftar** | Resep sudah punya No. SJP apotek dari BPJS |
+
+### 8.1 Data Resep (kolom kiri)
+
+| Isian | Cara mengisi |
+|---|---|
+| **No. SEP Asal** | Terisi **apa adanya** dari kolom SEP kunjungan. Kunjungan iter berakhiran **/ITER** — hapus tambahan itu sampai tersisa **19 karakter** SEP saja. Selama belum benar muncul tulisan merah dan Kirim ditolak. Terkunci setelah resep terdaftar |
+| **No. Resep** | Tidak diisi. Bertuliskan *otomatis*; saat **Kirim** SIRUS memberi nomor urut bulan itu (00001, 00002, …), mulai lagi dari 00001 tiap bulan |
+| **Jenis Obat** | 1 PRB · **2 Kronis belum stabil** · 3 Kemoterapi |
+| **Iterasi** | **Ya** bila resep ini resep iter |
+
+Tgl Resep diambil dari tanggal kunjungan (dd/mm/yyyy jam). Resep paling lambat **15 hari** dari tanggal SEP.
+
+### 8.2 Obat non racikan
+
+Obat terisi sendiri dari porsi **kronis** kunjungan (bukan qty resep utuh — porsi BPJS sudah ikut INA-CBG).
+
+1. Tiap obat wajib punya **kode DPHO**. Baris bertanda *Belum ada kode DPHO* → hapus baris itu, lalu cari ulang
+   obatnya di kotak **Ketik kode/nama obat DPHO…** dan pilih dari daftar.
+2. Isi **Jml** · **Signa** (mis. 1 dd 1) · **JHO** (jumlah hari obat) · **Catatan**, lalu **Enter**.
+3. JHO dihitung otomatis = Jml ÷ (Signa1 × Signa2), dibulatkan ke atas. Contoh: 30 tablet, 1 dd 1 → JHO 30.
+
+### 8.3 Obat racikan
+
+Satu racikan = beberapa **bahan** yang dibungkus jadi satu. Tiap racikan punya tab sendiri: **R1**, **R2**, …;
+tabel hanya menampilkan bahan racikan yang tabnya aktif.
+
+1. Klik tab **Racikan**, lalu sub-tab **R1**.
+2. Cari & pilih **obat DPHO** bahan pertama.
+3. Isi **Permintaan** (jumlah bungkus) → **Jml** bahan → **Signa** → **Catatan** → **Enter**.
+4. Bahan berikutnya di racikan yang sama: cari obat lagi → Jml → Signa → Catatan → **Enter**.
+   Permintaan tidak ditanya lagi.
+5. Racikan kedua: klik tab **+** (menjadi **R2**), lalu ulangi langkah 2–4. Klik R1 / R2 untuk berpindah.
+6. **JHO tidak diisi**: dihitung otomatis = Permintaan ÷ (Signa1 × Signa2), sama untuk semua bahan satu racikan.
+   Contoh: 90 bungkus, 3 dd 1 → JHO 30. Ubah **Permintaan** di atas tabel racikan bila perlu, JHO ikut berubah.
+7. Saat dikirim, semua bahan satu racikan dikirim dengan No. Racikan yang sama.
+
+| Contoh | Permintaan | Signa | JHO |
+|---|---|---|---|
+| R1: Paracetamol + CTM | 10 bungkus | 3 dd 1 | 4 hari |
+| R2: Ambroxol | 90 bungkus | 3 dd 1 | 30 hari |
+
+### 8.4 Kirim & memeriksa di BPJS
+
+1. Klik **Kirim ke Apotek Online**. SIRUS membaca SEP, mendaftarkan resep (dapat **No. SJP apotek**), lalu
+   mengirim obat satu per satu. Langkahnya tampil di kotak hasil.
+2. Obat yang ditolak tetap bertanda *Belum terkirim* — perbaiki, lalu klik **Kirim** lagi. Hanya obat yang belum
+   terkirim yang dikirim ulang.
+3. **Cek di BPJS** menarik daftar obat yang tercatat di BPJS untuk dicocokkan.
+4. Salah obat setelah terkirim: hapus barisnya (hapus di BPJS juga). Salah resep: **Hapus Resep** — data kembali
+   jadi draf, dan kiriman berikutnya mendapat No. Resep baru.
+
+> 💡 Resep **iter** bulan berikutnya: buat kunjungan ulangan dari **Salin** di Daftar Pasien Iter
+> ([Bagian 20](20-apotek-rawat-jalan.md)), selesaikan Administrasi, lalu kirim dari menu ini seperti biasa —
+> jangan lupa hapus **/ITER** di No. SEP Asal.
+
+---
+
 ## Ceklis
 
 - [ ] Akun koder terhubung ke karyawan dan NIK karyawan terisi (syarat Final Klaim)
@@ -281,5 +352,6 @@ Gunanya memberi tanda dini bila biaya perawatan mulai melampaui tarif paket, seb
 - [ ] Setiap klaim sampai langkah **Kirim Klaim ke Data Center**
 - [ ] Berkas BPJS lengkap dan digabung per SEP
 - [ ] Rekap iDRG ditarik dan totalnya dicocokkan sebelum pengajuan
+- [ ] Obat kronis RJ bulan itu sudah **Terdaftar** di Apotek Online (semua obat berkode DPHO & terkirim)
 
 Kembali ke awal: [Bagian 0 — Cara Kerja SIRUS](00-cara-kerja-sirus.md).

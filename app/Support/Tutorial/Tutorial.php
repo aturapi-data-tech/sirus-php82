@@ -99,7 +99,7 @@ final class Tutorial
         '25' => ['tu', 'supervisor tu'],
         '26' => ['tu', 'supervisor tu'],
         '27' => ['tu', 'supervisor tu'],
-        '28' => ['casemix', 'tu', 'supervisor tu'],
+        '28' => ['casemix', 'tu', 'supervisor tu', 'apoteker'],
         '29' => ['mr', 'dokter', 'perawat'],
         '30' => ['gizi'],
         '31' => ['apoteker'],

@@ -58,8 +58,12 @@ Klaim hanya untuk **porsi KRONIS**. Sumber: `rstxn_rjobats` WHERE `status_kronis
 - **Huruf besar/kecil resep** — Hapus Resep huruf KECIL (nosjp/refasalsjp/noresep); Simpan Resep
   huruf BESAR (NORESEP/REFASALSJP). Menyalin nama antar keduanya ditolak.
 - **DELETE butuh application/json ASLI**, bukan x-www-form-urlencoded (hapusresep, pelayanan/obat/hapus).
-- **NORESEP maks 5 digit & unik per bulan klaim** — panjang dijaga validator, keunikan tanggung
-  jawab pemanggil.
+- **NORESEP maks 5 digit & unik per bulan klaim** — SIRUS memberi nomor URUT BULANAN 00001–99999
+  (bulan = bulan rj_date), diambil saat Kirim tepat sebelum resep_insert, TANPA tabel penghitung:
+  terbesar dicari dari node apotekOnline kunjungan kronis bulan itu (`noResepBulan` = yyyymm; nomor skema
+  lama tanpa penanda diabaikan), di bawah `Cache::lock('apotek-online-noresep-yyyymm')` (store database →
+  tabel CACHE_LOCKS, berlaku lintas server). Hapus resep → nomor masuk `noResepTerpakai[]`, kiriman ulang
+  dapat nomor baru. BPJS menolak "sudah digunakan" → coba ulang sekali dgn nomor berikutnya.
 - **Urutan param terbalik**: monitoring/klaim = bulan dulu; Prb/rekappeserta = tahun dulu.
   Tertukar tak error, cuma kosong.
 - **JNSROBT perekat racikan** — semua bahan satu racikan dikirim terpisah dengan JNSROBT SAMA.

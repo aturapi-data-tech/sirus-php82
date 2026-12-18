@@ -3,8 +3,13 @@
 namespace App\Http\Traits\Txn\Rj;
 
 use Carbon\Carbon;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Authorize;
 use App\Http\Traits\BPJS\ApotekTrait;
+use App\Support\Casemix\KronisRj;
+use App\Support\OracleLob;
 
 /**
  * Sisi BPJS modal Apotek Online RJ (pages/transaksi/rj/apotek-online-rj): daftarkan resep,
@@ -21,6 +26,9 @@ trait ApotekOnlineKlaimRJTrait
     /** Batas hari resep terhadap tanggal SEP menurut BPJS (checklist UAT butir 9.9). */
     private const BATAS_HARI_RESEP = 15;
 
+    /** NORESEP BPJS maksimal 5 digit → nomor urut bulanan 00001–99999. */
+    private const NO_RESEP_TERBESAR = 99999;
+
     /** Simpan node apotekOnline ke JSON kunjungan (dipunyai komponen). */
     abstract private function simpanApotekOnlineKeJson(string $logAksi, bool $sudahDiBpjs = false): bool;
 
@@ -32,13 +40,14 @@ trait ApotekOnlineKlaimRJTrait
     {
         $tglKunjungan = Carbon::parse($this->infoKunjungan['rjDate'] ?: now());
 
-        $balasanSep = $this->apotek_sep($this->infoKunjungan['noSep'])->getData(true);
+        $noSepAsal = strtoupper(trim((string) $this->formApotek['noSepAsal']));
+        $balasanSep = $this->apotek_sep($noSepAsal)->getData(true);
         if ((string) ($balasanSep['metadata']['code'] ?? '') !== '200') {
             return $this->laporkanGagalKirim('Baca SEP gagal — ' . $this->pesanBalasanBpjs($balasanSep));
         }
         $poliResep = (string) ($balasanSep['response']['poli'] ?? '');
         // SEP asal & kode dokter dari BALASAN BPJS — bentuk yang mereka akui sendiri.
-        $sepAsal = (string) ($balasanSep['response']['noSep'] ?? '') ?: $this->infoKunjungan['noSep'];
+        $sepAsal = (string) ($balasanSep['response']['noSep'] ?? '') ?: $noSepAsal;
         $kodeDokter = (string) ($balasanSep['response']['kodedokter'] ?? '');
         $this->langkahKirim[] = ['ok' => true, 'teks' => 'SEP terbaca. Poli resep: ' . ($poliResep ?: '(kosong)')];
 
@@ -48,19 +57,32 @@ trait ApotekOnlineKlaimRJTrait
                 . ($balasanSep['response']['tglsep'] ?? '?') . ' → ' . $tglKunjungan->format('Y-m-d') . ", selisih {$selisihHari} hari).");
         }
 
-        $balasanResep = $this->apotek_resep_insert([
-            'TGLSJP' => $tglKunjungan->format('Y-m-d H:i:s'),
-            'REFASALSJP' => $sepAsal,
-            'POLIRSP' => $poliResep,
-            'KDJNSOBAT' => $this->formApotek['kdJnsObat'],
-            'NORESEP' => $this->formApotek['noResep'],
-            'IDUSERSJP' => (string) (auth()->user()->myuser_code ?? 'SIMRS'),
-            'TGLRSP' => $tglKunjungan->format('Y-m-d 00:00:00'),
-            'TGLPELRSP' => now()->format('Y-m-d 00:00:00'),
-            'KdDokter' => $kodeDokter,
-            'iterasi' => $this->formApotek['iterasi'],
-        ])->getData(true);
-        if ((string) ($balasanResep['metadata']['code'] ?? '') !== '200') {
+        // Coba ulang SEKALI bila BPJS menolak karena No. Resep sudah terpakai (UAT 9.8): nomor itu
+        // dicatat terpakai, ambil nomor berikutnya. Tolakan lain langsung dilaporkan.
+        for ($percobaan = 1; $percobaan <= 2; $percobaan++) {
+            if (!$this->siapkanNoResepBulanan($tglKunjungan)) {
+                return false;
+            }
+            $balasanResep = $this->apotek_resep_insert([
+                'TGLSJP' => $tglKunjungan->format('Y-m-d H:i:s'),
+                'REFASALSJP' => $sepAsal,
+                'POLIRSP' => $poliResep,
+                'KDJNSOBAT' => $this->formApotek['kdJnsObat'],
+                'NORESEP' => $this->formApotek['noResep'],
+                'IDUSERSJP' => (string) (auth()->user()->myuser_code ?? 'SIMRS'),
+                'TGLRSP' => $tglKunjungan->format('Y-m-d 00:00:00'),
+                'TGLPELRSP' => now()->format('Y-m-d 00:00:00'),
+                'KdDokter' => $kodeDokter,
+                'iterasi' => $this->formApotek['iterasi'],
+            ])->getData(true);
+            if ((string) ($balasanResep['metadata']['code'] ?? '') === '200') {
+                break;
+            }
+            if ($percobaan === 1 && self::tolakanNoResepTerpakai($balasanResep)) {
+                $this->langkahKirim[] = ['ok' => false, 'teks' => "No. Resep {$this->formApotek['noResep']} sudah terpakai di BPJS — ambil nomor berikutnya."];
+                $this->lepasNoResep();
+                continue;
+            }
             return $this->laporkanGagalKirim('Simpan resep ditolak — ' . $this->pesanBalasanBpjs($balasanResep));
         }
         $noSjp = (string) ($balasanResep['response']['noApotik'] ?? '');
@@ -72,6 +94,7 @@ trait ApotekOnlineKlaimRJTrait
 
         // No. SJP LANGSUNG disimpan — resep di BPJS sudah tercipta, tak boleh yatim.
         $this->formApotek['noSjp'] = $noSjp;
+        $this->formApotek['refAsalSjp'] = $sepAsal; // dipakai lagi saat hapus resep
         $this->formApotek['status'] = 'sebagian';
         $this->langkahKirim[] = ['ok' => true, 'teks' => 'Resep terdaftar. No. SJP apotek: ' . $noSjp];
         return $this->simpanApotekOnlineKeJson('Apotek Online — resep terdaftar, SJP ' . $noSjp, true);
@@ -162,7 +185,7 @@ trait ApotekOnlineKlaimRJTrait
         // Ejaan field HURUF KECIL — berbeda dari simpan resep (NORESEP/REFASALSJP).
         $balasan = $this->apotek_resep_hapus([
             'nosjp' => $noSjp,
-            'refasalsjp' => (string) ($this->infoKunjungan['noSep'] ?? ''),
+            'refasalsjp' => (string) (($this->formApotek['refAsalSjp'] ?? '') ?: $this->formApotek['noSepAsal']),
             'noresep' => $this->formApotek['noResep'],
         ])->getData(true);
 
@@ -172,6 +195,8 @@ trait ApotekOnlineKlaimRJTrait
         }
         $this->formApotek['noSjp'] = '';
         $this->formApotek['status'] = 'draft';
+        // Nomor resep yang sudah pernah dipakai di BPJS tidak dipakai ulang → kiriman berikutnya dapat nomor baru.
+        $this->lepasNoResep();
         foreach (['obat', 'obatRacikan'] as $node) {
             foreach ($this->formApotek[$node] as $indeks => $obat) {
                 $this->formApotek[$node][$indeks]['terkirim'] = false;
@@ -205,6 +230,102 @@ trait ApotekOnlineKlaimRJTrait
             }
         }
         return [$isiResponse];
+    }
+
+    /* ═══════════════════════════════════════
+     | NO. RESEP — nomor urut per bulan (00001, 00002, …), mulai lagi tiap bulan
+    ═══════════════════════════════════════ */
+    /**
+     * Isi formApotek.noResep dengan nomor berikutnya di bulan tanggal resep, lalu SIMPAN ke JSON — di bawah
+     * kunci per bulan supaya dua petugas yang menekan Kirim bersamaan tidak mendapat nomor sama.
+     * Sudah punya nomor (Kirim diulang) → dipakai lagi. Tanpa tabel penghitung: nomor terbesar dicari dari
+     * node apotekOnline kunjungan kronis bulan itu (noResepTerbesarBulan).
+     */
+    private function siapkanNoResepBulanan(Carbon $tglResep): bool
+    {
+        if (($this->formApotek['noResep'] ?? '') !== '') {
+            return true;
+        }
+        $bulan = $tglResep->format('Ym');
+        $kunci = Cache::lock('apotek-online-noresep-' . $bulan, 20);
+        try {
+            $kunci->block(10);
+        } catch (LockTimeoutException $e) {
+            return $this->laporkanGagalKirim('Nomor resep sedang diambil petugas lain. Tunggu sebentar lalu klik Kirim lagi.');
+        }
+
+        try {
+            $nomorBerikutnya = max([
+                self::noResepTerbesarBulan($tglResep),
+                ...array_map('intval', $this->formApotek['noResepTerpakai'] ?? []),
+            ]) + 1;
+            if ($nomorBerikutnya > self::NO_RESEP_TERBESAR) {
+                return $this->laporkanGagalKirim('No. Resep bulan ' . $tglResep->format('m/Y') . ' sudah habis (maksimal 99999).');
+            }
+            $this->formApotek['noResep'] = str_pad((string) $nomorBerikutnya, 5, '0', STR_PAD_LEFT);
+            $this->formApotek['noResepBulan'] = $bulan;
+            $this->langkahKirim[] = ['ok' => true, 'teks' => "No. Resep {$this->formApotek['noResep']} (urutan bulan " . $tglResep->format('m/Y') . ')'];
+            // Disimpan SEBELUM kunci dilepas — pengambil berikutnya sudah melihat nomor ini.
+            return $this->simpanApotekOnlineKeJson('');
+        } finally {
+            $kunci->release();
+        }
+    }
+
+    /** Nomor sekarang dipindah ke daftar terpakai (setelah hapus resep / tolakan nomor terpakai). */
+    private function lepasNoResep(): void
+    {
+        $noResep = (string) ($this->formApotek['noResep'] ?? '');
+        if ($noResep !== '' && ($this->formApotek['noResepBulan'] ?? '') !== '') {
+            $this->formApotek['noResepTerpakai'][] = $noResep;
+        }
+        $this->formApotek['noResep'] = '';
+    }
+
+    /**
+     * Nomor resep terbesar yang sudah diambil di bulan itu, dari node apotekOnline kunjungan KRONIS RJ
+     * (satu-satunya pintu masuk Apotek Online). Hanya node bertanda noResepBulan = bulan itu yang dihitung —
+     * nomor skema lama (5 digit No. RJ) diabaikan. CLOB dibaca lewat OracleLob (aman ORA-01555/22924).
+     */
+    private static function noResepTerbesarBulan(Carbon $tglResep): int
+    {
+        $bulan = $tglResep->format('Ym');
+        $rjNoBulanIni = DB::table('rstxn_rjhdrs as h')
+            ->join('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
+            ->whereRaw(KronisRj::syaratSemua())
+            ->whereRaw("h.rj_date >= to_date(?, 'yyyymmdd') AND h.rj_date < add_months(to_date(?, 'yyyymmdd'), 1)", [$bulan . '01', $bulan . '01'])
+            ->pluck('h.rj_no')
+            ->all();
+        if (!$rjNoBulanIni) {
+            return 0;
+        }
+
+        $penanda = OracleLob::penandaMany('rstxn_rjhdrs', 'rj_no', $rjNoBulanIni, [
+            'no_resep_bulanan' => "CASE WHEN DBMS_LOB.INSTR(datadaftarpolirj_json, '\"noResepBulan\":\"{$bulan}\"') > 0 THEN 1 ELSE 0 END",
+        ]);
+        $rjNoBernomor = array_keys(array_filter($penanda, fn($nilai) => ($nilai['no_resep_bulanan'] ?? 0) === 1));
+        if (!$rjNoBernomor) {
+            return 0;
+        }
+
+        $terbesar = 0;
+        foreach (OracleLob::readMany('rstxn_rjhdrs', 'rj_no', $rjNoBernomor, 'datadaftarpolirj_json') as $json) {
+            $node = json_decode($json, true)['apotekOnline'] ?? [];
+            if (($node['noResepBulan'] ?? '') !== $bulan) {
+                continue;
+            }
+            foreach (array_merge([$node['noResep'] ?? ''], $node['noResepTerpakai'] ?? []) as $noResep) {
+                $terbesar = max($terbesar, (int) $noResep);
+            }
+        }
+        return $terbesar;
+    }
+
+    /** Tolakan BPJS karena No. Resep sudah dipakai — dari pesannya (kode tak dibedakan BPJS). */
+    private static function tolakanNoResepTerpakai(array $balasan): bool
+    {
+        $pesan = strtolower((string) ($balasan['metadata']['message'] ?? ''));
+        return str_contains($pesan, 'resep') && preg_match('/sudah|terpakai|digunakan|duplikat|exist/', $pesan) === 1;
     }
 
     /**

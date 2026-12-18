@@ -1,7 +1,7 @@
 {{-- Baris entri obat ala E-Resep. Non racikan: cari DPHO → Jml → Signa dd Signa → JHO → Catatan → Enter.
-     Racikan: bahan masuk ke racikan yang dipilih di partial racikan-aktif; racikan baru → Permintaan dulu;
+     Racikan: cari DPHO & Permintaan ada di toolbar partial racikan-aktif; baris ini muncul setelah obat dipilih,
      JHO tidak ditanya (dihitung per grup). Enter di Catatan = tambahObat. Butuh $isTabRacikan dari induk. --}}
-                            @if (!$isFormLocked)
+                            @if (!$isFormLocked && !($isTabRacikan && $formEntriObat['kodeDpho'] === ''))
                                 <div class="p-2 rounded-lg bg-surface-soft dark:bg-gray-800/60">
                                     <div class="px-2">
                                         @if ($formEntriObat['kodeDpho'] === '')
@@ -17,18 +17,10 @@
                                                     <x-input-label value="Obat DPHO" :required="true" />
                                                     <x-text-input class="w-full mt-1" :disabled="true" :value="$formEntriObat['nama'] . ' (' . $formEntriObat['kodeDpho'] . ')'" />
                                                 </div>
-                                                @if ($isTabRacikan && $racikanAktifBaru)
-                                                    {{-- Racikan baru: tanya jumlah bungkus dulu (sekali per racikan) --}}
-                                                    <div class="flex-[1]">
-                                                        <x-input-label value="Permintaan (bungkus)" :required="true" />
-                                                        <x-text-input placeholder="Bungkus" class="w-full mt-1" wire:model="formEntriObat.permintaan"
-                                                            x-init="$nextTick(() => $el.focus())" x-on:keydown.enter.prevent="$refs.jml.focus()" />
-                                                    </div>
-                                                @endif
                                                 <div class="flex-[1]">
                                                     <x-input-label value="Jml" :required="true" />
                                                     <x-text-input placeholder="Jml" class="w-full mt-1" wire:model="formEntriObat.jml" x-ref="jml"
-                                                        x-init="{{ $isTabRacikan && $racikanAktifBaru ? '' : '$nextTick(() => $el.focus())' }}" x-on:keydown.enter.prevent="$refs.signa1.focus()" />
+                                                        x-init="$nextTick(() => $el.focus())" x-on:keydown.enter.prevent="$refs.signa1.focus()" />
                                                 </div>
                                                 <div class="flex-[1]">
                                                     <x-input-label value="Signa" :required="true" />
