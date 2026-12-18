@@ -6,6 +6,15 @@
 */
 return [
 
+    // Jalur keluar BPJS lewat forward proxy VPS ter-whitelist (App\Support\Bpjs\BpjsHttp).
+    // Saklar BPJS_PROXY_AKTIF bawaan false = langsung (produksi). Sementara hanya dipakai ApotekTrait
+    // di branch feat/apotek-online (uji dev BPJS); trait lain menyusul bersama feat/rujukan-antar-rs.
+    'proxy_aktif' => filter_var(env('BPJS_PROXY_AKTIF', false), FILTER_VALIDATE_BOOL),
+    'proxy_url' => env('BPJS_PROXY_URL'),
+    'ip_whitelist' => env('BPJS_IP_WHITELIST'),
+    'timeout' => (int) env('BPJS_HTTP_TIMEOUT', 8),
+    'connect_timeout' => (int) env('BPJS_HTTP_CONNECT_TIMEOUT', 3),
+
     // VClaim (SEP, rujukan, surat kontrol, peserta).
     'vclaim' => [
         'url' => env('VCLAIM_URL'),

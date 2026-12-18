@@ -4,7 +4,7 @@ namespace App\Http\Traits\BPJS;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
+use App\Support\Bpjs\BpjsHttp;
 use Illuminate\Support\Facades\Validator;
 
 use Exception;
@@ -157,7 +157,7 @@ trait ApotekTrait
 
         try {
             $signature = self::apotekSignature();
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -180,7 +180,7 @@ trait ApotekTrait
             $signature = self::apotekSignature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->post($url, $isiKirim);
 
@@ -206,7 +206,7 @@ trait ApotekTrait
             $signature = self::apotekSignature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->withBody(json_encode($isiKirim), 'application/x-www-form-urlencoded')
                 ->delete($url);
