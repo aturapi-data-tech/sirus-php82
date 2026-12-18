@@ -294,11 +294,7 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="5" class="px-4 py-10 text-center text-muted dark:text-gray-400">
-                                        Tidak ada akun kas aktif untuk user ini.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="5" pesan="Tidak ada akun kas aktif untuk user ini." />
                             @endforelse
                         </tbody>
                     </table>

@@ -308,14 +308,12 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="7" class="px-6 py-10">
-                                            <div class="flex flex-col items-center justify-center gap-3">
-                                                <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada obat yang dipetakan{{ $filterGolonganId > 0 ? ' di golongan ini' : '' }}.</p>
-                                                <p class="text-sm text-muted-soft">Klik <b>Petakan Obat</b>, pilih obat dari master obat, lalu tentukan golongannya.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="7">
+                                        <div class="flex flex-col items-center justify-center gap-3">
+                                        <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada obat yang dipetakan{{ $filterGolonganId > 0 ? ' di golongan ini' : '' }}.</p>
+                                        <p class="text-sm text-muted-soft">Klik <b>Petakan Obat</b>, pilih obat dari master obat, lalu tentukan golongannya.</p>
+                                        </div>
+                                    </x-baris-kosong>
                                 @endforelse
                             </tbody>
                         </table>
@@ -371,14 +369,12 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="9" class="px-6 py-10">
-                                            <div class="flex flex-col items-center justify-center gap-3">
-                                                <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada golongan Automatic Stop Order.</p>
-                                                <p class="text-sm text-muted-soft">Isi awal: <code>php artisan automatic-stop-order:seed</code> setelah DDL <code>docs/ddl-automatic-stop-order.sql</code> dijalankan.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="9">
+                                        <div class="flex flex-col items-center justify-center gap-3">
+                                        <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada golongan Automatic Stop Order.</p>
+                                        <p class="text-sm text-muted-soft">Isi awal: <code>php artisan automatic-stop-order:seed</code> setelah DDL <code>docs/ddl-automatic-stop-order.sql</code> dijalankan.</p>
+                                        </div>
+                                    </x-baris-kosong>
                                 @endforelse
                             </tbody>
                         </table>

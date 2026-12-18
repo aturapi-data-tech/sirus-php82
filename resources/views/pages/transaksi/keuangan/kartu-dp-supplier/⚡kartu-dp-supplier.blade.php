@@ -262,7 +262,9 @@ new class extends Component {
                                         <td class="px-3 py-2 font-mono font-semibold text-right whitespace-nowrap {{ $row['akhir'] < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-brand-green dark:text-brand-lime' }}">{{ number_format($row['akhir'], 0, ',', '.') }}</td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="3" class="px-4 py-12 text-center text-muted dark:text-gray-400">Tidak ada supplier dengan saldo / transaksi DP di {{ $tahun }}.</td></tr>
+                                    <x-baris-kosong :kolom="3">
+                                        Tidak ada supplier dengan saldo / transaksi DP di {{ $tahun }}.
+                                    </x-baris-kosong>
                                 @endforelse
                             </tbody>
                         </table>

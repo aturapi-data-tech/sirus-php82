@@ -230,11 +230,9 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="8" class="px-4 py-10 text-center text-muted dark:text-gray-400">
-                                        Tidak ada user online dalam {{ $thresholdMinutes }} menit terakhir.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="8">
+                                    Tidak ada user online dalam {{ $thresholdMinutes }} menit terakhir.
+                                </x-baris-kosong>
                             @endforelse
                         </tbody>
                     </table>

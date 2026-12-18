@@ -259,11 +259,7 @@ new class extends Component {
                                                 </td>
                                             </tr>
                                         @empty
-                                            <tr>
-                                                <td colspan="5" class="px-4 py-8 text-center text-muted-soft">
-                                                    Tidak ada pasien rawat inap aktif yang cocok
-                                                </td>
-                                            </tr>
+                                            <x-baris-kosong :kolom="5" :rapat="true" pesan="Tidak ada pasien rawat inap aktif yang cocok" />
                                         @endforelse
                                     </tbody>
                                 </table>

@@ -229,9 +229,7 @@ new class extends Component {
                                     <td class="px-3 py-2.5 text-right tabular-nums {{ $kelasPeringatan($row['belum_sep']) }}">{{ $angka($row['belum_sep']) }}</td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="14" class="px-6 py-12 text-center text-muted dark:text-gray-400">Belum ada data</td>
-                                </tr>
+                                <x-baris-kosong :kolom="14" pesan="Belum ada data" />
                             @endforelse
                         </tbody>
                     </table>

@@ -233,9 +233,9 @@ new class extends Component {
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $jenis === 'medis' ? 9 : 6 }}" class="px-6 py-12 text-center text-muted dark:text-gray-400">
+                    <x-baris-kosong :kolom="$jenis === 'medis' ? 9 : 6">
                         {{ $hanyaBerubah ? 'Semua produk sudah sesuai dengan saldo awal ' . ($tahun + 1) . '.' : 'Tidak ada produk.' }}
-                    </td></tr>
+                    </x-baris-kosong>
                 @endforelse
             </tbody>
         </table>

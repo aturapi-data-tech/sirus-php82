@@ -49,7 +49,7 @@
                             <td class="px-3 py-1.5 text-right font-mono font-bold">{{ number_format($row['total'], 0, ',', '.') }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-3 py-3 text-center text-muted italic">Tidak ada data RJ pada periode ini.</td></tr>
+                        <x-baris-kosong :kolom="6" :rapat="true" pesan="Tidak ada data RJ pada periode ini." />
                     @endforelse
                 </tbody>
             </table>
@@ -95,7 +95,7 @@
                             <td class="px-3 py-1.5 text-right font-mono font-bold">{{ number_format($row['total'], 0, ',', '.') }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-3 py-3 text-center text-muted italic">Tidak ada data UGD pada periode ini.</td></tr>
+                        <x-baris-kosong :kolom="5" :rapat="true" pesan="Tidak ada data UGD pada periode ini." />
                     @endforelse
                 </tbody>
             </table>
@@ -147,7 +147,7 @@
                             <td class="px-3 py-1.5 text-right font-mono font-bold">{{ number_format($row['total'], 0, ',', '.') }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-3 py-3 text-center text-muted italic">Tidak ada data RI pada periode ini.</td></tr>
+                        <x-baris-kosong :kolom="5" :rapat="true" pesan="Tidak ada data RI pada periode ini." />
                     @endforelse
                 </tbody>
             </table>

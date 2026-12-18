@@ -1365,12 +1365,10 @@ new class extends Component {
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
-                                            <td colspan="6" class="italic ds-c text-muted-soft">
-                                                Belum ada obat &mdash; minimal satu obat wajib ada sebelum laporan bisa
-                                                ditandatangani.
-                                            </td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="6" :rapat="true">
+                                            Belum ada obat &mdash; minimal satu obat wajib ada sebelum laporan bisa
+                                            ditandatangani.
+                                        </x-baris-kosong>
                                     @endforelse
                                 </tbody>
                             </table>

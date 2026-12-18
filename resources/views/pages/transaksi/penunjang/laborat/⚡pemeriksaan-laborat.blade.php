@@ -930,11 +930,7 @@ new class extends Component {
                                 </td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="4" class="px-3 py-8 text-center text-muted-soft">
-                                    Belum ada item pemeriksaan
-                                </td>
-                            </tr>
+                            <x-baris-kosong :kolom="4" :rapat="true" pesan="Belum ada item pemeriksaan" />
                         @endforelse
                 </tbody>
                 @if (count($dtlRows))
@@ -1072,11 +1068,7 @@ new class extends Component {
                                 @endif
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="{{ $labStatus === 'H' ? 6 : 5 }}" class="px-3 py-8 text-center text-muted-soft">
-                                    Belum ada item pemeriksaan
-                                </td>
-                            </tr>
+                            <x-baris-kosong :kolom="$labStatus === 'H' ? 6 : 5" :rapat="true" pesan="Belum ada item pemeriksaan" />
                         @endforelse
                 </tbody>
                 @if ($labStatus === 'H' && count($dtlRows) && $totalPriceHasil > 0)

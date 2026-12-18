@@ -685,12 +685,7 @@ new class extends Component {
                                         @endunless
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="{{ $this->isReadonly ? 5 : 6 }}"
-                                            class="px-3 py-6 text-center text-muted dark:text-gray-400">
-                                            Belum ada barang. Tambahkan di atas.
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="$this->isReadonly ? 5 : 6" :rapat="true" pesan="Belum ada barang. Tambahkan di atas." />
                                 @endforelse
                             </tbody>
                         </table>

@@ -477,13 +477,11 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="4" class="px-6 py-16">
-                                        <div class="flex flex-col items-center justify-center gap-3">
-                                            <p class="text-base font-medium text-muted dark:text-gray-400">Tidak ada kunjungan pada bulan ini.</p>
-                                        </div>
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="4">
+                                    <div class="flex flex-col items-center justify-center gap-3">
+                                    <p class="text-base font-medium text-muted dark:text-gray-400">Tidak ada kunjungan pada bulan ini.</p>
+                                    </div>
+                                </x-baris-kosong>
                             @endforelse
                         </tbody>
                     </table>

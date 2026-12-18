@@ -176,17 +176,15 @@ new class extends Component {
                                 </td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="7" class="ds-c italic text-muted-soft">
-                                    @if (!$masterTersedia)
-                                        Master belum tersedia &mdash; jalankan DDL dan <code>php artisan automatic-stop-order:seed</code>.
-                                    @elseif ($jumlahResepAktif === 0)
-                                        Belum ada resep aktif (ditandatangani / terkirim) pada kunjungan ini.
-                                    @else
-                                        Tidak ada obat aktif yang termasuk golongan Automatic Stop Order.
-                                    @endif
-                                </td>
-                            </tr>
+                            <x-baris-kosong :kolom="7" :rapat="true">
+                                @if (!$masterTersedia)
+                                Master belum tersedia &mdash; jalankan DDL dan <code>php artisan automatic-stop-order:seed</code>.
+                                @elseif ($jumlahResepAktif === 0)
+                                Belum ada resep aktif (ditandatangani / terkirim) pada kunjungan ini.
+                                @else
+                                Tidak ada obat aktif yang termasuk golongan Automatic Stop Order.
+                                @endif
+                            </x-baris-kosong>
                         @endforelse
                     </tbody>
                 </table>

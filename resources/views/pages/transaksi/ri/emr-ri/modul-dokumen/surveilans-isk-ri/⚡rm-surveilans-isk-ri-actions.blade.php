@@ -1332,9 +1332,7 @@ new class extends Component {
                                                     </td>
                                                 </tr>
                                             @empty
-                                                <tr>
-                                                    <td colspan="5" class="ds-c italic text-muted-soft">Belum ada baris pemasangan.</td>
-                                                </tr>
+                                                <x-baris-kosong :kolom="5" :rapat="true" pesan="Belum ada baris pemasangan." />
                                             @endforelse
                                         </tbody>
                                     </table>

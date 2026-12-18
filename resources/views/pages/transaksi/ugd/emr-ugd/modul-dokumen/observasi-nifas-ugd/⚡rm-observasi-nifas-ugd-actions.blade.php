@@ -1023,9 +1023,7 @@ new class extends Component {
                                                             </td>
                                                         </tr>
                                                     @empty
-                                                        <tr>
-                                                            <td colspan="6" class="ds-c italic text-muted-soft">Lembar ini belum berisi baris titik-waktu.</td>
-                                                        </tr>
+                                                        <x-baris-kosong :kolom="6" :rapat="true" pesan="Lembar ini belum berisi baris titik-waktu." />
                                                     @endforelse
                                                 </tbody>
                                             </table>
@@ -1281,9 +1279,7 @@ new class extends Component {
                                                     </td>
                                                 </tr>
                                             @empty
-                                                <tr>
-                                                    <td colspan="7" class="ds-c italic text-muted-soft">Belum ada baris titik-waktu observasi.</td>
-                                                </tr>
+                                                <x-baris-kosong :kolom="7" :rapat="true" pesan="Belum ada baris titik-waktu observasi." />
                                             @endforelse
                                         </tbody>
                                     </table>

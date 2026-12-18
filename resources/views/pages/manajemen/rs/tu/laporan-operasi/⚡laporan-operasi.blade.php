@@ -586,11 +586,7 @@ new class extends Component
                                 <td class="ds-r ds-td-strong">{{ number_format((int) $rekap->total_fee, 0, ',', '.') }}</td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="7" class="py-6 text-center text-muted dark:text-gray-400">
-                                    Belum ada operasi pada bulan ini.
-                                </td>
-                            </tr>
+                            <x-baris-kosong :kolom="7" :rapat="true" pesan="Belum ada operasi pada bulan ini." />
                         @endforelse
                     </tbody>
                 </table>
@@ -631,11 +627,7 @@ new class extends Component
                                 <td class="ds-r">{{ number_format((int) $rekap->total_fee, 0, ',', '.') }}</td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="8" class="py-6 text-center text-muted dark:text-gray-400">
-                                    Belum ada operasi pada bulan ini.
-                                </td>
-                            </tr>
+                            <x-baris-kosong :kolom="8" :rapat="true" pesan="Belum ada operasi pada bulan ini." />
                         @endforelse
                     </tbody>
                 </table>
@@ -751,11 +743,7 @@ new class extends Component
                                 <td class="ds-r ds-td-strong whitespace-nowrap">{{ number_format((int) $row->total_fee, 0, ',', '.') }}</td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="5" class="py-6 text-center text-muted dark:text-gray-400">
-                                    Belum ada operasi pada bulan ini.
-                                </td>
-                            </tr>
+                            <x-baris-kosong :kolom="5" :rapat="true" pesan="Belum ada operasi pada bulan ini." />
                         @endforelse
                     </tbody>
                 </table>

@@ -457,7 +457,7 @@ new class extends Component {
                                                     <td class="px-3 py-2.5 text-right tabular-nums text-cyan-700 dark:text-cyan-300">Rp {{ number_format($jenis->total, 0, ',', '.') }}</td>
                                                 </tr>
                                             @empty
-                                                <tr><td colspan="4" class="px-6 py-10 text-center text-muted dark:text-gray-400">Tidak ada pemeriksaan lab internal</td></tr>
+                                                <x-baris-kosong :kolom="4" pesan="Tidak ada pemeriksaan lab internal" />
                                             @endforelse
                                         </tbody>
                                         @if (count($this->perDalam))
@@ -501,7 +501,7 @@ new class extends Component {
                                                     <td class="px-3 py-2.5 text-right tabular-nums text-amber-700 dark:text-amber-300">Rp {{ number_format($jenis->total, 0, ',', '.') }}</td>
                                                 </tr>
                                             @empty
-                                                <tr><td colspan="4" class="px-6 py-10 text-center text-muted dark:text-gray-400">Tidak ada pemeriksaan lab rujukan</td></tr>
+                                                <x-baris-kosong :kolom="4" pesan="Tidak ada pemeriksaan lab rujukan" />
                                             @endforelse
                                         </tbody>
                                         @if (count($this->perLuar))

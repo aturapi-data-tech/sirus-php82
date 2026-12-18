@@ -1363,9 +1363,7 @@ new class extends Component {
                                                     </tr>
                                                 @endif
                                             @empty
-                                                <tr>
-                                                    <td colspan="7" class="px-3 py-8 text-center text-muted-soft">Belum ada obat.</td>
-                                                </tr>
+                                                <x-baris-kosong :kolom="7" :rapat="true" pesan="Belum ada obat." />
                                             @endforelse
                                         </tbody>
                                         @if (count($items) > 0)

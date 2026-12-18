@@ -313,9 +313,7 @@ new class extends Component {
                             @endunless
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="5" class="px-4 py-8 text-center text-muted-soft">Belum ada crew OM LOP</td>
-                        </tr>
+                        <x-baris-kosong :kolom="5" :rapat="true" pesan="Belum ada crew OM LOP" />
                     @endforelse
                 </tbody>
             </table>

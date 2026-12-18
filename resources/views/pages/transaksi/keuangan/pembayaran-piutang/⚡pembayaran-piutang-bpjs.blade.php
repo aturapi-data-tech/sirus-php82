@@ -446,11 +446,9 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="4" class="px-6 py-16 text-center text-muted dark:text-gray-400">
-                                        Tidak ada nota pada tab ini bulan {{ $filterBulan }} yang lunas lewat menu piutang pada {{ now()->year }}.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="4">
+                                    Tidak ada nota pada tab ini bulan {{ $filterBulan }} yang lunas lewat menu piutang pada {{ now()->year }}.
+                                </x-baris-kosong>
                             @endforelse
                             @else
                             @forelse ($this->rows as $row)

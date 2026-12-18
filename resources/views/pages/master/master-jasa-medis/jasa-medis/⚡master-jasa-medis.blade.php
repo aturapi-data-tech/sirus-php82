@@ -583,12 +583,7 @@ new class extends Component {
                                                                     </td>
                                                                 </tr>
                                                             @empty
-                                                                <tr>
-                                                                    <td colspan="2"
-                                                                        class="px-4 py-6 text-sm text-center text-muted-soft dark:text-gray-600">
-                                                                        Belum ada paket lain-lain
-                                                                    </td>
-                                                                </tr>
+                                                                <x-baris-kosong :kolom="2" :rapat="true" pesan="Belum ada paket lain-lain" />
                                                             @endforelse
                                                         </tbody>
                                                     </table>
@@ -628,12 +623,7 @@ new class extends Component {
                                                                     </td>
                                                                 </tr>
                                                             @empty
-                                                                <tr>
-                                                                    <td colspan="3"
-                                                                        class="px-4 py-6 text-sm text-center text-muted-soft dark:text-gray-600">
-                                                                        Belum ada paket obat
-                                                                    </td>
-                                                                </tr>
+                                                                <x-baris-kosong :kolom="3" :rapat="true" pesan="Belum ada paket obat" />
                                                             @endforelse
                                                         </tbody>
                                                     </table>
@@ -643,11 +633,7 @@ new class extends Component {
                                     </tr>
                                 @endif
                             @empty
-                                <tr>
-                                    <td colspan="4" class="px-6 py-10 text-center text-muted dark:text-gray-400">
-                                        Data jasa medis belum ada.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="4" pesan="Data jasa medis belum ada." />
                             @endforelse
                         </tbody>
                     </table>
@@ -724,11 +710,7 @@ new class extends Component {
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
-                                            <td colspan="4" class="px-3 py-6 text-center text-xs text-muted italic">
-                                                Data kelas belum tersedia.
-                                            </td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="4" :rapat="true" pesan="Data kelas belum tersedia." />
                                     @endforelse
                                 </tbody>
                             </table>

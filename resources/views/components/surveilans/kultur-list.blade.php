@@ -70,9 +70,9 @@
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="4" class="ds-c italic text-muted-soft">{{ $kosongTeks }}</td>
-                        </tr>
+                        <x-baris-kosong :kolom="4" :rapat="true">
+                            {{ $kosongTeks }}
+                        </x-baris-kosong>
                     @endforelse
                 </tbody>
             </table>

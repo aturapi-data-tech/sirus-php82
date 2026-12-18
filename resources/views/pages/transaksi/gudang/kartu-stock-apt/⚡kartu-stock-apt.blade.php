@@ -688,11 +688,9 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="2" class="px-4 py-12 text-center text-muted dark:text-gray-400">
-                                            {{ $filterStokHabis === '1' ? 'Tidak ada obat ber-stok 0 / minus.' : 'Tidak ada produk yang cocok.' }}
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="2">
+                                        {{ $filterStokHabis === '1' ? 'Tidak ada obat ber-stok 0 / minus.' : 'Tidak ada produk yang cocok.' }}
+                                    </x-baris-kosong>
                                 @endforelse
                             </tbody>
                         </table>
@@ -796,11 +794,9 @@ new class extends Component {
                                             <td class="px-3 py-2 font-mono font-semibold text-right">{{ number_format($row->saldo) }}</td>
                                         </tr>
                                     @empty
-                                        <tr>
-                                            <td colspan="6" class="px-4 py-12 text-center text-muted dark:text-gray-400">
-                                                Tidak ada mutasi di tahun {{ $year }}.
-                                            </td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="6">
+                                            Tidak ada mutasi di tahun {{ $year }}.
+                                        </x-baris-kosong>
                                     @endforelse
 
                                     {{-- Row penutup: saldo awal (paling bawah karena urut DESC) --}}

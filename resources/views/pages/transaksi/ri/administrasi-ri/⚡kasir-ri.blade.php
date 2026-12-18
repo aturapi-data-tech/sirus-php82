@@ -1535,11 +1535,7 @@ new class extends Component {
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="4" class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
-                                Belum ada riwayat pembayaran pulang
-                            </td>
-                        </tr>
+                        <x-baris-kosong :kolom="4" pesan="Belum ada riwayat pembayaran pulang" />
                     @endforelse
                 </tbody>
                 @if ($payments->isNotEmpty())

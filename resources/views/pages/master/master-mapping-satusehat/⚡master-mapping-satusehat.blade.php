@@ -135,11 +135,7 @@ new class extends Component {
                                     @endif
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="4" class="px-6 py-10 text-center text-muted dark:text-gray-400">
-                                        Tidak ada mapping yang dapat Anda lihat dengan peran ini.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="4" pesan="Tidak ada mapping yang dapat Anda lihat dengan peran ini." />
                             @endforelse
                         </tbody>
                     </table>

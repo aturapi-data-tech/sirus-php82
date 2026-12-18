@@ -553,11 +553,7 @@ new class extends Component {
                                 </td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="5" class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
-                                    Belum ada angsuran awal
-                                </td>
-                            </tr>
+                            <x-baris-kosong :kolom="5" pesan="Belum ada angsuran awal" />
                         @endforelse
                     </tbody>
                     @if (!empty($daftarAngsuran))

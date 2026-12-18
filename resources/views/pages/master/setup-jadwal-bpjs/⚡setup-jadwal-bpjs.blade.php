@@ -763,16 +763,14 @@ new class extends Component {
                             </td>
                         </tr>
                         @empty
-                        <tr>
-                            <td colspan="4" class="px-6 py-10 text-center" style="color:var(--muted)">
-                                <div wire:loading wire:target="loadJadwalBpjs">
-                                    <x-loading /> Memuat jadwal...
-                                </div>
-                                <span wire:loading.remove wire:target="loadJadwalBpjs">
-                                    {{ $selectedPoliId ? 'Jadwal tidak ditemukan untuk poli ini.' : 'Pilih poli untuk memuat jadwal dari BPJS.' }}
-                                </span>
-                            </td>
-                        </tr>
+                        <x-baris-kosong :kolom="4">
+                            <div wire:loading wire:target="loadJadwalBpjs">
+                            <x-loading /> Memuat jadwal...
+                            </div>
+                            <span wire:loading.remove wire:target="loadJadwalBpjs">
+                            {{ $selectedPoliId ? 'Jadwal tidak ditemukan untuk poli ini.' : 'Pilih poli untuk memuat jadwal dari BPJS.' }}
+                            </span>
+                        </x-baris-kosong>
                         @endforelse
                     </tbody>
                 </table>
@@ -981,9 +979,7 @@ new class extends Component {
                                         </td>
                                     </tr>
                                     @empty
-                                    <tr>
-                                        <td colspan="4" class="px-4 py-4 text-xs text-gray-400 text-center">Tidak ada jadwal</td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="4" :rapat="true" pesan="Tidak ada jadwal" />
                                     @endforelse
                                 </tbody>
                             </table>

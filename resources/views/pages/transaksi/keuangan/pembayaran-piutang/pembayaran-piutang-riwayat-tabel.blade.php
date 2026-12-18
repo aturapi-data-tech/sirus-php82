@@ -51,11 +51,9 @@
                 </td>
             </tr>
         @empty
-            <tr>
-                <td colspan="6" class="px-4 py-6 text-sm text-center text-muted-soft dark:text-gray-500">
-                    {{ $notaDipilih ? 'Belum ada pembayaran untuk nota ini' : 'Klik salah satu nota di atas untuk melihat riwayat pembayarannya.' }}
-                </td>
-            </tr>
+            <x-baris-kosong :kolom="6" :rapat="true">
+                {{ $notaDipilih ? 'Belum ada pembayaran untuk nota ini' : 'Klik salah satu nota di atas untuk melihat riwayat pembayarannya.' }}
+            </x-baris-kosong>
         @endforelse
     </tbody>
     @if (!empty($riwayatBayar))

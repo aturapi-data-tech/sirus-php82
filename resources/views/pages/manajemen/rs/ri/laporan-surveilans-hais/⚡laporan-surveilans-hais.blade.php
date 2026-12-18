@@ -292,11 +292,7 @@ new class extends Component {
                                     @endforeach
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="{{ 3 + count($daftarIndikator) * 3 }}" class="px-3 py-6 text-sm text-center text-muted-soft">
-                                        Belum ada data surveilans pada periode ini.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="3 + count($daftarIndikator) * 3" :rapat="true" pesan="Belum ada data surveilans pada periode ini." />
                             @endforelse
                         </tbody>
                     </table>
@@ -362,11 +358,7 @@ new class extends Component {
                                     <td class="px-3 py-2 text-body dark:text-gray-300">{{ $kasus['dasar'] }}</td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="9" class="px-3 py-6 text-sm text-center text-muted-soft">
-                                        Belum ada kasus HAIs pada periode ini.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="9" :rapat="true" pesan="Belum ada kasus HAIs pada periode ini." />
                             @endforelse
                         </tbody>
                     </table>

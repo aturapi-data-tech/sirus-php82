@@ -515,18 +515,15 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="4"
-                                        class="px-4 py-10 text-center text-muted dark:text-gray-400">
-                                        @if ($filterRole !== '')
-                                            Tidak ada user dengan role
-                                            <span
-                                                class="{{ $this->roleBadgeClass($filterRole) }}">{{ $filterRole }}</span>.
-                                        @else
-                                            Data user belum ada.
-                                        @endif
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="4">
+                                    @if ($filterRole !== '')
+                                    Tidak ada user dengan role
+                                    <span
+                                    class="{{ $this->roleBadgeClass($filterRole) }}">{{ $filterRole }}</span>.
+                                    @else
+                                    Data user belum ada.
+                                    @endif
+                                </x-baris-kosong>
                             @endforelse
                         </tbody>
                     </table>

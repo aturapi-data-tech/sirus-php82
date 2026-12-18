@@ -254,11 +254,7 @@ new class extends Component {
                                     @endforeach
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="13" class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
-                                        Tidak ada kunjungan pada bulan &amp; modul ini.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="13" pesan="Tidak ada kunjungan pada bulan &amp; modul ini." />
                             @endforelse
                         </tbody>
                     </table>

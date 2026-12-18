@@ -894,19 +894,17 @@ new class extends Component {
                         @endif
                     </tr>
                 @empty
-                    <tr>
-                        <td colspan="{{ $bolehUbah ? 9 : 8 }}" class="px-6 py-16 text-center text-muted dark:text-gray-400">
-                            @if (!$sudahTarikAplicares)
-                                Memuat data dari Aplicares…
-                            @elseif ($aplicaresError !== '')
-                                Data belum bisa ditampilkan.
-                            @elseif (empty($this->barisPemetaan))
-                                Belum ada ruangan di Aplicares maupun kamar aktif di master.
-                            @else
-                                Tidak ada baris yang cocok dengan filter.
-                            @endif
-                        </td>
-                    </tr>
+                    <x-baris-kosong :kolom="$bolehUbah ? 9 : 8">
+                        @if (!$sudahTarikAplicares)
+                        Memuat data dari Aplicares…
+                        @elseif ($aplicaresError !== '')
+                        Data belum bisa ditampilkan.
+                        @elseif (empty($this->barisPemetaan))
+                        Belum ada ruangan di Aplicares maupun kamar aktif di master.
+                        @else
+                        Tidak ada baris yang cocok dengan filter.
+                        @endif
+                    </x-baris-kosong>
                 @endforelse
             </tbody>
         </table>

@@ -176,11 +176,7 @@ new class extends Component {
                         <td class="px-3 py-2 text-muted dark:text-gray-300">{{ $row['petugas'] }}</td>
                     </tr>
                 @empty
-                    <tr>
-                        <td colspan="8" class="px-3 py-6 text-center text-muted-soft">
-                            Belum ada riwayat grouping BPJS untuk pasien ini.
-                        </td>
-                    </tr>
+                    <x-baris-kosong :kolom="8" :rapat="true" pesan="Belum ada riwayat grouping BPJS untuk pasien ini." />
                 @endforelse
             </tbody>
         </table>

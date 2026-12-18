@@ -271,11 +271,7 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="5" class="px-6 py-16 text-center text-muted dark:text-gray-400">
-                                        Tidak ada data pengeluaran kas.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="5" pesan="Tidak ada data pengeluaran kas." />
                             @endforelse
                         </tbody>
                     </table>

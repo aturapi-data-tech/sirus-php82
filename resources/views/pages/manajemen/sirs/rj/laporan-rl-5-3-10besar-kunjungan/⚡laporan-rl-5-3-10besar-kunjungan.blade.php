@@ -186,7 +186,9 @@ new class extends Component {
                                     <td class="px-2 py-2 text-right tabular-nums text-purple-700 dark:text-purple-300 font-bold text-base">{{ number_format($r['kunj_total']) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="9" class="px-6 py-10 text-center text-muted dark:text-gray-400 italic">Belum ada data RJ di tahun {{ $tahun }}</td></tr>
+                                <x-baris-kosong :kolom="9" :rapat="true">
+                                    Belum ada data RJ di tahun {{ $tahun }}
+                                </x-baris-kosong>
                             @endforelse
                         </tbody>
                         @if (count($this->rows) > 0)

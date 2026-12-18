@@ -112,11 +112,7 @@ new class extends Component {
                             <td class="px-4 py-1.5 text-right font-semibold text-ink dark:text-white whitespace-nowrap">Rp {{ number_format($rowTotal) }}</td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="14" class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">
-                                Tidak ada transfer dari UGD/RJ
-                            </td>
-                        </tr>
+                        <x-baris-kosong :kolom="14" pesan="Tidak ada transfer dari UGD/RJ" />
                     @endforelse
                 </tbody>
                 @if (count($dataTrf) > 0)

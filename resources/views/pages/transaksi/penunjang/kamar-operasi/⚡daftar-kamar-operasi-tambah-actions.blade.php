@@ -335,11 +335,9 @@ new class extends Component {
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
-                                            <td colspan="4" class="px-4 py-8 text-center text-muted-soft">
-                                                Tidak ada pasien {{ $sumber === 'RI' ? 'rawat inap aktif' : 'aktif hari ini' }} yang cocok
-                                            </td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="4" :rapat="true">
+                                            Tidak ada pasien {{ $sumber === 'RI' ? 'rawat inap aktif' : 'aktif hari ini' }} yang cocok
+                                        </x-baris-kosong>
                                     @endforelse
                                 </tbody>
                             </table>

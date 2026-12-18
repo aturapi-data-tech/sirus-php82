@@ -135,9 +135,7 @@
             </tbody>
         @empty
             <tbody>
-                <tr>
-                    <td colspan="{{ $jumlahKolom }}" class="px-4 py-8 text-center text-muted dark:text-gray-400">Belum ada data observasi lanjutan</td>
-                </tr>
+                <x-baris-kosong :kolom="$jumlahKolom" :rapat="true" pesan="Belum ada data observasi lanjutan" />
             </tbody>
         @endforelse
     </table>

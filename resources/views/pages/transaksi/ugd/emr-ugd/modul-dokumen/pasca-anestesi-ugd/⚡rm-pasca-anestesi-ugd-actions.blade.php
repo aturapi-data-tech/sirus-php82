@@ -1282,9 +1282,7 @@ new class extends Component {
                                                 @endunless
                                             </tr>
                                         @empty
-                                            <tr>
-                                                <td colspan="{{ $formReadOnly ? 4 : 5 }}" class="ds-c italic text-muted-soft">Belum ada observasi berkala.</td>
-                                            </tr>
+                                            <x-baris-kosong :kolom="$formReadOnly ? 4 : 5" :rapat="true" pesan="Belum ada observasi berkala." />
                                         @endforelse
                                     </tbody>
                                 </table>

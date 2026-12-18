@@ -548,11 +548,9 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="8" class="px-6 py-16 text-center text-muted dark:text-gray-400">
-                                            {{ $suppId ? 'Tidak ada nota supplier ini yang lunas dengan pembayaran pada ' . now()->year . '.' : 'Pilih supplier dulu untuk melihat daftar notanya.' }}
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="8">
+                                        {{ $suppId ? 'Tidak ada nota supplier ini yang lunas dengan pembayaran pada ' . now()->year . '.' : 'Pilih supplier dulu untuk melihat daftar notanya.' }}
+                                    </x-baris-kosong>
                                 @endforelse
                             </tbody>
                         </table>

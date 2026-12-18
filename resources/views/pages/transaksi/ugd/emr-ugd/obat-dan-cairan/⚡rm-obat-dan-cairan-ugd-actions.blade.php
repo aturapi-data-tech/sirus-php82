@@ -585,9 +585,7 @@ new class extends Component {
                             @endif
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="{{ $isFormLocked ? 5 : 6 }}" class="px-4 py-8 text-center text-muted dark:text-gray-400">Belum ada pemberian obat, cairan, atau darah.</td>
-                        </tr>
+                        <x-baris-kosong :kolom="$isFormLocked ? 5 : 6" :rapat="true" pesan="Belum ada pemberian obat, cairan, atau darah." />
                     @endforelse
                 </tbody>
             </table>

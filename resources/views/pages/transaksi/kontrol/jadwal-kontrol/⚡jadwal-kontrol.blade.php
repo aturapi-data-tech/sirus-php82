@@ -427,12 +427,10 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="5" class="px-4 py-10 text-center text-muted-soft">
-                                        Tidak ada jadwal kontrol
-                                        {{ mb_strlen(trim($searchKeyword)) >= 3 ? 'untuk pencarian ini' : 'pada tanggal ' . $tglFilter }}.
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="5">
+                                    Tidak ada jadwal kontrol
+                                    {{ mb_strlen(trim($searchKeyword)) >= 3 ? 'untuk pencarian ini' : 'pada tanggal ' . $tglFilter }}.
+                                </x-baris-kosong>
                             @endforelse
                         </tbody>
                     </table>

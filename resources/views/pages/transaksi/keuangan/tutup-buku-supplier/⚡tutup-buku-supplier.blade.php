@@ -270,9 +270,9 @@ new class extends Component {
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="10" class="px-6 py-16 text-center text-muted dark:text-gray-400">Tidak ada supplier dengan saldo / transaksi di tahun {{ $tahun }}.</td>
-                                </tr>
+                                <x-baris-kosong :kolom="10">
+                                    Tidak ada supplier dengan saldo / transaksi di tahun {{ $tahun }}.
+                                </x-baris-kosong>
                             @endforelse
                         </tbody>
                     </table>

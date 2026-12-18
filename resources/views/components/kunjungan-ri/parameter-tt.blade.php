@@ -73,9 +73,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="4" class="px-4 py-6 text-center text-muted-soft">Master bed belum berisi.</td>
-                        </tr>
+                        <x-baris-kosong :kolom="4" :rapat="true" pesan="Master bed belum berisi." />
                     @endforelse
                 </tbody>
                 @if (count($rows) > 0)

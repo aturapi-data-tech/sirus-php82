@@ -658,11 +658,9 @@ new class extends Component {
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
-                                            <td colspan="7" class="px-6 py-16 text-center text-muted dark:text-gray-400">
-                                                {{ trim($cariRekap) !== '' ? 'Tidak ada supplier yang cocok.' : 'Tidak ada saldo / transaksi DP di tahun ' . $tahunRekap . '.' }}
-                                            </td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="7">
+                                            {{ trim($cariRekap) !== '' ? 'Tidak ada supplier yang cocok.' : 'Tidak ada saldo / transaksi DP di tahun ' . $tahunRekap . '.' }}
+                                        </x-baris-kosong>
                                     @endforelse
                                 </tbody>
                                 @if (count($rekap) > 0)
@@ -757,11 +755,7 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="6" class="px-6 py-16 text-center text-muted dark:text-gray-400">
-                                            Belum ada saldo awal, setoran, pemakaian, atau opname DP untuk supplier ini.
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="6" pesan="Belum ada saldo awal, setoran, pemakaian, atau opname DP untuk supplier ini." />
                                 @endforelse
                             </tbody>
                         </table>

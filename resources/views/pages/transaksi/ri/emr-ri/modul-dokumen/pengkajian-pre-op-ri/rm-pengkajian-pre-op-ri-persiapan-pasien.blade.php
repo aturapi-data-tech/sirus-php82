@@ -65,11 +65,7 @@
                                                             </td>
                                                         </tr>
                                                     @empty
-                                                        <tr>
-                                                            <td colspan="5" class="ds-c italic text-muted-soft">
-                                                                Belum ada pre medikasi / cairan / obat.
-                                                            </td>
-                                                        </tr>
+                                                        <x-baris-kosong :kolom="5" :rapat="true" pesan="Belum ada pre medikasi / cairan / obat." />
                                                     @endforelse
                                                 </tbody>
                                             </table>

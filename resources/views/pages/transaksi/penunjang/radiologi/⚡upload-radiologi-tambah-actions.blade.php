@@ -668,11 +668,9 @@ new class extends Component {
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
-                                            <td colspan="2" class="px-4 py-6 text-sm text-center text-muted-soft dark:text-gray-600">
-                                                Tidak ada pasien aktif @if (trim($patientSearch) !== '') cocok dengan "{{ $patientSearch }}" @endif.
-                                            </td>
-                                        </tr>
+                                        <x-baris-kosong :kolom="2" :rapat="true">
+                                            Tidak ada pasien aktif @if (trim($patientSearch) !== '') cocok dengan "{{ $patientSearch }}" @endif.
+                                        </x-baris-kosong>
                                     @endforelse
                                 </tbody>
                             </table>

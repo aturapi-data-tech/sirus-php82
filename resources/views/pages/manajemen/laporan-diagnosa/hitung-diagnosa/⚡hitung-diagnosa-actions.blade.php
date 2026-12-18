@@ -231,11 +231,9 @@ new class extends Component {
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="4" class="px-6 py-10 text-center text-muted dark:text-gray-400">
-                                            {{ trim($cariDaftar) !== '' ? 'Tidak ada pasien yang cocok dengan pencarian.' : 'Tidak ada kunjungan.' }}
-                                        </td>
-                                    </tr>
+                                    <x-baris-kosong :kolom="4">
+                                        {{ trim($cariDaftar) !== '' ? 'Tidak ada pasien yang cocok dengan pencarian.' : 'Tidak ada kunjungan.' }}
+                                    </x-baris-kosong>
                                 @endforelse
                             </tbody>
                         </table>

@@ -460,11 +460,10 @@ new class extends Component {
                                 @endif
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="{{ $isFormLocked ? 2 : 3 }}"
-                                    class="px-4 py-10 text-sm text-center text-muted-soft dark:text-gray-600">Belum ada jasa
-                                    dokter</td>
-                            </tr>
+                            <x-baris-kosong :kolom="$isFormLocked ? 2 : 3">
+                                Belum ada jasa
+                                dokter
+                            </x-baris-kosong>
                         @endforelse
                     </tbody>
                     @if (!empty($ugdJasaDokter))

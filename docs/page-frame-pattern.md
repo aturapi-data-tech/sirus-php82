@@ -103,25 +103,27 @@ Pola wrapper untuk halaman bertabel: card tabel mepet ke bawah viewport, paginat
 
 Yang bikin tabel "isi penuh layar" walau kosong adalah **card-level `flex-1 min-h-0`** (Lapis 3) — bukan baris empty-nya. Card putih otomatis fill sisa tinggi viewport dan pagination tetap nempel di bawah, jadi empty state cukup **satu baris sederhana di dalam `<tbody>`**. Referensi kanonik: `daftar-rj` (route `rawat-jalan/daftar`).
 
-Pola standar — `@forelse ... @empty` dengan satu `<tr><td colspan="N">` (N = jumlah kolom `<thead>`), `text-center` + `py-16`:
+Pola standar (2026-12-18) — `@forelse ... @empty` memakai komponen **`<x-baris-kosong>`**: ikon kotak masuk
+abu + pesan (+ keterangan), tampilan sama dengan daftar Pelayanan RJ. JANGAN menulis `<tr><td colspan>` teks polos.
 
 ```blade
 <tbody>
     @forelse ($this->rows as $row)
         <tr wire:key="...">...</tr>
     @empty
-        <tr>
-            <td colspan="5" class="px-6 py-16 text-center text-gray-500 dark:text-gray-400">
-                {{-- teks polos "Belum ada data", atau ikon + teks: --}}
-                <div class="flex flex-col items-center gap-2">
-                    <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">...</svg>
-                    <span>Tidak ada data</span>
-                </div>
-            </td>
-        </tr>
+        <x-baris-kosong :kolom="5" pesan="Belum ada data" />
+        {{-- atau dengan keterangan:
+        <x-baris-kosong :kolom="5" pesan="Tidak ada data klaim">Tidak ada SEP pada periode ini.</x-baris-kosong> --}}
     @endforelse
 </tbody>
 ```
+
+- `:kolom` = colspan (jumlah kolom `<thead>`), boleh ekspresi.
+- `:rapat="true"` = tabel kecil di kartu/tab/modal (py-7). Bawaan py-16 untuk halaman daftar.
+- Tanpa `pesan`, isi slot jadi pesan utama (untuk teks bersyarat `{{ $x ? '…' : '…' }}`).
+- Tabel modul dokumen (`<tbody>` per entri) tetap `<x-modul-dokumen.baris-kosong>`, yang membungkus komponen ini.
+- **Pengecualian:** cetakan PDF (teks saja), Display Antrian TV, halaman Downtime, dan baris pengisi di dalam
+  kelompok laporan seperti "(Tidak ada akun)" di Neraca/Laba-Rugi.
 
 Aturan:
 

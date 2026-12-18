@@ -439,14 +439,9 @@ new class extends Component {
                                     @endforeach
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="{{ max(1, count($tabel['kolom'])) }}" class="px-6 py-16 text-center">
-                                        <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada hasil</p>
-                                        <p class="mt-1 text-sm text-muted dark:text-gray-400">
-                                            Tekan tombol tarik di atas. Tiap penarikan menembak BPJS sungguhan, jadi tidak dijalankan otomatis.
-                                        </p>
-                                    </td>
-                                </tr>
+                                <x-baris-kosong :kolom="max(1, count($tabel['kolom']))" pesan="Belum ada hasil">
+                                    Tekan tombol tarik di atas. Tiap penarikan menembak BPJS sungguhan, jadi tidak dijalankan otomatis.
+                                </x-baris-kosong>
                             @endforelse
                         </tbody>
                     </table>
