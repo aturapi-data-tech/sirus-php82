@@ -566,38 +566,34 @@ new class extends Component {
                                             <div class="text-xs text-muted dark:text-gray-400">Obat BPJS (paket) Rp {{ number_format($row->nilaiBpjs, 0, ',', '.') }}</div>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3 text-center">
-                                        @can('rj.daftar-bulanan.bukaBerkasBpjs')
-                                            <x-secondary-button type="button" wire:click="openBerkas({{ $row->rj_no }})"
-                                                wire:loading.attr="disabled" wire:target="openBerkas({{ $row->rj_no }})"
-                                                class="whitespace-nowrap" title="Berkas klaim kronis kunjungan ini">
-                                                <x-ikon nama="dokumen" class="mr-1" /> Berkas Kronis
-                                            </x-secondary-button>
-                                        @endcan
-                                        @can('casemix.kronis-rj.kirimApotekOnline')
-                                            @php
-                                                [$labelApotek, $varianApotek] = match ((int) $row->statusApotekOnline) {
-                                                    2 => ['Apotek Online · Terdaftar', 'info'],
-                                                    1 => ['Apotek Online (draf)', 'secondary'],
-                                                    default => ['Apotek Online', 'secondary'],
-                                                };
-                                            @endphp
-                                            <div class="mt-2">
-                                                @if ($varianApotek === 'info')
+                                    <td class="px-4 py-3 text-center whitespace-nowrap">
+                                        {{-- Standar tombol (docs/standar-komponen-tombol.md): Berkas = aksi dokumen → x-outline-button;
+                                             Apotek Online = pintu kirim ke BPJS → x-info-button SELALU. Lebar tetap (w-44) & bertumpuk
+                                             supaya sejajar; keadaan Apotek Online ditulis di bawah tombol (Draf / Terdaftar). --}}
+                                        <div class="flex flex-col w-44 gap-2 mx-auto">
+                                            @can('rj.daftar-bulanan.bukaBerkasBpjs')
+                                                <x-outline-button type="button" wire:click="openBerkas({{ $row->rj_no }})"
+                                                    wire:loading.attr="disabled" wire:target="openBerkas({{ $row->rj_no }})"
+                                                    class="w-full" title="Berkas klaim kronis kunjungan ini">
+                                                    <x-ikon nama="dokumen" /> Berkas Kronis
+                                                </x-outline-button>
+                                            @endcan
+                                            @can('casemix.kronis-rj.kirimApotekOnline')
+                                                @php $statusApotek = (int) $row->statusApotekOnline; @endphp
+                                                <div>
                                                     <x-info-button type="button" wire:click="openApotekOnline({{ $row->rj_no }})"
                                                         wire:loading.attr="disabled" wire:target="openApotekOnline({{ $row->rj_no }})"
-                                                        class="whitespace-nowrap" title="Sudah terdaftar di Apotek Online BPJS">
-                                                        <x-ikon nama="kirim" class="mr-1" /> {{ $labelApotek }}
+                                                        class="w-full" title="Klaim obat kunjungan ini ke Apotek Online BPJS">
+                                                        <x-ikon nama="kirim" /> Apotek Online
                                                     </x-info-button>
-                                                @else
-                                                    <x-secondary-button type="button" wire:click="openApotekOnline({{ $row->rj_no }})"
-                                                        wire:loading.attr="disabled" wire:target="openApotekOnline({{ $row->rj_no }})"
-                                                        class="whitespace-nowrap" title="Klaim obat kunjungan ini ke Apotek Online BPJS">
-                                                        <x-ikon nama="kirim" class="mr-1" /> {{ $labelApotek }}
-                                                    </x-secondary-button>
-                                                @endif
-                                            </div>
-                                        @endcan
+                                                    @if ($statusApotek === 2)
+                                                        <div class="mt-1 text-xs font-medium text-brand-green">Terdaftar di BPJS</div>
+                                                    @elseif ($statusApotek === 1)
+                                                        <div class="mt-1 text-xs text-muted dark:text-gray-400">Draf, belum dikirim</div>
+                                                    @endif
+                                                </div>
+                                            @endcan
+                                        </div>
                                     </td>
                                 </tr>
                             @empty
