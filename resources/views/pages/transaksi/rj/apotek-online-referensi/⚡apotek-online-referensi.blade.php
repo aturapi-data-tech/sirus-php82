@@ -51,8 +51,8 @@ new class extends Component {
     public string $riwayatAwal = '';
     public string $riwayatAkhir = '';
 
-    /** Hasil tarikan terakhir per tab: ['ok' => bool, 'pesan' => string, 'baris' => array]. */
-    public array $hasil = [];
+    /** Hasil tarikan terakhir tab aktif: ['ok' => bool, 'pesan' => string, 'rows' => array]. */
+    public array $hasilTarikan = [];
 
     public bool $sedangTarik = false;
 
@@ -68,7 +68,7 @@ new class extends Component {
     {
         if (in_array($tab, ['setting', 'faskes', 'poli', 'spesialis', 'obat', 'riwayat'], true)) {
             $this->tab = $tab;
-            $this->hasil = [];
+            $this->hasilTarikan = [];
         }
     }
 
@@ -85,12 +85,12 @@ new class extends Component {
     private function tarik(string $judul, callable $panggil): void
     {
         $this->sedangTarik = true;
-        $this->hasil = [];
+        $this->hasilTarikan = [];
 
         try {
             $balasan = $panggil()->getData(true);
         } catch (\Throwable $e) {
-            $this->hasil = ['ok' => false, 'pesan' => 'Gagal memanggil BPJS: ' . $e->getMessage(), 'baris' => []];
+            $this->hasilTarikan = ['ok' => false, 'pesan' => 'Gagal memanggil BPJS: ' . $e->getMessage(), 'rows' => []];
             $this->sedangTarik = false;
             return;
         }
@@ -99,15 +99,15 @@ new class extends Component {
         $pesan = (string) ($balasan['metadata']['message'] ?? 'tanpa keterangan');
 
         if ($kode !== '200') {
-            $this->hasil = ['ok' => false, 'pesan' => $judul . ' ditolak — ' . $pesan, 'baris' => []];
+            $this->hasilTarikan = ['ok' => false, 'pesan' => $judul . ' ditolak — ' . $pesan, 'rows' => []];
             $this->sedangTarik = false;
             return;
         }
 
-        $this->hasil = [
+        $this->hasilTarikan = [
             'ok' => true,
             'pesan' => $judul . ' berhasil — ' . $pesan,
-            'baris' => self::ratakan($balasan['response'] ?? []),
+            'rows' => self::ratakan($balasan['response'] ?? []),
         ];
         $this->sedangTarik = false;
     }
@@ -208,60 +208,61 @@ new class extends Component {
 
     /**
      * Susunan kolom per tab — field BPJS yang berkaitan DIGABUNG dalam satu sel (baris utama + baris kecil),
-     * mis. nama obat di atas, kodenya di bawah. Tiap kolom: [judul, fn(baris) → [utama, keterangan]].
-     * Tab tanpa susunan / field tak dikenal → jatuh ke tampilan mentah nama field BPJS (kolomMentah).
+     * mis. nama obat di atas, kodenya di bawah. Tiap kolom: [judul, fn($row) → [utama, keterangan]].
+     * Tab tanpa susunan / field tak dikenal → jatuh ke tampilan mentah nama field BPJS (lihat tabelHasil()).
      */
     private function susunanKolom(): array
     {
-        $f = fn(array $b, string $k) => trim((string) (is_scalar($b[$k] ?? null) ? $b[$k] : ''));
-        $rupiah = fn($v) => is_numeric($v) ? 'Rp' . number_format((float) $v, 0, ',', '.') : (string) $v;
-        $angka = fn($v) => is_numeric($v) ? rtrim(rtrim(number_format((float) $v, 2, ',', '.'), '0'), ',') : (string) $v;
-        $kodeNama = fn(string $judul) => [[$judul, fn($b) => [$f($b, 'nama'), $f($b, 'kode')]]];
+        $isiField = fn(array $row, string $namaField) => trim((string) (is_scalar($row[$namaField] ?? null) ? $row[$namaField] : ''));
+        $rupiah = fn($nilai) => is_numeric($nilai) ? 'Rp' . number_format((float) $nilai, 0, ',', '.') : (string) $nilai;
+        $angka = fn($nilai) => is_numeric($nilai) ? rtrim(rtrim(number_format((float) $nilai, 2, ',', '.'), '0'), ',') : (string) $nilai;
+        $kodeNama = fn(string $judul) => [[$judul, fn($row) => [$isiField($row, 'nama'), $isiField($row, 'kode')]]];
 
         return match ($this->tab) {
             'setting' => [
-                ['Apotek', fn($b) => [$f($b, 'kode'), trim($f($b, 'alamat') . ', ' . $f($b, 'kota'), ', ')]],
-                ['Apoteker / Petugas', fn($b) => [$f($b, 'namaapoteker'), trim('Petugas: ' . $f($b, 'namapetugasapotek') . ' · NIP ' . $f($b, 'nippetugasapotek'))]],
-                ['Kepala', fn($b) => [$f($b, 'namakepala'), $f($b, 'jabatankepala') . ' · NIP ' . $f($b, 'nipkepala')]],
-                ['SIUP', fn($b) => [$f($b, 'siup'), '']],
-                ['Verifikator BPJS', fn($b) => [$f($b, 'namaverifikator'), 'NPP ' . $f($b, 'nppverifikator')]],
-                ['Cek Stok', fn($b) => [$f($b, 'checkstock') ?: '-', '']],
+                ['Apotek', fn($row) => [$isiField($row, 'kode'), trim($isiField($row, 'alamat') . ', ' . $isiField($row, 'kota'), ', ')]],
+                ['Apoteker / Petugas', fn($row) => [$isiField($row, 'namaapoteker'), trim('Petugas: ' . $isiField($row, 'namapetugasapotek') . ' · NIP ' . $isiField($row, 'nippetugasapotek'))]],
+                ['Kepala', fn($row) => [$isiField($row, 'namakepala'), $isiField($row, 'jabatankepala') . ' · NIP ' . $isiField($row, 'nipkepala')]],
+                ['SIUP', fn($row) => [$isiField($row, 'siup'), '']],
+                ['Verifikator BPJS', fn($row) => [$isiField($row, 'namaverifikator'), 'NPP ' . $isiField($row, 'nppverifikator')]],
+                ['Cek Stok', fn($row) => [$isiField($row, 'checkstock') ?: '-', '']],
             ],
             'faskes' => $kodeNama('Faskes'),
             'poli' => $kodeNama('Poli'),
             'spesialis' => $kodeNama('Spesialis'),
             'obat' => [
-                ['Obat DPHO', fn($b) => [$f($b, 'nama'), 'Kode ' . $f($b, 'kode')]],
-                ['Harga', fn($b) => [$rupiah($f($b, 'harga')), '']],
+                ['Obat DPHO', fn($row) => [$isiField($row, 'nama'), 'Kode ' . $isiField($row, 'kode')]],
+                ['Harga', fn($row) => [$rupiah($isiField($row, 'harga')), '']],
             ],
             'riwayat' => [
-                ['Tgl Pelayanan', fn($b) => [$f($b, 'tglpelayanan'), '']],
-                ['Resep', fn($b) => ['No. ' . $f($b, 'noresep'), 'SJP ' . $f($b, 'nosjp')]],
-                ['Obat', fn($b) => [$f($b, 'namaobat'), 'Kode ' . $f($b, 'kodeobat')]],
-                ['Jumlah', fn($b) => [$angka($f($b, 'jmlobat')), '']],
+                ['Tgl Pelayanan', fn($row) => [$isiField($row, 'tglpelayanan'), '']],
+                ['Resep', fn($row) => ['No. ' . $isiField($row, 'noresep'), 'SJP ' . $isiField($row, 'nosjp')]],
+                ['Obat', fn($row) => [$isiField($row, 'namaobat'), 'Kode ' . $isiField($row, 'kodeobat')]],
+                ['Jumlah', fn($row) => [$angka($isiField($row, 'jmlobat')), '']],
             ],
             default => [],
         };
     }
 
-    /** Tabel siap tampil: ['kolom' => [judul…], 'baris' => [[[utama, ket]…]…]]; mentah bila susunan tak cocok. */
+    /** Tabel siap tampil: ['kolom' => [judul…], 'rows' => [[[utama, keterangan]…]…]]; mentah bila susunan tak cocok. */
     public function tabelHasil(): array
     {
-        $baris = $this->hasil['baris'] ?? [];
-        if ($baris === []) {
-            return ['kolom' => [], 'baris' => []];
+        $rows = $this->hasilTarikan['rows'] ?? [];
+        if ($rows === []) {
+            return ['kolom' => [], 'rows' => []];
         }
         $susunan = $this->susunanKolom();
-        $fieldTab = ['setting' => 'kode', 'faskes' => 'nama', 'poli' => 'nama', 'spesialis' => 'nama', 'obat' => 'nama', 'riwayat' => 'nosjp'][$this->tab] ?? null;
-        if ($susunan === [] || $fieldTab === null || !array_key_exists($fieldTab, $baris[0])) {
+        $fieldPenanda = ['setting' => 'kode', 'faskes' => 'nama', 'poli' => 'nama', 'spesialis' => 'nama', 'obat' => 'nama', 'riwayat' => 'nosjp'][$this->tab] ?? null;
+        if ($susunan === [] || $fieldPenanda === null || !array_key_exists($fieldPenanda, $rows[0])) {
             // Bentuk balasan berubah / tak dikenal → tampilkan apa adanya supaya tak ada data yang hilang.
-            $kolom = array_keys($baris[0]);
-            return ['kolom' => $kolom, 'baris' => array_map(fn($b) => array_map(
-                fn($k) => [is_scalar($b[$k] ?? null) ? (string) $b[$k] : json_encode($b[$k] ?? null, JSON_UNESCAPED_UNICODE), ''], $kolom), $baris)];
+            $namaFieldList = array_keys($rows[0]);
+            return ['kolom' => $namaFieldList, 'rows' => array_map(fn($row) => array_map(
+                fn($namaField) => [is_scalar($row[$namaField] ?? null) ? (string) $row[$namaField] : json_encode($row[$namaField] ?? null, JSON_UNESCAPED_UNICODE), ''],
+                $namaFieldList), $rows)];
         }
         return [
             'kolom' => array_column($susunan, 0),
-            'baris' => array_map(fn($b) => array_map(fn($kol) => $kol[1]($b), $susunan), $baris),
+            'rows' => array_map(fn($row) => array_map(fn($kolomSusunan) => $kolomSusunan[1]($row), $susunan), $rows),
         ];
     }
 };
@@ -398,12 +399,12 @@ new class extends Component {
 
         {{-- KETERANGAN HASIL — sukses maupun ditolak sama-sama ditampilkan apa adanya,
            | karena pesan penolakan BPJS itulah yang perlu ikut ter-tangkapan-layar. --}}
-        @if ($hasil)
+        @if ($hasilTarikan)
             <div class="px-4 py-3 mt-3 text-sm border rounded-xl
-                {{ $hasil['ok']
+                {{ $hasilTarikan['ok']
                     ? 'bg-success/10 border-success/30 text-success'
                     : 'bg-error/10 border-error/30 text-error-deep dark:text-red-300' }}">
-                {{ $hasil['pesan'] }}
+                {{ $hasilTarikan['pesan'] }}
             </div>
         @endif
 
@@ -413,17 +414,17 @@ new class extends Component {
             <table class="min-w-full text-base">
                 <thead class="bg-surface-card dark:bg-gray-800">
                     <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                        @forelse ($tabel['kolom'] as $kolom)
-                            <th class="px-4 py-3 border-b whitespace-nowrap border-hairline dark:border-gray-700">{{ $kolom }}</th>
+                        @forelse ($tabel['kolom'] as $judulKolom)
+                            <th class="px-4 py-3 border-b whitespace-nowrap border-hairline dark:border-gray-700">{{ $judulKolom }}</th>
                         @empty
                             <th class="px-4 py-3 border-b border-hairline dark:border-gray-700">Hasil</th>
                         @endforelse
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($tabel['baris'] as $indeks => $sel)
-                        <tr wire:key="hasil-{{ $tab }}-{{ $indeks }}" class="border-t border-hairline dark:border-gray-700">
-                            @foreach ($sel as [$utama, $keterangan])
+                    @forelse ($tabel['rows'] as $indeksRow => $selList)
+                        <tr wire:key="hasil-{{ $tab }}-{{ $indeksRow }}" class="border-t border-hairline dark:border-gray-700">
+                            @foreach ($selList as [$utama, $keterangan])
                                 <td class="px-4 py-3 align-top">
                                     <div class="font-medium text-ink dark:text-gray-100">{{ $utama !== '' ? $utama : '-' }}</div>
                                     @if ($keterangan !== '')
@@ -446,8 +447,8 @@ new class extends Component {
             </table>
         </div>
 
-        @if (($hasil['baris'] ?? []) !== [])
-            <p class="mt-2 text-sm text-muted-soft">{{ count($hasil['baris']) }} baris diterima dari BPJS.</p>
+        @if (($hasilTarikan['rows'] ?? []) !== [])
+            <p class="mt-2 text-sm text-muted-soft">{{ count($hasilTarikan['rows']) }} baris diterima dari BPJS.</p>
         @endif
 
     </div>
