@@ -1244,9 +1244,7 @@ new class extends Component {
                         </div>
                     </div>
                 @empty
-                    <p class="py-2 text-sm text-center text-muted-soft dark:text-gray-500">
-                        Belum ada data kelahiran. Klik "Tambah Kelahiran".
-                    </p>
+                    <x-pesan-kosong :rapat="true" pesan="Belum ada data kelahiran">Klik "Tambah Kelahiran".</x-pesan-kosong>
                 @endforelse
             </div>
         </fieldset>

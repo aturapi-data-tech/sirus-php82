@@ -105,9 +105,7 @@
                 </div>
             </div>
         @empty
-            <div class="px-4 py-8 text-sm text-center text-muted dark:text-gray-400">
-                Tidak ada menu untuk role Anda.
-            </div>
+            <x-pesan-kosong :rapat="true" pesan="Tidak ada menu untuk role Anda." />
         @endforelse
 
     </nav>

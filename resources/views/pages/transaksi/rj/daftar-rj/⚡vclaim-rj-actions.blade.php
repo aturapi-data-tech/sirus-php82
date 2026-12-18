@@ -955,7 +955,7 @@ new class extends Component {
                                         </div>
                                     </div>
                                 @empty
-                                    <p class="py-4 text-sm text-center text-muted">Tidak ada data rujukan</p>
+                                    <x-pesan-kosong :rapat="true" pesan="Tidak ada data rujukan" />
                                 @endforelse
                             </div>
                         </div>
@@ -1017,7 +1017,7 @@ new class extends Component {
                                         </div>
                                     </div>
                                 @empty
-                                    <p class="py-4 text-sm text-center text-muted">Tidak ada riwayat rawat inap</p>
+                                    <x-pesan-kosong :rapat="true" pesan="Tidak ada riwayat rawat inap" />
                                 @endforelse
                             </div>
                         </div>

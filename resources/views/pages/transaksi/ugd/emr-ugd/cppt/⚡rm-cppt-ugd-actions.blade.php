@@ -849,14 +849,9 @@ new class extends Component {
 
                 </div>
             @empty
-                <p wire:key="cppt-ugd-empty-{{ $activeProfession }}-{{ $this->renderKey('modal-cppt-ugd') }}"
-                    class="text-sm text-center text-muted-soft py-6">
-                    @if ($activeProfession === 'Semua')
-                        Belum ada CPPT.
-                    @else
-                        Belum ada CPPT dari <strong>{{ $activeProfession }}</strong>.
-                    @endif
-                </p>
+                <x-pesan-kosong wire:key="cppt-ugd-empty-{{ $activeProfession }}-{{ $this->renderKey('modal-cppt-ugd') }}" :rapat="true">
+                    {{ $activeProfession === 'Semua' ? 'Belum ada CPPT.' : 'Belum ada CPPT dari ' . $activeProfession . '.' }}
+                </x-pesan-kosong>
             @endforelse
 
         </div>

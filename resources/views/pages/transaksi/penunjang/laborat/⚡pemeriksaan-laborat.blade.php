@@ -848,9 +848,7 @@ new class extends Component {
                             @endif
                         </button>
                     @empty
-                        <div class="py-8 text-center text-muted-soft col-span-full">
-                            <p class="text-sm">Tidak ada item ditemukan</p>
-                        </div>
+                        <x-pesan-kosong :rapat="true" class="col-span-full" pesan="Tidak ada item ditemukan" />
                     @endforelse
                 </div>
 

@@ -245,13 +245,7 @@ new class extends Component {
                                 @endif
                             </div>
                         @empty
-                            <div class="px-4 py-10 text-center text-sm text-gray-400 dark:text-gray-500">
-                                @if (mb_strlen(trim($searchProduk)) < 2)
-                                    Ketik minimal 2 karakter untuk mencari produk.
-                                @else
-                                    Tidak ada produk yang cocok.
-                                @endif
-                            </div>
+                            <x-pesan-kosong :pesan="mb_strlen(trim($searchProduk)) < 2 ? 'Ketik minimal 2 karakter untuk mencari produk.' : 'Tidak ada produk yang cocok.'" />
                         @endforelse
                     </div>
                 </div>

@@ -884,7 +884,7 @@ new class extends Component {
                             </div>
                         </details>
                     @empty
-                        <p class="px-4 py-10 text-center text-muted dark:text-gray-400">Belum ada entri slowlog.</p>
+                        <x-pesan-kosong pesan="Belum ada entri slowlog." />
                     @endforelse
                 </div>
             @endif

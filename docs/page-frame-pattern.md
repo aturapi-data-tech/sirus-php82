@@ -122,6 +122,9 @@ abu + pesan (+ keterangan), tampilan sama dengan daftar Pelayanan RJ. JANGAN men
 - `:rapat="true"` = tabel kecil di kartu/tab/modal (py-7). Bawaan py-16 untuk halaman daftar.
 - Tanpa `pesan`, isi slot jadi pesan utama (untuk teks bersyarat `{{ $x ? '…' : '…' }}`).
 - Tabel modul dokumen (`<tbody>` per entri) tetap `<x-modul-dokumen.baris-kosong>`, yang membungkus komponen ini.
+- **Bukan tabel** (daftar kartu, panel, grid pilihan): `<x-pesan-kosong pesan="…" [:rapat="true"] [class="col-span-full"]>keterangan</x-pesan-kosong>`
+  — ikon & pesan yang sama; `x-baris-kosong` sendiri hanya membungkus komponen ini dengan `<tr><td>`.
+- Pengganti nilai di sel/isian ("-", "Belum diisi") BUKAN tempatnya — pakai teks biasa / `x-rm.doc-empty`.
 - **Pengecualian:** cetakan PDF (teks saja), Display Antrian TV, halaman Downtime, dan baris pengisi di dalam
   kelompok laporan seperti "(Tidak ada akun)" di Neraca/Laba-Rugi.
 

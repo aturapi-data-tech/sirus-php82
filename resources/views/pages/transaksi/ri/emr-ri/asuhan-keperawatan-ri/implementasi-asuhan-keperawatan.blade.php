@@ -189,7 +189,7 @@
                 @endif
             </div>
         @empty
-            <p class="text-sm text-muted-soft text-center py-3">Belum ada implementasi.</p>
+            <x-pesan-kosong :rapat="true" pesan="Belum ada implementasi." />
         @endforelse
     </div>
 </x-border-form>

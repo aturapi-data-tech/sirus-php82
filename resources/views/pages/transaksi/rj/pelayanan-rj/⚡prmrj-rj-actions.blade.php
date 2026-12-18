@@ -1027,9 +1027,7 @@ new class extends Component {
                                         </div>
                                     </div>
                                 @empty
-                                    <p class="py-16 text-sm text-center text-muted dark:text-gray-400">
-                                        Belum ada baris PRMRJ untuk pasien ini.
-                                    </p>
+                                    <x-pesan-kosong pesan="Belum ada baris PRMRJ untuk pasien ini." />
                                 @endforelse
                             </div>
 

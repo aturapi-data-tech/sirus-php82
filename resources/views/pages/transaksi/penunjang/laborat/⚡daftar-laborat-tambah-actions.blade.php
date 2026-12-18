@@ -685,9 +685,7 @@ new class extends Component {
                                         @endif
                                     </button>
                                 @empty
-                                    <div class="py-12 text-center text-muted-soft col-span-full">
-                                        <p class="text-base">Tidak ada item ditemukan</p>
-                                    </div>
+                                    <x-pesan-kosong class="col-span-full" pesan="Tidak ada item ditemukan" />
                                 @endforelse
                             </div>
 
@@ -767,10 +765,7 @@ new class extends Component {
                                     </button>
                                 </div>
                             @empty
-                                <div class="flex flex-col items-center justify-center h-full py-10 text-center text-muted-soft">
-                                    <p class="text-sm font-medium">Belum ada item dipilih</p>
-                                    <p class="mt-0.5 text-xs text-muted-soft">Klik item di kiri untuk memilih</p>
-                                </div>
+                                <x-pesan-kosong class="h-full" pesan="Belum ada item dipilih">Klik item di kiri untuk memilih.</x-pesan-kosong>
                             @endforelse
                         </div>
                     </div>
