@@ -78,13 +78,7 @@
             </div>
         @endif
 
-        {{-- PRB — tampil hanya jika Tindak Lanjut = PRB --}}
-        {{-- @if (($perencanaan['tindakLanjut']['tindakLanjut'] ?? '') === 'PRB')
-            <div class="pt-2 border-t border-hairline-soft dark:border-gray-700">
-                <livewire:pages::transaksi.rj.emr-rj.prb.rm-prb-rj-actions :rjNo="$rjNo"
-                    wire:key="rm-prb-rj-{{ $rjNo }}" />
-            </div>
-        @endif --}}
+        {{-- PRB (daftar SRB ke BPJS) ada di Administrasi RJ → tombol "PRB BPJS" (administrasi-rj/prb-rj-actions) --}}
 
     </div>
 </x-border-form>
