@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-observasi-lanjutan.blade.php
+// SATUSEHAT · Peta 5. Obat → MedicationAdministration + 3. Klinis → Observation (oksigen, output cairan)
+//   Sumber  : datadaftarri_json.observasi.obatDanCairan.pemberianObatDanCairan[] · pemakaianOksigen.pemakaianOksigenData[] · pengeluaranCairan.pengeluaranCairan[]
+//   Kirim   : MedicationAdministrationTrait::createMedicationAdministration + ObservationTrait::createObservation + C07ObservationLanjutanRi → POST · disimpan di satusehat.observasiLanjutanIds
+//   Urutan  : #16, sesudah medication-request (pakai medicationRequestItems)
 // Step 13 (RI): Kirim Observasi Lanjutan — pemberian obat/cairan, oksigen, pengeluaran cairan.
 //
 // Sumber = datadaftarri_json → observasi.{obatDanCairan, pemakaianOksigen, pengeluaranCairan}

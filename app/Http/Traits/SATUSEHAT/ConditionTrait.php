@@ -3,6 +3,21 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → Condition (diagnosis ICD-10, keluhan, riwayat, kondisi pulang)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : diagnosis[] / anamnesa / perencanaan JSON EMR (dirakit kartu pemanggil)
+// │               → createFinalDiagnosis(), createChiefComplaint(), createKondisiPulang(), …
+// │               → POST Condition (GET/PUT untuk cari ulang & ubah status)
+// │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (recorder)
+// │               · ClinicalImpression (stage.assessment, diagnosis akhir)
+// │ Urutan kirim: sesudah Encounter; diagnosis WAJIB ada sebelum Encounter finished (10457)
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-condition, ⚡kirim-chief-complaint,
+// │               ⚡kirim-riwayat-penyakit, ⚡kirim-kondisi-pulang, rj|ri/⚡kirim-keluhan-penyerta
+// │ Terminologi : C08ConditionIcd10Im (kode IM dicegah), C09ConditionKondisiPulang
+// │ Catatan     : duplikat (20002) dicari ulang lewat findExistingConditionId()
+// └─────────────────────────────────────────────────────────────────────────
+
 use Carbon\Carbon;
 
 trait ConditionTrait

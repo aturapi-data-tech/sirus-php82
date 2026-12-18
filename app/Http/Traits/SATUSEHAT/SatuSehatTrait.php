@@ -2,6 +2,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : — (alat bantu: dasar HTTP semua resource)
+// │ Jalur       : RJ · UGD · RI · master
+// │ Arah data   : config satusehat.* → token OAuth2 (cache 3500 dtk) → makeRequest()
+// │               → waktu dikonversi UTC → log ke web_log_status
+// │ Menunjuk ke : —
+// │ Dipakai oleh: semua trait SATUSEHAT lain (use SatuSehatTrait)
+// │ Catatan     : batas waktu 10 dtk, sinkron, tanpa coba ulang
+// └─────────────────────────────────────────────────────────────────────────
+
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;

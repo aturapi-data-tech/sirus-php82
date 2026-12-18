@@ -1,5 +1,10 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-medication-request.blade.php
+// SATUSEHAT · Peta 5. Obat → MedicationRequest (KFA)
+//   Sumber  : datadaftarugd_json.eresep (non-racikan & racikan)
+//   Kirim   : MedicationRequestTrait::createMedicationRequest + E01MedicationKfa / E02MedicationCompoundKfa → POST MedicationRequest
+//             · disimpan di satusehat.medicationRequestIds/medicationRequestItems
+//   Urutan  : sesudah procedure; WAJIB sebelum medication-dispense & telaah-resep
 // Step 5: Kirim Resep Obat (MedicationRequest, KFA). Sumber: dataDaftarUGD['eresep'].
 
 use Livewire\Component;

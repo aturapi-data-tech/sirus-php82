@@ -2,6 +2,15 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → Observation.code + bodySite (LOINC + SNOMED, kategori exam)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : pemeriksaan.anatomi (kunci node anatomi EMR)
+// │               → satu Observation per bagian tubuh yang diisi (28 bagian Playbook)
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-head-to-toe
+// │ Catatan     : bagian tanpa baris di Playbook tidak dikirim, dilaporkan lewat takTerpetakan()
+// └─────────────────────────────────────────────────────────────────────────
+
 use App\Support\AnatomiPemeriksaan;
 
 /**

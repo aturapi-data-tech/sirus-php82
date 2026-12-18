@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-kondisi-pulang.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition (problem-list-item, kondisi saat pulang)
+//   Sumber  : datadaftarri_json.perencanaan.kondisiPulang.kondisiPulang
+//   Kirim   : ConditionTrait::createKondisiPulang + C09ConditionKondisiPulang → POST Condition · disimpan di satusehat.kondisiPulangId
+//   Urutan  : #27, sebelum encounter-selesai
 // Kirim Kondisi Saat Meninggalkan Rumah Sakit (Condition / problem-list-item, SNOMED CT) — RI,
 // Playbook RI bab 26 (port RJ 25), WAJIB. Pola kirim-chief-complaint. Sumber: perencanaan.kondisiPulang.kondisiPulang
 // (pilihan dokter di EMR) → kode tetap dari App\Support\Terminologi\C09ConditionKondisiPulang (tanpa coding).

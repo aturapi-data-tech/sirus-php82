@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-resume-medis.blade.php
+// SATUSEHAT · Peta 7. Dokumen → Composition resume medis IGD
+//   Sumber  : node satusehat (semua id resource yang sudah terkirim) + datadaftarugd_json.anamnesa.keluhanUtama, diagnosis, procedure
+//   Kirim   : CompositionTrait::createComposition + G01CompositionResumeMedis → POST Composition · disimpan di satusehat.compositionId
+//   Urutan  : PALING AKHIR, sesudah encounter-selesai (finished)
 // Step 13 (penutup): Kirim Resume Medis IGD (Composition) — playbook IGD, docs §9.4.
 //
 // SUSUNAN SECTION IGD BEDA DARI RJ: diawali Asesmen Awal IGD + Skrining, dan TIDAK

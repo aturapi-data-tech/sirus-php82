@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-condition.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition (diagnosis ICD-10)
+//   Sumber  : rstxn_ridtls (diag_id) JOIN rsmst_mstdiags — bukan JSON
+//   Kirim   : ConditionTrait::createFinalDiagnosis → POST Condition · disimpan di satusehat.conditionIds
+//   Urutan  : #3 sesudah Encounter; WAJIB sebelum encounter-selesai (Encounter.diagnosis)
 // Step 3 (RI): Kirim Diagnosa ICD-10.
 //
 // Sumber diagnosa RI = rstxn_ridtls (diag_id) JOIN rsmst_mstdiags BY diag_id.

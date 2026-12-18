@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-riwayat-pengobatan.blade.php
+// SATUSEHAT · Peta 3. Klinis → MedicationStatement (KFA)
+//   Sumber  : anamnesa.riwayatPengobatan.obatList[]
+//   Kirim   : MedicationStatementTrait::createMedicationStatement → POST MedicationStatement · disimpan di satusehat.riwayatPengobatanIds
+//   Urutan  : sesudah riwayat-keluarga
 // Step 6e: Kirim Riwayat Pengobatan (MedicationStatement, KFA) — Playbook RJ bab 3f.
 // Pola kirim-riwayat-keluarga. Sumber: anamnesa.riwayatPengobatan.obatList[] (baris dari
 // App\Support\RiwayatPengobatan, KFA dari master obat, diisi di layar Coding SATUSEHAT).

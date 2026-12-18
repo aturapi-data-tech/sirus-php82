@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-procedure.blade.php
+// SATUSEHAT · Peta 3. Klinis → Procedure (ICD-9-CM)
+//   Sumber  : datadaftarugd_json.procedure[] (procedureId, procedureDesc)
+//   Kirim   : ProcedureTrait::createProcedure → POST Procedure · disimpan di satusehat.procedureIds
+//   Urutan  : sesudah head-to-toe
 // Step 4: Kirim Tindakan (Procedure, ICD-9-CM).
 // Sumber JSON: dataUGD['procedure'][] { procedureId = ICD-9, procedureDesc } —
 //   ditulis rm-diagnosa-ugd-actions (identik RJ/RI); kalau kosong → guard (bukan error fatal).

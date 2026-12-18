@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-penilaian.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation (risiko jatuh, gizi)
+//   Sumber  : datadaftarri_json.penilaian.resikoJatuh[] · penilaian.gizi[]
+//   Kirim   : ObservationTrait::createObservation + C05ObservationPenilaian → POST Observation · disimpan di satusehat.penilaianObservationIds
+//   Urutan  : #20 sesudah Encounter
 // Step 12 (RI): Kirim Penilaian (Observation) — Risiko Jatuh + Gizi.
 //
 // Sumber = datadaftarri_json → penilaian.resikoJatuh[] & penilaian.gizi[] (MULTI-ENTRI).

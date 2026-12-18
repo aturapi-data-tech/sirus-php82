@@ -2,6 +2,15 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → Observation.code + value (LOINC risiko jatuh & gizi, kategori survey)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : penilaian.resikoJatuh[] · penilaian.gizi[]
+// │               → Observation skor risiko jatuh dan status gizi
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-penilaian
+// │ Catatan     : interpretasi OI0000xx risiko jatuh belum ada (ceklis B3)
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * Pemetaan entri Penilaian EMR → payload FHIR Observation (SATUSEHAT).
  *

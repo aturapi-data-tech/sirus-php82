@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-riwayat-penyakit.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition (previous-condition, SNOMED)
+//   Sumber  : datadaftarri_json.kodingSatuSehat.riwayatPenyakitSekarang / riwayatPenyakitDahulu .snomedList[]
+//   Kirim   : ConditionTrait::createRiwayatPenyakitPribadi → POST Condition · disimpan di satusehat.riwayatPenyakitSekarangIds, riwayatPenyakitDahuluIds
+//   Urutan  : #10 sesudah Encounter
 // Kirim Riwayat Penyakit Pribadi (Condition / previous-condition, SNOMED CT) — Playbook RI bab 3d.
 // Pola kirim-keluhan-penyerta. Sumber (diisi di layar Coding SATUSEHAT):
 //   kodingSatuSehat.riwayatPenyakitSekarang.snomedList[] → active   + onsetPeriod.start

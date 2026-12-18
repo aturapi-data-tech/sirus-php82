@@ -2,6 +2,15 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → Observation kedatangan IGD (LOINC 74286-6, OC000034, CTAS 75910-0)
+// │ Jalur       : UGD
+// │ Arah data   : anamnesa.pengkajianPerawatan (transportasi, cara masuk, tingkatKegawatan)
+// │               · screening.triaseSaran → Observation kedatangan + Encounter `triaged`
+// │ Dipakai oleh: ugd/satu-sehat/⚡kirim-kedatangan, ugd/⚡kirim-encounter, coding-anamnesa-ugd
+// │ Catatan     : P0/DOA belum dikirim (tak ada padanan CTAS)
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * Kedatangan pasien IGD — Playbook IGD bab 3a–3c, SUMBER TUNGGAL kode untuk sender
  * kirim-kedatangan UGD dan layar Coding SATUSEHAT UGD. Sumber data: anamnesa.pengkajianPerawatan

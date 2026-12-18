@@ -1,5 +1,11 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-encounter.blade.php
+// SATUSEHAT · Peta 2. Encounter → Encounter (class EMER)
+//   Sumber  : datadaftarugd_json (regNo, drId, rjDate, anamnesa.pengkajianPerawatan.jamDatang, taskIdPelayanan)
+//   Kirim   : EncounterTrait::createNewEncounter → POST; tambahStatusEncounter (triaged) + startRoomEncounter → PUT;
+//             bagian selesai: siapkanFinishEncounter + B02EncounterDischargeDisposition → PUT finished
+//             (RujukanIgdTrait: basedOn rujukan RJ → IGD) · disimpan di satusehat.encounterId/encounterTriaged/encounterInProgress/encounterFinished
+//   Urutan  : PERTAMA; bagian selesai ('encounter-selesai') sesudah kondisi-pulang, sebelum resume-medis
 // Step 1: Kirim Kunjungan UGD (Encounter, class EMER).
 // BEDA dari RJ: class EMER; UGD tanpa poli (insert poli_id=null) → lokasi dari
 //   rstxn_ugdhdrs.poli_id bila ada, jika tidak dari env SATUSEHAT_IGD_LOCATION_ID.

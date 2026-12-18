@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-penilaian.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation penilaian risiko jatuh & gizi (kategori survey)
+//   Sumber  : datadaftarugd_json.penilaian.resikoJatuh[] · penilaian.gizi[]
+//   Kirim   : ObservationTrait::createObservation + C05ObservationPenilaian → POST Observation · disimpan di satusehat.penilaianObservationIds
+//   Urutan  : sesudah clinical-impression
 // Step 12 (UGD): Kirim Penilaian (Observation) — Risiko Jatuh + Gizi.
 //
 // Sumber = datadaftarugd_json → penilaian.resikoJatuh[] & penilaian.gizi[] (MULTI-ENTRI).

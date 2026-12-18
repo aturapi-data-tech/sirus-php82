@@ -1,5 +1,10 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-radiologi.blade.php
+// SATUSEHAT · Peta 4. Penunjang → ServiceRequest → ImagingStudy → Observation → DiagnosticReport
+//   Sumber  : tabel rstxn_ugdrads (order radiologi UGD); gambar dari PACS Orthanc bila ada
+//   Kirim   : ServiceRequestTrait::postServiceRequest · ImagingStudyTrait::postImagingStudy (OrthancTrait) · ObservationTrait::createObservation
+//             · DiagnosticReportTrait::createDiagnosticReport · disimpan di satusehat.radServiceRequestIds/radImagingStudyIds/radObservationIds/radDiagnosticReportIds/radKirim
+//   Urutan  : sesudah lab
 // Step 8: Kirim Penunjang Radiologi UGD — ServiceRequest + DiagnosticReport (kode generik).
 // BEDA RJ: order dari rstxn_ugdrads. ImagingStudy DILEWATI (master tanpa kode, no DICOM).
 

@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-status-psikologis.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation status psikologis (LOINC 8693-4 + SNOMED, survey)
+//   Sumber  : datadaftarugd_json.anamnesa.statusPsikologis
+//   Kirim   : ObservationTrait::createObservation + C04ObservationStatusPsikologis → POST Observation · disimpan di satusehat.statusPsikologisIds
+//   Urutan  : sesudah nyeri-kesadaran
 // Kirim Status Psikologis (Observation survey) — UGD, Playbook IGD bab 8a (port RJ bab 5).
 // Sumber: anamnesa.statusPsikologis (toggle EMR) → App\Support\Terminologi\C04ObservationStatusPsikologis: satu
 // Observation per status dicentang, code LOINC 8693-4 Mental status, value SNOMED, catatan dari

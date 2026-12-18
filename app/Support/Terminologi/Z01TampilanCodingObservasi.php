@@ -2,6 +2,15 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : — (alat bantu tampilan, bukan resource)
+// │ Jalur       : UGD · RI
+// │ Arah data   : observasi tanda vital · pemberian obat (immst_products KFA) · oksigen & urin
+// │               → baris hanya-baca berstatus terkirim / akan dikirim / dilewati
+// │ Dipakai oleh: coding-pemeriksaan-ugd|ri, components/satu-sehat/tabel-observasi
+// │ Catatan     : kode dari peta yang sama dengan sender (C01, C07, KFA) — yang tampil = yang terkirim
+// └─────────────────────────────────────────────────────────────────────────
+
 use Illuminate\Support\Facades\DB;
 
 /**

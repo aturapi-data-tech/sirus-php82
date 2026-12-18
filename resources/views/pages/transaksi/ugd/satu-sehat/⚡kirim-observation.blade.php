@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-observation.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation tanda vital (LOINC, vital-signs)
+//   Sumber  : datadaftarugd_json.pemeriksaan.tandaVital + pemeriksaan.nutrisi · observasi.observasiLanjutan.tandaVital[]
+//   Kirim   : ObservationTrait::createObservation + C01ObservationTandaVital → POST Observation · disimpan di satusehat.observationIds/observasiLanjutanIds
+//   Urutan  : sesudah condition
 // Kirim Tanda Vital (Observation, LOINC) — Playbook IGD 5e (boleh berulang). Dua sumber:
 //   pemeriksaan.tandaVital (+ nutrisi BB/TB)    pemeriksaan awal         → satusehat.observationIds
 //   observasi.observasiLanjutan.tandaVital[]   tiap pengukuran ulang     → satusehat.observasiLanjutanIds

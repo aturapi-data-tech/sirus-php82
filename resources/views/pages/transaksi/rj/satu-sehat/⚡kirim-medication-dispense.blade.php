@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-medication-dispense.blade.php
+// SATUSEHAT · Peta 5. Obat → MedicationDispense (KFA)
+//   Sumber  : eresep + eresepRacikan, taskIdPelayanan.taskId6/7
+//   Kirim   : MedicationDispenseTrait::createMedicationDispense + E03MedicationRequestItem + E02MedicationCompoundKfa → POST MedicationDispense · disimpan di satusehat.medicationDispenseIds
+//   Urutan  : sesudah allergy; butuh medication-request sudah terkirim
 // Step 8: Kirim Obat Dibawa Pulang (MedicationDispense)
 //
 // ASUMSI (MVP) — dispense sesungguhnya terjadi di alur APOTEK; di sini kita

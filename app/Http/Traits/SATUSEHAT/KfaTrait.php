@@ -2,6 +2,15 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : — (alat bantu: cari & periksa kode KFA obat lewat API KFA v2)
+// │ Jalur       : — (master)
+// │ Arah data   : kata kunci / kode KFA → cariProdukKfa() / periksaKodeKfa() → GET kfa-v2/products
+// │ Menunjuk ke : — (hanya GET terminologi, tanpa data pasien)
+// │ Dipakai oleh: lov/kfa/lov-kfa, master/master-obat/master-obat-actions
+// │ Catatan     : kode hasil disimpan di immst_products.product_id_satusehat → dibaca E01MedicationKfa
+// └─────────────────────────────────────────────────────────────────────────
+
 use Illuminate\Support\Facades\Http;
 
 /**

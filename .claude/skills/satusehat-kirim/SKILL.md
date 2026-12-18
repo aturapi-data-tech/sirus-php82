@@ -23,6 +23,13 @@ SENYAP — "berhasil dikirim (0 item)" atau "tidak ada data", tanpa error:
 Sebelum menulis sender: `findDataRJ('...')` lalu `array_keys()` node yang dipakai. Sekali
 saja, tapi wajib.
 
+## 1a. Blok keterangan `┌─ SATUSEHAT` WAJIB di trait & terminologi baru
+
+Setiap file di `app/Http/Traits/SATUSEHAT` dan `app/Support/Terminologi` diawali blok komentar baku
+(tepat setelah `namespace`): Peta (kelompok Peta Reference → Resource) · Jalur · Arah data · Menunjuk ke ·
+Urutan kirim · Dipakai oleh · Catatan. Isinya dari kode (reference yang dirakit, grep pemakai), bukan tebakan.
+Nama file terminologi: huruf kelompok peta + nomor + Resource (lihat `app/Support/Terminologi/README.md`).
+
 ## 2. Pakai helper bersama, jangan menyalin logika
 
 | Helper | Untuk |

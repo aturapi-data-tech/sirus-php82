@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-chief-complaint.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition (kategori chief-complaint, SNOMED)
+//   Sumber  : anamnesa.keluhanUtama
+//   Kirim   : ConditionTrait::createChiefComplaint → POST Condition · disimpan di satusehat.chiefComplaintId
+//   Urutan  : sesudah medication-request
 // Step 6: Kirim Keluhan Utama (Condition / kategori kemkes chief-complaint, SNOMED CT) — Playbook RJ 3a
 // Meniru pola kirim-condition. Sumber: anamnesa.keluhanUtama.{keluhanUtama, snomedCode, snomedDisplayEn, snomedDisplayId}.
 // Catatan: struktur NESTED di EMR (bukan key flat yang dipakai KirimRawatJalanTrait blueprint).

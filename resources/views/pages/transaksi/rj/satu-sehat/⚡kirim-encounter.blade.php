@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-encounter.blade.php
+// SATUSEHAT · Peta 2. Encounter → Encounter (AMB; arrived → in-progress → finished)
+//   Sumber  : rjDate, taskIdPelayanan.taskId4/5/7, passStatus·kunjunganId·postInap, perencanaan.tindakLanjut; IHS dari rsmst_pasiens/doctors/polis
+//   Kirim   : bagian kirim: EncounterTrait::createNewEncounter + startRoomEncounter + B01EncounterNovelty → POST/PUT Encounter · bagian selesai: siapkanFinishEncounter + B02EncounterDischargeDisposition → PUT finished · disimpan di satusehat.encounterId/encounterInProgress/encounterFinished/kebaruan
+//   Urutan  : kirim = PERTAMA; selesai (encounter-selesai) = sesudah kondisi-pulang & condition, sebelum resume-medis
 
 use Livewire\Component;
 use Livewire\Attributes\On;

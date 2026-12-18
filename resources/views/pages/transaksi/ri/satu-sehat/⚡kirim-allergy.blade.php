@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-allergy.blade.php
+// SATUSEHAT · Peta 3. Klinis → AllergyIntolerance (SNOMED)
+//   Sumber  : datadaftarri_json: AnamnesaRi::alergi (Pengkajian Dokter) + kodingSatuSehat.alergi.alergenList
+//   Kirim   : AllergyIntoleranceTrait::createAllergyIntolerance + C10AllergyIntoleranceSnomed → POST AllergyIntolerance · disimpan di satusehat.allergyId, allergyIds
+//   Urutan  : #14 sesudah Encounter
 // Kirim Alergi (AllergyIntolerance) — RI, Playbook RI bab 3c (port RJ), disamakan dgn alur apikesehatan.com.
 // Sumber: Pengkajian Dokter (AnamnesaRi::alergi) + kodingSatuSehat.alergi.alergenList (layar Coding) —
 //   Pengkajian Dokter belum mengisi alergi → DILEWATI (bukan dianggap "tidak ada alergi")

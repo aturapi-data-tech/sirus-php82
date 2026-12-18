@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-radiologi.blade.php
+// SATUSEHAT · Peta 4. Penunjang → ServiceRequest → ImagingStudy → Observation → DiagnosticReport (radiologi)
+//   Sumber  : rstxn_rjrads kunjungan + studi PACS Orthanc, bukan JSON EMR
+//   Kirim   : ServiceRequestTrait::postServiceRequest + ImagingStudyTrait::postImagingStudy + ObservationTrait + DiagnosticReportTrait → POST · disimpan di satusehat.radServiceRequestIds/radImagingStudyIds/radObservationIds/radDiagnosticReportIds/radKirim
+//   Urutan  : sesudah lab
 // Step 10: Kirim Penunjang Radiologi — ServiceRequest (order) + DiagnosticReport (pelaporan).
 //
 // GAP: master radiologi (rsmst_radiologis) TAK punya kode LOINC/ICD-9, hasil = PDF upload

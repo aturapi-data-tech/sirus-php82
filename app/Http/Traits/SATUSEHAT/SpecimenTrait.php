@@ -2,6 +2,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 4. Penunjang → Specimen (jenis sampel lab)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : order lab dari pemanggil → postSpecimen() POST · getSpecimen() / searchSpecimen() GET
+// │ Menunjuk ke : Patient (subject) · ServiceRequest (request) · Organization (identifier.assigner)
+// │ Urutan kirim: sesudah ServiceRequest lab; sebelum Observation hasil & DiagnosticReport
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-lab
+// │ Catatan     : jenis sampel dari pemanggil — saat ini kartu lab selalu mengirim darah (119297000)
+// └─────────────────────────────────────────────────────────────────────────
+
 use Carbon\Carbon;
 
 trait SpecimenTrait

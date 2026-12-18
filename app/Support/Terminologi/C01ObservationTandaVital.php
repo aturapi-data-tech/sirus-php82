@@ -2,6 +2,15 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → Observation.code (LOINC tanda vital, kategori vital-signs)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : pemeriksaan.tandaVital (RJ) · observasi tanda vital (RI/UGD)
+// │               → kode LOINC + satuan per parameter TTV
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-observation, coding-pemeriksaan-rj|ugd|ri,
+// │               Z01TampilanCodingObservasi
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * SUMBER TUNGGAL kode LOINC tanda vital RJ (Observation SATUSEHAT) — dipakai sender
  * kirim-observation RJ DAN layar Coding SATUSEHAT (coding-pemeriksaan-rj), supaya kode yang

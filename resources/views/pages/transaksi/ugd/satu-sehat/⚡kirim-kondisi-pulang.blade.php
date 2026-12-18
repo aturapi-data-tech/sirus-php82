@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-kondisi-pulang.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition kondisi saat meninggalkan RS (problem-list-item, SNOMED)
+//   Sumber  : datadaftarugd_json.perencanaan.kondisiPulang.kondisiPulang (+ pengkajianMedis.selesaiPemeriksaan, taskIdPelayanan)
+//   Kirim   : ConditionTrait::createKondisiPulang + C09ConditionKondisiPulang → POST Condition · disimpan di satusehat.kondisiPulangId
+//   Urutan  : sesudah perencanaan-pulang, sebelum encounter-selesai
 // Kirim Kondisi Saat Meninggalkan Rumah Sakit (Condition / problem-list-item, SNOMED CT) — UGD,
 // Playbook IGD bab 25, WAJIB. Pola kirim-chief-complaint. Sumber: perencanaan.kondisiPulang.kondisiPulang
 // (pilihan dokter di EMR) → kode tetap dari App\Support\Terminologi\C09ConditionKondisiPulang (tanpa coding).

@@ -3,6 +3,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 1. Master → Patient (identifier NIK / NIK ibu / BPJS)
+// │ Jalur       : RJ · UGD · RI (lewat IHS pasien di rsmst_pasiens.patient_uuid)
+// │ Arah data   : data Master Pasien → createPatient() POST · updatePatient() PUT
+// │               · searchPatient() GET Patient?identifier=…
+// │ Menunjuk ke : — (master, tidak menunjuk resource lain)
+// │ Urutan kirim: PALING AWAL: IHS pasien wajib ada sebelum Encounter
+// │ Dipakai oleh: App\Support\IhsPasienSatuSehat (Master Pasien & kartu kirim-encounter)
+// └─────────────────────────────────────────────────────────────────────────
+
 trait PatientTrait
 {
     use SatuSehatTrait;

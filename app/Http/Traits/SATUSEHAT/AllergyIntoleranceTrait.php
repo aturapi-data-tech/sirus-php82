@@ -2,6 +2,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → AllergyIntolerance (SNOMED alergen / 716186003 tidak ada alergi)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : node JSON alergi kunjungan (dirakit kartu kirim-allergy)
+// │               → createAllergyIntolerance() → POST AllergyIntolerance
+// │ Menunjuk ke : Patient (patient) · Encounter (encounter) · Practitioner (recorder)
+// │ Urutan kirim: sesudah Encounter
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-allergy
+// │ Catatan     : category WAJIB (10075), juga untuk "tidak ada alergi"
+// └─────────────────────────────────────────────────────────────────────────
 
 trait AllergyIntoleranceTrait
 {

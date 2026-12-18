@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-procedure.blade.php
+// SATUSEHAT · Peta 3. Klinis → Procedure (ICD-9-CM)
+//   Sumber  : procedure[] (procedureId, procedureDesc)
+//   Kirim   : ProcedureTrait::createProcedure → POST Procedure · disimpan di satusehat.procedureIds
+//   Urutan  : sesudah head-to-toe
 // Step 4: Kirim Tindakan ICD-9
 
 use Livewire\Component;

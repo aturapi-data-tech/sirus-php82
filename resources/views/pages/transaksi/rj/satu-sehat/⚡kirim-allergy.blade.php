@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-allergy.blade.php
+// SATUSEHAT · Peta 3. Klinis → AllergyIntolerance (SNOMED)
+//   Sumber  : anamnesa.alergi (tidak ada alergi / daftar alergen ber-kode)
+//   Kirim   : AllergyIntoleranceTrait::createAllergyIntolerance + C10AllergyIntoleranceSnomed → POST AllergyIntolerance · disimpan di satusehat.allergyId/allergyIds
+//   Urutan  : sesudah riwayat-perjalanan
 // Step 7: Kirim Alergi (AllergyIntolerance) — Playbook RJ bab 3c, disamakan dgn alur apikesehatan.com.
 // Sumber: anamnesa.alergi —
 //   "Tidak ada alergi" → satu pernyataan 716186003 (milik EMR)              → satusehat.allergyId

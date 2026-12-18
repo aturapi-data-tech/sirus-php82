@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-chief-complaint.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition keluhan utama (kategori chief-complaint, SNOMED)
+//   Sumber  : datadaftarugd_json.anamnesa.keluhanUtama (snomedCode, snomedDisplay*)
+//   Kirim   : ConditionTrait::createChiefComplaint → POST Condition · disimpan di satusehat.chiefComplaintId
+//   Urutan  : sesudah medication-request
 // Kirim Keluhan Utama (Condition / kategori kemkes chief-complaint, SNOMED CT) — UGD, Playbook IGD 4a.
 // Port dari RJ. Sumber: anamnesa.keluhanUtama.{keluhanUtama, snomedCode, snomedDisplayEn, snomedDisplayId}.
 

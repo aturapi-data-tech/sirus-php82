@@ -3,7 +3,14 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
-
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 1. Master → Organization (RS, unit)
+// │ Jalur       : — (master, bukan per kunjungan)
+// │ Arah data   : data unit dari pemanggil → createOrganization() → POST Organization;
+// │               searchOrganization() GET · updateOrganization() PUT
+// │ Menunjuk ke : Organization (partOf, induk)
+// │ Dipakai oleh: — belum ada pemakai; id organisasi RS diambil dari config satusehat.organization_id
+// └─────────────────────────────────────────────────────────────────────────
 
 trait OrganizationTrait
 {

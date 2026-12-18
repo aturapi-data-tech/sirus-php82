@@ -2,6 +2,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → MedicationStatement (riwayat obat, KFA)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : anamnesa riwayat pengobatan JSON EMR dari kartu kirim-riwayat-pengobatan
+// │               → createMedicationStatement() → POST MedicationStatement
+// │ Menunjuk ke : Patient (subject) · Encounter (context) · Practitioner (informationSource)
+// │ Urutan kirim: sesudah Encounter
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-riwayat-pengobatan
+// └─────────────────────────────────────────────────────────────────────────
+
 trait MedicationStatementTrait
 {
     use SatuSehatTrait;

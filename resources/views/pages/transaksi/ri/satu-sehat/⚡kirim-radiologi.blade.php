@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-radiologi.blade.php
+// SATUSEHAT · Peta 4. Penunjang → ServiceRequest → ImagingStudy → Observation → DiagnosticReport (radiologi)
+//   Sumber  : rstxn_riradiologs (rihdr_no) JOIN rsmst_radiologis (loinc_code) + PACS Orthanc — bukan JSON
+//   Kirim   : ServiceRequestTrait + ImagingStudyTrait + OrthancTrait + ObservationTrait + DiagnosticReportTrait + PenunjangKirimTrait → POST · disimpan di satusehat.radServiceRequestIds, radImagingStudyIds, radObservationIds, radDiagnosticReportIds, radKirim
+//   Urutan  : #18 sesudah Encounter
 // Kirim Penunjang Radiologi RI — ServiceRequest + DiagnosticReport.
 // Sumber order: rstxn_riradiologs (rihdr_no) ⋈ rsmst_radiologis (rad_desc, loinc_code).
 // LOINC: pakai rsmst_radiologis.loinc_code bila terisi, else generik 18748-4.

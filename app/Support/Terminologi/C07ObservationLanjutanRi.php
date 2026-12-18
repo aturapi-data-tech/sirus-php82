@@ -2,6 +2,15 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → Observation (oksigen, output cairan) + 5. Obat → MedicationAdministration
+// │ Jalur       : RI · UGD (pemberian obat)
+// │ Arah data   : observasi.obatDanCairan · observasi.pemakaianOksigen · observasi.pengeluaranCairan
+// │               → rute/dosis MedicationAdministration, Observation oksigen & output
+// │ Dipakai oleh: ri/satu-sehat/⚡kirim-observasi-lanjutan, ugd/⚡kirim-pemberian-obat,
+// │               Z01TampilanCodingObservasi
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * Pemetaan Observasi Lanjutan RI (EMR) → payload FHIR SATUSEHAT.
  *

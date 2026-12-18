@@ -1,5 +1,10 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-telaah-resep.blade.php
+// SATUSEHAT · Peta 5. Obat → QuestionnaireResponse telaah resep (Q0007)
+//   Sumber  : datadaftarugd_json.telaahResep + satusehat.medicationRequestIds
+//   Kirim   : QuestionnaireResponseTrait::createQuestionnaireResponse + E04QuestionnaireResponseQ0007 → POST QuestionnaireResponse
+//             · disimpan di satusehat.telaahResepQuestionnaireId
+//   Urutan  : sesudah status-psikologis; WAJIB sesudah medication-request
 // Kirim Telaah Resep sebagai QuestionnaireResponse Q0007.
 //
 // Sumber: datadaftarugd_json -> telaahResep (15 butir, diisi apoteker di

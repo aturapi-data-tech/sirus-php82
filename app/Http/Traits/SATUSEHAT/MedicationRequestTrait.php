@@ -2,6 +2,17 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 5. Obat → MedicationRequest (resep, Medication KFA contained)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : e-resep JSON (non-racikan & racikan) + KFA master obat
+// │               → createMedicationRequest() → POST MedicationRequest
+// │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (requester)
+// │ Urutan kirim: sesudah Encounter; sebelum MedicationDispense
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-medication-request
+// │ Terminologi : E01MedicationKfa, E02MedicationCompoundKfa, E03MedicationRequestItem
+// └─────────────────────────────────────────────────────────────────────────
+
 trait MedicationRequestTrait
 {
     use SatuSehatTrait;

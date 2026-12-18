@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-resume-medis.blade.php
+// SATUSEHAT · Peta 7. Dokumen → Composition (Resume Medis)
+//   Sumber  : id resource terkirim di node satusehat + anamnesa/diagnosis/procedure untuk narasi
+//   Kirim   : CompositionTrait::createComposition + G01CompositionResumeMedis → POST Composition · disimpan di satusehat.compositionId
+//   Urutan  : PALING AKHIR, sesudah encounter-selesai (finished)
 // Step 13 (penutup): Kirim Resume Medis (Composition) — playbook Bab 28, docs §9.4.
 //
 // Composition adalah INDEKS: isinya referensi resource yang sudah dikirim kartu-kartu

@@ -2,6 +2,14 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → ClinicalImpression.prognosisCodeableConcept (SNOMED; code 20481000)
+// │ Jalur       : RJ · RI
+// │ Arah data   : perencanaan.prognosis.prognosis → kode SNOMED prognosis
+// │ Dipakai oleh: rj|ri/satu-sehat/⚡kirim-prognosis, rm-perencanaan-rj|ri (pilihan EMR),
+// │               coding-perencanaan-rj|ri
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * Prognosis (Playbook RJ bab 22) — SUMBER TUNGGAL pilihan EMR (perencanaan.prognosis.prognosis),
  * tampilan Coding SATUSEHAT, dan sender kirim-prognosis. Dikirim sebagai ClinicalImpression code

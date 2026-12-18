@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-prognosis.blade.php
+// SATUSEHAT · Peta 3. Klinis → ClinicalImpression (prognosis, code 20481000 + SNOMED)
+//   Sumber  : perencanaan.prognosis
+//   Kirim   : ClinicalImpressionTrait::createClinicalImpression + C11ClinicalImpressionPrognosis → POST ClinicalImpression · disimpan di satusehat.prognosisId
+//   Urutan  : sesudah telaah-resep
 // Step 22: Kirim Prognosis (ClinicalImpression) — Playbook RJ bab 22. Pola alur apikesehatan.com
 // (code 20481000 Determination of prognosis + prognosisCodeableConcept), TAPI kode pilihannya dari
 // App\Support\Terminologi\C11ClinicalImpressionPrognosis — kode mereka salah arti. Sumber: perencanaan.prognosis

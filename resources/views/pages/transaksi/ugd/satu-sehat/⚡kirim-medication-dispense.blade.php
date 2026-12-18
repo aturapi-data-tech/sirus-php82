@@ -1,5 +1,10 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-medication-dispense.blade.php
+// SATUSEHAT · Peta 5. Obat → MedicationDispense
+//   Sumber  : datadaftarugd_json.eresep + taskIdPelayanan (taskId6/taskId7) + satusehat.medicationRequestItems
+//   Kirim   : MedicationDispenseTrait::createMedicationDispense + E03MedicationRequestItem / E02MedicationCompoundKfa → POST MedicationDispense
+//             · disimpan di satusehat.medicationDispenseIds
+//   Urutan  : sesudah allergy; WAJIB sesudah medication-request
 // Step 6: Kirim Obat Diserahkan (MedicationDispense). MVP dari eresep; WAJIB Resep dikirim dulu.
 
 use Livewire\Component;

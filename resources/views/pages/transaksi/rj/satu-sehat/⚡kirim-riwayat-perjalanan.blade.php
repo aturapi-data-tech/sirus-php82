@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-riwayat-perjalanan.blade.php
+// SATUSEHAT · Peta 3. Klinis → ClinicalImpression (riwayat perjalanan penyakit, SNOMED 312850006)
+//   Sumber  : anamnesa.riwayatPenyakitSekarangUmum.riwayatPenyakitSekarangUmum
+//   Kirim   : ClinicalImpressionTrait::createClinicalImpression → POST ClinicalImpression · disimpan di satusehat.riwayatPerjalananId
+//   Urutan  : sesudah riwayat-pengobatan
 // Step 6f: Kirim Riwayat Perjalanan Penyakit (ClinicalImpression) — Playbook RJ bab 6, disamakan dgn
 // alur apikesehatan.com: status completed, code SNOMED 312850006 (H/O: Disorder), summary = narasi.
 // Sumber narasi: teks Riwayat Penyakit Sekarang di anamnesa EMR (tanpa isian baru).

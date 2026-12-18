@@ -3,6 +3,15 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 1. Master → Practitioner (identifier NIK / IBP / SIPP)
+// │ Jalur       : — (master; IHS dokter disimpan di rsmst_doctors.dr_uuid)
+// │ Arah data   : Master Dokter → searchPractitioner() GET · createPractitioner() POST
+// │               · updatePractitioner() PUT
+// │ Menunjuk ke : — (master)
+// │ Urutan kirim: sebelum kunjungan: IHS dokter wajib ada untuk Encounter.participant
+// │ Dipakai oleh: master/master-dokter/⚡master-dokter-actions
+// └─────────────────────────────────────────────────────────────────────────
 
 trait PractitionerTrait
 {

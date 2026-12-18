@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-resume-medis.blade.php
+// SATUSEHAT · Peta 7. Dokumen → Composition (18842-5 Discharge summary)
+//   Sumber  : datadaftarri_json.satusehat (id semua resource terkirim) + perencanaan.tindakLanjut, procedure
+//   Kirim   : CompositionTrait::createComposition + G01CompositionResumeMedis → POST Composition · disimpan di satusehat.compositionId
+//   Urutan  : PALING AKHIR, sesudah encounter-selesai & episode-selesai
 // Kirim Resume Medis RI (Composition, type 18842-5 Discharge summary) — Playbook RI bab 29, docs §9.4.
 // Port kartu RJ: jalur 'ri' di G01CompositionResumeMedis, identifier 'RI-{riHdrNo}' (nomor RI bisa sama dgn nomor RJ).
 //

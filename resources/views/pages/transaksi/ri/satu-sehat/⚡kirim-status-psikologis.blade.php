@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-status-psikologis.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation (survey, LOINC 8693-4)
+//   Sumber  : datadaftarri_json: AnamnesaRi::statusEmosional (Pengkajian Awal perawat)
+//   Kirim   : ObservationTrait::createObservation + C04ObservationStatusPsikologis → POST Observation · disimpan di satusehat.statusPsikologisIds
+//   Urutan  : #21 sesudah Encounter
 // Kirim Pemeriksaan Psikologis (Observation survey) — RI, Playbook RI bab 5b (port RJ bab 5).
 // Sumber: Pengkajian Awal perawat — status emosional (satu pilihan, AnamnesaRi::statusEmosional) →
 // C04ObservationStatusPsikologis::aktifRi(): code LOINC 8693-4 Mental status, value SNOMED. "Lainnya" tak berkode →

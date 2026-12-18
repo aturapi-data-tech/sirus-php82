@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-medication-request.blade.php
+// SATUSEHAT · Peta 5. Obat → MedicationRequest (KFA; non-racikan + racikan)
+//   Sumber  : datadaftarri_json.eresepHdr[] (eresep[] & racikan), KFA dari immst_products
+//   Kirim   : MedicationRequestTrait::createMedicationRequest + E01MedicationKfa + E02MedicationCompoundKfa → POST MedicationRequest · disimpan di satusehat.medicationRequestIds, medicationRequestItems
+//   Urutan  : #7 sesudah Encounter; WAJIB sebelum medication-dispense & observasi-lanjutan
 // Step 6 (RI): Kirim Resep Obat (MedicationRequest).
 //
 // Sumber = datadaftarri_json → eresepHdr[].eresep[] (obat non-racikan).

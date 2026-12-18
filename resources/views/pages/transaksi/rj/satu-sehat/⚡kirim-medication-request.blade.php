@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-medication-request.blade.php
+// SATUSEHAT · Peta 5. Obat → MedicationRequest (KFA; racikan = compound)
+//   Sumber  : eresep (non-racikan) + eresepRacikan, kode KFA dari immst_products
+//   Kirim   : MedicationRequestTrait::createMedicationRequest + E01MedicationKfa + E02MedicationCompoundKfa → POST MedicationRequest · disimpan di satusehat.medicationRequestIds/medicationRequestItems
+//   Urutan  : sesudah procedure; WAJIB sebelum medication-dispense & telaah-resep
 // Step 7: Kirim Resep Obat (MedicationRequest)
 
 use Livewire\Component;

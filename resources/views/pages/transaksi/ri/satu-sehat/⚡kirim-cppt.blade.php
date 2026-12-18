@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-cppt.blade.php
+// SATUSEHAT · Peta 3. Klinis → ClinicalImpression (asesmen A pada CPPT)
+//   Sumber  : datadaftarri_json.cppt[] (1 entri = 1 ClinicalImpression, cpptId UUID)
+//   Kirim   : ClinicalImpressionTrait::createClinicalImpression → POST ClinicalImpression · disimpan di satusehat.cpptClinicalImpressionIds
+//   Urutan  : #19 sesudah Encounter
 // Kirim CPPT (SOAP) → ClinicalImpression (asesmen "A") — RI.
 //
 // Sumber = datadaftarri_json → cppt[] (multi-entri, tiap entri punya cpptId UUID stabil).

@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-condition.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition (ICD-10, final diagnosis)
+//   Sumber  : diagnosis[] (icdX ?? diagId, diagDesc)
+//   Kirim   : ConditionTrait::createFinalDiagnosis → POST Condition · disimpan di satusehat.conditionIds
+//   Urutan  : sesudah encounter (wajib ada sebelum encounter-selesai, Rule 10457)
 // Step 2: Kirim Diagnosa ICD-10
 
 use Livewire\Component;

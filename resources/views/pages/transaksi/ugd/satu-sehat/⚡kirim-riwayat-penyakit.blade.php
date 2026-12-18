@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-riwayat-penyakit.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition riwayat penyakit (previous-condition, SNOMED)
+//   Sumber  : datadaftarugd_json.anamnesa.riwayatPenyakitSekarangUmum.snomedList[] · anamnesa.riwayatPenyakitDahulu.snomedList[]
+//   Kirim   : ConditionTrait::createRiwayatPenyakitPribadi → POST Condition · disimpan di satusehat.riwayatPenyakitSekarangIds/riwayatPenyakitDahuluIds
+//   Urutan  : sesudah chief-complaint
 // Kirim Riwayat Penyakit (Condition / previous-condition, SNOMED CT) — UGD, Playbook IGD bab 4b (port RJ 3d).
 // Pola kirim-keluhan-penyerta. Sumber (diisi di layar Coding SATUSEHAT):
 //   anamnesa.riwayatPenyakitSekarangUmum.snomedList[] → active   + onsetPeriod.start

@@ -3,6 +3,21 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 2. Encounter → Encounter (kunjungan: pusat semua data)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : JSON kunjungan + IHS master (pasien, dokter, poli/kamar) dari kartu pemanggil
+// │               → createNewEncounter() POST · startRoomEncounter()/tambahStatusEncounter() PUT
+// │               · siapkanFinishEncounter() lalu PUT finished
+// │ Menunjuk ke : Patient (subject) · Practitioner (participant) · Location (location)
+// │               · Organization (serviceProvider) · ServiceRequest (basedOn)
+// │               · Condition (diagnosis, saat finish)
+// │ Urutan kirim: PERTAMA (create); finish sesudah Condition, sebelum Composition
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-encounter, ri/⚡kirim-episode
+// │ Terminologi : B01EncounterNovelty (status pengunjung), B02EncounterDischargeDisposition
+// │ Catatan     : identifier WAJIB stabil (RJ-/UGD-/RI-{no}); statusHistory start+end (10122)
+// └─────────────────────────────────────────────────────────────────────────
+
 trait EncounterTrait
 {
     use SatuSehatTrait;

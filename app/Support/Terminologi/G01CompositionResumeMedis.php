@@ -2,6 +2,15 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 7. Dokumen → Composition.section[] (Resume Medis, LOINC)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : node satusehat kunjungan (id resource yang sudah terkirim)
+// │               → susunan section + entry per jalur
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-resume-medis, CompositionTrait
+// │ Catatan     : susunan section RJ/UGD/RI berbeda — jangan disamakan
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * Definisi section Resume Medis (Composition) SATUSEHAT, per jalur layanan.
  *

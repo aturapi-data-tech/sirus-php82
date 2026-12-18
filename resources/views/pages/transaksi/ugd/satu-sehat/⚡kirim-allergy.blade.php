@@ -1,5 +1,10 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-allergy.blade.php
+// SATUSEHAT · Peta 3. Klinis → AllergyIntolerance (SNOMED)
+//   Sumber  : datadaftarugd_json.anamnesa.alergi
+//   Kirim   : AllergyIntoleranceTrait::createAllergyIntolerance + C10AllergyIntoleranceSnomed → POST AllergyIntolerance
+//             · disimpan di satusehat.allergyId/allergyIds
+//   Urutan  : sesudah riwayat-perjalanan
 // Kirim Alergi (AllergyIntolerance) — UGD, Playbook IGD bab 4c (port RJ 3c), disamakan dgn alur apikesehatan.com.
 // Sumber: anamnesa.alergi —
 //   "Tidak ada alergi" → satu pernyataan 716186003 (milik EMR)              → satusehat.allergyId

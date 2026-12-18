@@ -2,6 +2,18 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 5. Obat → MedicationAdministration (obat diberikan, Medication KFA contained)
+// │ Jalur       : UGD · RI
+// │ Arah data   : pemberian obat & cairan (observasi) JSON EMR + KFA master obat
+// │               → createMedicationAdministration() → POST MedicationAdministration
+// │ Menunjuk ke : Patient (subject) · Encounter (context) · MedicationRequest (request)
+// │               · Practitioner (performer.actor) · Organization (Medication.manufacturer)
+// │ Urutan kirim: sesudah Encounter (dan MedicationRequest bila ada)
+// │ Dipakai oleh: ri/satu-sehat/⚡kirim-observasi-lanjutan, ugd/satu-sehat/⚡kirim-pemberian-obat
+// │ Terminologi : C07ObservationLanjutanRi
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * FHIR MedicationAdministration (SATUSEHAT) — obat/cairan yang BENAR-BENAR DIBERIKAN
  * ke pasien (beda dari MedicationRequest = diresepkan, MedicationDispense = diserahkan).

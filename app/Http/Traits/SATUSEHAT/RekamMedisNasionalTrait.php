@@ -2,6 +2,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : — (alat bantu: SSRME v2, membaca rekam medis nasional, bukan mengirim resource)
+// │ Jalur       : RJ · UGD · RI (tombol di EMR)
+// │ Arah data   : IHS pasien + IHS dokter → POST ssrme/v2/ntl/chl (persetujuan)
+// │               → POST ssrme/v2/ntl/shl (tautan baca)
+// │ Menunjuk ke : — (body memuat patient_id, practitioner_id, organisasi dari config)
+// │ Dipakai oleh: components/rekam-medis/rekam-medis-nasional/rekam-medis-nasional-actions
+// │ Catatan     : token & URL tautan disamarkan di log, tidak disimpan di DB
+// └─────────────────────────────────────────────────────────────────────────
+
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;

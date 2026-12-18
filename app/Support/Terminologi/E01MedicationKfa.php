@@ -2,6 +2,16 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 5. Obat → Medication.code (KFA, sys-ids.kemkes.go.id/kfa)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : e-resep non-racikan (EresepJson::lembar) · immst_products.product_id_satusehat
+// │               → daftar obat ber-KFA + signa + waktu lembar
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-medication-request, ri/⚡kirim-medication-dispense,
+// │               coding-anamnesa-rj|ugd|ri, RiwayatPengobatan, E03MedicationRequestItem
+// │ Catatan     : JSON e-resep tak menyimpan KFA — selalu lookup master lewat productId
+// └─────────────────────────────────────────────────────────────────────────
+
 use App\Support\EresepJson;
 use Illuminate\Support\Facades\DB;
 

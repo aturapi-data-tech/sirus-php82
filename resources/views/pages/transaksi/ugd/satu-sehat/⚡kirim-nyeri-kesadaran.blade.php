@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-nyeri-kesadaran.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation skala nyeri & tingkat kesadaran
+//   Sumber  : datadaftarugd_json.penilaian.nyeri[] · screening.kesadaran
+//   Kirim   : ObservationTrait::createObservation + C03ObservationNyeriKesadaran → POST Observation · disimpan di satusehat.nyeriKesadaranObservationIds
+//   Urutan  : sesudah penilaian
 // Kirim Skala Nyeri (multi-entri) + Tingkat Kesadaran sebagai Observation.
 //
 // Sumber data — DUA node berbeda, keduanya sudah diisi petugas dan selama ini

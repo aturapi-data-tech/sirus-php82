@@ -2,6 +2,16 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → Observation.code + value (LOINC/SNOMED skala nyeri & kesadaran)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : penilaian.nyeri[] · pemeriksaan.tandaVital.tingkatKesadaran (cadangan screening.kesadaran)
+// │               → Observation NRS/BPS/NIPS dan tingkat kesadaran
+// │ Dipakai oleh: rj|ugd/satu-sehat/⚡kirim-nyeri-kesadaran, ri/⚡kirim-observation,
+// │               ugd/⚡kirim-kedatangan, coding-pemeriksaan-rj|ugd|ri
+// │ Catatan     : kode hanya dari contoh Postman resmi; skala tanpa kode dilaporkan, bukan ditebak
+// └─────────────────────────────────────────────────────────────────────────
+
 use App\Support\Options\NyeriOptions;
 
 /**

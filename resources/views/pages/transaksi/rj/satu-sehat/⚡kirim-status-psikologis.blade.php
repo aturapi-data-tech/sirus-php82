@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-status-psikologis.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation (survey, LOINC 8693-4 + SNOMED)
+//   Sumber  : anamnesa.statusPsikologis
+//   Kirim   : ObservationTrait::createObservation + C04ObservationStatusPsikologis → POST Observation · disimpan di satusehat.statusPsikologisIds
+//   Urutan  : sesudah nyeri-kesadaran
 // Step 5: Kirim Pemeriksaan Fungsional — Status Psikologis (Observation survey) — Playbook RJ bab 5.
 // Sumber: anamnesa.statusPsikologis (toggle EMR) → App\Support\Terminologi\C04ObservationStatusPsikologis: satu
 // Observation per status dicentang, code LOINC 8693-4 Mental status, value SNOMED, catatan dari

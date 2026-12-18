@@ -2,6 +2,15 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 5. Obat → Medication.ingredient[] (KFA per bahan, racikan / compound)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : e-resep racikan (EresepJson) · immst_products.product_id_satusehat
+// │               → grup racikan siap kirim + bahan yang menghalangi
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-medication-request, rj|ugd/⚡kirim-medication-dispense,
+// │               MedicationRequestTrait, MedicationDispenseTrait, E03MedicationRequestItem
+// └─────────────────────────────────────────────────────────────────────────
+
 use App\Support\EresepJson;
 use Illuminate\Support\Facades\DB;
 

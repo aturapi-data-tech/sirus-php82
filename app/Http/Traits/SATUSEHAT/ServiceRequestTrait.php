@@ -2,6 +2,18 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 4. Penunjang → ServiceRequest lab/radiologi; 6. Rencana → ServiceRequest kontrol/rujukan
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : order lab/radiologi, rencana tindak lanjut, tautan rujukan (dari pemanggil)
+// │               → postServiceRequest() POST · getServiceRequest() / searchServiceRequest() GET
+// │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (requester, performer)
+// │ Urutan kirim: sesudah Encounter; sebelum Specimen / ImagingStudy / Observation hasil
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-lab · kirim-radiologi · kirim-rencana-tindak-lanjut;
+// │               RujukanIgdTrait · RujukanRawatInapTrait · KirimRawatJalanTrait (lama)
+// │               · App\Support\PenanggungJawabPenunjang
+// └─────────────────────────────────────────────────────────────────────────
+
 trait ServiceRequestTrait
 {
     use SatuSehatTrait;

@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-observation.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation (LOINC tanda vital, vital-signs)
+//   Sumber  : pemeriksaan.tandaVital, pemeriksaan.nutrisi
+//   Kirim   : ObservationTrait::createObservation + C01ObservationTandaVital → POST Observation · disimpan di satusehat.observationIds
+//   Urutan  : sesudah condition
 // Step 3: Kirim Tanda Vital
 
 use Livewire\Component;

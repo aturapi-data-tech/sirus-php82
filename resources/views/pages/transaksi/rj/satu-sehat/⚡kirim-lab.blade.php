@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-lab.blade.php
+// SATUSEHAT · Peta 4. Penunjang → ServiceRequest → Specimen → Observation → DiagnosticReport (lab)
+//   Sumber  : lbtxn_checkuphdrs/lbtxn_checkupdtls kunjungan (hasil lab), bukan JSON EMR
+//   Kirim   : ServiceRequestTrait::postServiceRequest + SpecimenTrait::postSpecimen + ObservationTrait + DiagnosticReportTrait (PenunjangKirimTrait cari ulang via identifier) → POST · disimpan di satusehat.labServiceRequestIds/labSpecimenIds/labObservationIds/labDiagnosticReportIds/labKirim
+//   Urutan  : sesudah medication-dispense
 // Step 9: Kirim Penunjang Lab — rantai ServiceRequest → Specimen → Observation(laboratory) → DiagnosticReport.
 //
 // Sumber (DB, bukan JSON): lbtxn_checkuphdrs(ref_no=rj_no) → lbtxn_checkupdtls(clabitem_id, lab_result)

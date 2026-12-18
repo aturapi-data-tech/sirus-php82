@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-kondisi-pulang.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition (problem-list-item, kondisi saat pulang SNOMED)
+//   Sumber  : perencanaan.kondisiPulang.kondisiPulang, taskIdPelayanan
+//   Kirim   : ConditionTrait::createKondisiPulang + C09ConditionKondisiPulang → POST Condition · disimpan di satusehat.kondisiPulangId
+//   Urutan  : sesudah rencana-tindak-lanjut, sebelum encounter-selesai
 // Step 24: Kirim Kondisi Saat Meninggalkan Fasyankes (Condition / problem-list-item, SNOMED CT) —
 // Playbook RJ bab 25, WAJIB. Pola kirim-chief-complaint. Sumber: perencanaan.kondisiPulang.kondisiPulang
 // (pilihan dokter di EMR) → kode tetap dari App\Support\Terminologi\C09ConditionKondisiPulang (tanpa coding).

@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-kedatangan.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation kedatangan IGD (LOINC 74286-6, OC000034, CTAS 75910-0)
+//   Sumber  : datadaftarugd_json.anamnesa.pengkajianPerawatan
+//   Kirim   : ObservationTrait::createObservation + C06ObservationKedatanganIgd → POST Observation · disimpan di satusehat.kedatanganIds
+//   Urutan  : sesudah Encounter (kedua)
 // Kirim Kedatangan Pasien IGD — Playbook IGD bab 3a–3c, tiga Observation (category survey):
 //   3a Sarana transportasi   pengkajianPerawatan.saranaTransportasiId/Desc/Ket → LOINC 74286-6, nilai SNOMED
 //   3b Surat pengantar rujukan pengkajianPerawatan.caraMasukIgd ('Rujuk' = ya)  → OC000034, valueBoolean

@@ -2,6 +2,15 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 5. Obat → MedicationDispense.authorizingPrescription (→ MedicationRequest)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : satusehat.medicationRequestItems (dicatat saat resep dikirim)
+// │               → pasangan obat ↔ id MedicationRequest untuk penyerahan
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-medication-dispense
+// │ Catatan     : bangunUlang() untuk kunjungan lama; jumlah tak cocok = ditolak
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * Peta item MedicationRequest: pasangan "obat mana → MedicationRequest yang mana".
  *

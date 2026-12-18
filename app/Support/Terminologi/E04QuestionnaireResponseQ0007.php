@@ -2,6 +2,14 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 5. Obat → QuestionnaireResponse (Questionnaire Q0007 telaah resep)
+// │ Jalur       : RJ · UGD
+// │ Arah data   : telaahResep (15 butir, diisi apoteker) → item[] QuestionnaireResponse
+// │ Dipakai oleh: rj|ugd/satu-sehat/⚡kirim-telaah-resep, QuestionnaireResponseTrait
+// │ Catatan     : RI belum punya kartu telaah resep (ceklis RI-17)
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * Pemetaan telaah resep SIMRS -> QuestionnaireResponse Q0007 SATUSEHAT.
  *

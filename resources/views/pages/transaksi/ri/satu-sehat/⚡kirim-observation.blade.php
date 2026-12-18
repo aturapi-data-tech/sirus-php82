@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-observation.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation (tanda vital, nyeri, kesadaran)
+//   Sumber  : datadaftarri_json.pengkajianAwalPasienRawatInap.bagian4PemeriksaanFisik + observasi.observasiLanjutan.tandaVital[]
+//   Kirim   : ObservationTrait::createObservation + C01ObservationTandaVital + C03ObservationNyeriKesadaran → POST Observation · disimpan di satusehat.observationIds, pemeriksaanAwalIds, tandaVitalLanjutanIds
+//   Urutan  : #5 sesudah Encounter
 // Step 5 (RI): Kirim Hasil Pemeriksaan Fisik (Observation) — Playbook RI bab 4 (boleh berulang). Dua sumber:
 //   pengkajianAwalPasienRawatInap.bagian4PemeriksaanFisik   pemeriksaan awal perawat (terisi ±85%):
 //       tandaVital (TD/nadi/suhu/RR/SpO2) + BB/TB + kesadaran neurologi     → satusehat.pemeriksaanAwalIds

@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-chief-complaint.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition (kategori chief-complaint, SNOMED)
+//   Sumber  : datadaftarri_json: AnamnesaRi::keluhanUtama (Pengkajian Dokter) + kodingSatuSehat.keluhanUtama
+//   Kirim   : ConditionTrait::createChiefComplaint → POST Condition · disimpan di satusehat.chiefComplaintId
+//   Urutan  : #8 sesudah Encounter; dipakai Encounter.diagnosis (CC) saat Selesai
 // Kirim Keluhan Utama (Condition / kategori kemkes chief-complaint, SNOMED CT) — RI, Playbook RI 3a (port RJ).
 // Teks: AnamnesaRi::keluhanUtama() — Pengkajian Dokter, cadangan Pengkajian Awal perawat.
 // Kode: kodingSatuSehat.keluhanUtama.{snomedCode, snomedDisplayEn, snomedDisplayId} (layar Coding SATUSEHAT RI).

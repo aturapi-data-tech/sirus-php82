@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-rencana-tindak-lanjut.blade.php
+// SATUSEHAT · Peta 6. Rencana → ServiceRequest (kontrol, 185389009 Follow-up visit)
+//   Sumber  : kontrol (SKDP): tglKontrol, drKontrol, poliKontrolDesc, catatan, noSKDPBPJS
+//   Kirim   : ServiceRequestTrait::postServiceRequest → POST ServiceRequest · disimpan di satusehat.rencanaTindakLanjutId
+//   Urutan  : sesudah prognosis
 // Step 23: Kirim Rencana Tindak Lanjut (ServiceRequest kontrol) — Playbook RJ bab 23, disamakan dgn
 // alur apikesehatan.com: category SNOMED 3457005 Patient referral, code 185389009 Follow-up visit
 // (diverifikasi tx.fhir.org), occurrenceDateTime = tanggal kontrol. Sumber: node kontrol (SKDP) —

@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-medication-dispense.blade.php
+// SATUSEHAT · Peta 5. Obat → MedicationDispense (KFA)
+//   Sumber  : datadaftarri_json.eresepHdr[].eresep[] + taskId6/taskId7 per lembar
+//   Kirim   : MedicationDispenseTrait::createMedicationDispense + E01MedicationKfa + E03MedicationRequestItem (authorizingPrescription) → POST MedicationDispense · disimpan di satusehat.medicationDispenseIds
+//   Urutan  : #15, WAJIB sesudah medication-request
 // Kirim Obat Diserahkan (MedicationDispense) — RI.
 //
 // Sumber = eresepHdr[].eresep[] (obat non-racikan), KFA via immst_products.

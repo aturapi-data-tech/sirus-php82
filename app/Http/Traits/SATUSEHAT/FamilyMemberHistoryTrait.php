@@ -2,6 +2,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → FamilyMemberHistory (SNOMED riwayat penyakit keluarga)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : anamnesa riwayat keluarga (snomedList) dari kartu kirim-riwayat-keluarga
+// │               → createFamilyMemberHistory() → POST FamilyMemberHistory
+// │ Menunjuk ke : Patient (patient)
+// │ Urutan kirim: bebas (tidak menunjuk Encounter)
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-riwayat-keluarga
+// └─────────────────────────────────────────────────────────────────────────
+
 use App\Support\RiwayatPenyakitKeluarga;
 
 trait FamilyMemberHistoryTrait

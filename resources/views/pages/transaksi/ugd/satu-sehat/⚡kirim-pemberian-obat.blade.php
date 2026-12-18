@@ -1,5 +1,10 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-pemberian-obat.blade.php
+// SATUSEHAT · Peta 5. Obat → MedicationAdministration (KFA)
+//   Sumber  : datadaftarugd_json.observasi.obatDanCairan.pemberianObatDanCairan[]
+//   Kirim   : MedicationAdministrationTrait::createMedicationAdministration + C07ObservationLanjutanRi → POST MedicationAdministration
+//             · disimpan di satusehat.pemberianObatIds
+//   Urutan  : sesudah medication-dispense
 // Kirim Pemberian Obat (MedicationAdministration, KFA) — UGD, Playbook IGD bab 21.
 // Sumber: observasi.obatDanCairan.pemberianObatDanCairan[] (modul Obat & Cairan UGD) — bentuknya SAMA
 // dengan RI, jadi dosis & rute memakai App\Support\Terminologi\C07ObservationLanjutanRi yang juga dipakai

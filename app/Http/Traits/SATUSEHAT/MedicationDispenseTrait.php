@@ -2,6 +2,19 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 5. Obat → MedicationDispense (obat diserahkan, Medication KFA contained)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : e-resep JSON + KFA master obat + id MedicationRequest tersimpan
+// │               → createMedicationDispense() → POST MedicationDispense
+// │ Menunjuk ke : Patient (subject) · Encounter (context) · Location (destination)
+// │               · MedicationRequest (authorizingPrescription) · performer · Organization
+// │ Urutan kirim: sesudah MedicationRequest
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-medication-dispense
+// │ Terminologi : E01MedicationKfa, E02MedicationCompoundKfa, E03MedicationRequestItem
+// │ Catatan     : obat kronis BPJS belum dipecah 7 hari INA-CBG + 23 hari apotek online
+// └─────────────────────────────────────────────────────────────────────────
+
 trait MedicationDispenseTrait
 {
     use SatuSehatTrait;

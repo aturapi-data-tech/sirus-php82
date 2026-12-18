@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-perencanaan-pulang.blade.php
+// SATUSEHAT · Peta 6. Rencana → CarePlan (736372004 Discharge care plan)
+//   Sumber  : datadaftarri_json.perencanaan.dischargePlanning
+//   Kirim   : CarePlanTrait::createCarePlanPemulangan → POST CarePlan · disimpan di satusehat.perencanaanPulangId
+//   Urutan  : #24 sesudah Encounter
 // Kirim Perencanaan Pemulangan Pasien (CarePlan, category 736372004 Discharge care plan) — RI, Playbook
 // RI bab 22b, disamakan dgn alur Rawat Inap apikesehatan.com. Sumber: perencanaan.dischargePlanning
 // (form multi-entri Discharge Planning RI): pelayanan berkelanjutan → activity ServiceRequest, alat bantu

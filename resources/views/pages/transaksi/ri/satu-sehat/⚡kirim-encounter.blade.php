@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-encounter.blade.php
+// SATUSEHAT · Peta 2. Encounter → Encounter (class IMP, lokasi = kamar)
+//   Sumber  : datadaftarri_json: entryDate, exitDate, roomId, drId, perencanaan.tindakLanjut; IHS pasien/dokter/kamar dari master
+//   Kirim   : EncounterTrait::createNewEncounter / startRoomEncounter / appendEncounterLocation + RujukanRawatInapTrait (basedOn dari IGD) → POST/PUT Encounter; bagian Selesai: siapkanFinishEncounter + B02EncounterDischargeDisposition → PUT finished · disimpan di satusehat.encounterId, encounterInProgress, encounterRooms, encounterFinished
+//   Urutan  : PERTAMA (#1); bagian Selesai sesudah kondisi-pulang (#28), sebelum episode-selesai
 //
 // Encounter Rawat Inap (class IMP). Port dari RJ (kirim-encounter RJ) dengan beda:
 //   - class_code = 'IMP' (inpatient), bukan 'AMB'

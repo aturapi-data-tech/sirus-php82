@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-condition.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition (diagnosis ICD-10)
+//   Sumber  : datadaftarugd_json.diagnosis[] (icdX/diagId, diagDesc)
+//   Kirim   : ConditionTrait::createFinalDiagnosis → POST Condition · disimpan di satusehat.conditionIds
+//   Urutan  : sesudah kedatangan; WAJIB sebelum encounter-selesai (Encounter.diagnosis)
 // Step 2: Kirim Diagnosa ICD-10 (UGD). Sumber JSON: dataDaftarUGD['diagnosis'][] { icdX/diagId, diagDesc }.
 
 use Livewire\Component;

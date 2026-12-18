@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-riwayat-keluarga.blade.php
+// SATUSEHAT · Peta 3. Klinis → FamilyMemberHistory (SNOMED)
+//   Sumber  : datadaftarugd_json.anamnesa.riwayatPenyakitKeluarga.snomedList[]
+//   Kirim   : FamilyMemberHistoryTrait::createFamilyMemberHistory → POST FamilyMemberHistory · disimpan di satusehat.riwayatPenyakitKeluargaIds
+//   Urutan  : sesudah riwayat-penyakit
 // Kirim Riwayat Penyakit Keluarga (FamilyMemberHistory, SNOMED CT) — UGD, Playbook IGD bab 4d (port RJ 3e).
 // Pola kirim-keluhan-penyerta. Sumber: anamnesa.riwayatPenyakitKeluarga.snomedList[] (baris dari
 // App\Support\RiwayatPenyakitKeluarga, diisi di layar Coding SATUSEHAT). Hasil:

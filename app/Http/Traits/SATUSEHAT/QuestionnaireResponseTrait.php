@@ -2,6 +2,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 5. Obat → QuestionnaireResponse (telaah resep Q0007)
+// │ Jalur       : RJ · UGD
+// │ Arah data   : pohon item dari E04QuestionnaireResponseQ0007 (telaah resep apotek)
+// │               → createQuestionnaireResponse() → POST QuestionnaireResponse
+// │ Menunjuk ke : Patient (subject, source) · Encounter (encounter) · Practitioner (author)
+// │ Urutan kirim: sesudah Encounter (dan resep / MedicationRequest)
+// │ Dipakai oleh: rj|ugd/satu-sehat/⚡kirim-telaah-resep
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * Pengirim QuestionnaireResponse ke SATUSEHAT.
  *

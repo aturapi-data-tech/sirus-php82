@@ -2,6 +2,15 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → Condition.code (SNOMED, kategori problem-list-item)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : perencanaan.kondisiPulang.kondisiPulang → kode SNOMED kondisi saat meninggalkan RS
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-kondisi-pulang, ConditionTrait,
+// │               rm-perencanaan-rj|ugd|ri (pilihan EMR), coding-perencanaan-rj|ugd|ri
+// │ Catatan     : 162668006 "Tidak stabil" belum ada (ceklis D3)
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * Kondisi Saat Meninggalkan Fasyankes (Playbook RJ bab 25) — SUMBER TUNGGAL pilihan EMR
  * (perencanaan.kondisiPulang.kondisiPulang), tampilan Coding SATUSEHAT, sender

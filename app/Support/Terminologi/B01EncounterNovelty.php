@@ -2,6 +2,15 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 2. Encounter → Encounter.extension (CodeSystem encounter-novelty)
+// │ Jalur       : RJ
+// │ Arah data   : datadaftarpolirj_json.passStatus · kunjunganId · postInap
+// │               → EncounterToFacility / EncounterToSpecialty / EncounterToEpisode
+// │ Dipakai oleh: EncounterTrait::pasangKebaruan() ← rj/satu-sehat/⚡kirim-encounter
+// │ Catatan     : tersimpan di satusehat.kebaruan; dipasang saat create & finish
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * B01EncounterNovelty — status pengunjung baru/lama pada Encounter SATUSEHAT.
  *

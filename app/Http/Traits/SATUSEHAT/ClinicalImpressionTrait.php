@@ -2,6 +2,19 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → ClinicalImpression (rasional klinis, prognosis, CPPT)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : node JSON EMR (riwayat perjalanan, prognosis, CPPT RI) dari kartu pemanggil
+// │               → createClinicalImpression() → POST ClinicalImpression
+// │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (assessor)
+// │               · Condition (problem)
+// │ Urutan kirim: sesudah Encounter dan Condition (problem merujuk id Condition)
+// │ Dipakai oleh: rj|ugd/satu-sehat/⚡kirim-clinical-impression, rj|ri/⚡kirim-prognosis,
+// │               rj|ugd|ri/⚡kirim-riwayat-perjalanan, ri/⚡kirim-cppt
+// │ Catatan     : belum memakai kode TK000056 (ceklis IGD-14 / RI-12)
+// └─────────────────────────────────────────────────────────────────────────
+
 trait ClinicalImpressionTrait
 {
     use SatuSehatTrait;

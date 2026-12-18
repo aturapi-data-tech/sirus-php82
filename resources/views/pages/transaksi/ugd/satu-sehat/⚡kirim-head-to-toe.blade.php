@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-head-to-toe.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation pemeriksaan fisik (kategori exam)
+//   Sumber  : datadaftarugd_json.pemeriksaan.anatomi
+//   Kirim   : ObservationTrait::createObservation + C02ObservationHeadToToe → POST Observation · disimpan di satusehat.headToToeIds
+//   Urutan  : sesudah observation
 // Kirim Pemeriksaan Fisik Head to Toe (Observation kategori exam) — Playbook IGD bab Hasil Pemeriksaan Fisik.
 // Sumber: pemeriksaan.anatomi → App\Support\Terminologi\C02ObservationHeadToToe: satu Observation per bagian yang
 // diperiksa, nilai teks di valueString. Hasil: satusehat.headToToeIds = [kunci anatomi => id]. OPSIONAL.

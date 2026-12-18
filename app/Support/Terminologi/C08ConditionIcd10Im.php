@@ -2,6 +2,14 @@
 
 namespace App\Support\Terminologi;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → Condition.code (penanda ICD-10 Indonesian Modification)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : rsmst_mstdiags (kode IM) → ya/tidak IM untuk satu kode diagnosa
+// │ Dipakai oleh: rj|ugd|ri/idrg/⚡kirim-diagnosa-inacbg, lov-diagnosa (blockIm)
+// │ Catatan     : kode IM dipakai iDRG tetapi ditolak E-Klaim INACBG
+// └─────────────────────────────────────────────────────────────────────────
+
 use Illuminate\Support\Facades\DB;
 
 /**

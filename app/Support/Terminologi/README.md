@@ -23,7 +23,8 @@ PHP tidak menerima nama kelas yang diawali angka, karena itu nomor kelompok ditu
 
 Di dalam satu kelompok, urut per resource (mis. Klinis: Observation → Condition →
 AllergyIntolerance → ClinicalImpression). File baru: pilih kelompoknya, sisipkan dengan
-nomor berikutnya, tambahkan barisnya di bawah, dan tulis fungsi di komentar atas kelas.
+nomor berikutnya, tambahkan barisnya di bawah, dan pasang blok keterangan `┌─ SATUSEHAT`
+(Peta · Jalur · Arah data · Dipakai oleh · Catatan) tepat setelah `namespace`, seperti file lain.
 
 | File | Resource | Fungsi |
 |---|---|---|

@@ -2,6 +2,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : — (alat bantu: indeks kirim per order untuk 4. Penunjang)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : node JSON `satusehat.radKirim` / `labKirim` {order → sr, sp, obs, dr, is}
+// │               · id lama dipulihkan lewat GET {Resource}?identifier=…
+// │ Menunjuk ke : — (mencatat id ServiceRequest/Specimen/DiagnosticReport/ImagingStudy)
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-lab · kirim-radiologi
+// │ Catatan     : kirim ulang menyusul order yang bolong, tidak POST ulang yang sudah ada
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * Indeks kiriman penunjang PER ORDER — supaya kiriman ulang menyusul yang bolong,
  * bukan mengulang semuanya atau memblokir semuanya.

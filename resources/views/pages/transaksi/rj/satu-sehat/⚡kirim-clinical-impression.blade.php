@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-clinical-impression.blade.php
+// SATUSEHAT · Peta 3. Klinis → ClinicalImpression (asesmen SOAP)
+//   Sumber  : diagnosis[] + satusehat.chiefComplaintId
+//   Kirim   : ClinicalImpressionTrait::createClinicalImpression → POST ClinicalImpression · disimpan di satusehat.clinicalImpressionId
+//   Urutan  : sesudah radiologi
 // Step 11: Kirim Impresi Klinik (ClinicalImpression, asesmen "A" SOAP)
 //
 // CATATAN: EMR RJ tak punya satu field "narasi impresi"; penilaian = alat skoring.
