@@ -223,12 +223,11 @@ new class extends Component {
                                 Akun Kas yang Dapat Digunakan
                             </h3>
                             @if (count($userKasIds) > 0)
-                                {{-- ✅ Cabut semua: x-danger-button + wire:confirm --}}
-                                <x-danger-button type="button" wire:click="revokeAll"
-                                    wire:confirm="Yakin cabut semua akses kas {{ $userName }}? User tidak akan bisa memproses pembayaran.">
-                                    <x-ikon nama="batalkan" />
-                                    Cabut Semua
-                                </x-danger-button>
+                                {{-- ✅ Cabut semua: x-confirm-button danger (dialog SIRUS) --}}
+                                <x-confirm-button variant="danger" action="revokeAll()" title="Cabut Semua Akses Kas"
+                                    message="Yakin cabut semua akses kas {{ $userName }}? User tidak akan bisa memproses pembayaran." confirmText="Ya, cabut" cancelText="Batal">
+                                    <x-ikon nama="batalkan" /> Cabut Semua
+                                </x-confirm-button>
                             @endif
                         </div>
 

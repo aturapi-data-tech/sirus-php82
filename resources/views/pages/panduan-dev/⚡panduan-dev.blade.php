@@ -332,7 +332,7 @@ new class extends Component {
                             </svg>
                         </x-icon-button>
                         <span class="ds-body-sm ml-1" style="color:var(--muted-soft)">
-                            Hapus baris (sampah, <code class="ds-code">color="red"</code> + <code class="ds-code">wire:confirm</code>) · Tutup (<code class="ds-code">color="gray"</code>)
+                            Hapus baris: pakai <code class="ds-code">x-hapus-button action="…"</code> (dialog SIRUS), bukan <code class="ds-code">wire:confirm</code> · Tutup (<code class="ds-code">color="gray"</code>)
                         </span>
                     </div>
                 </div>

@@ -69,7 +69,10 @@
                                         @if (!$formReadOnly)
                                             <div class="flex gap-2">
                                                 <x-secondary-button type="button" wire:click="undoMark" class="text-sm py-1 px-2"><x-ikon nama="kembalikan" /> Hapus tanda terakhir</x-secondary-button>
-                                                <x-secondary-button type="button" wire:click="clearMarks" wire:confirm="Bersihkan semua tanda?" class="!px-2 !py-1 text-sm"><x-ikon nama="kembalikan" /> Bersihkan</x-secondary-button>
+                                                <x-confirm-button variant="warning-soft" action="clearMarks()" title="Bersihkan Tanda"
+                                                    message="Bersihkan semua tanda?" confirmText="Ya, bersihkan" cancelText="Batal" class="!px-2 !py-1">
+                                                    <x-ikon nama="kembalikan" /> Bersihkan
+                                                </x-confirm-button>
                                             </div>
                                         @endif
                                     </div>

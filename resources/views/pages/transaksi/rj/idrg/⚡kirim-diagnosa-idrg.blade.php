@@ -533,10 +533,7 @@ new class extends Component {
                             </td>
                             @if (!$idrgFinal)
                                 <td class="px-2 py-1.5">
-                                    <x-icon-button color="red" wire:click="remove({{ $i }})"
-                                        wire:confirm="Hapus diagnosa {{ $d['code'] ?? '' }} dari coder?">
-                                        <span class="text-base font-bold leading-none">×</span>
-                                    </x-icon-button>
+                                    <x-hapus-button action="remove({{ $i }})" title="Hapus Diagnosa" message="Hapus diagnosa {{ $d['code'] ?? '' }} dari coder?" confirmText="Ya, Hapus" />
                                 </td>
                             @endif
                         </tr>

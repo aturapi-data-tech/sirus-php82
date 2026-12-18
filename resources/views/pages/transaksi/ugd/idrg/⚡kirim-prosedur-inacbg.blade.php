@@ -478,10 +478,7 @@ new class extends Component {
                             </td>
                             @if (!$inacbgFinal)
                                 <td class="px-2 py-1.5">
-                                    <x-icon-button color="red" wire:click="remove({{ $i }})"
-                                        wire:confirm="Hapus prosedur {{ $p['code'] ?? '' }} dari coder INACBG?">
-                                        <span class="text-base font-bold leading-none">×</span>
-                                    </x-icon-button>
+                                    <x-hapus-button action="remove({{ $i }})" title="Hapus Prosedur" message="Hapus prosedur {{ $p['code'] ?? '' }} dari coder INACBG?" confirmText="Ya, Hapus" />
                                 </td>
                             @endif
                         </tr>

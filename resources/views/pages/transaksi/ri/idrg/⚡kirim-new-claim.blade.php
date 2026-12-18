@@ -168,12 +168,10 @@ new class extends Component {
         </div>
         <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
             @if ($hasClaim && !$idrgFinal)
-                <button type="button" wire:click="deleteClaimAction" wire:loading.attr="disabled"
-                    wire:confirm="Yakin hapus klaim {{ $nomorSep }}? Semua progress iDRG/INACBG ikut hilang."
-                    class="px-3 py-1.5 text-sm font-medium text-red-700 bg-red-50 rounded-lg hover:bg-red-100 disabled:opacity-50 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30">
-                    <span wire:loading.remove wire:target="deleteClaimAction">Hapus Klaim</span>
-                    <span wire:loading wire:target="deleteClaimAction"><x-loading />...</span>
-                </button>
+                <x-confirm-button variant="danger-soft" action="deleteClaimAction()" title="Hapus Klaim"
+                    message="Yakin hapus klaim {{ $nomorSep }}? Semua progress iDRG/INACBG ikut hilang." confirmText="Ya, hapus" cancelText="Batal" class="!px-3 !py-1.5">
+                    <x-ikon nama="hapus" /> Hapus Klaim
+                </x-confirm-button>
             @endif
             <x-primary-button type="button" wire:click="newClaimAction" wire:loading.attr="disabled"
                 :disabled="$hasClaim || (!$hasSepRaw && !$hasClaimNumber)"

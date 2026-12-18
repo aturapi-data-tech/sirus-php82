@@ -94,6 +94,9 @@ Klaim hanya untuk **porsi KRONIS**. Sumber: `rstxn_rjobats` WHERE `status_kronis
 - **FLAGITER** (Daftar Resep) = resep ini iterasi dari resep sebelumnya pada SEP yang SAMA: resep pertama False walau
   dikirim iterasi=1; resep kedua di SEP itu True walau dikirim iterasi=0 (12-18). Resep kedua juga ditolak per obat
   "(201) Obat Beirisan dengan pemakaian obat Tgl Resep …" bila obatnya masih dalam masa pakai resep pertama.
+- **Riwayat Obat Peserta di modal** (tombol kaki modal, tarikRiwayatObatPeserta di ApotekOnlineKlaimRJTrait): riwayatobat
+  90 hari, no kartu dari rsmst_pasiens.nokartu_bpjs; balasan {list:{nokartu,…,history:[…]}}; baris yang kodeobat-nya
+  ada di daftar kirim ditandai (cegah tolakan "Obat Beirisan"). Cek di BPJS & Riwayat ber-toast.
 - **Racikan JMLOBT 10 + PERMINTAAN 10 → BPJS mencatat jumlah 50** (belum dipahami; ditanyakan ke BPJS saat UAT).
 - **Daftar obat (Cek di BPJS) kosong** dibalas TANPA pembungkus `detailsep` → `{noSepApotek,…,listobat:[]}`.
   Di modal: racikan yang diisi dipilih lewat tombol (R1, R2, … / "+ Racikan baru"), bukan diketik.

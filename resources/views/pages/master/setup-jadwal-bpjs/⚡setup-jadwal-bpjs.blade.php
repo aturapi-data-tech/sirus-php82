@@ -788,11 +788,10 @@ new class extends Component {
 
                     @if(count($jadwalBpjs))
                     @can('master.setup-jadwal-bpjs.ubah')
-                    <x-primary-button wire:click="syncSemua" wire:loading.attr="disabled" wire:target="syncSemua"
-                        wire:confirm="Terapkan semua {{ count($jadwalBpjs) }} jadwal poli ini ke database RS?">
-                        <div wire:loading wire:target="syncSemua" class="mr-1"><x-loading /></div>
-                        <span wire:loading.remove wire:target="syncSemua" class="inline-flex items-center gap-2"><x-ikon nama="setujui" /> Terapkan Semua ({{ count($jadwalBpjs) }})</span>
-                    </x-primary-button>
+                    <x-confirm-button variant="primary" action="syncSemua()" title="Terapkan Jadwal Poli"
+                        message="Terapkan semua {{ count($jadwalBpjs) }} jadwal poli ini ke database RS?" confirmText="Ya, terapkan" cancelText="Batal">
+                        <x-ikon nama="setujui" /> Terapkan Semua ({{ count($jadwalBpjs) }})
+                    </x-confirm-button>
                     @endcan
                     @endif
                 </div>
@@ -849,16 +848,10 @@ new class extends Component {
                         Hentikan ({{ $syncAllDone }}/{{ $syncAllTotal }})
                     </x-danger-button>
                     @else
-                    <x-primary-button
-                        wire:click="syncAllPoli"
-                        wire:loading.attr="disabled"
-                        wire:target="syncAllPoli"
-                        wire:confirm="Terapkan jadwal SEMUA poli yang sudah di-mapping ke BPJS untuk 7 hari ({{ $this->rentangMinggu }})? Seluruh jadwal dokter di database RS akan diperbarui.">
-                        <div wire:loading wire:target="syncAllPoli" class="mr-1"><x-loading /></div>
-                        <x-ikon nama="setujui" wire:loading.remove wire:target="syncAllPoli" />
-                        <span wire:loading.remove wire:target="syncAllPoli">Terapkan Semua Poli (7 Hari)</span>
-                        <span wire:loading wire:target="syncAllPoli">Menyiapkan...</span>
-                    </x-primary-button>
+                    <x-confirm-button variant="primary" action="syncAllPoli()" title="Terapkan Jadwal Semua Poli"
+                        message="Terapkan jadwal SEMUA poli yang sudah di-mapping ke BPJS untuk 7 hari ({{ $this->rentangMinggu }})? Seluruh jadwal dokter di database RS akan diperbarui." confirmText="Ya, terapkan" cancelText="Batal">
+                        <x-ikon nama="setujui" /> Terapkan Semua Poli (7 Hari)
+                    </x-confirm-button>
                     @endif
                     @endcan
                 </div>

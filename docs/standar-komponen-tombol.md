@@ -300,25 +300,14 @@ Bukan tombol aksi, melainkan input radio yang ditampilkan sebagai tombol.
 </x-confirm-button>
 
 {{-- Hapus item obat / baris di tabel form (eresep, administrasi obat,
-     resiko jatuh) → x-outline-button merah-tint + wire:confirm. STANDAR. --}}
-<x-outline-button type="button"
-    wire:click.prevent="removeItem('{{ $id }}')"
-    wire:confirm="Hapus item ini?"
-    wire:loading.attr="disabled"
-    class="!text-red-600 !bg-red-50 !border-red-200 hover:!bg-red-100 hover:!text-red-700
-           hover:!border-red-300 dark:!text-red-400 dark:!bg-red-900/20 dark:!border-red-800/30
-           dark:hover:!bg-red-900/30 dark:hover:!text-red-300"
-    title="Hapus item">
-    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-    </svg>
-</x-outline-button>
+     resiko jatuh, diagnosa) → x-hapus-button (dialog SIRUS). STANDAR. --}}
+<x-hapus-button action="removeItem('{{ $id }}')" title="Hapus Item"
+    message="Hapus item ini?" confirmText="Ya, Hapus" />
 ```
 
 > **Jangan** pakai raw `<button class="text-red-600 ...">` atau `<x-icon-button>`
-> untuk tombol sampah di tabel — selalu `x-outline-button` merah-tint di atas
-> agar ukuran, hover, focus-ring, dan dark-mode seragam. Referensi:
+> untuk tombol sampah di tabel — selalu `x-hapus-button` di atas
+> agar ukuran, hover, focus-ring, dark-mode, dan dialog konfirmasi seragam. Referensi:
 > `transaksi/ri/eresep-ri/⚡eresep-ri-non-racikan.blade.php` & `…-racikan.blade.php`.
 
 ### Modul Dokumen: gate role Hapus & Buka Kunci (TERPUSAT)
@@ -339,9 +328,7 @@ sebagai Gate `{rj|ugd|ri}.dokumen.hapus` & `{rj|ugd|ri}.dokumen.bukaKunci` di `A
 
 {{-- Hapus --}}
 @can('{rj|ugd|ri}.dokumen.hapus')
-    <x-outline-button type="button" wire:click.prevent="hapus('{{ $rowKey }}')"
-        wire:confirm="Yakin hapus ... ini?" wire:loading.attr="disabled"
-        class="!text-red-600 !bg-red-50 !border-red-200 ...">{{-- ikon tong sampah --}}</x-outline-button>
+    <x-hapus-button action="hapus('{{ $rowKey }}')" title="Hapus Entri" message="Yakin hapus ... ini?" />
 @endcan
 ```
 
@@ -475,6 +462,14 @@ panah balik HANYA untuk reset (jangan tertukar).
 Cetak dan hapus per entri di tabel **wajib** komponen: `<x-cetak-button>` dan `<x-hapus-button>`
 (ikon 40px, sekelas tombol berteks). Rincian, mode dialog modal, dan pengecualian: lihat
 `docs/standar-ui-komponen.md` bagian "Tombol aksi per entri di tabel".
+
+**Satu bentuk konfirmasi (2026-12-18):** `<x-hapus-button wire:click="…" confirm="…">` kini SELALU
+menampilkan dialog SIRUS (`x-confirm-button`), bukan dialog bawaan browser. Teks `confirm` jadi pesan
+dialog, nilai `wire:click` jadi aksi (tanpa kurung → otomatis ditambah `()`). Tanpa `confirm` = tombol
+langsung tanpa konfirmasi. Pemakaian baru tetap disarankan memakai `action="…"` + `message="…"`.
+Semua `wire:confirm` di halaman (61 tombol, 58 berkas) sudah diganti ke `x-confirm-button` /
+`x-hapus-button action=` pada 2026-12-18 — `grep -rn "wire:confirm" resources/views` harus kosong
+(kecuali katalog `panduan-dev`). Jangan menambah pemakaian baru.
 
 
 ---

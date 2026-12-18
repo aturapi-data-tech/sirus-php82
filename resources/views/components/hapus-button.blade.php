@@ -7,8 +7,10 @@
     Ikon + teks bila perlu:
         <x-hapus-button wire:click="hapus('{{ $rowKey }}')" label="Hapus" />
 
-    confirm → wire:confirm (dialog bawaan browser). wire:target + spinner otomatis dari wire:click.
-    title default = label, atau "Hapus".
+    confirm + wire:click → dialog konfirmasi SIRUS (x-confirm-button), BUKAN dialog bawaan browser
+    (standar 2026-12-18: satu bentuk konfirmasi di seluruh SIRUS). Teks confirm jadi pesan dialog,
+    nilai wire:click jadi aksi (tanpa kurung → ditambah "()", karena dialog menjalankan $wire.<aksi>).
+    Tanpa confirm → tombol langsung (tanpa konfirmasi). title default = label, atau "Hapus".
 
     Dialog konfirmasi MODAL (bukan dialog browser) — pakai prop action, bukan wire:click:
         <x-hapus-button action="hapusBaris({{ $indeks }})" title="Hapus Baris" message="Baris akan dihapus. Lanjutkan?" />
@@ -25,6 +27,13 @@
 ])
 
 @php
+    // confirm + wire:click → dialog SIRUS lewat jalur action (bukan wire:confirm/dialog browser).
+    $klikLivewire = trim((string) ($attributes->get('wire:click') ?? $attributes->get('wire:click.prevent') ?? ''));
+    if (!$action && $confirm && $klikLivewire !== '') {
+        $action = str_contains($klikLivewire, '(') ? $klikLivewire : $klikLivewire . '()';
+        $message = $confirm;
+        $attributes = $attributes->except(['wire:click', 'wire:click.prevent', 'wire:loading.attr', 'wire:target']);
+    }
     $target = $target ?? ($attributes->get('wire:click') ?? $attributes->get('wire:click.prevent') ?? '');
     $teks = trim((string) ($label ?? $slot));
     $title = $title ?? ($teks !== '' ? $teks : 'Hapus');

@@ -320,12 +320,10 @@ new class extends Component {
                         @if ($ihsBerjalan)
                             <x-danger-button type="button" wire:click="hentikanAmbilIhs"><x-ikon nama="hentikan" /> Hentikan</x-danger-button>
                         @else
-                            <x-primary-button type="button" wire:click="mulaiAmbilIhs" wire:loading.attr="disabled"
-                                wire:target="mulaiAmbilIhs"
-                                wire:confirm="Cari dan daftarkan IHS untuk pasien di daftar ini ke SATUSEHAT?">
-                                <x-ikon nama="muat-ulang" />
-                                Ambil IHS
-                            </x-primary-button>
+                            <x-confirm-button variant="primary" action="mulaiAmbilIhs()" title="Ambil IHS"
+                                message="Cari dan daftarkan IHS untuk pasien di daftar ini ke SATUSEHAT?" confirmText="Ya, lanjutkan" cancelText="Batal">
+                                <x-ikon nama="muat-ulang" /> Ambil IHS
+                            </x-confirm-button>
                         @endif
                     </div>
 

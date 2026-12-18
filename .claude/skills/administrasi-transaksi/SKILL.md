@@ -124,9 +124,12 @@ lewati tab tanpa mouse.
 
 ## 4. Tombol hapus baris — standar e-resep
 
-Untuk hapus item di dalam tabel form (bukan master/transaksi utama), pakai
-`<x-outline-button>` merah-tint + ikon sampah + `wire:confirm`, BUKAN `<x-confirm-button>`
-dan bukan tombol berlabel teks.
+> **DIGANTI 2026-12-18 — satu bentuk konfirmasi:** kode BARU pakai
+> `<x-hapus-button action="hapus({{ $row['okact_id'] }})" title="Hapus Tindakan" message="Hapus tindakan ini? …" />`
+> (dialog SIRUS). `wire:confirm` = dialog bawaan browser — SEMUA sudah dimigrasi 2026-12-18,
+> jangan dipakai lagi. Contoh di bawah = POLA LAMA, hanya untuk mengenali kode di branch lama.
+
+Pola lama: `<x-outline-button>` merah-tint + ikon sampah + `wire:confirm`.
 
 ```blade
 <x-outline-button type="button"

@@ -978,47 +978,17 @@ new class extends Component {
 
                                                                         @if ($contextRI)
                                                                             @can('ri.emr.salinAsesmenPerawatUgd')
-                                                                                <x-primary-button type="button"
-                                                                                    wire:click="copyAssessmentPerawatUGD({{ $myQData->txn_no }})"
-                                                                                    wire:confirm="Copy asesmen perawat (keluhan utama, tanda vital, BB/TB) dari kunjungan UGD ini ke Pengkajian Awal Rawat Inap?"
-                                                                                    wire:loading.attr="disabled"
-                                                                                    wire:target="copyAssessmentPerawatUGD({{ $myQData->txn_no }})"
-                                                                                    class="text-sm px-3 py-1.5">
-                                                                                    <span wire:loading.remove
-                                                                                        wire:target="copyAssessmentPerawatUGD({{ $myQData->txn_no }})"
-                                                                                        class="flex items-center gap-1">
-                                                                                        <x-ikon nama="salin" />
-                                                                                        Copy Asesmen Perawat
-                                                                                    </span>
-                                                                                    <span wire:loading
-                                                                                        wire:target="copyAssessmentPerawatUGD({{ $myQData->txn_no }})"
-                                                                                        class="flex items-center gap-1">
-                                                                                        <x-loading />
-                                                                                        Menyalin...
-                                                                                    </span>
-                                                                                </x-primary-button>
+                                                                                <x-confirm-button variant="primary" action="copyAssessmentPerawatUGD({{ $myQData->txn_no }})" title="Copy Asesmen Perawat"
+                                                                                    message="Copy asesmen perawat (keluhan utama, tanda vital, BB/TB) dari kunjungan UGD ini ke Pengkajian Awal Rawat Inap?" confirmText="Ya, copy" cancelText="Batal">
+                                                                                    <x-ikon nama="salin" /> Copy Asesmen Perawat
+                                                                                </x-confirm-button>
                                                                             @endcan
 
                                                                             @can('ri.emr.salinAsesmenDokterUgd')
-                                                                                <x-primary-button type="button"
-                                                                                    wire:click="copyAssessmentDokterUGD({{ $myQData->txn_no }})"
-                                                                                    wire:confirm="Copy asesmen dokter (keluhan utama, riwayat penyakit sekarang/dahulu, alergi, pemeriksaan fisik) dari kunjungan UGD ini ke Pengkajian Dokter Rawat Inap?"
-                                                                                    wire:loading.attr="disabled"
-                                                                                    wire:target="copyAssessmentDokterUGD({{ $myQData->txn_no }})"
-                                                                                    class="text-sm px-3 py-1.5">
-                                                                                    <span wire:loading.remove
-                                                                                        wire:target="copyAssessmentDokterUGD({{ $myQData->txn_no }})"
-                                                                                        class="flex items-center gap-1">
-                                                                                        <x-ikon nama="salin" />
-                                                                                        Copy Asesmen Dokter
-                                                                                    </span>
-                                                                                    <span wire:loading
-                                                                                        wire:target="copyAssessmentDokterUGD({{ $myQData->txn_no }})"
-                                                                                        class="flex items-center gap-1">
-                                                                                        <x-loading />
-                                                                                        Menyalin...
-                                                                                    </span>
-                                                                                </x-primary-button>
+                                                                                <x-confirm-button variant="primary" action="copyAssessmentDokterUGD({{ $myQData->txn_no }})" title="Copy Asesmen Dokter"
+                                                                                    message="Copy asesmen dokter (keluhan utama, riwayat penyakit sekarang/dahulu, alergi, pemeriksaan fisik) dari kunjungan UGD ini ke Pengkajian Dokter Rawat Inap?" confirmText="Ya, copy" cancelText="Batal">
+                                                                                    <x-ikon nama="salin" /> Copy Asesmen Dokter
+                                                                                </x-confirm-button>
                                                                             @endcan
                                                                         @endif
                                                                     </div>

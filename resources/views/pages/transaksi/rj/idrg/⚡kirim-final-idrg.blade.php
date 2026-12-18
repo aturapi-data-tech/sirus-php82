@@ -177,12 +177,10 @@ new class extends Component {
     </div>
     <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
         @if ($idrgFinal && !$klaimFinal)
-            <button type="button" wire:click="reedit" wire:loading.attr="disabled"
-                wire:confirm="Buka kembali iDRG untuk edit ulang?"
-                class="px-3 py-1.5 text-sm font-medium text-amber-700 bg-amber-50 rounded-lg hover:bg-amber-100 disabled:opacity-50 dark:bg-amber-900/20 dark:text-amber-400 dark:hover:bg-amber-900/30">
-                <span wire:loading.remove wire:target="reedit">↶ Edit Ulang iDRG</span>
-                <span wire:loading wire:target="reedit"><x-loading />...</span>
-            </button>
+            <x-confirm-button variant="warning-soft" action="reedit()" title="Edit Ulang iDRG"
+                message="Buka kembali iDRG untuk edit ulang?" confirmText="Ya, buka kembali" cancelText="Batal" class="!px-3 !py-1.5">
+                <x-ikon nama="kembalikan" /> Edit Ulang iDRG
+            </x-confirm-button>
         @endif
         <x-primary-button type="button" wire:click="final" wire:loading.attr="disabled"
             :disabled="!$hasClaim || !$hasGroup || $idrgUngroupable || $idrgFinal || ($needsStage2 && !$stage2Done) || ($isTb && !$sitbValidated)"

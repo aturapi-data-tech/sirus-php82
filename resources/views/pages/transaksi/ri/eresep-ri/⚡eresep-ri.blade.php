@@ -826,15 +826,10 @@ new class extends Component {
                                                             @else
                                                                 {{-- Edit Resep (batalkan TTD, status masih A) --}}
                                                                 <div>
-                                                                    <x-primary-button
-                                                                        wire:click="batalTTD({{ $resepIndex }})"
-                                                                        class="!py-2 !px-3 !text-sm w-full justify-center !bg-amber-500 hover:!bg-amber-600 !text-white focus:!ring-amber-300 dark:!bg-amber-500 dark:!text-white dark:hover:!bg-amber-600 dark:focus:!ring-amber-900"
-                                                                        wire:loading.attr="disabled"
-                                                                        wire:confirm="Batalkan TTD resep ini untuk diedit ulang? Data di apotek akan dihapus dan resep kembali ke draft."
-                                                                        title="Batalkan TTD agar resep bisa diedit ulang">
-                                                                        <x-ikon nama="ubah" class="mr-1.5" />
-                                                                        Edit Resep
-                                                                    </x-primary-button>
+                                                                    <x-confirm-button variant="warning-soft" action="batalTTD({{ $resepIndex }})" title="Edit Resep"
+                                                                        message="Batalkan TTD resep ini untuk diedit ulang? Data di apotek akan dihapus dan resep kembali ke draft." confirmText="Ya, edit" cancelText="Batal" class="w-full justify-center !py-2 !px-3">
+                                                                        <x-ikon nama="ubah" /> Edit Resep
+                                                                    </x-confirm-button>
                                                                     @if ($hasSlsNo)
                                                                         <p class="mt-1 text-sm text-muted-soft leading-tight">
                                                                             SLS#{{ $hdr['slsNo'] }} — apotek belum memproses, masih bisa diedit
