@@ -6,8 +6,9 @@
 // Dibuka dari Casemix → Obat Kronis Rawat Jalan (tombol "Apotek Online" per kunjungan).
 //
 // POLA SEP/PRB:
-//   buka  = kerangka formApotek di MEMORI saja (draft tersimpan dimuat; belum ada → disusun dari obat
-//           kronis rjobats). Tidak menulis DB, tidak memanggil BPJS.
+//   buka  = kerangka formApotek di MEMORI saja (draft tersimpan dimuat; belum ada → daftar obat KOSONG).
+//           Obat kronis rjobats hanya tampil sebagai rujukan di kolom kiri, diisi manual oleh apoteker.
+//           Tidak menulis DB, tidak memanggil BPJS.
 //   entri = cari obat DPHO (API referensi BPJS) → Jml → Signa dd Signa → JHO → Catatan → Enter.
 //   Kirim = (1) simpan node `apotekOnline` ke JSON → (2) bila belum punya No. SJP: baca SEP + simpan
 //           resep → No. SJP LANGSUNG disimpan (tak boleh yatim) → (3) kirim obat yang BELUM terkirim
@@ -40,8 +41,11 @@ new class extends Component {
     /** Ringkas kunjungan/SEP (selalu segar dari DB). */
     public array $infoKunjungan = [];
 
-    /** E-resep dokter apa adanya — rujukan pembanding di kolom kiri, bukan sumber kiriman. */
+    /** E-resep dokter apa adanya — hanya dipakai menebak signa di daftar rujukan. */
     public array $eresepLembar = [];
+
+    /** Obat kronis kunjungan (rstxn_rjobats) — RUJUKAN di kolom kiri; apoteker mengentri kiriman manual. */
+    public array $obatRujukan = [];
 
     /** Isi node apotekOnline yang sedang disusun (memori sampai Kirim). */
     public array $formApotek = [];
@@ -90,11 +94,12 @@ new class extends Component {
         $this->rjNo = $rjNo;
         $this->muatInfoKunjungan();
         $this->eresepLembar = EresepJson::lembar($dataDaftarRj);
+        $this->obatRujukan = $this->muatObatRujukan();
 
         $draftTersimpan = is_array($dataDaftarRj['apotekOnline'] ?? null) ? $dataDaftarRj['apotekOnline'] : [];
         $this->formApotek = (!empty($draftTersimpan['obat']) || !empty($draftTersimpan['obatRacikan']) || !empty($draftTersimpan['noSjp']))
             ? $this->lengkapiDraftTersimpan($draftTersimpan)
-            : $this->susunObatDariKronis();
+            : $this->formApotekKosong();
 
         $this->formEntriObat['noRacikan'] = $this->daftarNoRacikan()[0] ?? 'R1';
 
@@ -110,7 +115,7 @@ new class extends Component {
 
     private function kosongkanModal(): void
     {
-        $this->reset(['rjNo', 'infoKunjungan', 'eresepLembar', 'formApotek', 'isFormLocked', 'tabObat', 'langkahKirim',
+        $this->reset(['rjNo', 'infoKunjungan', 'eresepLembar', 'obatRujukan', 'formApotek', 'isFormLocked', 'tabObat', 'langkahKirim',
             'daftarObatBpjs', 'pesanHasilBpjs', 'hasilBpjsGagal']);
         $this->formEntriObat = $this->formEntriObatKosong();
         $this->resetValidation();
@@ -191,11 +196,11 @@ new class extends Component {
     }
 
     /**
-     * Bibit di MEMORI dari obat kronis kunjungan (porsi kronis saja — qty_bpjs sudah lewat INA-CBG,
+     * Daftar RUJUKAN obat kronis kunjungan (porsi kronis saja — qty_bpjs sudah lewat INA-CBG,
      * mengklaimnya lagi = klaim ganda). Model LAMA (klaim KRONIS): seluruh obat kunjungan = kronis.
-     * Racikan tidak dibibitkan: split kronis RJ hanya non-racikan; racikan disusun di tab Racikan.
+     * TIDAK dimasukkan ke kiriman: apoteker mengentri sendiri (kode DPHO dipilih manual).
      */
-    private function susunObatDariKronis(): array
+    private function muatObatRujukan(): array
     {
         $queryObatKronis = DB::table('rstxn_rjobats as o')
             ->join('immst_products as p', 'o.product_id', '=', 'p.product_id')
@@ -232,20 +237,21 @@ new class extends Component {
             $jml = (int) ($this->infoKunjungan['modelLama'] ? $obatKronis->qty : $obatKronis->qty_kronis);
 
             $obat[] = [
-                'jenis' => 'nonRacikan', 'noRacikan' => '',
-                'productId' => (string) $obatKronis->product_id,
                 'nama' => (string) ($obatKronis->product_name ?? '-'),
-                // Tak ada pemetaan obat lokal → DPHO: apoteker memilih kodenya di modal (kotak cari DPHO).
-                'kodeDpho' => '',
                 'signa1' => (string) $signa1, 'signa2' => (string) $signa2,
                 'jml' => (string) $jml,
                 // JHO = jumlah HARI obat, bukan jumlah butir.
                 'jho' => (string) max(1, (int) ceil($jml / ($signa1 * $signa2))),
                 'catatan' => trim((string) ($obatKronis->catatan_khusus ?: $obatKronis->rj_carapakai)),
-                'terkirim' => false,
             ];
         }
 
+        return $obat;
+    }
+
+    /** Kerangka kiriman baru: daftar obat KOSONG — diisi apoteker lewat entri DPHO. */
+    private function formApotekKosong(): array
+    {
         return [
             'status' => 'draft',
             'noSjp' => '',
@@ -255,7 +261,7 @@ new class extends Component {
             'noResepBulan' => '',
             'noSepAsal' => $this->infoKunjungan['noSepAsli'],
             'noResepTerpakai' => [],
-            'obat' => $obat,
+            'obat' => [],
             'obatRacikan' => [],
             'permintaanRacikan' => [],
         ];
@@ -624,7 +630,6 @@ new class extends Component {
             @if ($rjNo)
                 @php
                     $sudahAdaSjp = ($formApotek['noSjp'] ?? '') !== '';
-                    $productIdDiklaim = array_filter(array_column($formApotek['obat'] ?? [], 'productId'));
                 @endphp
 
                 <div class="grid flex-1 grid-cols-1 gap-4 px-6 py-4 lg:grid-cols-12">

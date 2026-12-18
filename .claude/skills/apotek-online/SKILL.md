@@ -79,7 +79,9 @@ Klaim hanya untuk **porsi KRONIS**. Sumber: `rstxn_rjobats` WHERE `status_kronis
 ## Kode DPHO — dipilih di modal, TANPA pemetaan master
 - Kolom `immst_products.kode_dpho` + LOV di Master Obat DIBATALKAN 2026-12-18 (user: diinput manual apoteker);
   DDL dihapus, Master Obat kembali seperti main. Produksi TIDAK butuh kolom itu — jangan hidupkan lagi tanpa diminta.
-- Obat kronis dibibitkan dengan `kodeDpho=''`; apoteker memilih lewat LOV `lov-dpho` (sumber
+- Obat kronis TIDAK dibibitkan ke kiriman (2026-12-18, permintaan user): `rstxn_rjobats` kronis hanya tampil
+  sebagai RUJUKAN di kolom kiri ("Obat kronis kunjungan", menggantikan panel E-Resep dokter); kiriman baru
+  dimulai kosong, apoteker mengentri manual. Kode DPHO dipilih lewat LOV `lov-dpho` (sumber
   `apotek_referensi_dpho()`, cache 1 jam). DIPILIH bukan diketik — salah 1 digit = obat berbeda.
 - LOV hidup sebelum API: tampilkan "belum bisa diakses" sampai CID aktif; kegagalan TIDAK di-cache.
 
