@@ -11,11 +11,11 @@ namespace App\Support\Terminologi;
  *
  * Untuk kunjungan yang resepnya dikirim SEBELUM peta ini ada, `bangunUlang()`
  * menyusunnya kembali: pengirimnya selalu memproses non-racikan dulu (urutan
- * ObatKfa::nonRacikanList) baru grup racikan yang siap (urutan RacikanKfa::grupList),
+ * E01MedicationKfa::nonRacikanList) baru grup racikan yang siap (urutan E02MedicationCompoundKfa::grupList),
  * jadi urutannya deterministik. Tetap DITOLAK bila jumlahnya tak cocok — lebih baik
  * minta dikirim ulang daripada memasangkan obat ke resep yang salah.
  */
-class MedicationRequestItem
+class E03MedicationRequestItem
 {
     /** @return array<int, array{id:string, jenis:string, kunci:string, kode:string, display:string, qty:int}> */
     public static function ambil(array $satuSehat, array $data): array
@@ -36,7 +36,7 @@ class MedicationRequestItem
         }
 
         $urutan = [];
-        foreach (ObatKfa::nonRacikanList($data) as $obat) {
+        foreach (E01MedicationKfa::nonRacikanList($data) as $obat) {
             $urutan[] = [
                 'jenis' => 'nonRacikan',
                 'kunci' => $obat['productId'],
@@ -45,7 +45,7 @@ class MedicationRequestItem
                 'qty' => $obat['qty'],
             ];
         }
-        foreach (RacikanKfa::grupList($data) as $grup) {
+        foreach (E02MedicationCompoundKfa::grupList($data) as $grup) {
             if (!$grup['siap']) {
                 continue;
             }

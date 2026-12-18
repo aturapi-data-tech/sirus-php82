@@ -4,7 +4,7 @@
 //
 // SUSUNAN SECTION IGD BEDA DARI RJ: diawali Asesmen Awal IGD + Skrining, dan TIDAK
 // punya section Diet maupun Edukasi. Tipe dokumennya pun beda (97663-9). Semua itu
-// diurus ResumeMedisSection lewat parameter jalur — kartu ini cukup mengirim 'ugd'.
+// diurus G01CompositionResumeMedis lewat parameter jalur — kartu ini cukup mengirim 'ugd'.
 //
 // Composition adalah INDEKS: isinya referensi resource yang sudah dikirim kartu-kartu
 // di atasnya, bukan data baru. Karena itu kartu ini tidak membaca EMR untuk klinisnya —
@@ -24,7 +24,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\SATUSEHAT\CompositionTrait;
-use App\Support\Terminologi\ResumeMedisSection;
+use App\Support\Terminologi\G01CompositionResumeMedis;
 
 new class extends Component {
     use EmrUGDTrait, CompositionTrait;
@@ -79,7 +79,7 @@ new class extends Component {
         $this->hanyaPratinjau = $hanyaPratinjau;
         $this->pratinjauTerbuka = $hanyaPratinjau;
         $this->rjNo = $rjNo;
-        $this->sectionTotal = count(ResumeMedisSection::daftarKunci('ugd'));
+        $this->sectionTotal = count(G01CompositionResumeMedis::daftarKunci('ugd'));
         $this->reloadState();
     }
 

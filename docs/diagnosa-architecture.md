@@ -76,7 +76,7 @@ Perilaku:
      default **true**; kalau dilepas, baris kategori diberi badge `KATEGORI` amber
      (tidak merah) supaya tetap kelihatan bukan kode leaf.
   2. `blockNonPrimary && accpdx !== 'Y'` → toast error, batal pilih.
-  3. `blockIm && App\Support\Diagnosa\KodeIm::adalah($opt)` → toast error, batal pilih.
+  3. `blockIm && App\Support\Terminologi\C08ConditionIcd10Im::adalah($opt)` → toast error, batal pilih.
 
 **Kalau kode LENGKAP terasa terblokir, cek baris kembar dulu.** 266 icdx punya DUA
 baris: baris seed Kemenkes (mis. `diag_id` = `I10`, `valid_code`=1) dan baris legacy
@@ -151,9 +151,9 @@ Prop ini hanya menutup **pemilihan manual**. Jalur sync (`syncFromEmr` di iDRG,
 tetap bisa masuk daftar coder — disengaja, supaya kelihatan lalu diganti; penandanya
 badge merah di kolom Keterangan.
 
-Penanda IM ada di `App\Support\Diagnosa\KodeIm` (helper statis, lintas komponen):
-- `KodeIm::adalah(array $baris)` — dari payload LOV / baris coder yang sudah di tangan.
-- `KodeIm::adalahKode(string $kode, string $deskripsi = '')` — lookup master untuk guard
+Penanda IM ada di `App\Support\Terminologi\C08ConditionIcd10Im` (helper statis, lintas komponen):
+- `C08ConditionIcd10Im::adalah(array $baris)` — dari payload LOV / baris coder yang sudah di tangan.
+- `C08ConditionIcd10Im::adalahKode(string $kode, string $deskripsi = '')` — lookup master untuk guard
   server-side. Sengaja `exists()` atas SEMUA baris berkode sama: baris legacy sering
   ber-`im=0` default, jadi cukup satu baris menandai IM untuk memblokir.
 

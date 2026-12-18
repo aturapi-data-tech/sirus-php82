@@ -2,7 +2,7 @@
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-kondisi-pulang.blade.php
 // Step 24: Kirim Kondisi Saat Meninggalkan Fasyankes (Condition / problem-list-item, SNOMED CT) —
 // Playbook RJ bab 25, WAJIB. Pola kirim-chief-complaint. Sumber: perencanaan.kondisiPulang.kondisiPulang
-// (pilihan dokter di EMR) → kode tetap dari App\Support\Terminologi\KondisiPulang (tanpa coding).
+// (pilihan dokter di EMR) → kode tetap dari App\Support\Terminologi\C09ConditionKondisiPulang (tanpa coding).
 
 use Livewire\Component;
 use Livewire\Attributes\On;
@@ -11,7 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\SATUSEHAT\ConditionTrait;
-use App\Support\Terminologi\KondisiPulang;
+use App\Support\Terminologi\C09ConditionKondisiPulang;
 
 new class extends Component {
     use EmrRJTrait, ConditionTrait;
@@ -40,7 +40,7 @@ new class extends Component {
         }
 
         $label = trim((string) ($this->findDataRJ($this->rjNo)['perencanaan']['kondisiPulang']['kondisiPulang'] ?? ''));
-        $kode = KondisiPulang::kode($label);
+        $kode = C09ConditionKondisiPulang::kode($label);
 
         return [
             ['label' => 'Kondisi saat pulang', 'nilai' => $label ?: '(belum diisi — Kirim akan ditolak)',
@@ -119,7 +119,7 @@ new class extends Component {
             if (!empty($satuSehat['kondisiPulangId'])) { $this->dispatch('toast', type: 'info', message: 'Kondisi pulang sudah pernah dikirim.'); return; }
 
             $label = trim((string) ($dataRJ['perencanaan']['kondisiPulang']['kondisiPulang'] ?? ''));
-            $kode = KondisiPulang::kode($label);
+            $kode = C09ConditionKondisiPulang::kode($label);
             if ($kode === null) { $this->dispatch('toast', type: 'error', message: 'Kondisi Saat Pulang belum diisi di Perencanaan EMR (wajib utk Satu Sehat).'); return; }
 
             $patientId = $this->getPatientIHS($dataRJ['regNo'] ?? '');

@@ -2,16 +2,16 @@
 // resources/views/pages/transaksi/ugd/coding-fhir-ugd/pemeriksaan/coding-pemeriksaan-ugd.blade.php
 // Coding SATUSEHAT — kelompok O (Pemeriksaan). Baca saja: tanda vital & nutrisi dari EMR, tiap
 // baris dengan KODE yang dikirim — dari peta yang SAMA dengan sendernya:
-//   tanda vital → TandaVitalObservationMap (kirim-observation)
-//   kesadaran   → NyeriKesadaranObservationMap::kesadaran() (kirim-nyeri-kesadaran UGD; sumbernya
+//   tanda vital → C01ObservationTandaVital (kirim-observation)
+//   kesadaran   → C03ObservationNyeriKesadaran::kesadaran() (kirim-nyeri-kesadaran UGD; sumbernya
 //                 screening.kesadaran — lima pilihan skrining gawat darurat, beda dari RJ)
 // Yang tidak dikirim (keadaan umum, nilai kosong) ditandai, bukan disembunyikan.
 
 use Livewire\Component;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
-use App\Support\Terminologi\TandaVitalObservationMap;
-use App\Support\Terminologi\NyeriKesadaranObservationMap;
-use App\Support\Terminologi\TampilanObservasiSatuSehat;
+use App\Support\Terminologi\C01ObservationTandaVital;
+use App\Support\Terminologi\C03ObservationNyeriKesadaran;
+use App\Support\Terminologi\Z01TampilanCodingObservasi;
 
 new class extends Component {
     use EmrUGDTrait;
@@ -21,7 +21,7 @@ new class extends Component {
     /** [['label', 'isi', 'kode'], ...] siap tampil. */
     public array $baris = [];
 
-    /** Tabel hanya-baca data yang dikirim otomatis kartu SATUSEHAT UGD (TampilanObservasiSatuSehat). */
+    /** Tabel hanya-baca data yang dikirim otomatis kartu SATUSEHAT UGD (Z01TampilanCodingObservasi). */
     public array $observasiBaris = [];
     public array $obatBaris = [];
 
@@ -34,7 +34,7 @@ new class extends Component {
         $angkaAtauKosong = fn($nilai) => in_array(trim((string) $nilai), ['', '0'], true) ? '-' : trim((string) $nilai);
         $tidakDikirim = 'tidak dikirim ke Satu Sehat';
 
-        $tekananDarah = TandaVitalObservationMap::TEKANAN_DARAH;
+        $tekananDarah = C01ObservationTandaVital::TEKANAN_DARAH;
         $adaTekananDarah = filled($tandaVital['sistolik'] ?? null) && filled($tandaVital['distolik'] ?? null);
 
         $baris = [
@@ -45,7 +45,7 @@ new class extends Component {
                  . ($adaTekananDarah ? '' : ' — kosong, tidak dikirim')],
         ];
 
-        foreach (TandaVitalObservationMap::VITAL_TUNGGAL as $kunci => $peta) {
+        foreach (C01ObservationTandaVital::VITAL_TUNGGAL as $kunci => $peta) {
             $nilai = trim((string) ($tandaVital[$kunci] ?? ''));
             $baris[] = [
                 'label' => $peta['label'],
@@ -56,7 +56,7 @@ new class extends Component {
 
         // Kesadaran — sama dengan kirim-nyeri-kesadaran UGD: dari skrining (screening.kesadaran).
         $kesadaranSkrining = trim((string) ($dataUGD['screening']['kesadaran'] ?? ''));
-        $observasiKesadaran = NyeriKesadaranObservationMap::kesadaran($kesadaranSkrining)[0] ?? null;
+        $observasiKesadaran = C03ObservationNyeriKesadaran::kesadaran($kesadaranSkrining)[0] ?? null;
         $nilaiKesadaran = $observasiKesadaran['valueCodeableConcept'] ?? [];
         $baris[] = [
             'label' => 'Tingkat Kesadaran (skrining)',
@@ -67,7 +67,7 @@ new class extends Component {
                     . (isset($nilaiKesadaran['code']) ? ' · nilai SNOMED ' . $nilaiKesadaran['code'] . ' ' . $nilaiKesadaran['display'] : ' · nilai dikirim sebagai teks (belum ada kode SNOMED)'),
         ];
 
-        foreach (TandaVitalObservationMap::ANTROPOMETRI as $kunci => $peta) {
+        foreach (C01ObservationTandaVital::ANTROPOMETRI as $kunci => $peta) {
             $nilai = $angkaAtauKosong($nutrisi[$kunci] ?? '');
             $baris[] = [
                 'label' => $peta['label'],
@@ -81,8 +81,8 @@ new class extends Component {
         // Status terkirim dari catatan yang SAMA dengan kartu: Observation (observasiLanjutanIds[jam]) &
         // Pemberian Obat (pemberianObatIds[id entri]).
         $satuSehat = $dataUGD['satusehat'] ?? [];
-        $this->observasiBaris = TampilanObservasiSatuSehat::barisTandaVital((array) ($dataUGD['observasi']['observasiLanjutan']['tandaVital'] ?? []), (array) ($satuSehat['observasiLanjutanIds'] ?? []));
-        $this->obatBaris = TampilanObservasiSatuSehat::barisPemberianObat((array) ($dataUGD['observasi']['obatDanCairan']['pemberianObatDanCairan'] ?? []), (array) ($satuSehat['pemberianObatIds'] ?? []));
+        $this->observasiBaris = Z01TampilanCodingObservasi::barisTandaVital((array) ($dataUGD['observasi']['observasiLanjutan']['tandaVital'] ?? []), (array) ($satuSehat['observasiLanjutanIds'] ?? []));
+        $this->obatBaris = Z01TampilanCodingObservasi::barisPemberianObat((array) ($dataUGD['observasi']['obatDanCairan']['pemberianObatDanCairan'] ?? []), (array) ($satuSehat['pemberianObatIds'] ?? []));
     }
 };
 ?>

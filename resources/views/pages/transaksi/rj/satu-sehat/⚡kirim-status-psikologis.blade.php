@@ -1,7 +1,7 @@
 <?php
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-status-psikologis.blade.php
 // Step 5: Kirim Pemeriksaan Fungsional — Status Psikologis (Observation survey) — Playbook RJ bab 5.
-// Sumber: anamnesa.statusPsikologis (toggle EMR) → App\Support\Terminologi\StatusPsikologisMap: satu
+// Sumber: anamnesa.statusPsikologis (toggle EMR) → App\Support\Terminologi\C04ObservationStatusPsikologis: satu
 // Observation per status dicentang, code LOINC 8693-4 Mental status, value SNOMED, catatan dari
 // sebutstatusPsikologis. Hasil: satusehat.statusPsikologisIds = [key => id]. OPSIONAL.
 
@@ -12,7 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
-use App\Support\Terminologi\StatusPsikologisMap;
+use App\Support\Terminologi\C04ObservationStatusPsikologis;
 
 new class extends Component {
     use EmrRJTrait, ObservationTrait;
@@ -44,7 +44,7 @@ new class extends Component {
         $data = $this->findDataRJ($this->rjNo);
         $terkirim = $data['satusehat']['statusPsikologisIds'] ?? [];
 
-        return collect(StatusPsikologisMap::aktif($data['anamnesa']['statusPsikologis'] ?? []))
+        return collect(C04ObservationStatusPsikologis::aktif($data['anamnesa']['statusPsikologis'] ?? []))
             ->map(fn($peta, $kunci) => [
                 'label' => $peta['label'],
                 'nilai' => 'SNOMED ' . $peta['code'],
@@ -83,7 +83,7 @@ new class extends Component {
         $satuSehat = $data['satusehat'] ?? [];
         $this->hasEncounter = !empty($satuSehat['encounterId']);
         $this->count = count($satuSehat['statusPsikologisIds'] ?? []);
-        $this->jumlahTarget = count(StatusPsikologisMap::aktif($data['anamnesa']['statusPsikologis'] ?? []));
+        $this->jumlahTarget = count(C04ObservationStatusPsikologis::aktif($data['anamnesa']['statusPsikologis'] ?? []));
     }
 
     public function kirimForCurrent(): void
@@ -124,8 +124,8 @@ new class extends Component {
 
             $statusPsikologis = $dataRJ['anamnesa']['statusPsikologis'] ?? [];
             $terkirim = $satuSehat['statusPsikologisIds'] ?? [];
-            $belumTerkirim = array_diff_key(StatusPsikologisMap::aktif($statusPsikologis), $terkirim);
-            if (StatusPsikologisMap::aktif($statusPsikologis) === []) { $this->dispatch('toast', type: 'info', message: 'Status psikologis belum dicentang di anamnesa (opsional) — dilewati.'); return; }
+            $belumTerkirim = array_diff_key(C04ObservationStatusPsikologis::aktif($statusPsikologis), $terkirim);
+            if (C04ObservationStatusPsikologis::aktif($statusPsikologis) === []) { $this->dispatch('toast', type: 'info', message: 'Status psikologis belum dicentang di anamnesa (opsional) — dilewati.'); return; }
             if ($belumTerkirim === []) { $this->dispatch('toast', type: 'info', message: 'Status psikologis sudah pernah dikirim.'); return; }
 
             $patientId = $this->getPatientIHS($dataRJ['regNo'] ?? '');
@@ -144,7 +144,7 @@ new class extends Component {
                         'performerId'   => $performerId,
                         'effectiveDate' => $waktuIso,
                         'category'      => [['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/observation-category', 'code' => 'survey', 'display' => 'Survey']]]],
-                        'code'          => StatusPsikologisMap::CODE,
+                        'code'          => C04ObservationStatusPsikologis::CODE,
                         'valueCodeableConcept' => ['system' => 'http://snomed.info/sct', 'code' => $peta['code'], 'display' => $peta['display'],
                             'text' => $peta['label'] . ($catatan !== '' ? ' — ' . $catatan : '')],
                     ]);

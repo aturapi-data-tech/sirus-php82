@@ -5,7 +5,7 @@ namespace App\Support\Terminologi;
 use Illuminate\Support\Facades\DB;
 
 /**
- * KodeIm — penanda kode ICD-10 Indonesian Modification (IM).
+ * C08ConditionIcd10Im — penanda kode ICD-10 Indonesian Modification (IM).
  *
  * Kode IM dipakai grouper iDRG, tetapi DITOLAK E-Klaim INACBG. Masalahnya di master
  * 1.413 dari 1.416 kode IM ber-`valid_code`=1, jadi guard "valid_code" di LOV
@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  * berakhiran "(IM)" — sebagian baris seed E-Klaim hanya membawa penanda di
  * deskripsinya, sebagian lagi hanya di kolom `im`.
  */
-class KodeIm
+class C08ConditionIcd10Im
 {
     /**
      * Cek dari data yang sudah di tangan (payload LOV / baris coder).

@@ -20,7 +20,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\SATUSEHAT\CompositionTrait;
-use App\Support\Terminologi\ResumeMedisSection;
+use App\Support\Terminologi\G01CompositionResumeMedis;
 
 new class extends Component {
     use EmrRJTrait, CompositionTrait;
@@ -75,7 +75,7 @@ new class extends Component {
         $this->hanyaPratinjau = $hanyaPratinjau;
         $this->pratinjauTerbuka = $hanyaPratinjau;
         $this->rjNo = $rjNo;
-        $this->sectionTotal = count(ResumeMedisSection::daftarKunci());
+        $this->sectionTotal = count(G01CompositionResumeMedis::daftarKunci());
         $this->reloadState();
     }
 

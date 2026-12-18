@@ -131,7 +131,7 @@
 | accpdx='Y', jadi lolos GUARD 1 & 2. Tanpa `blockIm`, kode IM masuk coder
 | INACBG dan baru ketahuan salah setelah klaim dikirim lalu dibalas
 | validcode=0 oleh E-Klaim. Jangan nyalakan di LOV iDRG — di sana kode IM
-| memang yang dipakai. Penandaannya di App\Support\Terminologi\KodeIm (dua sumber:
+| memang yang dipakai. Penandaannya di App\Support\Terminologi\C08ConditionIcd10Im (dua sumber:
 | kolom `im` DAN deskripsi berakhiran "(IM)").
 |
 |
@@ -141,7 +141,7 @@
 |   sering ber-valid_code=0/accpdx='N' default. JANGAN pernah lookup flag by
 |   `icdx` memakai value()/first() — bisa kena baris yang salah. Karena itu
 |   payload LOV sudah membawa keempat flag; kalau parent tetap harus memeriksa
-|   ulang, pakai pola exists() (lihat docs §4) atau KodeIm::adalahKode().
+|   ulang, pakai pola exists() (lihat docs §4) atau C08ConditionIcd10Im::adalahKode().
 | - Baris kembar `*X`: 266 icdx punya DUA baris — baris seed Kemenkes (mis.
 |   diag_id `I10`, valid_code=1) dan baris legacy (diag_id `I10X`, valid_code=0
 |   karena tidak ada di berkas referensi). Di dropdown keduanya muncul dengan
@@ -155,7 +155,7 @@
 */
 
 use Livewire\Component;
-use App\Support\Terminologi\KodeIm;
+use App\Support\Terminologi\C08ConditionIcd10Im;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Reactive;
 
@@ -236,7 +236,7 @@ new class extends Component {
      * bisa masuk daftar coder — memang disengaja, supaya kelihatan lalu diganti;
      * penandanya badge merah di kolom Keterangan.
      *
-     * Penandanya App\Support\Terminologi\KodeIm.
+     * Penandanya App\Support\Terminologi\C08ConditionIcd10Im.
      */
     public bool $blockIm = false;
 
@@ -451,7 +451,7 @@ new class extends Component {
         }
 
         // Guard 3: kalau LOV ini untuk INACBG, blok kode Indonesian Modification.
-        if ($this->blockIm && KodeIm::adalah($opt)) {
+        if ($this->blockIm && C08ConditionIcd10Im::adalah($opt)) {
             $this->dispatch('toast', type: 'error', message: "Kode {$code} adalah kode IM (Indonesian Modification) — tidak berlaku di INACBG. Pilih kode ICD-10 non-IM.");
             return;
         }
@@ -577,7 +577,7 @@ new class extends Component {
                             $isHeaderCode = (int) ($option['valid_code'] ?? 0) !== 1;
                             $isInvalid = $isHeaderCode && $blockHeader;
                             $isBlockedNonPrimary = $blockNonPrimary && ($option['accpdx'] ?? 'N') !== 'Y';
-                            $isBlockedIm = $blockIm && App\Support\Terminologi\KodeIm::adalah($option);
+                            $isBlockedIm = $blockIm && App\Support\Terminologi\C08ConditionIcd10Im::adalah($option);
                             $isBlocked = $isInvalid || $isBlockedNonPrimary || $isBlockedIm;
                             $rowClass = $isBlocked
                                 ? 'bg-red-50 dark:bg-red-900/10 cursor-not-allowed'

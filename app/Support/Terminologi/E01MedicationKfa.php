@@ -15,11 +15,11 @@ use Illuminate\Support\Facades\DB;
  * 0 item terkirim sambil melapor "berhasil".
  *
  * Urutan keluarannya PENTING: dipakai membangun ulang pasangan resep→penyerahan untuk
- * kunjungan yang dikirim sebelum peta item dicatat (lihat MedicationRequestItem).
+ * kunjungan yang dikirim sebelum peta item dicatat (lihat E03MedicationRequestItem).
  *
- * Untuk racikan, lihat [[RacikanKfa]].
+ * Untuk racikan, lihat [[E02MedicationCompoundKfa]].
  */
-class ObatKfa
+class E01MedicationKfa
 {
     /**
      * @param  int|null  $obatTanpaKfa  diisi jumlah item yang dilewati (productId kosong

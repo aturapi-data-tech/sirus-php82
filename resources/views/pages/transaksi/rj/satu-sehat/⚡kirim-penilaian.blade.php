@@ -4,7 +4,7 @@
 //
 // Sumber = datadaftarpolirj_json → penilaian.resikoJatuh[] & penilaian.gizi[] (MULTI-ENTRI).
 // Node penilaian RJ/RI/UGD IDENTIK (jarang di repo ini) → pemetaan LOINC dipakai bareng
-// lewat App\Support\Terminologi\PenilaianObservationMap. Beda RJ: trait EmrRJTrait, PK rj_no,
+// lewat App\Support\Terminologi\C05ObservationPenilaian. Beda RJ: trait EmrRJTrait, PK rj_no,
 // kolom CLOB datadaftarpolirj_json, event ss-penilaian-rj.kirim, fallback waktu rjDate.
 //
 // CATATAN DATA: mayoritas entri RJ tersimpan tanpa skala (metode='', skor=0,
@@ -18,7 +18,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
-use App\Support\Terminologi\PenilaianObservationMap;
+use App\Support\Terminologi\C05ObservationPenilaian;
 
 new class extends Component {
     use EmrRJTrait, ObservationTrait;
@@ -189,7 +189,7 @@ new class extends Component {
 
             foreach ($jatuhEntries as $entri) {
                 $payloadDasar = $this->baseFor($entri, $dataRJ, $patientId, $satuSehat['encounterId'], $practitionerId);
-                foreach (PenilaianObservationMap::resikoJatuh($entri) as $observation) {
+                foreach (C05ObservationPenilaian::resikoJatuh($entri) as $observation) {
                     $respons = $this->createObservation(array_merge($payloadDasar, $observation));
                     if (!empty($respons['id'])) $idList[] = $respons['id'];
                 }
@@ -197,7 +197,7 @@ new class extends Component {
 
             foreach ($giziEntries as $entri) {
                 $payloadDasar = $this->baseFor($entri, $dataRJ, $patientId, $satuSehat['encounterId'], $practitionerId);
-                foreach (PenilaianObservationMap::gizi($entri) as $observation) {
+                foreach (C05ObservationPenilaian::gizi($entri) as $observation) {
                     $respons = $this->createObservation(array_merge($payloadDasar, $observation));
                     if (!empty($respons['id'])) $idList[] = $respons['id'];
                 }

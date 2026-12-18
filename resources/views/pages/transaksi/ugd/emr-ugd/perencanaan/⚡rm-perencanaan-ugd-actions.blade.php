@@ -545,7 +545,7 @@ new class extends Component {
             ],
 
             // Kondisi Saat Meninggalkan Rumah Sakit (Playbook IGD bab 25) — label pilihan; kode
-            // SNOMED-nya tetap dari App\Support\Terminologi\KondisiPulang (tak perlu coding).
+            // SNOMED-nya tetap dari App\Support\Terminologi\C09ConditionKondisiPulang (tak perlu coding).
             'kondisiPulang' => [
                 'kondisiPulang' => '',
             ],

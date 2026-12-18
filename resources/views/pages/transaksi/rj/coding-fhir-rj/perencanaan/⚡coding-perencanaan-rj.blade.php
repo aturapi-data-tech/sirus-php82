@@ -2,13 +2,13 @@
 // resources/views/pages/transaksi/rj/coding-fhir-rj/perencanaan/coding-perencanaan-rj.blade.php
 // Coding SATUSEHAT — kelompok P (Perencanaan). Baca saja: terapi, tindak lanjut, kontrol, dan
 // cara keluar (Encounter.hospitalization.dischargeDisposition) yang dikirim OTOMATIS dari
-// Tindak Lanjut lewat DischargeDisposition::rawatJalan() — sama dengan kirim-encounter.
+// Tindak Lanjut lewat B02EncounterDischargeDisposition::rawatJalan() — sama dengan kirim-encounter.
 
 use Livewire\Component;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
-use App\Support\Terminologi\DischargeDisposition;
-use App\Support\Terminologi\KondisiPulang;
-use App\Support\Terminologi\Prognosis;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
+use App\Support\Terminologi\C09ConditionKondisiPulang;
+use App\Support\Terminologi\C11ClinicalImpressionPrognosis;
 
 new class extends Component {
     use EmrRJTrait;
@@ -24,7 +24,7 @@ new class extends Component {
         $dataRJ = !empty($rjNo) ? ($this->findDataRJ($rjNo) ?? []) : [];
         $tindakLanjut = $dataRJ['perencanaan']['tindakLanjut'] ?? [];
         $keterangan = trim((string) ($tindakLanjut['keteranganTindakLanjut'] ?? ''));
-        $caraKeluar = DischargeDisposition::rawatJalan($tindakLanjut['tindakLanjut'] ?? null, $keterangan);
+        $caraKeluar = B02EncounterDischargeDisposition::rawatJalan($tindakLanjut['tindakLanjut'] ?? null, $keterangan);
 
         $this->baris = [
             'Terapi' => (string) ($dataRJ['perencanaan']['terapi']['terapi'] ?? ''),
@@ -45,17 +45,17 @@ new class extends Component {
     private function teksPrognosis(array $prognosis): string
     {
         $label = trim((string) ($prognosis['prognosis'] ?? ''));
-        $kode = Prognosis::kode($label);
+        $kode = C11ClinicalImpressionPrognosis::kode($label);
 
         return $kode !== null
             ? $label . ' · SNOMED ' . $kode['code'] . ' ' . $kode['display'] . ' (otomatis dari EMR)'
             : '- (pilih Prognosis di Perencanaan EMR — opsional)';
     }
 
-    /** Kondisi pulang + kode SNOMED tetapnya (KondisiPulang) — diisi dokter di EMR, tak perlu coding. */
+    /** Kondisi pulang + kode SNOMED tetapnya (C09ConditionKondisiPulang) — diisi dokter di EMR, tak perlu coding. */
     private function teksKondisiPulang(string $label): string
     {
-        $kode = KondisiPulang::kode($label);
+        $kode = C09ConditionKondisiPulang::kode($label);
 
         return $kode !== null
             ? $label . ' · SNOMED ' . $kode['code'] . ' ' . $kode['display'] . ' (otomatis dari EMR)'

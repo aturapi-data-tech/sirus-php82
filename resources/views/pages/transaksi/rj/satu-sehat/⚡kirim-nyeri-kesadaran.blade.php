@@ -8,7 +8,7 @@
 //                           lewat NyeriOptions::daftarEntri() yang menyatukannya
 //   screening.kesadaran   → tunggal: 'Sadar' | 'Mengantuk / Gelisah' | 'Tidak Sadar'
 //
-// Kode terminologi ada di App\Support\Terminologi\NyeriKesadaranObservationMap,
+// Kode terminologi ada di App\Support\Terminologi\C03ObservationNyeriKesadaran,
 // seluruhnya dari koleksi Postman resmi. Skala tanpa contoh resmi (VAS, FLACC,
 // BPS, CPOT, PAINAD) sengaja TIDAK dikirim — dan jumlahnya dimunculkan di kartu
 // serta disebut di toast, sesuai aturan "yang tak terkirim wajib dilaporkan".
@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
 use App\Support\Options\NyeriOptions;
-use App\Support\Terminologi\NyeriKesadaranObservationMap;
+use App\Support\Terminologi\C03ObservationNyeriKesadaran;
 
 new class extends Component {
     use EmrRJTrait, ObservationTrait;
@@ -62,13 +62,13 @@ new class extends Component {
             $node = $entri['nyeri'] ?? [];
             $kodeSkala = (string) ($node['nyeriMetode']['nyeriMetode'] ?? '');
             $skor = $node['nyeriMetode']['nyeriMetodeScore'] ?? null;
-            $terkirim = NyeriKesadaranObservationMap::nyeri($entri) !== [];
+            $terkirim = C03ObservationNyeriKesadaran::nyeri($entri) !== [];
 
             $baris[] = [
                 'label' => 'Nyeri ' . ($urutan + 1) . ($kodeSkala !== '' ? ' (' . $kodeSkala . ')' : ''),
                 'nilai' => $terkirim
                     ? 'skor ' . $skor
-                    : ($kodeSkala !== '' && !NyeriKesadaranObservationMap::skalaDidukung($kodeSkala)
+                    : ($kodeSkala !== '' && !C03ObservationNyeriKesadaran::skalaDidukung($kodeSkala)
                         ? '(skala ' . $kodeSkala . ' belum punya kode resmi — dilewati)'
                         : '(tidak dikirim)'),
                 'ket' => trim((string) ($entri['tglPenilaian'] ?? '')),
@@ -118,14 +118,14 @@ new class extends Component {
         $siap = 0;
         $lewat = 0;
         foreach (NyeriOptions::daftarEntri($data['penilaian']['nyeri'] ?? []) as $entri) {
-            if (NyeriKesadaranObservationMap::nyeri($entri) !== []) {
+            if (C03ObservationNyeriKesadaran::nyeri($entri) !== []) {
                 $siap++;
                 continue;
             }
             $kodeSkala = (string) ($entri['nyeri']['nyeriMetode']['nyeriMetode'] ?? '');
             // Hanya dihitung "dilewati" bila petugas MEMANG memilih skala; entri
             // tanpa skala (dijawab tidak nyeri) bukan kehilangan data.
-            if ($kodeSkala !== '' && !NyeriKesadaranObservationMap::skalaDidukung($kodeSkala)) {
+            if ($kodeSkala !== '' && !C03ObservationNyeriKesadaran::skalaDidukung($kodeSkala)) {
                 $lewat++;
             }
         }
@@ -187,10 +187,10 @@ new class extends Component {
             $dilewati = [];
 
             foreach ($entriNyeri as $entri) {
-                $observationList = NyeriKesadaranObservationMap::nyeri($entri);
+                $observationList = C03ObservationNyeriKesadaran::nyeri($entri);
                 if ($observationList === []) {
                     $kodeSkala = (string) ($entri['nyeri']['nyeriMetode']['nyeriMetode'] ?? '');
-                    if ($kodeSkala !== '' && !NyeriKesadaranObservationMap::skalaDidukung($kodeSkala)) {
+                    if ($kodeSkala !== '' && !C03ObservationNyeriKesadaran::skalaDidukung($kodeSkala)) {
                         $dilewati[$kodeSkala] = true;
                     }
                     continue;
@@ -203,7 +203,7 @@ new class extends Component {
             }
 
             // Waktu kesadaran mengikuti kunjungan.
-            foreach (NyeriKesadaranObservationMap::kesadaranRj($tingkatKesadaran, $kesadaran) as $observation) {
+            foreach (C03ObservationNyeriKesadaran::kesadaranRj($tingkatKesadaran, $kesadaran) as $observation) {
                 $payloadDasar = $this->baseFor('', $dataRJ, $patientId, $satuSehat['encounterId'], $practitionerId);
                 $respons = $this->createObservation(array_merge($payloadDasar, $observation));
                 if (!empty($respons['id'])) { $idList[] = $respons['id']; }

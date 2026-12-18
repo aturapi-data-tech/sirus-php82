@@ -23,7 +23,7 @@
         <div>
             <x-input-label value="Kondisi Saat Pulang" />
             <div class="grid grid-cols-2 gap-2 mt-1">
-                @foreach (array_keys(\App\Support\Terminologi\KondisiPulang::OPTIONS) as $kondisi)
+                @foreach (array_keys(\App\Support\Terminologi\C09ConditionKondisiPulang::OPTIONS) as $kondisi)
                     <x-radio-button :label="$kondisi" :value="$kondisi" name="kondisiPulang-rj"
                         wire:model.live="perencanaan.kondisiPulang.kondisiPulang" :disabled="$isFormLocked" />
                 @endforeach
@@ -34,7 +34,7 @@
         <div>
             <x-input-label value="Prognosis" />
             <div class="grid grid-cols-2 gap-2 mt-1">
-                @foreach (array_keys(\App\Support\Terminologi\Prognosis::OPTIONS) as $prognosis)
+                @foreach (array_keys(\App\Support\Terminologi\C11ClinicalImpressionPrognosis::OPTIONS) as $prognosis)
                     <x-radio-button :label="$prognosis" :value="$prognosis" name="prognosis-rj"
                         wire:model.live="perencanaan.prognosis.prognosis" :disabled="$isFormLocked" />
                 @endforeach

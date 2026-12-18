@@ -30,9 +30,9 @@ use App\Support\RiwayatPenyakitPribadi;
 use App\Support\RiwayatPenyakitKeluarga;
 use App\Support\RiwayatPengobatan;
 use App\Support\AlergiAlergen;
-use App\Support\Terminologi\ObatKfa;
-use App\Support\Terminologi\StatusPsikologisMap;
-use App\Support\Terminologi\AlergiSnomed;
+use App\Support\Terminologi\E01MedicationKfa;
+use App\Support\Terminologi\C04ObservationStatusPsikologis;
+use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 
 new class extends Component {
     use EmrRJTrait, MasterPasienTrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -150,14 +150,14 @@ new class extends Component {
     private function muatDariDokumen(array $dataRJ): void
     {
         $anamnesa = $dataRJ['anamnesa'] ?? [];
-        $alergi = AlergiSnomed::normalisasi($anamnesa['alergi'] ?? []);
+        $alergi = C10AllergyIntoleranceSnomed::normalisasi($anamnesa['alergi'] ?? []);
 
         $this->regNoPasien = (string) ($dataRJ['regNo'] ?? '');
         $catatanPsikologis = trim((string) ($anamnesa['statusPsikologis']['sebutstatusPsikologis'] ?? ''));
         $this->statusPsikologisBaris = array_values(array_map(fn($peta) => [
             'isi' => $peta['label'] . ($catatanPsikologis !== '' ? ' — ' . $catatanPsikologis : ''),
             'kode' => 'LOINC 8693-4 Mental status · nilai SNOMED ' . $peta['code'] . ' ' . $peta['display'] . ' (otomatis dari EMR)',
-        ], StatusPsikologisMap::aktif($anamnesa['statusPsikologis'] ?? [])));
+        ], C04ObservationStatusPsikologis::aktif($anamnesa['statusPsikologis'] ?? [])));
         $this->koding = [
             'keluhanUtama' => [
                 'teks' => (string) ($anamnesa['keluhanUtama']['keluhanUtama'] ?? ''),
@@ -467,7 +467,7 @@ new class extends Component {
             return;
         }
 
-        $kfa = ObatKfa::kfaProduk($productId);
+        $kfa = E01MedicationKfa::kfaProduk($productId);
         if ($kfa === null) {
             $this->dispatch('toast', type: 'error', message: 'Obat ' . $namaObat . ' belum punya kode KFA di master obat — lengkapi dulu di Master Obat.');
             return;
@@ -570,7 +570,7 @@ new class extends Component {
                 // Alergi: daftar alergen hanya berlaku saat EMR menyatakan "Ya". Saat "Tidak", kodenya
                 // (716186003) milik EMR — dibiarkan apa adanya. Kode tunggal lama dikosongkan: daftar
                 // kini sumbernya (baris lamanya sudah ikut masuk daftar saat layar dibuka).
-                $alergiDb = AlergiSnomed::normalisasi($data['anamnesa']['alergi'] ?? []);
+                $alergiDb = C10AllergyIntoleranceSnomed::normalisasi($data['anamnesa']['alergi'] ?? []);
                 if (($alergiDb['adaAlergi'] ?? '') === 'Ya') {
                     $alergiDb['alergenList'] = array_values($this->koding['alergi']['alergenList'] ?? []);
                     $alergiDb = [...$alergiDb, 'snomedCode' => '', 'snomedDisplayEn' => '', 'snomedDisplayId' => ''];
@@ -643,7 +643,7 @@ new class extends Component {
     {
         $berubah = false;
 
-        $alergi = AlergiSnomed::normalisasi($anamnesa['alergi'] ?? []);
+        $alergi = C10AllergyIntoleranceSnomed::normalisasi($anamnesa['alergi'] ?? []);
         $teksAlergiMaster = trim((string) ($pasien['alergi'] ?? ''));
         if (($alergi['adaAlergi'] ?? '') === 'Ya' && $teksAlergiMaster !== '' && $teksAlergiMaster === trim((string) ($alergi['alergi'] ?? ''))) {
             $pasien['alergiAlergenList'] = $alergi['alergenList'] ?? [];

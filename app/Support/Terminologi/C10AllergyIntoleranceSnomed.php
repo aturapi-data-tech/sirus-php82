@@ -23,7 +23,7 @@ namespace App\Support\Terminologi;
  * disangkal), dan snomedCode terisi 0 dari 397. Default menghapus varian salah ketik itu
  * sekaligus mengisi kode yang selama ini kosong.
  */
-class AlergiSnomed
+class C10AllergyIntoleranceSnomed
 {
     /** Tidak ada alergi (umum) — dipakai sebagai default. */
     public const TIDAK_ADA = [
@@ -163,7 +163,7 @@ class AlergiSnomed
      *     nilai itu tak bisa dibedakan dari jawaban asli, sehingga akan MENGHAPUS alergi
      *     yang baru di-prefill dari master pasien (mis. "allopurinol" jadi "Tidak ada
      *     alergi"). Biarkan kosong — biar diturunkan dari teks. Jebakan yang sama pernah
-     *     terjadi pada resikoJatuh='Tidak' (lihat PenilaianObservationMap).
+     *     terjadi pada resikoJatuh='Tidak' (lihat C05ObservationPenilaian).
      *   - Belum punya (record lama / pasien baru) -> turunkan dari teks:
      *       teks kosong / salah satu ejaan "tidak ada" -> 'Tidak'
      *       teks lain (mis. "allopurinol")            -> 'Ya'

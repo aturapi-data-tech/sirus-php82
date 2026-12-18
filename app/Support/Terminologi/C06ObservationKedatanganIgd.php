@@ -12,7 +12,7 @@ namespace App\Support\Terminologi;
  * answer list resmi LL3059-4 memang `LA6113-0` dengan display resmi "2 or more" — display
  * itu dipakai apa adanya, jangan "dibetulkan" menjadi "2".
  */
-final class KedatanganIgd
+final class C06ObservationKedatanganIgd
 {
     /** 3a — Observation code. */
     public const KODE_TRANSPORTASI = ['system' => 'http://loinc.org', 'code' => '74286-6', 'display' => 'Transport mode to hospital [NTDS]'];

@@ -18,7 +18,7 @@ use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Support\IhsPasienSatuSehat;
 use App\Http\Traits\SATUSEHAT\EncounterTrait;
 use App\Http\Traits\SATUSEHAT\RujukanRawatInapTrait;
-use App\Support\Terminologi\DischargeDisposition;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
 
 new class extends Component {
     // EmrUGDTrait HANYA untuk RujukanRawatInapTrait (baca/tulis dokumen UGD asal) — pola sama
@@ -296,7 +296,7 @@ new class extends Component {
             // dgn RJ/UGD & alur Rawat Inap apikesehatan.com (keputusan user 2026-10-28; dulu SNOMED).
             // Kode tak dikenal → field TIDAK diisi (jangan menebak), tapi dilaporkan.
             $tindakLanjut = $dataRI['perencanaan']['tindakLanjut'] ?? [];
-            $caraKeluar = DischargeDisposition::rawatInap($tindakLanjut['tindakLanjutKode'] ?? null, $tindakLanjut['keteranganTindakLanjut'] ?? null);
+            $caraKeluar = B02EncounterDischargeDisposition::rawatInap($tindakLanjut['tindakLanjutKode'] ?? null, $tindakLanjut['keteranganTindakLanjut'] ?? null);
             if ($caraKeluar !== null) {
                 $encounterTersimpan['hospitalization']['dischargeDisposition'] = $caraKeluar;
             }

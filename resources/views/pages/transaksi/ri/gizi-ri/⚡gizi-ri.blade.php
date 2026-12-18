@@ -22,7 +22,7 @@ use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Support\Options\GiziOptions;
-use App\Support\Terminologi\AlergiSnomed;
+use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 use App\Http\Traits\Txn\Ri\JsonKunjunganRITrait;
 
 new class extends Component {
@@ -153,10 +153,10 @@ new class extends Component {
         $row->dr_penerima = $row->dr_name ?? '-';
 
         // Dari Pengkajian Dokter: alergi (Ya/Tidak + keterangan — teks display
-        // via AlergiSnomed::untukCetakRi, sama dgn viewer Rekam Medis) &
+        // via C10AllergyIntoleranceSnomed::untukCetakRi, sama dgn viewer Rekam Medis) &
         // instruksi diet (rencana)
-        $row->alergi_dokter = AlergiSnomed::untukCetakRi((array) data_get($json, 'pengkajianDokter.anamnesa', []));
-        $row->alergi_ada = $row->alergi_dokter !== '' && $row->alergi_dokter !== AlergiSnomed::TIDAK_ADA['alergi'];
+        $row->alergi_dokter = C10AllergyIntoleranceSnomed::untukCetakRi((array) data_get($json, 'pengkajianDokter.anamnesa', []));
+        $row->alergi_ada = $row->alergi_dokter !== '' && $row->alergi_dokter !== C10AllergyIntoleranceSnomed::TIDAK_ADA['alergi'];
         $row->diet_dokter = trim((string) data_get($json, 'pengkajianDokter.rencana.diet', ''));
     }
 

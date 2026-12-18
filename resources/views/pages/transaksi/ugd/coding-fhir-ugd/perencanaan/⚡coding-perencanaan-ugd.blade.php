@@ -2,13 +2,13 @@
 // resources/views/pages/transaksi/ugd/coding-fhir-ugd/perencanaan/coding-perencanaan-ugd.blade.php
 // Coding SATUSEHAT — kelompok P (Perencanaan). Baca saja: terapi, tindak lanjut, kontrol, kondisi
 // saat keluar, dan cara keluar (Encounter.hospitalization.dischargeDisposition) yang dikirim OTOMATIS
-// dari Tindak Lanjut lewat DischargeDisposition::gawatDarurat() — sama dengan kirim-encounter UGD.
+// dari Tindak Lanjut lewat B02EncounterDischargeDisposition::gawatDarurat() — sama dengan kirim-encounter UGD.
 // Prognosis TIDAK ada: alur IGD tak memuatnya (beda dari RJ bab 22).
 
 use Livewire\Component;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
-use App\Support\Terminologi\DischargeDisposition;
-use App\Support\Terminologi\KondisiPulang;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
+use App\Support\Terminologi\C09ConditionKondisiPulang;
 
 new class extends Component {
     use EmrUGDTrait;
@@ -24,7 +24,7 @@ new class extends Component {
         $dataUGD = !empty($rjNo) ? ($this->findDataUGD($rjNo) ?? []) : [];
         $tindakLanjut = $dataUGD['perencanaan']['tindakLanjut'] ?? [];
         $keterangan = trim((string) ($tindakLanjut['keteranganTindakLanjut'] ?? ''));
-        $caraKeluar = DischargeDisposition::gawatDarurat($tindakLanjut['tindakLanjut'] ?? null, $keterangan);
+        $caraKeluar = B02EncounterDischargeDisposition::gawatDarurat($tindakLanjut['tindakLanjut'] ?? null, $keterangan);
 
         $this->baris = [
             'Terapi' => (string) ($dataUGD['perencanaan']['terapi']['terapi'] ?? ''),
@@ -40,10 +40,10 @@ new class extends Component {
         ];
     }
 
-    /** Kondisi pulang + kode SNOMED tetapnya (KondisiPulang) — diisi dokter di EMR, tak perlu coding. */
+    /** Kondisi pulang + kode SNOMED tetapnya (C09ConditionKondisiPulang) — diisi dokter di EMR, tak perlu coding. */
     private function teksKondisiPulang(string $label): string
     {
-        $kode = KondisiPulang::kode($label);
+        $kode = C09ConditionKondisiPulang::kode($label);
 
         return $kode !== null
             ? $label . ' · SNOMED ' . $kode['code'] . ' ' . $kode['display'] . ' (otomatis dari EMR)'

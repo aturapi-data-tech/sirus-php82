@@ -11,8 +11,8 @@ use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Support\IhsPasienSatuSehat;
 use App\Http\Traits\SATUSEHAT\EncounterTrait;
-use App\Support\Terminologi\DischargeDisposition;
-use App\Support\Terminologi\EncounterNovelty;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
+use App\Support\Terminologi\B01EncounterNovelty;
 
 new class extends Component {
     // EmrUGDTrait HANYA untuk transferKeUgd() (baca Jam Datang UGD tujuan) — pola sama
@@ -86,12 +86,12 @@ new class extends Component {
     {
         $transfer = $this->transferKeUgd($rjNo);
         if ($transfer !== null) {
-            return DischargeDisposition::pindahKeIgd($transfer['ugdRjNo']);
+            return B02EncounterDischargeDisposition::pindahKeIgd($transfer['ugdRjNo']);
         }
 
         $tindakLanjut = $dataRJ['perencanaan']['tindakLanjut'] ?? [];
 
-        return DischargeDisposition::rawatJalan(
+        return B02EncounterDischargeDisposition::rawatJalan(
             $tindakLanjut['tindakLanjut'] ?? null, $tindakLanjut['keteranganTindakLanjut'] ?? null
         );
     }
@@ -141,7 +141,7 @@ new class extends Component {
              'nilai' => $jamMasukRuang ?: '(belum ada TaskId4)',
              'ket' => $jamMasukRuang ? 'TaskId4: mulai dilayani poli' : 'dikirim menyusul begitu pasien dipanggil poli'],
             ['label' => 'Kelas kunjungan', 'nilai' => 'AMB (rawat jalan)'],
-            ...EncounterNovelty::ringkas(EncounterNovelty::rawatJalan($data)),
+            ...B01EncounterNovelty::ringkas(B01EncounterNovelty::rawatJalan($data)),
         ];
     }
 
@@ -267,7 +267,7 @@ new class extends Component {
             }
 
             // Status pengunjung baru/lama dari JSON kunjungan (toggle Pasien Baru di pendaftaran).
-            $kebaruan = EncounterNovelty::rawatJalan($dataRJ);
+            $kebaruan = B01EncounterNovelty::rawatJalan($dataRJ);
 
             if (empty($satuSehat['encounterId'])) {
                 $respons = $this->createNewEncounter([
@@ -386,7 +386,7 @@ new class extends Component {
 
             // Status pengunjung ikut dilengkapi — Encounter yang terbentuk sebelum extension
             // ini dipakai jadi ikut membawanya. Nilai yang sudah dikirim saat create dipakai lagi.
-            $kebaruan = $satuSehat['kebaruan'] ?? EncounterNovelty::rawatJalan($dataRJ);
+            $kebaruan = $satuSehat['kebaruan'] ?? B01EncounterNovelty::rawatJalan($dataRJ);
             $encounterTersimpan = $this->pasangKebaruan($encounterTersimpan, $kebaruan);
             $satuSehat['kebaruan'] = $kebaruan;
 

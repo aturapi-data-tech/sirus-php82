@@ -7,10 +7,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Baris tampilan (hanya-baca) layar Coding SATUSEHAT RI & UGD untuk data observasi yang dikirim OTOMATIS
  * oleh kartu SATUSEHAT — tanda vital Observasi Lanjutan, pemberian obat & cairan, oksigen, pengeluaran urin.
- * Kode diambil dari peta yang SAMA dengan sendernya (TandaVitalObservationMap, ObservasiLanjutanMap, KFA
+ * Kode diambil dari peta yang SAMA dengan sendernya (C01ObservationTandaVital, C07ObservationLanjutanRi, KFA
  * Master Obat), jadi yang tampil = yang terkirim; yang dilewati sender ditandai beserta sebabnya.
  */
-final class TampilanObservasiSatuSehat
+final class Z01TampilanCodingObservasi
 {
     /**
      * Entri Observasi Lanjutan ber-kunci stabil — kunci sama dengan kartu Observation RI/UGD:
@@ -44,9 +44,9 @@ final class TampilanObservasiSatuSehat
             $kode = [];
             if (!empty($entri['sistolik']) && !empty($entri['distolik'])) {
                 $isi[] = 'TD ' . $entri['sistolik'] . '/' . $entri['distolik'];
-                $kode[] = TandaVitalObservationMap::TEKANAN_DARAH['panel']['code'];
+                $kode[] = C01ObservationTandaVital::TEKANAN_DARAH['panel']['code'];
             }
-            foreach (TandaVitalObservationMap::VITAL_TUNGGAL as $kunciVital => $peta) {
+            foreach (C01ObservationTandaVital::VITAL_TUNGGAL as $kunciVital => $peta) {
                 $nilai = $entri[$kunciVital] ?? null;
                 if (!empty($nilai) && is_numeric($nilai)) {
                     $isi[] = $peta['label'] . ' ' . $nilai . ' ' . $peta['satuanTampil'];
@@ -83,8 +83,8 @@ final class TampilanObservasiSatuSehat
             $kunci = (string) (($entri['id'] ?? '') ?: 'urutan-' . $urutan);
             $productId = trim((string) ($entri['productId'] ?? ''));
             $kodeKfa = $productId !== '' ? (string) ($kfa[$productId] ?? '') : '';
-            $dosis = ObservasiLanjutanMap::dosis((string) ($entri['dosis'] ?? ''));
-            $rute = ObservasiLanjutanMap::rute((string) ($entri['rute'] ?? ''));
+            $dosis = C07ObservationLanjutanRi::dosis((string) ($entri['dosis'] ?? ''));
+            $rute = C07ObservationLanjutanRi::rute((string) ($entri['rute'] ?? ''));
 
             $kode = match (true) {
                 ($entri['jenisPemberian'] ?? 'OBAT') === 'DARAH' => 'tidak dikirim — transfusi darah',
@@ -110,7 +110,7 @@ final class TampilanObservasiSatuSehat
     }
 
     /**
-     * Oksigen & pengeluaran urin (RI) — Observation; kode dari ObservasiLanjutanMap.
+     * Oksigen & pengeluaran urin (RI) — Observation; kode dari C07ObservationLanjutanRi.
      *
      * @return array<int, array{waktu: string, isi: string, kode: string, status: string}>
      */
@@ -118,7 +118,7 @@ final class TampilanObservasiSatuSehat
     {
         $baris = [];
         foreach ($oksigen as $entri) {
-            $observasi = ObservasiLanjutanMap::oksigen((array) $entri);
+            $observasi = C07ObservationLanjutanRi::oksigen((array) $entri);
             $baris[] = [
                 'waktu' => trim((string) ($entri['tanggalWaktuMulai'] ?? '')) ?: '-',
                 'isi' => 'Oksigen · ' . trim(trim((string) ($entri['jenisAlatOksigen'] ?? '')) . ' ' . trim((string) ($entri['dosisOksigen'] ?? ''))),
@@ -127,7 +127,7 @@ final class TampilanObservasiSatuSehat
             ];
         }
         foreach ($pengeluaran as $entri) {
-            $observasi = ObservasiLanjutanMap::pengeluaran((array) $entri);
+            $observasi = C07ObservationLanjutanRi::pengeluaran((array) $entri);
             $baris[] = [
                 'waktu' => trim((string) ($entri['waktuPengeluaran'] ?? '')) ?: '-',
                 'isi' => 'Pengeluaran · ' . trim(trim((string) ($entri['jenisOutput'] ?? '')) . ' ' . trim((string) ($entri['volume'] ?? '')) . ' mL'),

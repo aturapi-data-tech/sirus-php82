@@ -6,7 +6,7 @@ namespace App\Http\Traits\SATUSEHAT;
  * Pengirim QuestionnaireResponse ke SATUSEHAT.
  *
  * Sengaja tipis: pohon `item` dibangun kelas pemetaan per kuesioner (mis.
- * [[\App\Support\Terminologi\TelaahResepQ0007]]), bukan di sini — tiap kuesioner
+ * [[\App\Support\Terminologi\E04QuestionnaireResponseQ0007]]), bukan di sini — tiap kuesioner
  * Kemkes punya linkId & bentuk bersarang sendiri, dan menaruhnya di trait berarti
  * satu berkas membengkak tiap ada kuesioner baru.
  */

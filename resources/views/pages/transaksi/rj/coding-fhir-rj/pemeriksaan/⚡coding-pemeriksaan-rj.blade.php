@@ -2,14 +2,14 @@
 // resources/views/pages/transaksi/rj/coding-fhir-rj/pemeriksaan/coding-pemeriksaan-rj.blade.php
 // Coding SATUSEHAT — kelompok O (Pemeriksaan). Baca saja: tanda vital & nutrisi dari EMR, tiap
 // baris dengan KODE yang dikirim — dari peta yang SAMA dengan sendernya:
-//   tanda vital → TandaVitalObservationMap (kirim-observation)
-//   kesadaran   → NyeriKesadaranObservationMap (kirim-nyeri-kesadaran; sumbernya screening.kesadaran)
+//   tanda vital → C01ObservationTandaVital (kirim-observation)
+//   kesadaran   → C03ObservationNyeriKesadaran (kirim-nyeri-kesadaran; sumbernya screening.kesadaran)
 // Yang tidak dikirim (keadaan umum, nilai kosong) ditandai, bukan disembunyikan.
 
 use Livewire\Component;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
-use App\Support\Terminologi\TandaVitalObservationMap;
-use App\Support\Terminologi\NyeriKesadaranObservationMap;
+use App\Support\Terminologi\C01ObservationTandaVital;
+use App\Support\Terminologi\C03ObservationNyeriKesadaran;
 
 new class extends Component {
     use EmrRJTrait;
@@ -28,7 +28,7 @@ new class extends Component {
         $angkaAtauKosong = fn($nilai) => in_array(trim((string) $nilai), ['', '0'], true) ? '-' : trim((string) $nilai);
         $tidakDikirim = 'tidak dikirim ke Satu Sehat';
 
-        $tekananDarah = TandaVitalObservationMap::TEKANAN_DARAH;
+        $tekananDarah = C01ObservationTandaVital::TEKANAN_DARAH;
         $adaTekananDarah = filled($tandaVital['sistolik'] ?? null) && filled($tandaVital['distolik'] ?? null);
 
         $baris = [
@@ -39,7 +39,7 @@ new class extends Component {
                  . ($adaTekananDarah ? '' : ' — kosong, tidak dikirim')],
         ];
 
-        foreach (TandaVitalObservationMap::VITAL_TUNGGAL as $kunci => $peta) {
+        foreach (C01ObservationTandaVital::VITAL_TUNGGAL as $kunci => $peta) {
             $nilai = trim((string) ($tandaVital[$kunci] ?? ''));
             $baris[] = [
                 'label' => $peta['label'],
@@ -49,10 +49,10 @@ new class extends Component {
         }
 
         // Kesadaran — sama dengan kirim-nyeri-kesadaran: tingkat kesadaran pemeriksaan (AVPU) dulu,
-        // skrining awal sebagai cadangan (NyeriKesadaranObservationMap::kesadaranRj).
+        // skrining awal sebagai cadangan (C03ObservationNyeriKesadaran::kesadaranRj).
         $tingkatKesadaran = trim((string) ($tandaVital['tingkatKesadaran'] ?? ''));
         $kesadaranSkrining = trim((string) ($dataRJ['screening']['kesadaran'] ?? ''));
-        $observasiKesadaran = NyeriKesadaranObservationMap::kesadaranRj($tingkatKesadaran, $kesadaranSkrining)[0] ?? null;
+        $observasiKesadaran = C03ObservationNyeriKesadaran::kesadaranRj($tingkatKesadaran, $kesadaranSkrining)[0] ?? null;
         $nilaiKesadaran = $observasiKesadaran['valueCodeableConcept'] ?? [];
         $baris[] = [
             'label' => 'Tingkat Kesadaran',
@@ -63,7 +63,7 @@ new class extends Component {
                     . (isset($nilaiKesadaran['code']) ? ' · nilai SNOMED ' . $nilaiKesadaran['code'] . ' ' . $nilaiKesadaran['display'] : ' · nilai dikirim sebagai teks (belum ada kode SNOMED)'),
         ];
 
-        foreach (TandaVitalObservationMap::ANTROPOMETRI as $kunci => $peta) {
+        foreach (C01ObservationTandaVital::ANTROPOMETRI as $kunci => $peta) {
             $nilai = $angkaAtauKosong($nutrisi[$kunci] ?? '');
             $baris[] = [
                 'label' => $peta['label'],

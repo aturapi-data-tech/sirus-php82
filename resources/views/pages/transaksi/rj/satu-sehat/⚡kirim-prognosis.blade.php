@@ -2,7 +2,7 @@
 // resources/views/pages/transaksi/rj/satu-sehat/kirim-prognosis.blade.php
 // Step 22: Kirim Prognosis (ClinicalImpression) — Playbook RJ bab 22. Pola alur apikesehatan.com
 // (code 20481000 Determination of prognosis + prognosisCodeableConcept), TAPI kode pilihannya dari
-// App\Support\Terminologi\Prognosis — kode mereka salah arti. Sumber: perencanaan.prognosis
+// App\Support\Terminologi\C11ClinicalImpressionPrognosis — kode mereka salah arti. Sumber: perencanaan.prognosis
 // (pilihan dokter di EMR). problem[] = diagnosa yang sudah terkirim. Hasil: satusehat.prognosisId.
 
 use Livewire\Component;
@@ -12,7 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\SATUSEHAT\ClinicalImpressionTrait;
-use App\Support\Terminologi\Prognosis;
+use App\Support\Terminologi\C11ClinicalImpressionPrognosis;
 
 new class extends Component {
     use EmrRJTrait, ClinicalImpressionTrait;
@@ -42,7 +42,7 @@ new class extends Component {
         }
 
         $prognosis = $this->findDataRJ($this->rjNo)['perencanaan']['prognosis'] ?? [];
-        $kode = Prognosis::kode($prognosis['prognosis'] ?? null);
+        $kode = C11ClinicalImpressionPrognosis::kode($prognosis['prognosis'] ?? null);
 
         return $kode === null ? [] : [['label' => 'Prognosis', 'nilai' => (string) $prognosis['prognosis'],
             'ket' => 'SNOMED ' . $kode['code'] . ' ' . $kode['display']]];
@@ -120,7 +120,7 @@ new class extends Component {
 
             $prognosis = $dataRJ['perencanaan']['prognosis'] ?? [];
             $label = trim((string) ($prognosis['prognosis'] ?? ''));
-            $kode = Prognosis::kode($label);
+            $kode = C11ClinicalImpressionPrognosis::kode($label);
             if ($kode === null) { $this->dispatch('toast', type: 'info', message: 'Prognosis belum dipilih di Perencanaan EMR (opsional) — dilewati.'); return; }
 
             $patientId = $this->getPatientIHS($dataRJ['regNo'] ?? '');
@@ -135,7 +135,7 @@ new class extends Component {
                 'assessorId'  => $assessorId,
                 'effective'   => $this->parseDate($dataRJ['rjDate'] ?? '')->toIso8601String(),
                 'date'        => $this->parseDate($dataRJ['rjDate'] ?? '')->toIso8601String(),
-                'code'        => Prognosis::CODE,
+                'code'        => C11ClinicalImpressionPrognosis::CODE,
                 'prognosis'   => $kode,
                 'summary'     => 'Prognosis ' . mb_strtolower($label) . ($keterangan !== '' ? ' — ' . $keterangan : ''),
                 'problemIds'  => array_values(array_filter((array) ($satuSehat['conditionIds'] ?? []))),

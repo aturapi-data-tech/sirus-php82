@@ -12,7 +12,7 @@ namespace App\Support\Terminologi;
  * 271593001 = *Moribund*, "Tidak Berubah" 162467007 = *Free of symptoms*. Kode di bawah
  * sudah dicari & diverifikasi aktif di tx.fhir.org.
  */
-final class KondisiPulang
+final class C09ConditionKondisiPulang
 {
     /** label EMR => [kode SNOMED, display resmi] — urutan = urutan pilihan di form. */
     public const OPTIONS = [

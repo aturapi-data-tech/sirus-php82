@@ -2,13 +2,13 @@
 // resources/views/pages/transaksi/ri/coding-fhir-ri/perencanaan/coding-perencanaan-ri.blade.php
 // Coding SATUSEHAT RI — kelompok P (Perencanaan). Baca saja: terapi (Pengkajian Dokter), status pulang,
 // kontrol (SKDP), prognosis, kondisi saat keluar, dan cara keluar yang dikirim OTOMATIS dari status pulang
-// lewat DischargeDisposition::rawatInap() (HL7) — sama dengan kirim-encounter RI.
+// lewat B02EncounterDischargeDisposition::rawatInap() (HL7) — sama dengan kirim-encounter RI.
 
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
-use App\Support\Terminologi\DischargeDisposition;
-use App\Support\Terminologi\KondisiPulang;
-use App\Support\Terminologi\Prognosis;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
+use App\Support\Terminologi\C09ConditionKondisiPulang;
+use App\Support\Terminologi\C11ClinicalImpressionPrognosis;
 
 new class extends Component {
     use EmrRITrait;
@@ -24,11 +24,11 @@ new class extends Component {
         $dataRI = !empty($riHdrNo) ? ($this->findDataRI($riHdrNo) ?? []) : [];
         $tindakLanjut = $dataRI['perencanaan']['tindakLanjut'] ?? [];
         $keterangan = trim((string) ($tindakLanjut['keteranganTindakLanjut'] ?? ''));
-        $caraKeluar = DischargeDisposition::rawatInap($tindakLanjut['tindakLanjutKode'] ?? null, $keterangan);
+        $caraKeluar = B02EncounterDischargeDisposition::rawatInap($tindakLanjut['tindakLanjutKode'] ?? null, $keterangan);
 
         $this->baris = [
             'Terapi' => (string) ($dataRI['pengkajianDokter']['rencana']['terapi'] ?? ''),
-            'Status Pulang' => trim(DischargeDisposition::label($tindakLanjut['tindakLanjutKode'] ?? '') . ($keterangan !== '' ? ' / ' . $keterangan : ''))
+            'Status Pulang' => trim(B02EncounterDischargeDisposition::label($tindakLanjut['tindakLanjutKode'] ?? '') . ($keterangan !== '' ? ' / ' . $keterangan : ''))
                 . (filled($dataRI['exitDate'] ?? null) ? ' · keluar ' . $dataRI['exitDate'] : ''),
             'Tanggal Kontrol' => (string) ($dataRI['kontrol']['tglKontrol'] ?? ''),
             'Prognosis (Satu Sehat)' => $this->teksPrognosis($dataRI['perencanaan']['prognosis'] ?? []),
@@ -46,17 +46,17 @@ new class extends Component {
     private function teksPrognosis(array $prognosis): string
     {
         $label = trim((string) ($prognosis['prognosis'] ?? ''));
-        $kode = Prognosis::kode($label);
+        $kode = C11ClinicalImpressionPrognosis::kode($label);
 
         return $kode !== null
             ? $label . ' · SNOMED ' . $kode['code'] . ' ' . $kode['display'] . ' (otomatis dari EMR)'
             : '- (pilih Prognosis di Perencanaan EMR — opsional)';
     }
 
-    /** Kondisi pulang + kode SNOMED tetapnya (KondisiPulang) — diisi dokter di EMR, tak perlu coding. */
+    /** Kondisi pulang + kode SNOMED tetapnya (C09ConditionKondisiPulang) — diisi dokter di EMR, tak perlu coding. */
     private function teksKondisiPulang(string $label): string
     {
-        $kode = KondisiPulang::kode($label);
+        $kode = C09ConditionKondisiPulang::kode($label);
 
         return $kode !== null
             ? $label . ' · SNOMED ' . $kode['code'] . ' ' . $kode['display'] . ' (otomatis dari EMR)'

@@ -428,7 +428,7 @@ trait ConditionTrait
 
     /**
      * Kondisi Saat Meninggalkan Fasyankes (Playbook RJ bab 25) — Condition problem-list-item,
-     * clinicalStatus active, kode SNOMED dari App\Support\Terminologi\KondisiPulang.
+     * clinicalStatus active, kode SNOMED dari App\Support\Terminologi\C09ConditionKondisiPulang.
      *
      * @param array $data patientId, encounterId, snomedCode, snomedDisplay, teks, waktuIso, practitionerId?
      */

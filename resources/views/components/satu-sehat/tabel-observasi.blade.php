@@ -1,7 +1,7 @@
 @props([
     // Judul tabel.
     'judul' => '',
-    // Baris dari App\Support\Terminologi\TampilanObservasiSatuSehat: [['waktu', 'isi', 'kode', 'status'], ...].
+    // Baris dari App\Support\Terminologi\Z01TampilanCodingObservasi: [['waktu', 'isi', 'kode', 'status'], ...].
     'baris' => [],
     // Pesan bila kosong.
     'kosong' => 'Belum ada data',

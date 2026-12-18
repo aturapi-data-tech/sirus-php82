@@ -38,7 +38,7 @@ trait EncounterTrait
         }
 
         // Opsional: status pengunjung baru/lama — ['EncounterToFacility' => 'new', ...]
-        // (App\Support\Terminologi\EncounterNovelty).
+        // (App\Support\Terminologi\B01EncounterNovelty).
         if (!empty($data['kebaruan'])) {
             $payload = $this->pasangKebaruan($payload, $data['kebaruan']);
         }
@@ -96,7 +96,7 @@ trait EncounterTrait
      */
     public function pasangKebaruan(array $encounter, array $kebaruan): array
     {
-        $urlDasar = \App\Support\Terminologi\EncounterNovelty::URL_DASAR;
+        $urlDasar = \App\Support\Terminologi\B01EncounterNovelty::URL_DASAR;
         $urlBaruList = array_map(fn($nama) => $urlDasar . $nama, array_keys($kebaruan));
 
         $extensionList = array_values(array_filter(

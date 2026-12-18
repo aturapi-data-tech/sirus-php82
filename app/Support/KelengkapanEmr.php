@@ -49,7 +49,7 @@ final class KelengkapanEmr
     /** Status psikologis terisi: ada toggle dicentang (termasuk "tidak ada kelainan") atau keterangan lain. */
     public static function statusPsikologisTerisi(array $statusPsikologis): bool
     {
-        return \App\Support\Terminologi\StatusPsikologisMap::aktif($statusPsikologis) !== []
+        return \App\Support\Terminologi\C04ObservationStatusPsikologis::aktif($statusPsikologis) !== []
             || filled($statusPsikologis['sebutstatusPsikologis'] ?? null);
     }
 

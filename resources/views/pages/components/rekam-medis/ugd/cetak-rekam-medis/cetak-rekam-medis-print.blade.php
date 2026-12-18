@@ -168,7 +168,7 @@
                 @if (filled($dataDaftarTxn['anamnesa']['riwayatPenyakitKeluarga']['riwayatPenyakitKeluarga'] ?? null))
                     <span class="font-bold">Riwayat Penyakit Keluarga :</span> {!! nl2br(e($dataDaftarTxn['anamnesa']['riwayatPenyakitKeluarga']['riwayatPenyakitKeluarga'])) !!}<br>
                 @endif
-                <span class="font-bold">Alergi :</span> {!! nl2br(e(\App\Support\Terminologi\AlergiSnomed::untukCetak($dataDaftarTxn['anamnesa']['alergi'] ?? []))) !!}<br>
+                <span class="font-bold">Alergi :</span> {!! nl2br(e(\App\Support\Terminologi\C10AllergyIntoleranceSnomed::untukCetak($dataDaftarTxn['anamnesa']['alergi'] ?? []))) !!}<br>
                 <span class="font-bold">Rekonsiliasi Obat :</span> {{ \App\Support\RekonsiliasiObat::teksStatus($dataDaftarTxn['anamnesa'][\App\Support\RekonsiliasiObat::STATUS_KEY] ?? null) }}
                 <table class="w-full border-collapse mt-0.5 text-[10px]">
                     <thead>

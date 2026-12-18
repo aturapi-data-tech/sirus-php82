@@ -15,10 +15,10 @@ use App\Support\Options\NyeriOptions;
  * klinis pasien tercatat sebagai konsep yang keliru di SATUSEHAT — jauh lebih
  * berbahaya daripada sekadar ditolak validator.
  *
- * Dipisah dari [[PenilaianObservationMap]] karena sumber datanya beda node
+ * Dipisah dari [[C05ObservationPenilaian]] karena sumber datanya beda node
  * (penilaian.nyeri[] & screening.kesadaran, bukan penilaian.resikoJatuh/gizi).
  */
-class NyeriKesadaranObservationMap
+class C03ObservationNyeriKesadaran
 {
     /**
      * Kode per skala nyeri. Kunci = kode skala di NyeriOptions.

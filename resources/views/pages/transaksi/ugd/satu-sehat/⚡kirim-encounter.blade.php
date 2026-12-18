@@ -14,8 +14,8 @@ use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Support\IhsPasienSatuSehat;
 use App\Http\Traits\SATUSEHAT\EncounterTrait;
 use App\Http\Traits\SATUSEHAT\RujukanIgdTrait;
-use App\Support\Terminologi\DischargeDisposition;
-use App\Support\Terminologi\KedatanganIgd;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
+use App\Support\Terminologi\C06ObservationKedatanganIgd;
 
 new class extends Component {
     // EmrRJTrait HANYA untuk RujukanIgdTrait (baca/tulis dokumen RJ asal) — pola sama
@@ -57,7 +57,7 @@ new class extends Component {
 
         $tindakLanjut = $this->findDataUGD($this->rjNo)['perencanaan']['tindakLanjut'] ?? [];
 
-        return DischargeDisposition::gawatDarurat(
+        return B02EncounterDischargeDisposition::gawatDarurat(
             $tindakLanjut['tindakLanjut'] ?? null, $tindakLanjut['keteranganTindakLanjut'] ?? null
         )['text'] ?? null;
     }
@@ -225,7 +225,7 @@ new class extends Component {
                 // tak boleh mendahului arrived. Tanpa tingkat/jam triase → dilewati + dilaporkan.
                 $waktuTriaseIso = '';
                 if (empty($satuSehat['encounterTriaged'])) {
-                    $tingkatTriase = KedatanganIgd::tingkatTriase($dataUGD)['tingkat'];
+                    $tingkatTriase = C06ObservationKedatanganIgd::tingkatTriase($dataUGD)['tingkat'];
                     $jamTriase = trim((string) ($dataUGD['screening']['tanggalPelayanan'] ?? ''))
                         ?: trim((string) ($dataUGD['anamnesa']['pengkajianPerawatan']['jamDatang'] ?? ''));
                     if ($tingkatTriase !== '' && $jamTriase !== '') {
@@ -326,7 +326,7 @@ new class extends Component {
             // Cara keluar (Playbook IGD bab 26–27) dari Tindak Lanjut di Perencanaan.
             // Kosong/tak dikenal → field TIDAK diisi (jangan menebak), tapi dilaporkan.
             $tindakLanjut = $dataUGD['perencanaan']['tindakLanjut'] ?? [];
-            $caraKeluar = DischargeDisposition::gawatDarurat(
+            $caraKeluar = B02EncounterDischargeDisposition::gawatDarurat(
                 $tindakLanjut['tindakLanjut'] ?? null, $tindakLanjut['keteranganTindakLanjut'] ?? null
             );
             if ($caraKeluar !== null) {

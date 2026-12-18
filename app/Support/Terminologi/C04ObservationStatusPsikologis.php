@@ -8,7 +8,7 @@ namespace App\Support\Terminologi;
  * Mental status, valueCodeableConcept = SNOMED. Satu Observation per status yang dicentang.
  * Semua kode diverifikasi aktif di tx.fhir.org (2026-10-28) — jangan menambah dari hafalan.
  */
-final class StatusPsikologisMap
+final class C04ObservationStatusPsikologis
 {
     public const CODE = ['system' => 'http://loinc.org', 'code' => '8693-4', 'display' => 'Mental status'];
 

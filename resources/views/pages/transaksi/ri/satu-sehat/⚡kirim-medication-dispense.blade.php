@@ -3,7 +3,7 @@
 // Kirim Obat Diserahkan (MedicationDispense) — RI.
 //
 // Sumber = eresepHdr[].eresep[] (obat non-racikan), KFA via immst_products.
-// obatList() = ObatKfa::nonRacikanList, sama dgn kirim-medication-request (urutan sama) →
+// obatList() = E01MedicationKfa::nonRacikanList, sama dgn kirim-medication-request (urutan sama) →
 // tiap dispense sejajar 1:1 dengan medicationRequestIds & mereferensikannya.
 // WAJIB: MedicationRequest dikirim lebih dulu (butuh mrIds). Racikan belum ditangani.
 // whenPrepared/HandedOver = taskId6 / taskId7 lembar resepnya; keduanya kosong → obat dilewati + dilaporkan.
@@ -15,8 +15,8 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\SATUSEHAT\MedicationDispenseTrait;
-use App\Support\Terminologi\MedicationRequestItem;
-use App\Support\Terminologi\ObatKfa;
+use App\Support\Terminologi\E03MedicationRequestItem;
+use App\Support\Terminologi\E01MedicationKfa;
 
 new class extends Component {
     use EmrRITrait, MedicationDispenseTrait;
@@ -38,7 +38,7 @@ new class extends Component {
 
     /**
      * Obat yang AKAN diserahkan, memakai peta yang SAMA dengan kirim() —
-     * MedicationRequestItem::ambil(). Peta inilah yang menautkan tiap penyerahan
+     * E03MedicationRequestItem::ambil(). Peta inilah yang menautkan tiap penyerahan
      * ke resep yang benar; kalau ia kosong, kirim() memang membatalkan diri.
      */
     #[Computed]
@@ -49,7 +49,7 @@ new class extends Component {
         }
 
         $data = $this->findDataRI($this->riHdrNo);
-        $itemList = MedicationRequestItem::ambil($data['satusehat'] ?? [], $data);
+        $itemList = E03MedicationRequestItem::ambil($data['satusehat'] ?? [], $data);
         if (empty($itemList)) {
             return [];
         }
@@ -106,7 +106,7 @@ new class extends Component {
      */
     private function obatList(array $dataRI): array
     {
-        return ObatKfa::nonRacikanList($dataRI);
+        return E01MedicationKfa::nonRacikanList($dataRI);
     }
 
     public function kirimForCurrent(): void

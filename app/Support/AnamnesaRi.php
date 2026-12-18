@@ -3,7 +3,7 @@
 namespace App\Support;
 
 use App\Support\Options\PengkajianAwalRiOptions;
-use App\Support\Terminologi\AlergiSnomed;
+use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 
 /**
  * SUMBER TUNGGAL teks klinis anamnesa Rawat Inap untuk SATUSEHAT (sender RI & layar Coding SATUSEHAT RI).
@@ -93,7 +93,7 @@ final class AnamnesaRi
         if (trim((string) ($anamnesa['adaAlergi'] ?? '')) === '' && trim((string) ($anamnesa['jenisAlergi'] ?? '')) === '') {
             return null;
         }
-        $hasil = AlergiSnomed::normalisasiRi($anamnesa);
+        $hasil = C10AllergyIntoleranceSnomed::normalisasiRi($anamnesa);
 
         return [
             'adaAlergi' => (string) ($hasil['adaAlergi'] ?? ''),

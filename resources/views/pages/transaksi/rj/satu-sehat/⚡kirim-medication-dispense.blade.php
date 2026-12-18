@@ -17,8 +17,8 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\SATUSEHAT\MedicationDispenseTrait;
-use App\Support\Terminologi\MedicationRequestItem;
-use App\Support\Terminologi\RacikanKfa;
+use App\Support\Terminologi\E03MedicationRequestItem;
+use App\Support\Terminologi\E02MedicationCompoundKfa;
 
 new class extends Component {
     use EmrRJTrait, MedicationDispenseTrait;
@@ -41,7 +41,7 @@ new class extends Component {
 
     /**
      * Obat yang AKAN diserahkan, memakai peta yang SAMA dengan kirim() —
-     * MedicationRequestItem::ambil(). Peta inilah yang menautkan tiap penyerahan
+     * E03MedicationRequestItem::ambil(). Peta inilah yang menautkan tiap penyerahan
      * ke resep yang benar; kalau ia kosong, kirim() memang membatalkan diri.
      */
     #[Computed]
@@ -52,7 +52,7 @@ new class extends Component {
         }
 
         $data = $this->findDataRJ($this->rjNo);
-        $itemList = MedicationRequestItem::ambil($data['satusehat'] ?? [], $data);
+        $itemList = E03MedicationRequestItem::ambil($data['satusehat'] ?? [], $data);
         if (empty($itemList)) {
             return [];
         }
@@ -172,7 +172,7 @@ new class extends Component {
             // Resep yang dikirim sebelum peta ini ada disusun ulang dari urutan
             // pengirimannya (non-racikan dulu, lalu racikan) — dan ditolak bila
             // jumlahnya tak cocok, daripada memasangkan obat ke resep yang salah.
-            $itemList = MedicationRequestItem::ambil($satuSehat, $dataRJ);
+            $itemList = E03MedicationRequestItem::ambil($satuSehat, $dataRJ);
             if (empty($itemList)) {
                 $this->dispatch('toast', type: 'error',
                     message: 'Rincian item resep tak bisa dipastikan (daftar obat berubah setelah resep dikirim). Dispense dibatalkan.');
@@ -180,7 +180,7 @@ new class extends Component {
             }
 
             $racikanPerNomor = [];
-            foreach (RacikanKfa::grupList($dataRJ) as $grup) {
+            foreach (E02MedicationCompoundKfa::grupList($dataRJ) as $grup) {
                 $racikanPerNomor[$grup['noRacikan']] = $grup;
             }
 
@@ -196,7 +196,7 @@ new class extends Component {
                         $dilewati[] = 'racikan ' . $item['kunci'];
                         continue;
                     }
-                    $ingredient = RacikanKfa::fhirIngredient($grup['bahanList']);
+                    $ingredient = E02MedicationCompoundKfa::fhirIngredient($grup['bahanList']);
                 }
 
                 $itemId = "$rjNo-" . ($indeks + 1);

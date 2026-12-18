@@ -184,7 +184,7 @@ trait EmrRITrait
 // SUPPORT — stateless, semua static, tidak tahu-menahu soal Livewire.
 namespace App\Support\Terminologi;
 
-class AlergiSnomed
+class C10AllergyIntoleranceSnomed
 {
     public static function kode(string $nama): ?string   // input → output
     {
@@ -205,7 +205,7 @@ TXT,
 
 namespace App\Support;
 
-class ObatKfa
+class E01MedicationKfa
 {
     public static function items(int $no): array
     {

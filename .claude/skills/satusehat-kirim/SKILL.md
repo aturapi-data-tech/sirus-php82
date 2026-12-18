@@ -28,10 +28,10 @@ saja, tapi wajib.
 | Helper | Untuk |
 |---|---|
 | `App\Support\EresepJson` | bentuk e-resep RJ/UGD (datar) vs RI (berlembar) → `lembar()`, `jumlahRacikan()` |
-| `App\Support\ObatKfa` | obat non-racikan + kode KFA dari `immst_products.product_id_satusehat` |
-| `App\Support\RacikanKfa` | grup racikan → `ingredient[]` KFA; `grupList()`, `ringkas()`, `fhirIngredient()` |
-| `App\Support\MedicationRequestItem` | peta obat → MedicationRequest untuk `authorizingPrescription` dispense |
-| `App\Support\AlergiSnomed` | kode "tidak ada alergi" + `kategoriFhir()` |
+| `App\Support\Terminologi\E01MedicationKfa` | obat non-racikan + kode KFA dari `immst_products.product_id_satusehat` |
+| `App\Support\Terminologi\E02MedicationCompoundKfa` | grup racikan → `ingredient[]` KFA; `grupList()`, `ringkas()`, `fhirIngredient()` |
+| `App\Support\Terminologi\E03MedicationRequestItem` | peta obat → MedicationRequest untuk `authorizingPrescription` dispense |
+| `App\Support\Terminologi\C10AllergyIntoleranceSnomed` | kode "tidak ada alergi" + `kategoriFhir()` |
 
 Logika KFA yang disalin ke dua tempat itulah yang dulu bikin RJ/UGD berbeda diam-diam dari RI.
 
@@ -85,13 +85,13 @@ RJ `taskId7` → `taskId5`; UGD `taskId7` → `perencanaan.pengkajianMedis.seles
 Status antara RJ (`arrived → in-progress`): arrived = `rjDate`; in-progress = `taskIdPelayanan.taskId4`
 (dijepit ≥ rjDate). TaskId4 kosong → kartu hanya mengirim arrived (tombol jadi "Kirim Masuk Ruang");
 Finish melengkapi in-progress dengan cadangan rjDate + toast peringatan. Status pengunjung baru/lama:
-`App\Support\Terminologi\EncounterNovelty::rawatJalan()` dari JSON (`passStatus`, `kunjunganId`, `postInap`),
+`App\Support\Terminologi\B01EncounterNovelty::rawatJalan()` dari JSON (`passStatus`, `kunjunganId`, `postInap`),
 tersimpan di `satusehat.kebaruan`, dipasang `EncounterTrait::pasangKebaruan()` saat create & finish.
 `buildBaseEncounterPayload()` kini MELEMPAR bila `encounterId` kosong (cadangan uniqid() dibuang).
 
 Status antara UGD (`arrived → triaged → in-progress`): triaged = `screening.tanggalPelayanan`
 (TTD Screening) → cadangan `anamnesa.pengkajianPerawatan.jamDatang`, hanya bila tingkat triase ada
-(`KedatanganIgd::tingkatTriase`); in-progress = `perencanaan.pengkajianMedis.waktuPemeriksaan`.
+(`C06ObservationKedatanganIgd::tingkatTriase`); in-progress = `perencanaan.pengkajianMedis.waktuPemeriksaan`.
 Dijepit `waktuTerakhir()` agar tak mendahului status sebelumnya. Flag `satusehat.encounterTriaged`.
 
 Kelas layanan: `EncounterTrait::pasangKelasLayanan()` → extension `https://fhir.kemkes.go.id/r4/StructureDefinition/ServiceClass`
@@ -105,7 +105,7 @@ biasa. Encounter RI lama ditautkan saat finish. Host wajib `EmrUGDTrait`.
 Tautan RJ→UGD (pola sama — TUJUAN mengecek asal): kartu Encounter UGD `RujukanIgdTrait::rujukanIgdDariRj()` cek
 `rstxn_ugdbiayaselamadirjs` (`rj_no_rsugd` = UGD) → SR `3457005`/`306104004` di Encounter RJ (`satusehat.rujukanIgdId`
 di JSON RJ) → Encounter UGD `basedOn`; host wajib `EmrRJTrait`. Penutupan RJ: kartu Encounter RJ `transferKeUgd()` cek `rstxn_ugdbiayaselamadirjs` → cara keluar
-`DischargeDisposition::pindahKeIgd()` (`oth`, mengalahkan Tindak Lanjut) dan jam selesai cadangan = `jamDatang`
+`B02EncounterDischargeDisposition::pindahKeIgd()` (`oth`, mengalahkan Tindak Lanjut) dan jam selesai cadangan = `jamDatang`
 Pengkajian Perawat UGD tujuan (sesudah task 7 → task 5).
 
 ## 6a. Zona waktu: UTC dikonversi terpusat
@@ -121,6 +121,6 @@ Kosong → batal / lewati entri **+ toast**, bukan jam sekarang ("nanti malah ng
 Cadangan hanya ke tanggal lain yang tercatat (resepDate, tgl kunjungan/masuk). Trait SATUSEHAT
 kini **melempar** bila field tanggal tak dikirim (`?? throw`), dan `parseDate()` tiap kartu melempar
 bila kosong/tak terbaca — sender baru wajib mengirim SEMUA field tanggal (termasuk
-`ClinicalImpression.date`). Penyerahan obat RI: task 6/7 per lembar (`ObatKfa` membawa
+`ClinicalImpression.date`). Penyerahan obat RI: task 6/7 per lembar (`E01MedicationKfa` membawa
 `taskIdPelayanan`). Tabel lengkap: `docs/satusehat-api.md` §11.4b. Uji kering seluruh kartu:
 Http::fake + transaksi rollback, cek tak ada tanggal = hari ini.

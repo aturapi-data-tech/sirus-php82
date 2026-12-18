@@ -2,7 +2,7 @@
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-pemberian-obat.blade.php
 // Kirim Pemberian Obat (MedicationAdministration, KFA) — UGD, Playbook IGD bab 21.
 // Sumber: observasi.obatDanCairan.pemberianObatDanCairan[] (modul Obat & Cairan UGD) — bentuknya SAMA
-// dengan RI, jadi dosis & rute memakai App\Support\Terminologi\ObservasiLanjutanMap yang juga dipakai
+// dengan RI, jadi dosis & rute memakai App\Support\Terminologi\C07ObservationLanjutanRi yang juga dipakai
 // kirim-observasi-lanjutan RI (jebakan satuan "gr" = gram & aturan mad-1 ikut terbawa).
 // Hasil: satusehat.pemberianObatIds = [id entri => id MedicationAdministration]; entri yang sudah
 // terkirim tak dikirim ulang. Baris tanpa productId/KFA DILEWATI tapi dihitung & dilaporkan.
@@ -17,7 +17,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\SATUSEHAT\MedicationAdministrationTrait;
-use App\Support\Terminologi\ObservasiLanjutanMap;
+use App\Support\Terminologi\C07ObservationLanjutanRi;
 
 new class extends Component {
     use EmrUGDTrait, MedicationAdministrationTrait;
@@ -216,8 +216,8 @@ new class extends Component {
             $gagalList = [];
             foreach ($antrean as $kunci => $entri) {
                 $namaObat = trim((string) ($entri['namaObatAtauJenisCairan'] ?? '')) ?: $entri['_kfaName'];
-                $dosis = ObservasiLanjutanMap::dosis((string) ($entri['dosis'] ?? ''));
-                $rute = ObservasiLanjutanMap::rute((string) ($entri['rute'] ?? ''));
+                $dosis = C07ObservationLanjutanRi::dosis((string) ($entri['dosis'] ?? ''));
+                $rute = C07ObservationLanjutanRi::rute((string) ($entri['rute'] ?? ''));
                 $jamPemberian = trim((string) ($entri['waktuPemberian'] ?? ''));
                 if ($jamPemberian === '') {
                     $gagalList[] = $namaObat . ' (jam pemberian kosong — lengkapi di EMR)';

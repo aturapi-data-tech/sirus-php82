@@ -14,7 +14,7 @@ namespace App\Support\Terminologi;
  * Kode LOINC & SNOMED di bawah diverifikasi via terminology server tx.fhir.org —
  * jangan mengganti dari hafalan, pakai App\Http\Traits\SATUSEHAT\LoincTrait untuk cek ulang.
  */
-class ObservasiLanjutanMap
+class C07ObservationLanjutanRi
 {
     /** LOINC: alat/metode pemberian oksigen (jawaban berupa teks pilihan). */
     private const LOINC_ALAT_OKSIGEN = ['code' => '107117-4', 'display' => 'Method of oxygen delivery'];

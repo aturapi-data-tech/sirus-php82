@@ -3,7 +3,7 @@
 namespace App\Support;
 
 use Carbon\Carbon;
-use App\Support\Terminologi\ObatKfa;
+use App\Support\Terminologi\E01MedicationKfa;
 
 /**
  * SUMBER TUNGGAL baris obat Riwayat Pengobatan (Playbook RJ bab 3f, MedicationStatement) — pola
@@ -11,7 +11,7 @@ use App\Support\Terminologi\ObatKfa;
  * anamnesa.riwayatPengobatan.obatList[] (teks klinisnya di node yang sama).
  *
  * Kode KFA diambil dari master obat (immst_products.product_id_satusehat) — sumber yang sama
- * dengan [[ObatKfa]]. Obat tanpa KFA di master DITOLAK saat Tambah (bukan dikirim tanpa kode).
+ * dengan [[E01MedicationKfa]]. Obat tanpa KFA di master DITOLAK saat Tambah (bukan dikirim tanpa kode).
  */
 final class RiwayatPengobatan
 {
@@ -25,7 +25,7 @@ final class RiwayatPengobatan
     /** @return array{kfaCode: string, kfaDisplay: string}|null null bila master belum punya KFA */
     public static function kfaDariMaster(string $productId): ?array
     {
-        return ObatKfa::kfaProduk($productId);
+        return E01MedicationKfa::kfaProduk($productId);
     }
 
     public static function barisBaru(string $productId, string $namaObat, string $kfaCode, string $kfaDisplay, string $status, string $aturanPakai): array

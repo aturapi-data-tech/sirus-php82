@@ -10,7 +10,7 @@ namespace App\Support\Terminologi;
  * Nilai disalin apa adanya dari sender RJ (yang sudah disamakan dengan RI) — UGD & RI masih
  * menulis petanya sendiri di sender masing-masing.
  */
-final class TandaVitalObservationMap
+final class C01ObservationTandaVital
 {
     /** Panel tekanan darah + dua komponennya (key EMR: sistolik / distolik). */
     public const TEKANAN_DARAH = [

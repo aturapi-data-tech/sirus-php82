@@ -12,7 +12,7 @@ namespace App\Support\Terminologi;
  *
  * SATU KODE MASIH KOSONG — lihat TIDAK_SESUAI di bawah.
  */
-class TelaahResepQ0007
+class E04QuestionnaireResponseQ0007
 {
     public const CANONICAL = 'https://fhir.kemkes.go.id/Questionnaire/Q0007';
 

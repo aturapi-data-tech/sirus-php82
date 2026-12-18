@@ -15,7 +15,7 @@ use App\Support\AnatomiPemeriksaan;
  * Bagian form yang tak punya baris di playbook (Faring) sengaja tidak dipetakan: tidak dikirim,
  * tetapi dilaporkan lewat takTerpetakan().
  */
-final class HeadToToeMap
+final class C02ObservationHeadToToe
 {
     public const KATEGORI = [[
         'coding' => [[

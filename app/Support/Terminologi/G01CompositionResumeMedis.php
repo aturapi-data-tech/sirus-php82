@@ -19,11 +19,11 @@ namespace App\Support\Terminologi;
  * Kode leaf yang sama namanya kebetulan identik di kedua jalur — makanya kamusnya
  * dipakai bersama, yang berbeda hanya susunannya.
  *
- * Ditaruh sebagai helper statis (bukan trait) mengikuti pola PenilaianObservationMap.
+ * Ditaruh sebagai helper statis (bukan trait) mengikuti pola C05ObservationPenilaian.
  * JANGAN mengganti kode dari hafalan: kode tipe dokumen pernah berubah (changelog
  * playbook RJ v6.1, 24/10/2024).
  */
-class ResumeMedisSection
+class G01CompositionResumeMedis
 {
     public const SISTEM_LOINC = 'http://loinc.org';
     public const SISTEM_KEMKES = 'http://terminology.kemkes.go.id';

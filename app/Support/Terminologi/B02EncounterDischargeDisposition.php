@@ -23,7 +23,7 @@ namespace App\Support\Terminologi;
  * `371827001` (Patient discharged alive): benar secara fakta (pasien pulang hidup),
  * nuansa "tanpa perbaikan" tetap tersimpan di EMR lewat label Indonesianya.
  */
-class DischargeDisposition
+class B02EncounterDischargeDisposition
 {
     /**
      * SUMBER TUNGGAL opsi status pulang RI.

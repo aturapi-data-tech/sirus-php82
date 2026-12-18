@@ -3,7 +3,7 @@
 namespace App\Support;
 
 use Carbon\Carbon;
-use App\Support\Terminologi\AlergiSnomed;
+use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 
 /**
  * SUMBER TUNGGAL baris alergen (Playbook RJ bab 3c, AllergyIntolerance) — dipakai bila EMR
@@ -55,11 +55,11 @@ final class AlergiAlergen
     public static function dariKodeLama(array $alergi): ?array
     {
         $kode = trim((string) ($alergi['snomedCode'] ?? ''));
-        if ($kode === '' || AlergiSnomed::adalahTidakAdaAlergi($kode)) {
+        if ($kode === '' || C10AllergyIntoleranceSnomed::adalahTidakAdaAlergi($kode)) {
             return null;
         }
 
-        $jenis = AlergiSnomed::kategoriFhir($kode);
+        $jenis = C10AllergyIntoleranceSnomed::kategoriFhir($kode);
 
         return [
             'jenis' => array_key_exists($jenis, self::JENIS) ? $jenis : 'environment',

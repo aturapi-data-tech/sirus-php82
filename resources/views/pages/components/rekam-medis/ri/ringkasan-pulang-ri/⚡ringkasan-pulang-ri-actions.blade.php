@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Gate;
 use App\Support\TtdPasien;
 use Carbon\Carbon;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
-use App\Support\Terminologi\DischargeDisposition;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 
 new class extends Component {
@@ -171,9 +171,9 @@ new class extends Component {
         }
 
         // Kondisi pulang ← kunci internal status pulang. Label diambil dari SUMBER TUNGGAL
-        // (App\Support\Terminologi\DischargeDisposition) — dulu file ini punya peta sendiri yang
+        // (App\Support\Terminologi\B02EncounterDischargeDisposition) — dulu file ini punya peta sendiri yang
         // BERTENTANGAN dgn form ('371828006' ditulis "Membaik", form: "Pulang Tanpa Perbaikan").
-        $kondisiPulang = e(DischargeDisposition::label((string) data_get($dataRI, 'perencanaan.tindakLanjut.tindakLanjut', '')));
+        $kondisiPulang = e(B02EncounterDischargeDisposition::label((string) data_get($dataRI, 'perencanaan.tindakLanjut.tindakLanjut', '')));
 
         // Kontrol ← surat kontrol (SKDP) di datadaftarri_json.kontrol
         $kontrol = (array) data_get($dataRI, 'kontrol', []);

@@ -3,7 +3,7 @@
 namespace App\Support\Terminologi;
 
 /**
- * EncounterNovelty — status pengunjung baru/lama pada Encounter SATUSEHAT.
+ * B01EncounterNovelty — status pengunjung baru/lama pada Encounter SATUSEHAT.
  *
  * Nama kelas mengikuti nama CodeSystem SATUSEHAT-nya: `encounter-novelty`.
  *
@@ -22,7 +22,7 @@ namespace App\Support\Terminologi;
  *
  * Pemakai: kartu kirim-encounter RJ (create & finish) lewat EncounterTrait::pasangKebaruan().
  */
-class EncounterNovelty
+class B01EncounterNovelty
 {
     /** Awalan URL StructureDefinition extension SATUSEHAT; nama extension ditempel di belakangnya. */
     public const URL_DASAR = 'https://fhir.kemkes.go.id/r4/StructureDefinition/';

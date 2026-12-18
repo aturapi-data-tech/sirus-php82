@@ -173,13 +173,13 @@ new class extends Component {
             ],
 
             // Kondisi Saat Meninggalkan Fasyankes (Playbook RJ bab 25) — label pilihan; kode
-            // SNOMED-nya tetap dari App\Support\Terminologi\KondisiPulang (tak perlu coding).
+            // SNOMED-nya tetap dari App\Support\Terminologi\C09ConditionKondisiPulang (tak perlu coding).
             'kondisiPulang' => [
                 'kondisiPulang' => '',
             ],
 
             // Prognosis (Playbook RJ bab 22) — label pilihan + keterangan; kode SNOMED-nya tetap
-            // dari App\Support\Terminologi\Prognosis (tak perlu coding).
+            // dari App\Support\Terminologi\C11ClinicalImpressionPrognosis (tak perlu coding).
             'prognosis' => [
                 'prognosis' => '',
                 'keteranganPrognosis' => '',

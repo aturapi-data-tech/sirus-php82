@@ -16,7 +16,7 @@ use App\Http\Traits\Txn\Ri\JsonKunjunganRITrait;
 use App\Support\Casemix\GabungBpjsRiMassal;
 use App\Support\Casemix\GabungMassalLatar;
 use App\Support\Casemix\UnduhCsv;
-use App\Support\Terminologi\DischargeDisposition;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait, EmrCompletenessRITrait, JsonKunjunganRITrait;
@@ -355,7 +355,7 @@ new class extends Component {
         return $query->orderByDesc('h.exit_date');
     }
 
-    /** Warna badge per keterangan keluar (kunci DischargeDisposition) — sama dengan daftar-ri (harian). */
+    /** Warna badge per keterangan keluar (kunci B02EncounterDischargeDisposition) — sama dengan daftar-ri (harian). */
     private function varianBadgeKetKeluar(string $tindakLanjutKode): string
     {
         return match ($tindakLanjutKode) {
@@ -378,7 +378,7 @@ new class extends Component {
 
         // Keterangan keluar — sementara dari EMR Perencanaan "Tindak Lanjut / Rencana Pulang".
         $tindakLanjutKode = trim((string) ($json['perencanaan']['tindakLanjut']['tindakLanjut'] ?? ''));
-        $row->ket_keluar = DischargeDisposition::label($tindakLanjutKode) ?: $tindakLanjutKode;
+        $row->ket_keluar = B02EncounterDischargeDisposition::label($tindakLanjutKode) ?: $tindakLanjutKode;
 
         $row->diagnosis = isset($json['diagnosis']) && is_array($json['diagnosis']) ? implode('# ', array_column($json['diagnosis'], 'icdX')) : '-';
         $row->diagnosis_free_text = $json['diagnosisFreeText'] ?? '-';

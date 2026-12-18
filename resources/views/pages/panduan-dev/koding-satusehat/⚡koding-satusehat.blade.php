@@ -64,7 +64,7 @@ $encounterTersimpan = $this->siapkanFinishEncounter(
     $this->getEncounter($satuSehat['encounterId']), $akhirIso, $conditionIdList,
     $satuSehat['chiefComplaintId'] ?? null
 );
-// + hospitalization.dischargeDisposition (DischargeDisposition::rawatJalan/gawatDarurat/rawatInap)
+// + hospitalization.dischargeDisposition (B02EncounterDischargeDisposition::rawatJalan/gawatDarurat/rawatInap)
 // + UGD: pasangKelasLayanan() untuk Encounter lama
 $this->makeRequest('put', "Encounter/{$satuSehat['encounterId']}", $encounterTersimpan);
 TXT,
@@ -76,7 +76,7 @@ TXT,
 $waktuDatangIso = $ugdDate->toIso8601String();                 // kolom rj_date
 
 if (empty($satuSehat['encounterTriaged'])) {
-    $tingkatTriase = KedatanganIgd::tingkatTriase($dataUGD)['tingkat'];   // P0–P3 (EMR / saran Screening)
+    $tingkatTriase = C06ObservationKedatanganIgd::tingkatTriase($dataUGD)['tingkat'];   // P0–P3 (EMR / saran Screening)
     $jamTriase = trim($dataUGD['screening']['tanggalPelayanan'] ?? '')    // TTD Screening
         ?: trim($dataUGD['anamnesa']['pengkajianPerawatan']['jamDatang'] ?? '');  // cadangan
     if ($tingkatTriase !== '' && $jamTriase !== '') {

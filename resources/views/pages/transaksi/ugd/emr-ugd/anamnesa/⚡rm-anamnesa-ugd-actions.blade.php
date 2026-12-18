@@ -9,7 +9,7 @@ use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
-use App\Support\Terminologi\AlergiSnomed;
+use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 use App\Support\RekonsiliasiObat;
 
 new class extends Component {
@@ -170,8 +170,8 @@ new class extends Component {
         [$this->anamnesa, $this->dariKunjunganSebelumnya] = $this->isiTeksRiwayatDariMaster($this->anamnesa, $pasienData['pasien'] ?? []);
 
         // Seragamkan node alergi + turunkan radio "Ada alergi?" (default Tidak -> 716186003).
-        // Record lama tak punya key adaAlergi -> diturunkan dari teksnya. Lihat AlergiSnomed.
-        $this->anamnesa['alergi'] = AlergiSnomed::normalisasi(
+        // Record lama tak punya key adaAlergi -> diturunkan dari teksnya. Lihat C10AllergyIntoleranceSnomed.
+        $this->anamnesa['alergi'] = C10AllergyIntoleranceSnomed::normalisasi(
             $this->anamnesa['alergi'] ?? [],
         );
 
@@ -186,7 +186,7 @@ new class extends Component {
     /** Hook Livewire untuk wire:model "anamnesa.alergi.adaAlergi" — NAMA method wajib mengikuti jalur properti itu. */
     public function updatedAnamnesaAlergiAdaAlergi(): void
     {
-        $this->anamnesa['alergi'] = AlergiSnomed::normalisasi(
+        $this->anamnesa['alergi'] = C10AllergyIntoleranceSnomed::normalisasi(
             $this->anamnesa['alergi'] ?? [],
         );
     }
@@ -712,7 +712,7 @@ new class extends Component {
         // kodenya ikut terbawa saat form dibuka).
         $alergiForm = $anamnesaForm['alergi'] ?? [];
         if (($alergiForm['adaAlergi'] ?? '') === 'Ya') {
-            $alergiDb = AlergiSnomed::normalisasi($anamnesaDb['alergi'] ?? []);
+            $alergiDb = C10AllergyIntoleranceSnomed::normalisasi($anamnesaDb['alergi'] ?? []);
             $teksForm = trim((string) ($alergiForm['alergi'] ?? ''));
             $teksSama = ($alergiDb['adaAlergi'] ?? '') === 'Ya' && trim((string) ($alergiDb['alergi'] ?? '')) === $teksForm;
             $teksMaster = trim((string) ($this->findDataMasterPasien($this->regNoPasien)['pasien']['alergi'] ?? ''));

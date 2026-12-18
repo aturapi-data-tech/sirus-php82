@@ -20,7 +20,7 @@ namespace App\Support\Terminologi;
  * (CodeSystem/$lookup + ValueSet/$expand). Jangan mengganti dari hafalan —
  * pakai App\Http\Traits\SATUSEHAT\LoincTrait untuk cek ulang.
  */
-class PenilaianObservationMap
+class C05ObservationPenilaian
 {
     /** Kategori repo → answer list LOINC LL905-1 (milik kode 59461-4). */
     private const MORSE_LEVEL = [

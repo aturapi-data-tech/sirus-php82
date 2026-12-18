@@ -7,7 +7,7 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Computed;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use App\Support\Terminologi\TandaVitalObservationMap;
+use App\Support\Terminologi\C01ObservationTandaVital;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
 
@@ -155,7 +155,7 @@ new class extends Component {
             // TD — key JSON EMR: sistolik / distolik.
             $sistolik = $tandaVital['sistolik'] ?? null; $distolik = $tandaVital['distolik'] ?? null;
             if (!empty($sistolik) && !empty($distolik)) {
-                $tekananDarah = TandaVitalObservationMap::TEKANAN_DARAH;
+                $tekananDarah = C01ObservationTandaVital::TEKANAN_DARAH;
                 $respons = $this->createObservation(array_merge($payloadDasar, [
                     'code' => $tekananDarah['panel'],
                     'components' => [
@@ -166,8 +166,8 @@ new class extends Component {
                 if (!empty($respons['id'])) $satuSehat['observationIds'][] = $respons['id'];
             }
 
-            // Nadi, Suhu, RR, SpO2 — peta di TandaVitalObservationMap (juga dibaca layar Coding SATUSEHAT).
-            $vitalTunggal = collect(TandaVitalObservationMap::VITAL_TUNGGAL)
+            // Nadi, Suhu, RR, SpO2 — peta di C01ObservationTandaVital (juga dibaca layar Coding SATUSEHAT).
+            $vitalTunggal = collect(C01ObservationTandaVital::VITAL_TUNGGAL)
                 ->map(fn($peta, $kunci) => [...$peta, 'val' => $tandaVital[$kunci] ?? null])
                 ->values()
                 ->all();
@@ -182,7 +182,7 @@ new class extends Component {
 
             // Antropometri BB/TB (pemeriksaan.nutrisi) — empty() sekaligus melewati nilai "0".
             $nutrisi = $dataRJ['pemeriksaan']['nutrisi'] ?? [];
-            foreach (TandaVitalObservationMap::ANTROPOMETRI as $kunci => $peta) {
+            foreach (C01ObservationTandaVital::ANTROPOMETRI as $kunci => $peta) {
                 if (empty($nutrisi[$kunci]) || !is_numeric($nutrisi[$kunci])) continue;
                 $respons = $this->createObservation(array_merge($payloadDasar, [
                     'code' => ['system' => 'http://loinc.org', 'code' => $peta['loinc'], 'display' => $peta['display']],

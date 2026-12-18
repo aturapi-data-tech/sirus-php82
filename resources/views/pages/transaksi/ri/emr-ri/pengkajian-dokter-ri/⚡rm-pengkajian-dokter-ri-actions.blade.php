@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Livewire\Attributes\On;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
-use App\Support\Terminologi\AlergiSnomed;
+use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 use App\Support\RekonsiliasiObat;
 use App\Support\Options\PengkajianDokterRiOptions;
 
@@ -276,7 +276,7 @@ new class extends Component {
         // 716186003), pola sama RJ/UGD. RI menyimpannya dgn key BEDA (jenisAlergi*, datar)
         // sehingga dipakai normalisasiRi(); logikanya tetap satu sumber. Record lama tak
         // punya adaAlergi -> diturunkan dari teksnya, jadi tak perlu migrasi data.
-        $this->pengkajianDokter['anamnesa'] = AlergiSnomed::normalisasiRi($this->pengkajianDokter['anamnesa'] ?? []);
+        $this->pengkajianDokter['anamnesa'] = C10AllergyIntoleranceSnomed::normalisasiRi($this->pengkajianDokter['anamnesa'] ?? []);
 
         // Basis merge tiga arah — direkam SETELAH prefill, sebelum dokter menyentuh apa pun.
         $this->rekonsiliasiObatSaatDibuka = (array) data_get($this->pengkajianDokter, 'anamnesa.rekonsiliasiObat', []);
@@ -295,7 +295,7 @@ new class extends Component {
     /** Hook Livewire untuk wire:model "pengkajianDokter.anamnesa.adaAlergi" — NAMA method wajib mengikuti jalur properti itu. */
     public function updatedPengkajianDokterAnamnesaAdaAlergi(): void
     {
-        $this->pengkajianDokter['anamnesa'] = AlergiSnomed::normalisasiRi($this->pengkajianDokter['anamnesa'] ?? []);
+        $this->pengkajianDokter['anamnesa'] = C10AllergyIntoleranceSnomed::normalisasiRi($this->pengkajianDokter['anamnesa'] ?? []);
     }
 
     protected function rules(): array
@@ -729,7 +729,7 @@ new class extends Component {
 
             {{-- Ada alergi? — pola sama RJ/UGD. Default "Tidak" -> SNOMED 716186003 diisi di
                  server (bukan lewat LOV zat: 716186003 konsep *situation*, bukan zat, jadi
-                 ditolak substance-code). Lihat App\Support\Terminologi\AlergiSnomed. --}}
+                 ditolak substance-code). Lihat App\Support\Terminologi\C10AllergyIntoleranceSnomed. --}}
             <div>
                 <x-input-label value="Ada Alergi?" />
                 <div class="flex gap-4 mt-2">

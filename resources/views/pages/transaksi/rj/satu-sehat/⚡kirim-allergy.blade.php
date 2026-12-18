@@ -16,7 +16,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\SATUSEHAT\AllergyIntoleranceTrait;
-use App\Support\Terminologi\AlergiSnomed;
+use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 use App\Support\AlergiAlergen;
 
 new class extends Component {
@@ -47,7 +47,7 @@ new class extends Component {
      */
     private function rencanaKirim(array $dataRJ): array
     {
-        $alergi = AlergiSnomed::normalisasi($dataRJ['anamnesa']['alergi'] ?? []);
+        $alergi = C10AllergyIntoleranceSnomed::normalisasi($dataRJ['anamnesa']['alergi'] ?? []);
         $alergenList = array_values((array) ($alergi['alergenList'] ?? []));
         $kodeLama = trim((string) ($alergi['snomedCode'] ?? ''));
 
@@ -170,7 +170,7 @@ new class extends Component {
             if ($rencana['mode'] !== 'daftar') {
                 if (!empty($satuSehat['allergyId'])) { $this->dispatch('toast', type: 'info', message: 'Alergi sudah pernah dikirim.'); return; }
                 $snomedCode = trim((string) ($alergi['snomedCode'] ?? ''));
-                $tidakAdaAlergi = AlergiSnomed::adalahTidakAdaAlergi($snomedCode);
+                $tidakAdaAlergi = C10AllergyIntoleranceSnomed::adalahTidakAdaAlergi($snomedCode);
 
                 $respons = $this->createAllergyIntolerance([
                     'patientId'   => $patientId,
@@ -181,9 +181,9 @@ new class extends Component {
                     // "Tidak ada alergi" (mis. 716186003) = pernyataan TIADA alergi → type &
                     // criticality DIHILANGKAN (null), keduanya atribut alergi yang ADA.
                     // category TETAP dikirim: SATUSEHAT mewajibkannya (RuleNumber 10075),
-                    // pemetaannya di AlergiSnomed::kategoriFhir().
+                    // pemetaannya di C10AllergyIntoleranceSnomed::kategoriFhir().
                     'type'        => $tidakAdaAlergi ? null : 'allergy',
-                    'category'    => AlergiSnomed::kategoriFhir($snomedCode),
+                    'category'    => C10AllergyIntoleranceSnomed::kategoriFhir($snomedCode),
                     'criticality' => $tidakAdaAlergi ? null : 'low',
                     'note'        => $alergiText,
                     'onset'       => $onset,

@@ -12,7 +12,7 @@ namespace App\Support\Terminologi;
  * *Prognosis uncertain*, "Belum Dapat Ditentukan" 65872001 = tidak ada (salah ketik dari
  * 65872000 Fair prognosis). Kode di bawah sudah diverifikasi aktif.
  */
-final class Prognosis
+final class C11ClinicalImpressionPrognosis
 {
     public const CODE = ['system' => 'http://snomed.info/sct', 'code' => '20481000', 'display' => 'Determination of prognosis'];
 

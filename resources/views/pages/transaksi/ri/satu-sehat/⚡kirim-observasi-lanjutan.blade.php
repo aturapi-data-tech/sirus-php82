@@ -8,7 +8,7 @@
 //   pengeluaranCairan.pengeluaranCairan[]   → Observation (volume urine)
 //
 // Tanda vital (observasi.observasiLanjutan.tandaVital[]) TIDAK di sini — sudah dikirim kartu 5.
-// Pemetaan kode ada di App\Support\Terminologi\ObservasiLanjutanMap.
+// Pemetaan kode ada di App\Support\Terminologi\C07ObservationLanjutanRi.
 //
 // CATATAN DATA: hanya ~31% baris pemberian obat punya productId (cairan sering diketik
 // bebas tanpa pilih master obat) → baris tanpa productId/KFA DILEWATI tapi DIHITUNG &
@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
 use App\Http\Traits\SATUSEHAT\MedicationAdministrationTrait;
-use App\Support\Terminologi\ObservasiLanjutanMap;
+use App\Support\Terminologi\C07ObservationLanjutanRi;
 
 new class extends Component {
     use EmrRITrait, ObservationTrait, MedicationAdministrationTrait;
@@ -254,8 +254,8 @@ new class extends Component {
             // Kartu ini SEKALI KIRIM (observasiLanjutanIds diisi sekaligus) — baris tanpa jam tak bisa
             // menyusul, jadi seluruh kiriman ditahan + notifikasi sampai jamnya dilengkapi (bukan jam sekarang).
             $tanpaJam = collect($obat)->filter(fn($entri) => trim((string) ($entri['waktuPemberian'] ?? '')) === '')->count()
-                + collect($oksigen)->filter(fn($entri) => trim((string) ($entri['tanggalWaktuMulai'] ?? '')) === '' && ObservasiLanjutanMap::oksigen($entri) !== [])->count()
-                + collect($keluar)->filter(fn($entri) => trim((string) ($entri['waktuPengeluaran'] ?? '')) === '' && ObservasiLanjutanMap::pengeluaran($entri) !== [])->count();
+                + collect($oksigen)->filter(fn($entri) => trim((string) ($entri['tanggalWaktuMulai'] ?? '')) === '' && C07ObservationLanjutanRi::oksigen($entri) !== [])->count()
+                + collect($keluar)->filter(fn($entri) => trim((string) ($entri['waktuPengeluaran'] ?? '')) === '' && C07ObservationLanjutanRi::pengeluaran($entri) !== [])->count();
             if ($tanpaJam > 0) {
                 $this->dispatch('toast', type: 'error', message: "Observasi lanjutan belum dikirim: {$tanpaJam} baris (obat/cairan, oksigen, pengeluaran) jamnya kosong — lengkapi di EMR dulu.");
                 return;
@@ -264,8 +264,8 @@ new class extends Component {
             // 1) Pemberian obat & cairan → MedicationAdministration
             foreach ($obat as $indeks => $entriObat) {
                 $waktu = $this->parseDate((string) $entriObat['waktuPemberian'])->toIso8601String();
-                $dosis = ObservasiLanjutanMap::dosis((string) ($entriObat['dosis'] ?? ''));
-                $rute = ObservasiLanjutanMap::rute((string) ($entriObat['rute'] ?? ''));
+                $dosis = C07ObservationLanjutanRi::dosis((string) ($entriObat['dosis'] ?? ''));
+                $rute = C07ObservationLanjutanRi::rute((string) ($entriObat['rute'] ?? ''));
 
                 $payload = [
                     'medContainedId'    => 'medadm-' . ($entriObat['id'] ?? $indeks),
@@ -299,8 +299,8 @@ new class extends Component {
             foreach ([[$oksigen, 'oksigen', 'tanggalWaktuMulai'], [$keluar, 'pengeluaran', 'waktuPengeluaran']] as [$rows, $jenis, $waktuKey]) {
                 foreach ($rows as $entri) {
                     $obsList = $jenis === 'oksigen'
-                        ? ObservasiLanjutanMap::oksigen($entri)
-                        : ObservasiLanjutanMap::pengeluaran($entri);
+                        ? C07ObservationLanjutanRi::oksigen($entri)
+                        : C07ObservationLanjutanRi::pengeluaran($entri);
                     if ($obsList === []) {
                         continue;
                     }

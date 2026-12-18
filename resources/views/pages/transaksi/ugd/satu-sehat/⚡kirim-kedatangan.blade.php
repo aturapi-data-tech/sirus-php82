@@ -5,7 +5,7 @@
 //   3b Surat pengantar rujukan pengkajianPerawatan.caraMasukIgd ('Rujuk' = ya)  → OC000034, valueBoolean
 //   3c Kondisi tiba (triase)  pengkajianPerawatan.tingkatKegawatan (P1–P3; kosong → saran Screening
 //                             screening.triaseSaran)                          → LOINC 75910-0 CTAS
-// Kode di App\Support\Terminologi\KedatanganIgd (diverifikasi tx.fhir.org; dua kode CTAS apikesehatan
+// Kode di App\Support\Terminologi\C06ObservationKedatanganIgd (diverifikasi tx.fhir.org; dua kode CTAS apikesehatan
 // salah). Waktu = jam datang. Hasil: satusehat.kedatanganIds = [transportasi|suratRujukan|triase => id];
 // yang sudah terkirim tak dikirim ulang. P0 (meninggal saat tiba) tidak punya padanan CTAS → dilewati.
 
@@ -16,8 +16,8 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
-use App\Support\Terminologi\KedatanganIgd;
-use App\Support\Terminologi\NyeriKesadaranObservationMap;
+use App\Support\Terminologi\C06ObservationKedatanganIgd;
+use App\Support\Terminologi\C03ObservationNyeriKesadaran;
 
 new class extends Component {
     use EmrUGDTrait, ObservationTrait;
@@ -48,25 +48,25 @@ new class extends Component {
         $perawatan = $dataUGD['anamnesa']['pengkajianPerawatan'] ?? [];
         $rencana = [];
 
-        $transportasi = KedatanganIgd::transportasi($perawatan['saranaTransportasiId'] ?? null, $perawatan['saranaTransportasiDesc'] ?? null, $perawatan['saranaTransportasiKet'] ?? null);
+        $transportasi = C06ObservationKedatanganIgd::transportasi($perawatan['saranaTransportasiId'] ?? null, $perawatan['saranaTransportasiDesc'] ?? null, $perawatan['saranaTransportasiKet'] ?? null);
         if ($transportasi !== null) {
-            $rencana['transportasi'] = ['label' => 'Sarana transportasi', 'code' => KedatanganIgd::KODE_TRANSPORTASI,
+            $rencana['transportasi'] = ['label' => 'Sarana transportasi', 'code' => C06ObservationKedatanganIgd::KODE_TRANSPORTASI,
                 'valueCodeableConcept' => $transportasi,
                 'tampil' => $transportasi['text'] . (isset($transportasi['code']) ? ' · SNOMED ' . $transportasi['code'] : ' · teks (tanpa kode)')];
         }
 
-        $suratRujukan = KedatanganIgd::membawaSuratRujukan($perawatan['caraMasukIgd'] ?? null);
+        $suratRujukan = C06ObservationKedatanganIgd::membawaSuratRujukan($perawatan['caraMasukIgd'] ?? null);
         if ($suratRujukan !== null) {
-            $rencana['suratRujukan'] = ['label' => 'Surat pengantar rujukan', 'code' => KedatanganIgd::KODE_SURAT_RUJUKAN,
+            $rencana['suratRujukan'] = ['label' => 'Surat pengantar rujukan', 'code' => C06ObservationKedatanganIgd::KODE_SURAT_RUJUKAN,
                 'valueBoolean' => $suratRujukan,
                 'note' => trim((string) ($perawatan['caraMasukIgdDesc'] ?? '')) ?: null,
                 'tampil' => ($suratRujukan ? 'Ya' : 'Tidak') . ' (cara masuk: ' . $perawatan['caraMasukIgd'] . ')'];
         }
 
-        ['tingkat' => $tingkat, 'sumber' => $sumberTriase] = KedatanganIgd::tingkatTriase($dataUGD);
-        $triase = KedatanganIgd::triase($tingkat);
+        ['tingkat' => $tingkat, 'sumber' => $sumberTriase] = C06ObservationKedatanganIgd::tingkatTriase($dataUGD);
+        $triase = C06ObservationKedatanganIgd::triase($tingkat);
         if ($triase !== null) {
-            $rencana['triase'] = ['label' => 'Kondisi tiba (triase)', 'code' => KedatanganIgd::KODE_TRIASE,
+            $rencana['triase'] = ['label' => 'Kondisi tiba (triase)', 'code' => C06ObservationKedatanganIgd::KODE_TRIASE,
                 'valueCodeableConcept' => $triase,
                 'tampil' => $triase['text'] . ' · ' . $triase['code'] . ' · dari ' . $sumberTriase];
         }
@@ -89,9 +89,9 @@ new class extends Component {
             $baris[] = ['label' => $rencana['label'], 'nilai' => $rencana['tampil'], 'ket' => isset($terkirim[$jenis]) ? 'sudah terkirim' : 'akan dikirim'];
         }
         // Triase terisi tapi tak punya padanan CTAS (P0) — dilaporkan, bukan hilang diam-diam.
-        $tingkat = KedatanganIgd::tingkatTriase($data)['tingkat'];
+        $tingkat = C06ObservationKedatanganIgd::tingkatTriase($data)['tingkat'];
         if ($tingkat !== '' && !isset($rencanaList['triase'])) {
-            $baris[] = ['label' => 'Kondisi tiba (triase)', 'nilai' => KedatanganIgd::labelTriase($tingkat), 'ket' => 'tidak dikirim: tak ada padanan CTAS'];
+            $baris[] = ['label' => 'Kondisi tiba (triase)', 'nilai' => C06ObservationKedatanganIgd::labelTriase($tingkat), 'ket' => 'tidak dikirim: tak ada padanan CTAS'];
         }
 
         return $baris;
@@ -190,7 +190,7 @@ new class extends Component {
                         'performerId'   => $practitionerId,
                         'effectiveDate' => $waktuIso,
                         'issued'        => $waktuIso,
-                        'category'      => NyeriKesadaranObservationMap::surveyCategory(),
+                        'category'      => C03ObservationNyeriKesadaran::surveyCategory(),
                         'code'          => $rencana['code'],
                         ...array_intersect_key($rencana, array_flip(['valueCodeableConcept', 'valueBoolean', 'note'])),
                     ]);
