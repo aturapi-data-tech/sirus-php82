@@ -163,162 +163,164 @@ new class extends Component {
 };
 ?>
 
-<div class="w-full min-h-[calc(100vh-5rem)] bg-surface-soft dark:bg-gray-800">
-    <div class="px-6 pt-2 pb-8">
+<div>
+    <x-page-title title="Laporan Klaim Apotek Online"
+        subtitle="Rekap klaim obat PRB / kronis / kemoterapi ke BPJS per periode — sumber Apotek Online (apotek-rest)" />
 
-        <x-page-title title="Laporan Klaim Apotek Online"
-            subtitle="Rekap klaim obat PRB / kronis / kemoterapi ke BPJS per periode — sumber Apotek Online (apotek-rest)" />
+    <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-800">
+        <div class="flex flex-col flex-1 min-h-0 px-6 pt-0 pb-6">
 
-        {{-- TOOLBAR --}}
-        <div class="mt-3 p-4 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-            <div class="flex flex-wrap items-end gap-3">
-                <div class="w-full sm:w-auto">
-                    <x-input-label value="Periode" />
-                    <div class="relative mt-1">
-                        <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                            <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                            </svg>
+            {{-- TOOLBAR — pola Pelayanan RJ: cari (sisa ruang) · filter · aksi kanan --}}
+            <div class="sticky z-30 px-4 pt-1 pb-2 border-b bg-surface-soft border-hairline top-16 dark:bg-gray-900 dark:border-gray-700">
+                <div class="flex flex-wrap items-end gap-3">
+
+                    {{-- CARI — menyaring hasil tarikan di memori (tanpa panggil BPJS lagi) --}}
+                    <div class="w-full sm:flex-1 sm:min-w-[12rem]">
+                        <x-input-label value="Pencarian" class="sr-only" />
+                        <div class="relative mt-1">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                </svg>
+                            </div>
+                            <x-text-input wire:model.live.debounce.300ms="cari" class="block w-full pl-10"
+                                placeholder="Cari Nama / No Kartu / No Resep / No SEP..." />
                         </div>
-                        <x-text-input type="text" wire:model="periode" placeholder="mm/yyyy" maxlength="7"
-                            class="block w-full pl-10 sm:w-36" />
+                    </div>
+
+                    <div class="w-full sm:w-auto">
+                        <x-input-label value="Periode" />
+                        <div class="relative mt-1">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                </svg>
+                            </div>
+                            <x-text-input type="text" wire:model="periode" placeholder="mm/yyyy" maxlength="7"
+                                class="block w-full pl-10 sm:w-32" />
+                        </div>
+                    </div>
+
+                    <div class="w-full sm:w-auto">
+                        <x-input-label value="Jenis Obat" />
+                        <x-select-input wire:model="jenisObat" class="w-full mt-1 sm:w-56">
+                            <option value="0">Semua</option>
+                            <option value="1">Obat PRB</option>
+                            <option value="2">Obat Kronis Belum Stabil</option>
+                            <option value="3">Obat Kemoterapi</option>
+                        </x-select-input>
+                    </div>
+
+                    <div class="w-full sm:w-auto">
+                        <x-input-label value="Status" />
+                        <x-select-input wire:model="status" class="w-full mt-1 sm:w-44">
+                            <option value="1">Belum Diverifikasi</option>
+                            <option value="2">Sudah Diverifikasi</option>
+                        </x-select-input>
+                    </div>
+
+                    {{-- AKSI KANAN — Tarik Data manual (tiap tarik = 1 panggilan BPJS) --}}
+                    <div class="flex items-center gap-2 ml-auto">
+                        <x-primary-button type="button" wire:click="tarikData" wire:loading.attr="disabled"
+                            wire:target="tarikData" title="Tarik rekap klaim dari BPJS Apotek Online">
+                            <span wire:loading.remove wire:target="tarikData" class="inline-flex items-center gap-1.5">
+                                <x-ikon nama="muat-ulang" /> Tarik Data
+                            </span>
+                            <span wire:loading wire:target="tarikData" class="inline-flex items-center gap-1.5">
+                                <x-loading /> Menarik...
+                            </span>
+                        </x-primary-button>
+                        <x-secondary-button type="button" wire:click="unduhCsv" :disabled="$listSep === []"
+                            title="Unduh hasil tarikan (sesuai pencarian) sebagai CSV">
+                            <x-ikon nama="unduh" /> Unduh CSV
+                        </x-secondary-button>
+                        <x-toolbar-refresh-reset :label="null" />
                     </div>
                 </div>
 
-                <div class="w-full sm:w-auto">
-                    <x-input-label value="Jenis Obat" />
-                    <x-select-input wire:model="jenisObat" class="w-full mt-1 sm:w-56">
-                        <option value="0">Semua</option>
-                        <option value="1">Obat PRB</option>
-                        <option value="2">Obat Kronis Belum Stabil</option>
-                        <option value="3">Obat Kemoterapi</option>
-                    </x-select-input>
-                </div>
-
-                <div class="w-full sm:w-auto">
-                    <x-input-label value="Status" />
-                    <x-select-input wire:model="status" class="w-full mt-1 sm:w-48">
-                        <option value="1">Belum Diverifikasi</option>
-                        <option value="2">Sudah Diverifikasi</option>
-                    </x-select-input>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <x-primary-button type="button" wire:click="tarikData" wire:loading.attr="disabled"
-                        wire:target="tarikData" title="Tarik rekap klaim dari BPJS Apotek Online">
-                        {{-- Ikon awan-unduh: menegaskan datanya ditarik dari luar (BPJS),
-                             bukan dibaca dari database kita. --}}
-                        <span wire:loading.remove wire:target="tarikData" class="inline-flex items-center gap-1.5">
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round"
-                                    d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M12 11v6m0 0l-2-2m2 2l2-2" />
-                            </svg>
-                            Tarik Data
-                        </span>
-                        <span wire:loading wire:target="tarikData" class="inline-flex items-center gap-1.5">
-                            <x-loading /> Menarik...
-                        </span>
-                    </x-primary-button>
-                    <x-outline-button type="button" wire:click="resetFilters">Reset</x-outline-button>
-                </div>
-            </div>
-
-            @if ($infoTarik !== '')
-                <p class="mt-3 text-sm {{ str_starts_with($infoTarik, 'BPJS:') ? 'text-error-deep dark:text-red-300' : 'text-muted dark:text-gray-400' }}">
-                    {{ $infoTarik }}
-                </p>
-            @endif
-        </div>
-
-        {{-- HASIL --}}
-        @if ($sudahTarik && $rekap)
-            {{-- KARTU REKAP --}}
-            <div class="grid grid-cols-1 gap-4 mt-4 sm:grid-cols-3">
-                <div class="p-4 bg-canvas border border-hairline rounded-2xl shadow-sm dark:border-gray-700 dark:bg-gray-900">
-                    <div class="text-xs uppercase text-muted dark:text-gray-400">Jumlah SEP Apotek</div>
-                    <div class="mt-1 text-2xl font-bold text-ink dark:text-gray-100">{{ number_format($rekap['jumlahdata']) }}</div>
-                </div>
-                <div class="p-4 border rounded-2xl shadow-sm bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800">
-                    <div class="text-xs uppercase text-info-deep dark:text-blue-300">Total Biaya Pengajuan</div>
-                    <div class="mt-1 text-2xl font-bold text-info-deep dark:text-blue-200">Rp{{ number_format($rekap['totalbiayapengajuan'], 0, ',', '.') }}</div>
-                </div>
-                <div class="p-4 border rounded-2xl shadow-sm bg-emerald-50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800">
-                    <div class="text-xs uppercase text-emerald-700 dark:text-emerald-300">Total Biaya Disetujui</div>
-                    <div class="mt-1 text-2xl font-bold text-emerald-800 dark:text-emerald-200">Rp{{ number_format($rekap['totalbiayasetuju'], 0, ',', '.') }}</div>
-                    @if ($status === '1')
-                        <div class="mt-1 text-xs text-emerald-700/80 dark:text-emerald-400/80">Rp0 wajar pada status "Belum Diverifikasi".</div>
-                    @endif
-                </div>
-            </div>
-
-            {{-- TABEL LISTSEP --}}
-            <div class="mt-4 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-                <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-hairline dark:border-gray-700">
-                    <div class="flex items-center gap-2">
-                        <x-text-input wire:model.live.debounce.300ms="cari" placeholder="Cari nama / no kartu / no resep / SEP..."
-                            class="w-72" />
+                {{-- Ringkasan hasil tarikan: jumlah & total, atau pesan BPJS --}}
+                @if ($infoTarik !== '')
+                    <div class="flex flex-wrap items-center gap-2 mt-2 text-sm">
+                        @if ($sudahTarik && $rekap)
+                            <x-badge variant="brand">{{ number_format($rekap['jumlahdata']) }} SEP apotek</x-badge>
+                            <x-badge variant="info">Pengajuan Rp{{ number_format($rekap['totalbiayapengajuan'], 0, ',', '.') }}</x-badge>
+                            <x-badge variant="success">Disetujui Rp{{ number_format($rekap['totalbiayasetuju'], 0, ',', '.') }}</x-badge>
+                            @if ($status === '1')
+                                <span class="text-xs text-muted dark:text-gray-400">Rp0 disetujui wajar pada status "Belum Diverifikasi".</span>
+                            @endif
+                        @else
+                            <span class="{{ str_starts_with($infoTarik, 'BPJS:') ? 'text-error-deep dark:text-red-300' : 'text-muted dark:text-gray-400' }}">{{ $infoTarik }}</span>
+                        @endif
                     </div>
-                    <x-outline-button type="button" wire:click="unduhCsv">Unduh CSV</x-outline-button>
-                </div>
+                @endif
+            </div>
 
-                <div class="overflow-x-auto">
-                    <table class="min-w-full text-sm">
-                        <thead>
-                            <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted border-b border-hairline dark:text-gray-300 dark:border-gray-700">
-                                <th class="px-4 py-3">Peserta</th>
-                                <th class="px-4 py-3">SEP Apotek / Asal</th>
-                                <th class="px-4 py-3">Resep</th>
-                                <th class="px-4 py-3">Jenis / Tgl</th>
-                                <th class="px-4 py-3 text-right">Pengajuan</th>
-                                <th class="px-4 py-3 text-right">Disetujui</th>
+            {{-- TABLE WRAPPER — pola Pelayanan RJ: kartu tinggi penuh, thead menempel, baris kartu --}}
+            <div class="flex flex-col flex-1 min-h-0 mt-4 border shadow-sm bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
+                <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
+                    <table class="w-full min-w-[1000px] text-base -mt-3 border-separate border-spacing-y-3 table-fixed">
+                        <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
+                            <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
+                                <th class="px-6 py-3 w-[26%]">Peserta</th>
+                                <th class="px-6 py-3 w-[24%]">SEP Apotek / Asal</th>
+                                <th class="px-6 py-3 w-[10%]">Resep</th>
+                                <th class="px-6 py-3 w-[16%]">Jenis / Tgl</th>
+                                <th class="px-6 py-3 w-[12%] text-right">Pengajuan</th>
+                                <th class="px-6 py-3 w-[12%] text-right">Disetujui</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($this->klaimTampil() as $klaim)
-                                <tr class="border-b border-hairline last:border-0 dark:border-gray-800">
-                                    <td class="px-4 py-3">
-                                        <div class="font-medium text-ink dark:text-gray-100">{{ $klaim['namapeserta'] ?? '-' }}</div>
-                                        <div class="font-mono text-xs text-muted dark:text-gray-400">{{ $klaim['nokartu'] ?? '-' }}</div>
-                                    </td>
-                                    <td class="px-4 py-3 font-mono text-xs">
-                                        <div class="text-ink dark:text-gray-200">{{ $klaim['nosepapotek'] ?? '-' }}</div>
-                                        <div class="text-muted-soft">← {{ $klaim['nosepaasal'] ?? '-' }}</div>
-                                    </td>
-                                    <td class="px-4 py-3">{{ $klaim['noresep'] ?? '-' }}</td>
-                                    <td class="px-4 py-3">
-                                        <div class="text-body dark:text-gray-200">{{ $klaim['jnsobat'] ?? '-' }}</div>
-                                        <div class="text-xs text-muted-soft">{{ $klaim['tglpelayanan'] ?? '-' }}</div>
-                                    </td>
-                                    <td class="px-4 py-3 font-mono text-right text-body dark:text-gray-200">
-                                        Rp{{ number_format((float) ($klaim['biayapengajuan'] ?? 0), 0, ',', '.') }}
-                                    </td>
-                                    <td class="px-4 py-3 font-mono text-right {{ (float) ($klaim['biayasetuju'] ?? 0) > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted-soft' }}">
-                                        Rp{{ number_format((float) ($klaim['biayasetuju'] ?? 0), 0, ',', '.') }}
-                                    </td>
-                                </tr>
-                            @empty
+                            @if ($sudahTarik)
+                                @forelse ($this->klaimTampil() as $klaim)
+                                    <tr wire:key="klaim-apotek-{{ $klaim['nosepapotek'] ?? $loop->index }}"
+                                        class="transition shadow-sm rounded-2xl ring-1 ring-hairline bg-canvas hover:shadow-lg hover:bg-surface-soft dark:ring-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800">
+                                        <td class="px-6 py-4 align-middle">
+                                            <div class="font-semibold text-brand-green dark:text-brand-lime">{{ $klaim['namapeserta'] ?? '-' }}</div>
+                                            <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $klaim['nokartu'] ?? '-' }}</div>
+                                        </td>
+                                        <td class="px-6 py-4 font-mono text-sm align-middle">
+                                            <div class="text-ink dark:text-gray-200">{{ $klaim['nosepapotek'] ?? '-' }}</div>
+                                            <div class="text-muted dark:text-gray-400">← {{ $klaim['nosepaasal'] ?? '-' }}</div>
+                                        </td>
+                                        <td class="px-6 py-4 font-mono align-middle text-ink dark:text-gray-200">{{ $klaim['noresep'] ?? '-' }}</td>
+                                        <td class="px-6 py-4 align-middle">
+                                            <div class="text-ink dark:text-gray-200">{{ $klaim['jnsobat'] ?? '-' }}</div>
+                                            <div class="text-sm text-muted dark:text-gray-400">{{ $klaim['tglpelayanan'] ?? '-' }}</div>
+                                        </td>
+                                        <td class="px-6 py-4 font-mono text-right align-middle text-ink dark:text-gray-200">
+                                            Rp{{ number_format((float) ($klaim['biayapengajuan'] ?? 0), 0, ',', '.') }}
+                                        </td>
+                                        <td class="px-6 py-4 font-mono text-right align-middle {{ (float) ($klaim['biayasetuju'] ?? 0) > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted dark:text-gray-400' }}">
+                                            Rp{{ number_format((float) ($klaim['biayasetuju'] ?? 0), 0, ',', '.') }}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="6" class="px-6 py-16 text-center">
+                                            <p class="text-base font-medium text-muted dark:text-gray-400">
+                                                {{ $listSep === [] ? 'Tidak ada data klaim' : 'Tidak ada SEP apotek yang cocok' }}
+                                            </p>
+                                            <p class="mt-1 text-sm text-muted dark:text-gray-400">
+                                                {{ $listSep === [] ? 'Tidak ada SEP apotek pada periode & filter ini.' : 'Ubah kata pencarian.' }}
+                                            </p>
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            @else
                                 <tr>
-                                    <td colspan="6" class="px-4 py-12 text-center text-muted dark:text-gray-400">
-                                        Tidak ada SEP apotek yang cocok.
+                                    <td colspan="6" class="px-6 py-16 text-center">
+                                        <p class="text-base font-medium text-muted dark:text-gray-400">Belum ditarik</p>
+                                        <p class="mt-1 text-sm text-muted dark:text-gray-400">Atur periode & filter, lalu tekan <strong>Tarik Data</strong>.</p>
                                     </td>
                                 </tr>
-                            @endforelse
+                            @endif
                         </tbody>
                     </table>
                 </div>
             </div>
-        @elseif ($sudahTarik)
-            <div class="mt-4 px-4 py-12 text-center bg-canvas border border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-                <p class="text-base font-medium text-muted dark:text-gray-400">Tidak ada data klaim</p>
-                <p class="mt-1 text-xs text-muted-soft">Tidak ada SEP apotek pada periode & filter ini.</p>
-            </div>
-        @else
-            <div class="mt-4 px-4 py-12 text-center bg-canvas border border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
-                <p class="text-base font-medium text-muted dark:text-gray-400">Belum ditarik</p>
-                <p class="mt-1 text-xs text-muted-soft">Atur periode & filter, lalu tekan <strong>Tarik Data</strong>.</p>
-            </div>
-        @endif
 
+        </div>
     </div>
 </div>
