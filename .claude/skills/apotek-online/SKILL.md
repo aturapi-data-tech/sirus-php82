@@ -22,7 +22,8 @@ sendiri terhadap trait). Katalog resmi: Trust Mark → Katalog WS → Apotek.
 - `app/Http/Traits/BPJS/ApotekTrait.php` — 18 endpoint, meniru VclaimTrait (method `apotek_*`
   standalone). Nama BERAWALAN `apotek` WAJIB: satu komponen bisa pakai ApotekTrait + VclaimTrait
   sekaligus, nama `signature()` yang sama = trait bentrok.
-- Env blok sendiri `APOTEK_*` (cons-id apotek didaftarkan TERPISAH dari VClaim).
+- Kredensial di **Sistem → Pengaturan Integrasi** grup *BPJS Apotek Online* (RSMST_INTEGRASIS) → `config('bpjs.apotek.{url,cons_id,secret_key,user_key,kdppk}')`;
+  kode WAJIB `config()`, bukan `env()`. `.env` `APOTEK_*` hanya nilai awal. Cons-id apotek bisa TERPISAH dari VClaim.
 - PINTU MASUK (2026-12-18): Casemix → Obat Kronis RJ (`/casemix/kronis-rj`), tombol **Apotek Online** per
   kunjungan (hak `casemix.kronis-rj.kirimApotekOnline`). Worklist `/apotek-online/rj` & dua komponen anak DIHAPUS.
 - Modal `apotek-online-rj-actions` = SATU komponen, pola SEP/PRB: buka = memori saja (tanpa tulis DB/BPJS);

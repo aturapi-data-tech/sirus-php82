@@ -40,4 +40,14 @@ return [
         'user_key' => env('ICARE_USER_KEY'),
     ],
 
+    // Apotek Online (apotek-rest: klaim obat PRB / kronis / kemoterapi). Cons-id apotek bisa didaftarkan
+    // TERPISAH dari VClaim. kdppk = kode faskes apotek BPJS (referensi setting, daftar resep).
+    'apotek' => [
+        'url' => env('APOTEK_URL'),
+        'cons_id' => env('APOTEK_CONS_ID'),
+        'secret_key' => env('APOTEK_SECRET_KEY'),
+        'user_key' => env('APOTEK_USER_KEY'),
+        'kdppk' => env('APOTEK_KDPPK'),
+    ],
+
 ];

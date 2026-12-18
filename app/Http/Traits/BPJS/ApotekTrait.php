@@ -41,9 +41,9 @@ trait ApotekTrait
      */
     public static function apotekSignature(): array
     {
-        $consId = env('APOTEK_CONS_ID');
-        $secretKey = env('APOTEK_SECRET_KEY');
-        $userKey = env('APOTEK_USER_KEY');
+        $consId = config('bpjs.apotek.cons_id');
+        $secretKey = config('bpjs.apotek.secret_key');
+        $userKey = config('bpjs.apotek.user_key');
 
         date_default_timezone_set('UTC');
         $tStamp = strval(time() - strtotime('1970-01-01 00:00:00'));
@@ -153,7 +153,7 @@ trait ApotekTrait
     /** Panggilan GET baku — timeout pendek supaya BPJS mati tidak membekukan layar. */
     private static function apotekGet(string $endpoint)
     {
-        $url = rtrim((string) env('APOTEK_URL'), '/') . '/' . ltrim($endpoint, '/');
+        $url = rtrim((string) config('bpjs.apotek.url'), '/') . '/' . ltrim($endpoint, '/');
 
         try {
             $signature = self::apotekSignature();
@@ -174,7 +174,7 @@ trait ApotekTrait
      */
     private static function apotekPost(string $endpoint, array $data)
     {
-        $url = rtrim((string) env('APOTEK_URL'), '/') . '/' . ltrim($endpoint, '/');
+        $url = rtrim((string) config('bpjs.apotek.url'), '/') . '/' . ltrim($endpoint, '/');
 
         try {
             $signature = self::apotekSignature();
@@ -202,7 +202,7 @@ trait ApotekTrait
      */
     private static function apotekDelete(string $endpoint, array $data)
     {
-        $url = rtrim((string) env('APOTEK_URL'), '/') . '/' . ltrim($endpoint, '/');
+        $url = rtrim((string) config('bpjs.apotek.url'), '/') . '/' . ltrim($endpoint, '/');
 
         try {
             $signature = self::apotekSignature();
@@ -286,10 +286,10 @@ trait ApotekTrait
      */
     public static function apotek_referensi_setting(?string $kodeApotek = null)
     {
-        $kodeApotek = $kodeApotek ?: (string) env('APOTEK_KDPPK');
+        $kodeApotek = $kodeApotek ?: (string) config('bpjs.apotek.kdppk');
 
         if ($kodeApotek === '') {
-            return self::apotekSendError('Kode apotek kosong — isi APOTEK_KDPPK di .env atau kirim parameternya.', null, 400);
+            return self::apotekSendError('Kode apotek kosong — isi Kode PPK Apotek di Sistem → Pengaturan Integrasi atau kirim parameternya.', null, 400);
         }
 
         return self::apotekGet('referensi/settingppk/read/' . rawurlencode($kodeApotek));
@@ -495,7 +495,7 @@ trait ApotekTrait
      */
     public static function apotek_resep_daftar(array $r)
     {
-        $r['kdppk'] = $r['kdppk'] ?? (string) env('APOTEK_KDPPK');
+        $r['kdppk'] = $r['kdppk'] ?? (string) config('bpjs.apotek.kdppk');
 
         $validator = Validator::make($r, [
             'kdppk' => 'required',

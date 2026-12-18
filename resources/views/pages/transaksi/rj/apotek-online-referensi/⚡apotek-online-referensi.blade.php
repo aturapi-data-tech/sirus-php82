@@ -58,7 +58,7 @@ new class extends Component {
 
     public function mount(): void
     {
-        $this->kodeApotek = (string) env('APOTEK_KDPPK');
+        $this->kodeApotek = (string) config('bpjs.apotek.kdppk');
         $this->tglResepObat = now()->format('Y-m-d');
         $this->riwayatAwal = now()->startOfMonth()->format('Y-m-d');
         $this->riwayatAkhir = now()->format('Y-m-d');

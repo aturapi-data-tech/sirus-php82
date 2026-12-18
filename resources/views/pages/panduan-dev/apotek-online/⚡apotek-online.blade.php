@@ -177,7 +177,7 @@ new class extends Component {
             'apotek_prb_rekap_peserta'       => 'Rekap peserta PRB per bulan. Laporan PRB terpisah belum dibuat (dan barisnya ganda — perlu penyaringan di pemanggil).',
             'apotek_referensi_setting'       => 'Identitas apoteker/kepala/verifikator + flag checkstock. Belum ditampilkan di layar mana pun.',
             'apotek_referensi_poli'          => 'Lookup kode poli BPJS. Poli sudah datang dari response apotek_sep (POLIRSP), jadi lookup manual belum perlu.',
-            'apotek_referensi_faskes'        => 'Cari kode faskes. Faskes = milik sendiri (APOTEK_KDPPK), tak perlu dicari.',
+            'apotek_referensi_faskes'        => 'Cari kode faskes. Faskes = milik sendiri (Kode PPK Apotek, config bpjs.apotek.kdppk), tak perlu dicari.',
             'apotek_referensi_obat'          => 'Harga obat berlaku per tanggal. DPHO penuh sudah cukup untuk kotak cari DPHO di modal; harga-per-tanggal baru perlu saat verifikasi biaya.',
             'apotek_referensi_spesialistik'  => 'Daftar spesialistik. Belum ada pemakainya.',
         ];
@@ -633,26 +633,27 @@ new class extends Component {
                     {{-- ====== 09 SETUP ====== --}}
                     <section x-show="section === 'setup'" x-cloak>
                         <div class="ds-eyebrow mb-3">10 — Referensi</div>
-                        <h1 class="ds-display-md mb-4">Env &amp; Kredensial</h1>
+                        <h1 class="ds-display-md mb-4">Pengaturan &amp; Kredensial</h1>
+
+                        <p class="ds-body-md mb-4" style="max-width:64ch">
+                            Kredensial diatur di layar <strong>Sistem → Pengaturan Integrasi</strong>
+                            (<code class="ds-code">/database-monitor/integrasi</code>), grup
+                            <strong>BPJS Apotek Online</strong> — disimpan di <code class="ds-code">RSMST_INTEGRASIS</code>
+                            (rahasia dienkripsi APP_KEY) dan menimpa <code class="ds-code">config('bpjs.apotek.*')</code>
+                            saat boot. Kode membaca <code class="ds-code">config('bpjs.apotek.*')</code>, BUKAN
+                            <code class="ds-code">env()</code>. Blok <code class="ds-code">APOTEK_*</code> di .env hanya
+                            nilai awal (cadangan) — pindahkan dengan tombol Simpan grup atau
+                            <code class="ds-code">php artisan integrasi:impor-env</code>.
+                        </p>
 
                         <div class="ds-card-dark" style="padding:22px">
-<pre class="ds-code" style="margin:0;color:var(--on-dark-soft);overflow-x:auto;font-size:13px"><span style="color:var(--muted-soft)"># .env — blok APOTEK_* BERDIRI SENDIRI dari VCLAIM_*</span>
-APOTEK_URL = "https://apijkn-dev.bpjs-kesehatan.go.id/apotek-rest-dev/"   <span style="color:var(--muted-soft)"># development</span>
-APOTEK_CONS_ID = "…"
-APOTEK_SECRET_KEY = "…"
-APOTEK_USER_KEY = "…"
-APOTEK_KDPPK = "0184A012"        <span style="color:var(--muted-soft)"># IFRS MADINAH TULUNGAGUNG</span>
-
-<span style="color:var(--muted-soft)"># Naik produksi: cukup tukar komentar URL-nya</span>
-<span style="color:var(--muted-soft)"># APOTEK_URL = "https://apijkn.bpjs-kesehatan.go.id/apotek-rest/"</span></pre>
+<pre class="ds-code" style="margin:0;color:var(--on-dark-soft);overflow-x:auto;font-size:13px"><span style="color:var(--muted-soft)"># Kolom grup BPJS Apotek Online  →  config  ←  cadangan .env</span>
+Base URL         bpjs.apotek.url         APOTEK_URL         <span style="color:var(--muted-soft)"># dev: …/apotek-rest-dev/ · prod: …/apotek-rest/</span>
+Cons ID          bpjs.apotek.cons_id     APOTEK_CONS_ID     <span style="color:var(--muted-soft)"># bisa BERBEDA dari VClaim</span>
+Secret Key       bpjs.apotek.secret_key  APOTEK_SECRET_KEY
+User Key         bpjs.apotek.user_key    APOTEK_USER_KEY
+Kode PPK Apotek  bpjs.apotek.kdppk       APOTEK_KDPPK       <span style="color:var(--muted-soft)"># kode faskes apotek dari BPJS</span></pre>
                         </div>
-
-                        <p class="ds-body-sm mt-4" style="color:var(--muted-soft)">
-                            Contoh tanpa nilai rahasia ada di <code class="ds-code">.env.example</code>.
-                            Sesudah mengubah env: <code class="ds-code">php artisan config:clear</code>, dan
-                            <code class="ds-code">php artisan serve</code> yang sedang jalan harus di-restart —
-                            ia tidak membaca ulang <code class="ds-code">.env</code>.
-                        </p>
 
                         <div class="ds-card-outline mt-6" style="padding:14px 18px">
                             <span class="ds-spike" style="vertical-align:middle"></span>
