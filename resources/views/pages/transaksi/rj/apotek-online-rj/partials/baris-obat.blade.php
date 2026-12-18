@@ -42,7 +42,9 @@
                     <x-ikon nama="hapus" /> BPJS
                 </x-confirm-button>
             @else
-                <x-hapus-button wire:click.prevent="hapusObatBelumTerkirim('{{ $nodeAktif }}', {{ $indeksObat }})" confirm="Hapus obat ini?" title="Hapus obat" />
+                {{-- Dialog modal (x-confirm-button lewat prop action), bukan dialog bawaan browser --}}
+                <x-hapus-button action="hapusObatBelumTerkirim('{{ $nodeAktif }}', {{ $indeksObat }})" title="Hapus Obat"
+                    message="Hapus {{ $obat['nama'] }} dari daftar? Obat ini belum terkirim ke BPJS." />
             @endif
         </td>
     @endif

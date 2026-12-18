@@ -66,6 +66,10 @@ Klaim hanya untuk **porsi KRONIS**. Sumber: `rstxn_rjobats` WHERE `status_kronis
   huruf BESAR (NORESEP/REFASALSJP). Menyalin nama antar keduanya ditolak.
 - **DELETE = x-www-form-urlencoded + isi JSON mentah** (sesuai katalog; `application/json` dibalas 400/404 —
   catatan lama dari ssecd/jkn KELIRU). Path hapus obat `pelayanan/obat/hapus` TANPA `/` di ujung (dengan `/` = 404).
+- **Iterasi**: resep `iterasi=1` diterima dgn pesan "No SEP RS sudah dilakukan iterasi sebanyak 0", tapi Daftar Resep
+  BPJS menulis FLAGITER False — arti FLAGITER belum dikonfirmasi BPJS. Pesan simpan resep kini tampil di langkah Kirim.
+- **Jenis obat tak sesuai SEP** (mis. Kemo di SEP non-kemo) TIDAK ditolak saat simpan resep — baru ditolak per obat
+  "Kode Obat tidak sesuai dengan Jenis Resep".
 - **TGLSJP = HARI INI** ("TGLSJP harus sesuai dengan Tanggal hari ini"); tanggal kunjungan → TGLRSP.
 - **NORESEP maks 5 digit & unik per bulan klaim** — SIRUS memberi nomor URUT BULANAN 00001–99999
   (bulan = bulan rj_date), diambil saat Kirim tepat sebelum resep_insert, TANPA tabel penghitung:
@@ -75,7 +79,23 @@ Klaim hanya untuk **porsi KRONIS**. Sumber: `rstxn_rjobats` WHERE `status_kronis
   dapat nomor baru. BPJS menolak "sudah digunakan" → coba ulang sekali dgn nomor berikutnya.
 - **Urutan param terbalik**: monitoring/klaim = bulan dulu; Prb/rekappeserta = tahun dulu.
   Tertukar tak error, cuma kosong.
-- **JNSROBT perekat racikan** — semua bahan satu racikan dikirim terpisah dengan JNSROBT SAMA.
+- **JNSROBT perekat racikan** — semua bahan satu racikan dikirim terpisah dengan JNSROBT SAMA, format **"R.01"**
+  (`kodeGrupRacikanBpjs()`; "R1" mentah → server BPJS "Index and length must refer to a location within the string").
+  Hapus obat racikan: `tipeobat` = kode grup yang sama ("R.01"), BUKAN "R" ("R" → 404 Data tidak ditemukan).
+- **Tampilan modal (12-18)**: langkah Kirim yang SUKSES tidak ditampilkan (cukup toast + badge Terkirim); hanya
+  langkah GAGAL di kotak merah (bukti tolakan UAT). Cek di BPJS = tabel "Obat Tercatat di BPJS" (x-modul-dokumen.tabel-daftar,
+  kolom digabung). Buang baris belum terkirim pada resep ber-SJP ikut DISIMPAN ke JSON (kalau tidak, muncul lagi).
+- **KdDokter / POLIRSP / TGLRSP = isian modal** (formApotek drId/drName/kdDokterBpjs, poliId/poliDesc/kdPoliBpjs,
+  tglResep dd/mm/yyyy; LOV lov-dokter target apotekOnlineDokter & lov-poli target apotekOnlinePoli). Bawaan = kunjungan RJ
+  (kodedokter SEP TIDAK lagi diutamakan — yang tampil = yang dikirim). Terkunci setelah SJP. Boleh beda dari SEP
+  (terbukti 12-18: SEP UGD DPJP Sp.PD, resep dr Sp.PD/poli JIW & dr SpKJ/JIW diterima; TGLRESEP tercatat sesuai isian).
+  Batas 15 hari dihitung dari tglResep. No. Resep bulanan tetap dari bulan rj_date. Jenis layanan RJTL/RITL tak ada di
+  payload — BPJS membacanya dari SEP.
+- **FLAGITER** (Daftar Resep) = resep ini iterasi dari resep sebelumnya pada SEP yang SAMA: resep pertama False walau
+  dikirim iterasi=1; resep kedua di SEP itu True walau dikirim iterasi=0 (12-18). Resep kedua juga ditolak per obat
+  "(201) Obat Beirisan dengan pemakaian obat Tgl Resep …" bila obatnya masih dalam masa pakai resep pertama.
+- **Racikan JMLOBT 10 + PERMINTAAN 10 → BPJS mencatat jumlah 50** (belum dipahami; ditanyakan ke BPJS saat UAT).
+- **Daftar obat (Cek di BPJS) kosong** dibalas TANPA pembungkus `detailsep` → `{noSepApotek,…,listobat:[]}`.
   Di modal: racikan yang diisi dipilih lewat tombol (R1, R2, … / "+ Racikan baru"), bukan diketik.
   Racikan baru → Permintaan (bungkus) ditanya sekali. JHO racikan TIDAK diisi user: dihitung per grup
   = ceil(Permintaan ÷ (Signa1 × Signa2)) (hitungUlangJhoRacikan, juga saat Permintaan/signa diubah).

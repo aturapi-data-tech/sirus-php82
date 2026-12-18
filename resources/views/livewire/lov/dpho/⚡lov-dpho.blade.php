@@ -121,12 +121,18 @@ new class extends Component {
 
         $keywordUpper = mb_strtoupper($keyword);
         $cocok = [];
+        $sudahTampil = [];
         foreach ($katalog as $obat) {
             $kode = (string) ($obat['kodeobat'] ?? '');
             $nama = (string) ($obat['namaobat'] ?? '');
             if (mb_strpos(mb_strtoupper($kode . ' ' . $nama), $keywordUpper) === false) {
                 continue;
             }
+            // Referensi DPHO BPJS memuat baris kembar (kode + nama sama, mis. Klozapine 100 mg ×5) → tampil sekali.
+            if (isset($sudahTampil[$kode . '|' . $nama])) {
+                continue;
+            }
+            $sudahTampil[$kode . '|' . $nama] = true;
 
             // prb/kronis/kemo dikirim BPJS sebagai STRING "True"/"False", bukan boolean.
             $tanda = [];
@@ -267,7 +273,7 @@ new class extends Component {
 
                 @if ($isOpen)
                     <div
-                        class="absolute z-30 w-full mt-1 overflow-y-auto border shadow-lg max-h-64 bg-canvas border-hairline rounded-lg dark:bg-gray-900 dark:border-gray-700">
+                        class="absolute z-30 w-full mt-1 overflow-y-auto border shadow-lg max-h-80 bg-canvas border-hairline rounded-lg dark:bg-gray-900 dark:border-gray-700">
                         @if ($gangguan !== '')
                             <div class="px-3 py-2 text-xs text-warning-deep dark:text-amber-300">{{ $gangguan }}</div>
                         @else
@@ -275,8 +281,8 @@ new class extends Component {
                                 <button type="button" wire:key="dpho-{{ $opt['kode'] }}" wire:click="choose({{ $i }})"
                                     x-ref="lovItem{{ $i }}"
                                     class="block w-full px-3 py-2 text-left transition hover:bg-surface-soft dark:hover:bg-gray-800 {{ $i === $selectedIndex ? 'bg-surface-soft dark:bg-gray-800' : '' }}">
-                                    <div class="text-sm text-ink dark:text-gray-100">{{ $opt['label'] }}</div>
-                                    <div class="text-xs text-muted dark:text-gray-400">{{ $opt['hint'] }}</div>
+                                    <div class="text-base font-medium text-ink dark:text-gray-100">{{ $opt['label'] }}</div>
+                                    <div class="text-sm text-muted dark:text-gray-400">{{ $opt['hint'] }}</div>
                                 </button>
                             @endforeach
                         @endif

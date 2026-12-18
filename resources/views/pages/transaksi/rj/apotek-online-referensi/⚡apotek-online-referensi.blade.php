@@ -206,12 +206,63 @@ new class extends Component {
         ));
     }
 
-    /** Nama kolom tabel hasil, diambil dari baris pertama. */
-    public function kolomHasil(): array
+    /**
+     * Susunan kolom per tab — field BPJS yang berkaitan DIGABUNG dalam satu sel (baris utama + baris kecil),
+     * mis. nama obat di atas, kodenya di bawah. Tiap kolom: [judul, fn(baris) → [utama, keterangan]].
+     * Tab tanpa susunan / field tak dikenal → jatuh ke tampilan mentah nama field BPJS (kolomMentah).
+     */
+    private function susunanKolom(): array
+    {
+        $f = fn(array $b, string $k) => trim((string) (is_scalar($b[$k] ?? null) ? $b[$k] : ''));
+        $rupiah = fn($v) => is_numeric($v) ? 'Rp' . number_format((float) $v, 0, ',', '.') : (string) $v;
+        $angka = fn($v) => is_numeric($v) ? rtrim(rtrim(number_format((float) $v, 2, ',', '.'), '0'), ',') : (string) $v;
+        $kodeNama = fn(string $judul) => [[$judul, fn($b) => [$f($b, 'nama'), $f($b, 'kode')]]];
+
+        return match ($this->tab) {
+            'setting' => [
+                ['Apotek', fn($b) => [$f($b, 'kode'), trim($f($b, 'alamat') . ', ' . $f($b, 'kota'), ', ')]],
+                ['Apoteker / Petugas', fn($b) => [$f($b, 'namaapoteker'), trim('Petugas: ' . $f($b, 'namapetugasapotek') . ' · NIP ' . $f($b, 'nippetugasapotek'))]],
+                ['Kepala', fn($b) => [$f($b, 'namakepala'), $f($b, 'jabatankepala') . ' · NIP ' . $f($b, 'nipkepala')]],
+                ['SIUP', fn($b) => [$f($b, 'siup'), '']],
+                ['Verifikator BPJS', fn($b) => [$f($b, 'namaverifikator'), 'NPP ' . $f($b, 'nppverifikator')]],
+                ['Cek Stok', fn($b) => [$f($b, 'checkstock') ?: '-', '']],
+            ],
+            'faskes' => $kodeNama('Faskes'),
+            'poli' => $kodeNama('Poli'),
+            'spesialis' => $kodeNama('Spesialis'),
+            'obat' => [
+                ['Obat DPHO', fn($b) => [$f($b, 'nama'), 'Kode ' . $f($b, 'kode')]],
+                ['Harga', fn($b) => [$rupiah($f($b, 'harga')), '']],
+            ],
+            'riwayat' => [
+                ['Tgl Pelayanan', fn($b) => [$f($b, 'tglpelayanan'), '']],
+                ['Resep', fn($b) => ['No. ' . $f($b, 'noresep'), 'SJP ' . $f($b, 'nosjp')]],
+                ['Obat', fn($b) => [$f($b, 'namaobat'), 'Kode ' . $f($b, 'kodeobat')]],
+                ['Jumlah', fn($b) => [$angka($f($b, 'jmlobat')), '']],
+            ],
+            default => [],
+        };
+    }
+
+    /** Tabel siap tampil: ['kolom' => [judul…], 'baris' => [[[utama, ket]…]…]]; mentah bila susunan tak cocok. */
+    public function tabelHasil(): array
     {
         $baris = $this->hasil['baris'] ?? [];
-
-        return $baris === [] ? [] : array_keys($baris[0]);
+        if ($baris === []) {
+            return ['kolom' => [], 'baris' => []];
+        }
+        $susunan = $this->susunanKolom();
+        $fieldTab = ['setting' => 'kode', 'faskes' => 'nama', 'poli' => 'nama', 'spesialis' => 'nama', 'obat' => 'nama', 'riwayat' => 'nosjp'][$this->tab] ?? null;
+        if ($susunan === [] || $fieldTab === null || !array_key_exists($fieldTab, $baris[0])) {
+            // Bentuk balasan berubah / tak dikenal → tampilkan apa adanya supaya tak ada data yang hilang.
+            $kolom = array_keys($baris[0]);
+            return ['kolom' => $kolom, 'baris' => array_map(fn($b) => array_map(
+                fn($k) => [is_scalar($b[$k] ?? null) ? (string) $b[$k] : json_encode($b[$k] ?? null, JSON_UNESCAPED_UNICODE), ''], $kolom), $baris)];
+        }
+        return [
+            'kolom' => array_column($susunan, 0),
+            'baris' => array_map(fn($b) => array_map(fn($kol) => $kol[1]($b), $susunan), $baris),
+        ];
     }
 };
 ?>
@@ -356,13 +407,13 @@ new class extends Component {
             </div>
         @endif
 
-        {{-- TABEL HASIL — kolomnya mengikuti apa yang BPJS kirim, tidak dipetakan ulang.
-           | Nama field aslinya justru yang dicocokkan penguji dengan katalog mereka. --}}
+        {{-- TABEL HASIL — field BPJS yang berkaitan digabung per sel (tabelHasil()); bentuk tak dikenal tampil mentah. --}}
+        @php $tabel = $this->tabelHasil(); @endphp
         <div class="mt-3 overflow-x-auto border shadow-sm rounded-2xl bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
-            <table class="min-w-full text-sm">
+            <table class="min-w-full text-base">
                 <thead class="bg-surface-card dark:bg-gray-800">
-                    <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                        @forelse ($this->kolomHasil() as $kolom)
+                    <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
+                        @forelse ($tabel['kolom'] as $kolom)
                             <th class="px-4 py-3 border-b whitespace-nowrap border-hairline dark:border-gray-700">{{ $kolom }}</th>
                         @empty
                             <th class="px-4 py-3 border-b border-hairline dark:border-gray-700">Hasil</th>
@@ -370,19 +421,22 @@ new class extends Component {
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($hasil['baris'] ?? [] as $indeks => $baris)
+                    @forelse ($tabel['baris'] as $indeks => $sel)
                         <tr wire:key="hasil-{{ $tab }}-{{ $indeks }}" class="border-t border-hairline dark:border-gray-700">
-                            @foreach ($this->kolomHasil() as $kolom)
-                                <td class="px-4 py-2.5 align-top text-body dark:text-gray-300">
-                                    {{ is_scalar($baris[$kolom] ?? null) ? $baris[$kolom] : json_encode($baris[$kolom] ?? null, JSON_UNESCAPED_UNICODE) }}
+                            @foreach ($sel as [$utama, $keterangan])
+                                <td class="px-4 py-3 align-top">
+                                    <div class="font-medium text-ink dark:text-gray-100">{{ $utama !== '' ? $utama : '-' }}</div>
+                                    @if ($keterangan !== '')
+                                        <div class="mt-0.5 text-sm text-muted dark:text-gray-400">{{ $keterangan }}</div>
+                                    @endif
                                 </td>
                             @endforeach
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ max(1, count($this->kolomHasil())) }}" class="px-4 py-14 text-center">
+                            <td colspan="{{ max(1, count($tabel['kolom'])) }}" class="px-4 py-14 text-center">
                                 <p class="text-base font-medium text-muted dark:text-gray-400">Belum ada hasil</p>
-                                <p class="mt-1 text-xs text-muted-soft">
+                                <p class="mt-1 text-sm text-muted-soft">
                                     Tekan tombol tarik di atas. Tiap penarikan menembak BPJS sungguhan, jadi tidak dijalankan otomatis.
                                 </p>
                             </td>
@@ -393,7 +447,7 @@ new class extends Component {
         </div>
 
         @if (($hasil['baris'] ?? []) !== [])
-            <p class="mt-2 text-xs text-muted-soft">{{ count($hasil['baris']) }} baris diterima dari BPJS.</p>
+            <p class="mt-2 text-sm text-muted-soft">{{ count($hasil['baris']) }} baris diterima dari BPJS.</p>
         @endif
 
     </div>

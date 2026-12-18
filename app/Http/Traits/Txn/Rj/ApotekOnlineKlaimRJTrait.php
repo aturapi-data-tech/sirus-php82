@@ -39,6 +39,8 @@ trait ApotekOnlineKlaimRJTrait
     private function daftarkanResepKeBpjs(): bool
     {
         $tglKunjungan = Carbon::parse($this->infoKunjungan['rjDate'] ?: now());
+        // Tgl resep, poli & dokter resep = isian modal (bawaan dari kunjungan RJ, boleh diubah sebelum SJP terbit).
+        $tglResep = Carbon::createFromFormat('d/m/Y', (string) $this->formApotek['tglResep'])->startOfDay();
 
         $noSepAsal = strtoupper(trim((string) $this->formApotek['noSepAsal']));
         $balasanSep = $this->apotek_sep($noSepAsal)->getData(true);
@@ -48,21 +50,20 @@ trait ApotekOnlineKlaimRJTrait
         // SEP asal dari BALASAN BPJS — bentuk yang mereka akui sendiri.
         $sepAsal = (string) ($balasanSep['response']['noSep'] ?? '') ?: $noSepAsal;
         // POLIRSP wajib KODE poli referensi Apotek Online: balasan SEP memuat NAMA poli ("INSTALASI GAWAT DARURAT")
-        // → ditolak "Poli tidak sesuai". Pakai kode poli BPJS kunjungan RJ (rsmst_polis.kd_poli_bpjs).
-        $poliResep = $this->infoKunjungan['kdPoliBpjs'] ?? '';
-        // KdDokter: kodedokter balasan SEP bisa KOSONG (SEP IGD) → "param kdDokter harus diisi".
-        // Utamakan balasan SEP bila ada, selain itu kode BPJS dokter kunjungan (rsmst_doctors.kd_dr_bpjs).
-        $kodeDokter = trim((string) ($balasanSep['response']['kodedokter'] ?? '')) ?: ($this->infoKunjungan['kdDokterBpjs'] ?? '');
+        // → ditolak "Poli tidak sesuai". KdDokter: kodedokter balasan SEP bisa KOSONG (SEP IGD).
+        // Keduanya = pilihan di modal (kd_poli_bpjs / kd_dr_bpjs master); boleh beda dari SEP (terbukti diterima 2026-12-18).
+        $poliResep = trim((string) ($this->formApotek['kdPoliBpjs'] ?? ''));
+        $kodeDokter = trim((string) ($this->formApotek['kdDokterBpjs'] ?? ''));
         if ($poliResep === '' || $kodeDokter === '') {
-            return $this->laporkanGagalKirim('Kode BPJS ' . ($poliResep === '' ? 'poli' : 'dokter') . ' kunjungan belum diisi di master'
+            return $this->laporkanGagalKirim('Kode BPJS ' . ($poliResep === '' ? 'poli' : 'dokter') . ' resep belum diisi di master'
                 . ($poliResep === '' ? ' Poli (kd_poli_bpjs).' : ' Dokter (kd_dr_bpjs).'));
         }
         $this->langkahKirim[] = ['ok' => true, 'teks' => "SEP terbaca. Poli resep: {$poliResep} · Dokter: {$kodeDokter}"];
 
-        $selisihHari = self::selisihHariResepDariSep((string) ($balasanSep['response']['tglsep'] ?? ''), $tglKunjungan);
+        $selisihHari = self::selisihHariResepDariSep((string) ($balasanSep['response']['tglsep'] ?? ''), $tglResep);
         if ($selisihHari !== null && $selisihHari > self::BATAS_HARI_RESEP) {
             return $this->laporkanGagalKirim('Resep melewati batas ' . self::BATAS_HARI_RESEP . ' hari dari tanggal SEP ('
-                . ($balasanSep['response']['tglsep'] ?? '?') . ' → ' . $tglKunjungan->format('Y-m-d') . ", selisih {$selisihHari} hari).");
+                . ($balasanSep['response']['tglsep'] ?? '?') . ' → ' . $tglResep->format('Y-m-d') . ", selisih {$selisihHari} hari).");
         }
 
         // Coba ulang SEKALI bila BPJS menolak karena No. Resep sudah terpakai (UAT 9.8): nomor itu
@@ -80,7 +81,7 @@ trait ApotekOnlineKlaimRJTrait
                 'KDJNSOBAT' => $this->formApotek['kdJnsObat'],
                 'NORESEP' => $this->formApotek['noResep'],
                 'IDUSERSJP' => (string) (auth()->user()->myuser_code ?? 'SIMRS'),
-                'TGLRSP' => $tglKunjungan->format('Y-m-d 00:00:00'),
+                'TGLRSP' => $tglResep->format('Y-m-d 00:00:00'),
                 'TGLPELRSP' => now()->format('Y-m-d 00:00:00'),
                 'KdDokter' => $kodeDokter,
                 'iterasi' => $this->formApotek['iterasi'],
@@ -106,7 +107,10 @@ trait ApotekOnlineKlaimRJTrait
         $this->formApotek['noSjp'] = $noSjp;
         $this->formApotek['refAsalSjp'] = $sepAsal; // dipakai lagi saat hapus resep
         $this->formApotek['status'] = 'sebagian';
-        $this->langkahKirim[] = ['ok' => true, 'teks' => 'Resep terdaftar. No. SJP apotek: ' . $noSjp];
+        // Pesan BPJS ikut tampil — memuat info iterasi ("… sudah dilakukan iterasi sebanyak N"), bukti UAT.
+        $pesanBpjs = trim((string) ($balasanResep['metadata']['message'] ?? ''));
+        $this->langkahKirim[] = ['ok' => true, 'teks' => 'Resep terdaftar. No. SJP apotek: ' . $noSjp
+            . ($pesanBpjs !== '' ? " (BPJS: {$pesanBpjs})" : '')];
         return $this->simpanApotekOnlineKeJson('Apotek Online — resep terdaftar, SJP ' . $noSjp, true);
     }
 
@@ -121,11 +125,19 @@ trait ApotekOnlineKlaimRJTrait
         ];
         if ($obat['jenis'] === 'racikan') {
             // JNSROBT = perekat racikan; PERMINTAAN milik GRUP, bukan per bahan.
-            $payloadObat['JNSROBT'] = $obat['noRacikan'];
+            // Format BPJS "R.01" (katalog). "R1" apa adanya ditolak server BPJS: "(400) Index and length must refer
+            // to a location within the string" — mereka memotong teks ini (terbukti di server uji 2026-12-18).
+            $payloadObat['JNSROBT'] = self::kodeGrupRacikanBpjs($obat['noRacikan']);
             $payloadObat['PERMINTAAN'] = max(1, (int) ($this->formApotek['permintaanRacikan'][$obat['noRacikan']] ?? 1));
             return $this->apotek_obat_racikan_insert($payloadObat)->getData(true);
         }
         return $this->apotek_obat_nonracikan_insert($payloadObat)->getData(true);
+    }
+
+    /** "R1" (penanda racikan di layar) → "R.01" (format JNSROBT/tipeobat BPJS). */
+    private static function kodeGrupRacikanBpjs(string $noRacikan): string
+    {
+        return sprintf('R.%02d', (int) substr($noRacikan, 1));
     }
 
     private function laporkanGagalKirim(string $pesan): bool
@@ -166,11 +178,14 @@ trait ApotekOnlineKlaimRJTrait
         if ($this->isFormLocked || !$obat || !$obat['terkirim'] || $this->formApotek['noSjp'] === '') {
             return;
         }
+        $this->daftarObatBpjs = []; // hasil Cek sebelumnya basi begitu ada yang dihapus
         $balasan = $this->apotek_pelayanan_hapus([
             'nosepapotek' => $this->formApotek['noSjp'],
             'noresep' => $this->formApotek['noResep'],
             'kodeobat' => $obat['kodeDpho'],
-            'tipeobat' => $obat['jenis'] === 'racikan' ? 'R' : 'N',
+            // tipeobat racikan = kode grup "R.01" (BPJS menyimpan TIPEOBAT = JNSROBT); "R" dibalas
+            // "(404) Data tidak ditemukan" — terbukti di server uji 2026-12-18.
+            'tipeobat' => $obat['jenis'] === 'racikan' ? self::kodeGrupRacikanBpjs($obat['noRacikan']) : 'N',
         ])->getData(true);
 
         if (!$this->catatHasilBpjs($balasan, 'Hapus obat ' . $obat['nama'])) {
@@ -192,6 +207,8 @@ trait ApotekOnlineKlaimRJTrait
         if ($this->isFormLocked || $noSjp === '') {
             return;
         }
+        $this->daftarObatBpjs = [];
+        $this->langkahKirim = []; // jejak Kirim milik resep yang dihapus — tak relevan lagi
         // Ejaan field HURUF KECIL — berbeda dari simpan resep (NORESEP/REFASALSJP).
         $balasan = $this->apotek_resep_hapus([
             'nosjp' => $noSjp,
@@ -233,8 +250,10 @@ trait ApotekOnlineKlaimRJTrait
         }
         // Daftar Pelayanan Obat (obat/daftar): {"detailsep": {..., "listobat": [ {..} ] }} — katalog BPJS
         // mencontohkan listobat sebagai SATU objek bila obatnya satu, jadi keduanya diterima.
-        if (is_array($isiResponse['detailsep']['listobat'] ?? null)) {
-            $listObat = $isiResponse['detailsep']['listobat'];
+        // Bila obatnya sudah KOSONG, BPJS membalas TANPA pembungkus detailsep: {"noSepApotek":..,"listobat":[]}
+        // (terbukti di server uji 2026-12-18) — dua bentuk itu sama-sama dibaca daftar obatnya saja.
+        $listObat = $isiResponse['detailsep']['listobat'] ?? (array_key_exists('listobat', $isiResponse) ? ($isiResponse['listobat'] ?? []) : null);
+        if (is_array($listObat)) {
             return array_is_list($listObat) ? array_values(array_filter($listObat, 'is_array')) : [$listObat];
         }
         if (array_is_list($isiResponse)) {
