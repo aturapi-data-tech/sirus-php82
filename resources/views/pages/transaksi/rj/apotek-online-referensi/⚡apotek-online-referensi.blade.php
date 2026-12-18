@@ -136,6 +136,17 @@ new class extends Component {
             }
         }
 
+        // Daftar terbungkus DUA tingkat — Riwayat Obat: {"list": {"nokartu":…, "history": [ {..} ]}}.
+        foreach ($response as $isi) {
+            if (is_array($isi) && !array_is_list($isi)) {
+                foreach ($isi as $isiDalam) {
+                    if (is_array($isiDalam) && array_is_list($isiDalam) && $isiDalam !== [] && is_array($isiDalam[0])) {
+                        return $isiDalam;
+                    }
+                }
+            }
+        }
+
         return [$response];
     }
 

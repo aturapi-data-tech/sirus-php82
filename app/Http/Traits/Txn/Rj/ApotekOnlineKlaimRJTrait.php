@@ -221,6 +221,12 @@ trait ApotekOnlineKlaimRJTrait
         if (!is_array($isiResponse) || $isiResponse === []) {
             return [];
         }
+        // Daftar Pelayanan Obat (obat/daftar): {"detailsep": {..., "listobat": [ {..} ] }} — katalog BPJS
+        // mencontohkan listobat sebagai SATU objek bila obatnya satu, jadi keduanya diterima.
+        if (is_array($isiResponse['detailsep']['listobat'] ?? null)) {
+            $listObat = $isiResponse['detailsep']['listobat'];
+            return array_is_list($listObat) ? array_values(array_filter($listObat, 'is_array')) : [$listObat];
+        }
         if (array_is_list($isiResponse)) {
             return array_values(array_filter($isiResponse, 'is_array'));
         }
