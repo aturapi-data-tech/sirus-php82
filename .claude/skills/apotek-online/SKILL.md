@@ -15,7 +15,7 @@ sendiri terhadap trait). Katalog resmi: Trust Mark → Katalog WS → Apotek.
 - **CID 6323 BELUM aktif** → semua kirim dibalas `Unauthorized! Consumer ID is expired!`.
   URL/nama service/signature sudah TERKONFIRMASI benar (dibuktikan vs ssecd/jkn + nama service
   karangan dibalas HTML gateway, nama benar dibalas JSON BPJS).
-- **kode_dpho belum dipetakan** (158 obat kronis, 0 terpetakan) → modal menolak kirim.
+- **Kode DPHO dipilih apoteker di modal** per obat (TIDAK ada pemetaan di Master Obat) → obat tanpa kode menahan Kirim.
 - Keduanya di luar kode. Yang murni lokal (LOV, modal dari Casemix kronis) sudah bisa dipakai.
 
 ## Arsitektur
@@ -33,7 +33,7 @@ sendiri terhadap trait). Katalog resmi: Trust Mark → Katalog WS → Apotek.
   `app/Http/Traits/Txn/Rj/ApotekOnlineKlaimRJTrait.php` (memakai ApotekTrait). Tampilan dipecah ke
   `apotek-online-rj/partials/`: data-resep · entri-obat · tabel-non-racikan · tabel-racikan · baris-obat ·
   hasil-bpjs · footer. JANGAN pecah jadi komponen Livewire anak: daftar obat kedua tab harus satu state.
-- Layar lain: Master Obat LOV kode_dpho · Referensi `/apotek-online/referensi` ·
+- Layar lain: Referensi `/apotek-online/referensi` ·
   Laporan `/manajemen/rs/apotek-online/laporan-klaim`.
 
 ## Alur klaim (5 langkah)
@@ -75,11 +75,11 @@ Klaim hanya untuk **porsi KRONIS**. Sumber: `rstxn_rjobats` WHERE `status_kronis
   tebakan, petugas verifikasi. Jangan tebak diam-diam.
 - **Rekap PRB berbaris ganda** (16 baris = 8 unik, tiap baris 2×) → saring di pemanggil.
 
-## kode_dpho (jembatan obat lokal → DPHO)
-- Kolom `immst_products.kode_dpho` (bukan di rsmst_listobatbpjses: DPHO sifat OBAT bukan
-  kekronisan; Apotek Online juga PRB & kemo).
-- Diisi lewat LOV di Master Obat bagian 8, bersumber `apotek_referensi_dpho()` (cache 1 jam).
-  **DIPILIH bukan diketik** — salah 1 digit = obat berbeda, tak ditolak saat kirim.
+## Kode DPHO — dipilih di modal, TANPA pemetaan master
+- Kolom `immst_products.kode_dpho` + LOV di Master Obat DIBATALKAN 2026-12-18 (user: diinput manual apoteker);
+  DDL dihapus, Master Obat kembali seperti main. Produksi TIDAK butuh kolom itu — jangan hidupkan lagi tanpa diminta.
+- Obat kronis dibibitkan dengan `kodeDpho=''`; apoteker memilih lewat LOV `lov-dpho` (sumber
+  `apotek_referensi_dpho()`, cache 1 jam). DIPILIH bukan diketik — salah 1 digit = obat berbeda.
 - LOV hidup sebelum API: tampilkan "belum bisa diakses" sampai CID aktif; kegagalan TIDAK di-cache.
 
 ## Node JSON: datadaftarpolirj_json.apotekOnline

@@ -110,7 +110,7 @@ new class extends Component {
     public function modul(): array
     {
         return [
-            ['Master Obat — LOV kode DPHO', '/master/obat (bagian 8)', 'Memetakan tiap obat ke KODE DPHO (KDOBT) lewat LOV bersumber referensi/dpho. Kolom immst_products.kode_dpho. DIPILIH bukan diketik — salah satu digit = obat berbeda. Hidup sebelum CID aktif: tampilkan "belum bisa diakses" sampai koneksi hidup.'],
+            ['Kode DPHO dipilih di modal', 'modal Apotek Online (kotak cari DPHO)', 'TIDAK ada pemetaan obat lokal → DPHO di Master Obat (kolom immst_products.kode_dpho DIBATALKAN 2026-12-18, DDL-nya dihapus). Obat kronis dibibitkan tanpa kode; apoteker memilih KODE DPHO (KDOBT) tiap obat lewat LOV bersumber referensi/dpho. DIPILIH bukan diketik — salah satu digit = obat berbeda. LOV hidup sebelum CID aktif: tampilkan "belum bisa diakses" sampai koneksi hidup.'],
             ['Casemix → Obat Kronis RJ', '/casemix/kronis-rj (tombol Apotek Online)', 'Halaman worklist lama /apotek-online/rj DIHAPUS 2026-12-18; klaim dibuka dari kolom Aksi rekap kronis (model LAMA klaim KR & BARU split). Label tombol: Apotek Online / (draf) / · Terdaftar, dibaca dari node JSON lewat OracleLob::penandaMany. Hak: casemix.kronis-rj.kirimApotekOnline.'],
             ['Modal Apotek Online', 'dari Casemix kronis', 'Pola SEP/PRB: buka = susunan di memori (draf dimuat; belum ada → bibit obat kronis), tanpa tulis DB & tanpa BPJS. Entri ala E-Resep (cari DPHO → Jml → Signa dd Signa → JHO → Catatan → Enter), tab Non Racikan/Racikan. Kirim = simpan JSON → resep (sekali, No. SJP langsung disimpan) → obat yang belum terkirim; gagal → klik Kirim lagi tanpa resep dobel.'],
             ['Laporan Klaim', '/manajemen/rs/apotek-online/laporan-klaim', 'Monitoring rekap per periode (apotek_monitoring_klaim) ala Evaluasi Rujukan Keluar: tarik manual, kartu rekap, tabel listsep, unduh CSV.'],
@@ -134,9 +134,8 @@ new class extends Component {
     public function peta(): array
     {
         return [
-            ['Master', 'Master Obat → kode DPHO', 'Tiap obat lokal dipetakan ke KDOBT DPHO. Lokal, tak butuh BPJS aktif.'],
             ['Casemix', 'Obat Kronis RJ → Apotek Online', 'Kunjungan kronis dipilih dari rekap kronis; sistem membibitkan porsi KRONIS yang layak klaim.'],
-            ['Modal', 'Daftarkan & Kirim', 'Payload dirakit dari SEP + obat kronis + kode DPHO; petugas boleh menyunting.'],
+            ['Modal', 'Daftarkan & Kirim', 'Payload dirakit dari SEP + obat kronis; apoteker memilih kode DPHO tiap obat dan boleh menyunting.'],
             ['BPJS', 'Rantai sep→resep→obat', 'Lima panggilan berurutan ke apotek-rest. Butuh CID aktif.'],
             ['Jejak', 'Node JSON + Laporan', 'Hasil disimpan penuh di apotekOnline; rekap klaim ditarik di Laporan.'],
         ];
@@ -150,7 +149,7 @@ new class extends Component {
     public function dipakai(): array
     {
         return [
-            'apotek_referensi_dpho'         => 'Master Obat — LOV kode DPHO',
+            'apotek_referensi_dpho'         => 'Modal — kotak cari obat DPHO (LOV)',
             'apotek_sep'                    => 'Modal — daftarkanResepKeBpjs() (baca SEP)',
             'apotek_resep_insert'           => 'Modal — daftarkanResepKeBpjs() → No. SJP',
             'apotek_obat_nonracikan_insert' => 'Modal — kirimObatKeBpjs()',
@@ -179,7 +178,7 @@ new class extends Component {
             'apotek_referensi_setting'       => 'Identitas apoteker/kepala/verifikator + flag checkstock. Belum ditampilkan di layar mana pun.',
             'apotek_referensi_poli'          => 'Lookup kode poli BPJS. Poli sudah datang dari response apotek_sep (POLIRSP), jadi lookup manual belum perlu.',
             'apotek_referensi_faskes'        => 'Cari kode faskes. Faskes = milik sendiri (APOTEK_KDPPK), tak perlu dicari.',
-            'apotek_referensi_obat'          => 'Harga obat berlaku per tanggal. DPHO penuh sudah cukup untuk LOV kode_dpho; harga-per-tanggal baru perlu saat verifikasi biaya.',
+            'apotek_referensi_obat'          => 'Harga obat berlaku per tanggal. DPHO penuh sudah cukup untuk kotak cari DPHO di modal; harga-per-tanggal baru perlu saat verifikasi biaya.',
             'apotek_referensi_spesialistik'  => 'Daftar spesialistik. Belum ada pemakainya.',
         ];
 
@@ -224,7 +223,7 @@ new class extends Component {
         $menuGroups = [
             'Persiapan' => [
                 'pendahuluan' => 'Pendahuluan & Peta',
-                'master-dpho' => 'Master Obat → kode DPHO',
+                'master-dpho' => 'Kode DPHO (dipilih di modal)',
             ],
             'Alur Klaim' => [
                 'worklist' => 'Pintu Masuk: Casemix Kronis',
@@ -347,10 +346,10 @@ new class extends Component {
                                 <strong>Per 16/08/2026 belum ada endpoint yang teruji fungsional.</strong>
                                 (1) CID <code class="ds-code">6323</code> masih dibalas
                                 <code class="ds-code">Unauthorized! Consumer ID is expired!</code> — menunggu
-                                diaktifkan BPJS. (2) <code class="ds-code">kode_dpho</code> belum dipetakan.
+                                diaktifkan BPJS. (2) Kode DPHO tiap obat dipilih apoteker di modal saat klaim.
                                 Yang SUDAH terbukti benar: URL, nama service, dan signature — permintaan sampai
-                                ke layanan Apotek, bukan tersasar ke gateway. Yang murni lokal (Master Obat,
-                                tombol di Casemix kronis) sudah bisa dipakai sekarang.
+                                ke layanan Apotek, bukan tersasar ke gateway. Yang murni lokal (tombol & draf di
+                                Casemix kronis) sudah bisa dipakai sekarang.
                             </span>
                         </div>
 
@@ -377,14 +376,14 @@ new class extends Component {
                         @endif
                     </section>
 
-                    {{-- ====== 02 MASTER OBAT → KODE DPHO ====== --}}
+                    {{-- ====== 02 KODE DPHO (dipilih di modal) ====== --}}
                     <section x-show="section === 'master-dpho'" x-cloak>
                         <div class="ds-eyebrow mb-3">02 — Persiapan</div>
-                        <h1 class="ds-display-md mb-4">Master Obat → kode DPHO</h1>
+                        <h1 class="ds-display-md mb-4">Kode DPHO dipilih di modal</h1>
                         <p class="ds-body-md mb-4" style="max-width:64ch">
-                            Perjalanan dimulai jauh sebelum ada pasien: <strong>tiap obat lokal harus punya
-                            jodoh di katalog DPHO BPJS</strong>. Tanpa jembatan ini, obat yang diklaim tak
-                            bisa dikenali BPJS. Inilah kerja yang bisa (dan harus) diselesaikan lebih dulu.
+                            BPJS mengenali obat dari <strong>kode DPHO</strong> (KDOBT), bukan nama. SIRUS
+                            <strong>tidak memetakan</strong> obat lokal ke DPHO: obat kronis masuk modal tanpa kode,
+                            lalu apoteker memilih kodenya per obat. Kirim ditolak selama ada obat tanpa kode.
                         </p>
 
                         <div class="ds-card-outline mb-6" style="display:flex;flex-direction:column;gap:8px">
@@ -393,15 +392,6 @@ new class extends Component {
                             <p class="ds-body-sm" style="color:var(--body)">{{ $modul[0][2] }}</p>
                         </div>
 
-                        <h2 class="ds-title-lg mt-8 mb-3">Kenapa di <span class="ds-code">immst_products</span>, bukan tabel kronis</h2>
-                        <p class="ds-body-md mb-4" style="max-width:64ch">
-                            Kolom <code class="ds-code">immst_products.kode_dpho</code> (VARCHAR2(20) + index).
-                            Ditaruh di master OBAT, bukan <code class="ds-code">rsmst_listobatbpjses</code>:
-                            DPHO adalah sifat <strong>obat</strong>, bukan kekronisannya — dan Apotek Online juga
-                            melayani PRB &amp; kemo, bukan cuma kronis. DDL:
-                            <code class="ds-code">database/sql/2026_08_16_alter_immst_products_add_kode_dpho.sql</code>.
-                        </p>
-
                         <div class="ds-card-outline" style="padding:14px 18px">
                             <span class="ds-spike" style="vertical-align:middle"></span>
                             <span class="ds-body-sm" style="color:var(--body-strong)">
@@ -409,7 +399,8 @@ new class extends Component {
                                 obat berbeda, dan itu TIDAK ditolak saat kirim. Sumber LOV:
                                 <code class="ds-code">apotek_referensi_dpho()</code> (cache 1 jam). LOV hidup
                                 sebelum CID aktif: menampilkan "belum bisa diakses" sampai koneksi hidup, dan
-                                kegagalan TIDAK di-cache.
+                                kegagalan TIDAK di-cache. Kolom <code class="ds-code">immst_products.kode_dpho</code>
+                                sempat dirancang (Agustus 2026) lalu dibatalkan — jangan dihidupkan lagi tanpa keputusan user.
                             </span>
                         </div>
                     </section>

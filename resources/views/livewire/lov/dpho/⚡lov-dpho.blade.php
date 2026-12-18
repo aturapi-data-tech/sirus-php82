@@ -14,9 +14,9 @@ use App\Http\Traits\BPJS\ApotekTrait;
  *
  * DIRANCANG HIDUP SEBELUM API AKTIF. Selama CID belum diaktifkan BPJS, tarik data
  * gagal dan LOV menampilkan pesan jujur "belum bisa diakses" alih-alih tampak
- * rusak. Begitu CID aktif, komponen ini langsung berfungsi tanpa diubah — itulah
- * inti membuatnya sekarang: fiturnya menunggu di Master Obat, tinggal API-nya
- * yang menyusul.
+ * rusak. Begitu CID aktif, komponen ini langsung berfungsi tanpa diubah.
+ * Dipakai di modal Apotek Online (kotak cari DPHO); tidak ada pemetaan kode DPHO
+ * di Master Obat — apoteker memilih kodenya per klaim.
  */
 new class extends Component {
     use ApotekTrait;
@@ -51,7 +51,7 @@ new class extends Component {
 
         // Tampilkan kode yang sudah tersimpan. Namanya dicoba dari katalog (kalau
         // API sudah hidup); kalau belum, tampilkan kodenya saja — kolom kita memang
-        // hanya menyimpan kode, bukan nama (lihat DDL kode_dpho).
+        // pemanggil hanya membawa kode, bukan nama.
         $nama = '';
         foreach ($this->katalog() as $obat) {
             if ((string) ($obat['kodeobat'] ?? '') === $this->initialKode) {
@@ -181,7 +181,7 @@ new class extends Component {
         }
         $this->selected = null;
         $this->resetLov();
-        // Beri tahu induk pilihan dikosongkan supaya kode_dpho ikut dibersihkan.
+        // Beri tahu induk pilihan dikosongkan.
         $this->dispatch('lov.selected.' . $this->target, target: $this->target, payload: ['kode' => '', 'nama' => '']);
     }
 

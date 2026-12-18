@@ -201,7 +201,7 @@ new class extends Component {
             ->join('immst_products as p', 'o.product_id', '=', 'p.product_id')
             ->where('o.rj_no', $this->rjNo)
             ->orderBy('o.rjobat_dtl')
-            ->select('o.product_id', 'p.product_name', 'p.kode_dpho', 'o.qty', 'o.qty_kronis', 'o.rj_carapakai', 'o.catatan_khusus');
+            ->select('o.product_id', 'p.product_name', 'o.qty', 'o.qty_kronis', 'o.rj_carapakai', 'o.catatan_khusus');
 
         if ($this->infoKunjungan['modelLama']) {
             $queryObatKronis->where('o.qty', '>', 0);
@@ -235,7 +235,8 @@ new class extends Component {
                 'jenis' => 'nonRacikan', 'noRacikan' => '',
                 'productId' => (string) $obatKronis->product_id,
                 'nama' => (string) ($obatKronis->product_name ?? '-'),
-                'kodeDpho' => trim((string) ($obatKronis->kode_dpho ?? '')),
+                // Tak ada pemetaan obat lokal → DPHO: apoteker memilih kodenya di modal (kotak cari DPHO).
+                'kodeDpho' => '',
                 'signa1' => (string) $signa1, 'signa2' => (string) $signa2,
                 'jml' => (string) $jml,
                 // JHO = jumlah HARI obat, bukan jumlah butir.
