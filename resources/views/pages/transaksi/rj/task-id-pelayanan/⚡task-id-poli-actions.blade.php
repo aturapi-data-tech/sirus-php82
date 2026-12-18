@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\SatuSehat\AntreanSatuSehat;
 use Livewire\Attributes\Authorize;
 use Livewire\Component;
 use Livewire\Attributes\Locked;
@@ -171,6 +172,12 @@ new class extends Component {
                     );
                 }
             });
+
+            // SATUSEHAT otomatis (saklar Encounter RJ): pasien mulai dilayani poli → Encounter datang +
+            // masuk ruang periksa. Hanya saat TaskId4 BARU tercatat. Tak pernah menggagalkan simpan ini.
+            if (!$sudahTercatat) {
+                AntreanSatuSehat::taruhRj((string) $this->rjNo, 'encounter');
+            }
 
             $this->dispatch('toast', type: 'success', message: "Berhasil masuk poli pada {$waktuSekarang}", title: 'Berhasil');
             $this->dispatch('refresh-after-rj.saved');
