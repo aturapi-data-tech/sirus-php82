@@ -210,6 +210,22 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        // Antrean SATUSEHAT terpisah dari 'default': proses sedikit (ramah batas laju Kemkes) dan
+        // timeout di bawah retry_after koneksi redis (90 dtk) & kunci langkah (120 dtk), supaya satu
+        // job tak pernah dikerjakan dua worker sekaligus. Sengaja TANPA override per env —
+        // APP_ENV produksi SIRUS masih `local`.
+        'supervisor-satusehat' => [
+            'connection' => 'redis',
+            'queue' => ['satusehat'],
+            'balance' => 'simple',
+            'maxProcesses' => 2,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 80,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [

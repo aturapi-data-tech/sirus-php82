@@ -49,7 +49,7 @@ class KirimEncounterRj extends LayananKirimRj
             try {
                 return $this->kirimDiDalamKunci($rjNo);
             } catch (\Throwable $e) {
-                return HasilKirim::gagal('Encounter gagal: ' . $this->ringkasErrorSatuSehat($e));
+                return HasilKirim::gagalSementara('Encounter gagal: ' . $this->ringkasErrorSatuSehat($e));
             }
         });
     }
@@ -153,7 +153,7 @@ class KirimEncounterRj extends LayananKirimRj
             try {
                 return $this->selesaiDiDalamKunci($rjNo);
             } catch (\Throwable $e) {
-                return HasilKirim::gagal('Finish Encounter gagal: ' . $this->ringkasErrorSatuSehat($e));
+                return HasilKirim::gagalSementara('Finish Encounter gagal: ' . $this->ringkasErrorSatuSehat($e));
             }
         });
     }

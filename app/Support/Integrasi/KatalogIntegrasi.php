@@ -77,6 +77,8 @@ final class KatalogIntegrasi
                     'satusehat.igd_location_id' => ['label' => 'Location ID IGD', 'env' => 'SATUSEHAT_IGD_LOCATION_ID', 'tipe' => 'teks',
                         'ket' => 'Kosong = UUID lokasi IGD bawaan di kode.'],
                     'satusehat.ssrme_url' => ['label' => 'URL Rekam Medis Nasional (SSRME)', 'env' => 'SATUSEHAT_SSRME_URL', 'tipe' => 'url'],
+                    'satusehat.otomatis.encounter_rj' => ['label' => 'Kirim otomatis: Encounter RJ', 'env' => 'SATUSEHAT_OTOMATIS_ENCOUNTER_RJ', 'tipe' => 'bool',
+                        'ket' => 'Dikirim worker antrean (Redis + Horizon). Mati = hanya lewat tombol di modal; tombol tetap bisa dipakai saat hidup.'],
                 ],
             ],
             'idrg' => [

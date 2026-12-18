@@ -18,6 +18,8 @@ final class HasilKirim
         public readonly bool $berhasil,
         /** true bila berhenti karena proses lain sedang mengirim langkah yang sama — coba lagi nanti. */
         public readonly bool $sedangDikirim = false,
+        /** true bila gagal karena jaringan/balasan SATUSEHAT — layak dicoba ulang; false = data perlu dibetulkan. */
+        public readonly bool $bolehDiulang = false,
     ) {}
 
     public static function sukses(string $pesan): self
@@ -38,6 +40,12 @@ final class HasilKirim
     public static function gagal(string $pesan): self
     {
         return new self('error', $pesan, false);
+    }
+
+    /** Gagal saat berbicara dengan SATUSEHAT (jaringan, token, ditolak/eror server) — antrean mencoba ulang. */
+    public static function gagalSementara(string $pesan): self
+    {
+        return new self('error', $pesan, false, false, true);
     }
 
     public static function terkunci(string $pesan): self
