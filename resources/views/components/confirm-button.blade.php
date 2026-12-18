@@ -40,6 +40,16 @@
         default
             => $base . ' text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-300 dark:bg-red-600 dark:hover:bg-red-700 dark:focus:ring-red-900',
     };
+
+    // Kotak ikon di header dialog — warna & ikon mengikuti tombol "Ya" (hapus merah, koreksi kuning, proses hijau).
+    [$ikonDialog, $warnaIkonDialog] = match (true) {
+        in_array($variant, ['primary', 'secondary', 'outline'], true)
+            => ['setujui', 'bg-brand-green/10 text-brand-green dark:bg-brand-lime/15 dark:text-brand-lime'],
+        $variant === 'warning-soft'
+            => ['kembalikan', 'bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400'],
+        default
+            => ['hapus', 'bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400'],
+    };
 @endphp
 
 <div x-data="{
@@ -86,38 +96,37 @@
 
         {{-- Panel --}}
         <div class="fixed inset-0 flex items-center justify-center p-4">
-            <div class="w-full max-w-md overflow-hidden bg-white border border-gray-200 shadow-2xl rounded-2xl dark:bg-gray-800 dark:border-gray-700"
+            <div class="w-full max-w-sm overflow-hidden border shadow-2xl bg-canvas border-hairline rounded-2xl dark:bg-gray-900 dark:border-gray-700"
                 x-on:click.stop x-transition:enter="ease-out duration-150"
                 x-transition:enter-start="opacity-0 translate-y-2 sm:scale-95"
                 x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
                 x-transition:leave="ease-in duration-120"
                 x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
                 x-transition:leave-end="opacity-0 translate-y-2 sm:scale-95">
-                {{-- Header --}}
-                <div class="flex items-start justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
-                    <div>
-                        <h3 id="{{ $confirmId }}_title"
-                            class="text-base font-semibold text-gray-900 dark:text-gray-100">
-                            {{ $title }}
-                        </h3>
-                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                            {{ $message }}
-                        </p>
+                {{-- Header — gaya header modul dokumen (x-modul-dokumen.header) versi kecil:
+                     [ikon berwarna sesuai jenis aksi] Judul ··· [✕] --}}
+                <div class="flex items-center gap-3 px-5 py-2.5 border-b bg-surface-soft border-hairline dark:bg-gray-800 dark:border-gray-700">
+                    <div class="flex items-center justify-center w-7 h-7 rounded-lg shrink-0 {{ $warnaIkonDialog }}">
+                        <x-ikon :nama="$ikonDialog" />
                     </div>
-
-                    <button type="button"
-                        class="inline-flex items-center justify-center text-gray-500 rounded-lg w-9 h-9 hover:text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
-                        x-on:click="close()" aria-label="Tutup">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd"
-                                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                                clip-rule="evenodd" />
+                    <h3 id="{{ $confirmId }}_title" class="flex-1 min-w-0 text-sm font-semibold truncate text-ink dark:text-gray-100">
+                        {{ $title }}
+                    </h3>
+                    <x-icon-button color="gray" type="button" x-on:click="close()" class="ml-auto shrink-0">
+                        <span class="sr-only">Tutup</span>
+                        <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
                         </svg>
-                    </button>
+                    </x-icon-button>
+                </div>
+
+                {{-- Isi --}}
+                <div class="px-5 py-4 bg-canvas dark:bg-gray-900">
+                    <p class="text-sm leading-relaxed text-ink dark:text-gray-200">{{ $message }}</p>
                 </div>
 
                 {{-- Footer --}}
-                <div class="flex items-center justify-end gap-2 px-5 py-4 bg-gray-50/70 dark:bg-gray-900/20">
+                <div class="flex items-center justify-end gap-2 px-5 py-3 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
                     <x-secondary-button type="button" x-on:click="close()">
                         <x-ikon nama="batal" />
                         {{ $cancelText }}

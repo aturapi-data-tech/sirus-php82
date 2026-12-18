@@ -10,7 +10,8 @@
     confirm + wire:click → dialog konfirmasi SIRUS (x-confirm-button), BUKAN dialog bawaan browser
     (standar 2026-12-18: satu bentuk konfirmasi di seluruh SIRUS). Teks confirm jadi pesan dialog,
     nilai wire:click jadi aksi (tanpa kurung → ditambah "()", karena dialog menjalankan $wire.<aksi>).
-    Tanpa confirm → tombol langsung (tanpa konfirmasi). title default = label, atau "Hapus".
+    Tanpa confirm → tombol langsung (tanpa konfirmasi). confirm tanpa wire:click diabaikan.
+    title default = label, atau "Hapus".
 
     Dialog konfirmasi MODAL (bukan dialog browser) — pakai prop action, bukan wire:click:
         <x-hapus-button action="hapusBaris({{ $indeks }})" title="Hapus Baris" message="Baris akan dihapus. Lanjutkan?" />
@@ -50,8 +51,8 @@
         @endif
     </x-confirm-button>
 @else
-{{-- wire:confirm lewat attribute bag: directive kondisional di dalam tag komponen merusak kompilasi Blade. --}}
-<x-icon-button color="red" {{ $attributes->merge(['class' => $kelas] + ($confirm ? ['wire:confirm' => $confirm] : [])) }}
+{{-- Tanpa konfirmasi. Dialog browser (wire:confirm) TIDAK dipakai lagi: konfirmasi selalu lewat cabang x-confirm-button di atas. --}}
+<x-icon-button color="red" {{ $attributes->merge(['class' => $kelas]) }}
     wire:loading.attr="disabled" wire:target="{{ $target }}" title="{{ $title }}">
     <span wire:loading.remove wire:target="{{ $target }}" class="inline-flex items-center gap-2">
         <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
