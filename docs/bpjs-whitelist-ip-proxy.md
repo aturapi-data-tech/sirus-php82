@@ -8,13 +8,18 @@ semua panggilan API BPJS dari siRUS harus KELUAR lewat VPS itu.
 Cara yang dipilih: **forward proxy (Squid) di VPS**, aplikasi cukup diberi `BPJS_PROXY_URL`.
 Tidak perlu VPN, tidak perlu memindah server, tidak mengubah URL BPJS satu pun.
 
-## 1. Sisi aplikasi (sudah di repo)
+> **Aturan branch (31/12/26):** kode proxy hanya ada di `develop` dan branch fitur, karena BPJS development
+> memakai whitelist IP. `main` (production) memanggil BPJS langsung. Saat rilis, bawa commit fiturnya saja ke
+> `main`, bukan commit proxy; lalu pastikan `git grep -n "BpjsHttp\|BPJS_PROXY" main -- app config .env.example`
+> kosong sebelum push. Saklar `BPJS_PROXY_AKTIF` bawaannya `false`: di lingkungan development harus dinyalakan di `.env`.
+
+## 1. Sisi aplikasi (di `develop` dan branch fitur)
 
 | Bagian | Isi |
 |---|---|
 | `config/bpjs.php` | `proxy_url`, `ip_whitelist`, `timeout`, `connect_timeout`, `ip_echo_url` — semua dari `.env` |
 | `App\Support\Bpjs\BpjsHttp::mulai()` | satu-satunya pembuat `PendingRequest` untuk API BPJS: batas waktu + `proxy` Guzzle bila `BPJS_PROXY_URL` terisi |
-| Trait `VclaimTrait`, `AntrianTrait`, `AplicaresTrait`, `iCareTrait` (+ `SisruteTrait`, `ApotekTrait` di branch fitur) | `Http::timeout(8)->connectTimeout(3)` diganti `BpjsHttp::mulai()` |
+| Trait `VclaimTrait`, `AntrianTrait`, `AplicaresTrait`, `iCareTrait`, `SisruteTrait`, `ApotekTrait` | `Http::timeout(8)->connectTimeout(3)` diganti `BpjsHttp::mulai()` |
 | `php artisan bpjs:cek-proxy` | bertanya ke `api.ipify.org` lewat jalur yang sama, lalu membandingkan dengan `BPJS_IP_WHITELIST` |
 
 `.env`:

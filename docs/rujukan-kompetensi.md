@@ -666,7 +666,8 @@ Akses dev BPJS (`apijkn-dev`, `dvlp`) kini hanya dari IP publik yang di-whitelis
 Pengajuan Akses Bridging SIM ke TI KC wilayah (Tulungagung: "Icha bpjs kepwil"). Whitelist **per
 IP, bukan per cons-id**; IP harus dedicated (bukan dinamis). IP dev vendor di-whitelist sementara
 3 bulan. Tidak di-whitelist = **timeout/connection refused**, BUKAN HTTP 500. Produksi saat ini
-belum mensyaratkannya. Aplikasi memanggil BPJS langsung; jalur proxy VPS yang dulu dipakai sudah dihapus (31/12/26).
+belum mensyaratkannya. Aturan 31/12/26: `develop` dan branch fitur lewat proxy VPS
+(`BpjsHttp`, lihat `docs/bpjs-whitelist-ip-proxy.md`); `main` (production) langsung, tanpa kode proxy.
 HTTP 500 cepat dari dev = server BPJS sendiri sedang bermasalah (22/09: "masih dalam proses
 pengecekan tim internal").
 

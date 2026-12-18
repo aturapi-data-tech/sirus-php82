@@ -33,5 +33,5 @@ Judul bagian ada 1–3 baris di atas baris `{BASE URL}…`; Method, Content-Type
 ## 4. Menulis panggilan baru
 - Ikuti pola method yang sudah ada di `app/Http/Traits/BPJS/VclaimTrait.php` (signature, `response_decrypt`).
 - Panggilan BPJS = **kirim sungguhan** ke BPJS, termasuk dari tinker → `Http::fake` saat uji.
-- Timeout 8/3 (lihat memori sync call freeze).
+- Timeout 8/3 (lihat memori sync call freeze). Di `develop`/branch fitur wajib lewat `BpjsHttp::mulai()`; di `main` `Http::` langsung.
 - Setelah menambah endpoint baru, perbarui bagian "Yang sudah dipakai SIRUS" di `docs/referensi/bpjs-katalog/README.md`.
