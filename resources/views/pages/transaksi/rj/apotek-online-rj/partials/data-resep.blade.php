@@ -40,10 +40,47 @@
                                 </div>
                             </div>
 
+                            {{-- Dokter, poli & tgl resep DIKIRIM ke BPJS (KdDokter, POLIRSP, TGLRSP). Bawaan = kunjungan RJ;
+                                 boleh diubah (mis. SEP UGD, resep poli lain) sampai No. SJP terbit. --}}
+                            @php
+                                $bisaUbahResep = !$isFormLocked && !$sudahAdaSjp;
+                                $bedaDariKunjungan = ($formApotek['drId'] ?? '') !== ($infoKunjungan['drId'] ?? '')
+                                    || ($formApotek['poliId'] ?? '') !== ($infoKunjungan['poliId'] ?? '')
+                                    || ($formApotek['tglResep'] ?? '') !== substr((string) ($infoKunjungan['rjDateTampil'] ?? ''), 0, 10);
+                            @endphp
+                            <div class="space-y-3">
+                                <div>
+                                    <livewire:lov.dokter.lov-dokter target="apotekOnlineDokter" label="Dokter Resep *"
+                                        :initialDrId="($formApotek['drId'] ?? '') ?: null" :disabled="!$bisaUbahResep"
+                                        wire:key="{{ $this->renderKey('modal-apotek-online', ['lov-dokter-resep', $formApotek['drId'] ?? '']) }}" />
+                                    <p class="mt-1 text-sm {{ ($formApotek['kdDokterBpjs'] ?? '') === '' ? 'text-error' : 'text-muted' }}">
+                                        Kode BPJS dikirim: <span class="font-mono font-semibold">{{ ($formApotek['kdDokterBpjs'] ?? '') ?: 'kosong — lengkapi master Dokter' }}</span>
+                                    </p>
+                                </div>
+                                <div>
+                                    <livewire:lov.poli.lov-poli target="apotekOnlinePoli" label="Poli Resep *"
+                                        :initialPoliId="($formApotek['poliId'] ?? '') ?: null" :disabled="!$bisaUbahResep"
+                                        wire:key="{{ $this->renderKey('modal-apotek-online', ['lov-poli-resep', $formApotek['poliId'] ?? '']) }}" />
+                                    {{-- LOV poli sudah menampilkan "Kode BPJS: …"; peringatan hanya bila kosong --}}
+                                    @if (($formApotek['kdPoliBpjs'] ?? '') === '')
+                                        <p class="mt-1 text-sm text-error">Kode BPJS poli kosong — lengkapi master Poli.</p>
+                                    @endif
+                                </div>
+                                <div>
+                                    <x-input-label value="Tgl Resep" :required="true" class="mb-1" />
+                                    <x-text-input wire:model.live.debounce.500ms="formApotek.tglResep" placeholder="dd/mm/yyyy" :disabled="!$bisaUbahResep" />
+                                    @if ($bisaUbahResep && !preg_match('#^\d{2}/\d{2}/\d{4}$#', $formApotek['tglResep'] ?? ''))
+                                        <p class="mt-1 text-sm text-error">Format dd/mm/yyyy.</p>
+                                    @endif
+                                </div>
+                                @if ($bisaUbahResep && $bedaDariKunjungan)
+                                    <button type="button" wire:click="dokterPoliTglDariKunjungan" class="text-sm font-medium text-brand-green hover:underline dark:text-brand-lime">
+                                        Kembalikan dokter, poli &amp; tgl ke data kunjungan
+                                    </button>
+                                @endif
+                            </div>
+
                             <div class="space-y-1 text-base">
-                                <div class="flex gap-3"><span class="w-28 shrink-0 text-muted">Dokter</span><span class="text-ink dark:text-gray-100">{{ $infoKunjungan['drName'] ?? '-' }}</span></div>
-                                <div class="flex gap-3"><span class="w-28 shrink-0 text-muted">Poli</span><span class="text-ink dark:text-gray-100">{{ $infoKunjungan['poliDesc'] ?? '-' }}</span></div>
-                                <div class="flex gap-3"><span class="w-28 shrink-0 text-muted">Tgl Resep</span><span class="font-mono text-ink dark:text-gray-100">{{ ($infoKunjungan['rjDateTampil'] ?? '') ?: '-' }}</span></div>
                                 <div class="flex gap-3"><span class="w-28 shrink-0 text-muted">Model</span>
                                     <span class="text-ink dark:text-gray-100">{{ ($infoKunjungan['modelLama'] ?? false) ? 'Kronis lama (klaim KR, seluruh obat)' : 'Split BPJS + kronis (porsi kronis)' }}</span></div>
                             </div>

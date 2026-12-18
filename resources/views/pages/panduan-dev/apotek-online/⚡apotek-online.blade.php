@@ -10,7 +10,7 @@ new class extends Component {
     public function alur(): array
     {
         return [
-            ['1', 'Baca SEP asal', 'apotek_sep($noSep)', 'Bukan sekadar verifikasi peserta — response.noSep jadi REFASALSJP. response.poli berisi NAMA poli, jadi POLIRSP diambil dari kode poli BPJS kunjungan (kd_poli_bpjs; IGD = UGD); kodedokter bisa kosong → KdDokter dari kd_dr_bpjs dokter kunjungan. TGLSJP wajib hari ini.'],
+            ['1', 'Baca SEP asal', 'apotek_sep($noSep)', 'Bukan sekadar verifikasi peserta — response.noSep jadi REFASALSJP. response.poli berisi NAMA poli dan kodedokter bisa kosong, jadi POLIRSP, KdDokter & TGLRSP diambil dari isian modal (Dokter/Poli/Tgl Resep; bawaan kunjungan RJ, kd_dr_bpjs & kd_poli_bpjs; boleh beda dari SEP). TGLSJP wajib hari ini.'],
             ['2', 'Simpan resep', 'apotek_resep_insert($r)', 'Menghasilkan No. SJP apotek (noApotik) — dipakai SEMUA langkah sesudahnya sebagai NOSJP. Simpan nomornya.'],
             ['3', 'Simpan obat', 'apotek_obat_nonracikan_insert() / apotek_obat_racikan_insert()', 'Satu panggilan per baris obat. Untuk racikan, semua bahan dikirim terpisah dengan JNSROBT yang SAMA.'],
             ['4', 'Periksa hasil', 'apotek_pelayanan_daftar($noSjpApotek)', 'Memastikan yang tersimpan di BPJS sama dengan yang kita kirim. Parameternya SJP apotek, bukan SEP asal.'],
@@ -93,9 +93,10 @@ new class extends Component {
             ['Ejaan campur di Daftar Resep', 'Dalam satu payload: kdppk huruf kecil, sisanya kapital campur (KdJnsObat, JnsTgl, TglMulai, TglAkhir). Jangan diseragamkan.'],
             ['Path berhuruf besar', 'UpdateStokObat/updatestok mengandung huruf besar, tak seperti endpoint apotek lain yang huruf kecil semua.'],
             ['Urutan parameter terbalik', 'monitoring/klaim → bulan dulu; Prb/rekappeserta → tahun dulu. Di sisi BPJS tertukar TIDAK error, hanya hasilnya kosong — gampang dikira memang tak ada data.'],
-            ['JNSROBT perekat racikan', 'Semua bahan satu racikan dikirim terpisah dengan JNSROBT yang SAMA. Beda sedikit → terhitung sebagai racikan terpisah di sisi BPJS.'],
+            ['JNSROBT perekat racikan', 'Semua bahan satu racikan dikirim terpisah dengan JNSROBT yang SAMA. Formatnya WAJIB "R.01" (layar R1 → kodeGrupRacikanBpjs()); "R1" mentah ditolak server BPJS: "Index and length must refer to a location within the string".'],
             ['JnsTgl menggeser periode klaim', 'TGLPELSJP (kapan dilayani) vs TGLRSP (kapan ditulis). Resep akhir bulan yang dilayani bulan berikutnya jatuh ke periode berbeda — keputusan akuntansi, bukan detail teknis.'],
-            ['tipeobat tidak divalidasi', 'Katalog hanya memberi contoh "N" (non-racikan); nilai untuk racikan tak tertulis. Menebak "R" berisiko: baris tak ketemu dan BPJS membalas seolah tak ada yang perlu dihapus.'],
+            ['tipeobat racikan = kode grup', 'Katalog hanya mencontohkan "N". Untuk racikan BPJS menyimpan TIPEOBAT = JNSROBT ("R.01") — itu yang dikirim saat hapus; "R" dibalas "(404) Data tidak ditemukan" (terbukti di server uji 2026-12-18).'],
+            ['Daftar obat kosong berubah bentuk', 'Bila obat SJP sudah habis dihapus, pelayanan/obat/daftar membalas TANPA pembungkus detailsep: {noSepApotek, …, listobat: []}. daftarBarisDariBalasan() membaca listobat di kedua bentuk.'],
             ['Rekap PRB berbaris ganda', 'Pada contoh resmi, 16 baris ternyata hanya 8 peserta-tanggal unik — setiap baris muncul DUA KALI. Tampilkan apa adanya dan rekapnya jadi dua kali lipat. Saring di pemanggil (NomorKaPst + TglSRB + Obat).'],
             ['Format tanggal tidak seragam', 'TglSRB pada rekap PRB berformat d/m/Y H:i:s; endpoint lain Y-m-d atau Y-m-d H:i:s. Satu parser untuk semua akan gagal.'],
             ['Obat PRB satu string berkoma', 'Field Obat berisi banyak obat dipisah koma, tapi nama obatnya sendiri mengandung koma ("… inj 100 UI/ml, flexpen 3 ml"). Memecah dengan koma merusak data.'],

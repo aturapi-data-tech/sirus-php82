@@ -26,6 +26,7 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Authorize;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Rj\ApotekOnlineKlaimRJTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
@@ -130,7 +131,7 @@ new class extends Component {
             ->leftJoin('rsmst_polis as po', 'h.poli_id', '=', 'po.poli_id')
             ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
             ->where('h.rj_no', $this->rjNo)
-            ->select('h.vno_sep', 'h.rj_status', 'h.status_kronis', 'h.status_iter', 'd.dr_name', 'd.kd_dr_bpjs', 'po.poli_desc', 'po.kd_poli_bpjs',
+            ->select('h.vno_sep', 'h.rj_status', 'h.dr_id', 'h.poli_id', 'h.status_kronis', 'h.status_iter', 'd.dr_name', 'd.kd_dr_bpjs', 'po.poli_desc', 'po.kd_poli_bpjs',
                 'k.klaim_status', DB::raw("to_char(h.rj_date,'yyyy-mm-dd hh24:mi:ss') as rj_date"),
                 DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi:ss') as rj_date_tampil"))
             ->first();
@@ -140,7 +141,9 @@ new class extends Component {
             // vno_sep kolom TEKS BEBAS (…/ITER, LAB, BATAL) — ditampilkan apa adanya di isian No. SEP Asal;
             // user sendiri yang membuang tambahannya (formApotek.noSepAsal).
             'noSepAsli' => trim((string) ($kunjungan->vno_sep ?? '')),
+            'drId' => (string) ($kunjungan->dr_id ?? ''),
             'drName' => $kunjungan->dr_name ?? '-',
+            'poliId' => (string) ($kunjungan->poli_id ?? ''),
             'poliDesc' => $kunjungan->poli_desc ?? '-',
             // KdDokter & POLIRSP resep Apotek Online = KODE BPJS dokter & poli kunjungan: balasan baca SEP apotek
             // memuat poli berupa NAMA dan kodedokter bisa kosong (terbukti di server uji 2026-12-18).
@@ -192,6 +195,7 @@ new class extends Component {
             'noResep' => (($node['noSjp'] ?? '') === '' && ($node['noResepBulan'] ?? '') === '') ? '' : (string) ($node['noResep'] ?? ''),
             'noResepBulan' => (string) ($node['noResepBulan'] ?? ''),
             'noSepAsal' => (string) ($node['noSepAsal'] ?? '') ?: $this->infoKunjungan['noSepAsli'],
+            ...$this->dokterPoliTglResep($node),
             'noResepTerpakai' => array_values(array_filter((array) ($node['noResepTerpakai'] ?? []), 'is_string')),
             'obat' => $lengkapiDaftarObat($node['obat'] ?? [], 'nonRacikan'),
             'obatRacikan' => $lengkapiDaftarObat($node['obatRacikan'] ?? [], 'racikan'),
@@ -253,6 +257,56 @@ new class extends Component {
         return $obat;
     }
 
+    /**
+     * Dokter, poli & tgl resep yang dikirim ke BPJS (KdDokter, POLIRSP, TGLRSP): isian modal, bawaan dari
+     * kunjungan RJ; node tersimpan menang. Node lama (sebelum 2026-12-18) tak punya key ini → bawaan kunjungan.
+     */
+    private function dokterPoliTglResep(array $node): array
+    {
+        $tglKunjungan = substr((string) ($this->infoKunjungan['rjDateTampil'] ?? ''), 0, 10);
+        return [
+            'drId' => (string) ($node['drId'] ?? $this->infoKunjungan['drId']),
+            'drName' => (string) ($node['drName'] ?? $this->infoKunjungan['drName']),
+            'kdDokterBpjs' => (string) ($node['kdDokterBpjs'] ?? $this->infoKunjungan['kdDokterBpjs']),
+            'poliId' => (string) ($node['poliId'] ?? $this->infoKunjungan['poliId']),
+            'poliDesc' => (string) ($node['poliDesc'] ?? $this->infoKunjungan['poliDesc']),
+            'kdPoliBpjs' => (string) ($node['kdPoliBpjs'] ?? $this->infoKunjungan['kdPoliBpjs']),
+            'tglResep' => (string) ($node['tglResep'] ?? '') ?: ($tglKunjungan ?: now()->format('d/m/Y')),
+        ];
+    }
+
+    #[On('lov.selected.apotekOnlineDokter')]
+    public function pilihDokterResep(string $target, ?array $payload = null): void
+    {
+        if ($this->isFormLocked || ($this->formApotek['noSjp'] ?? '') !== '' || !$payload) {
+            return;
+        }
+        $this->formApotek['drId'] = (string) ($payload['dr_id'] ?? '');
+        $this->formApotek['drName'] = (string) ($payload['dr_name'] ?? '');
+        $this->formApotek['kdDokterBpjs'] = trim((string) ($payload['kd_dr_bpjs'] ?? ''));
+    }
+
+    #[On('lov.selected.apotekOnlinePoli')]
+    public function pilihPoliResep(string $target, ?array $payload = null): void
+    {
+        if ($this->isFormLocked || ($this->formApotek['noSjp'] ?? '') !== '' || !$payload) {
+            return;
+        }
+        $this->formApotek['poliId'] = (string) ($payload['poli_id'] ?? '');
+        $this->formApotek['poliDesc'] = (string) ($payload['poli_desc'] ?? '');
+        $this->formApotek['kdPoliBpjs'] = trim((string) ($payload['kd_poli_bpjs'] ?? ''));
+    }
+
+    /** Kembalikan dokter, poli & tgl resep ke data kunjungan. */
+    public function dokterPoliTglDariKunjungan(): void
+    {
+        if ($this->isFormLocked || ($this->formApotek['noSjp'] ?? '') !== '') {
+            return;
+        }
+        $this->formApotek = array_merge($this->formApotek, $this->dokterPoliTglResep([]));
+        $this->incrementVersion('modal-apotek-online');
+    }
+
     /** Kerangka kiriman baru: daftar obat KOSONG — diisi apoteker lewat entri DPHO. */
     private function formApotekKosong(): array
     {
@@ -264,6 +318,7 @@ new class extends Component {
             'noResep' => '',
             'noResepBulan' => '',
             'noSepAsal' => $this->infoKunjungan['noSepAsli'],
+            ...$this->dokterPoliTglResep([]),
             'noResepTerpakai' => [],
             'obat' => [],
             'obatRacikan' => [],
@@ -447,6 +502,14 @@ new class extends Component {
         unset($this->formApotek[$node][$indeks]);
         $this->formApotek[$node] = array_values($this->formApotek[$node]);
         $this->buangPermintaanRacikanTanpaObat();
+        // Resep sudah ber-SJP → susunan obat sudah tersimpan di JSON (termasuk baris yang ditolak BPJS);
+        // tanpa simpan, baris yang dibuang muncul lagi saat modal dibuka ulang.
+        if (($this->formApotek['noSjp'] ?? '') !== '') {
+            if ($this->jumlahObatBelumTerkirim() === 0 && ($this->formApotek['status'] ?? '') === 'sebagian') {
+                $this->formApotek['status'] = 'terkirim'; // sisa obat semuanya sudah terkirim
+            }
+            $this->simpanApotekOnlineKeJson('Apotek Online — buang obat belum terkirim ' . $obat['nama'], true);
+        }
         $this->incrementVersion('modal-apotek-online');
     }
 
@@ -481,6 +544,9 @@ new class extends Component {
         }
 
         $this->langkahKirim = [];
+        // Hasil Cek/Hapus sebelumnya bukan bagian kiriman ini — jangan tampil di bawah jejak Kirim yang baru.
+        $this->pesanHasilBpjs = '';
+        $this->daftarObatBpjs = [];
 
         // (1) Simpan susunan ke JSON dulu — gagal simpan = jangan sentuh BPJS.
         if (!$this->simpanApotekOnlineKeJson('')) {
@@ -537,6 +603,19 @@ new class extends Component {
         $noSepAsal = trim((string) ($this->formApotek['noSepAsal'] ?? ''));
         if ($this->formApotek['noSjp'] === '' && !preg_match('/^[A-Za-z0-9]{19}$/', $noSepAsal)) {
             return "No. SEP Asal \"{$noSepAsal}\" belum benar: harus 19 karakter huruf/angka. Hapus tambahan seperti /ITER di isian No. SEP Asal.";
+        }
+        if ($this->formApotek['noSjp'] === '') {
+            $tglResep = (string) ($this->formApotek['tglResep'] ?? '');
+            $tglValid = preg_match('#^\d{2}/\d{2}/\d{4}$#', $tglResep) && Carbon::canBeCreatedFromFormat($tglResep, 'd/m/Y');
+            if (!$tglValid) {
+                return "Tgl Resep \"{$tglResep}\" belum benar: format dd/mm/yyyy.";
+            }
+            if (trim((string) ($this->formApotek['kdDokterBpjs'] ?? '')) === '') {
+                return 'Dokter resep belum punya kode BPJS (master Dokter → kd_dr_bpjs). Pilih dokter lain atau lengkapi master.';
+            }
+            if (trim((string) ($this->formApotek['kdPoliBpjs'] ?? '')) === '') {
+                return 'Poli resep belum punya kode BPJS (master Poli → kd_poli_bpjs). Pilih poli lain atau lengkapi master.';
+            }
         }
         $semuaObat = array_merge($this->formApotek['obat'] ?? [], $this->formApotek['obatRacikan'] ?? []);
         if (!$semuaObat) {
