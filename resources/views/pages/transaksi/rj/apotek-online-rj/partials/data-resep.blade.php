@@ -80,11 +80,6 @@
                                 @endif
                             </div>
 
-                            <div class="space-y-1 text-base">
-                                <div class="flex gap-3"><span class="w-28 shrink-0 text-muted">Model</span>
-                                    <span class="text-ink dark:text-gray-100">{{ ($infoKunjungan['modelLama'] ?? false) ? 'Kronis lama (klaim KR, seluruh obat)' : 'Split BPJS + kronis (porsi kronis)' }}</span></div>
-                            </div>
-
                             {{-- Obat kronis kunjungan (rstxn_rjobats): RUJUKAN saja — apoteker mengentri kiriman manual di kanan --}}
                             <div class="border rounded-lg border-hairline dark:border-gray-700">
                                 <div class="px-3 py-2 text-sm font-semibold tracking-wide uppercase border-b rounded-t-lg text-muted bg-surface-soft border-hairline dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300">

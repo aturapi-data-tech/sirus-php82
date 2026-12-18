@@ -288,6 +288,15 @@ new class extends Component {
         $this->formApotek['drId'] = (string) ($payload['dr_id'] ?? '');
         $this->formApotek['drName'] = (string) ($payload['dr_name'] ?? '');
         $this->formApotek['kdDokterBpjs'] = trim((string) ($payload['kd_dr_bpjs'] ?? ''));
+
+        // Poli ikut dokter, seperti DPJP di form SEP (rjFormDokterVclaim) — payload lov-dokter sudah membawa poli.
+        // Masih bisa diganti lewat LOV Poli (dokter praktik di lebih dari satu poli). wire:key LOV poli memuat
+        // poliId, jadi LOV ikut tampil poli baru.
+        if (trim((string) ($payload['poli_id'] ?? '')) !== '') {
+            $this->formApotek['poliId'] = (string) $payload['poli_id'];
+            $this->formApotek['poliDesc'] = (string) ($payload['poli_desc'] ?? '');
+            $this->formApotek['kdPoliBpjs'] = trim((string) ($payload['kd_poli_bpjs'] ?? ''));
+        }
     }
 
     #[On('lov.selected.apotekOnlinePoli')]
