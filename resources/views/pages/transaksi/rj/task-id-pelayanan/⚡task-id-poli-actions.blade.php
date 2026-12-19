@@ -146,11 +146,15 @@ new class extends Component {
             DB::transaction(function () use ($data, $waktuSekarang, $sudahTercatat, $kodeBpjs) {
                 $this->lockRJRow($this->rjNo);
 
-                // Update waktu_masuk_poli di header
+                // waktu_masuk_poli = jam taskId4 yang TERSIMPAN (klik pertama), bukan jam klik ini — klik ulang
+                // dulu menimpanya dengan jam sekarang sehingga Display Antrian Poli & Antrol Mobile JKN
+                // (antreanpanggil) menganggap pasien baru dipanggil lagi, dan kolom tak sama dengan JSON/BPJS.
+                // Diurai ulang lewat Carbon: format pasti dd/mm/yyyy hh24:mi:ss sebelum masuk ke SQL.
+                $jamMasukPoli = Carbon::createFromFormat('d/m/Y H:i:s', (string) ($data['taskIdPelayanan']['taskId4'] ?? $waktuSekarang))->format('d/m/Y H:i:s');
                 DB::table('rstxn_rjhdrs')
                     ->where('rj_no', $this->rjNo)
                     ->update([
-                        'waktu_masuk_poli' => DB::raw("to_date('" . $waktuSekarang . "','dd/mm/yyyy hh24:mi:ss')"),
+                        'waktu_masuk_poli' => DB::raw("to_date('" . $jamMasukPoli . "','dd/mm/yyyy hh24:mi:ss')"),
                     ]);
 
                 // Re-fetch setelah lock — patch hanya key taskIdPelayanan

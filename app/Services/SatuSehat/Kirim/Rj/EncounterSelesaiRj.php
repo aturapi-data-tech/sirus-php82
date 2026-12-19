@@ -15,6 +15,7 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Support\EresepJson;
 use App\Support\Terminologi\B01EncounterNovelty;
 use App\Support\Terminologi\B02EncounterDischargeDisposition;
 
@@ -55,9 +56,11 @@ class EncounterSelesaiRj extends EncounterRj
         $transfer = $this->sumberDataRj->transferKeUgd($konteks->noKunjungan);
         $waktuSelesai = $this->waktuSelesai($data, $transfer);
         if ($waktuSelesai === '') {
-            throw new \DomainException($transfer !== null
-                ? "Pasien dipindah ke UGD #{$transfer['noKunjunganUgd']}, tapi Jam Datang di Pengkajian Perawat UGD belum diisi — Encounter RJ tidak di-finish (jam sekarang tidak relevan)."
-                : 'Jam selesai layanan (task 7 / task 5) belum tercatat — Encounter tidak di-finish (jam sekarang tidak relevan).');
+            throw new \DomainException(match (true) {
+                $transfer !== null => "Pasien dipindah ke UGD #{$transfer['noKunjunganUgd']}, tapi Jam Datang di Pengkajian Perawat UGD belum diisi — Encounter RJ tidak di-finish (jam sekarang tidak relevan).",
+                EresepJson::adaObat($data) => 'Ada e-resep: jam selesai = task 7 (obat diserahkan) yang belum tercatat — selesaikan di Apotek dulu.',
+                default => 'Tanpa e-resep: jam selesai = task 5 (keluar poli) yang belum tercatat — Encounter tidak di-finish.',
+            });
         }
 
         // Belum masuk ruang periksa: lengkapi dulu. TaskId4 kosong → cadangan jam daftar + peringatan.
@@ -104,7 +107,7 @@ class EncounterSelesaiRj extends EncounterRj
 
         return [
             ['label' => 'Jam selesai (period.end)', 'nilai' => $this->waktuSelesai($data, $transfer) ?: '(KOSONG — Finish akan ditolak)',
-             'ket' => 'task 7 → task 5 → Jam Datang UGD tujuan'],
+             'ket' => EresepJson::adaObat($data) ? 'ada e-resep → task 7 (obat diserahkan)' : 'tanpa e-resep → task 5 (keluar poli)'],
             ['label' => 'Diagnosa (Encounter.diagnosis)', 'nilai' => count($konteks->satuSehat('conditionIds', [])) . ' Condition terkirim'],
             ['label' => 'Cara keluar', 'nilai' => $caraKeluar['text'] ?? '(kosong — isi Tindak Lanjut di Perencanaan EMR)'],
         ];
@@ -125,13 +128,19 @@ class EncounterSelesaiRj extends EncounterRj
         );
     }
 
-    /** Jam layanan berakhir, bukan jam klik: task 7 → task 5 → jam tiba di IGD bila dipindah ke UGD. */
+    /**
+     * Jam layanan berakhir, bukan jam klik (keputusan user 2026-12-19): ADA e-resep → task 7 (pelayanan
+     * baru selesai saat obat diserahkan; task 5 tidak dipakai sebagai cadangan, nanti Encounter tertutup
+     * sebelum obat diterima); TANPA e-resep → task 5 (keluar poli). Dipindah ke UGD → jam tiba di IGD.
+     */
     private function waktuSelesai(array $data, ?array $transfer): string
     {
         $taskIdPelayanan = $data['taskIdPelayanan'] ?? [];
+        $jamSelesaiPoli = EresepJson::adaObat($data)
+            ? trim((string) ($taskIdPelayanan['taskId7'] ?? ''))
+            : trim((string) ($taskIdPelayanan['taskId5'] ?? ''));
 
-        return trim((string) ($taskIdPelayanan['taskId7'] ?? '')) ?: trim((string) ($taskIdPelayanan['taskId5'] ?? ''))
-            ?: (string) ($transfer['jamDatang'] ?? '');
+        return $jamSelesaiPoli ?: (string) ($transfer['jamDatang'] ?? '');
     }
 
     /** Transfer ke UGD mengalahkan Tindak Lanjut; kosong = tidak diisi (jangan menebak). */

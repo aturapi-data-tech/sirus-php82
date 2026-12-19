@@ -176,7 +176,7 @@ racikan disebut **nama bahan** yang menghalangi supaya bisa langsung dilengkapi 
 ## 6. Waktu "selesai" beda tiap modul
 
 `Encounter.period.end` = jam layanan berakhir, bukan `now()`:
-RJ `taskId7` → `taskId5`; UGD `taskId7` → `perencanaan.pengkajianMedis.selesaiPemeriksaan`
+RJ: **ada e-resep (`EresepJson::adaObat`) → `taskId7` saja, tanpa e-resep → `taskId5`** (keputusan user 2026-12-19; cadangan hanya jam datang UGD bila transfer). Finish RJ = manual: kartu per pasien atau tombol **Finish Harian** di tab Capaian (RJ, mode Harian → antrean `encounter-selesai`); UGD `taskId7` → `perencanaan.pengkajianMedis.selesaiPemeriksaan`
 (task5 tak pernah dipakai UGD); RI `exitDate`. Lihat skill `bpjs-antrean-task-id`.
 
 Status antara RJ (`arrived → in-progress`): arrived = `rjDate`; in-progress = `taskIdPelayanan.taskId4`

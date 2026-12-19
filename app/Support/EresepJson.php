@@ -30,6 +30,18 @@ namespace App\Support;
  */
 class EresepJson
 {
+    /** true bila ada minimal satu obat (non-racikan atau racikan) di lembar mana pun. */
+    public static function adaObat(array $data): bool
+    {
+        foreach (self::lembar($data) as $lembarResep) {
+            if (!empty($lembarResep['nonRacikan']) || !empty($lembarResep['racikan'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Normalkan node e-resep jadi daftar lembar resep.
      *

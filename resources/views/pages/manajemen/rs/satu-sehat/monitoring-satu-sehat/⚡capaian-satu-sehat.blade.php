@@ -6,6 +6,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Illuminate\Support\Facades\DB;
 use App\Support\SatuSehatMonitor;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use Carbon\Carbon;
 
 /*
@@ -137,6 +138,76 @@ new class extends Component {
         $this->filterBulan = Carbon::now()->format('m/Y');
         $this->resetPage();
     }
+
+    /**
+     * No kunjungan RJ pada tanggal terpilih yang Encounter-nya sudah ada tapi BELUM finished.
+     * Batal (rj_status F) tidak ikut.
+     *
+     * @return list<string>
+     */
+    private function kunjunganBelumFinish(): array
+    {
+        [$awalHari, $akhirHari] = $this->rentangTanggal();
+
+        return DB::table('rstxn_rjhdrs')
+            ->whereRaw("rj_date >= TO_DATE(?, 'YYYY-MM-DD') AND rj_date < TO_DATE(?, 'YYYY-MM-DD')", [$awalHari->format('Y-m-d'), $akhirHari->format('Y-m-d')])
+            ->whereRaw("NVL(rj_status, 'A') <> 'F'")
+            ->whereRaw("INSTR(datadaftarpolirj_json, '\"encounterId\":\"') > 0")
+            ->whereRaw("INSTR(datadaftarpolirj_json, '\"encounterFinished\":true') = 0")
+            ->orderBy('rj_no')
+            ->pluck('rj_no')
+            ->map(fn ($rjNo) => (string) $rjNo)
+            ->all();
+    }
+
+    #[Computed]
+    public function jumlahBelumFinish(): int
+    {
+        if ($this->filterModul !== 'RJ' || $this->filterMode !== 'harian') {
+            return 0;
+        }
+
+        return count($this->kunjunganBelumFinish());
+    }
+
+    /**
+     * FINISH HARIAN (keputusan user 2026-12-19: Finish manual per hari, bukan otomatis — ada/tidaknya obat sulit
+     * dipastikan saat layanan). Tiap kunjungan ditaruh ke antrean sebagai langkah encounter-selesai; jam selesai
+     * = task 7 bila ada e-resep, task 5 bila tidak (EncounterSelesaiRj). Hasil per pasien di tab Status Kirim.
+     */
+    public function finishHarian(): void
+    {
+        if ($this->filterModul !== 'RJ' || $this->filterMode !== 'harian') {
+            $this->dispatch('toast', type: 'warning', message: 'Finish harian hanya untuk Rawat Jalan, mode Harian.');
+
+            return;
+        }
+        if (!config('satusehat.antrean_redis')) {
+            $this->dispatch('toast', type: 'error', message: 'Antrean SATUSEHAT (Redis/Horizon) mati — Finish harian butuh antrean. Finish lewat kartu per pasien.');
+
+            return;
+        }
+
+        $rjNoList = $this->kunjunganBelumFinish();
+        if ($rjNoList === []) {
+            $this->dispatch('toast', type: 'info', message: 'Tidak ada kunjungan yang perlu di-Finish pada tanggal ini.');
+
+            return;
+        }
+
+        $jumlahDitaruh = 0;
+        foreach ($rjNoList as $rjNo) {
+            if (!AntreanSatuSehat::jadwalkanKirimRj($rjNo, 'encounter-selesai')) {
+                $this->dispatch('toast', type: 'error', message: "Antrean tidak terjangkau setelah {$jumlahDitaruh} kunjungan — sisanya belum ditaruh. Coba lagi nanti.");
+
+                return;
+            }
+            $jumlahDitaruh++;
+        }
+
+        unset($this->jumlahBelumFinish);
+        $this->dispatch('toast', type: 'success', message: "{$jumlahDitaruh} kunjungan ditaruh ke antrean Finish. Hasilnya di tab Status Kirim (yang belum ada task 5/7 atau diagnosa akan tercatat gagal data).");
+    }
 };
 ?>
 
@@ -210,6 +281,18 @@ new class extends Component {
             </div>
 
             <div class="flex items-center gap-2 ml-auto">
+                @if ($filterModul === 'RJ' && $filterMode === 'harian')
+                    <x-confirm-button variant="primary" action="finishHarian()"
+                        title="Finish Encounter semua kunjungan RJ tanggal {{ $filterTanggal }}?"
+                        message="{{ $this->jumlahBelumFinish }} kunjungan yang Encounter-nya sudah terkirim tapi belum finished ditaruh ke antrean. Jam selesai = task 7 bila ada e-resep, task 5 bila tidak. Kunjungan yang belum lengkap (task 5/7 atau diagnosa belum ada) akan tercatat gagal data di tab Status Kirim. Finish yang sudah berangkat TIDAK bisa dibatalkan."
+                        confirmText="Ya, Finish"
+                        wire:key="finish-harian-{{ $filterTanggal }}">
+                        <span class="inline-flex items-center gap-1.5">
+                            <x-satu-sehat.ikon-tombol jenis="finish" />
+                            Finish Harian ({{ $this->jumlahBelumFinish }})
+                        </span>
+                    </x-confirm-button>
+                @endif
                 <x-toolbar-refresh-reset :label="null" />
                 <div class="w-20">
                     <x-select-input wire:model.live="itemsPerPage" class="text-sm" title="Per halaman">

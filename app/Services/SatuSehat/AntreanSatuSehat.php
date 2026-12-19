@@ -146,7 +146,7 @@ final class AntreanSatuSehat
             'allergy' => $pemicu !== 'ttd-dokter' || self::alergiSiapTanpaCoding($dataKunjungan),
             'procedure' => !empty($dataKunjungan['procedure']),
             'clinical-impression' => !empty($dataKunjungan['diagnosis']),
-            'medication-request', 'medication-dispense' => self::adaResep($dataKunjungan),
+            'medication-request', 'medication-dispense' => EresepJson::adaObat($dataKunjungan),
             default => true,
         };
     }
@@ -159,16 +159,5 @@ final class AntreanSatuSehat
         return ($alergi['adaAlergi'] ?? '') !== 'Ya'
             || !empty($alergi['alergenList'])
             || trim((string) ($alergi['snomedCode'] ?? '')) !== '';
-    }
-
-    private static function adaResep(array $dataKunjungan): bool
-    {
-        foreach (EresepJson::lembar($dataKunjungan) as $lembarResep) {
-            if (!empty($lembarResep['nonRacikan']) || !empty($lembarResep['racikan'])) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
