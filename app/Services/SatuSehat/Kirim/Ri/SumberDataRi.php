@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Data RI untuk langkah kirim: JSON datadaftarri_json + master IHS. RI masih memakai kartu Volt lama
  * (ri/satu-sehat/⚡kirim-*) untuk resource yang sudah ada; model langkah dipakai langkah BARU RI (2026-12-20:
- * persalinan, bayi baru lahir, SMPK). Encounter RI tetap dikirim kartu lama → id di satusehat.encounterId.
+ * persalinan, bayi baru lahir, SMPK; encounter & episode menyusul). Key `satusehat` sama dengan kartu lama.
  */
 final class SumberDataRi implements SumberDataKunjungan
 {
@@ -56,6 +56,39 @@ final class SumberDataRi implements SumberDataKunjungan
         $drId = (string) ($dataKunjungan['drId'] ?? '');
 
         return $drId === '' ? '' : (string) (DB::table('rsmst_doctors')->where('dr_id', $drId)->value('dr_uuid') ?? '');
+    }
+
+    /** Location kamar rawat inap (rsmst_rooms.room_uuid); kosong = kamar belum didaftarkan sebagai Location. */
+    public function ihsKamar(string $roomId): string
+    {
+        return $roomId === '' ? '' : (string) (DB::table('rsmst_rooms')->where('room_id', $roomId)->value('room_uuid') ?? '');
+    }
+
+    /**
+     * room_id untuk daftar Location UUID (kebalikan ihsKamar) — dipakai saat Encounter dipulihkan dari SATUSEHAT.
+     *
+     * @return list<string>
+     */
+    public function kamarDariLokasi(array $ihsKamarList): array
+    {
+        $ihsKamarList = array_values(array_filter($ihsKamarList));
+
+        return $ihsKamarList === [] ? [] : DB::table('rsmst_rooms')->whereIn('room_uuid', $ihsKamarList)->pluck('room_id')->map(fn($roomId) => (string) $roomId)->all();
+    }
+
+    /** Jam pasien masuk kamar = start_date pindah kamar terakhir ke kamar itu (rsmst_trfrooms). Tak ada → berhenti, bukan jam sekarang. */
+    public function jamMasukKamar(string $riHdrNo, string $roomId): Carbon
+    {
+        $jamMasukKamar = DB::table('rsmst_trfrooms')
+            ->where('rihdr_no', $riHdrNo)
+            ->where('room_id', $roomId)
+            ->orderByDesc('start_date')
+            ->value(DB::raw("to_char(start_date, 'dd/mm/yyyy hh24:mi:ss')"));
+        if (blank($jamMasukKamar)) {
+            throw new \DomainException("Jam masuk kamar {$roomId} tidak ditemukan di riwayat pindah kamar — tidak diisi jam sekarang.");
+        }
+
+        return Carbon::createFromFormat('d/m/Y H:i:s', (string) $jamMasukKamar);
     }
 
     public function tanggal(string $teksTanggal, string $namaData): Carbon

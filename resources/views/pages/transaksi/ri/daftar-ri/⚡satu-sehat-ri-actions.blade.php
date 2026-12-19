@@ -1,7 +1,8 @@
 <?php
 // Komponen Modal Satu Sehat RI (Rawat Inap).
 // Port dari satu-sehat-rj-actions. Trigger: event 'daftar-ri.satu-sehat.open' dengan riHdrNo.
-// Body memuat SFC self-contained per resource (Encounter dulu; resource lain menyusul).
+// Body: kartu umum model langkah (DaftarLangkahKirim::RI — encounter, episode, persalinan, bayi, SMPK, penutup)
+// + kartu Volt lama ri/satu-sehat/⚡kirim-* untuk resource yang belum dipindah.
 
 use Livewire\Component;
 use Livewire\Attributes\On;
@@ -45,7 +46,7 @@ new class extends Component {
      * Langkah model baru (kartu generik kartu-kirim jalur RI, kelas di DaftarLangkahKirim::RI) — dipanggil lewat
      * event bersama `satusehat.kirim-langkah`, bukan `ss-{langkah}-ri.kirim` milik kartu RI lama.
      */
-    private const LANGKAH_MODEL_BARU = ['persalinan', 'bayi-baru-lahir', 'smpk'];
+    private const LANGKAH_MODEL_BARU = ['encounter', 'episode', 'persalinan', 'bayi-baru-lahir', 'smpk', 'encounter-selesai', 'episode-selesai'];
 
     /** Sisa langkah yang belum dijalankan; kosong = tidak ada rantai berjalan. */
     public array $antrianKirim = [];
@@ -103,12 +104,6 @@ new class extends Component {
 
         $this->langkahAktif = $langkah;
 
-        // Dua langkah penutup RI memakai event finish, bukan kirim.
-        if (str_ends_with($langkah, '-selesai')) {
-            $this->dispatch('ss-' . str_replace('-selesai', '', $langkah) . '-ri.finish', riHdrNo: $this->riHdrNo);
-            return;
-        }
-
         if (in_array($langkah, self::LANGKAH_MODEL_BARU, true)) {
             $this->dispatch('satusehat.kirim-langkah', jalur: 'RI', langkah: $langkah, noKunjungan: (string) $this->riHdrNo);
             return;
@@ -130,6 +125,16 @@ new class extends Component {
         }
 
         $this->langkahAktif = '';
+
+        // Encounter gagal → semua langkah lain pasti gagal "Kirim Encounter terlebih dahulu" (pola RJ/UGD).
+        // Kartu RI lama tidak mengirim `berhasil` → dianggap berhasil, perilaku lama tetap.
+        if ($langkah === 'encounter' && !$berhasil) {
+            $this->antrianKirim = [];
+            $this->dispatch('toast', type: 'error', message: 'Kirim Semua dihentikan: Encounter gagal, langkah lain tidak dijalankan. Betulkan penyebabnya lalu Kirim Semua lagi.');
+
+            return;
+        }
+
         $this->jalankanLangkahBerikutnya();
     }
 
@@ -272,10 +277,11 @@ new class extends Component {
                      yang pratinjaunya dibuka memanjang sendiri, tidak ikut menarik tinggi
                      tetangga sebarisnya. --}}
                 <div class="grid items-start max-w-7xl gap-3 mx-auto grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-encounter :riHdrNo="$riHdrNo"
-                        wire:key="ss-encounter-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-episode :riHdrNo="$riHdrNo"
-                        wire:key="ss-episode-ri-{{ $riHdrNo ?? 'none' }}" />
+                    {{-- Model langkah (kartu umum): Encounter & Episode beserta penutupnya. --}}
+                    @foreach (['encounter', 'episode'] as $langkahModelBaru)
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RI" :langkah="$langkahModelBaru" :noKunjungan="$riHdrNo"
+                            wire:key="ss-{{ $langkahModelBaru }}-ri-{{ $riHdrNo ?? 'none' }}" />
+                    @endforeach
                     <livewire:pages::transaksi.ri.satu-sehat.kirim-condition :riHdrNo="$riHdrNo"
                         wire:key="ss-condition-ri-{{ $riHdrNo ?? 'none' }}" />
                     <livewire:pages::transaksi.ri.satu-sehat.kirim-procedure :riHdrNo="$riHdrNo"
@@ -327,8 +333,8 @@ new class extends Component {
                     <livewire:pages::transaksi.ri.satu-sehat.kirim-kondisi-pulang :riHdrNo="$riHdrNo"
                         wire:key="ss-kondisi-pulang-ri-{{ $riHdrNo ?? 'none' }}" />
 
-                    {{-- Langkah model baru (kartu generik, opsional): VK & kematian. --}}
-                    @foreach (['persalinan', 'bayi-baru-lahir', 'smpk'] as $langkahModelBaru)
+                    {{-- Langkah model baru (kartu umum): VK & kematian, lalu penutup Encounter → Episode. --}}
+                    @foreach (['persalinan', 'bayi-baru-lahir', 'smpk', 'encounter-selesai', 'episode-selesai'] as $langkahModelBaru)
                         <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RI" :langkah="$langkahModelBaru" :noKunjungan="$riHdrNo"
                             wire:key="ss-{{ $langkahModelBaru }}-ri-{{ $riHdrNo ?? 'none' }}" />
                     @endforeach

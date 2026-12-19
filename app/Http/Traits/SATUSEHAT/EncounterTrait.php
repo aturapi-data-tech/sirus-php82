@@ -13,7 +13,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               · Organization (serviceProvider) · ServiceRequest (basedOn)
 // │               · Condition (diagnosis, saat finish)
 // │ Urutan kirim: PERTAMA (create); finish sesudah Condition, sebelum Composition
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-encounter, ri/⚡kirim-episode
+// │ Dipakai oleh: langkah Encounter RJ/UGD/RI & Kirim\Ri\EpisodeRi
 // │ Terminologi : B01EncounterNovelty (status pengunjung), B02EncounterDischargeDisposition
 // │ Catatan     : identifier WAJIB stabil (RJ-/UGD-/RI-{no}); statusHistory start+end (10122)
 // └─────────────────────────────────────────────────────────────────────────

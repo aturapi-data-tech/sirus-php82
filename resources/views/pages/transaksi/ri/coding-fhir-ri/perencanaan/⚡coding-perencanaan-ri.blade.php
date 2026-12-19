@@ -2,7 +2,7 @@
 // resources/views/pages/transaksi/ri/coding-fhir-ri/perencanaan/coding-perencanaan-ri.blade.php
 // Coding SATUSEHAT RI — kelompok P (Perencanaan). Baca saja: terapi (Pengkajian Dokter), status pulang,
 // kontrol (SKDP), prognosis, kondisi saat keluar, dan cara keluar yang dikirim OTOMATIS dari status pulang
-// lewat B02EncounterDischargeDisposition::rawatInap() (HL7) — sama dengan kirim-encounter RI.
+// lewat B02EncounterDischargeDisposition::rawatInap() (HL7) — sama dengan langkah encounter-selesai RI (Kirim\Ri\EncounterSelesaiRi).
 
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;

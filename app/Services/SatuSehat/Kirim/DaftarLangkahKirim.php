@@ -38,6 +38,10 @@ use App\Services\SatuSehat\Kirim\Ugd\PersalinanUgd;
 use App\Services\SatuSehat\Kirim\Ugd\BayiBaruLahirUgd;
 use App\Services\SatuSehat\Kirim\Ugd\SmpkUgd;
 use App\Services\SatuSehat\Kirim\Ri\BayiBaruLahirRi;
+use App\Services\SatuSehat\Kirim\Ri\EncounterRi;
+use App\Services\SatuSehat\Kirim\Ri\EncounterSelesaiRi;
+use App\Services\SatuSehat\Kirim\Ri\EpisodeRi;
+use App\Services\SatuSehat\Kirim\Ri\EpisodeSelesaiRi;
 use App\Services\SatuSehat\Kirim\Ri\PersalinanRi;
 use App\Services\SatuSehat\Kirim\Ri\SmpkRi;
 use App\Services\SatuSehat\Kirim\Ri\SumberDataRi;
@@ -118,13 +122,17 @@ final class DaftarLangkahKirim
      * pages/transaksi/ugd/satu-sehat sampai tahapnya dipindah.
      */
     /**
-     * RI: hanya langkah BARU (2026-12-20). Resource RI lain masih kartu Volt lama ri/satu-sehat/⚡kirim-*;
-     * Encounter RI dikirim kartu lama (satusehat.encounterId), langkah di sini menunggunya.
+     * RI: dipindah bertahap dari kartu Volt lama ri/satu-sehat/⚡kirim-* (2026-12-20: encounter & episode + langkah
+     * baru persalinan/bayi/SMPK). Resource RI lain masih kartu lama; key `satusehat` sama, jadi saling terbaca.
      */
     public const RI = [
+        'encounter' => EncounterRi::class,
+        'episode' => EpisodeRi::class,
         'persalinan' => PersalinanRi::class,
         'bayi-baru-lahir' => BayiBaruLahirRi::class,
         'smpk' => SmpkRi::class,
+        'encounter-selesai' => EncounterSelesaiRi::class,
+        'episode-selesai' => EpisodeSelesaiRi::class,
     ];
 
     public const UGD = [

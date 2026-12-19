@@ -251,8 +251,10 @@ Observation isi identik ditolak duplikat (20002) walau yang lama entered-in-erro
 
 **RI (2026-12-20):** model langkah kini juga jalur `RI` (`DaftarLangkahKirim::RI`, `Ri\SumberDataRi`, job
 `KirimSatuSehatRi`, `AntreanSatuSehat::jadwalkanKirimRi`) — HANYA untuk langkah baru `persalinan`, `bayi-baru-lahir`,
-`smpk`; resource RI lain tetap kartu Volt lama `ri/satu-sehat/⚡kirim-*` (Encounter RI = kartu lama, id di
-`satusehat.encounterId`). Logika bersama di kelas dasar `Kirim\LangkahPersalinan|LangkahBayiBaruLahir|LangkahSmpk`;
+`smpk`, plus `encounter`/`episode`/`encounter-selesai`/`episode-selesai` (`Ri\EncounterRi` dkk, kartu Volt lama dihapus;
+pindah kamar = kartu Encounter "Kirim Pindah Kamar", kamar tercatat di `encounterRooms`, dipulihkan dari location
+saat Encounter ditemukan lewat identifier `RI-{riHdrNo}`); resource RI lain tetap kartu Volt lama `ri/satu-sehat/⚡kirim-*`
+(key `satusehat` sama, saling terbaca). Logika bersama di kelas dasar `Kirim\LangkahPersalinan|LangkahBayiBaruLahir|LangkahSmpk`;
 subkelas per jalur hanya akhiran key JSON (`UGD`/`RI`) + IHS dokter (RI = DPJP). Surat Kematian RI: nomor &
 TANGGAL milik Perencanaan (`tindakLanjut.noSuratMeninggal/tglMeninggal`, hanya tanggal) → jam di `suratKematianRI.jamMeninggal`
 (wajib). Isian SMPK UGD+RI = komponen `x-modul-dokumen.isian-smpk` + `SmpkOptions::aturanValidasi/isianKosong/...`.
