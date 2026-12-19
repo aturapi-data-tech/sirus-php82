@@ -30,7 +30,7 @@ new class extends Component {
      * Mengubah urutan di sini berarti mengubah perilaku kirim, bukan tata letak.
      */
     private const URUTAN_KIRIM = [
-        'encounter', 'kedatangan', 'condition', 'observation', 'head-to-toe', 'persalinan', 'procedure', 'medication-request',
+        'encounter', 'kedatangan', 'condition', 'observation', 'head-to-toe', 'persalinan', 'bayi-baru-lahir', 'procedure', 'medication-request',
         'chief-complaint', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan',
         'riwayat-perjalanan', 'allergy', 'medication-dispense', 'pemberian-obat', 'lab', 'radiologi', 'laporan-operasi',
         'clinical-impression', 'penilaian', 'nyeri-kesadaran', 'status-psikologis', 'telaah-resep',
@@ -43,7 +43,7 @@ new class extends Component {
      * ugd/satu-sehat/⚡kirim-* dihapus 2026-12-20. Kartu penutup (Finish, Resume) di bawah grid.
      */
     public const KARTU_GRID = [
-        'encounter' => '1', 'kedatangan' => '2', 'condition' => '3', 'observation' => '4', 'head-to-toe' => '4b', 'persalinan' => '4c',
+        'encounter' => '1', 'kedatangan' => '2', 'condition' => '3', 'observation' => '4', 'head-to-toe' => '4b', 'persalinan' => '4c', 'bayi-baru-lahir' => '4d',
         'procedure' => '5', 'medication-request' => '6', 'chief-complaint' => '7', 'riwayat-penyakit' => '8',
         'riwayat-keluarga' => '9', 'riwayat-pengobatan' => '10', 'riwayat-perjalanan' => '11', 'allergy' => '12',
         'medication-dispense' => '13', 'pemberian-obat' => '14', 'lab' => '15', 'radiologi' => '16', 'laporan-operasi' => '16b',

@@ -231,6 +231,7 @@ final class AntreanSatuSehat
             'pemberian-obat' => !empty($dataKunjungan['observasi']['obatDanCairan']['pemberianObatDanCairan']),
             'rencana-rawat' => trim((string) ($dataKunjungan['perencanaan']['terapi']['terapi'] ?? '')) !== '',
             'persalinan' => !empty($dataKunjungan['laporanPersalinanUGD']),
+            'bayi-baru-lahir' => !empty($dataKunjungan['pengkajianAwalBayiUGD']),
             default => true,
         };
     }

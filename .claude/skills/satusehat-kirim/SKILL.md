@@ -239,6 +239,10 @@ Langkah `persalinan` (`Ugd\PersalinanUgd`): DATA IBU saja (G-P-A, usia kehamilan
 Carbon::parse, terbaca bulan/hari —, jam persalinan, cara persalinan, penolong OC000013, kala I/III/IV) dari Laporan
 Persalinan BER-TTD + Pengkajian Awal Obstetri; pemicu TTD Laporan Persalinan. Data bayi butuh Patient bayi (belum).
 
+Langkah `bayi-baru-lahir` (`Ugd\BayiBaruLahirUgd`): di kunjungan UGD BAYI sendiri (bayi = pasien sendiri, IHS via
+nik-ibu `IhsPasienSatuSehat`), sumber Pengkajian Awal Bayi ber-TTD: APGAR 1/5/10 (jumlah 5 komponen, semua harus terisi),
+BB 8339-4 + interpretation SNOMED Lampiran 3 (clinical-term DITOLAK 10398), PB 89269-5, LK 9843-4, LD 8279-2.
+
 ## 6b. PPA sisi perawat = Perawat Penerima (RJ & UGD)
 
 Resource sisi perawat (kedatangan, keluhan utama, alergi, nyeri/kesadaran, penilaian, status psikologis, riwayat

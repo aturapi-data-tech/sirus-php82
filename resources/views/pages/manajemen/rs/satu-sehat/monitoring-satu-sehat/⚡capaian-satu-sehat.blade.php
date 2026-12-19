@@ -203,7 +203,7 @@ new class extends Component {
         'kunjungan' => ['label' => 'Kunjungan & Triase', 'langkah' => ['encounter', 'kedatangan']],
         'anamnesa' => ['label' => 'Anamnesa', 'langkah' => ['chief-complaint', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy']],
         'pemeriksaan' => ['label' => 'Pemeriksaan', 'langkah' => ['observation', 'head-to-toe', 'nyeri-kesadaran', 'penilaian', 'status-psikologis']],
-        'kebidanan' => ['label' => 'Persalinan', 'langkah' => ['persalinan']],
+        'kebidanan' => ['label' => 'Persalinan & Bayi', 'langkah' => ['persalinan', 'bayi-baru-lahir']],
         'diagnosa' => ['label' => 'Diagnosa', 'langkah' => ['condition']],
         'tindakan' => ['label' => 'Tindakan', 'langkah' => ['procedure', 'laporan-operasi']],
         'laborat' => ['label' => 'Laborat', 'langkah' => ['lab']],
