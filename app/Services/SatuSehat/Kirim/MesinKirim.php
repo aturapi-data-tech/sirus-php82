@@ -2,6 +2,7 @@
 
 namespace App\Services\SatuSehat\Kirim;
 
+use App\Support\TaskIdAntrean;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\StatusKirimSatuSehat;
 use Illuminate\Support\Facades\Cache;
@@ -36,7 +37,7 @@ final class MesinKirim
             $langkah->siapkan();
             $konteks = $this->konteks($jalur, $langkah, $noKunjungan);
             $hasilKirim = $this->ditahanTask99($jalur, $langkah, $konteks)
-                ? HasilKirim::dilewati('Antrean dibatalkan (Task 99) — tidak dikirim ke SATUSEHAT.')
+                ? HasilKirim::dilewati('Kunjungan dibatalkan (Task 99) — tidak dikirim ke SATUSEHAT.')
                 : $langkah->kirim($konteks);
         } catch (PrasyaratBelumTerkirim $exception) {
             $hasilKirim = HasilKirim::prasyaratBelum($exception->getMessage());
@@ -70,7 +71,7 @@ final class MesinKirim
                 terkirim: $keadaan->terkirim,
                 bisaDikirim: false,
                 labelTombol: $keadaan->terkirim ? $keadaan->labelTombol : 'Tidak dikirim',
-                catatanList: [...$keadaan->catatanList, KeadaanKartu::catatan('Antrean dibatalkan (Task 99) — tidak dikirim ke SATUSEHAT.', 'biasa')],
+                catatanList: [...$keadaan->catatanList, KeadaanKartu::catatan('Kunjungan dibatalkan (Task 99) — tidak dikirim ke SATUSEHAT.', 'biasa')],
             ), $denganPratinjau ? $langkah->pratinjau($konteks) : []];
         }
         // Sudah terkirim → periksa apakah isi EMR berubah sesudahnya (tanpa mengirim). Berubah → tombol kuning.
@@ -92,13 +93,13 @@ final class MesinKirim
     }
 
     /**
-     * Kunjungan RJ ber-Task 99 (antrean dibatalkan, tak bisa dikembalikan): semua langkah ditahan kecuali
+     * Kunjungan RJ / UGD ber-Task 99 (kunjungan dibatalkan, tak bisa dikembalikan): semua langkah ditahan kecuali
      * Encounter — yang justru membatalkan Encounter terkirim. Status F kasir sengaja TIDAK dipakai (bisa F → A).
      */
     private function ditahanTask99(string $jalur, LangkahKirim $langkah, KonteksKirim $konteks): bool
     {
         // Nama langkah, bukan instanceof: EncounterSelesaiRj (Finish) turunan EncounterRj dan HARUS ditahan.
-        return $jalur === 'RJ' && $langkah->nama() !== 'encounter' && Rj\EncounterRj::waktuTask99($konteks->dataKunjungan) !== '';
+        return in_array($jalur, ['RJ', 'UGD'], true) && $langkah->nama() !== 'encounter' && TaskIdAntrean::waktuTask99($konteks->dataKunjungan) !== '';
     }
 
     private function konteks(string $jalur, LangkahKirim $langkah, string $noKunjungan): KonteksKirim

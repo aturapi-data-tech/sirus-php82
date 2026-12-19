@@ -27,6 +27,15 @@ class TaskIdAntrean
         '99' => 'Pembatalan',
     ];
 
+    /**
+     * Stempel Task 99 (pembatalan kunjungan) RJ / UGD — '' bila belum. Patokan batal kunjungan di SATUSEHAT
+     * (status F kasir hanya administrasi & bisa dikembalikan; Task 99 tidak). Node sama di RJ & UGD.
+     */
+    public static function waktuTask99(array $dataKunjungan): string
+    {
+        return trim((string) ($dataKunjungan['taskIdPelayanan']['taskId99'] ?? ''));
+    }
+
     public static function label(int|string $task): string
     {
         return self::LABEL[(string) $task] ?? 'Task ' . $task;

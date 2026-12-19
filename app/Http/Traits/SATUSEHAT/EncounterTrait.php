@@ -179,6 +179,36 @@ trait EncounterTrait
     }
 
     /**
+     * Batalkan Encounter yang sudah terkirim (Task 99): GET → tutup riwayat status → status cancelled → PUT utuh
+     * (diuji staging 2026-12-19). Jam batal dijepit agar tak mendahului riwayat status sebelumnya. Sudah cancelled = diam.
+     */
+    public function batalkanEncounterTerkirim(string $encounterId, \Carbon\Carbon $jamBatal): void
+    {
+        $encounterTersimpan = $this->makeRequest('get', "/Encounter/{$encounterId}");
+        if (($encounterTersimpan['resourceType'] ?? '') !== 'Encounter') {
+            throw new \RuntimeException("Encounter/{$encounterId} tidak terbaca dari SATUSEHAT — pembatalan ditunda.");
+        }
+        if (($encounterTersimpan['status'] ?? '') === 'cancelled') {
+            return;
+        }
+        foreach ((array) ($encounterTersimpan['statusHistory'] ?? []) as $riwayatStatusEncounter) {
+            $mulaiStatusEncounter = (string) ($riwayatStatusEncounter['period']['start'] ?? '');
+            if ($mulaiStatusEncounter !== '' && \Carbon\Carbon::parse($mulaiStatusEncounter)->greaterThan($jamBatal)) {
+                $jamBatal = \Carbon\Carbon::parse($mulaiStatusEncounter);
+            }
+        }
+        $waktuBatal = $jamBatal->toIso8601String();
+        unset($encounterTersimpan['meta']);
+        foreach ($encounterTersimpan['statusHistory'] ?? [] as $urutanRiwayatStatus => $riwayatStatusEncounter) {
+            $encounterTersimpan['statusHistory'][$urutanRiwayatStatus]['period']['end'] ??= $waktuBatal;
+        }
+        $encounterTersimpan['statusHistory'][] = ['status' => 'cancelled', 'period' => ['start' => $waktuBatal, 'end' => $waktuBatal]];
+        $encounterTersimpan['status'] = 'cancelled';
+        $encounterTersimpan['period']['end'] = $waktuBatal;
+        $this->makeRequest('put', "/Encounter/{$encounterId}", $encounterTersimpan);
+    }
+
+    /**
      * Get encounter by ID
      */
     public function getEncounter(string $encounterId): array

@@ -470,7 +470,7 @@ new class extends Component {
     /* ===============================
      | BATAL TRANSAKSI UGD → status 'F' (Aktif → Batal)
      | Alur administrasi SENDIRI (standar A→F, seperti RI batalInap). Soft-cancel.
-     | TERPISAH dari Task ID 99 (BPJS) — taskId99 hanya lapor batal ke antrean BPJS.
+     | TERPISAH dari Task 99 (Daftar UGD) — Task 99 = batal kunjungan untuk SATUSEHAT; ini hanya administrasi.
      =============================== */
     public function batalKunjungan(): void
     {
@@ -546,7 +546,7 @@ new class extends Component {
                     throw new \RuntimeException("Kunjungan ini hasil transfer dari Rawat Jalan #{$asalRj}. Batalkan lewat Kasir RJ → Batal Transfer UGD (biaya RJ ikut kembali), bukan dari sini.");
                 }
 
-                // Set Batal (soft). Task ID 99 (BPJS) TIDAK disentuh.
+                // Set Batal (soft). Task 99 TIDAK disentuh.
                 DB::table('rstxn_ugdhdrs')
                     ->where('rj_no', $this->rjNo)
                     ->update(['rj_status' => 'F', 'txn_status' => 'F']);
@@ -1015,7 +1015,7 @@ new class extends Component {
 
             </div>
 
-            {{-- Batal Transaksi (Aktif → Batal 'F') — Admin, Supervisor Tu. Terpisah dari Task ID 99 (BPJS). --}}
+            {{-- Batal Transaksi (Aktif → Batal 'F') — Admin, Supervisor Tu. Terpisah dari Task 99 (Daftar UGD). --}}
             @if ($txnStatus === 'A')
                 @can('kasir.ugd.batalKunjungan')
                     <div class="pt-4 mt-4 border-t border-hairline dark:border-gray-700">
@@ -1026,7 +1026,7 @@ new class extends Component {
                             </svg>
                             <div>
                                 <p class="font-semibold">Batalkan transaksi UGD (status jadi Batal/F)</p>
-                                <p class="mt-0.5">Hanya bila belum ada transaksi layanan. Task ID 99 (BPJS) terpisah &amp; tak terpengaruh.</p>
+                                <p class="mt-0.5">Hanya bila belum ada transaksi layanan. Task 99 (batal kunjungan, Daftar UGD) terpisah &amp; tak terpengaruh.</p>
                             </div>
                         </div>
                         <div class="flex justify-end">

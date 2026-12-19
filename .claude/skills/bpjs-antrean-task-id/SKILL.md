@@ -35,7 +35,7 @@ sedangkan yang DISIMPAN di JSON teks `d/m/Y H:i:s`. Jangan tertukar.
 | 5 | pasien keluar poli | `task-id-poli-actions` (RJ) |
 | 6 | pasien masuk apotek | `task-id-apotek-actions` RJ, UGD, RI-Resep |
 | 7 | obat diserahkan ke pasien | `task-id-apotek-actions` RJ, UGD, RI-Resep |
-| 99 | pembatalan | `task-id-99` (RJ) |
+| 99 | pembatalan kunjungan | `task-id-99` RJ (lapor BPJS) & UGD (stempel saja, UGD tanpa antrean BPJS — 2026-12-20). Patokan batal Encounter SATUSEHAT (`TaskIdAntrean::waktuTask99`); Batal Transaksi kasir = administrasi saja |
 
 Arti task 1–7 dikonfirmasi user 2026-08-03. Task 99 disimpulkan dari nama berkas & alurnya
 (pembatalan), belum dikonfirmasi — jangan menambah arti lain dari hafalan.

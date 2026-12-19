@@ -356,7 +356,7 @@ new class extends Component {
             $row->is_json_valid = $row->rj_no == $row->rj_no_json;
 
             /* Status text — Pelayanan UGD fokus EMR (erm_status) */
-            // BATAL HANYA DARI rj_status='F'. taskId99 = laporan batal antrean BPJS,
+            // BATAL HANYA DARI rj_status='F'. taskId99 = batal kunjungan untuk SATUSEHAT (UGD tanpa antrean BPJS),
             // tidak menyentuh status transaksi (tetap ditampilkan sebagai info sendiri).
             if ($row->rj_status === 'F') {
                 $row->status_text = 'Batal';
@@ -716,10 +716,10 @@ new class extends Component {
                                             </div>
                                         @endif
 
-                                        {{-- taskId99 = pembatalan ANTREAN BPJS saja; status transaksi tetap
-                                             dari rj_status, jadi badge ini bukan penanda kunjungan batal. --}}
+                                        {{-- taskId99 = batal kunjungan (patokan SATUSEHAT, UGD tanpa antrean BPJS); status transaksi
+                                             tetap dari rj_status (kasir). --}}
                                         @if ($row->task_id99)
-                                            <x-badge variant="warning">Antrean BPJS Batal {{ $row->task_id99 }}</x-badge>
+                                            <x-badge variant="warning">Batal Task 99 {{ $row->task_id99 }}</x-badge>
                                         @endif
 
                                         {{-- Waktu UGD (datang/periksa/selesai) — selalu visible, kritis untuk emergency timing --}}

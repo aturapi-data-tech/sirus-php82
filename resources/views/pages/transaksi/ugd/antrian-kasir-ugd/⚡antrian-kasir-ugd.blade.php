@@ -97,8 +97,8 @@ new class extends Component {
      | Kembalikan Batal → Antrian (F → A)
      | Kebalikan batalKunjungan() di kasir-ugd: status, txn_status & lockstatus pasien dipulihkan.
      | Batal UGD hanya boleh saat belum ada transaksi layanan & bukan hasil transfer RJ, dan tidak
-     | menghapus apa pun — jadi tak ada kamar/biaya yang perlu dikembalikan. Task ID 99 yang sudah
-     | terkirim ke BPJS tidak bisa ditarik — hanya dicatat di log & toast.
+     | menghapus apa pun — jadi tak ada kamar/biaya yang perlu dikembalikan. Task 99 (batal kunjungan,
+     | Daftar UGD) yang sudah tercatat tidak bisa ditarik — hanya dicatat di log & toast.
      * ------------------------- */
     public function kembalikanKeAntrian(string $rjNo): void
     {
@@ -157,12 +157,12 @@ new class extends Component {
 
                 $sudahTask99 = !empty($this->findDataUGD($rjNo)['taskIdPelayanan']['taskId99'] ?? null);
 
-                $this->appendAdminLogUGD((int) $rjNo, 'Kembalikan ke Antrian Kasir (Batal F → Aktif A)' . ($sudahTask99 ? ' - Task ID 99 BPJS sudah terkirim, antrean BPJS tetap batal' : ''));
+                $this->appendAdminLogUGD((int) $rjNo, 'Kembalikan ke Antrian Kasir (Batal F → Aktif A)' . ($sudahTask99 ? ' - Task 99 sudah tercatat, kunjungan tetap batal di SATUSEHAT' : ''));
             });
 
             $this->dispatch('toast', type: 'success', message: 'Kunjungan dikembalikan ke antrian kasir.');
             if ($sudahTask99) {
-                $this->dispatch('toast', type: 'warning', message: 'Task ID 99 (batal antrean BPJS) sudah terkirim — antrean di BPJS tetap batal.');
+                $this->dispatch('toast', type: 'warning', message: 'Task 99 (batal kunjungan) sudah tercatat — kunjungan tetap batal di SATUSEHAT, tidak dikirim lagi.');
             }
             $this->refreshAfterSaved();
         } catch (\RuntimeException $e) {

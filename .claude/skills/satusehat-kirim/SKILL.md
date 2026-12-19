@@ -214,6 +214,12 @@ di JSON RJ) → Encounter UGD `basedOn`; host wajib `EmrRJTrait`. Penutupan RJ: 
 `B02EncounterDischargeDisposition::pindahKeIgd()` (`oth`, mengalahkan Tindak Lanjut) dan jam selesai cadangan = `jamDatang`
 Pengkajian Perawat UGD tujuan (sesudah task 7 → task 5).
 
+## 6a-bis. Batal kunjungan = Task 99 (RJ & UGD)
+
+Task 99 (`TaskIdAntrean::waktuTask99`) → `MesinKirim` menahan semua langkah kecuali `encounter`; langkah Encounter
+membatalkan Encounter terkirim lewat `EncounterTrait::batalkanEncounterTerkirim` (GET → tutup statusHistory → PUT
+cancelled), tercatat `satusehat.encounterDibatalkan`. Status F kasir (bisa F → A) BUKAN patokan.
+
 ## 6b. PPA sisi perawat = Perawat Penerima (RJ & UGD)
 
 Resource sisi perawat (kedatangan, keluhan utama, alergi, nyeri/kesadaran, penilaian, status psikologis, riwayat
