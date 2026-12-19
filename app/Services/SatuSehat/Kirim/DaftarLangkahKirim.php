@@ -40,8 +40,11 @@ use App\Services\SatuSehat\Kirim\Ugd\EncounterUgd;
 use App\Services\SatuSehat\Kirim\Ugd\HeadToToeUgd;
 use App\Services\SatuSehat\Kirim\Ugd\KedatanganUgd;
 use App\Services\SatuSehat\Kirim\Ugd\KondisiPulangUgd;
+use App\Services\SatuSehat\Kirim\Ugd\MedicationDispenseUgd;
+use App\Services\SatuSehat\Kirim\Ugd\MedicationRequestUgd;
 use App\Services\SatuSehat\Kirim\Ugd\NyeriKesadaranUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ObservationUgd;
+use App\Services\SatuSehat\Kirim\Ugd\PemberianObatUgd;
 use App\Services\SatuSehat\Kirim\Ugd\PenilaianUgd;
 use App\Services\SatuSehat\Kirim\Ugd\PerencanaanPulangUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ProcedureUgd;
@@ -51,6 +54,7 @@ use App\Services\SatuSehat\Kirim\Ugd\RiwayatPengobatanUgd;
 use App\Services\SatuSehat\Kirim\Ugd\RiwayatPenyakitUgd;
 use App\Services\SatuSehat\Kirim\Ugd\RiwayatPerjalananUgd;
 use App\Services\SatuSehat\Kirim\Ugd\StatusPsikologisUgd;
+use App\Services\SatuSehat\Kirim\Ugd\TelaahResepUgd;
 use App\Services\SatuSehat\Kirim\Ugd\SumberDataUgd;
 
 /**
@@ -102,16 +106,20 @@ final class DaftarLangkahKirim
         'observation' => ObservationUgd::class,
         'head-to-toe' => HeadToToeUgd::class,
         'procedure' => ProcedureUgd::class,
+        'medication-request' => MedicationRequestUgd::class,
         'chief-complaint' => ChiefComplaintUgd::class,
         'riwayat-penyakit' => RiwayatPenyakitUgd::class,
         'riwayat-keluarga' => RiwayatKeluargaUgd::class,
         'riwayat-pengobatan' => RiwayatPengobatanUgd::class,
         'riwayat-perjalanan' => RiwayatPerjalananUgd::class,
         'allergy' => AllergyUgd::class,
+        'medication-dispense' => MedicationDispenseUgd::class,
+        'pemberian-obat' => PemberianObatUgd::class,
         'clinical-impression' => ClinicalImpressionUgd::class,
         'penilaian' => PenilaianUgd::class,
         'nyeri-kesadaran' => NyeriKesadaranUgd::class,
         'status-psikologis' => StatusPsikologisUgd::class,
+        'telaah-resep' => TelaahResepUgd::class,
         'rencana-tindak-lanjut' => RencanaTindakLanjutUgd::class,
         'perencanaan-pulang' => PerencanaanPulangUgd::class,
         'kondisi-pulang' => KondisiPulangUgd::class,
