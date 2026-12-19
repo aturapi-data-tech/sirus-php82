@@ -26,11 +26,15 @@ new class extends Component {
     #[Url(as: 'q', history: true)]
     public string $searchKeyword = '';
 
-    #[Url(as: 'from', history: true)]
-    public string $dateFrom = '';
+    /** harian | bulanan — pola Casemix; bawaan harian (hari ini). Tanggal = waktu kirim terakhir. */
+    #[Url(as: 'mode', history: true)]
+    public string $filterMode = 'harian';
 
-    #[Url(as: 'to', history: true)]
-    public string $dateTo = '';
+    #[Url(as: 'tgl', history: true)]
+    public string $filterTanggal = ''; // dd/mm/yyyy
+
+    #[Url(as: 'bln', history: true)]
+    public string $filterBulan = ''; // mm/yyyy
 
     public int $itemsPerPage = 25;
 
@@ -38,17 +42,13 @@ new class extends Component {
 
     public function mount(): void
     {
-        if (empty($this->dateFrom)) {
-            $this->dateFrom = now()->subDays(6)->format('d/m/Y');
-        }
-        if (empty($this->dateTo)) {
-            $this->dateTo = now()->format('d/m/Y');
-        }
+        $this->filterTanggal = $this->filterTanggal ?: now()->format('d/m/Y');
+        $this->filterBulan = $this->filterBulan ?: now()->format('m/Y');
     }
 
     public function updating($name): void
     {
-        if (in_array($name, ['filterStatus', 'searchKeyword', 'dateFrom', 'dateTo', 'itemsPerPage'], true)) {
+        if (in_array($name, ['filterStatus', 'searchKeyword', 'filterMode', 'filterTanggal', 'filterBulan', 'itemsPerPage'], true)) {
             $this->resetPage();
         }
     }
@@ -57,19 +57,35 @@ new class extends Component {
     {
         $this->reset(['searchKeyword']);
         $this->filterStatus = 'perlu';
-        $this->dateFrom = now()->subDays(6)->format('d/m/Y');
-        $this->dateTo = now()->format('d/m/Y');
+        $this->filterMode = 'harian';
+        $this->filterTanggal = now()->format('d/m/Y');
+        $this->filterBulan = now()->format('m/Y');
         $this->resetPage();
     }
 
-    /** Isian dd/mm/yyyy → Carbon; tak valid / setengah diketik → hari ini. */
-    private function tanggalQuery(string $isian): Carbon
+    /**
+     * Rentang waktu kirim terakhir: harian = satu hari, bulanan = satu bulan (akhir eksklusif).
+     * Isian tak valid / setengah diketik → hari ini / bulan ini.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function rentangTanggal(): array
     {
-        $isian = trim($isian);
-        if (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $isian, $bagian) && checkdate((int) $bagian[2], (int) $bagian[1], (int) $bagian[3])) {
-            return Carbon::create((int) $bagian[3], (int) $bagian[2], (int) $bagian[1])->startOfDay();
+        if ($this->filterMode === 'bulanan') {
+            $isianBulan = trim($this->filterBulan);
+            $awalBulan = preg_match('#^(\d{1,2})/(\d{4})$#', $isianBulan, $bagianBulan) && (int) $bagianBulan[1] >= 1 && (int) $bagianBulan[1] <= 12
+                ? Carbon::create((int) $bagianBulan[2], (int) $bagianBulan[1], 1)->startOfDay()
+                : now()->startOfMonth();
+
+            return [$awalBulan, $awalBulan->copy()->addMonth()];
         }
-        return now()->startOfDay();
+
+        $isianTanggal = trim($this->filterTanggal);
+        $awalHari = preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $isianTanggal, $bagianTanggal) && checkdate((int) $bagianTanggal[2], (int) $bagianTanggal[1], (int) $bagianTanggal[3])
+            ? Carbon::create((int) $bagianTanggal[3], (int) $bagianTanggal[2], (int) $bagianTanggal[1])->startOfDay()
+            : now()->startOfDay();
+
+        return [$awalHari, $awalHari->copy()->addDay()];
     }
 
     private function tabelTerpasang(): bool
@@ -92,14 +108,14 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: 'Anda tidak punya hak Kirim SATUSEHAT Rawat Jalan.');
             return;
         }
-        $definisi = KirimLangkahRj::LANGKAH[$langkah] ?? null;
-        if ($definisi === null) {
+        $langkahTerdaftar = KirimLangkahRj::LANGKAH[$langkah] ?? null;
+        if ($langkahTerdaftar === null) {
             $this->dispatch('toast', type: 'error', message: "Langkah '{$langkah}' tidak dikenal.");
             return;
         }
 
-        $hasil = app($definisi['kelas'])->{$definisi['method']}((string) $noKunjungan);
-        $this->dispatch('toast', type: $hasil->tipe, message: "RJ {$noKunjungan} · {$langkah}: {$hasil->pesan}");
+        $hasilKirim = app($langkahTerdaftar['kelas'])->{$langkahTerdaftar['method']}((string) $noKunjungan);
+        $this->dispatch('toast', type: $hasilKirim->tipe, message: "RJ {$noKunjungan} · {$langkah}: {$hasilKirim->pesan}");
     }
 
     public function with(): array
@@ -108,8 +124,7 @@ new class extends Component {
             return ['tabelAda' => false, 'rows' => collect(), 'rekap' => []];
         }
 
-        $dari = $this->tanggalQuery($this->dateFrom);
-        $sampai = $this->tanggalQuery($this->dateTo)->addDay();
+        [$dari, $sampai] = $this->rentangTanggal();
 
         $dasar = DB::table(StatusKirimSatuSehat::TABEL . ' as sk')
             ->where('sk.waktu_terakhir', '>=', $dari)
@@ -203,19 +218,49 @@ new class extends Component {
                     </x-select-input>
                 </div>
 
-                @foreach ([['dateFrom', 'Dari Tgl'], ['dateTo', 'Sampai Tgl']] as [$properti, $label])
+                {{-- MODE: Harian / Bulanan — pola Casemix (rekap-idrg-rj) --}}
+                <div class="w-full sm:w-auto">
+                    <x-input-label value="Mode" />
+                    <div class="inline-flex mt-1 overflow-hidden border border-gray-300 rounded-lg dark:border-gray-600">
+                        <button type="button" wire:click="$set('filterMode', 'harian')"
+                            class="px-3 py-1.5 text-xs font-medium transition-colors
+                                {{ $filterMode === 'harian' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
+                            Harian
+                        </button>
+                        <button type="button" wire:click="$set('filterMode', 'bulanan')"
+                            class="px-3 py-1.5 text-xs font-medium transition-colors border-l border-gray-300 dark:border-gray-600
+                                {{ $filterMode === 'bulanan' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
+                            Bulanan
+                        </button>
+                    </div>
+                </div>
+
+                {{-- TANGGAL / BULAN kirim terakhir --}}
+                @if ($filterMode === 'bulanan')
                     <div class="w-full sm:w-auto">
-                        <x-input-label :value="$label" />
+                        <x-input-label value="Bulan Kirim" />
                         <div class="relative mt-1">
                             <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
                                 <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                 </svg>
                             </div>
-                            <x-text-input type="text" wire:model.live="{{ $properti }}" placeholder="dd/mm/yyyy" class="block w-full pl-10 sm:w-40" />
+                            <x-text-input type="text" wire:model.live.debounce.500ms="filterBulan" placeholder="mm/yyyy" maxlength="7" class="block w-full pl-10 sm:w-36" />
                         </div>
                     </div>
-                @endforeach
+                @else
+                    <div class="w-full sm:w-auto">
+                        <x-input-label value="Tanggal Kirim" />
+                        <div class="relative mt-1">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                </svg>
+                            </div>
+                            <x-text-input type="text" wire:model.live.debounce.500ms="filterTanggal" placeholder="dd/mm/yyyy" maxlength="10" class="block w-full pl-10 sm:w-40" />
+                        </div>
+                    </div>
+                @endif
 
                 <div class="flex items-center gap-2 ml-auto">
                     <x-toolbar-refresh-reset :label="null" />
