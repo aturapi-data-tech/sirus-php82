@@ -208,13 +208,10 @@ Tautan IGD→RI: `RujukanRawatInapTrait::rujukanRawatInapDariUgd()` — cek `rst
 (`ugd_no_rsri` = RI); ada → cari/buat ServiceRequest `3457005`/`737481003` di Encounter UGD (id disimpan di
 JSON UGD `satusehat.rujukanRawatInapId`, dipakai ulang) → Encounter RI `basedOn`. Tak ada baris = Encounter
 biasa. Encounter RI lama ditautkan saat finish. Host wajib `EmrUGDTrait`.
-Sejak 2026-12-20 SR yang sama SUDAH dibuat dari sisi UGD: langkah `rencana-tindak-lanjut` UGD mengirimnya bila
-Tindak Lanjut = MRS (identifier `UGD-{rjNo}-RAWAT-INAP`, dicari dulu; key `rujukanRawatInapId`) → RI tinggal memakai ulang.
-Transfer kasir dipakai sbg sumber: tautan `rstxn_ribiayaselamadugds` (RI tak Batal) = MRS walau Tindak Lanjut lain
-(`SumberDataUgd::transferKeRi`); rencana tak berlaku (Batal Transfer RI / Tindak Lanjut diganti) → SR `revoked`
-(`Kirim\RawatInapInternalTrait`, dipakai RTL RJ & UGD). Batal Transfer UGD → RTL RJ mencabut `rujukanIgdId`.
-Pemicu: HANYA transferKeRI. Batal Transfer di kasir sering administratif (betulkan biaya lalu transfer ulang) →
-SENGAJA tidak memicu SATUSEHAT (keputusan user 2026-12-20). Rencana: pencabutan dipindah ke Finish Encounter (BELUM).
+SR rawat inap internal dari sisi UGD/RJ (RTL MRS, tautan transfer kasir, pencabutan `revoked`) sempat dibuat
+2026-12-20 (commit 9922af56a/29186ec15) lalu DICABUT atas keputusan user — dikerjakan ulang nanti dengan pencabutan
+hanya di Finish Encounter (Batal Transfer kasir = administratif, tidak boleh memicu SATUSEHAT). Staging menerima
+PUT status `revoked` (200). Kode lama bisa diambil dari 29186ec15 (`Kirim\RawatInapInternalTrait`).
 Tautan RJ→UGD (pola sama — TUJUAN mengecek asal): kartu Encounter UGD `RujukanIgdTrait::rujukanIgdDariRj()` cek
 `rstxn_ugdbiayaselamadirjs` (`rj_no_rsugd` = UGD) → SR `3457005`/`306104004` di Encounter RJ (`satusehat.rujukanIgdId`
 di JSON RJ) → Encounter UGD `basedOn`; host wajib `EmrRJTrait`. Penutupan RJ: kartu Encounter RJ `transferKeUgd()` cek `rstxn_ugdbiayaselamadirjs` → cara keluar
