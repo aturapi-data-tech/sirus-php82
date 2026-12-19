@@ -79,9 +79,15 @@
                                         </div>
                                         <div class="space-y-2">
                                             @foreach ($kartuList as $kartu)
-                                                <livewire:dynamic-component :is="'pages::transaksi.ugd.satu-sehat.kirim-' . $kartu"
-                                                    :rjNo="$rjNo" :hanyaPratinjau="true"
-                                                    :key="'coding-pratinjau-' . $kartu . '-' . $rjNo . '-' . $versi" />
+                                                {{-- Langkah yang sudah memakai model langkah → kartu umum (sumber sama dengan modal kirim). --}}
+                                                @if (\App\Services\SatuSehat\Kirim\DaftarLangkahKirim::ada('UGD', $kartu))
+                                                    <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="UGD" :langkah="$kartu" :noKunjungan="$rjNo" :hanyaPratinjau="true"
+                                                        :key="'coding-pratinjau-' . $kartu . '-' . $rjNo . '-' . $versi" />
+                                                @else
+                                                    <livewire:dynamic-component :is="'pages::transaksi.ugd.satu-sehat.kirim-' . $kartu"
+                                                        :rjNo="$rjNo" :hanyaPratinjau="true"
+                                                        :key="'coding-pratinjau-' . $kartu . '-' . $rjNo . '-' . $versi" />
+                                                @endif
                                             @endforeach
                                         </div>
                                     </div>

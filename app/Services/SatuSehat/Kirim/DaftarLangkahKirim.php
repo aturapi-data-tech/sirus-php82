@@ -31,6 +31,27 @@ use App\Services\SatuSehat\Kirim\Rj\RiwayatPerjalananRj;
 use App\Services\SatuSehat\Kirim\Rj\StatusPsikologisRj;
 use App\Services\SatuSehat\Kirim\Rj\SumberDataRj;
 use App\Services\SatuSehat\Kirim\Rj\TelaahResepRj;
+use App\Services\SatuSehat\Kirim\Ugd\AllergyUgd;
+use App\Services\SatuSehat\Kirim\Ugd\ChiefComplaintUgd;
+use App\Services\SatuSehat\Kirim\Ugd\ClinicalImpressionUgd;
+use App\Services\SatuSehat\Kirim\Ugd\ConditionUgd;
+use App\Services\SatuSehat\Kirim\Ugd\EncounterSelesaiUgd;
+use App\Services\SatuSehat\Kirim\Ugd\EncounterUgd;
+use App\Services\SatuSehat\Kirim\Ugd\HeadToToeUgd;
+use App\Services\SatuSehat\Kirim\Ugd\KedatanganUgd;
+use App\Services\SatuSehat\Kirim\Ugd\KondisiPulangUgd;
+use App\Services\SatuSehat\Kirim\Ugd\NyeriKesadaranUgd;
+use App\Services\SatuSehat\Kirim\Ugd\ObservationUgd;
+use App\Services\SatuSehat\Kirim\Ugd\PenilaianUgd;
+use App\Services\SatuSehat\Kirim\Ugd\PerencanaanPulangUgd;
+use App\Services\SatuSehat\Kirim\Ugd\ProcedureUgd;
+use App\Services\SatuSehat\Kirim\Ugd\RencanaTindakLanjutUgd;
+use App\Services\SatuSehat\Kirim\Ugd\RiwayatKeluargaUgd;
+use App\Services\SatuSehat\Kirim\Ugd\RiwayatPengobatanUgd;
+use App\Services\SatuSehat\Kirim\Ugd\RiwayatPenyakitUgd;
+use App\Services\SatuSehat\Kirim\Ugd\RiwayatPerjalananUgd;
+use App\Services\SatuSehat\Kirim\Ugd\StatusPsikologisUgd;
+use App\Services\SatuSehat\Kirim\Ugd\SumberDataUgd;
 
 /**
  * Daftar langkah kirim per jalur: nama langkah → kelas langkah. Satu-satunya tempat mendaftarkan
@@ -70,6 +91,33 @@ final class DaftarLangkahKirim
         'resume-medis' => ResumeMedisRj::class,
     ];
 
+    /**
+     * Langkah UGD yang sudah memakai model langkah (Tahap 1: EMR). Langkah UGD lain masih kartu Volt lama di
+     * pages/transaksi/ugd/satu-sehat sampai tahapnya dipindah.
+     */
+    public const UGD = [
+        'encounter' => EncounterUgd::class,
+        'kedatangan' => KedatanganUgd::class,
+        'condition' => ConditionUgd::class,
+        'observation' => ObservationUgd::class,
+        'head-to-toe' => HeadToToeUgd::class,
+        'procedure' => ProcedureUgd::class,
+        'chief-complaint' => ChiefComplaintUgd::class,
+        'riwayat-penyakit' => RiwayatPenyakitUgd::class,
+        'riwayat-keluarga' => RiwayatKeluargaUgd::class,
+        'riwayat-pengobatan' => RiwayatPengobatanUgd::class,
+        'riwayat-perjalanan' => RiwayatPerjalananUgd::class,
+        'allergy' => AllergyUgd::class,
+        'clinical-impression' => ClinicalImpressionUgd::class,
+        'penilaian' => PenilaianUgd::class,
+        'nyeri-kesadaran' => NyeriKesadaranUgd::class,
+        'status-psikologis' => StatusPsikologisUgd::class,
+        'rencana-tindak-lanjut' => RencanaTindakLanjutUgd::class,
+        'perencanaan-pulang' => PerencanaanPulangUgd::class,
+        'kondisi-pulang' => KondisiPulangUgd::class,
+        'encounter-selesai' => EncounterSelesaiUgd::class,
+    ];
+
     public static function ada(string $jalur, string $namaLangkah): bool
     {
         return isset(self::kelasPerLangkah($jalur)[$namaLangkah]);
@@ -88,6 +136,9 @@ final class DaftarLangkahKirim
         if ($jalur === 'RJ') {
             return app(SumberDataRj::class);
         }
+        if ($jalur === 'UGD') {
+            return app(SumberDataUgd::class);
+        }
         throw new \InvalidArgumentException("Jalur SATUSEHAT belum didukung model langkah: {$jalur}");
     }
 
@@ -96,6 +147,9 @@ final class DaftarLangkahKirim
     {
         if ($jalur === 'RJ') {
             return self::RJ;
+        }
+        if ($jalur === 'UGD') {
+            return self::UGD;
         }
 
         return [];
