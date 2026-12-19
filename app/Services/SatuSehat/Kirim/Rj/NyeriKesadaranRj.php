@@ -8,7 +8,7 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Arah data   : penilaian.nyeri[] (multi-entri, bentuk lama & baru bercampur → WAJIB lewat
 // │               NyeriOptions::daftarEntri()) · pemeriksaan.tandaVital.tingkatKesadaran (AVPU), cadangan
 // │               screening.kesadaran — kode di C03ObservationNyeriKesadaran (koleksi Postman resmi)
-// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = dokter, bila ada)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = Perawat Penerima, cadangan dokter poli)
 // │ Urutan kirim: sesudah penilaian
 // │ Simpan key  : satusehat.nyeriKesadaranObservationIds (list id; sekali kirim)
 // │ Dipakai oleh: kartu umum (modal SATUSEHAT RJ + layar Coding SATUSEHAT mode pratinjau)
@@ -67,7 +67,7 @@ class NyeriKesadaranRj extends LangkahKirim
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data);
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($data);
 
         $entriNyeriList = NyeriOptions::daftarEntri($data['penilaian']['nyeri'] ?? []);
         // Kesadaran: tingkat kesadaran PEMERIKSAAN (AVPU) dulu, skrining awal sebagai cadangan.
@@ -91,7 +91,7 @@ class NyeriKesadaranRj extends LangkahKirim
                 continue;
             }
             $tglPenilaian = (string) ($entriNyeri['tglPenilaian'] ?? '');
-            $payloadDasar = $this->payloadDasar($tglPenilaian, $data, $ihsPasien, $encounterId, $ihsDokter);
+            $payloadDasar = $this->payloadDasar($tglPenilaian, $data, $ihsPasien, $encounterId, $ihsPerawat);
             foreach ($observationList as $observation) {
                 $observationPerKunci[$this->kunciUnik("nyeri|{$tglPenilaian}|" . $this->kodeObservation($observation), $jumlahPerKunci)]
                     = array_merge($payloadDasar, $observation);
@@ -100,7 +100,7 @@ class NyeriKesadaranRj extends LangkahKirim
         // Waktu kesadaran mengikuti kunjungan.
         foreach (C03ObservationNyeriKesadaran::kesadaranRj($tingkatKesadaran, $kesadaranSkrining) as $observation) {
             $observationPerKunci[$this->kunciUnik('kesadaran|' . $this->kodeObservation($observation), $jumlahPerKunci)]
-                = array_merge($this->payloadDasar('', $data, $ihsPasien, $encounterId, $ihsDokter), $observation);
+                = array_merge($this->payloadDasar('', $data, $ihsPasien, $encounterId, $ihsPerawat), $observation);
         }
 
         $catatanDilewati = $skalaDilewati === [] ? ''
@@ -221,7 +221,7 @@ class NyeriKesadaranRj extends LangkahKirim
     }
 
     /** Subject/encounter/performer/waktu. Waktu kosong → jam daftar (bukan jam sekarang). */
-    private function payloadDasar(string $waktuPenilaian, array $dataDaftarPoliRJ, string $ihsPasien, string $encounterId, string $ihsDokter): array
+    private function payloadDasar(string $waktuPenilaian, array $dataDaftarPoliRJ, string $ihsPasien, string $encounterId, string $ihsPerawat): array
     {
         $waktuPenilaian = trim($waktuPenilaian);
         $tanggalPemeriksaan = $waktuPenilaian !== ''
@@ -231,7 +231,7 @@ class NyeriKesadaranRj extends LangkahKirim
         return [
             'patientId'     => $ihsPasien,
             'encounterId'   => $encounterId,
-            'performerId'   => $ihsDokter,
+            'performerId'   => $ihsPerawat,
             'effectiveDate' => $tanggalPemeriksaan->toIso8601String(),
         ];
     }

@@ -7,7 +7,7 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Jalur       : RJ
 // │ Arah data   : anamnesa.statusPsikologis (toggle EMR) → C04ObservationStatusPsikologis::aktif():
 // │               satu Observation per status dicentang; catatan dari sebutstatusPsikologis. OPSIONAL.
-// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = dokter, bila ada)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = Perawat Penerima, cadangan dokter poli)
 // │ Urutan kirim: sesudah nyeri-kesadaran
 // │ Simpan key  : satusehat.statusPsikologisIds = [kunci status => id]
 // │ Dipakai oleh: kartu umum (modal SATUSEHAT RJ + layar Coding SATUSEHAT mode pratinjau)
@@ -68,7 +68,7 @@ class StatusPsikologisRj extends LangkahKirim
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data);
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($data);
         $waktuPemeriksaan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
         $catatan = trim((string) ($statusPsikologis['sebutstatusPsikologis'] ?? ''));
 
@@ -78,7 +78,7 @@ class StatusPsikologisRj extends LangkahKirim
                 $respons = $this->createObservation([
                     'patientId'     => $ihsPasien,
                     'encounterId'   => $encounterId,
-                    'performerId'   => $ihsDokter,
+                    'performerId'   => $ihsPerawat,
                     'effectiveDate' => $waktuPemeriksaan,
                     'category'      => [['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/observation-category', 'code' => 'survey', 'display' => 'Survey']]]],
                     'code'          => C04ObservationStatusPsikologis::CODE,

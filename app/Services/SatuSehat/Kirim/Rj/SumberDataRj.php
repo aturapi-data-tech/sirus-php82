@@ -6,6 +6,7 @@ use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Services\SatuSehat\Kirim\SumberDataKunjungan;
 use Carbon\Carbon;
+use App\Support\IhsPetugas;
 use Illuminate\Support\Facades\DB;
 
 /** Data Rawat Jalan untuk langkah kirim: JSON datadaftarpolirj_json + master IHS. */
@@ -53,6 +54,18 @@ final class SumberDataRj implements SumberDataKunjungan
         $drId = (string) ($dataKunjungan['drId'] ?? '');
 
         return $drId === '' ? '' : (string) (DB::table('rsmst_doctors')->where('dr_id', $drId)->value('dr_uuid') ?? '');
+    }
+
+    /**
+     * PPA sisi perawat SOAP RJ = Perawat Penerima (TTD di tab Pengkajian, satu-satunya TTD perawat di SOAP RJ;
+     * keputusan user 2026-12-19). IHS lewat IhsPetugas (users.myuser_ihs → master dokter bila yang TTD dokter).
+     * Kosong (belum TTD / belum ber-IHS / yang TTD Admin) → cadangan IHS dokter poli, supaya kiriman tidak gagal.
+     */
+    public function ihsPerawatAtauDokter(array $dataKunjungan): string
+    {
+        $kodePerawat = (string) ($dataKunjungan['anamnesa']['pengkajianPerawatan']['perawatPenerimaCode'] ?? '');
+
+        return IhsPetugas::dariKodeUser($kodePerawat) ?: $this->ihsDokter($dataKunjungan);
     }
 
     public function ihsPoli(array $dataKunjungan): string

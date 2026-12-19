@@ -8,7 +8,7 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Arah data   : penilaian.resikoJatuh[] & penilaian.gizi[] (MULTI-ENTRI; format lama = objek template,
 // │               diabaikan) → C05ObservationPenilaian (pemetaan LOINC dipakai bareng RJ/RI/UGD);
 // │               waktu = tglPenilaian entri, cadangan jam daftar
-// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = dokter, bila ada)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = Perawat Penerima, cadangan dokter poli)
 // │ Urutan kirim: sesudah clinical-impression
 // │ Simpan key  : satusehat.penilaianObservationIds (list id; sekali kirim)
 // │ Dipakai oleh: kartu umum (modal SATUSEHAT RJ + layar Coding SATUSEHAT mode pratinjau)
@@ -65,7 +65,7 @@ class PenilaianRj extends LangkahKirim
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data);
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($data);
 
         $entriResikoJatuhList = $this->entriResikoJatuhList($data);
         $entriGiziList = $this->entriGiziList($data);
@@ -78,7 +78,7 @@ class PenilaianRj extends LangkahKirim
         $jumlahPerKunci = [];
         foreach (['resikoJatuh' => $entriResikoJatuhList, 'gizi' => $entriGiziList] as $jenisPenilaian => $entriList) {
             foreach ($entriList as $entri) {
-                $payloadDasar = $this->payloadDasar($entri, $data, $ihsPasien, $encounterId, $ihsDokter);
+                $payloadDasar = $this->payloadDasar($entri, $data, $ihsPasien, $encounterId, $ihsPerawat);
                 $observationList = $jenisPenilaian === 'resikoJatuh' ? C05ObservationPenilaian::resikoJatuh($entri) : C05ObservationPenilaian::gizi($entri);
                 $waktuPenilaian = trim((string) ($entri['waktuPemeriksaan'] ?? ($entri['tglPenilaian'] ?? '')));
                 foreach ($observationList as $observation) {
@@ -201,7 +201,7 @@ class PenilaianRj extends LangkahKirim
     }
 
     /** Subject/encounter/performer/waktu untuk satu entri. Waktu entri kosong → jam daftar (bukan jam sekarang). */
-    private function payloadDasar(array $entri, array $dataDaftarPoliRJ, string $ihsPasien, string $encounterId, string $ihsDokter): array
+    private function payloadDasar(array $entri, array $dataDaftarPoliRJ, string $ihsPasien, string $encounterId, string $ihsPerawat): array
     {
         $waktuPenilaian = trim((string) ($entri['tglPenilaian'] ?? ''));
         $tanggalPenilaian = $waktuPenilaian !== ''
@@ -211,7 +211,7 @@ class PenilaianRj extends LangkahKirim
         return [
             'patientId'     => $ihsPasien,
             'encounterId'   => $encounterId,
-            'performerId'   => $ihsDokter,
+            'performerId'   => $ihsPerawat,
             'effectiveDate' => $tanggalPenilaian->toIso8601String(),
         ];
     }

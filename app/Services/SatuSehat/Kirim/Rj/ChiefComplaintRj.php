@@ -6,8 +6,8 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Peta        : 3. Klinis → Condition (kategori kemkes chief-complaint, SNOMED CT) — Playbook RJ 3a
 // │ Jalur       : RJ
 // │ Arah data   : anamnesa.keluhanUtama.{keluhanUtama, snomedCode, snomedDisplayEn, snomedDisplayId}
-// │               (struktur NESTED, bukan key flat blueprint) + rjDate (onset/recorded) + dr_uuid (recorder)
-// │ Menunjuk ke : Patient · Encounter · Practitioner (recorder)
+// │               (struktur NESTED, bukan key flat blueprint) + rjDate (onset/recorded) + IHS Perawat Penerima (recorder, cadangan dr_uuid)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (recorder = Perawat Penerima, cadangan dokter poli)
 // │ Urutan kirim: sesudah Encounter (dulu: sesudah medication-request)
 // │ Simpan key  : satusehat.chiefComplaintId
 // │ Dipakai oleh: kartu umum, encounter-selesai (Encounter.diagnosis CC)
@@ -77,7 +77,7 @@ class ChiefComplaintRj extends LangkahKirim
             // Playbook RJ 3a, disamakan dgn alur apikesehatan.com:
             'kategori'       => 'chief-complaint',
             'onsetDate'      => $tanggalKunjungan->toIso8601String(),
-            'recorderId'     => $this->sumberDataRj->ihsDokter($konteks->dataKunjungan),
+            'recorderId'     => $this->sumberDataRj->ihsPerawatAtauDokter($konteks->dataKunjungan),
             'note'           => $teksKeluhan,
         ]);
         $chiefComplaintId = (string) ($respons['id'] ?? '') ?: throw new \RuntimeException('respons tanpa id.');

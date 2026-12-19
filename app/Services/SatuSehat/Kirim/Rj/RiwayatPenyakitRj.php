@@ -7,8 +7,8 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Jalur       : RJ
 // │ Arah data   : anamnesa.riwayatPenyakitSekarangUmum.snomedList[] → active   + onsetPeriod.start (tglMulai)
 // │               anamnesa.riwayatPenyakitDahulu.snomedList[]       → inactive + onsetAge (usiaTahun)
-// │               (diisi di Coding SATUSEHAT) + rjDate + dr_uuid
-// │ Menunjuk ke : Patient · Encounter · Practitioner (recorder)
+// │               (diisi di Coding SATUSEHAT) + rjDate + IHS Perawat Penerima (cadangan dr_uuid)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (recorder = Perawat Penerima, cadangan dokter poli)
 // │ Urutan kirim: sesudah keluhan-penyerta
 // │ Simpan key  : satusehat.riwayatPenyakitSekarangIds · riwayatPenyakitDahuluIds = [snomedCode => conditionId]
 // │ Dipakai oleh: kartu umum
@@ -84,7 +84,7 @@ class RiwayatPenyakitRj extends LangkahKirim
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data);
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($data);
         $waktuIso = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
         $gagalList = [];       // gangguan kirim (jaringan/SATUSEHAT) → diulang antrean
@@ -111,7 +111,7 @@ class RiwayatPenyakitRj extends LangkahKirim
                     'tglMulaiIso'    => $tglMulaiIso,
                     'usiaTahun'      => $entri['usiaTahun'] ?? null,
                     'waktuIso'       => $waktuIso,
-                    'practitionerId' => $ihsDokter,
+                    'practitionerId' => $ihsPerawat,
                 ]);
                 if (empty($respons['id'])) {
                     $gagalList[] = $namaPenyakit . ' (respons tanpa id)';

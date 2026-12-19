@@ -6,7 +6,7 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Peta        : 3. Klinis → MedicationStatement (KFA) — Playbook RJ bab 3f
 // │ Jalur       : RJ
 // │ Arah data   : anamnesa.riwayatPengobatan.obatList[] (baris dari App\Support\RiwayatPengobatan, KFA dari
-// │               master obat, diisi di Coding SATUSEHAT) + rjDate + dr_uuid
+// │               master obat, diisi di Coding SATUSEHAT) + rjDate + IHS Perawat Penerima (cadangan dr_uuid)
 // │ Menunjuk ke : Patient · Encounter · Practitioner (informationSource)
 // │ Urutan kirim: sesudah riwayat-keluarga
 // │ Simpan key  : satusehat.riwayatPengobatanIds = [productId => id]
@@ -64,7 +64,7 @@ class RiwayatPengobatanRj extends LangkahKirim
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($konteks->dataKunjungan) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($konteks->dataKunjungan);
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($konteks->dataKunjungan);
         $waktuIso = $this->sumberDataRj->tanggal((string) ($konteks->dataKunjungan['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
         $gagalList = [];
@@ -80,7 +80,7 @@ class RiwayatPengobatanRj extends LangkahKirim
                     'namaObat'       => $namaObat,
                     'aturanPakai'    => $obat['aturanPakai'] ?? '',
                     'waktuIso'       => $waktuIso,
-                    'practitionerId' => $ihsDokter,
+                    'practitionerId' => $ihsPerawat,
                 ]);
                 if (empty($respons['id'])) {
                     $gagalList[] = $namaObat . ' (respons tanpa id)';

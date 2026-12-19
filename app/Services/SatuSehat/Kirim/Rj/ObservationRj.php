@@ -7,7 +7,7 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Jalur       : RJ
 // │ Arah data   : pemeriksaan.tandaVital (sistolik/distolik → panel TD; frekuensiNadi, suhu, frekuensiNafas, spo2)
 // │               + pemeriksaan.nutrisi (BB/TB) — peta di C01ObservationTandaVital
-// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = dokter, bila ada)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = Perawat Penerima, cadangan dokter poli)
 // │ Urutan kirim: sesudah condition
 // │ Simpan key  : satusehat.observationIds (list id; sekali kirim, semua-atau-tidak)
 // │ Dipakai oleh: kartu umum (modal SATUSEHAT RJ + layar Coding SATUSEHAT mode pratinjau)
@@ -63,7 +63,7 @@ class ObservationRj extends LangkahKirim
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data);
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($data);
         $waktuPemeriksaan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
         // Tanda vital RJ bersarang di pemeriksaan.tandaVital — tidak ada node 'pemeriksaanFisik'/'tandaVital' di akar.
@@ -72,7 +72,7 @@ class ObservationRj extends LangkahKirim
             throw new \DomainException('Tidak ada data tanda vital.');
         }
 
-        $payloadDasar = ['patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsDokter, 'effectiveDate' => $waktuPemeriksaan];
+        $payloadDasar = ['patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsPerawat, 'effectiveDate' => $waktuPemeriksaan];
         // Kunci item = kode LOINC (satu tanda vital = satu Observation per kunjungan).
         $observationPerKode = [];
         foreach ($this->observationList($data) as $observation) {

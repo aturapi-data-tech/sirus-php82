@@ -6,8 +6,8 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Peta        : 3. Klinis → Condition (problem-list-item, SNOMED CT) — Playbook RJ bab 3b
 // │ Jalur       : RJ
 // │ Arah data   : anamnesa.keluhanPenyerta.snomedList[] (baris dari App\Support\KeluhanPenyerta, diisi di
-// │               Coding SATUSEHAT) + rjDate + dr_uuid → satu Condition per kode
-// │ Menunjuk ke : Patient · Encounter · Practitioner (recorder)
+// │               Coding SATUSEHAT) + rjDate + IHS Perawat Penerima (cadangan dr_uuid) → satu Condition per kode
+// │ Menunjuk ke : Patient · Encounter · Practitioner (recorder = Perawat Penerima, cadangan dokter poli)
 // │ Urutan kirim: sesudah chief-complaint
 // │ Simpan key  : satusehat.keluhanPenyertaIds = [snomedCode => conditionId]
 // │ Dipakai oleh: kartu umum
@@ -67,7 +67,7 @@ class KeluhanPenyertaRj extends LangkahKirim
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($konteks->dataKunjungan) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($konteks->dataKunjungan);
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($konteks->dataKunjungan);
         $waktuIso = $this->sumberDataRj->tanggal((string) ($konteks->dataKunjungan['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
         $gagalList = [];
@@ -81,7 +81,7 @@ class KeluhanPenyertaRj extends LangkahKirim
                     'snomedDisplay'  => $row['snomedDisplayEn'] ?? '',
                     'teks'           => $row['snomedDisplayId'] ?? '',
                     'waktuIso'       => $waktuIso,
-                    'practitionerId' => $ihsDokter,
+                    'practitionerId' => $ihsPerawat,
                 ]);
                 if (empty($respons['id'])) {
                     $gagalList[] = $namaKeluhan . ' (respons tanpa id)';
