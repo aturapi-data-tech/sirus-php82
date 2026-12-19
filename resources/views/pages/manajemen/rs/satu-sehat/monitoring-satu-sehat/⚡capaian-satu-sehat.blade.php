@@ -185,7 +185,8 @@ new class extends Component {
 
     /**
      * Keadaan tiap langkah RJ untuk kunjungan di HALAMAN AKTIF saja (CLOB dibaca per halaman, bukan sebulan):
-     * terkirim = keadaan() langkah (sumber yang sama dengan kartu modal); selain itu status terakhir di
+     * terkirim = keadaan() langkah (sumber yang sama dengan kartu modal); terkirim tapi isi EMR berubah sesudahnya
+     * (LangkahKirim::periksaPerubahan, tanpa mengirim) = perluUpdate; selain itu status terakhir di
      * rstxn_satusehat_kirims (gagal/menunggu/dilewati), sisanya belum.
      *
      * @return array<string, array<string, array{status: string, judul: string, pesan: string}>>
@@ -222,12 +223,16 @@ new class extends Component {
             }
             foreach ($langkahPerNama as $namaLangkah => $langkah) {
                 $terkirim = false;
+                $perubahan = null;
                 try {
-                    $terkirim = $langkah->keadaan(new KonteksKirim($rjNo, $dataKunjungan, $sumberData, $langkah->keyMilik()))->terkirim;
+                    $konteks = new KonteksKirim($rjNo, $dataKunjungan, $sumberData, $langkah->keyMilik());
+                    $terkirim = $langkah->keadaan($konteks)->terkirim;
+                    $perubahan = $terkirim ? $langkah->periksaPerubahan($konteks) : null;
                 } catch (\Throwable) {
                 }
                 $tercatat = $statusTercatat[$rjNo][$namaLangkah] ?? null;
                 $status = match (true) {
+                    $terkirim && ($perubahan['jumlah'] ?? 0) > 0 => 'perluUpdate',
                     $terkirim => 'terkirim',
                     $tercatat?->status_kirim === StatusKirimSatuSehat::GAGAL => 'gagal',
                     $tercatat?->status_kirim === StatusKirimSatuSehat::MENUNGGU => 'menunggu',
@@ -237,7 +242,11 @@ new class extends Component {
                 $keadaanPerKunjungan[$rjNo][$namaLangkah] = [
                     'status' => $status,
                     'judul' => $langkah->judul(),
-                    'pesan' => $status === 'terkirim' ? '' : (string) ($tercatat->pesan ?? ''),
+                    'pesan' => match ($status) {
+                        'terkirim' => '',
+                        'perluUpdate' => (string) $perubahan['teks'],
+                        default => (string) ($tercatat->pesan ?? ''),
+                    },
                 ];
             }
         }
@@ -253,20 +262,23 @@ new class extends Component {
     public function ringkasKelompok(string $rjNo, array $daftarLangkah): array
     {
         $keadaanKunjungan = $this->keadaanLangkahRj[$rjNo] ?? [];
-        $hitungPerStatus = ['terkirim' => 0, 'dilewati' => 0, 'gagal' => 0, 'menunggu' => 0, 'belum' => 0];
+        $hitungPerStatus = ['terkirim' => 0, 'perluUpdate' => 0, 'dilewati' => 0, 'gagal' => 0, 'menunggu' => 0, 'belum' => 0];
         $rincianList = [];
         foreach ($daftarLangkah as $namaLangkah) {
             $keadaan = $keadaanKunjungan[$namaLangkah] ?? ['status' => 'belum', 'judul' => $namaLangkah, 'pesan' => ''];
             $hitungPerStatus[$keadaan['status']]++;
-            $rincianList[] = $keadaan['judul'] . ': ' . ucfirst($keadaan['status']) . ($keadaan['pesan'] !== '' ? ' — ' . mb_substr($keadaan['pesan'], 0, 120) : '');
+            $namaStatus = $keadaan['status'] === 'perluUpdate' ? 'Perlu update' : ucfirst($keadaan['status']);
+            $rincianList[] = $keadaan['judul'] . ': ' . $namaStatus . ($keadaan['pesan'] !== '' ? ' — ' . mb_substr($keadaan['pesan'], 0, 120) : '');
         }
-        $selesai = $hitungPerStatus['terkirim'] + $hitungPerStatus['dilewati'];
+        // Perlu update = sudah terkirim (dihitung selesai), tapi selnya diwarnai oranye supaya terlihat.
+        $selesai = $hitungPerStatus['terkirim'] + $hitungPerStatus['perluUpdate'] + $hitungPerStatus['dilewati'];
 
         return [
             'selesai' => $selesai,
             'total' => count($daftarLangkah),
             'nada' => match (true) {
                 $hitungPerStatus['gagal'] > 0 => 'gagal',
+                $hitungPerStatus['perluUpdate'] > 0 => 'perluUpdate',
                 $hitungPerStatus['menunggu'] > 0 => 'menunggu',
                 $selesai === count($daftarLangkah) && $hitungPerStatus['terkirim'] > 0 => 'terkirim',
                 $selesai === count($daftarLangkah) => 'dilewati',
@@ -494,6 +506,7 @@ new class extends Component {
             <span>Kolom = alur kirim RJ (26 langkah, dikelompokkan); angka = langkah selesai / jumlah langkah; arahkan kursor untuk rincian per langkah.</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Terkirim semua</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Sebagian</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Perlu update (EMR berubah sesudah terkirim)</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Antre (dicoba ulang)</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Ada yang gagal</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>Dilewati (data opsional kosong)</span>
@@ -549,10 +562,11 @@ new class extends Component {
                                                     'terkirim' => 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
                                                     'gagal' => 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
                                                     'menunggu' => 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
+                                                    'perluUpdate' => 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
                                                     'sebagian' => 'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300',
                                                     default => 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
                                                 } }}">
-                                                {{ $sel['total'] === 1 ? match ($sel['nada']) { 'gagal' => 'Gagal', 'menunggu' => 'Antre', default => 'Lewat' } : $sel['selesai'] . '/' . $sel['total'] }}
+                                                {{ $sel['total'] === 1 ? match ($sel['nada']) { 'gagal' => 'Gagal', 'menunggu' => 'Antre', 'perluUpdate' => 'Update', default => 'Lewat' } : $sel['selesai'] . '/' . $sel['total'] }}
                                             </span>
                                         @endif
                                     </td>

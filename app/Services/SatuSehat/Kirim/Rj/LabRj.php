@@ -577,6 +577,21 @@ class LabRj extends LangkahKirim
                 'd.spesimen_kode']);
     }
 
+    /** Kartu kirim: paket yang perlu koreksi / perlu dibatalkan / belum terkirim (status sama dengan badge layar lab). */
+    public function periksaPerubahan(KonteksKirim $konteks): ?array
+    {
+        $nomorPaketList = DB::table('lbtxn_checkuphdrs')->where('ref_no', $konteks->noKunjungan)->where('status_rjri', 'RJ')
+            ->pluck('checkup_no')->all();
+        $jumlahPerKode = array_count_values(array_column($this->statusPaketList($nomorPaketList), 'kode'));
+        $bagianList = array_filter([
+            ($jumlahPerKode['perluKoreksi'] ?? 0) > 0 ? "Perlu kirim koreksi: {$jumlahPerKode['perluKoreksi']} paket" : '',
+            ($jumlahPerKode['perluBatal'] ?? 0) > 0 ? "Perlu dibatalkan: {$jumlahPerKode['perluBatal']} paket" : '',
+            ($jumlahPerKode['belum'] ?? 0) > 0 ? "{$jumlahPerKode['belum']} paket baru belum terkirim" : '',
+        ]);
+
+        return $bagianList === [] ? null : ['jumlah' => count($bagianList), 'teks' => implode(' · ', $bagianList)];
+    }
+
     /**
      * Status SATUSEHAT per paket lab RJ untuk ditampilkan di layar Laboratorium (hanya baca, tidak mengirim).
      * Dipanggil untuk baris HALAMAN AKTIF saja: JSON kunjungan dibaca lewat OracleLob::readMany (ORA-01555).

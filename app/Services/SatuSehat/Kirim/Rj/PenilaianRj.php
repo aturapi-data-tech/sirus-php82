@@ -49,6 +49,12 @@ class PenilaianRj extends LangkahKirim
         return 'Risiko jatuh (skor & kategori) dan gizi (BB, TB, IMT).';
     }
 
+    /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
         return ['penilaianObservationIds', 'penilaianIdPerItem', 'penilaianSidikPerItem'];

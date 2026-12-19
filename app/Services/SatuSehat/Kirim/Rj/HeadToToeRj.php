@@ -46,6 +46,12 @@ class HeadToToeRj extends LangkahKirim
         return 'Pemeriksaan fisik per bagian tubuh (anatomi EMR), opsional.';
     }
 
+    /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
         return ['headToToeIds', 'headToToeSidik'];
@@ -96,6 +102,10 @@ class HeadToToeRj extends LangkahKirim
                     continue;
                 }
             }
+            if ($this->modePeriksaPerubahan) {
+                $idLama !== '' ? $jumlahDiperbarui++ : $jumlahBaru++;   // hanya dihitung (periksaPerubahan)
+                continue;
+            }
             try {
                 if ($idLama !== '') {
                     // Temuan dokter berubah sesudah terkirim → PUT ke Observation yang sama.
@@ -116,6 +126,10 @@ class HeadToToeRj extends LangkahKirim
                 // Per bagian: satu yang gagal tidak menghanguskan yang sudah berhasil.
                 $gagalList[] = $petaBagian['label'] . ' (' . $this->ringkasGalat($exception) . ')';
             }
+        }
+
+        if ($this->modePeriksaPerubahan) {
+            $this->laporPemeriksaan($jumlahBaru, $jumlahDiperbarui);
         }
 
         // Yang berhasil tetap disimpan walau sebagian gagal — kirim ulang tak menggandakan.

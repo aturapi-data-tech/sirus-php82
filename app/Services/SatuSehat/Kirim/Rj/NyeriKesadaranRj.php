@@ -51,6 +51,12 @@ class NyeriKesadaranRj extends LangkahKirim
         return 'Skala nyeri per penilaian dan tingkat kesadaran dari skrining awal.';
     }
 
+    /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
         return ['nyeriKesadaranObservationIds', 'nyeriKesadaranIdPerItem', 'nyeriKesadaranSidikPerItem'];

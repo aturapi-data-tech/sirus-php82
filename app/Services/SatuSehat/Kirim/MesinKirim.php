@@ -60,7 +60,23 @@ final class MesinKirim
             return [$langkah, new KeadaanKartu(bisaDikirim: false, catatanList: [KeadaanKartu::catatan($exception->getMessage(), 'peringatan')]), []];
         }
 
-        return [$langkah, $langkah->keadaan($konteks), $denganPratinjau ? $langkah->pratinjau($konteks) : []];
+        $keadaan = $langkah->keadaan($konteks);
+        // Sudah terkirim → periksa apakah isi EMR berubah sesudahnya (tanpa mengirim). Berubah → tombol kuning.
+        if ($keadaan->tampil && $keadaan->terkirim) {
+            $perubahan = $langkah->periksaPerubahan($konteks);
+            if (($perubahan['jumlah'] ?? 0) > 0) {
+                $keadaan = new KeadaanKartu(
+                    tampil: true,
+                    terkirim: true,
+                    bisaDikirim: $keadaan->bisaDikirim,
+                    labelTombol: 'Kirim Update',
+                    catatanList: [...$keadaan->catatanList, KeadaanKartu::catatan($perubahan['teks'], 'peringatan')],
+                    perluUpdate: true,
+                );
+            }
+        }
+
+        return [$langkah, $keadaan, $denganPratinjau ? $langkah->pratinjau($konteks) : []];
     }
 
     private function konteks(string $jalur, LangkahKirim $langkah, string $noKunjungan): KonteksKirim

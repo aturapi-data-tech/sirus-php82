@@ -59,6 +59,57 @@ abstract class LangkahKirim
     /** Keadaan kartu: sudah terkirim?, tulisan tombol, catatan di bawah judul. */
     abstract public function keadaan(KonteksKirim $konteks): KeadaanKartu;
 
+    /** true selama periksaPerubahan(): makeRequest() menolak SEMUA panggilan HTTP (SatuSehatTrait). */
+    protected bool $modePeriksaPerubahan = false;
+
+    /**
+     * Langkah ber-sidik yang kirim()-nya hanya MEMBACA sampai titik kirim per item (kirimPerItem / loop sidik
+     * sendiri) → boleh diperiksa dengan menjalankan kirim() dalam mode periksa. Bawaan false.
+     */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Isi EMR berubah sesudah terkirim? Dihitung TANPA mengirim & tanpa menyimpan: kirim() dijalankan dengan
+     * konteks yang tak boleh menulis key apa pun, makeRequest() terkunci, dan berhenti di titik kirim lewat
+     * PemeriksaanPerubahan. Apa pun yang lain (data kurang, galat) → null = tak bisa dipastikan.
+     *
+     * @return array{jumlah: int, teks: string}|null
+     */
+    public function periksaPerubahan(KonteksKirim $konteks): ?array
+    {
+        if (!$this->bisaPeriksaPerubahan()) {
+            return null;
+        }
+        $konteksBacaSaja = new KonteksKirim($konteks->noKunjungan, $konteks->dataKunjungan, $konteks->sumberData, []);
+        $this->modePeriksaPerubahan = true;
+        try {
+            $this->kirim($konteksBacaSaja);
+
+            return null;
+        } catch (PemeriksaanPerubahan $hasil) {
+            $bagianList = array_filter([
+                $hasil->jumlahBerubah > 0 ? "{$hasil->jumlahBerubah} berubah" : '',
+                $hasil->jumlahBaru > 0 ? "{$hasil->jumlahBaru} baru" : '',
+            ]);
+
+            return ['jumlah' => $hasil->jumlahBaru + $hasil->jumlahBerubah, 'teks' => 'Perlu kirim update: ' . implode(', ', $bagianList)];
+        } catch (\Throwable) {
+            return null;
+        } finally {
+            $this->modePeriksaPerubahan = false;
+            $this->idPerbaruiSatuSehat = null;
+        }
+    }
+
+    /** Dipanggil langkah ber-sidik dengan loop sendiri: hitungan selesai → hentikan kirim() di sini. */
+    protected function laporPemeriksaan(int $jumlahBaru, int $jumlahBerubah): never
+    {
+        throw new PemeriksaanPerubahan($jumlahBaru, $jumlahBerubah);
+    }
+
     /**
      * Nama kunci kirim. Dua langkah yang mengubah resource SAMA memakai kunci yang sama
      * (encounter & encounter-selesai sama-sama mengubah Encounter).
@@ -100,6 +151,20 @@ abstract class LangkahKirim
     {
         $pakaiSidik = $sidikLama !== null;
         $sidikPerKunci = (array) $sidikLama;
+        if ($this->modePeriksaPerubahan) {
+            // periksaPerubahan(): hitung saja, jangan kirim/simpan. Item lama tanpa sidik = patokan, tak dihitung.
+            $jumlahBaruPeriksa = 0;
+            $jumlahBerubahPeriksa = 0;
+            foreach ($itemPerKunci as $kunciItem => $item) {
+                $kunciItem = (string) $kunciItem;
+                if (!isset($petaId[$kunciItem])) {
+                    $jumlahBaruPeriksa++;
+                } elseif ($pakaiSidik && isset($sidikPerKunci[$kunciItem]) && $sidikPerKunci[$kunciItem] !== $this->sidik($item)) {
+                    $jumlahBerubahPeriksa++;
+                }
+            }
+            $this->laporPemeriksaan($jumlahBaruPeriksa, $jumlahBerubahPeriksa);
+        }
         $jumlahBaru = 0;
         $jumlahDiperbarui = 0;
         $tanpaIdList = [];

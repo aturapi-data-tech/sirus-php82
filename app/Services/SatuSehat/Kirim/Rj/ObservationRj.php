@@ -47,6 +47,12 @@ class ObservationRj extends LangkahKirim
         return 'Tanda vital, hasil lab.';
     }
 
+    /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
         return ['observationIds', 'observationIdPerKode', 'observationSidikPerKode'];

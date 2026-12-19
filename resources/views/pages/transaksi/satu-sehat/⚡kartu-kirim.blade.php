@@ -100,7 +100,7 @@ new class extends Component {
             <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
                     @unless ($hanyaPratinjau)
-                    <div class="flex items-center justify-center w-8 h-8 rounded-full shrink-0 {{ $keadaan->terkirim ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-surface-soft text-muted-soft dark:bg-gray-800 dark:text-gray-500' }}">
+                    <div class="flex items-center justify-center w-8 h-8 rounded-full shrink-0 {{ $keadaan->perluUpdate ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' : ($keadaan->terkirim ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-surface-soft text-muted-soft dark:bg-gray-800 dark:text-gray-500') }}">
                         @if ($nomorUrut !== '')
                             <span class="text-sm font-bold">{{ $nomorUrut }}</span>
                         @else
@@ -111,7 +111,12 @@ new class extends Component {
                     </div>
                     @endunless
                     <div>
-                        <div class="{{ $hanyaPratinjau ? 'text-xs font-semibold tracking-wide uppercase text-brand-green dark:text-brand-lime' : 'font-semibold text-ink dark:text-gray-100' }}">{{ $langkahKirim->judul() }}</div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="{{ $hanyaPratinjau ? 'text-xs font-semibold tracking-wide uppercase text-brand-green dark:text-brand-lime' : 'font-semibold text-ink dark:text-gray-100' }}">{{ $langkahKirim->judul() }}</span>
+                            @if (!$hanyaPratinjau && $keadaan->perluUpdate)
+                                <x-badge variant="warning">Perlu update</x-badge>
+                            @endif
+                        </div>
                         <div class="text-xs text-muted dark:text-gray-400">{{ $langkahKirim->keterangan() }}</div>
                         @foreach ($keadaan->catatanList as $catatan)
                             <div @class([
@@ -125,10 +130,10 @@ new class extends Component {
                 </div>
                 @unless ($hanyaPratinjau)
                 <x-primary-button type="button" wire:click="kirim" wire:loading.attr="disabled" :disabled="!$keadaan->bisaDikirim"
-                    class="shrink-0 {{ $keadaan->terkirim ? '!bg-emerald-600' : '!bg-teal-600 hover:!bg-teal-700' }}">
+                    class="shrink-0 {{ $keadaan->perluUpdate ? '!bg-amber-500 hover:!bg-amber-600' : ($keadaan->terkirim ? '!bg-emerald-600' : '!bg-teal-600 hover:!bg-teal-700') }}">
                     <span wire:loading.remove wire:target="kirim,kirimDariRantai">
                         <span class="inline-flex items-center gap-1.5">
-                            <x-satu-sehat.ikon-tombol :selesai="$keadaan->terkirim" :jenis="$nomorUrut !== '' ? 'kirim' : 'finish'" />
+                            <x-satu-sehat.ikon-tombol :selesai="$keadaan->terkirim && !$keadaan->perluUpdate" :jenis="$nomorUrut !== '' ? 'kirim' : 'finish'" />
                             {{ $keadaan->labelTombol }}
                         </span>
                     </span>

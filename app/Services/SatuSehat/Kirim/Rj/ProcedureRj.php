@@ -46,6 +46,12 @@ class ProcedureRj extends LangkahKirim
         return 'Tindakan medis (ICD-9-CM).';
     }
 
+    /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
         return ['procedureIds', 'procedureIdPerKode', 'procedureSidikPerKode'];

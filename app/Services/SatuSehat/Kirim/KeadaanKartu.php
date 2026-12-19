@@ -17,6 +17,8 @@ final class KeadaanKartu
         public readonly bool $bisaDikirim = true,
         public readonly string $labelTombol = 'Kirim',
         public readonly array $catatanList = [],
+        /** Sudah terkirim TAPI isi EMR berubah sesudahnya → tombol kuning "Kirim Update" + badge. */
+        public readonly bool $perluUpdate = false,
     ) {}
 
     public static function catatan(string $teks, string $nada = 'biasa'): array

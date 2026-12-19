@@ -79,6 +79,10 @@ trait SatuSehatTrait
      */
     protected function makeRequest($method, $endpoint, $data = [])
     {
+        // LangkahKirim::periksaPerubahan(): kirim() dijalankan hanya untuk menghitung — tak boleh ada HTTP sama sekali.
+        if (property_exists($this, 'modePeriksaPerubahan') && $this->modePeriksaPerubahan) {
+            throw new \LogicException("Mode periksa perubahan: {$method} {$endpoint} tidak dijalankan.");
+        }
 
         if ($this->idPerbaruiSatuSehat !== null && strtolower($method) === 'post') {
             $idPerbarui = $this->idPerbaruiSatuSehat;

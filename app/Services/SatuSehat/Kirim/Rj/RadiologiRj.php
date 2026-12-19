@@ -563,6 +563,22 @@ class RadiologiRj extends LangkahKirim
         return $statusList;
     }
 
+    /** Kartu kirim: order yang perlu koreksi / perlu dibatalkan (baris terhapus) / belum terkirim. */
+    public function periksaPerubahan(KonteksKirim $konteks): ?array
+    {
+        $orderSemuaList = $this->orderRadiologi($konteks->noKunjungan);
+        $jumlahPerKode = array_count_values(array_column($this->statusOrderList($orderSemuaList->pluck('rad_dtl')->all()), 'kode'));
+        $jumlahBatal = count($this->orderBatalTerkirim($konteks->noKunjungan,
+            $this->indeksKirim($this->nodeSatuSehat($konteks), 'radKirim'), $orderSemuaList));
+        $bagianList = array_filter([
+            ($jumlahPerKode['perluKoreksi'] ?? 0) > 0 ? "Perlu kirim koreksi: {$jumlahPerKode['perluKoreksi']} order" : '',
+            $jumlahBatal > 0 ? "Perlu dibatalkan: {$jumlahBatal} order" : '',
+            ($jumlahPerKode['belum'] ?? 0) > 0 ? "{$jumlahPerKode['belum']} order baru belum terkirim" : '',
+        ]);
+
+        return $bagianList === [] ? null : ['jumlah' => count($bagianList), 'teks' => implode(' · ', $bagianList)];
+    }
+
     /** Order radiologi RJ ini pernah terkirim ke SATUSEHAT (ada SR/DR di indeks)? Dipakai sebelum Batalkan Order. */
     public function pernahTerkirim(string $noKunjungan, string $nomorDetail): bool
     {
