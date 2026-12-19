@@ -722,24 +722,6 @@ class LabRj extends LangkahKirim
     }
 
     /**
-     * Ganti status resource yang sudah terkirim: GET versi di SATUSEHAT → buang meta → ganti status → PUT.
-     * Diterima staging 2026-12-19: Observation/DiagnosticReport/Specimen 'entered-in-error', ServiceRequest 'revoked'.
-     */
-    private function ubahStatusResource(string $resource, string $idSatuSehat, string $statusBaru): void
-    {
-        $isi = $this->makeRequest('get', "/{$resource}/{$idSatuSehat}");
-        if (($isi['resourceType'] ?? '') !== $resource) {
-            throw new \RuntimeException("{$resource}/{$idSatuSehat} tidak terbaca dari SATUSEHAT — ubah status '{$statusBaru}' ditunda.");
-        }
-        if (($isi['status'] ?? '') === $statusBaru) {
-            return;   // sudah berstatus itu (mis. percobaan sebelumnya berhasil tapi catatannya hilang)
-        }
-        unset($isi['meta']);
-        $isi['status'] = $statusBaru;
-        $this->makeRequest('put', "/{$resource}/{$idSatuSehat}", $isi);
-    }
-
-    /**
      * Kunci indeks paket lab RJ kunjungan ini yang berstatus F (dibatalkan), PERNAH terkirim (SR/DR ada di indeks),
      * dan belum dicabut dari SATUSEHAT.
      *

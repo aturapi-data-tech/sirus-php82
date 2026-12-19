@@ -9,10 +9,15 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │               study_uid) + rsmst_radiologis (rad_desc, loinc_code) — DB, bukan JSON EMR.
 // │               Berkas foto/PDF → PACS Orthanc (OrthancTrait::prosesOrthanc) → StudyInstanceUID.
 // │ Menunjuk ke : Patient · Encounter · Practitioner (pengirim) · PJ Radiologi (performer SR)
+// │               · pelaksana bacaan = dr_radiologi_id (kode; dr_radiologi = nama, TTD-E perwakilan) → dokter poli (performer Obs/DR)
 // │ Urutan kirim: sesudah lab
 // │ Simpan key  : satusehat.radServiceRequestIds · radObservationIds · radDiagnosticReportIds · radImagingStudyIds
 // │               · radKirim (indeks per order `rad-{rjNo}-{radDtl}` → sr/obs/dr/is, lihat PenunjangKirimTrait)
 // │ Dipakai oleh: kartu umum (modal SATUSEHAT RJ)
+// │ Koreksi/batal: hanya order ber-TTD-E (dr_radiologi_id) yang dikirim. radKirim.{order}.sidik (bacaan, LOINC,
+// │               dokter radiolog) → Buka Kunci lalu TTD-E ulang dengan isi berubah = PUT Observation & DR 'corrected'.
+// │               Batalkan Order (baris dihapus) sesudah terkirim → DR/Obs 'entered-in-error', SR 'revoked';
+// │               ImagingStudy dibiarkan (status batal ditolak validator, RuleNumber 10151). Uji staging 2026-12-19.
 // │ Catatan     : master tanpa LOINC → kode generik 18748-4 (Diagnostic imaging study). ImagingStudy hanya bila
 // │               foto sudah diupload DAN radnum_no ada. radImagingStudyIds baru ditulis begitu ada ImagingStudy.
 // └─────────────────────────────────────────────────────────────────────────
@@ -28,6 +33,7 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
+use App\Support\OracleLob;
 use App\Support\PenanggungJawabPenunjang;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -84,12 +90,12 @@ class RadiologiRj extends LangkahKirim
         // Cadangan waktu order yang jam entrinya kosong.
         $waktuKunjungan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan (rj_date)')->toIso8601String();
 
-        $orderList = $this->orderRadiologi($noKunjungan);
+        // Semua baris order kunjungan (penentu order yang DIHAPUS lewat Batalkan Order) — yang dikirim hanya
+        // yang sudah TTD-E (dr_radiologi_id terisi); draft bacaan belum boleh sampai SATUSEHAT.
+        $orderSemuaList = $this->orderRadiologi($noKunjungan);
+        $orderList = $orderSemuaList->filter(fn($order) => trim((string) ($order->dr_radiologi_id ?? '')) !== '')->values();
         $noRm = $data['regNo'] ?? '';
         $namaPasien = $data['regName'] ?? '';
-        if ($orderList->isEmpty()) {
-            throw new \DomainException('Tidak ada order radiologi untuk dikirim.');
-        }
 
         $idPerKey = [];
         foreach (self::KEY_ID_LIST as $keyIdList) {
@@ -108,17 +114,65 @@ class RadiologiRj extends LangkahKirim
         $indeks = $this->indeksKirim($nodeSatuSehat, 'radKirim');
         $pulihkan = $this->perluPulihIndeks($nodeSatuSehat, 'radKirim', ['radServiceRequestIds', 'radDiagnosticReportIds']);
 
+        // Order yang barisnya sudah DIHAPUS (Batalkan Order) padahal pernah terkirim → dicabut dari SATUSEHAT.
+        $orderBatalList = $this->orderBatalTerkirim($noKunjungan, $indeks, $orderSemuaList);
+        if ($orderList->isEmpty() && $orderBatalList === []) {
+            $entriAktifList = collect($indeks)->filter(fn($entri, $kunci) => str_starts_with((string) $kunci, "rad-{$noKunjungan}-")
+                && empty(((array) $entri)['dibatalkan']) && filled(((array) $entri)['dr'] ?? null));
+            if ($entriAktifList->isNotEmpty()) {
+                return HasilKirim::sudahTerkirim('Radiologi sudah pernah dikirim — order yang dibuka kuncinya menunggu TTD-E ulang.');
+            }
+            if (collect($indeks)->contains(fn($entri) => !empty(((array) $entri)['dibatalkan']))) {
+                return HasilKirim::sudahTerkirim('Order radiologi kunjungan ini sudah dibatalkan di SATUSEHAT.');
+            }
+            throw new \DomainException($orderSemuaList->isEmpty()
+                ? 'Tidak ada order radiologi untuk dikirim.'
+                : 'Belum ada bacaan radiologi yang di-TTD-E untuk dikirim.');
+        }
+
         $orderBaru = 0;           // order yang benar-benar dikirim putaran ini
         $disusul = 0;             // order lama yang bagian bolongnya baru dilengkapi sekarang
         $tuntas = 0;              // order yang memang sudah lengkap — dilewati tanpa memanggil API
         $gagalServiceRequest = 0; // ServiceRequest tak terbentuk → order ini tak bisa dilanjut
         $takTerpetakan = 0;       // record lama yang id-nya tak ketemu saat dipulihkan
+        $dikoreksi = 0;           // order terkirim yang bacaannya / dokternya berubah (Buka Kunci → TTD-E ulang) → PUT
+        $dibatalkan = 0;          // order terhapus yang laporannya dicabut dari SATUSEHAT putaran ini
 
         try {
+            // 0) Pembatalan: DR & Observation → entered-in-error, SR → revoked. ImagingStudy TIDAK bisa dibatalkan
+            //    (validator hanya kenal registered/available) — dibiarkan, tetap menunjuk SR yang sudah revoked.
+            foreach ($orderBatalList as $kunciOrder) {
+                $entri = (array) $indeks[$kunciOrder];
+                $daftarBatal = [];
+                if (filled($entri['dr'] ?? null)) {
+                    $daftarBatal[] = ['DiagnosticReport', (string) $entri['dr'], 'entered-in-error'];
+                }
+                if (filled($entri['obs'] ?? null)) {
+                    $daftarBatal[] = ['Observation', (string) $entri['obs'], 'entered-in-error'];
+                }
+                if (filled($entri['sr'] ?? null)) {
+                    $daftarBatal[] = ['ServiceRequest', (string) $entri['sr'], 'revoked'];
+                }
+                foreach ($daftarBatal as [$resource, $idSatuSehat, $statusBaru]) {
+                    if (in_array("{$resource}/{$idSatuSehat}", (array) ($indeks[$kunciOrder]['batalSelesai'] ?? []), true)) {
+                        continue;
+                    }
+                    $this->ubahStatusResource($resource, $idSatuSehat, $statusBaru);
+                    $indeks[$kunciOrder]['batalSelesai'][] = "{$resource}/{$idSatuSehat}";
+                }
+                $indeks[$kunciOrder]['dibatalkan'] = now()->format('d/m/Y H:i:s');
+                $idDicabutList = array_map(fn($baris) => $baris[1], $daftarBatal);
+                foreach (self::KEY_ID_LIST as $keyIdList) {
+                    $idPerKey[$keyIdList] = array_values(array_diff((array) ($idPerKey[$keyIdList] ?? []), $idDicabutList));
+                }
+                $dibatalkan++;
+            }
+
             foreach ($orderList as $order) {
                 $nomorDetail = trim((string) ($order->rad_dtl ?? ''));
                 $deskripsi = trim((string) ($order->rad_desc ?? 'Pemeriksaan Radiologi'));
                 $kunciOrder = "rad-{$noKunjungan}-{$nomorDetail}";
+                $ihsPelaksana = $this->ihsPelaksana($order) ?: $ihsDokter;
                 // Waktu per order: jam order dientri, bacaan = tgl_bacaan; kosong → tanggal kunjungan.
                 $jamOrder = trim((string) ($order->waktu_entry ?? ''));
                 $waktuOrder = $jamOrder !== ''
@@ -154,10 +208,16 @@ class RadiologiRj extends LangkahKirim
                     }
                 }
 
-                if ($this->orderTuntas($indeks, $kunciOrder, $bagianWajib)) {
+                // KOREKSI: sidik isi bacaan saat terakhir dikirim. Order lengkap yang sidiknya sama → dilewati;
+                // order lama tanpa sidik → sidiknya dicatat sebagai patokan, TANPA PUT.
+                $sidikSekarang = $this->sidik($this->isiSidikOrder($order));
+                $sidikLama = $indeks[$kunciOrder]['sidik'] ?? null;
+                if ($this->orderTuntas($indeks, $kunciOrder, $bagianWajib) && ($sidikLama === null || $sidikLama === $sidikSekarang)) {
+                    $indeks[$kunciOrder]['sidik'] = $sidikSekarang;
                     $tuntas++;
                     continue;
                 }
+                $orderDikoreksi = false;
 
                 // Record lama yang id-nya TAK berhasil dipetakan — jangan dikirim ulang (pasti ditolak duplikat).
                 if ($pulihkan && blank($this->idKirim($indeks, $kunciOrder, 'sr'))) {
@@ -194,35 +254,25 @@ class RadiologiRj extends LangkahKirim
                 $bacaan = $this->teksBacaan((string) ($order->hasil_bacaan ?? ''));
 
                 // 2) DiagnosticReport — pelaporan (hasil = bacaan bila ada, PDF terlampir).
-                if (empty($this->idKirim($indeks, $kunciOrder, 'dr'))) {
-                    // Observation dibuat DI DALAM cabang ini: DiagnosticReport.result wajib (Rule 10385), tapi
-                    // Observation tak ber-identifier — dibuat di luar = observasi yatim tiap kali tombol ditekan.
-                    $observationId = $this->idKirim($indeks, $kunciOrder, 'obs');
-                    if (empty($observationId)) {
-                        $observation = $this->createObservation([
-                            'patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsDokter,
-                            'effectiveDate' => $waktuBacaan,
-                            'category' => [['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/observation-category', 'code' => 'imaging', 'display' => 'Imaging']]]],
-                            'code' => ['system' => 'http://loinc.org', 'code' => $kodeLoinc, 'display' => $namaPemeriksaan],
-                            'valueString' => $bacaan !== '' ? $bacaan : 'Lihat hasil pada lampiran radiologi',
-                            // Playbook RJ 11.5: bacaan menunjuk order-nya.
-                            'basedOn' => ["ServiceRequest/{$serviceRequestId}"],
-                            'issued' => $waktuBacaan,   // Observation.issued WAJIB (Rule 10296)
-                        ]);
-                        $observationId = $observation['id'] ?? null;
-                        if (!empty($observationId)) {
-                            $idPerKey['radObservationIds'][] = $observationId;
-                            $this->catatKirim($indeks, $kunciOrder, 'obs', $observationId);
-                        }
-                    }
-
+                $payloadObservation = [
+                    'patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsPelaksana,
+                    'effectiveDate' => $waktuBacaan,
+                    'category' => [['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/observation-category', 'code' => 'imaging', 'display' => 'Imaging']]]],
+                    'code' => ['system' => 'http://loinc.org', 'code' => $kodeLoinc, 'display' => $namaPemeriksaan],
+                    'valueString' => $bacaan !== '' ? $bacaan : 'Lihat hasil pada lampiran radiologi',
+                    // Playbook RJ 11.5: bacaan menunjuk order-nya.
+                    'basedOn' => ["ServiceRequest/{$serviceRequestId}"],
+                    'issued' => $waktuBacaan,   // Observation.issued WAJIB (Rule 10296)
+                ];
+                $susunPayloadDiagnosticReport = function (?string $observationId) use ($sistemDiagnosticReport, $kunciOrder, $kodeLoinc, $namaPemeriksaan,
+                    $ihsPasien, $encounterId, $waktuBacaan, $ihsPelaksana, $serviceRequestId, $bacaan): array {
                     $payloadDiagnosticReport = [
                         'identifier' => [['system' => $sistemDiagnosticReport, 'use' => 'official', 'value' => $kunciOrder]],
                         'status' => 'final', 'categoryCode' => 'RAD', 'categoryDisplay' => 'Radiology',
                         'codeSystem' => 'http://loinc.org', 'code' => $kodeLoinc, 'display' => $namaPemeriksaan,
                         'patientId' => $ihsPasien, 'encounterId' => $encounterId,
                         'effectiveDate' => $waktuBacaan, 'issued' => $waktuBacaan,
-                        'performer' => ["Practitioner/{$ihsDokter}"], 'basedOn' => [$serviceRequestId],
+                        'performer' => ["Practitioner/{$ihsPelaksana}"], 'basedOn' => [$serviceRequestId],
                     ];
                     if (!empty($observationId)) {
                         $payloadDiagnosticReport['observationIds'] = [$observationId];
@@ -230,11 +280,43 @@ class RadiologiRj extends LangkahKirim
                     if ($bacaan !== '') {
                         $payloadDiagnosticReport['conclusion'] = $bacaan;   // Playbook RJ 11.6: kesan
                     }
-                    $diagnosticReport = $this->createDiagnosticReport($payloadDiagnosticReport);
+
+                    return $payloadDiagnosticReport;
+                };
+
+                $idDiagnosticReport = $this->idKirim($indeks, $kunciOrder, 'dr');
+                if (empty($idDiagnosticReport)) {
+                    // Observation dibuat DI DALAM cabang ini: DiagnosticReport.result wajib (Rule 10385), tapi
+                    // Observation tak ber-identifier — dibuat di luar = observasi yatim tiap kali tombol ditekan.
+                    $observationId = $this->idKirim($indeks, $kunciOrder, 'obs');
+                    if (empty($observationId)) {
+                        $observation = $this->createObservation($payloadObservation);
+                        $observationId = $observation['id'] ?? null;
+                        if (!empty($observationId)) {
+                            $idPerKey['radObservationIds'][] = $observationId;
+                            $this->catatKirim($indeks, $kunciOrder, 'obs', $observationId);
+                        }
+                    }
+
+                    $diagnosticReport = $this->createDiagnosticReport($susunPayloadDiagnosticReport($observationId));
                     if (!empty($diagnosticReport['id'])) {
                         $idPerKey['radDiagnosticReportIds'][] = $diagnosticReport['id'];
                         $this->catatKirim($indeks, $kunciOrder, 'dr', $diagnosticReport['id']);
+                        $indeks[$kunciOrder]['sidik'] = $sidikSekarang;
                     }
+                } elseif ($sidikLama !== null && $sidikLama !== $sidikSekarang) {
+                    // Bacaan / LOINC / dokter radiolog berubah sesudah terkirim → PUT ke id yang sama, status 'corrected'.
+                    $observationId = $this->idKirim($indeks, $kunciOrder, 'obs');
+                    if (!empty($observationId)) {
+                        $this->perbaruiLewat($observationId, fn() => $this->createObservation(['status' => 'corrected'] + $payloadObservation));
+                    }
+                    $this->perbaruiLewat($idDiagnosticReport,
+                        fn() => $this->createDiagnosticReport(['status' => 'corrected'] + $susunPayloadDiagnosticReport($observationId)));
+                    $indeks[$kunciOrder]['sidik'] = $sidikSekarang;
+                    $indeks[$kunciOrder]['dikoreksi'] = now()->format('d/m/Y H:i:s');
+                    $orderDikoreksi = true;
+                } elseif ($sidikLama === null) {
+                    $indeks[$kunciOrder]['sidik'] = $sidikSekarang;   // record lama: patokan, tanpa PUT
                 }
 
                 // 3) ImagingStudy — kirim kalau ada file foto/PDF yang sudah diupload.
@@ -273,7 +355,11 @@ class RadiologiRj extends LangkahKirim
                     }
                 }
 
-                $sudahAdaSebagian ? $disusul++ : $orderBaru++;
+                if ($orderDikoreksi) {
+                    $dikoreksi++;
+                } else {
+                    $sudahAdaSebagian ? $disusul++ : $orderBaru++;
+                }
             }
         } catch (\Throwable $exception) {
             // Simpan dulu yang sudah TERLANJUR terbentuk di SATUSEHAT (indeks per order ikut) sebelum galat
@@ -288,8 +374,12 @@ class RadiologiRj extends LangkahKirim
         // Selalu disimpan (indeks juga) — record lama tak perlu dipulihkan lagi.
         $konteks->simpan($this->nilaiSimpan($idPerKey, $imagingStudyIdList, $indeks));
 
+        $catatanBatal = $dibatalkan > 0 ? "{$dibatalkan} order radiologi dibatalkan di SATUSEHAT" : '';
+        if ($orderBaru === 0 && $disusul === 0 && $dikoreksi === 0 && $gagalServiceRequest === 0 && $dibatalkan > 0) {
+            return HasilKirim::sukses("{$catatanBatal}.");
+        }
         // Tak ada yang dikerjakan DAN tak ada yang gagal → memang semuanya sudah pernah dikirim.
-        if ($orderBaru === 0 && $disusul === 0 && $gagalServiceRequest === 0) {
+        if ($orderBaru === 0 && $disusul === 0 && $dikoreksi === 0 && $gagalServiceRequest === 0) {
             return HasilKirim::sudahTerkirim('Radiologi sudah pernah dikirim.');
         }
 
@@ -305,8 +395,10 @@ class RadiologiRj extends LangkahKirim
         $catatanTuntas = $tuntas > 0 ? ", {$tuntas} sudah lengkap dilewati" : '';
         $catatanGagal = $gagalServiceRequest > 0 ? ", {$gagalServiceRequest} order GAGAL (ServiceRequest tak terbentuk)" : '';
         $catatanTakTerpetakan = $takTerpetakan > 0 ? ", {$takTerpetakan} order lama tak terpetakan (dilewati)" : '';
+        $catatanKoreksi = $dikoreksi > 0 ? " — {$dikoreksi} order dikoreksi (bacaan/dokter radiolog berubah)" : '';
         $pesan = "Radiologi terkirim: {$jumlahOrder} order, {$jumlahLaporan} laporan"
-            . "{$catatanImagingStudy}{$catatanDisusul}{$catatanTuntas}{$catatanGagal}{$catatanTakTerpetakan}.";
+            . "{$catatanImagingStudy}{$catatanDisusul}{$catatanKoreksi}{$catatanTuntas}{$catatanGagal}{$catatanTakTerpetakan}"
+            . ($catatanBatal !== '' ? " — {$catatanBatal}" : '') . '.';
 
         return $gagalServiceRequest > 0 ? HasilKirim::peringatan($pesan) : HasilKirim::sukses($pesan);
     }
@@ -323,14 +415,15 @@ class RadiologiRj extends LangkahKirim
             ->leftJoin('rsmst_radiologis as m', 'a.rad_id', '=', 'm.rad_id')
             ->where('a.rj_no', $konteks->noKunjungan)
             ->orderBy('a.rad_dtl')
-            ->get(['a.rad_dtl as urutan', 'a.rad_id', 'm.rad_desc']);
+            ->get(['a.rad_dtl as urutan', 'a.rad_id', 'm.rad_desc', 'a.dr_radiologi_id']);
 
         $barisList = [];
         foreach ($orderList as $order) {
             $barisList[] = [
                 'label' => 'Pemeriksaan ' . $order->urutan,
                 'nilai' => (string) ($order->rad_desc ?? '-'),
-                'ket' => 'kode ' . ($order->rad_id ?? '-'),
+                'ket' => 'kode ' . ($order->rad_id ?? '-')
+                    . (trim((string) ($order->dr_radiologi_id ?? '')) === '' ? ' — belum TTD-E, tidak dikirim' : ''),
             ];
         }
 
@@ -351,12 +444,26 @@ class RadiologiRj extends LangkahKirim
 
     // ───────────────────────────────────────── data radiologi ─────────────────────────────────────────
 
+    /**
+     * Pelaksana bacaan (performer Observation & DiagnosticReport): dokter radiolog yang dipilih di modal
+     * Tulis Hasil Bacaan (dr_radiologi_id → rsmst_doctors.dr_uuid; baris lama yang sempat menyimpan kode di
+     * dr_radiologi tetap dikenali, nama teks tidak) → '' (pemanggil memakai dokter poli). Radiografer
+     * (ttd_petugas_*) hanya yang MEWAKILKAN TTD, bukan pembaca hasil → tidak dipakai sebagai performer.
+     */
+    private function ihsPelaksana(object $order): string
+    {
+        $drRadiologi = trim((string) (($order->dr_radiologi_id ?? '') ?: ($order->dr_radiologi ?? '')));
+        $ihsRadiolog = $drRadiologi === '' ? '' : (string) (DB::table('rsmst_doctors')->where('dr_id', $drRadiologi)->value('dr_uuid') ?? '');
+
+        return $ihsRadiolog;
+    }
+
     private function orderRadiologi(string $noKunjungan): Collection
     {
         return DB::table('rstxn_rjrads as a')
             ->leftJoin('rsmst_radiologis as m', 'a.rad_id', '=', 'm.rad_id')
             ->where('a.rj_no', $noKunjungan)
-            ->select('a.rad_dtl', 'a.rad_id', 'm.rad_desc', 'm.loinc_code', 'm.loinc_display', 'a.radnum_no', 'a.rad_upload_pdf_foto', 'a.study_uid', 'a.hasil_bacaan', 'a.waktu_entry', 'a.tgl_bacaan')
+            ->select('a.rad_dtl', 'a.rad_id', 'm.rad_desc', 'm.loinc_code', 'm.loinc_display', 'a.radnum_no', 'a.rad_upload_pdf_foto', 'a.study_uid', 'a.hasil_bacaan', 'a.waktu_entry', 'a.tgl_bacaan', 'a.dr_radiologi', 'a.dr_radiologi_id')
             ->get();
     }
 
@@ -366,6 +473,103 @@ class RadiologiRj extends LangkahKirim
         $teks = html_entity_decode(strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>'], "\n", $hasilBacaan)), ENT_QUOTES | ENT_HTML5);
 
         return trim(preg_replace('/\s+/', ' ', $teks) ?? '');
+    }
+
+    /** Isi yang disidik per order: bila berubah sesudah terkirim, Observation & DR dikoreksi (PUT). */
+    private function isiSidikOrder(object $order): array
+    {
+        return [
+            'bacaan' => $this->teksBacaan((string) ($order->hasil_bacaan ?? '')),
+            'loinc' => trim((string) ($order->loinc_code ?? '')),
+            'dokter' => trim((string) (($order->dr_radiologi_id ?? '') ?: ($order->dr_radiologi ?? ''))),
+        ];
+    }
+
+    /**
+     * Kunci indeks order radiologi kunjungan ini yang PERNAH terkirim (SR/DR ada) tapi barisnya sudah tidak
+     * ada di rstxn_rjrads (Batalkan Order menghapus baris) dan belum dicabut dari SATUSEHAT.
+     *
+     * @return array<int, string>
+     */
+    private function orderBatalTerkirim(string $noKunjungan, array $indeks, Collection $orderSemuaList): array
+    {
+        $kunciAdaList = $orderSemuaList->map(fn($order) => "rad-{$noKunjungan}-" . trim((string) $order->rad_dtl))->all();
+        $kunciList = [];
+        foreach ($indeks as $kunciOrder => $entri) {
+            $entri = (array) $entri;
+            if (str_starts_with((string) $kunciOrder, "rad-{$noKunjungan}-") && !in_array($kunciOrder, $kunciAdaList, true)
+                && (filled($entri['sr'] ?? null) || filled($entri['dr'] ?? null)) && empty($entri['dibatalkan'])) {
+                $kunciList[] = (string) $kunciOrder;
+            }
+        }
+
+        return $kunciList;
+    }
+
+    /**
+     * Status SATUSEHAT per order radiologi RJ untuk layar Upload Radiologi (hanya baca, tidak mengirim).
+     * Dipanggil untuk baris HALAMAN AKTIF saja; JSON kunjungan & CLOB bacaan lewat OracleLob::readMany.
+     *
+     * @param  array<int, string|int>  $nomorDetailList  rstxn_rjrads.rad_dtl
+     * @return array<string, array{kode: string, label: string, keterangan: string}>  rad_dtl → status
+     */
+    public function statusOrderList(array $nomorDetailList): array
+    {
+        $nomorDetailList = array_values(array_unique(array_filter(array_map(fn($nomor) => trim((string) $nomor), $nomorDetailList))));
+        if ($nomorDetailList === []) {
+            return [];
+        }
+        $orderList = DB::table('rstxn_rjrads as a')->leftJoin('rsmst_radiologis as m', 'a.rad_id', '=', 'm.rad_id')
+            ->whereIn('a.rad_dtl', $nomorDetailList)->get(['a.rad_dtl', 'a.rj_no', 'm.loinc_code', 'a.dr_radiologi', 'a.dr_radiologi_id']);
+        if ($orderList->isEmpty()) {
+            return [];
+        }
+        $jsonPerKunjungan = OracleLob::readMany('rstxn_rjhdrs', 'rj_no', $orderList->pluck('rj_no')->map(fn($nomor) => (string) $nomor)->all(),
+            'datadaftarpolirj_json');
+        $bacaanPerDetail = OracleLob::readMany('rstxn_rjrads', 'rad_dtl', $orderList->pluck('rad_dtl')->map(fn($nomor) => (string) $nomor)->all(),
+            'hasil_bacaan');
+
+        $statusList = [];
+        foreach ($orderList as $order) {
+            $nomorDetail = trim((string) $order->rad_dtl);
+            $noKunjungan = trim((string) $order->rj_no);
+            $radKirim = (array) ((json_decode($jsonPerKunjungan[$noKunjungan] ?? '', true) ?: [])['satusehat']['radKirim'] ?? []);
+            $entri = (array) ($radKirim["rad-{$noKunjungan}-{$nomorDetail}"] ?? []);
+            $sudahTtd = trim((string) ($order->dr_radiologi_id ?? '')) !== '';
+
+            if (blank($entri['dr'] ?? null)) {
+                if ($sudahTtd) {
+                    $statusList[$nomorDetail] = ['kode' => 'belum', 'label' => 'Belum terkirim', 'keterangan' => 'Sudah TTD-E, laporan radiologi belum ada di SATUSEHAT.'];
+                }
+                continue;
+            }
+            if (!$sudahTtd) {
+                $statusList[$nomorDetail] = ['kode' => 'menungguTtd', 'label' => 'Menunggu TTD-E ulang',
+                    'keterangan' => 'Laporan sudah di SATUSEHAT; perubahan bacaan dikirim sebagai koreksi sesudah TTD-E ulang.'];
+                continue;
+            }
+            $order->hasil_bacaan = $bacaanPerDetail[$nomorDetail] ?? '';
+            if (isset($entri['sidik']) && $entri['sidik'] !== $this->sidik($this->isiSidikOrder($order))) {
+                $statusList[$nomorDetail] = ['kode' => 'perluKoreksi', 'label' => 'Perlu kirim koreksi',
+                    'keterangan' => 'Bacaan berubah sesudah terkirim; SATUSEHAT masih memuat versi lama.'];
+                continue;
+            }
+            $dikoreksi = trim((string) ($entri['dikoreksi'] ?? ''));
+            $statusList[$nomorDetail] = $dikoreksi !== ''
+                ? ['kode' => 'dikoreksi', 'label' => 'Terkirim (dikoreksi)', 'keterangan' => "Koreksi terakhir terkirim {$dikoreksi}."]
+                : ['kode' => 'terkirim', 'label' => 'Terkirim', 'keterangan' => 'Laporan radiologi sama dengan yang ada di SATUSEHAT.'];
+        }
+
+        return $statusList;
+    }
+
+    /** Order radiologi RJ ini pernah terkirim ke SATUSEHAT (ada SR/DR di indeks)? Dipakai sebelum Batalkan Order. */
+    public function pernahTerkirim(string $noKunjungan, string $nomorDetail): bool
+    {
+        $json = OracleLob::readMany('rstxn_rjhdrs', 'rj_no', [$noKunjungan], 'datadaftarpolirj_json')[$noKunjungan] ?? '';
+        $entri = (array) (((json_decode($json, true) ?: [])['satusehat']['radKirim'] ?? [])["rad-{$noKunjungan}-{$nomorDetail}"] ?? []);
+
+        return filled($entri['sr'] ?? null) || filled($entri['dr'] ?? null);
     }
 
     // ───────────────────────────────────────── bantuan ─────────────────────────────────────────
