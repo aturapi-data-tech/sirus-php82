@@ -47,7 +47,7 @@ class HeadToToeRj extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['headToToeIds'];
+        return ['headToToeIds', 'headToToeSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -58,39 +58,59 @@ class HeadToToeRj extends LangkahKirim
         $anatomi = $this->anatomi($data);
         $bagianTarget = C02ObservationHeadToToe::target($anatomi);
         $bagianTerkirim = (array) $konteks->satuSehat('headToToeIds', []);
-        $bagianBelumTerkirim = array_diff_key($bagianTarget, $bagianTerkirim);
+        $sidikPerBagian = (array) $konteks->satuSehat('headToToeSidik', []);
         $bagianTanpaKode = C02ObservationHeadToToe::takTerpetakan($anatomi);
         $catatanTanpaKode = $bagianTanpaKode === [] ? '' : ' Tidak dikirim (tak ada di playbook): ' . implode(', ', $bagianTanpaKode) . '.';
 
         if ($bagianTarget === []) {
             return HasilKirim::dilewati('Belum ada bagian anatomi yang diperiksa di EMR (opsional).' . $catatanTanpaKode);
         }
-        if ($bagianBelumTerkirim === []) {
-            return HasilKirim::sudahTerkirim('Head to Toe sudah pernah dikirim.' . $catatanTanpaKode);
-        }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
         $ihsDokter = $this->sumberDataRj->ihsDokter($data);
         $waktuPemeriksaan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
+        $jumlahBaru = 0;
+        $jumlahDiperbarui = 0;
         $gagalList = [];
-        foreach ($bagianBelumTerkirim as $kunciAnatomi => $petaBagian) {
+        foreach ($bagianTarget as $kunciAnatomi => $petaBagian) {
+            $observation = [
+                'patientId'     => $ihsPasien,
+                'encounterId'   => $encounterId,
+                'performerId'   => $ihsDokter,
+                'effectiveDate' => $waktuPemeriksaan,
+                'category'      => C02ObservationHeadToToe::KATEGORI,
+                'code'          => $petaBagian['code'],
+                'bodySite'      => $petaBagian['bodySite'],
+                'valueString'   => $petaBagian['nilai'],
+            ];
+            $sidikBagian = $this->sidik($observation);
+            $idLama = (string) ($bagianTerkirim[$kunciAnatomi] ?? '');
+            if ($idLama !== '') {
+                if (($sidikPerBagian[$kunciAnatomi] ?? '') === $sidikBagian) {
+                    continue;
+                }
+                if (!isset($sidikPerBagian[$kunciAnatomi])) {
+                    $sidikPerBagian[$kunciAnatomi] = $sidikBagian; // terkirim sebelum ada sidik: patokan awal, tanpa PUT
+                    continue;
+                }
+            }
             try {
-                $respons = $this->createObservation([
-                    'patientId'     => $ihsPasien,
-                    'encounterId'   => $encounterId,
-                    'performerId'   => $ihsDokter,
-                    'effectiveDate' => $waktuPemeriksaan,
-                    'category'      => C02ObservationHeadToToe::KATEGORI,
-                    'code'          => $petaBagian['code'],
-                    'bodySite'      => $petaBagian['bodySite'],
-                    'valueString'   => $petaBagian['nilai'],
-                ]);
+                if ($idLama !== '') {
+                    // Temuan dokter berubah sesudah terkirim → PUT ke Observation yang sama.
+                    $this->perbaruiLewat($idLama, fn() => $this->createObservation($observation));
+                    $sidikPerBagian[$kunciAnatomi] = $sidikBagian;
+                    $jumlahDiperbarui++;
+                    continue;
+                }
+                $respons = $this->createObservation($observation);
                 if (empty($respons['id'])) {
                     $gagalList[] = $petaBagian['label'] . ' (respons tanpa id)';
                     continue;
                 }
                 $bagianTerkirim[$kunciAnatomi] = $respons['id'];
+                $sidikPerBagian[$kunciAnatomi] = $sidikBagian;
+                $jumlahBaru++;
             } catch (\Throwable $exception) {
                 // Per bagian: satu yang gagal tidak menghanguskan yang sudah berhasil.
                 $gagalList[] = $petaBagian['label'] . ' (' . $this->ringkasGalat($exception) . ')';
@@ -98,11 +118,18 @@ class HeadToToeRj extends LangkahKirim
         }
 
         // Yang berhasil tetap disimpan walau sebagian gagal — kirim ulang tak menggandakan.
-        $konteks->simpan(['headToToeIds' => $bagianTerkirim]);
+        $konteks->simpan(['headToToeIds' => $bagianTerkirim, 'headToToeSidik' => $sidikPerBagian]);
 
-        return empty($gagalList)
-            ? HasilKirim::sukses('Head to Toe berhasil dikirim (' . count($bagianTerkirim) . ').' . $catatanTanpaKode)
-            : HasilKirim::gagalSementara('Sebagian Head to Toe gagal: ' . implode('; ', $gagalList));
+        if ($gagalList !== []) {
+            return HasilKirim::gagalSementara('Sebagian Head to Toe gagal: ' . implode('; ', $gagalList));
+        }
+        if ($jumlahBaru + $jumlahDiperbarui === 0) {
+            return HasilKirim::sudahTerkirim('Head to Toe sudah pernah dikirim.' . $catatanTanpaKode);
+        }
+
+        return HasilKirim::sukses('Head to Toe berhasil dikirim ('
+            . $this->ringkasPerItem(['petaId' => $bagianTerkirim, 'jumlahBaru' => $jumlahBaru, 'jumlahDiperbarui' => $jumlahDiperbarui], 'bagian')
+            . ').' . $catatanTanpaKode);
     }
 
     public function teksPratinjauKosong(): string

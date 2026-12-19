@@ -73,6 +73,21 @@ Aturan wajib:
   jalur+kunjungan+langkah `nama()`, ditimpa; DDL `docs/ddl-satusehat-kirim.sql`). Tampil di Monitoring Pengiriman
   SATUSEHAT → tab Status Kirim. Gagal data TIDAK dicoba ulang dan TIDAK ada penyapu (keputusan user 2026-12-19) → kirim manual.
 
+## 1b-2. Perbarui (sidik + PUT ke id lama) — keputusan user 2026-12-19
+
+- `kirimPerItem(..., $simpanPeta, $sidikLama)`: `$sidikLama` ≠ null → tiap item disidik (`sidik()` = sha1 isi,
+  kunci diurutkan). Item terkirim + sidik berubah → **PUT ke id lama** lewat `perbaruiLewat($id, fn)`; item
+  terkirim tanpa sidik (data sebelum fitur) → hanya dicatat sebagai patokan, TIDAK di-PUT. Item yang hilang
+  dari EMR **dibiarkan** di SATUSEHAT (belum entered-in-error).
+- Pengait di `SatuSehatTrait::makeRequest()`: properti `idPerbaruiSatuSehat` (sekali pakai) mengubah POST
+  berikutnya menjadi PUT `/{Resource}/{id}` + `id` di body; resourceType ≠ endpoint → LogicException (bukan
+  diam-diam POST ganda). Di luar model langkah properti ini selalu null → kartu UGD/RI tak berubah.
+- Terpasang: tanda vital (`observationSidikPerKode`), nyeri-kesadaran, penilaian (`…SidikPerItem`),
+  procedure (`procedureSidikPerKode`, juga baru pindah ke peta per item), head-to-toe (`headToToeSidik`).
+  Belum: resep/dispense, lab/radiologi, langkah satu resource. Key sidik WAJIB masuk `keyMilik()`.
+- **Item yang disidik = isian yang DIKIRIM ke builder** (patient, encounter, performer, tanggal, kode, nilai),
+  BUKAN entri EMR mentah — field EMR yang tak dikirim (mis. `ketProcedure`, `rjNo`) tak boleh memicu PUT.
+
 ## 1c. Pemicu otomatis RJ (antrean Redis) — `AntreanSatuSehat`
 
 | Pemicu (kejadian) | Titik | Langkah |

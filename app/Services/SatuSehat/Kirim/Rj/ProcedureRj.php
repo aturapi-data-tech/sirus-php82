@@ -47,13 +47,15 @@ class ProcedureRj extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['procedureIds'];
+        return ['procedureIds', 'procedureIdPerKode', 'procedureSidikPerKode'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
-        if (!empty($konteks->satuSehat('procedureIds'))) {
+        $petaId = (array) $konteks->satuSehat('procedureIdPerKode', []);
+        if ($petaId === [] && !empty($konteks->satuSehat('procedureIds'))) {
+            // Dikirim sebelum peta per item ada: tak bisa dipastikan tindakan mana yang sudah berangkat.
             return HasilKirim::sudahTerkirim('Tindakan sudah pernah dikirim.');
         }
 
@@ -68,34 +70,38 @@ class ProcedureRj extends LangkahKirim
             throw new \DomainException('Tidak ada data tindakan.');
         }
 
-        $procedureIdList = [];
-        try {
-            foreach ($tindakanList as $tindakan) {
-                $kode = $tindakan['procedureId'] ?? '';
-                if (empty($kode)) {
-                    continue;
-                }
-                $respons = $this->createProcedure([
-                    'patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsDokter,
-                    'code' => $kode, 'display' => $tindakan['procedureDesc'] ?? '', 'codeSystem' => self::SISTEM_ICD9CM,
-                    'performedDateTime' => $tanggalKunjungan->toIso8601String(),
-                ]);
-                $procedureIdList[] = (string) ($respons['id'] ?? '')
-                    ?: throw new \RuntimeException("SATUSEHAT tidak mengembalikan id Procedure {$kode}.");
+        // Kunci item = kode ICD-9-CM (tindakan sama dua kali → akhiran #2). Tindakan tanpa kode dilewati.
+        // Item = ISIAN YANG DIKIRIM ke createProcedure(), bukan entri EMR mentah: sidik (fitur perbarui) hanya
+        // berubah bila yang berangkat ke SATUSEHAT berubah — ketProcedure/rjNo tak ikut, dokter & tanggal ikut.
+        $isianPerKode = [];
+        $jumlahPerKunci = [];
+        foreach ($tindakanList as $tindakan) {
+            $kode = trim((string) ($tindakan['procedureId'] ?? ''));
+            if ($kode === '') {
+                continue;
             }
-        } catch (\Throwable $exception) {
-            // Id yang TERLANJUR terbentuk di SATUSEHAT disimpan dulu sebelum galat diteruskan — tanpa ini
-            // percobaan berikutnya menumpuk resource yatim. Gagal menyimpan tidak boleh menutupi galat aslinya.
-            try {
-                $konteks->simpan(['procedureIds' => $procedureIdList]);
-            } catch (\Throwable) {
-            }
-            throw $exception;
+            $isianPerKode[$this->kunciUnik($kode, $jumlahPerKunci)] = [
+                'patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsDokter,
+                'code' => $kode, 'display' => (string) ($tindakan['procedureDesc'] ?? ''), 'codeSystem' => self::SISTEM_ICD9CM,
+                'performedDateTime' => $tanggalKunjungan->toIso8601String(),
+            ];
         }
 
-        $konteks->simpan(['procedureIds' => $procedureIdList]);
+        $hasilPerItem = $this->kirimPerItem($petaId, $isianPerKode,
+            fn(array $isian) => (string) ($this->createProcedure($isian)['id'] ?? ''),
+            fn(array $petaId, array $sidikPerKunci) => $konteks->simpan(['procedureIdPerKode' => $petaId,
+                'procedureIds' => array_values($petaId), 'procedureSidikPerKode' => $sidikPerKunci]),
+            (array) $konteks->satuSehat('procedureSidikPerKode', []));
 
-        return HasilKirim::sukses('Tindakan berhasil dikirim (' . count($procedureIdList) . ' item).');
+        if ($hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'] === 0) {
+            if ($hasilPerItem['tanpaIdList'] !== []) {
+                throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Procedure (' . implode(', ', $hasilPerItem['tanpaIdList']) . ').');
+            }
+
+            return HasilKirim::sudahTerkirim('Semua tindakan sudah terkirim.');
+        }
+
+        return HasilKirim::sukses('Tindakan berhasil dikirim (' . $this->ringkasPerItem($hasilPerItem) . ').');
     }
 
     public function teksPratinjauKosong(): string

@@ -52,7 +52,7 @@ class NyeriKesadaranRj extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['nyeriKesadaranObservationIds', 'nyeriKesadaranIdPerItem'];
+        return ['nyeriKesadaranObservationIds', 'nyeriKesadaranIdPerItem', 'nyeriKesadaranSidikPerItem'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -110,9 +110,11 @@ class NyeriKesadaranRj extends LangkahKirim
 
         $hasilPerItem = $this->kirimPerItem($petaId, $observationPerKunci,
             fn(array $observation) => (string) ($this->createObservation($observation)['id'] ?? ''),
-            fn(array $petaId) => $konteks->simpan(['nyeriKesadaranIdPerItem' => $petaId, 'nyeriKesadaranObservationIds' => array_values($petaId)]));
+            fn(array $petaId, array $sidikPerKunci) => $konteks->simpan(['nyeriKesadaranIdPerItem' => $petaId,
+                'nyeriKesadaranObservationIds' => array_values($petaId), 'nyeriKesadaranSidikPerItem' => $sidikPerKunci]),
+            (array) $konteks->satuSehat('nyeriKesadaranSidikPerItem', []));
 
-        if ($hasilPerItem['jumlahBaru'] === 0) {
+        if ($hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'] === 0) {
             if ($hasilPerItem['tanpaIdList'] !== []) {
                 throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Observation.' . $catatanDilewati);
             }
@@ -120,8 +122,7 @@ class NyeriKesadaranRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Semua nyeri & kesadaran sudah terkirim.' . $catatanDilewati);
         }
 
-        $pesan = 'Nyeri & kesadaran terkirim (' . $hasilPerItem['jumlahBaru'] . ' observation baru, '
-            . count($hasilPerItem['petaId']) . ' total).' . $catatanDilewati;
+        $pesan = 'Nyeri & kesadaran terkirim (' . $this->ringkasPerItem($hasilPerItem, 'observation') . ').' . $catatanDilewati;
 
         return $skalaDilewati === [] ? HasilKirim::sukses($pesan) : HasilKirim::peringatan($pesan);
     }

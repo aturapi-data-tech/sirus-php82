@@ -48,7 +48,7 @@ class ObservationRj extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['observationIds', 'observationIdPerKode'];
+        return ['observationIds', 'observationIdPerKode', 'observationSidikPerKode'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -83,9 +83,11 @@ class ObservationRj extends LangkahKirim
 
         $hasilPerItem = $this->kirimPerItem($petaId, $observationPerKode,
             fn(array $observation) => (string) ($this->createObservation(array_merge($payloadDasar, $observation))['id'] ?? ''),
-            fn(array $petaId) => $konteks->simpan(['observationIdPerKode' => $petaId, 'observationIds' => array_values($petaId)]));
+            fn(array $petaId, array $sidikPerKunci) => $konteks->simpan(['observationIdPerKode' => $petaId,
+                'observationIds' => array_values($petaId), 'observationSidikPerKode' => $sidikPerKunci]),
+            (array) $konteks->satuSehat('observationSidikPerKode', []));
 
-        if ($hasilPerItem['jumlahBaru'] === 0) {
+        if ($hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'] === 0) {
             if ($hasilPerItem['tanpaIdList'] !== []) {
                 throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Observation (' . implode(', ', $hasilPerItem['tanpaIdList']) . ').');
             }
@@ -93,8 +95,7 @@ class ObservationRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Semua tanda vital sudah terkirim.');
         }
 
-        return HasilKirim::sukses('Tanda vital berhasil dikirim (' . $hasilPerItem['jumlahBaru'] . ' item baru, '
-            . count($hasilPerItem['petaId']) . ' total).');
+        return HasilKirim::sukses('Tanda vital berhasil dikirim (' . $this->ringkasPerItem($hasilPerItem) . ').');
     }
 
     public function teksPratinjauKosong(): string

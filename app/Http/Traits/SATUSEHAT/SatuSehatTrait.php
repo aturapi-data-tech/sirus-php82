@@ -31,6 +31,13 @@ trait SatuSehatTrait
     protected $organizationId;
     protected $organizationName;
 
+    /**
+     * Pengait PERBARUI (sekali pakai): bila terisi, POST berikutnya ke resource yang sama diubah menjadi
+     * PUT ke id ini. Dipakai model langkah kirim (LangkahKirim::perbaruiLewat) supaya pembaruan memakai
+     * builder create*() yang sama persis dengan kiriman pertama. Di luar itu selalu null → perilaku tetap.
+     */
+    protected ?string $idPerbaruiSatuSehat = null;
+
 
     public function initializeSatuSehat()
     {
@@ -72,6 +79,20 @@ trait SatuSehatTrait
      */
     protected function makeRequest($method, $endpoint, $data = [])
     {
+
+        if ($this->idPerbaruiSatuSehat !== null && strtolower($method) === 'post') {
+            $idPerbarui = $this->idPerbaruiSatuSehat;
+            $this->idPerbaruiSatuSehat = null; // sekali pakai: POST lain sesudahnya tetap POST
+            $resource = trim((string) $endpoint, '/');
+            // Pengaman: payload harus resource yang sama dengan endpoint, kalau tidak lebih baik gagal daripada
+            // diam-diam POST (menggandakan) atau PUT ke resource lain.
+            if (!is_array($data) || ($data['resourceType'] ?? '') !== $resource || str_contains($resource, '/')) {
+                throw new \LogicException("Pengait perbarui tidak cocok untuk POST {$endpoint}.");
+            }
+            $method = 'put';
+            $endpoint = "/{$resource}/{$idPerbarui}";
+            $data = ['resourceType' => $resource, 'id' => $idPerbarui] + $data;
+        }
 
         $token = $this->getAccessToken();
         $url = $this->baseUrl . $endpoint;
