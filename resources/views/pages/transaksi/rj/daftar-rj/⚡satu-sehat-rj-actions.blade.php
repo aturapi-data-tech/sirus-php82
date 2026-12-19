@@ -6,6 +6,7 @@
 use Livewire\Component;
 use Livewire\Attributes\On;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
+use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
 
 new class extends Component {
     use EmrRJTrait;
@@ -21,17 +22,16 @@ new class extends Component {
      *   - encounter WAJIB pertama; semua resource lain menunjuk padanya;
      *   - medication-dispense butuh medication-request sudah terkirim (ia
      *     menautkan penyerahan ke resep lewat id yang tersimpan);
-     *   - encounter-selesai butuh condition (SATUSEHAT mewajibkan
-     *     Encounter.diagnosis saat finish, RuleNumber 10457);
-     *   - resume-medis paling akhir, sesudah encounter finished (playbook Bab 28)
-     *     dan sesudah semua resource yang dirangkumnya ada.
      * Mengubah urutan di sini berarti mengubah perilaku kirim, bukan tata letak.
+     *
+     * Finish Encounter (encounter-selesai) & Resume Medis SENGAJA TIDAK ikut (keputusan user 2026-12-19):
+     * pasien tanpa obat selesai di task 5, dengan obat di task 7 — petugas menutupnya lewat tombol kartu
+     * penutup masing-masing (Finish dulu, baru Resume) setelah layanan benar-benar selesai.
      */
     private const URUTAN_KIRIM = [
         'encounter', 'condition', 'observation', 'head-to-toe', 'procedure', 'medication-request',
         'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy', 'medication-dispense', 'lab', 'radiologi',
         'clinical-impression', 'penilaian', 'nyeri-kesadaran', 'status-psikologis', 'telaah-resep', 'prognosis', 'rencana-tindak-lanjut', 'kondisi-pulang',
-        'encounter-selesai', 'resume-medis',
     ];
 
     /** Sisa langkah yang belum dijalankan; kosong = tidak ada rantai berjalan. */
@@ -89,8 +89,9 @@ new class extends Component {
 
         $this->langkahAktif = $langkah;
 
-        if ($langkah === 'encounter-selesai') {
-            $this->dispatch('ss-encounter-rj.finish', rjNo: $this->rjNo);
+        // Langkah yang sudah memakai model langkah (kartu umum) → satu event bersama.
+        if (DaftarLangkahKirim::ada('RJ', $langkah)) {
+            $this->dispatch('satusehat.kirim-langkah', jalur: 'RJ', langkah: $langkah, noKunjungan: (string) $this->rjNo);
             return;
         }
 
@@ -218,7 +219,7 @@ new class extends Component {
                 @else
                     <x-confirm-button variant="primary" action="kirimSemua()"
                         title="Kirim semua langkah ke SATUSEHAT?"
-                        message="Semua langkah dijalankan berurutan mulai dari Encounter. Langkah yang datanya belum lengkap akan ditolak dan dilewati — rantai tetap lanjut. Kiriman yang sudah berangkat TIDAK bisa dibatalkan."
+                        message="Semua langkah dijalankan berurutan mulai dari Encounter. Langkah yang datanya belum lengkap akan ditolak dan dilewati — rantai tetap lanjut. Finish Encounter & Resume Medis TIDAK ikut — tekan tombolnya sendiri di bawah setelah layanan selesai. Kiriman yang sudah berangkat TIDAK bisa dibatalkan."
                         confirmText="Ya, Kirim Semua"
                         wire:key="kirim-semua-{{ $rjNo ?? 'none' }}">
                         <span class="inline-flex items-center gap-1.5">
@@ -249,9 +250,9 @@ new class extends Component {
                      yang pratinjaunya dibuka memanjang sendiri, tidak ikut menarik tinggi
                      tetangga sebarisnya. --}}
                 <div class="grid items-start max-w-7xl gap-3 mx-auto grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-encounter :rjNo="$rjNo"
+                    <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="encounter" nomorUrut="1" :noKunjungan="$rjNo"
                         wire:key="ss-encounter-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-condition :rjNo="$rjNo"
+                    <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="condition" nomorUrut="2" :noKunjungan="$rjNo"
                         wire:key="ss-condition-rj-{{ $rjNo ?? 'none' }}" />
                     <livewire:pages::transaksi.rj.satu-sehat.kirim-observation :rjNo="$rjNo"
                         wire:key="ss-observation-rj-{{ $rjNo ?? 'none' }}" />
@@ -303,8 +304,9 @@ new class extends Component {
                          tengah baris grid akan mengaburkan urutannya. --}}
                     <div class="md:col-span-2 xl:col-span-3 space-y-3">
                         {{-- Penutup: status encounter jadi finished. Sengaja paling bawah —
-                             dikerjakan setelah semua resource di atasnya terkirim. --}}
-                        <livewire:pages::transaksi.rj.satu-sehat.kirim-encounter :rjNo="$rjNo" bagian="selesai"
+                             dikerjakan setelah semua resource di atasnya terkirim. MANUAL saja:
+                             tidak ikut Kirim Semua maupun antrean otomatis. --}}
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="encounter-selesai" :noKunjungan="$rjNo"
                             wire:key="ss-encounter-selesai-rj-{{ $rjNo ?? 'none' }}" />
 
                         {{-- Resume medis dikirim SESUDAH encounter finished (playbook Bab 28),

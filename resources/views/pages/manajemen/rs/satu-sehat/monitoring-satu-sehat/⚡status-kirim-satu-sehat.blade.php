@@ -5,7 +5,8 @@ use Livewire\WithPagination;
 use Livewire\Attributes\Url;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use App\Jobs\SatuSehat\KirimLangkahRj;
+use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
+use App\Services\SatuSehat\Kirim\MesinKirim;
 use App\Services\SatuSehat\StatusKirimSatuSehat;
 use Carbon\Carbon;
 
@@ -98,7 +99,7 @@ new class extends Component {
     }
 
     /** Kirim ulang satu langkah — jalur sama dengan tombol modal (layanan + kunci + status). */
-    public function kirimUlang(string $jalur, int $noKunjungan, string $langkah): void
+    public function kirimUlang(string $jalur, int $noKunjungan, string $langkahKirim): void
     {
         if ($jalur !== 'RJ') {
             $this->dispatch('toast', type: 'error', message: "Jalur {$jalur} belum didukung kirim dari halaman ini.");
@@ -108,14 +109,13 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: 'Anda tidak punya hak Kirim SATUSEHAT Rawat Jalan.');
             return;
         }
-        $langkahTerdaftar = KirimLangkahRj::LANGKAH[$langkah] ?? null;
-        if ($langkahTerdaftar === null) {
-            $this->dispatch('toast', type: 'error', message: "Langkah '{$langkah}' tidak dikenal.");
+        if (!DaftarLangkahKirim::ada('RJ', $langkahKirim)) {
+            $this->dispatch('toast', type: 'error', message: "Langkah '{$langkahKirim}' tidak dikenal.");
             return;
         }
 
-        $hasilKirim = app($langkahTerdaftar['kelas'])->{$langkahTerdaftar['method']}((string) $noKunjungan);
-        $this->dispatch('toast', type: $hasilKirim->tipe, message: "RJ {$noKunjungan} · {$langkah}: {$hasilKirim->pesan}");
+        $hasilKirim = app(MesinKirim::class)->jalankan('RJ', $langkahKirim, (string) $noKunjungan);
+        $this->dispatch('toast', type: $hasilKirim->tipe, message: "RJ {$noKunjungan} · {$langkahKirim}: {$hasilKirim->pesan}");
     }
 
     public function with(): array

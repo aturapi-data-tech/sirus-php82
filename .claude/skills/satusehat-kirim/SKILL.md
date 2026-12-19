@@ -30,22 +30,40 @@ Setiap file di `app/Http/Traits/SATUSEHAT` dan `app/Support/Terminologi` diawali
 Urutan kirim · Dipakai oleh · Catatan. Isinya dari kode (reference yang dirakit, grep pemakai), bukan tebakan.
 Nama file terminologi: huruf kelompok peta + nomor + Resource (lihat `app/Support/Terminologi/README.md`).
 
-## 1b. Layanan kirim (app/Services/SatuSehat) — pola baru, dipakai tombol & antrean
+## 1b. Model langkah (app/Services/SatuSehat/Kirim) — CONTOH, menunggu review user (2026-12-19)
 
-Logika kirim dipindah dari kartu Volt ke kelas layanan (mulai Encounter RJ: `Rj\KirimEncounterRj`,
-dasar `Rj\LayananKirimRj`, hasil `HasilKirim`). Kartu hanya memanggil layanan lalu toast. Aturan wajib:
-- **Kunci** `satusehat:RJ:{rjNo}:{langkah}` di `Cache::store('database')` (CACHE_LOCKS) — BUKAN Redis,
-  supaya tombol manual tetap jalan saat Redis/antrean mati. Kunci dipegang → `HasilKirim::terkunci`.
-- Keputusan kirim dari JSON yang dibaca SESUDAH kunci didapat.
-- **Simpan hanya key milik langkah** (`simpanKeyMilikLangkah`), jangan `$data['satusehat'] = $salinanLama`
-  (menghapus id langkah lain bila dua pengirim berjalan bersamaan).
+Dipakai Encounter, Condition, Finish RJ. Kartu Volt per resource DIGANTI satu kartu umum
+`pages::transaksi.satu-sehat.kartu-kirim` (jalur, langkah, noKunjungan, nomorUrut).
+
+| Bagian | Isi |
+|---|---|
+| `LangkahKirim` (turunan: `Kirim\Rj\EncounterRj`, `ConditionRj`, `EncounterSelesaiRj`) | HANYA aturan resource: `kirim()`, `pratinjau()`, `keadaan()`, `keyMilik()` |
+| `SumberDataKunjungan` (`Kirim\Rj\SumberDataRj`) | baca JSON, simpan key, IHS, `tanggal()` — sekali per jalur |
+| `MesinKirim::jalankan(jalur, langkah, no)` | kunci + baca JSON sesudah kunci + golongkan galat + catat status. Dipakai kartu, job, Kirim Ulang |
+| `DaftarLangkahKirim::RJ` | satu-satunya daftar langkah → kelas |
+| `KonteksKirim::simpan()` | MENOLAK key di luar `keyMilik()` (LogicException) |
+
+Aturan wajib:
+- **Kunci** `satusehat:{jalur}:{no}:{namaKunci()}` di `Cache::store('database')` — BUKAN Redis, supaya tombol
+  tetap jalan saat antrean mati. encounter & encounter-selesai berbagi kunci `encounter`.
+- Data tak lengkap → lempar `\DomainException` (gagal DATA, tak diulang); galat HTTP dibiarkan terlempar (SEMENTARA).
+- **Simpan hanya key milik langkah**, jangan `$data['satusehat'] = $salinanLama`.
 - **Cari dulu lewat identifier** sebelum POST; ada → pulihkan id, jangan POST ulang.
-- Layanan TIDAK memanggil toast/dispatch (worker tak punya layar) — kembalikan `HasilKirim`.
-- Tiap hasil `jalankanDenganKunci()` dicatat ke `RSTXN_SATUSEHAT_KIRIMS` (`StatusKirimSatuSehat`, 1 baris per
-  jalur+kunjungan+langkah, ditimpa; DDL `docs/ddl-satusehat-kirim.sql`). Langkah yang memakai kunci sama
-  tapi status beda (finish) memberi nama baris lewat argumen ke-3 (`'encounter-selesai'`) — samakan dengan
-  kunci `KirimLangkahRj::LANGKAH`. Tampil di Monitoring Pengiriman SATUSEHAT → tab Status Kirim.
-  Gagal data TIDAK dicoba ulang dan TIDAK ada penyapu (keputusan user 2026-12-19) → kirim manual.
+- Langkah TIDAK memanggil toast/dispatch (worker tak punya layar) — kembalikan `HasilKirim`.
+- Rantai Kirim Semua: langkah terdaftar dipanggil lewat event `satusehat.kirim-langkah`; kartu WAJIB membalas
+  `rj-satu-sehat.langkah-selesai`.
+- **Condition RJ** (`Kirim\Rj\ConditionRj`, keputusan user 2026-12-19, terbukti staging): belum ada ICD-10 →
+  SATU Condition `code.text` = `diagnosisFreeText`, `provisional` (`satusehat.conditionTeksId`); sesudah dikoding →
+  PUT id yang sama dgn ICD-10 PRIMER + `confirmed` (`conditionTeksKode`), kode lain POST baru; peta kode→id di
+  `conditionIdPerKode` (kirim hanya kode yang belum ada). Encounter finished + Condition baru → PUT Encounter.diagnosis.
+  Pemicu antrean: TaskId5 → `condition`; tambah ICD-10 di EMR Diagnosa → `condition` ditunda 180 dtk.
+- **Finish Encounter & SOAP TIDAK otomatis** (keputusan user 2026-12-19): pasien tanpa obat selesai di task 5, dengan obat
+  di task 7 — cara memicunya masih dicari + cek lapangan. Sementara Finish & Resume Medis manual lewat kartu penutup
+  modal, TIDAK ikut Kirim Semua (`URUTAN_KIRIM`). Jangan
+  menambah pemicu antrean `encounter-selesai`/SOAP tanpa keputusan baru.
+- Tiap hasil `MesinKirim::jalankan()` dicatat ke `RSTXN_SATUSEHAT_KIRIMS` (`StatusKirimSatuSehat`, 1 baris per
+  jalur+kunjungan+langkah `nama()`, ditimpa; DDL `docs/ddl-satusehat-kirim.sql`). Tampil di Monitoring Pengiriman
+  SATUSEHAT → tab Status Kirim. Gagal data TIDAK dicoba ulang dan TIDAK ada penyapu (keputusan user 2026-12-19) → kirim manual.
 
 ## 2. Pakai helper bersama, jangan menyalin logika
 

@@ -1,0 +1,122 @@
+<?php
+// resources/views/pages/transaksi/satu-sehat/kartu-kirim.blade.php
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Kartu kirim UMUM — satu komponen untuk semua langkah yang sudah memakai model langkah
+// │ (App\Services\SatuSehat\Kirim). Judul, keadaan, pratinjau, dan kirim diambil dari kelas langkahnya;
+// │ kartu ini tidak tahu apa pun tentang resource FHIR.
+// │ Pakai   : <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="condition" :noKunjungan="$rjNo" />
+// │ Event   : terima `satusehat.kirim-langkah` (rantai Kirim Semua) & `{jalur}-satu-sehat.refresh`;
+// │           kirim `{jalur}-satu-sehat.langkah-selesai` (WAJIB, apa pun hasilnya) & `.refresh` bila berhasil.
+// └─────────────────────────────────────────────────────────────────────────
+
+use App\Services\SatuSehat\Kirim\MesinKirim;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+new class extends Component {
+    #[Locked]
+    public string $jalur = 'RJ';
+
+    #[Locked]
+    public string $langkah = '';
+
+    #[Locked]
+    public ?string $noKunjungan = null;
+
+    /** Nomor bulat di kiri judul (urutan di modal); kosong = ikon centang (kartu penutup). */
+    #[Locked]
+    public string $nomorUrut = '';
+
+    /** Pratinjau dihitung hanya saat dibuka — jangan bebani muat halaman belasan kartu. */
+    public bool $pratinjauTerbuka = false;
+
+    protected function getListeners(): array
+    {
+        $awalanEvent = strtolower($this->jalur);
+
+        return [
+            'satusehat.kirim-langkah' => 'kirimDariRantai',
+            "{$awalanEvent}-satu-sehat.refresh" => '$refresh',
+        ];
+    }
+
+    public function togglePratinjau(): void
+    {
+        $this->pratinjauTerbuka = !$this->pratinjauTerbuka;
+    }
+
+    public function kirim(): void
+    {
+        if (!empty($this->noKunjungan)) {
+            $hasilKirim = app(MesinKirim::class)->jalankan($this->jalur, $this->langkah, (string) $this->noKunjungan);
+            $this->dispatch('toast', type: $hasilKirim->tipe, message: $hasilKirim->pesan);
+            if ($hasilKirim->berhasil) {
+                $this->dispatch(strtolower($this->jalur) . '-satu-sehat.refresh', rjNo: (string) $this->noKunjungan);
+            }
+        }
+        // Rantai "Kirim Semua" menunggu kabar ini — tanpa itu rantai menggantung pada langkah yang gagal.
+        $this->dispatch(strtolower($this->jalur) . '-satu-sehat.langkah-selesai', langkah: $this->langkah);
+    }
+
+    public function kirimDariRantai(string $jalur, string $langkah, string $noKunjungan): void
+    {
+        if ($jalur === $this->jalur && $langkah === $this->langkah && $noKunjungan === (string) $this->noKunjungan) {
+            $this->kirim();
+        }
+    }
+
+    public function with(): array
+    {
+        [$langkahKirim, $keadaan, $pratinjau] = empty($this->noKunjungan)
+            ? [null, null, []]
+            : app(MesinKirim::class)->bacaKartu($this->jalur, $this->langkah, (string) $this->noKunjungan, $this->pratinjauTerbuka);
+
+        return ['langkahKirim' => $langkahKirim, 'keadaan' => $keadaan, 'pratinjau' => $pratinjau];
+    }
+};
+?>
+
+<div>
+    @if ($keadaan?->tampil)
+        <div class="p-4 bg-canvas border border-hairline shadow-sm rounded-xl dark:bg-gray-900 dark:border-gray-700">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center justify-center w-8 h-8 rounded-full shrink-0 {{ $keadaan->terkirim ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-surface-soft text-muted-soft dark:bg-gray-800 dark:text-gray-500' }}">
+                        @if ($nomorUrut !== '')
+                            <span class="text-sm font-bold">{{ $nomorUrut }}</span>
+                        @else
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                        @endif
+                    </div>
+                    <div>
+                        <div class="font-semibold text-ink dark:text-gray-100">{{ $langkahKirim->judul() }}</div>
+                        <div class="text-xs text-muted dark:text-gray-400">{{ $langkahKirim->keterangan() }}</div>
+                        @foreach ($keadaan->catatanList as $catatan)
+                            <div @class([
+                                'mt-1 text-xs',
+                                'font-mono text-success dark:text-success' => $catatan['nada'] === 'sukses',
+                                'text-warning-deep dark:text-amber-200' => $catatan['nada'] === 'peringatan',
+                                'text-body dark:text-gray-300' => $catatan['nada'] === 'biasa',
+                            ])>{{ $catatan['teks'] }}</div>
+                        @endforeach
+                    </div>
+                </div>
+                <x-primary-button type="button" wire:click="kirim" wire:loading.attr="disabled" :disabled="!$keadaan->bisaDikirim"
+                    class="shrink-0 {{ $keadaan->terkirim ? '!bg-emerald-600' : '!bg-teal-600 hover:!bg-teal-700' }}">
+                    <span wire:loading.remove wire:target="kirim,kirimDariRantai">
+                        <span class="inline-flex items-center gap-1.5">
+                            <x-satu-sehat.ikon-tombol :selesai="$keadaan->terkirim" :jenis="$nomorUrut !== '' ? 'kirim' : 'finish'" />
+                            {{ $keadaan->labelTombol }}
+                        </span>
+                    </span>
+                    <span wire:loading wire:target="kirim,kirimDariRantai"><x-loading />...</span>
+                </x-primary-button>
+            </div>
+
+            <x-satu-sehat.pratinjau :terbuka="$pratinjauTerbuka" :baris="$pratinjau"
+                kosong="Belum ada data yang akan dikirim — lihat pesan saat menekan Kirim." />
+        </div>
+    @endif
+</div>

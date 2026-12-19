@@ -7,7 +7,7 @@ namespace App\Services\SatuSehat;
 // │ Jalur       : RJ (UGD/RI menyusul saat layanannya dipindah)
 // │ Arah data   : HasilKirim tiap langkah → RSTXN_SATUSEHAT_KIRIMS (satu baris per jalur+kunjungan+langkah,
 // │               ditimpa) → Monitoring Pengiriman SATUSEHAT, tab Status Kirim
-// │ Dipakai oleh: LayananKirimRj::jalankanDenganKunci() (tombol manual + worker), job KirimLangkahRj (MENUNGGU/GAGAL akhir)
+// │ Dipakai oleh: MesinKirim::jalankan() (kartu, worker, Kirim Ulang), job KirimSatuSehatRj (MENUNGGU/GAGAL akhir)
 // │ Catatan     : TIDAK PERNAH melempar — tabel belum dipasang / Oracle sibuk = dilewati + log.
 // │               Sumber kebenaran "sudah terkirim" tetap node `satusehat` di JSON kunjungan.
 // │               DDL: docs/ddl-satusehat-kirim.sql
@@ -40,7 +40,7 @@ final class StatusKirimSatuSehat
      * Catat hasil satu langkah. Hasil "sedang dikirim proses lain" tidak dicatat — itu bukan hasil.
      * Sumber dibaca dari cara proses berjalan: worker antrean = konsol (OTOMATIS), tombol = web (MANUAL).
      */
-    public static function catat(string $jalur, string $noKunjungan, string $langkah, HasilKirim $hasilKirim): void
+    public static function catat(string $jalur, string $noKunjungan, string $langkahKirim, HasilKirim $hasilKirim): void
     {
         if ($hasilKirim->sedangDikirim) {
             return;
@@ -50,7 +50,7 @@ final class StatusKirimSatuSehat
         $status = $hasilKirim->berhasil ? self::BERHASIL : self::GAGAL;
         $jenisGagal = $hasilKirim->berhasil ? null : ($hasilKirim->bolehDiulang ? self::JENIS_SEMENTARA : self::JENIS_DATA);
 
-        self::timpaAtauSisipkan($jalur, $noKunjungan, $langkah, [
+        self::timpaAtauSisipkan($jalur, $noKunjungan, $langkahKirim, [
             'status' => $status,
             'jenis_gagal' => $jenisGagal,
             'pesan' => self::teksLatin1($hasilKirim->pesan),
@@ -61,18 +61,18 @@ final class StatusKirimSatuSehat
     }
 
     /** Antrean akan mencoba ulang langkah yang baru gagal sementara pada $jadwalUlang. */
-    public static function tandaiMenunggu(string $jalur, string $noKunjungan, string $langkah, Carbon $jadwalUlang): void
+    public static function tandaiMenunggu(string $jalur, string $noKunjungan, string $langkahKirim, Carbon $jadwalUlang): void
     {
-        self::timpaAtauSisipkan($jalur, $noKunjungan, $langkah, [
+        self::timpaAtauSisipkan($jalur, $noKunjungan, $langkahKirim, [
             'status' => self::MENUNGGU,
             'ulang_berikut' => $jadwalUlang,
         ], false);
     }
 
     /** Antrean berhenti mencoba (jatah percobaan habis / job dibatalkan) — pesan terakhir dipertahankan. */
-    public static function tandaiGagalAkhir(string $jalur, string $noKunjungan, string $langkah, string $pesan): void
+    public static function tandaiGagalAkhir(string $jalur, string $noKunjungan, string $langkahKirim, string $pesan): void
     {
-        self::timpaAtauSisipkan($jalur, $noKunjungan, $langkah, [
+        self::timpaAtauSisipkan($jalur, $noKunjungan, $langkahKirim, [
             'status' => self::GAGAL,
             'jenis_gagal' => self::JENIS_SEMENTARA,
             'pesan' => self::teksLatin1($pesan),
@@ -100,10 +100,10 @@ final class StatusKirimSatuSehat
      * @param  array<string, mixed> $nilaiKolom
      * @param  bool $hitungPercobaan true = hasil kirim baru (PERCOBAAN + 1); false = hanya ubah status
      */
-    private static function timpaAtauSisipkan(string $jalur, string $noKunjungan, string $langkah, array $nilaiKolom, bool $hitungPercobaan): void
+    private static function timpaAtauSisipkan(string $jalur, string $noKunjungan, string $langkahKirim, array $nilaiKolom, bool $hitungPercobaan): void
     {
         try {
-            $kunciBaris = ['jalur' => $jalur, 'no_kunjungan' => (int) $noKunjungan, 'langkah' => $langkah];
+            $kunciBaris = ['jalur' => $jalur, 'no_kunjungan' => (int) $noKunjungan, 'langkah' => $langkahKirim];
             $sekarang = Carbon::now();
 
             $nilaiKolomTimpa = $nilaiKolom + ['waktu_terakhir' => $sekarang];
@@ -129,7 +129,7 @@ final class StatusKirimSatuSehat
                 DB::table(self::TABEL)->where($kunciBaris)->update($nilaiKolomTimpa);
             }
         } catch (\Throwable $exception) {
-            Log::warning("SATUSEHAT status kirim {$jalur}:{$noKunjungan}:{$langkah} tidak tercatat — " . mb_substr($exception->getMessage(), 0, 200));
+            Log::warning("SATUSEHAT status kirim {$jalur}:{$noKunjungan}:{$langkahKirim} tidak tercatat — " . mb_substr($exception->getMessage(), 0, 200));
         }
     }
 }

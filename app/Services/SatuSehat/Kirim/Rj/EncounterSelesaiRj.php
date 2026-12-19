@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Services\SatuSehat\Kirim\Rj;
+
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 2. Encounter → PUT finished (diagnosis DD/CC, dischargeDisposition, period.end)
+// │ Jalur       : RJ
+// │ Arah data   : taskId7 → taskId5 → Jam Datang UGD tujuan (period.end) · perencanaan.tindakLanjut
+// │               (cara keluar) · satusehat.conditionIds / chiefComplaintId (diagnosis)
+// │ Urutan kirim: sesudah Condition (Rule 10457), sebelum resume medis
+// │ Dipakai oleh: kartu umum (kartu penutup modal) — MANUAL. Sengaja tidak dipicu antrean (keputusan user
+// │               2026-12-19: selesai di task 5 tanpa obat / task 7 dengan obat, cara otomatisnya masih dicari).
+// └─────────────────────────────────────────────────────────────────────────
+
+use App\Services\SatuSehat\HasilKirim;
+use App\Services\SatuSehat\Kirim\KeadaanKartu;
+use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Support\Terminologi\B01EncounterNovelty;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
+
+/** Selesaikan Encounter RJ. Turunan EncounterRj: memakai kunci, key, dan kirimMasukRuang yang sama. */
+class EncounterSelesaiRj extends EncounterRj
+{
+    public function nama(): string
+    {
+        return 'encounter-selesai';
+    }
+
+    public function judul(): string
+    {
+        return 'Selesaikan Encounter';
+    }
+
+    public function keterangan(): string
+    {
+        return 'Update status encounter menjadi finished.';
+    }
+
+    public function kirim(KonteksKirim $konteks): HasilKirim
+    {
+        $encounterId = (string) $konteks->satuSehat('encounterId', '');
+        if ($encounterId === '') {
+            throw new \DomainException('Encounter belum dibuat.');
+        }
+        if ($konteks->satuSehat('encounterFinished')) {
+            return HasilKirim::info('Encounter sudah finished.');
+        }
+        // Encounter.diagnosis wajib (Rule 10457) — tolak lebih dulu, jangan kirim lalu pasti ditolak.
+        $conditionIdList = $konteks->satuSehat('conditionIds', []);
+        if (empty($conditionIdList)) {
+            throw new \DomainException('Kirim Diagnosa (Condition) dulu — SATUSEHAT mewajibkan Encounter.diagnosis saat finish.');
+        }
+
+        $data = $konteks->dataKunjungan;
+        $transfer = $this->sumberDataRj->transferKeUgd($konteks->noKunjungan);
+        $waktuSelesai = $this->waktuSelesai($data, $transfer);
+        if ($waktuSelesai === '') {
+            throw new \DomainException($transfer !== null
+                ? "Pasien dipindah ke UGD #{$transfer['noKunjunganUgd']}, tapi Jam Datang di Pengkajian Perawat UGD belum diisi — Encounter RJ tidak di-finish (jam sekarang tidak relevan)."
+                : 'Jam selesai layanan (task 7 / task 5) belum tercatat — Encounter tidak di-finish (jam sekarang tidak relevan).');
+        }
+
+        // Belum masuk ruang periksa: lengkapi dulu. TaskId4 kosong → cadangan jam daftar + peringatan.
+        $catatanMasukRuang = '';
+        if (!$konteks->satuSehat('encounterInProgress')) {
+            $jamMasukRuang = $this->sumberDataRj->jamMasukRuang($data);
+            if ($jamMasukRuang === '') {
+                $jamMasukRuang = (string) ($data['rjDate'] ?? '');
+                $catatanMasukRuang = ' Catatan: TaskId4 kosong, jam masuk ruang periksa = jam daftar.';
+            }
+            $this->kirimMasukRuang($konteks, $jamMasukRuang,
+                $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan (rj_date)'),
+                $this->sumberDataRj->ihsPoli($data));
+        }
+
+        // statusHistory tiap entri wajib start+end (Rule 10122) — dirapikan di trait.
+        $encounter = $this->siapkanFinishEncounter(
+            $this->getEncounter($encounterId),
+            $this->sumberDataRj->tanggal($waktuSelesai, 'Jam selesai layanan')->toIso8601String(),
+            $conditionIdList,
+            $konteks->satuSehat('chiefComplaintId')
+        );
+        $caraKeluar = $this->caraKeluar($data, $transfer);
+        if ($caraKeluar !== null) {
+            $encounter['hospitalization']['dischargeDisposition'] = $caraKeluar;
+        }
+        $kebaruan = $konteks->satuSehat('kebaruan') ?? B01EncounterNovelty::rawatJalan($data);
+        $this->makeRequest('put', "Encounter/{$encounterId}", $this->pasangKebaruan($encounter, $kebaruan));
+        $konteks->simpan(['encounterFinished' => true, 'kebaruan' => $kebaruan]);
+
+        if ($caraKeluar === null) {
+            return HasilKirim::peringatan('Encounter finished, tapi TANPA cara keluar: Tindak Lanjut di Perencanaan belum diisi.' . $catatanMasukRuang);
+        }
+        $pesan = 'Encounter finished — cara keluar: ' . $caraKeluar['text'] . '.' . $catatanMasukRuang;
+
+        return $catatanMasukRuang === '' ? HasilKirim::sukses($pesan) : HasilKirim::peringatan($pesan);
+    }
+
+    public function pratinjau(KonteksKirim $konteks): array
+    {
+        $data = $konteks->dataKunjungan;
+        $transfer = $this->sumberDataRj->transferKeUgd($konteks->noKunjungan);
+        $caraKeluar = $this->caraKeluar($data, $transfer);
+
+        return [
+            ['label' => 'Jam selesai (period.end)', 'nilai' => $this->waktuSelesai($data, $transfer) ?: '(KOSONG — Finish akan ditolak)',
+             'ket' => 'task 7 → task 5 → Jam Datang UGD tujuan'],
+            ['label' => 'Diagnosa (Encounter.diagnosis)', 'nilai' => count($konteks->satuSehat('conditionIds', [])) . ' Condition terkirim'],
+            ['label' => 'Cara keluar', 'nilai' => $caraKeluar['text'] ?? '(kosong — isi Tindak Lanjut di Perencanaan EMR)'],
+        ];
+    }
+
+    public function keadaan(KonteksKirim $konteks): KeadaanKartu
+    {
+        $selesai = (bool) $konteks->satuSehat('encounterFinished');
+        $caraKeluar = $this->caraKeluar($konteks->dataKunjungan, $this->sumberDataRj->transferKeUgd($konteks->noKunjungan));
+
+        return new KeadaanKartu(
+            tampil: (string) $konteks->satuSehat('encounterId', '') !== '',   // baru muncul setelah Encounter ada
+            terkirim: $selesai,
+            labelTombol: $selesai ? 'Selesai' : 'Finish',
+            catatanList: [$caraKeluar !== null
+                ? KeadaanKartu::catatan('Cara keluar: ' . $caraKeluar['text'])
+                : KeadaanKartu::catatan('Cara keluar kosong — isi Tindak Lanjut di Perencanaan EMR dulu.', 'peringatan')],
+        );
+    }
+
+    /** Jam layanan berakhir, bukan jam klik: task 7 → task 5 → jam tiba di IGD bila dipindah ke UGD. */
+    private function waktuSelesai(array $data, ?array $transfer): string
+    {
+        $taskIdPelayanan = $data['taskIdPelayanan'] ?? [];
+
+        return trim((string) ($taskIdPelayanan['taskId7'] ?? '')) ?: trim((string) ($taskIdPelayanan['taskId5'] ?? ''))
+            ?: (string) ($transfer['jamDatang'] ?? '');
+    }
+
+    /** Transfer ke UGD mengalahkan Tindak Lanjut; kosong = tidak diisi (jangan menebak). */
+    private function caraKeluar(array $data, ?array $transfer): ?array
+    {
+        if ($transfer !== null) {
+            return B02EncounterDischargeDisposition::pindahKeIgd($transfer['noKunjunganUgd']);
+        }
+        $tindakLanjut = $data['perencanaan']['tindakLanjut'] ?? [];
+
+        return B02EncounterDischargeDisposition::rawatJalan($tindakLanjut['tindakLanjut'] ?? null, $tindakLanjut['keteranganTindakLanjut'] ?? null);
+    }
+}
