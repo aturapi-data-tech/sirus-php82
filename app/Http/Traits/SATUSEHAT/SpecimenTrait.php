@@ -2,6 +2,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 4. Penunjang → Specimen (jenis sampel lab)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : order lab dari pemanggil → postSpecimen() POST · getSpecimen() / searchSpecimen() GET
+// │ Menunjuk ke : Patient (subject) · ServiceRequest (request) · Organization (identifier.assigner)
+// │ Urutan kirim: sesudah ServiceRequest lab; sebelum Observation hasil & DiagnosticReport
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-lab
+// │ Catatan     : jenis sampel dari pemanggil (Lab RJ: App\Support\Terminologi\D01SpecimenJenisLab); collection.method opsional
+// └─────────────────────────────────────────────────────────────────────────
+
 use Carbon\Carbon;
 
 trait SpecimenTrait
@@ -49,19 +59,21 @@ trait SpecimenTrait
             ],
             'collection'   => [
                 'collectedDateTime' => $data['collection']['collectedDateTime'] ?? throw new \RuntimeException('Specimen.collectedDateTime: tanggal tidak dikirim dari data — tidak diisi jam sekarang.'),
-                'method' => [
-                    'coding' => [[
-                        'system'  => $data['collection']['method']['system'],
-                        'code'    => $data['collection']['method']['code'],
-                        'display' => $data['collection']['method']['display'],
-                    ]]
-                ],
             ],
             'receivedTime' => $data['receivedTime'] ?? throw new \RuntimeException('Specimen.receivedTime: tanggal tidak dikirim dari data — tidak diisi jam sekarang.'),
             'request'      => array_map(function ($ref) {
                 return ['reference' => $ref];
             }, $data['request'] ?? []),
         ];
+
+        // collection.method opsional (0..1): dikirim hanya bila pemanggil memberikannya — objek kosong ditolak validator.
+        if (!empty($data['collection']['method'])) {
+            $payload['collection']['method'] = ['coding' => [[
+                'system'  => $data['collection']['method']['system'],
+                'code'    => $data['collection']['method']['code'],
+                'display' => $data['collection']['method']['display'],
+            ]]];
+        }
 
         return $payload;
     }

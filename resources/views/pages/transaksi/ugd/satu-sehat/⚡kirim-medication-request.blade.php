@@ -1,5 +1,10 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-medication-request.blade.php
+// SATUSEHAT · Peta 5. Obat → MedicationRequest (KFA)
+//   Sumber  : datadaftarugd_json.eresep (non-racikan & racikan)
+//   Kirim   : MedicationRequestTrait::createMedicationRequest + E01MedicationKfa / E02MedicationCompoundKfa → POST MedicationRequest
+//             · disimpan di satusehat.medicationRequestIds/medicationRequestItems
+//   Urutan  : sesudah procedure; WAJIB sebelum medication-dispense & telaah-resep
 // Step 5: Kirim Resep Obat (MedicationRequest, KFA). Sumber: dataDaftarUGD['eresep'].
 
 use Livewire\Component;
@@ -10,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\SATUSEHAT\MedicationRequestTrait;
 use App\Support\EresepJson;
-use App\Support\Terminologi\ObatKfa;
-use App\Support\Terminologi\RacikanKfa;
+use App\Support\Terminologi\E01MedicationKfa;
+use App\Support\Terminologi\E02MedicationCompoundKfa;
 
 new class extends Component {
     use EmrUGDTrait, MedicationRequestTrait;
@@ -32,7 +37,7 @@ new class extends Component {
     }
 
     /**
-     * Isi yang AKAN dikirim, memanggil ObatKfa::nonRacikanList() yang SAMA dengan
+     * Isi yang AKAN dikirim, memanggil E01MedicationKfa::nonRacikanList() yang SAMA dengan
      * kirim(). Obat TANPA productId sengaja ikut dihitung dan dilaporkan sebagai
      * baris tersendiri: itu justru yang paling perlu dilihat petugas, karena obat
      * tersebut TIDAK akan berangkat dan tak ada pesan error apa pun untuknya.
@@ -48,7 +53,7 @@ new class extends Component {
         $tanpaKfa = 0;
         $baris = [];
 
-        foreach (ObatKfa::nonRacikanList($data, $tanpaKfa) as $urutan => $obat) {
+        foreach (E01MedicationKfa::nonRacikanList($data, $tanpaKfa) as $urutan => $obat) {
             $baris[] = [
                 'label' => 'Obat ' . ($urutan + 1),
                 'nilai' => (string) ($obat['display'] ?? '-'),
@@ -103,12 +108,12 @@ new class extends Component {
         $this->count = count($satuSehat['medicationRequestIds'] ?? []);
         // Racikan dikirim sebagai compound bila SEMUA bahannya bisa dipetakan ke
         // KFA; sisanya dilaporkan di kartu supaya tak hilang diam-diam.
-        $ringkasRacikan = RacikanKfa::ringkas($data);
+        $ringkasRacikan = E02MedicationCompoundKfa::ringkas($data);
         $this->racikanSiap = $ringkasRacikan['siap'];
         $this->racikanTakSiap = $ringkasRacikan['takSiap'];
 
         $tanpaKfa = 0;
-        $this->siapKirim = count(ObatKfa::nonRacikanList($data, $tanpaKfa));
+        $this->siapKirim = count(E01MedicationKfa::nonRacikanList($data, $tanpaKfa));
         $this->obatTanpaKfa = $tanpaKfa;
     }
 
@@ -162,8 +167,8 @@ new class extends Component {
             $patientName = $dataUGD['regName'] ?? '';
 
             $obatTanpaKfa = 0;
-            $obatList = ObatKfa::nonRacikanList($dataUGD, $obatTanpaKfa);
-            $racikanList = RacikanKfa::grupList($dataUGD);
+            $obatList = E01MedicationKfa::nonRacikanList($dataUGD, $obatTanpaKfa);
+            $racikanList = E02MedicationCompoundKfa::grupList($dataUGD);
             $adaRacikanSiap = array_filter($racikanList, fn($grup) => $grup['siap']) !== [];
 
             if (empty($obatList) && !$adaRacikanSiap) {
@@ -231,7 +236,7 @@ new class extends Component {
                     'registrationId' => "RACIKAN-{$itemIdRacikan}", 'orgId' => $orgId,
                     'medContainedId' => "med-{$itemIdRacikan}",
                     'medicationCode' => '', 'medicationDisplay' => $namaRacikan,
-                    'ingredient' => RacikanKfa::fhirIngredient($grup['bahanList']),
+                    'ingredient' => E02MedicationCompoundKfa::fhirIngredient($grup['bahanList']),
                     'medicationFormCode' => 'BS066', 'medicationFormDisplay' => 'Tablet',
                     'medicationTypeCode' => 'SD', 'medicationTypeDisplay' => 'Compound',
                     'prescriptionId' => $rjNo, 'prescriptionItemId' => $itemIdRacikan,

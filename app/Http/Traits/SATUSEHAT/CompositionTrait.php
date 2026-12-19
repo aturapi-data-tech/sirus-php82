@@ -2,8 +2,20 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 7. Dokumen → Composition (Resume Medis)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : node JSON `satusehat` kunjungan (id resource yang sudah terkirim)
+// │               → buildComposition() / createComposition() → POST Composition
+// │ Menunjuk ke : Patient (subject) · Practitioner (author, attester) · Organization
+// │               (custodian) · Encounter (encounter) · resource kunjungan (section.entry)
+// │ Urutan kirim: PALING AKHIR, sesudah Encounter `finished`
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-resume-medis
+// │ Terminologi : G01CompositionResumeMedis (susunan section per jalur)
+// └─────────────────────────────────────────────────────────────────────────
+
 use Carbon\Carbon;
-use App\Support\Terminologi\ResumeMedisSection;
+use App\Support\Terminologi\G01CompositionResumeMedis;
 
 /**
  * Composition — Resume Medis SATUSEHAT (playbook Bab 28, docs/satusehat-api.md §9.4).
@@ -43,7 +55,7 @@ trait CompositionTrait
      *  - status       (string) default 'final'
      *  - jalur        (string) 'rj'|'ugd' — menentukan Composition.type DAN susunan section
      *  - date         (string) ISO; default sekarang UTC
-     *  - entri        (array)  slug ResumeMedisSection => list referensi ('Condition/xxx')
+     *  - entri        (array)  slug G01CompositionResumeMedis => list referensi ('Condition/xxx')
      *  - narasi       (string) isi section Perjalanan Kunjungan (teks biasa/XHTML)
      *  - attesterMode (string) opsional — playbook menandainya wajib, tapi nilainya
      *    belum dikonfirmasi; hanya disertakan bila pemanggil mengisinya.
@@ -57,8 +69,8 @@ trait CompositionTrait
         $payload = [
             'resourceType' => 'Composition',
             'status' => $data['status'] ?? 'final',
-            'type' => ['coding' => [ResumeMedisSection::tipeDokumen($jalur)]],
-            'category' => [['coding' => [ResumeMedisSection::kategoriDokumen()]]],
+            'type' => ['coding' => [G01CompositionResumeMedis::tipeDokumen($jalur)]],
+            'category' => [['coding' => [G01CompositionResumeMedis::kategoriDokumen()]]],
             'subject' => array_filter([
                 'reference' => 'Patient/' . $data['patientId'],
                 'display' => $data['patientName'] ?? null,
@@ -119,13 +131,13 @@ trait CompositionTrait
     public function sectionCompositionKosong(array $entri, string $narasi = '', string $jalur = 'rj'): array
     {
         $kosong = [];
-        foreach (ResumeMedisSection::daftarKunci($jalur) as $kunci) {
-            $terisi = $kunci === ResumeMedisSection::KUNCI_NARATIF
+        foreach (G01CompositionResumeMedis::daftarKunci($jalur) as $kunci) {
+            $terisi = $kunci === G01CompositionResumeMedis::KUNCI_NARATIF
                 ? trim($narasi) !== ''
                 : $this->bersihkanReferensi($entri[$kunci] ?? []) !== [];
 
             if (!$terisi) {
-                $kosong[] = ResumeMedisSection::judulKunci($kunci, $jalur);
+                $kosong[] = G01CompositionResumeMedis::judulKunci($kunci, $jalur);
             }
         }
 
@@ -136,7 +148,7 @@ trait CompositionTrait
     {
         $section = [];
 
-        foreach (ResumeMedisSection::daftar($jalur) as $definisi) {
+        foreach (G01CompositionResumeMedis::daftar($jalur) as $definisi) {
             if (!empty($definisi['anak'])) {
                 $anakTerisi = [];
                 foreach ($definisi['anak'] as $anak) {

@@ -7,9 +7,10 @@ use Livewire\WithFileUploads;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
+use App\Http\Traits\SATUSEHAT\PractitionerTrait;
 
 new class extends Component {
-    use WithFileUploads, WithRenderVersioningTrait;
+    use WithFileUploads, WithRenderVersioningTrait, PractitionerTrait;
 
     public string $formMode = 'create';
     public bool $isFormLocked = false;
@@ -25,6 +26,11 @@ new class extends Component {
     public string $password = '';
     public string $password_confirmation = '';
     public string $myuser_sip = '';
+
+    /* ── NIK + IHS Practitioner SATUSEHAT — nakes non-dokter (apoteker, gizi, perawat, penunjang).
+          Pola rsmst_doctors.dr_nik/dr_uuid; dipakai App\Support\IhsPetugas. ── */
+    public string $myuser_nik = '';
+    public string $myuser_ihs = '';
 
     /* ── Profesi klinis tetap (TTD CPPT/SBAR) — utk user multi-role; '' = otomatis ikut role pertama ── */
     public string $myuser_profesi = '';
@@ -82,6 +88,8 @@ new class extends Component {
         $this->myuser_name = $user->myuser_name ?? '';
         $this->email = $user->email ?? '';
         $this->myuser_sip = $user->myuser_sip ?? '';
+        $this->myuser_nik = $user->myuser_nik ?? '';
+        $this->myuser_ihs = $user->myuser_ihs ?? '';
         $this->myuser_profesi = $user->myuser_profesi ?? '';
         $this->active_status = (string) ($user->active_status ?? '1');
         $this->existing_ttd_image = $user->myuser_ttd_image ?? null;
@@ -132,6 +140,8 @@ new class extends Component {
             'myuser_name' => 'required|string|max:100',
             'email' => 'required|email|max:100|unique:users,email',
             'myuser_sip' => 'nullable|string|max:50',
+            'myuser_nik' => 'nullable|digits:16',
+            'myuser_ihs' => 'nullable|string|max:50',
             'myuser_profesi' => 'nullable|in:Dokter,Perawat,Apoteker,Gizi',
             'active_status' => 'required|in:0,1',
             'emp_id' => 'nullable|string|max:20',
@@ -172,6 +182,8 @@ new class extends Component {
             'myuser_ttd_image.file' => ':attribute harus berupa berkas.',
             'myuser_ttd_image.mimes' => ':attribute harus berjenis :values.',
             'myuser_profesi.in' => ':attribute tidak valid.',
+            'myuser_nik.digits' => ':attribute harus 16 digit angka.',
+            'myuser_ihs.max' => ':attribute maksimal :max karakter.',
         ];
     }
 
@@ -183,6 +195,8 @@ new class extends Component {
             'email' => 'Email',
             'password' => 'Password',
             'myuser_sip' => 'SIP',
+            'myuser_nik' => 'NIK',
+            'myuser_ihs' => 'IHS SATUSEHAT',
             'myuser_profesi' => 'Profesi Klinis',
             'emp_id' => 'EMP ID Karyawan',
             'myuser_ttd_image' => 'Gambar TTD',
@@ -209,6 +223,8 @@ new class extends Component {
                     'name' => $this->myuser_name,
                     'email' => $this->email,
                     'myuser_sip' => $this->myuser_sip,
+                    'myuser_nik' => trim($this->myuser_nik) ?: null,
+                    'myuser_ihs' => trim($this->myuser_ihs) ?: null,
                     'myuser_profesi' => $this->myuser_profesi ?: null,
                     'active_status' => $this->active_status,
                     'emp_id' => $this->emp_id ?: null,
@@ -296,6 +312,43 @@ new class extends Component {
 
     /* ── Close & reset ── */
 
+    /**
+     * Ambil IHS Practitioner dari SATUSEHAT lewat NIK (search-only, pola master dokter UpdateDoctorUuid).
+     * Practitioner tidak bisa dibuat lewat API — nakes harus sudah terdaftar (SISDMK/SATUSEHAT).
+     * Hanya mengisi isian; tersimpan saat Simpan.
+     */
+    public function ambilIhsDariNik(): void
+    {
+        $nik = trim($this->myuser_nik);
+        if (!preg_match('/^\d{16}$/', $nik)) {
+            $this->addError('myuser_nik', 'Isi NIK 16 digit dulu.');
+            return;
+        }
+        $this->resetErrorBag('myuser_nik');
+
+        try {
+            $this->initializeSatuSehat();
+            $idList = collect($this->searchPractitioner(['nik' => $nik])['entry'] ?? [])->pluck('resource.id')->filter()->values();
+
+            if ($idList->isEmpty()) {
+                $this->dispatch('toast', type: 'warning', message: "Tidak ada nakes di SATUSEHAT dengan NIK {$nik}. Pastikan sudah terdaftar di SISDMK/SATUSEHAT.");
+                return;
+            }
+            if ($this->myuser_ihs !== '' && $idList->contains($this->myuser_ihs)) {
+                $this->dispatch('toast', type: 'info', message: 'IHS sudah sesuai dengan data SATUSEHAT.');
+                return;
+            }
+
+            $ihsLama = $this->myuser_ihs;
+            $this->myuser_ihs = (string) $idList->first();
+            $this->dispatch('toast', type: 'success', message: $ihsLama === ''
+                ? "IHS diisi {$this->myuser_ihs}. Tekan Simpan untuk menyimpan."
+                : "IHS lama ({$ihsLama}) tidak ditemukan; diganti {$this->myuser_ihs}. Tekan Simpan untuk menyimpan.");
+        } catch (\Throwable $exception) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal mengambil IHS: ' . $exception->getMessage());
+        }
+    }
+
     public function closeModal(): void
     {
         $this->resetValidation();
@@ -312,7 +365,7 @@ new class extends Component {
         $this->existing_ttd_image = null;
         $this->emp_id = null;
         $this->emp_name = null;
-        $this->reset(['myuser_code', 'myuser_name', 'email', 'password', 'password_confirmation', 'myuser_sip', 'myuser_profesi', 'active_status', 'myuser_ttd_image']);
+        $this->reset(['myuser_code', 'myuser_name', 'email', 'password', 'password_confirmation', 'myuser_sip', 'myuser_nik', 'myuser_ihs', 'myuser_profesi', 'active_status', 'myuser_ttd_image']);
     }
 };
 ?>
@@ -402,6 +455,36 @@ new class extends Component {
                                 <x-input-error :messages="$errors->get('myuser_sip')" class="mt-1" />
                                 <p class="mt-1 text-xs text-muted dark:text-gray-400">
                                     🩺 Kosongkan jika user bukan dokter.
+                                </p>
+                            </div>
+
+                            {{-- NIK + IHS SATUSEHAT — nakes non-dokter (apoteker, gizi, perawat, penunjang) --}}
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div>
+                                    <x-input-label value="NIK" class="mb-1" />
+                                    <x-text-input wire:model="myuser_nik" class="w-full" placeholder="16 digit" maxlength="16"
+                                        :error="$errors->has('myuser_nik')" />
+                                    <x-input-error :messages="$errors->get('myuser_nik')" class="mt-1" />
+                                </div>
+                                <div>
+                                    <x-input-label value="IHS SATUSEHAT (Practitioner)" class="mb-1" />
+                                    <div class="flex gap-1">
+                                        <x-text-input wire:model="myuser_ihs" class="w-full" placeholder="Ambil dari NIK"
+                                            :error="$errors->has('myuser_ihs')" />
+                                        <x-primary-button type="button" wire:click.prevent="ambilIhsDariNik"
+                                            wire:loading.attr="disabled" wire:target="ambilIhsDariNik"
+                                            title="Ambil IHS dari SATUSEHAT berdasarkan NIK" class="!px-3 shrink-0">
+                                            <span wire:loading.remove wire:target="ambilIhsDariNik">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                                            </span>
+                                            <span wire:loading wire:target="ambilIhsDariNik"><x-loading /></span>
+                                        </x-primary-button>
+                                    </div>
+                                    <x-input-error :messages="$errors->get('myuser_ihs')" class="mt-1" />
+                                </div>
+                                <p class="text-xs sm:col-span-2 text-muted dark:text-gray-400">
+                                    Untuk nakes non-dokter (apoteker, gizi, perawat, penunjang) supaya tercatat sebagai PPA di SATUSEHAT
+                                    (mis. penelaah resep). Dokter cukup di Master Dokter.
                                 </p>
                             </div>
 

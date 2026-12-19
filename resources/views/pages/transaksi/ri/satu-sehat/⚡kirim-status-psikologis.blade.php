@@ -1,8 +1,12 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-status-psikologis.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation (survey, LOINC 8693-4)
+//   Sumber  : datadaftarri_json: AnamnesaRi::statusEmosional (Pengkajian Awal perawat)
+//   Kirim   : ObservationTrait::createObservation + C04ObservationStatusPsikologis → POST Observation · disimpan di satusehat.statusPsikologisIds
+//   Urutan  : #21 sesudah Encounter
 // Kirim Pemeriksaan Psikologis (Observation survey) — RI, Playbook RI bab 5b (port RJ bab 5).
 // Sumber: Pengkajian Awal perawat — status emosional (satu pilihan, AnamnesaRi::statusEmosional) →
-// StatusPsikologisMap::aktifRi(): code LOINC 8693-4 Mental status, value SNOMED. "Lainnya" tak berkode →
+// C04ObservationStatusPsikologis::aktifRi(): code LOINC 8693-4 Mental status, value SNOMED. "Lainnya" tak berkode →
 // tidak dikirim. Hasil: satusehat.statusPsikologisIds = [key => id]. OPSIONAL.
 
 use Livewire\Component;
@@ -12,7 +16,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
-use App\Support\Terminologi\StatusPsikologisMap;
+use App\Support\Terminologi\C04ObservationStatusPsikologis;
 use App\Support\AnamnesaRi;
 
 new class extends Component {
@@ -45,7 +49,7 @@ new class extends Component {
         $data = $this->findDataRI($this->riHdrNo);
         $terkirim = $data['satusehat']['statusPsikologisIds'] ?? [];
 
-        return collect(StatusPsikologisMap::aktifRi(AnamnesaRi::statusEmosional($data)[0]))
+        return collect(C04ObservationStatusPsikologis::aktifRi(AnamnesaRi::statusEmosional($data)[0]))
             ->map(fn($peta, $kunci) => [
                 'label' => $peta['label'],
                 'nilai' => 'SNOMED ' . $peta['code'],
@@ -84,7 +88,7 @@ new class extends Component {
         $satuSehat = $data['satusehat'] ?? [];
         $this->hasEncounter = !empty($satuSehat['encounterId']);
         $this->count = count($satuSehat['statusPsikologisIds'] ?? []);
-        $this->jumlahTarget = count(StatusPsikologisMap::aktifRi(AnamnesaRi::statusEmosional($data)[0]));
+        $this->jumlahTarget = count(C04ObservationStatusPsikologis::aktifRi(AnamnesaRi::statusEmosional($data)[0]));
     }
 
     public function kirimForCurrent(): void
@@ -125,8 +129,8 @@ new class extends Component {
 
             [$kunciEmosional, $labelEmosional] = AnamnesaRi::statusEmosional($dataRI);
             $terkirim = $satuSehat['statusPsikologisIds'] ?? [];
-            $belumTerkirim = array_diff_key(StatusPsikologisMap::aktifRi($kunciEmosional), $terkirim);
-            if (StatusPsikologisMap::aktifRi($kunciEmosional) === []) { $this->dispatch('toast', type: 'info', message: ($kunciEmosional === '' ? 'Status emosional belum diisi di Pengkajian Awal' : 'Status emosional "' . $labelEmosional . '" tak punya kode SNOMED') . ' (opsional) — dilewati.'); return; }
+            $belumTerkirim = array_diff_key(C04ObservationStatusPsikologis::aktifRi($kunciEmosional), $terkirim);
+            if (C04ObservationStatusPsikologis::aktifRi($kunciEmosional) === []) { $this->dispatch('toast', type: 'info', message: ($kunciEmosional === '' ? 'Status emosional belum diisi di Pengkajian Awal' : 'Status emosional "' . $labelEmosional . '" tak punya kode SNOMED') . ' (opsional) — dilewati.'); return; }
             if ($belumTerkirim === []) { $this->dispatch('toast', type: 'info', message: 'Status psikologis sudah pernah dikirim.'); return; }
 
             $patientId = $this->getPatientIHS($dataRI['regNo'] ?? '');
@@ -145,7 +149,7 @@ new class extends Component {
                         'performerId'   => $performerId,
                         'effectiveDate' => $waktuIso,
                         'category'      => [['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/observation-category', 'code' => 'survey', 'display' => 'Survey']]]],
-                        'code'          => StatusPsikologisMap::CODE,
+                        'code'          => C04ObservationStatusPsikologis::CODE,
                         'valueCodeableConcept' => ['system' => 'http://snomed.info/sct', 'code' => $peta['code'], 'display' => $peta['display'],
                             'text' => $peta['label'] . ($catatan !== '' ? ' — ' . $catatan : '')],
                     ]);

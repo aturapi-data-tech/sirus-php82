@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use App\Http\Traits\BPJS\AntrianTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Support\TaskIdAntrean;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 /**
  * KOMPONEN AKSI Batal antrian RJ (TaskId99) — berisi fungsi.
@@ -146,6 +147,12 @@ new class extends Component {
                     TaskIdAntrean::keterangan(99, $existingData['taskIdPelayanan']['taskId99'] ?? '-', $kodeBpjs),
                 );
             });
+
+            // SATUSEHAT: Encounter yang sudah terkirim ikut dibatalkan (cancelled) lewat antrean; belum terkirim =
+            // tidak ada yang perlu dikirim. Antrean mati → kartu Encounter tampil kuning "Perlu dibatalkan".
+            if (!empty($data['satusehat']['encounterId']) && !AntreanSatuSehat::jadwalkanKirimRj((string) $this->rjNo, 'encounter')) {
+                $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tak terjangkau — batalkan Encounter lewat kartu SATUSEHAT RJ.', title: 'SATUSEHAT');
+            }
 
             $this->dispatch('refresh-after-rj.saved');
         } catch (\RuntimeException $e) {

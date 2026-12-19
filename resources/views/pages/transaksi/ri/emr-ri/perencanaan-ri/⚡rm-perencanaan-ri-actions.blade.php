@@ -10,7 +10,7 @@ use Carbon\Carbon;
 use Livewire\Attributes\On;
 use Illuminate\Support\Str;
 use App\Support\Options\DischargePlanningOptions;
-use App\Support\Terminologi\DischargeDisposition;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
 use App\Support\NomorSuratKematian;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
 
@@ -45,7 +45,7 @@ new class extends Component {
     public array $formPelayanan = [];
     public array $formAlat = [];
 
-    // Opsi status pulang = SUMBER TUNGGAL di App\Support\Terminologi\DischargeDisposition::OPTIONS
+    // Opsi status pulang = SUMBER TUNGGAL di App\Support\Terminologi\B02EncounterDischargeDisposition::OPTIONS
     // (dipakai bareng cetak ringkasan pulang). Diisi saat mount().
     public array $tindakLanjutOptions = [];
 
@@ -60,7 +60,7 @@ new class extends Component {
     public function mount(?string $riHdrNo = null): void
     {
         $this->registerAreas(['modal-perencanaan-ri']);
-        $this->tindakLanjutOptions = DischargeDisposition::OPTIONS;
+        $this->tindakLanjutOptions = B02EncounterDischargeDisposition::OPTIONS;
 
         if (filled($riHdrNo)) {
             $this->open($riHdrNo);
@@ -97,7 +97,7 @@ new class extends Component {
                 'noSep' => '',
             ],
             // Kondisi saat keluar (bab 26) & prognosis (bab 23) — label pilihan; kode SNOMED tetap
-            // dari App\Support\Terminologi\KondisiPulang / Prognosis.
+            // dari App\Support\Terminologi\C09ConditionKondisiPulang / Prognosis.
             'kondisiPulang' => ['kondisiPulang' => ''],
             'prognosis' => ['prognosis' => '', 'keteranganPrognosis' => ''],
             'dischargePlanning' => [
@@ -354,7 +354,7 @@ new class extends Component {
 
         // Status pulang BPJS WAJIB — dulu tombol ini tetap jalan saat Tindak Lanjut belum dipilih dan
         // statusPulang terkirim kosong. statusPulang diturunkan ulang dari kode terpilih (sumber tunggal
-        // DischargeDisposition::OPTIONS) supaya tak bergantung pada hook yang mungkin tak terpicu.
+        // B02EncounterDischargeDisposition::OPTIONS) supaya tak bergantung pada hook yang mungkin tak terpicu.
         $opsiTerpilih = collect($this->tindakLanjutOptions)->firstWhere('tindakLanjutKode', (string) ($this->perencanaan['tindakLanjut']['tindakLanjut'] ?? ''));
         if ($opsiTerpilih === null) {
             $this->dispatch('toast', type: 'error', message: 'Pilih Tindak Lanjut dulu sebelum Update Pasien Pulang BPJS.');
@@ -633,7 +633,7 @@ new class extends Component {
     </x-border-form>
 
     {{-- ── KONDISI SAAT KELUAR & PROGNOSIS (Playbook RI bab 26 & 23) — dikirim ke Satu Sehat, kode SNOMED
-         tetap dari KondisiPulang / Prognosis (tanpa coding). Buka-tutup seperti RJ: tertutup, terbuka sendiri
+         tetap dari C09ConditionKondisiPulang / Prognosis (tanpa coding). Buka-tutup seperti RJ: tertutup, terbuka sendiri
          bila salah satunya sudah dipilih. ── --}}
     <x-border-form :title="__('Kondisi Saat Keluar & Prognosis')" :collapsible="true" padding="p-3"
         :open="filled($perencanaan['kondisiPulang']['kondisiPulang'] ?? null) || filled($perencanaan['prognosis']['prognosis'] ?? null)">
@@ -641,7 +641,7 @@ new class extends Component {
             <div>
                 <x-input-label value="Kondisi Saat Keluar" />
                 <div class="flex flex-wrap mt-1 gap-x-4 gap-y-1">
-                    @foreach (array_keys(\App\Support\Terminologi\KondisiPulang::OPTIONS) as $kondisi)
+                    @foreach (array_keys(\App\Support\Terminologi\C09ConditionKondisiPulang::OPTIONS) as $kondisi)
                         <x-radio-button :label="$kondisi" :value="$kondisi" name="kondisiPulang-ri"
                             wire:model.live="perencanaan.kondisiPulang.kondisiPulang" :disabled="$isFormLocked" />
                     @endforeach
@@ -650,7 +650,7 @@ new class extends Component {
             <div>
                 <x-input-label value="Prognosis" />
                 <div class="flex flex-wrap mt-1 gap-x-4 gap-y-1">
-                    @foreach (array_keys(\App\Support\Terminologi\Prognosis::OPTIONS) as $prognosis)
+                    @foreach (array_keys(\App\Support\Terminologi\C11ClinicalImpressionPrognosis::OPTIONS) as $prognosis)
                         <x-radio-button :label="$prognosis" :value="$prognosis" name="prognosis-ri"
                             wire:model.live="perencanaan.prognosis.prognosis" :disabled="$isFormLocked" />
                     @endforeach

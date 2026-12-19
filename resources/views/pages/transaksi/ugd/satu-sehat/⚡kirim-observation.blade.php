@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-observation.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation tanda vital (LOINC, vital-signs)
+//   Sumber  : datadaftarugd_json.pemeriksaan.tandaVital + pemeriksaan.nutrisi · observasi.observasiLanjutan.tandaVital[]
+//   Kirim   : ObservationTrait::createObservation + C01ObservationTandaVital → POST Observation · disimpan di satusehat.observationIds/observasiLanjutanIds
+//   Urutan  : sesudah condition
 // Kirim Tanda Vital (Observation, LOINC) — Playbook IGD 5e (boleh berulang). Dua sumber:
 //   pemeriksaan.tandaVital (+ nutrisi BB/TB)    pemeriksaan awal         → satusehat.observationIds
 //   observasi.observasiLanjutan.tandaVital[]   tiap pengukuran ulang     → satusehat.observasiLanjutanIds
@@ -11,7 +15,7 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Computed;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use App\Support\Terminologi\TandaVitalObservationMap;
+use App\Support\Terminologi\C01ObservationTandaVital;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
 
@@ -53,7 +57,7 @@ new class extends Component {
         $baris = $this->barisTandaVital($pemeriksaan['tandaVital'] ?? []);
 
         // Antropometri BB/TB — sumber & aturan lewati sama dengan kirimInti().
-        foreach (TandaVitalObservationMap::ANTROPOMETRI as $kunci => $peta) {
+        foreach (C01ObservationTandaVital::ANTROPOMETRI as $kunci => $peta) {
             $nilai = $pemeriksaan['nutrisi'][$kunci] ?? null;
             if (empty($nilai) || !is_numeric($nilai)) {
                 continue;
@@ -212,7 +216,7 @@ new class extends Component {
                 $satuSehat['observationIds'] = $this->kirimSetVital($tandaVital, $dasarAwal);
 
                 // Antropometri BB/TB (pemeriksaan.nutrisi) — Playbook IGD 5e; empty() sekaligus melewati "0".
-                foreach (TandaVitalObservationMap::ANTROPOMETRI as $kunci => $peta) {
+                foreach (C01ObservationTandaVital::ANTROPOMETRI as $kunci => $peta) {
                     if (empty($nutrisi[$kunci]) || !is_numeric($nutrisi[$kunci])) continue;
                     $respons = $this->createObservation(array_merge($dasarAwal, [
                         'code' => ['system' => 'http://loinc.org', 'code' => $peta['loinc'], 'display' => $peta['display']],
@@ -270,7 +274,7 @@ new class extends Component {
         // Tekanan darah (panel) — key JSON EMR: sistolik / distolik.
         $sistolik = $tandaVital['sistolik'] ?? null; $distolik = $tandaVital['distolik'] ?? null;
         if (!empty($sistolik) && !empty($distolik)) {
-            $tekananDarah = TandaVitalObservationMap::TEKANAN_DARAH;
+            $tekananDarah = C01ObservationTandaVital::TEKANAN_DARAH;
             $respons = $this->createObservation(array_merge($payloadDasar, [
                 'code' => $tekananDarah['panel'],
                 'components' => [
@@ -281,8 +285,8 @@ new class extends Component {
             if (!empty($respons['id'])) $idList[] = $respons['id'];
         }
 
-        // Nadi, Suhu, RR, SpO2 — peta bersama RJ di TandaVitalObservationMap.
-        foreach (TandaVitalObservationMap::VITAL_TUNGGAL as $kunci => $vital) {
+        // Nadi, Suhu, RR, SpO2 — peta bersama RJ di C01ObservationTandaVital.
+        foreach (C01ObservationTandaVital::VITAL_TUNGGAL as $kunci => $vital) {
             $nilai = $tandaVital[$kunci] ?? null;
             if (empty($nilai) || !is_numeric($nilai)) continue;
             $respons = $this->createObservation(array_merge($payloadDasar, [

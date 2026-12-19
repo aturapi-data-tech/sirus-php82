@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-perencanaan-pulang.blade.php
+// SATUSEHAT · Peta 6. Rencana → CarePlan rencana pemulangan (category 736372004)
+//   Sumber  : datadaftarugd_json.perencanaan.dischargePlanning (+ pengkajianMedis.selesaiPemeriksaan, taskIdPelayanan)
+//   Kirim   : CarePlanTrait::createCarePlanPemulangan → POST CarePlan · disimpan di satusehat.perencanaanPulangId
+//   Urutan  : sesudah rencana-tindak-lanjut
 // Kirim Rencana Pemulangan Pasien (CarePlan, category 736372004 Discharge care plan) — UGD, Playbook
 // IGD bab 22. Port kartu RI: sumber perencanaan.dischargePlanning (form multi-entri Discharge Planning
 // di Perencanaan UGD, bentuk sama dengan RI): pelayanan berkelanjutan → activity ServiceRequest, alat

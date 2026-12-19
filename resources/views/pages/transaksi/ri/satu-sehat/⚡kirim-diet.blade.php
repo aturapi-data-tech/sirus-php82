@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-diet.blade.php
+// SATUSEHAT · Peta 6. Rencana → NutritionOrder (diet)
+//   Sumber  : datadaftarri_json.pengkajianDokter.rencana.diet (+ tandaTanganDokter.jamDokterPengkaji)
+//   Kirim   : NutritionOrderTrait::createNutritionOrder → POST NutritionOrder · disimpan di satusehat.nutritionOrderId
+//   Urutan  : #22 sesudah Encounter
 // Kirim Instruksi Gizi / diet → NutritionOrder — RI.
 //
 // Sumber = datadaftarri_json → pengkajianDokter.rencana.diet (FREE-TEXT).

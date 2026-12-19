@@ -37,7 +37,7 @@
                             ['app(Finder::class) memberi instance BARU yang kosong',
                              'Resolver yang benar app(\'livewire.finder\'). Dengan yang salah, 690 referensi tampak GAGAL SEMUA — seperti kerusakan masif, padahal pemeriksanya yang salah. Selalu sanity-check dengan satu nama yang pasti ada sebelum mempercayai hasilnya.'],
                             ['Tinker meng-alias kelas ke global namespace',
-                             'Rujukan yang benar-benar putus tetap tampak resolve (DischargeDisposition, NyeriOptions, EresepJson pernah begitu). Jalankan pemeriksa kelas di luar Tinker, pakai bootstrap sendiri.'],
+                             'Rujukan yang benar-benar putus tetap tampak resolve (B02EncounterDischargeDisposition, NyeriOptions, EresepJson pernah begitu). Jalankan pemeriksa kelas di luar Tinker, pakai bootstrap sendiri.'],
                             ['<x-…> di komentar // blok kelas SFC jadi parse error PALSU',
                              'Compiler SFC Livewire memisahkan blok kelas SEBELUM Blade jalan. Pemeriksa harus meniru itu: pisahkan blok kelas sampai penutup PHP dulu, baru kompilasi templatnya. Tanpa ini, 5 berkas sehat dilaporkan rusak.'],
                         ] as [$judul, $isi])

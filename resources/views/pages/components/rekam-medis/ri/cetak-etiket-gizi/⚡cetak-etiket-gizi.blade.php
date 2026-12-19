@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Support\OracleLob;
 use App\Support\Options\GiziOptions;
-use App\Support\Terminologi\AlergiSnomed;
+use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 
 new class extends Component {
     public ?string $riHdrNo = null;
@@ -41,8 +41,8 @@ new class extends Component {
         }
 
         $anamnesa = (array) data_get($json, 'pengkajianDokter.anamnesa', []);
-        $alergi = AlergiSnomed::untukCetakRi($anamnesa);
-        $alergiAda = $alergi !== '' && $alergi !== AlergiSnomed::TIDAK_ADA['alergi'];
+        $alergi = C10AllergyIntoleranceSnomed::untukCetakRi($anamnesa);
+        $alergiAda = $alergi !== '' && $alergi !== C10AllergyIntoleranceSnomed::TIDAK_ADA['alergi'];
 
         // Umur (tahun) dari birth_date — identifikasi pasien seragam dgn etiket lain
         $umurTahun = null;

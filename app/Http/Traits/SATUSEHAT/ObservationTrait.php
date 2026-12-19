@@ -2,6 +2,19 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → Observation (juga hasil lab/radiologi di 4. Penunjang)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : kode + nilai dari pemanggil (peta Terminologi C01–C07, hasil penunjang)
+// │               → createObservation() → POST Observation; searchObservationsByEncounter() GET
+// │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (performer)
+// │               · ServiceRequest (basedOn, penunjang) · Specimen (specimen, lab)
+// │ Urutan kirim: sesudah Encounter; hasil lab sesudah Specimen, hasil rad sesudah ServiceRequest
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-observation · kirim-head-to-toe · kirim-penilaian
+// │               · kirim-status-psikologis · kirim-lab · kirim-radiologi; rj|ugd kirim-nyeri-kesadaran;
+// │               ugd kirim-kedatangan; ri kirim-observasi-lanjutan; KirimRawatJalanTrait (lama)
+// │ Catatan     : issued WAJIB (10296): diisi dari issued, selain itu = effectiveDateTime
+// └─────────────────────────────────────────────────────────────────────────
 
 trait ObservationTrait
 {

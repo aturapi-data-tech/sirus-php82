@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-riwayat-keluarga.blade.php
+// SATUSEHAT · Peta 3. Klinis → FamilyMemberHistory (SNOMED)
+//   Sumber  : datadaftarri_json.kodingSatuSehat.riwayatPenyakitKeluarga.snomedList[]
+//   Kirim   : FamilyMemberHistoryTrait::createFamilyMemberHistory → POST FamilyMemberHistory · disimpan di satusehat.riwayatPenyakitKeluargaIds
+//   Urutan  : #11 (hanya menunjuk Patient)
 // Kirim Riwayat Penyakit Keluarga (FamilyMemberHistory, SNOMED CT) — Playbook RI bab 3e.
 // Pola kirim-keluhan-penyerta. Sumber: kodingSatuSehat.riwayatPenyakitKeluarga.snomedList[] (baris dari
 // App\Support\RiwayatPenyakitKeluarga, diisi di layar Coding SATUSEHAT). Hasil:

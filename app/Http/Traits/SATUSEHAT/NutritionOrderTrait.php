@@ -2,6 +2,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 6. Rencana → NutritionOrder (oralDiet.type SNOMED; kosong = text saja)
+// │ Jalur       : RI
+// │ Arah data   : instruksi diet dari pemanggil (rencana dokter RI)
+// │               → createNutritionOrder() → POST NutritionOrder
+// │ Menunjuk ke : Patient (patient) · Encounter (encounter) · Practitioner (orderer)
+// │ Urutan kirim: sesudah Encounter
+// │ Dipakai oleh: ri/satu-sehat/⚡kirim-diet
+// └─────────────────────────────────────────────────────────────────────────
+
 trait NutritionOrderTrait
 {
     use SatuSehatTrait;

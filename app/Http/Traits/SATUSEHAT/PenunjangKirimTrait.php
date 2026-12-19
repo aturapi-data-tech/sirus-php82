@@ -2,6 +2,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : — (alat bantu: indeks kirim per order untuk 4. Penunjang)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : node JSON `satusehat.radKirim` / `labKirim` {order → sr, sp, obs, dr, is}
+// │               · id lama dipulihkan lewat GET {Resource}?identifier=…
+// │ Menunjuk ke : — (mencatat id ServiceRequest/Specimen/DiagnosticReport/ImagingStudy)
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-lab · kirim-radiologi
+// │ Catatan     : kirim ulang menyusul order yang bolong, tidak POST ulang yang sudah ada
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * Indeks kiriman penunjang PER ORDER — supaya kiriman ulang menyusul yang bolong,
  * bukan mengulang semuanya atau memblokir semuanya.
@@ -39,16 +49,16 @@ trait PenunjangKirimTrait
     /** Indeks per-order dari node satusehat. Selalu array, walau nodenya belum ada. */
     protected function indeksKirim(array $satuSehat, string $kunciNode): array
     {
-        $indeks = $satuSehat[$kunciNode] ?? [];
+        $indeksKirimPenunjang = $satuSehat[$kunciNode] ?? [];
 
-        return is_array($indeks) ? $indeks : [];
+        return is_array($indeksKirimPenunjang) ? $indeksKirimPenunjang : [];
     }
 
     /** Satu order tuntas bila SEMUA bagian wajibnya sudah punya id. */
-    protected function orderTuntas(array $indeks, string $kunciOrder, array $bagianWajib): bool
+    protected function orderTuntas(array $indeksKirimPenunjang, string $kunciOrder, array $bagianWajib): bool
     {
-        foreach ($bagianWajib as $bagian) {
-            if (blank($indeks[$kunciOrder][$bagian] ?? null)) {
+        foreach ($bagianWajib as $bagianKirim) {
+            if (blank($indeksKirimPenunjang[$kunciOrder][$bagianKirim] ?? null)) {
                 return false;
             }
         }
@@ -57,29 +67,29 @@ trait PenunjangKirimTrait
     }
 
     /** Id satu bagian (sr/sp/dr/is) — null bila belum terbentuk. */
-    protected function idKirim(array $indeks, string $kunciOrder, string $bagian): ?string
+    protected function idKirim(array $indeksKirimPenunjang, string $kunciOrder, string $bagianKirim): ?string
     {
-        $id = $indeks[$kunciOrder][$bagian] ?? null;
+        $idSatuSehat = $indeksKirimPenunjang[$kunciOrder][$bagianKirim] ?? null;
 
-        return filled($id) ? (string) $id : null;
+        return filled($idSatuSehat) ? (string) $idSatuSehat : null;
     }
 
     /** Daftar id Observation satu order — kosong bila belum ada. */
-    protected function daftarIdKirim(array $indeks, string $kunciOrder, string $bagian): array
+    protected function daftarIdKirim(array $indeksKirimPenunjang, string $kunciOrder, string $bagianKirim): array
     {
-        $daftar = $indeks[$kunciOrder][$bagian] ?? [];
+        $idList = $indeksKirimPenunjang[$kunciOrder][$bagianKirim] ?? [];
 
-        return is_array($daftar) ? array_values(array_filter($daftar)) : [];
+        return is_array($idList) ? array_values(array_filter($idList)) : [];
     }
 
     /** Catat id yang baru terbentuk. Nilai kosong diabaikan supaya indeks tak terisi null. */
-    protected function catatKirim(array &$indeks, string $kunciOrder, string $bagian, $id): void
+    protected function catatKirim(array &$indeksKirimPenunjang, string $kunciOrder, string $bagianKirim, $idSatuSehat): void
     {
-        if (blank($id)) {
+        if (blank($idSatuSehat)) {
             return;
         }
 
-        $indeks[$kunciOrder][$bagian] = is_array($id) ? array_values($id) : (string) $id;
+        $indeksKirimPenunjang[$kunciOrder][$bagianKirim] = is_array($idSatuSehat) ? array_values($idSatuSehat) : (string) $idSatuSehat;
     }
 
     /**
@@ -117,12 +127,31 @@ trait PenunjangKirimTrait
         }
 
         try {
-            $hasil = $this->makeRequest('get', "/{$resource}?identifier=" . rawurlencode("{$system}|{$value}"));
-            $id    = $hasil['entry'][0]['resource']['id'] ?? null;
+            $hasilCari = $this->makeRequest('get', "/{$resource}?identifier=" . rawurlencode("{$system}|{$value}"));
+            $idSatuSehat    = $hasilCari['entry'][0]['resource']['id'] ?? null;
 
-            return filled($id) ? (string) $id : null;
+            return filled($idSatuSehat) ? (string) $idSatuSehat : null;
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Ganti status resource yang sudah terkirim: GET versi di SATUSEHAT → buang meta → ganti status → PUT.
+     * Diterima staging 2026-12-19: Observation/DiagnosticReport/Specimen 'entered-in-error', ServiceRequest 'revoked'.
+     * ImagingStudy TIDAK bisa (entered-in-error/cancelled/unknown ditolak RuleNumber 10151) — jangan dipanggil untuknya.
+     */
+    protected function ubahStatusResource(string $resource, string $idSatuSehat, string $statusBaru): void
+    {
+        $resourceTersimpan = $this->makeRequest('get', "/{$resource}/{$idSatuSehat}");
+        if (($resourceTersimpan['resourceType'] ?? '') !== $resource) {
+            throw new \RuntimeException("{$resource}/{$idSatuSehat} tidak terbaca dari SATUSEHAT — ubah status '{$statusBaru}' ditunda.");
+        }
+        if (($resourceTersimpan['status'] ?? '') === $statusBaru) {
+            return;   // sudah berstatus itu (mis. percobaan sebelumnya berhasil tapi catatannya hilang)
+        }
+        unset($resourceTersimpan['meta']);
+        $resourceTersimpan['status'] = $statusBaru;
+        $this->makeRequest('put', "/{$resource}/{$idSatuSehat}", $resourceTersimpan);
     }
 }

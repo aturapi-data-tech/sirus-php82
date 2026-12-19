@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Carbon\Carbon;
 use Illuminate\Validation\ValidationException;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrRJTrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -173,13 +174,13 @@ new class extends Component {
             ],
 
             // Kondisi Saat Meninggalkan Fasyankes (Playbook RJ bab 25) — label pilihan; kode
-            // SNOMED-nya tetap dari App\Support\Terminologi\KondisiPulang (tak perlu coding).
+            // SNOMED-nya tetap dari App\Support\Terminologi\C09ConditionKondisiPulang (tak perlu coding).
             'kondisiPulang' => [
                 'kondisiPulang' => '',
             ],
 
             // Prognosis (Playbook RJ bab 22) — label pilihan + keterangan; kode SNOMED-nya tetap
-            // dari App\Support\Terminologi\Prognosis (tak perlu coding).
+            // dari App\Support\Terminologi\C11ClinicalImpressionPrognosis (tak perlu coding).
             'prognosis' => [
                 'prognosis' => '',
                 'keteranganPrognosis' => '',
@@ -470,6 +471,12 @@ new class extends Component {
             $this->afterSave($diwakilkanOleh
                 ? 'TTD-E atas nama ' . ($this->drDesc ?: 'dokter pemeriksa') . ' berhasil (perwakilan tercatat di log).'
                 : 'TTD-E berhasil.');
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): rekam medis sudah SAH → isi EMR poli + resep.
+            // TTD ulang sesudah Buka Kunci aman: worker hanya mengirim yang belum terkirim.
+            if (!AntreanSatuSehat::jadwalkanPemicuRj((string) $this->rjNo, 'ttd-dokter')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

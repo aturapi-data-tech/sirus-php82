@@ -1,5 +1,11 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-lab.blade.php
+// SATUSEHAT · Peta 4. Penunjang → ServiceRequest → Specimen → Observation → DiagnosticReport (LOINC)
+//   Sumber  : tabel lbtxn_checkuphdrs (status_rjri UGD) + lbtxn_checkupdtls; LOINC dari lbmst_clabitems.loinc_code
+//   Kirim   : ServiceRequestTrait::postServiceRequest · SpecimenTrait::postSpecimen · ObservationTrait::createObservation
+//             · DiagnosticReportTrait::createDiagnosticReport (PenunjangKirimTrait: indeks per order)
+//             · disimpan di satusehat.labServiceRequestIds/labSpecimenIds/labObservationIds/labDiagnosticReportIds/labKirim
+//   Urutan  : sesudah pemberian-obat
 // Step 7: Kirim Penunjang Lab UGD — ServiceRequest → Specimen → Observation → DiagnosticReport.
 // BEDA RJ: lbtxn_checkuphdrs.status_rjri = 'UGD'. Item tanpa LOINC (lbmst_clabitems.loinc_code) di-skip.
 

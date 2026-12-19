@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-riwayat-perjalanan.blade.php
+// SATUSEHAT · Peta 3. Klinis → ClinicalImpression (SNOMED 312850006 H/O: Disorder)
+//   Sumber  : datadaftarri_json: AnamnesaRi::riwayatPenyakitSekarang (Pengkajian Dokter)
+//   Kirim   : ClinicalImpressionTrait::createClinicalImpression → POST ClinicalImpression · disimpan di satusehat.riwayatPerjalananId
+//   Urutan  : #13 sesudah Encounter
 // Kirim Riwayat Perjalanan Penyakit (ClinicalImpression) — Playbook RI bab 6, disamakan dgn
 // alur apikesehatan.com: status completed, code SNOMED 312850006 (H/O: Disorder), summary = narasi.
 // Sumber narasi: AnamnesaRi::riwayatPenyakitSekarang() (Pengkajian Dokter) (tanpa isian baru).

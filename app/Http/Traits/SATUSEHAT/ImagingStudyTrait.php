@@ -2,6 +2,17 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 4. Penunjang → ImagingStudy (gambar radiologi, DICOM dari PACS Orthanc)
+// │ Jalur       : RJ · UGD · RI
+// │ Arah data   : order radiologi + UID studi DICOM (uidStudi) dari kartu kirim-radiologi
+// │               → postImagingStudy() → POST ImagingStudy
+// │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (referrer)
+// │               · ServiceRequest (basedOn)
+// │ Urutan kirim: sesudah ServiceRequest radiologi, sebelum Observation/DiagnosticReport
+// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-radiologi
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * ImagingStudy — metadata studi pencitraan (BUKAN berkas gambarnya).
  *

@@ -10,6 +10,8 @@ use Carbon\Carbon;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
+use App\Services\SatuSehat\Kirim\Rj\RadiologiRj;
 
 new class extends Component {
     use WithPagination;
@@ -157,6 +159,22 @@ new class extends Component {
             ->paginate($this->itemsPerPage);
     }
 
+    /**
+     * Status SATUSEHAT order radiologi RJ di halaman aktif (rad_dtl → kode/label/keterangan).
+     * Gagal membaca → kosong: daftar tetap tampil tanpa badge.
+     */
+    #[Computed]
+    public function statusSatuSehatList(): array
+    {
+        $nomorDetailList = collect($this->rows->items())->filter(fn($row) => ($row->src ?? '') === 'RJ')->pluck('dtl_no')->all();
+        try {
+            return app(RadiologiRj::class)->statusOrderList($nomorDetailList);
+        } catch (\Throwable $e) {
+            report($e);
+            return [];
+        }
+    }
+
     /* Terapkan filter (upload/keyword/tanggal) + tambah kolom waktu_efektif & waktu_sort.
        Dipakai single-source & tiap subquery UNION (source=ALL). $headerDateCol = fallback tgl header. */
     private function applyRadFilters($query, string $headerDateCol)
@@ -210,7 +228,7 @@ new class extends Component {
             ->join('rsmst_radiologis as m', 'r.rad_id', '=', 'm.rad_id')
             ->join('rstxn_rjhdrs as h', 'r.rj_no', '=', 'h.rj_no')
             ->leftJoin('rsmst_pasiens as p', 'h.reg_no', '=', 'p.reg_no')
-            ->select(array_merge([DB::raw("'RJ' as src"), 'r.rad_dtl as dtl_no', 'r.rj_no as ref_no'], $pasienCols, ['m.rad_desc', 'r.rad_price', 'r.dr_pengirim', 'r.dr_radiologi', 'r.klinis_desc', 'r.cito_status', 'r.rad_upload_pdf', 'r.rad_upload_pdf_foto', 'r.keterangan', DB::raw('DBMS_LOB.GETLENGTH(r.hasil_bacaan) as hasil_bacaan'), 'r.waktu_entry', DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi') as tgl_kunjungan"), DB::raw("to_char(r.tgl_bacaan,'dd/mm/yyyy hh24:mi:ss') as tgl_bacaan"), 'h.rj_status as hdr_status']));
+            ->select(array_merge([DB::raw("'RJ' as src"), 'r.rad_dtl as dtl_no', 'r.rj_no as ref_no'], $pasienCols, ['m.rad_desc', 'r.rad_price', 'r.dr_pengirim', 'r.dr_radiologi', 'r.dr_radiologi_id', 'r.klinis_desc', 'r.cito_status', 'r.rad_upload_pdf', 'r.rad_upload_pdf_foto', 'r.keterangan', DB::raw('DBMS_LOB.GETLENGTH(r.hasil_bacaan) as hasil_bacaan'), 'r.waktu_entry', DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi') as tgl_kunjungan"), DB::raw("to_char(r.tgl_bacaan,'dd/mm/yyyy hh24:mi:ss') as tgl_bacaan"), 'r.ttd_petugas_nama', 'r.ttd_petugas_kode', DB::raw("to_char(r.ttd_petugas_waktu,'dd/mm/yyyy hh24:mi:ss') as ttd_petugas_waktu"), 'h.rj_status as hdr_status']));
     }
 
     private function baseQueryUGD(array $pasienCols)
@@ -219,7 +237,7 @@ new class extends Component {
             ->join('rsmst_radiologis as m', 'r.rad_id', '=', 'm.rad_id')
             ->join('rstxn_ugdhdrs as h', 'r.rj_no', '=', 'h.rj_no')
             ->leftJoin('rsmst_pasiens as p', 'h.reg_no', '=', 'p.reg_no')
-            ->select(array_merge([DB::raw("'UGD' as src"), 'r.rad_dtl as dtl_no', 'r.rj_no as ref_no'], $pasienCols, ['m.rad_desc', 'r.rad_price', 'r.dr_pengirim', 'r.dr_radiologi', 'r.klinis_desc', 'r.cito_status', 'r.rad_upload_pdf', 'r.rad_upload_pdf_foto', 'r.keterangan', DB::raw('DBMS_LOB.GETLENGTH(r.hasil_bacaan) as hasil_bacaan'), 'r.waktu_entry', DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi') as tgl_kunjungan"), DB::raw("to_char(r.tgl_bacaan,'dd/mm/yyyy hh24:mi:ss') as tgl_bacaan"), 'h.rj_status as hdr_status']));
+            ->select(array_merge([DB::raw("'UGD' as src"), 'r.rad_dtl as dtl_no', 'r.rj_no as ref_no'], $pasienCols, ['m.rad_desc', 'r.rad_price', 'r.dr_pengirim', 'r.dr_radiologi', 'r.dr_radiologi_id', 'r.klinis_desc', 'r.cito_status', 'r.rad_upload_pdf', 'r.rad_upload_pdf_foto', 'r.keterangan', DB::raw('DBMS_LOB.GETLENGTH(r.hasil_bacaan) as hasil_bacaan'), 'r.waktu_entry', DB::raw("to_char(h.rj_date,'dd/mm/yyyy hh24:mi') as tgl_kunjungan"), DB::raw("to_char(r.tgl_bacaan,'dd/mm/yyyy hh24:mi:ss') as tgl_bacaan"), 'r.ttd_petugas_nama', 'r.ttd_petugas_kode', DB::raw("to_char(r.ttd_petugas_waktu,'dd/mm/yyyy hh24:mi:ss') as ttd_petugas_waktu"), 'h.rj_status as hdr_status']));
     }
 
     private function baseQueryRI(array $pasienCols)
@@ -228,7 +246,7 @@ new class extends Component {
             ->join('rsmst_radiologis as m', 'r.rad_id', '=', 'm.rad_id')
             ->join('rstxn_rihdrs as h', 'r.rihdr_no', '=', 'h.rihdr_no')
             ->leftJoin('rsmst_pasiens as p', 'h.reg_no', '=', 'p.reg_no')
-            ->select(array_merge([DB::raw("'RI' as src"), 'r.rirad_no as dtl_no', 'r.rihdr_no as ref_no'], $pasienCols, ['m.rad_desc', 'r.rirad_price as rad_price', 'r.dr_pengirim', 'r.dr_radiologi', 'r.klinis_desc', 'r.cito_status', 'r.rad_upload_pdf', 'r.rad_upload_pdf_foto', 'r.keterangan', DB::raw('DBMS_LOB.GETLENGTH(r.hasil_bacaan) as hasil_bacaan'), 'r.waktu_entry', DB::raw("to_char(h.entry_date,'dd/mm/yyyy hh24:mi') as tgl_kunjungan"), DB::raw("to_char(r.tgl_bacaan,'dd/mm/yyyy hh24:mi:ss') as tgl_bacaan"), 'h.ri_status as hdr_status']));
+            ->select(array_merge([DB::raw("'RI' as src"), 'r.rirad_no as dtl_no', 'r.rihdr_no as ref_no'], $pasienCols, ['m.rad_desc', 'r.rirad_price as rad_price', 'r.dr_pengirim', 'r.dr_radiologi', 'r.dr_radiologi_id', 'r.klinis_desc', 'r.cito_status', 'r.rad_upload_pdf', 'r.rad_upload_pdf_foto', 'r.keterangan', DB::raw('DBMS_LOB.GETLENGTH(r.hasil_bacaan) as hasil_bacaan'), 'r.waktu_entry', DB::raw("to_char(h.entry_date,'dd/mm/yyyy hh24:mi') as tgl_kunjungan"), DB::raw("to_char(r.tgl_bacaan,'dd/mm/yyyy hh24:mi:ss') as tgl_bacaan"), 'r.ttd_petugas_nama', 'r.ttd_petugas_kode', DB::raw("to_char(r.ttd_petugas_waktu,'dd/mm/yyyy hh24:mi:ss') as ttd_petugas_waktu"), 'h.ri_status as hdr_status']));
     }
 
     /* ===============================
@@ -239,68 +257,6 @@ new class extends Component {
         Gate::authorize('penunjang.radiologi.upload.ubah');
 
         $this->updateRadColumn($source, $dtlNo, $refNo, 'keterangan', $value, 'Keterangan');
-    }
-
-    /* ===============================
-     | UPDATE TGL BACAAN — inline edit per row (teks dd/mm/yyyy HH:mm:ss).
-     | Kolom DATE → payload harus TO_DATE (bukan string biasa) di Oracle.
-     =============================== */
-    public function updateTglBacaan(string $source, int $dtlNo, int $refNo, string $value): void
-    {
-        Gate::authorize('penunjang.radiologi.upload.ubah');
-
-        $value = trim($value);
-        try {
-            $payload = null;
-            if ($value !== '') {
-                $tanggal = null;
-                foreach (['d/m/Y H:i:s', 'd/m/Y H:i', 'd/m/Y'] as $format) {
-                    try {
-                        $tanggal = \Carbon\Carbon::createFromFormat($format, $value);
-                        break;
-                    } catch (\Throwable) {
-                    }
-                }
-                if (!$tanggal) {
-                    $this->dispatch('toast', type: 'error', message: 'Format Tgl Bacaan tidak valid (dd/mm/yyyy HH:mm:ss).');
-                    return;
-                }
-                $payload = DB::raw("TO_DATE('" . $tanggal->format('Y-m-d H:i:s') . "','YYYY-MM-DD HH24:MI:SS')");
-            }
-            $this->storeTglBacaan($source, $dtlNo, $refNo, $payload);
-            $this->dispatch('toast', type: 'success', message: 'Tgl Bacaan disimpan.');
-            unset($this->rows);
-        } catch (\Throwable $exception) {
-            $this->dispatch('toast', type: 'error', message: 'Gagal simpan: ' . $exception->getMessage());
-        }
-    }
-
-    /* Tombol "Sekarang": set Tgl Bacaan ke SYSDATE (detik presisi) server-side. */
-    public function setTglBacaanNow(string $source, int $dtlNo, int $refNo): void
-    {
-        Gate::authorize('penunjang.radiologi.upload.ubah');
-
-        try {
-            $this->storeTglBacaan($source, $dtlNo, $refNo, DB::raw('SYSDATE'));
-            $this->dispatch('toast', type: 'success', message: 'Tgl Bacaan diset ke sekarang.');
-            unset($this->rows);
-        } catch (\Throwable $exception) {
-            $this->dispatch('toast', type: 'error', message: 'Gagal simpan: ' . $exception->getMessage());
-        }
-    }
-
-    private function storeTglBacaan(string $source, int $dtlNo, int $refNo, $payload): void
-    {
-        DB::transaction(function () use ($source, $dtlNo, $refNo, $payload) {
-            if ($source === 'RJ') {
-                DB::table('rstxn_rjrads')->where('rad_dtl', $dtlNo)->where('rj_no', $refNo)->update(['tgl_bacaan' => $payload]);
-            } elseif ($source === 'UGD') {
-                DB::table('rstxn_ugdrads')->where('rad_dtl', $dtlNo)->where('rj_no', $refNo)->update(['tgl_bacaan' => $payload]);
-            } elseif ($source === 'RI') {
-                DB::table('rstxn_riradiologs')->where('rirad_no', $dtlNo)->where('rihdr_no', $refNo)->update(['tgl_bacaan' => $payload]);
-            }
-            $this->logEditKeParent($source, $refNo, 'Ubah Tgl Bacaan Radiologi #' . $dtlNo);
-        });
     }
 
     /* ===============================
@@ -461,10 +417,26 @@ new class extends Component {
             return;
         }
 
+        // SATUSEHAT RJ: order yang pernah terkirim → sesudah dihapus, laporannya dicabut lewat antrean.
+        $pernahTerkirim = false;
+
         try {
             DB::transaction(function () use ($source, $dtlNo, $refNo) {
+                // Hasil ber-TTD-E tidak boleh hilang diam-diam: Buka Kunci (Manager ke atas, tercatat) dulu.
+                $tabelOrder = match ($source) {
+                    'RJ' => ['rstxn_rjrads', 'rad_dtl', 'rj_no'],
+                    'UGD' => ['rstxn_ugdrads', 'rad_dtl', 'rj_no'],
+                    'RI' => ['rstxn_riradiologs', 'rirad_no', 'rihdr_no'],
+                    default => throw new \RuntimeException('Sumber order tidak dikenal.'),
+                };
+                $kodeRadiolog = DB::table($tabelOrder[0])->where($tabelOrder[1], $dtlNo)->where($tabelOrder[2], $refNo)->value('dr_radiologi_id');
+                if (trim((string) $kodeRadiolog) !== '') {
+                    throw new \RuntimeException('Hasil bacaan sudah TTD-E. Buka Kunci dulu (Manager ke atas), baru order bisa dibatalkan.');
+                }
+
                 if ($source === 'RJ') {
                     $this->lockRJRow($refNo);
+                    $pernahTerkirim = app(RadiologiRj::class)->pernahTerkirim((string) $refNo, (string) $dtlNo);
                     DB::table('rstxn_rjrads')->where('rad_dtl', $dtlNo)->where('rj_no', $refNo)->delete();
                     $this->appendAdminLogRJ($refNo, 'Batal Order Radiologi #' . $dtlNo, 'MR');
                 } elseif ($source === 'UGD') {
@@ -480,6 +452,12 @@ new class extends Component {
 
             $this->dispatch('toast', type: 'success', message: 'Order radiologi berhasil dibatalkan.');
             unset($this->rows);
+
+            if ($pernahTerkirim && !AntreanSatuSehat::jadwalkanPemicuRj((string) $refNo, 'bacaan-radiologi')) {
+                $this->dispatch('toast', type: 'warning', message: 'Pembatalan radiologi di SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tab Capaian SATUSEHAT.', title: 'SATUSEHAT');
+            }
+        } catch (\RuntimeException $exception) {
+            $this->dispatch('toast', type: 'error', message: $exception->getMessage());
         } catch (\Exception $exception) {
             $this->dispatch('toast', type: 'error', message: 'Gagal membatalkan: ' . $exception->getMessage());
         }
@@ -833,17 +811,6 @@ new class extends Component {
                                                 wire:change="updateKeterangan('{{ $row->src }}', {{ $row->dtl_no }}, {{ $row->ref_no }}, $event.target.value)"
                                                 placeholder="contoh: AP/lateral, sebelum kontras" class="mt-1" />
                                         </div>
-                                        <div>
-                                            <x-input-label value="Tgl Bacaan" class="text-xs" />
-                                            <div class="mt-1 flex items-center gap-1.5">
-                                                <x-text-input :value="$row->tgl_bacaan" :disabled="!$bolehUbahRad"
-                                                    wire:change="updateTglBacaan('{{ $row->src }}', {{ $row->dtl_no }}, {{ $row->ref_no }}, $event.target.value)"
-                                                    placeholder="dd/mm/yyyy HH:mm:ss" class="flex-1" />
-                                                <x-now-button :disabled="!$bolehUbahRad"
-                                                    wire:click="setTglBacaanNow('{{ $row->src }}', {{ $row->dtl_no }}, {{ $row->ref_no }})"
-                                                    title="Set Tgl Bacaan ke sekarang" />
-                                            </div>
-                                        </div>
                                     </td>
 
                                     {{-- FOTO & HASIL BACAAN (digabung 1 kolom, stack atas-bawah + garis pemisah) --}}
@@ -910,6 +877,13 @@ new class extends Component {
                                             @endif
                                             @if (!$bolehUbahRad)
                                                 {{-- Tanpa hak ubah: hanya tombol Lihat --}}
+                                            @elseif (!empty($row->dr_radiologi_id))
+                                                {{-- TTD-E terkunci → modal Hasil Bacaan mode Lihat (pola Resume Medis), tanpa generate ulang --}}
+                                                <x-secondary-button type="button"
+                                                    wire:click="$dispatch('radiologi.bacaan.generate.open', { source: '{{ $row->src }}', dtlNo: {{ $row->dtl_no }}, refNo: {{ $row->ref_no }} })"
+                                                    class="px-3 py-1.5 text-sm">
+                                                    <span class="flex items-center gap-1.5"><x-ikon nama="lihat" /> Lihat Bacaan</span>
+                                                </x-secondary-button>
                                             @elseif ($isHasilOk || !empty($row->hasil_bacaan))
                                                 {{-- Sudah ada hasil (PDF terupload / bacaan tergenerate) → secondary, pembeda dari yg belum (ala Replace di Foto) --}}
                                                 <x-secondary-button type="button"
@@ -930,7 +904,7 @@ new class extends Component {
                                                     </span>
                                                 </x-primary-button>
                                             @endif
-                                            @if ($bolehUbahRad)
+                                            @if ($bolehUbahRad && empty($row->dr_radiologi_id))
                                             <x-secondary-button type="button"
                                                 wire:click="$dispatch('radiologi.bacaan.upload.open', { source: '{{ $row->src }}', dtlNo: {{ $row->dtl_no }}, refNo: {{ $row->ref_no }} })"
                                                 class="px-3 py-1.5 text-sm">
@@ -940,14 +914,40 @@ new class extends Component {
                                                 </span>
                                             </x-secondary-button>
                                             @endif
+                                            @if ($bolehUbahRad && empty($row->dr_radiologi_id) && $isHasilOk && empty($row->hasil_bacaan))
+                                                {{-- Bacaan dari Upload PDF (tak lewat modal Hasil Bacaan) → TTD-E perwakilan terpisah. Status TTD-E dilihat di modal. --}}
+                                                <x-primary-button type="button" class="px-3 py-1.5 text-sm"
+                                                    wire:click="$dispatch('radiologi.ttd-perwakilan.open', { source: '{{ $row->src }}', dtlNo: {{ $row->dtl_no }}, refNo: {{ $row->ref_no }} })">
+                                                    <span class="flex items-center gap-1.5"><x-ikon nama="ttd" /> TTD-E atas nama Dokter</span>
+                                                </x-primary-button>
+                                            @endif
                                             </div>
+                                            @php
+                                                $statusSatuSehat = $row->src === 'RJ' ? ($this->statusSatuSehatList[trim((string) $row->dtl_no)] ?? null) : null;
+                                                $varianSatuSehat = match ($statusSatuSehat['kode'] ?? '') {
+                                                    'terkirim', 'dikoreksi' => 'success',
+                                                    'perluKoreksi' => 'warning',
+                                                    'menungguTtd' => 'info',
+                                                    default => 'gray',
+                                                };
+                                            @endphp
+                                            @if ($statusSatuSehat)
+                                                <div class="flex items-center gap-2 mt-2" title="{{ $statusSatuSehat['keterangan'] }}">
+                                                    <span class="text-xs text-muted dark:text-gray-400">SATUSEHAT</span>
+                                                    <x-badge :variant="$varianSatuSehat">{{ $statusSatuSehat['label'] }}</x-badge>
+                                                </div>
+                                            @endif
+
                                         </div>
 
                                         {{-- BATALKAN ORDER — hanya ATASAN (hak "batal" dari Role Control); staff Radiologi tak bisa.
                                              Hapus record permanen; lock (pasien pulang) & audit log server-side. --}}
                                         @can('penunjang.radiologi.upload.batal')
-                                            <div class="pt-3 mt-3 border-t border-hairline dark:border-gray-700">
-                                                <x-confirm-button variant="danger" :disabled="$isTarifLocked"
+                                            <div class="flex items-center justify-end gap-3 pt-3 mt-3 border-t border-hairline dark:border-gray-700">
+                                                @if (!empty($row->dr_radiologi_id))
+                                                    <span class="text-xs text-muted dark:text-gray-400">Sudah TTD-E — Buka Kunci dulu untuk membatalkan.</span>
+                                                @endif
+                                                <x-confirm-button variant="danger" :disabled="$isTarifLocked || !empty($row->dr_radiologi_id)"
                                                     action="batalkanOrder('{{ $row->src }}', {{ $row->dtl_no }}, {{ $row->ref_no }})"
                                                     title="Batalkan Order Radiologi"
                                                     message="Batalkan order radiologi ini? Order akan dihapus permanen."

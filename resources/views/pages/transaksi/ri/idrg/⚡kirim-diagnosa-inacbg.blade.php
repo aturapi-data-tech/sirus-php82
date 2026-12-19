@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\IDRG\iDrgTrait;
-use App\Support\Terminologi\KodeIm;
+use App\Support\Terminologi\C08ConditionIcd10Im;
 
 new class extends Component {
     use EmrRITrait, iDrgTrait;
@@ -151,7 +151,7 @@ new class extends Component {
                     if (!$masterDiag) {
                         continue;
                     }
-                    $isImCode = KodeIm::adalah(['im' => $masterDiag->im ?? 0, 'desc' => $row['desc'] ?? '']);
+                    $isImCode = C08ConditionIcd10Im::adalah(['im' => $masterDiag->im ?? 0, 'desc' => $row['desc'] ?? '']);
                     $coder[$i]['validcode'] = $isImCode ? '0' : (string) ((int) ($masterDiag->valid_code ?? 0));
                     $coder[$i]['accpdx'] = (string) ($masterDiag->accpdx ?? 'N');
                 }

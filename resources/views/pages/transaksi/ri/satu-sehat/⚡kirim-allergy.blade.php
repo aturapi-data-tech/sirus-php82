@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-allergy.blade.php
+// SATUSEHAT · Peta 3. Klinis → AllergyIntolerance (SNOMED)
+//   Sumber  : datadaftarri_json: AnamnesaRi::alergi (Pengkajian Dokter) + kodingSatuSehat.alergi.alergenList
+//   Kirim   : AllergyIntoleranceTrait::createAllergyIntolerance + C10AllergyIntoleranceSnomed → POST AllergyIntolerance · disimpan di satusehat.allergyId, allergyIds
+//   Urutan  : #14 sesudah Encounter
 // Kirim Alergi (AllergyIntolerance) — RI, Playbook RI bab 3c (port RJ), disamakan dgn alur apikesehatan.com.
 // Sumber: Pengkajian Dokter (AnamnesaRi::alergi) + kodingSatuSehat.alergi.alergenList (layar Coding) —
 //   Pengkajian Dokter belum mengisi alergi → DILEWATI (bukan dianggap "tidak ada alergi")
@@ -17,7 +21,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\SATUSEHAT\AllergyIntoleranceTrait;
-use App\Support\Terminologi\AlergiSnomed;
+use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 use App\Support\AlergiAlergen;
 use App\Support\AnamnesaRi;
 
@@ -177,7 +181,7 @@ new class extends Component {
             if ($rencana['mode'] !== 'daftar') {
                 if (!empty($satuSehat['allergyId'])) { $this->dispatch('toast', type: 'info', message: 'Alergi sudah pernah dikirim.'); return; }
                 $snomedCode = trim((string) ($alergi['snomedCode'] ?? ''));
-                $tidakAdaAlergi = AlergiSnomed::adalahTidakAdaAlergi($snomedCode);
+                $tidakAdaAlergi = C10AllergyIntoleranceSnomed::adalahTidakAdaAlergi($snomedCode);
 
                 $respons = $this->createAllergyIntolerance([
                     'patientId'   => $patientId,
@@ -188,9 +192,9 @@ new class extends Component {
                     // "Tidak ada alergi" (mis. 716186003) = pernyataan TIADA alergi → type &
                     // criticality DIHILANGKAN (null), keduanya atribut alergi yang ADA.
                     // category TETAP dikirim: SATUSEHAT mewajibkannya (RuleNumber 10075),
-                    // pemetaannya di AlergiSnomed::kategoriFhir().
+                    // pemetaannya di C10AllergyIntoleranceSnomed::kategoriFhir().
                     'type'        => $tidakAdaAlergi ? null : 'allergy',
-                    'category'    => AlergiSnomed::kategoriFhir($snomedCode),
+                    'category'    => C10AllergyIntoleranceSnomed::kategoriFhir($snomedCode),
                     'criticality' => $tidakAdaAlergi ? null : 'low',
                     'note'        => $alergiText,
                     'onset'       => $onset,

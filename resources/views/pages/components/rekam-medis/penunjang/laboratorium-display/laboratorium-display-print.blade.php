@@ -281,9 +281,9 @@
     {{-- FOOTER: PETUGAS & DOKTER PENANGGUNG JAWAB                          --}}
     {{-- ================================================================ --}}
     @php
-        // Dokter Penanggung Jawab Lab — satu sumber dgn layar display & SATUSEHAT
-        // performer: dokter aktif pertama Poli LABORATORIUM (App\Support\PenanggungJawabPenunjang).
-        $drJawabLab = \App\Support\PenanggungJawabPenunjang::dokter(\App\Support\PenanggungJawabPenunjang::POLI_LABORATORIUM);
+        // Dokter Penanggung Jawab Lab — satu sumber dgn layar display & SATUSEHAT: dokter TTD-E paket ini,
+        // belum dipilih → dokter aktif pertama Poli LABORATORIUM (App\Support\PenanggungJawabPenunjang).
+        $drJawabLab = \App\Support\PenanggungJawabPenunjang::dokterPaketLab((string) ($header->checkup_no ?? ''));
 
         $ttdDrJawab = !empty($drJawabLab->dr_id)
             ? \App\Models\User::where('myuser_code', $drJawabLab->dr_id)->value('myuser_ttd_image')

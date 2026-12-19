@@ -13,7 +13,7 @@
                             @foreach ([
                                 ['MedicationRequest.dispenseRequest', 'invalid value (expected a DispenseRequest object): []', 'Elemen berkardinalitas 0..1 (objek) dikirim sebagai array kosong.', 'Field opsional hanya disertakan bila ada isinya — berlaku juga untuk dosageInstruction & reasonReference.'],
                                 ['MedicationDispense.quantity.system', 'Invalid coding system: …/CodeSystem/kfa-satuan (RuleNumber 10050)', 'CodeSystem kfa-satuan tidak dikenal server.', 'Pakai http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm kode TAB — pola yang sudah dipakai KirimRawatJalanTrait.'],
-                                ['AllergyIntolerance.category', 'Element not found: AllergyIntolerance.category (RuleNumber 10075)', 'category sengaja dihilangkan untuk pernyataan "tidak ada alergi" (alasannya benar secara klinis).', 'category WAJIB selalu ada → AlergiSnomed::kategoriFhir(). type & criticality tetap boleh dihilangkan di situ.'],
+                                ['AllergyIntolerance.category', 'Element not found: AllergyIntolerance.category (RuleNumber 10075)', 'category sengaja dihilangkan untuk pernyataan "tidak ada alergi" (alasannya benar secara klinis).', 'category WAJIB selalu ada → C10AllergyIntoleranceSnomed::kategoriFhir(). type & criticality tetap boleh dihilangkan di situ.'],
                                 ['Encounter.statusHistory', 'every statusHistory period start and end must be filled (Rule 10122)', 'Entri dari createNewEncounter()/startRoomEncounter() hanya punya start.', 'EncounterTrait::siapkanFinishEncounter() mengisi end tiap entri dari start entri BERIKUTNYA.'],
                                 ['Encounter.diagnosis', 'Element not found: Encounter.diagnosis (RuleNumber 10457)', 'Finish dikirim tanpa diagnosis.', 'Diisi dari conditionIds (use = DD, rank berurutan). Tombol Finish menolak lebih dulu bila diagnosa belum dikirim.'],
                             ] as [$elemen, $pesan, $sebab, $perbaikan])
@@ -45,7 +45,7 @@
                                 <strong>Observation RJ</strong> — dibaca: <span class="ds-code">pemeriksaanFisik</span>/<span class="ds-code">tandaVital</span> di akar, key <span class="ds-code">sistole/diastole/nadi/rr</span>.
                                 <br>Yang benar: <span class="ds-code">pemeriksaan.tandaVital</span>, key <span class="ds-code">sistolik/distolik/frekuensiNadi/frekuensiNafas/spo2</span>.
                                 <br><br><strong>MedicationRequest &amp; Dispense RJ/UGD</strong> — dibaca: <span class="ds-code">kfaCode</span>/<span class="ds-code">product_id_satusehat</span> di item e-resep.
-                                <br>Yang benar: lookup <span class="ds-code">immst_products.product_id_satusehat</span> lewat <span class="ds-code">productId</span> (<span class="ds-code">App\Support\Terminologi\ObatKfa</span>). RI sudah benar sejak awal.
+                                <br>Yang benar: lookup <span class="ds-code">immst_products.product_id_satusehat</span> lewat <span class="ds-code">productId</span> (<span class="ds-code">App\Support\Terminologi\E01MedicationKfa</span>). RI sudah benar sejak awal.
                                 <br><br><strong>Aturannya:</strong> verifikasi key ke data nyata (<span class="ds-code">findDataRJ()</span> lalu <span class="ds-code">array_keys()</span>) — jangan percaya nama field di kode lama.
                             </div>
                         </div>
@@ -116,7 +116,7 @@
                                 obat tertaut ke resep yang salah tanpa ada yang tahu. Sejak racikan ikut dikirim, urutan itu makin rawan.
                                 <br><br>Sekarang resep mencatat peta eksplisit <span class="ds-code">satusehat.medicationRequestItems</span>
                                 (<span class="ds-code">id, jenis, kunci, kode, display, qty</span>), dan
-                                <span class="ds-code">App\Support\Terminologi\MedicationRequestItem::ambil()</span> menyusun ulang peta itu untuk kunjungan lama —
+                                <span class="ds-code">App\Support\Terminologi\E03MedicationRequestItem::ambil()</span> menyusun ulang peta itu untuk kunjungan lama —
                                 <strong>ditolak bila jumlahnya tak cocok</strong>, bukan menebak.
                             </div>
                         </div>

@@ -2,6 +2,17 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 6. Rencana → CarePlan (SNOMED 736372004 rencana pemulangan)
+// │ Jalur       : UGD · RI
+// │ Arah data   : perencanaan pulang EMR (dirakit kartu kirim-perencanaan-pulang)
+// │               → createCarePlanPemulangan() → POST CarePlan
+// │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (author)
+// │ Urutan kirim: sesudah Encounter
+// │ Dipakai oleh: ugd|ri/satu-sehat/⚡kirim-perencanaan-pulang
+// │ Catatan     : RJ belum memakai (ceklis C6); activity selalu `detail`, bukan `reference`
+// └─────────────────────────────────────────────────────────────────────────
+
 /**
  * FHIR CarePlan (SATUSEHAT) — Perencanaan Pemulangan Pasien (Playbook RI bab 22b), disamakan dgn alur
  * Rawat Inap apikesehatan.com: status active, intent plan, category SNOMED 736372004 Discharge care plan

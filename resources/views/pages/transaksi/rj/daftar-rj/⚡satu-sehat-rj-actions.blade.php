@@ -21,17 +21,29 @@ new class extends Component {
      *   - encounter WAJIB pertama; semua resource lain menunjuk padanya;
      *   - medication-dispense butuh medication-request sudah terkirim (ia
      *     menautkan penyerahan ke resep lewat id yang tersimpan);
-     *   - encounter-selesai butuh condition (SATUSEHAT mewajibkan
-     *     Encounter.diagnosis saat finish, RuleNumber 10457);
-     *   - resume-medis paling akhir, sesudah encounter finished (playbook Bab 28)
-     *     dan sesudah semua resource yang dirangkumnya ada.
      * Mengubah urutan di sini berarti mengubah perilaku kirim, bukan tata letak.
+     *
+     * Finish Encounter (encounter-selesai) & Resume Medis SENGAJA TIDAK ikut (keputusan user 2026-12-19):
+     * pasien tanpa obat selesai di task 5, dengan obat di task 7 — petugas menutupnya lewat tombol kartu
+     * penutup masing-masing (Finish dulu, baru Resume) setelah layanan benar-benar selesai.
      */
+    /**
+     * Kartu di grid modal (urutan tampil) → nomor bulat di kartu. Semua memakai kartu umum
+     * pages::transaksi.satu-sehat.kartu-kirim; kartu penutup (Finish, Resume) dipasang terpisah di bawah.
+     */
+    public const KARTU_GRID = [
+        'encounter' => '1', 'condition' => '2', 'observation' => '3', 'head-to-toe' => '3b', 'procedure' => '4',
+        'medication-request' => '5', 'chief-complaint' => '6', 'keluhan-penyerta' => '6b', 'riwayat-penyakit' => '6c',
+        'riwayat-keluarga' => '6d', 'riwayat-pengobatan' => '6e', 'riwayat-perjalanan' => '6f', 'allergy' => '7',
+        'medication-dispense' => '8', 'lab' => '9', 'radiologi' => '10', 'clinical-impression' => '11', 'penilaian' => '12',
+        'nyeri-kesadaran' => '13', 'status-psikologis' => '5', 'telaah-resep' => '14', 'prognosis' => '22',
+        'rencana-tindak-lanjut' => '23', 'kondisi-pulang' => '24',
+    ];
+
     private const URUTAN_KIRIM = [
         'encounter', 'condition', 'observation', 'head-to-toe', 'procedure', 'medication-request',
         'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy', 'medication-dispense', 'lab', 'radiologi',
         'clinical-impression', 'penilaian', 'nyeri-kesadaran', 'status-psikologis', 'telaah-resep', 'prognosis', 'rencana-tindak-lanjut', 'kondisi-pulang',
-        'encounter-selesai', 'resume-medis',
     ];
 
     /** Sisa langkah yang belum dijalankan; kosong = tidak ada rantai berjalan. */
@@ -89,12 +101,8 @@ new class extends Component {
 
         $this->langkahAktif = $langkah;
 
-        if ($langkah === 'encounter-selesai') {
-            $this->dispatch('ss-encounter-rj.finish', rjNo: $this->rjNo);
-            return;
-        }
-
-        $this->dispatch('ss-' . $langkah . '-rj.kirim', rjNo: $this->rjNo);
+        // Semua kartu = kartu umum → satu event bersama; hanya kartu langkah ini yang mengirim.
+        $this->dispatch('satusehat.kirim-langkah', jalur: 'RJ', langkah: $langkah, noKunjungan: (string) $this->rjNo);
     }
 
     /**
@@ -104,13 +112,24 @@ new class extends Component {
      * tanpa pencocokan ini antrean akan melompati satu langkah.
      */
     #[On('rj-satu-sehat.langkah-selesai')]
-    public function langkahSelesai(string $langkah): void
+    public function langkahSelesai(string $langkah, bool $berhasil = true): void
     {
         if ($this->langkahAktif === '' || $langkah !== $this->langkahAktif) {
             return;
         }
 
         $this->langkahAktif = '';
+
+        // Encounter gagal → semua langkah lain pasti gagal "Kirim Encounter terlebih dahulu" dan mengotori
+        // Monitoring dengan puluhan baris (PROD 2026-12-19: RJ 720184, 24 baris untuk satu masalah NIK).
+        // Rantai berhenti; pesan aslinya sudah tampil sebagai toast dari kartu Encounter.
+        if ($langkah === 'encounter' && !$berhasil) {
+            $this->antrianKirim = [];
+            $this->dispatch('toast', type: 'error', message: 'Kirim Semua dihentikan: Encounter gagal, langkah lain tidak dijalankan. Betulkan penyebabnya lalu Kirim Semua lagi.');
+
+            return;
+        }
+
         $this->jalankanLangkahBerikutnya();
     }
 
@@ -218,7 +237,7 @@ new class extends Component {
                 @else
                     <x-confirm-button variant="primary" action="kirimSemua()"
                         title="Kirim semua langkah ke SATUSEHAT?"
-                        message="Semua langkah dijalankan berurutan mulai dari Encounter. Langkah yang datanya belum lengkap akan ditolak dan dilewati — rantai tetap lanjut. Kiriman yang sudah berangkat TIDAK bisa dibatalkan."
+                        message="Semua langkah dijalankan berurutan mulai dari Encounter. Langkah yang datanya belum lengkap akan ditolak dan dilewati — rantai tetap lanjut. Finish Encounter & Resume Medis TIDAK ikut — tekan tombolnya sendiri di bawah setelah layanan selesai. Kiriman yang sudah berangkat TIDAK bisa dibatalkan."
                         confirmText="Ya, Kirim Semua"
                         wire:key="kirim-semua-{{ $rjNo ?? 'none' }}">
                         <span class="inline-flex items-center gap-1.5">
@@ -249,67 +268,24 @@ new class extends Component {
                      yang pratinjaunya dibuka memanjang sendiri, tidak ikut menarik tinggi
                      tetangga sebarisnya. --}}
                 <div class="grid items-start max-w-7xl gap-3 mx-auto grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-encounter :rjNo="$rjNo"
-                        wire:key="ss-encounter-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-condition :rjNo="$rjNo"
-                        wire:key="ss-condition-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-observation :rjNo="$rjNo"
-                        wire:key="ss-observation-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-head-to-toe :rjNo="$rjNo"
-                        wire:key="ss-head-to-toe-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-procedure :rjNo="$rjNo"
-                        wire:key="ss-procedure-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-medication-request :rjNo="$rjNo"
-                        wire:key="ss-medication-request-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-chief-complaint :rjNo="$rjNo"
-                        wire:key="ss-chief-complaint-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-keluhan-penyerta :rjNo="$rjNo"
-                        wire:key="ss-keluhan-penyerta-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-riwayat-penyakit :rjNo="$rjNo"
-                        wire:key="ss-riwayat-penyakit-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-riwayat-keluarga :rjNo="$rjNo"
-                        wire:key="ss-riwayat-keluarga-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-riwayat-pengobatan :rjNo="$rjNo"
-                        wire:key="ss-riwayat-pengobatan-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-riwayat-perjalanan :rjNo="$rjNo"
-                        wire:key="ss-riwayat-perjalanan-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-allergy :rjNo="$rjNo"
-                        wire:key="ss-allergy-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-medication-dispense :rjNo="$rjNo"
-                        wire:key="ss-medication-dispense-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-lab :rjNo="$rjNo"
-                        wire:key="ss-lab-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-radiologi :rjNo="$rjNo"
-                        wire:key="ss-radiologi-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-clinical-impression :rjNo="$rjNo"
-                        wire:key="ss-clinical-impression-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-penilaian :rjNo="$rjNo"
-                        wire:key="ss-penilaian-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-nyeri-kesadaran :rjNo="$rjNo"
-                        wire:key="ss-nyeri-kesadaran-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-status-psikologis :rjNo="$rjNo"
-                        wire:key="ss-status-psikologis-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-telaah-resep :rjNo="$rjNo"
-                        wire:key="ss-telaah-resep-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-prognosis :rjNo="$rjNo"
-                        wire:key="ss-prognosis-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-rencana-tindak-lanjut :rjNo="$rjNo"
-                        wire:key="ss-rencana-tindak-lanjut-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-kondisi-pulang :rjNo="$rjNo"
-                        wire:key="ss-kondisi-pulang-rj-{{ $rjNo ?? 'none' }}" />
+                    @foreach ($this::KARTU_GRID as $langkah => $nomorUrut)
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" :langkah="$langkah" :nomorUrut="$nomorUrut" :noKunjungan="$rjNo"
+                            wire:key="ss-{{ $langkah }}-rj-{{ $rjNo ?? 'none' }}" />
+                    @endforeach
 
                     {{-- Dua kartu penutup melebar SATU BARIS PENUH: keduanya langkah akhir
                          yang berurutan (finish dulu, baru resume), jadi menyelipkannya di
                          tengah baris grid akan mengaburkan urutannya. --}}
                     <div class="md:col-span-2 xl:col-span-3 space-y-3">
                         {{-- Penutup: status encounter jadi finished. Sengaja paling bawah —
-                             dikerjakan setelah semua resource di atasnya terkirim. --}}
-                        <livewire:pages::transaksi.rj.satu-sehat.kirim-encounter :rjNo="$rjNo" bagian="selesai"
+                             dikerjakan setelah semua resource di atasnya terkirim. MANUAL saja:
+                             tidak ikut Kirim Semua maupun antrean otomatis. --}}
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="encounter-selesai" :noKunjungan="$rjNo"
                             wire:key="ss-encounter-selesai-rj-{{ $rjNo ?? 'none' }}" />
 
                         {{-- Resume medis dikirim SESUDAH encounter finished (playbook Bab 28),
                              jadi kartunya di bawah kartu penutup di atas. --}}
-                        <livewire:pages::transaksi.rj.satu-sehat.kirim-resume-medis :rjNo="$rjNo"
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="resume-medis" nomorUrut="15" :noKunjungan="$rjNo"
                             wire:key="ss-resume-medis-rj-{{ $rjNo ?? 'none' }}" />
                     </div>
                 </div>

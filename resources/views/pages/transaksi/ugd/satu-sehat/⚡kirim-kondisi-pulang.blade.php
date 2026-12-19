@@ -1,8 +1,12 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-kondisi-pulang.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition kondisi saat meninggalkan RS (problem-list-item, SNOMED)
+//   Sumber  : datadaftarugd_json.perencanaan.kondisiPulang.kondisiPulang (+ pengkajianMedis.selesaiPemeriksaan, taskIdPelayanan)
+//   Kirim   : ConditionTrait::createKondisiPulang + C09ConditionKondisiPulang → POST Condition · disimpan di satusehat.kondisiPulangId
+//   Urutan  : sesudah perencanaan-pulang, sebelum encounter-selesai
 // Kirim Kondisi Saat Meninggalkan Rumah Sakit (Condition / problem-list-item, SNOMED CT) — UGD,
 // Playbook IGD bab 25, WAJIB. Pola kirim-chief-complaint. Sumber: perencanaan.kondisiPulang.kondisiPulang
-// (pilihan dokter di EMR) → kode tetap dari App\Support\Terminologi\KondisiPulang (tanpa coding).
+// (pilihan dokter di EMR) → kode tetap dari App\Support\Terminologi\C09ConditionKondisiPulang (tanpa coding).
 
 use Livewire\Component;
 use Livewire\Attributes\On;
@@ -11,7 +15,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\SATUSEHAT\ConditionTrait;
-use App\Support\Terminologi\KondisiPulang;
+use App\Support\Terminologi\C09ConditionKondisiPulang;
 
 new class extends Component {
     use EmrUGDTrait, ConditionTrait;
@@ -40,7 +44,7 @@ new class extends Component {
         }
 
         $label = trim((string) ($this->findDataUGD($this->rjNo)['perencanaan']['kondisiPulang']['kondisiPulang'] ?? ''));
-        $kode = KondisiPulang::kode($label);
+        $kode = C09ConditionKondisiPulang::kode($label);
 
         return [
             ['label' => 'Kondisi saat keluar', 'nilai' => $label ?: '(belum diisi — Kirim akan ditolak)',
@@ -119,7 +123,7 @@ new class extends Component {
             if (!empty($satuSehat['kondisiPulangId'])) { $this->dispatch('toast', type: 'info', message: 'Kondisi saat keluar sudah pernah dikirim.'); return; }
 
             $label = trim((string) ($dataUGD['perencanaan']['kondisiPulang']['kondisiPulang'] ?? ''));
-            $kode = KondisiPulang::kode($label);
+            $kode = C09ConditionKondisiPulang::kode($label);
             if ($kode === null) { $this->dispatch('toast', type: 'error', message: 'Kondisi Saat Keluar belum diisi di Perencanaan EMR (wajib utk Satu Sehat).'); return; }
 
             $patientId = $this->getPatientIHS($dataUGD['regNo'] ?? '');

@@ -1,10 +1,14 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-penilaian.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation penilaian risiko jatuh & gizi (kategori survey)
+//   Sumber  : datadaftarugd_json.penilaian.resikoJatuh[] · penilaian.gizi[]
+//   Kirim   : ObservationTrait::createObservation + C05ObservationPenilaian → POST Observation · disimpan di satusehat.penilaianObservationIds
+//   Urutan  : sesudah clinical-impression
 // Step 12 (UGD): Kirim Penilaian (Observation) — Risiko Jatuh + Gizi.
 //
 // Sumber = datadaftarugd_json → penilaian.resikoJatuh[] & penilaian.gizi[] (MULTI-ENTRI).
 // Node penilaian di UGD IDENTIK dengan RI (jarang: modul lain biasanya beda struktur),
-// jadi pemetaan LOINC dipakai bareng lewat App\Support\Terminologi\PenilaianObservationMap.
+// jadi pemetaan LOINC dipakai bareng lewat App\Support\Terminologi\C05ObservationPenilaian.
 // Beda dari RI: trait EmrUGDTrait, PK rj_no, event ss-penilaian-ugd.kirim,
 // dan fallback waktu = rjDate (RI: entryDate).
 
@@ -15,7 +19,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
-use App\Support\Terminologi\PenilaianObservationMap;
+use App\Support\Terminologi\C05ObservationPenilaian;
 
 new class extends Component {
     use EmrUGDTrait, ObservationTrait;
@@ -186,7 +190,7 @@ new class extends Component {
 
             foreach ($jatuhEntries as $entri) {
                 $payloadDasar = $this->baseFor($entri, $dataUGD, $patientId, $satuSehat['encounterId'], $practitionerId);
-                foreach (PenilaianObservationMap::resikoJatuh($entri) as $observation) {
+                foreach (C05ObservationPenilaian::resikoJatuh($entri) as $observation) {
                     $respons = $this->createObservation(array_merge($payloadDasar, $observation));
                     if (!empty($respons['id'])) $idList[] = $respons['id'];
                 }
@@ -194,7 +198,7 @@ new class extends Component {
 
             foreach ($giziEntries as $entri) {
                 $payloadDasar = $this->baseFor($entri, $dataUGD, $patientId, $satuSehat['encounterId'], $practitionerId);
-                foreach (PenilaianObservationMap::gizi($entri) as $observation) {
+                foreach (C05ObservationPenilaian::gizi($entri) as $observation) {
                     $respons = $this->createObservation(array_merge($payloadDasar, $observation));
                     if (!empty($respons['id'])) $idList[] = $respons['id'];
                 }

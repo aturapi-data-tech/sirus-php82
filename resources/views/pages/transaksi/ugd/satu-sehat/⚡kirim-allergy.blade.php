@@ -1,5 +1,10 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-allergy.blade.php
+// SATUSEHAT · Peta 3. Klinis → AllergyIntolerance (SNOMED)
+//   Sumber  : datadaftarugd_json.anamnesa.alergi
+//   Kirim   : AllergyIntoleranceTrait::createAllergyIntolerance + C10AllergyIntoleranceSnomed → POST AllergyIntolerance
+//             · disimpan di satusehat.allergyId/allergyIds
+//   Urutan  : sesudah riwayat-perjalanan
 // Kirim Alergi (AllergyIntolerance) — UGD, Playbook IGD bab 4c (port RJ 3c), disamakan dgn alur apikesehatan.com.
 // Sumber: anamnesa.alergi —
 //   "Tidak ada alergi" → satu pernyataan 716186003 (milik EMR)              → satusehat.allergyId
@@ -16,7 +21,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\SATUSEHAT\AllergyIntoleranceTrait;
-use App\Support\Terminologi\AlergiSnomed;
+use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 use App\Support\AlergiAlergen;
 
 new class extends Component {
@@ -47,7 +52,7 @@ new class extends Component {
      */
     private function rencanaKirim(array $dataUGD): array
     {
-        $alergi = AlergiSnomed::normalisasi($dataUGD['anamnesa']['alergi'] ?? []);
+        $alergi = C10AllergyIntoleranceSnomed::normalisasi($dataUGD['anamnesa']['alergi'] ?? []);
         $alergenList = array_values((array) ($alergi['alergenList'] ?? []));
         $kodeLama = trim((string) ($alergi['snomedCode'] ?? ''));
 
@@ -170,7 +175,7 @@ new class extends Component {
             if ($rencana['mode'] !== 'daftar') {
                 if (!empty($satuSehat['allergyId'])) { $this->dispatch('toast', type: 'info', message: 'Alergi sudah pernah dikirim.'); return; }
                 $snomedCode = trim((string) ($alergi['snomedCode'] ?? ''));
-                $tidakAdaAlergi = AlergiSnomed::adalahTidakAdaAlergi($snomedCode);
+                $tidakAdaAlergi = C10AllergyIntoleranceSnomed::adalahTidakAdaAlergi($snomedCode);
 
                 $respons = $this->createAllergyIntolerance([
                     'patientId'   => $patientId,
@@ -181,9 +186,9 @@ new class extends Component {
                     // "Tidak ada alergi" (mis. 716186003) = pernyataan TIADA alergi → type &
                     // criticality DIHILANGKAN (null), keduanya atribut alergi yang ADA.
                     // category TETAP dikirim: SATUSEHAT mewajibkannya (RuleNumber 10075),
-                    // pemetaannya di AlergiSnomed::kategoriFhir().
+                    // pemetaannya di C10AllergyIntoleranceSnomed::kategoriFhir().
                     'type'        => $tidakAdaAlergi ? null : 'allergy',
-                    'category'    => AlergiSnomed::kategoriFhir($snomedCode),
+                    'category'    => C10AllergyIntoleranceSnomed::kategoriFhir($snomedCode),
                     'criticality' => $tidakAdaAlergi ? null : 'low',
                     'note'        => $alergiText,
                     'onset'       => $onset,

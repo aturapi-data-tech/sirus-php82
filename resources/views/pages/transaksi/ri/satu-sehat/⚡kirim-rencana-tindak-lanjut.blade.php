@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-rencana-tindak-lanjut.blade.php
+// SATUSEHAT · Peta 6. Rencana → ServiceRequest kontrol (3457005 / 185389009)
+//   Sumber  : datadaftarri_json.kontrol
+//   Kirim   : ServiceRequestTrait::postServiceRequest (identifier RI-{riHdrNo}-KONTROL) → POST ServiceRequest · disimpan di satusehat.rencanaTindakLanjutId
+//   Urutan  : #26 sesudah Encounter
 // Kirim Rencana Tindak Lanjut (ServiceRequest kontrol) — Playbook RI bab 24 (port RJ 23), disamakan dgn
 // alur apikesehatan.com: category SNOMED 3457005 Patient referral, code 185389009 Follow-up visit
 // (diverifikasi tx.fhir.org), occurrenceDateTime = tanggal kontrol. Sumber: node kontrol (SKDP) —

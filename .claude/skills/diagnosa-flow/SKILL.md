@@ -14,7 +14,7 @@ Ringkasan keputusan cepat:
 |---|---|
 | Master + 4 flag iDRG (`valid_code/accpdx/asterisk/im`) | `RSMST_MSTDIAGS`, UI `/master/diagnosa` |
 | Picker standar (SATU-satunya) | `livewire/lov/diagnosa/⚡lov-diagnosa.blade.php` — guard `valid_code!==1`, `blockNonPrimary`, `blockIm` ada di `choose()`, berlaku utk SEMUA pemakai |
-| Penanda kode IM (lintas komponen) | `App\Support\Diagnosa\KodeIm` — `adalah(array)` & `adalahKode(string)` |
+| Penanda kode IM (lintas komponen) | `App\Support\Terminologi\C08ConditionIcd10Im` — `adalah(array)` & `adalahKode(string)` |
 | EMR diagnosis (RJ/UGD/RI) | `rm-diagnosa-*-actions.blade.php` — dual-write `rstxn_*dtls.diag_id` + JSON `diagnosis[]` (`diagId/icdX/kategoriDiagnosa`) |
 | SEP / VClaim | `vclaim-*-actions.blade.php` — `SEPForm.diagAwal` = **icdx** |
 | iDRG/INACBG coder | `kirim-diagnosa-{idrg,inacbg}.blade.php` — JSON `idrg.coderDiagnosa[]` (`code`=icdx), kirim `"PRI#SEC#..."`, validcode final dari `expanded[]` E-Klaim |
@@ -47,7 +47,7 @@ Ringkasan keputusan cepat:
    TIDAK menangkapnya. E-Klaim menolaknya di KEDUA bridging — komponen iDRG pun punya
    badge "Kode IM tidak diakui" (kirim-diagnosa-idrg:497,517) — karena itu coder iDRG
    memakai `:blockIm="true"`. Prop ini hanya menutup pemilihan manual; jalur sync tidak
-   lewat add(). Penandanya `App\Support\Diagnosa\KodeIm` — cek DUA sumber:
+   lewat add(). Penandanya `App\Support\Terminologi\C08ConditionIcd10Im` — cek DUA sumber:
    kolom `im=1` DAN deskripsi berakhiran `(IM)`.
 4b2. **"Kode lengkap kok diblokir?"** Cek baris kembar `*X` dulu: 266 icdx punya baris
    seed (`I10`, vc=1) + baris legacy (`I10X`, vc=0). Suruh pilih baris yang tidak merah,

@@ -175,9 +175,11 @@
 
     {{-- Footer: TTD Dokter Radiolog --}}
     @php
-        $drRadiolog = !empty($header->dr_radiologi)
+        // Kode di dr_radiologi_id; baris lama yang sempat menyimpan kode di dr_radiologi tetap dikenali.
+        $kodeDrRadiolog = trim((string) (($header->dr_radiologi_id ?? '') ?: ($header->dr_radiologi ?? '')));
+        $drRadiolog = $kodeDrRadiolog !== ''
             ? \DB::table('rsmst_doctors')
-                ->where('dr_id', $header->dr_radiologi)
+                ->where('dr_id', $kodeDrRadiolog)
                 ->first(['dr_id', 'dr_name'])
             : null;
 

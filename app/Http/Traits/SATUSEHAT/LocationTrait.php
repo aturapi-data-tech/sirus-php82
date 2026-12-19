@@ -3,7 +3,16 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
-
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 1. Master → Location (poli, kamar, bed)
+// │ Jalur       : — (master; dirujuk RJ · UGD · RI lewat poli_uuid / kamar)
+// │ Arah data   : Master Poli / Master Kamar → createLocation() POST · searchLocation() GET
+// │               · updateLocationStatus() PUT
+// │ Menunjuk ke : Organization (managingOrganization)
+// │ Urutan kirim: sebelum semua kunjungan (Encounter.location menunjuk ke sini)
+// │ Dipakai oleh: master/master-poli/master-poli-actions, master/master-kamar/kamar/detail-kamar,
+// │               master/master-kamar/kelola-kamar/satusehat/tab-satusehat
+// └─────────────────────────────────────────────────────────────────────────
 
 trait LocationTrait
 {

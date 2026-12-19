@@ -1,7 +1,11 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-resume-medis.blade.php
+// SATUSEHAT · Peta 7. Dokumen → Composition (18842-5 Discharge summary)
+//   Sumber  : datadaftarri_json.satusehat (id semua resource terkirim) + perencanaan.tindakLanjut, procedure
+//   Kirim   : CompositionTrait::createComposition + G01CompositionResumeMedis → POST Composition · disimpan di satusehat.compositionId
+//   Urutan  : PALING AKHIR, sesudah encounter-selesai & episode-selesai
 // Kirim Resume Medis RI (Composition, type 18842-5 Discharge summary) — Playbook RI bab 29, docs §9.4.
-// Port kartu RJ: jalur 'ri' di ResumeMedisSection, identifier 'RI-{riHdrNo}' (nomor RI bisa sama dgn nomor RJ).
+// Port kartu RJ: jalur 'ri' di G01CompositionResumeMedis, identifier 'RI-{riHdrNo}' (nomor RI bisa sama dgn nomor RJ).
 //
 // Composition adalah INDEKS: isinya referensi resource yang sudah dikirim kartu-kartu
 // di atasnya, bukan data baru. Karena itu kartu ini tidak membaca EMR untuk klinisnya —
@@ -22,7 +26,7 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Support\AnamnesaRi;
 use App\Http\Traits\SATUSEHAT\CompositionTrait;
-use App\Support\Terminologi\ResumeMedisSection;
+use App\Support\Terminologi\G01CompositionResumeMedis;
 
 new class extends Component {
     use EmrRITrait, CompositionTrait;
@@ -77,7 +81,7 @@ new class extends Component {
         $this->hanyaPratinjau = $hanyaPratinjau;
         $this->pratinjauTerbuka = $hanyaPratinjau;
         $this->riHdrNo = $riHdrNo;
-        $this->sectionTotal = count(ResumeMedisSection::daftarKunci('ri'));
+        $this->sectionTotal = count(G01CompositionResumeMedis::daftarKunci('ri'));
         $this->reloadState();
     }
 
@@ -295,7 +299,7 @@ new class extends Component {
 
         $tindakLanjut = trim((string) ($dataRI['perencanaan']['tindakLanjut']['tindakLanjut'] ?? ''));
         if ($tindakLanjut !== '') {
-            $bagian[] = 'Pulang: ' . (\App\Support\Terminologi\DischargeDisposition::label($tindakLanjut) ?: $tindakLanjut)
+            $bagian[] = 'Pulang: ' . (\App\Support\Terminologi\B02EncounterDischargeDisposition::label($tindakLanjut) ?: $tindakLanjut)
                 . (filled($dataRI['exitDate'] ?? null) ? ' (' . $dataRI['exitDate'] . ')' : '') . '.';
         }
 

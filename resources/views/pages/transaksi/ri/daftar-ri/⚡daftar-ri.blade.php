@@ -11,7 +11,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Txn\Ri\EmrCompletenessRITrait;
 use App\Http\Traits\Txn\Ri\JsonKunjunganRITrait;
-use App\Support\Terminologi\DischargeDisposition;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait, EmrCompletenessRITrait, JsonKunjunganRITrait;
@@ -312,7 +312,7 @@ new class extends Component {
         ];
     }
 
-    /** Warna badge per keterangan keluar (kunci DischargeDisposition) — sama dengan daftar-ri-bulanan. */
+    /** Warna badge per keterangan keluar (kunci B02EncounterDischargeDisposition) — sama dengan daftar-ri-bulanan. */
     private function varianBadgeKetKeluar(string $tindakLanjutKode): string
     {
         return match ($tindakLanjutKode) {
@@ -358,7 +358,7 @@ new class extends Component {
 
             // Keterangan keluar — sementara dari EMR Perencanaan "Tindak Lanjut / Rencana Pulang".
             $tindakLanjutKode = trim((string) ($json['perencanaan']['tindakLanjut']['tindakLanjut'] ?? ''));
-            $row->ket_keluar = DischargeDisposition::label($tindakLanjutKode) ?: $tindakLanjutKode;
+            $row->ket_keluar = B02EncounterDischargeDisposition::label($tindakLanjutKode) ?: $tindakLanjutKode;
 
             // EMR completeness — weighted S15/O15/A15/P10/N5/C20/K20.
             // C (CPPT) & K (Askep) khas RI — bobot besar karena engine monitoring harian.

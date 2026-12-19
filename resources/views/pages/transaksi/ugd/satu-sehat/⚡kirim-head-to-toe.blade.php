@@ -1,7 +1,11 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-head-to-toe.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation pemeriksaan fisik (kategori exam)
+//   Sumber  : datadaftarugd_json.pemeriksaan.anatomi
+//   Kirim   : ObservationTrait::createObservation + C02ObservationHeadToToe → POST Observation · disimpan di satusehat.headToToeIds
+//   Urutan  : sesudah observation
 // Kirim Pemeriksaan Fisik Head to Toe (Observation kategori exam) — Playbook IGD bab Hasil Pemeriksaan Fisik.
-// Sumber: pemeriksaan.anatomi → App\Support\Terminologi\HeadToToeMap: satu Observation per bagian yang
+// Sumber: pemeriksaan.anatomi → App\Support\Terminologi\C02ObservationHeadToToe: satu Observation per bagian yang
 // diperiksa, nilai teks di valueString. Hasil: satusehat.headToToeIds = [kunci anatomi => id]. OPSIONAL.
 
 use Livewire\Component;
@@ -11,7 +15,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
-use App\Support\Terminologi\HeadToToeMap;
+use App\Support\Terminologi\C02ObservationHeadToToe;
 
 new class extends Component {
     use EmrUGDTrait, ObservationTrait;
@@ -44,7 +48,7 @@ new class extends Component {
         $anatomi = $this->anatomiDari($data);
         $terkirim = $data['satusehat']['headToToeIds'] ?? [];
 
-        $baris = collect(HeadToToeMap::target($anatomi))
+        $baris = collect(C02ObservationHeadToToe::target($anatomi))
             ->map(fn($peta, $kunci) => [
                 'label' => $peta['label'],
                 'nilai' => $peta['nilai'],
@@ -53,7 +57,7 @@ new class extends Component {
             ->values()
             ->all();
 
-        foreach (HeadToToeMap::takTerpetakan($anatomi) as $label) {
+        foreach (C02ObservationHeadToToe::takTerpetakan($anatomi) as $label) {
             $baris[] = ['label' => $label, 'nilai' => 'Tidak dikirim', 'ket' => 'Tidak ada di daftar Head to Toe playbook'];
         }
 
@@ -89,7 +93,7 @@ new class extends Component {
         $satuSehat = $data['satusehat'] ?? [];
         $this->hasEncounter = !empty($satuSehat['encounterId']);
         $this->count = count($satuSehat['headToToeIds'] ?? []);
-        $this->jumlahTarget = count(HeadToToeMap::target($this->anatomiDari($data)));
+        $this->jumlahTarget = count(C02ObservationHeadToToe::target($this->anatomiDari($data)));
     }
 
     public function kirimForCurrent(): void
@@ -129,10 +133,10 @@ new class extends Component {
             if (empty($satuSehat['encounterId'])) { $this->dispatch('toast', type: 'error', message: 'Kirim Encounter terlebih dahulu.'); return; }
 
             $anatomi = $this->anatomiDari($dataUGD);
-            $target = HeadToToeMap::target($anatomi);
+            $target = C02ObservationHeadToToe::target($anatomi);
             $terkirim = $satuSehat['headToToeIds'] ?? [];
             $belumTerkirim = array_diff_key($target, $terkirim);
-            $tanpaKode = HeadToToeMap::takTerpetakan($anatomi);
+            $tanpaKode = C02ObservationHeadToToe::takTerpetakan($anatomi);
             $catatanTanpaKode = $tanpaKode === [] ? '' : ' Tidak dikirim (tak ada di playbook): ' . implode(', ', $tanpaKode) . '.';
 
             if ($target === []) { $this->dispatch('toast', type: 'info', message: 'Belum ada bagian anatomi yang diperiksa di EMR (opsional).' . $catatanTanpaKode); return; }
@@ -152,7 +156,7 @@ new class extends Component {
                         'encounterId'   => $satuSehat['encounterId'],
                         'performerId'   => $performerId,
                         'effectiveDate' => $waktuIso,
-                        'category'      => HeadToToeMap::KATEGORI,
+                        'category'      => C02ObservationHeadToToe::KATEGORI,
                         'code'          => $peta['code'],
                         'bodySite'      => $peta['bodySite'],
                         'valueString'   => $peta['nilai'],

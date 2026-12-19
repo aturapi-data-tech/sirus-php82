@@ -43,6 +43,32 @@ class PenanggungJawabPenunjang
     }
 
     /**
+     * Dokter penanggung jawab SATU paket lab: yang dipilih lewat TTD-E (lbtxn_checkuphdrs.dr_penanggung_jawab_id);
+     * paket yang belum dipilih → dokter aktif pertama Poli Laboratorium (perilaku lama). Satu sumber untuk
+     * layar hasil, cetak hasil, dan SATUSEHAT.
+     *
+     * @return object|null {dr_id, dr_name, dr_uuid}
+     */
+    public static function dokterPaketLab(string $nomorCheckup): ?object
+    {
+        $kodeDokter = trim((string) (DB::table('lbtxn_checkuphdrs')->where('checkup_no', $nomorCheckup)->value('dr_penanggung_jawab_id') ?? ''));
+        if ($kodeDokter !== '') {
+            $dokter = DB::table('rsmst_doctors')->where('dr_id', $kodeDokter)->first(['dr_id', 'dr_name', 'dr_uuid']);
+            if ($dokter) {
+                return $dokter;
+            }
+        }
+
+        return self::dokter(self::POLI_LABORATORIUM);
+    }
+
+    /** Daftar pilihan TTD-E dokter penanggung jawab: dokter aktif poli tersebut. */
+    public static function daftarDokter(int $poliId): \Illuminate\Support\Collection
+    {
+        return DB::table('rsmst_doctors')->where('poli_id', $poliId)->where('active_status', '1')->orderBy('dr_name')->get(['dr_id', 'dr_name']);
+    }
+
+    /**
      * Referensi FHIR Practitioner untuk dipakai sebagai ServiceRequest.performer.
      *
      * Mengembalikan array KOSONG bila PJ-nya tidak ada atau dr_uuid-nya belum

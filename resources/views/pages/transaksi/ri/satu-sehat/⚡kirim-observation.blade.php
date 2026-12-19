@@ -1,12 +1,16 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-observation.blade.php
+// SATUSEHAT · Peta 3. Klinis → Observation (tanda vital, nyeri, kesadaran)
+//   Sumber  : datadaftarri_json.pengkajianAwalPasienRawatInap.bagian4PemeriksaanFisik + observasi.observasiLanjutan.tandaVital[]
+//   Kirim   : ObservationTrait::createObservation + C01ObservationTandaVital + C03ObservationNyeriKesadaran → POST Observation · disimpan di satusehat.observationIds, pemeriksaanAwalIds, tandaVitalLanjutanIds
+//   Urutan  : #5 sesudah Encounter
 // Step 5 (RI): Kirim Hasil Pemeriksaan Fisik (Observation) — Playbook RI bab 4 (boleh berulang). Dua sumber:
 //   pengkajianAwalPasienRawatInap.bagian4PemeriksaanFisik   pemeriksaan awal perawat (terisi ±85%):
 //       tandaVital (TD/nadi/suhu/RR/SpO2) + BB/TB + kesadaran neurologi     → satusehat.pemeriksaanAwalIds
 //       jam = bagian5CatatanDanTandaTangan.jamPengkaji (cadangan: tanggal masuk)
 //   observasi.observasiLanjutan.tandaVital[]   tiap pengukuran ulang         → satusehat.tandaVitalLanjutanIds
 //                                              [kunci entri => [id, ...]], jam = waktuPemeriksaan entri
-// Peta LOINC di TandaVitalObservationMap (sama dengan RJ/UGD); kesadaran → NyeriKesadaranObservationMap::kesadaranRi.
+// Peta LOINC di C01ObservationTandaVital (sama dengan RJ/UGD); kesadaran → C03ObservationNyeriKesadaran::kesadaranRi.
 // Record LAMA yang dikirim sebelum pemisahan ini (satusehat.observationIds tanpa tandaVitalLanjutanIds)
 // dianggap sudah mengirim seluruh observasi lanjutannya — tidak dikirim ulang (cegah dobel).
 
@@ -18,8 +22,8 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
 use App\Support\Options\PengkajianAwalRiOptions;
-use App\Support\Terminologi\NyeriKesadaranObservationMap;
-use App\Support\Terminologi\TandaVitalObservationMap;
+use App\Support\Terminologi\C03ObservationNyeriKesadaran;
+use App\Support\Terminologi\C01ObservationTandaVital;
 
 new class extends Component {
     use EmrRITrait, ObservationTrait;
@@ -58,7 +62,7 @@ new class extends Component {
         $pemeriksaanAwal = $this->pemeriksaanAwal($dataRI);
         $statusAwal = !empty($satuSehat['pemeriksaanAwalIds']) ? ' (terkirim)' : '';
         array_push($baris, ...$this->barisTandaVital($pemeriksaanAwal['tandaVital'], 'Pengkajian awal' . $statusAwal . ' · '));
-        foreach (TandaVitalObservationMap::ANTROPOMETRI as $kunci => $peta) {
+        foreach (C01ObservationTandaVital::ANTROPOMETRI as $kunci => $peta) {
             $nilai = $pemeriksaanAwal['tandaVital'][$kunci] ?? null;
             if (!empty($nilai) && is_numeric($nilai)) {
                 $baris[] = ['label' => 'Pengkajian awal' . $statusAwal . ' · ' . $peta['label'], 'nilai' => "{$nilai} {$peta['satuanTampil']}", 'ket' => 'LOINC ' . $peta['loinc']];
@@ -86,7 +90,7 @@ new class extends Component {
         if (!empty($tandaVital['sistolik']) && !empty($tandaVital['distolik'])) {
             $baris[] = ['label' => $awalan . 'Tekanan darah', 'nilai' => "{$tandaVital['sistolik']}/{$tandaVital['distolik']} mm[Hg]", 'ket' => 'LOINC 85354-9'];
         }
-        foreach (TandaVitalObservationMap::VITAL_TUNGGAL as $kunci => $peta) {
+        foreach (C01ObservationTandaVital::VITAL_TUNGGAL as $kunci => $peta) {
             $nilai = $tandaVital[$kunci] ?? null;
             if (!empty($nilai) && is_numeric($nilai)) {
                 $baris[] = ['label' => $awalan . $peta['label'], 'nilai' => "{$nilai} {$peta['satuanTampil']}", 'ket' => 'LOINC ' . $peta['loinc']];
@@ -144,7 +148,7 @@ new class extends Component {
 
         return [
             'tandaVital' => (array) ($fisik['tandaVital'] ?? []),
-            'kesadaran' => NyeriKesadaranObservationMap::kesadaranRi($kunciKesadaran, PengkajianAwalRiOptions::TINGKAT_KESADARAN[$kunciKesadaran] ?? null),
+            'kesadaran' => C03ObservationNyeriKesadaran::kesadaranRi($kunciKesadaran, PengkajianAwalRiOptions::TINGKAT_KESADARAN[$kunciKesadaran] ?? null),
             'jam' => trim((string) ($dataRI['pengkajianAwalPasienRawatInap']['bagian5CatatanDanTandaTangan']['jamPengkaji'] ?? '')),
         ];
     }
@@ -154,7 +158,7 @@ new class extends Component {
         $awal = $this->pemeriksaanAwal($dataRI);
 
         return $awal['kesadaran'] !== [] || $this->barisTandaVital($awal['tandaVital']) !== []
-            || collect(TandaVitalObservationMap::ANTROPOMETRI)->keys()->contains(fn($kunci) => !empty($awal['tandaVital'][$kunci]) && is_numeric($awal['tandaVital'][$kunci]));
+            || collect(C01ObservationTandaVital::ANTROPOMETRI)->keys()->contains(fn($kunci) => !empty($awal['tandaVital'][$kunci]) && is_numeric($awal['tandaVital'][$kunci]));
     }
 
     /**
@@ -251,7 +255,7 @@ new class extends Component {
                 $awal = $this->pemeriksaanAwal($dataRI);
                 $dasarAwal = [...$payloadDasar, 'effectiveDate' => $this->parseDate($awal['jam'] ?: (string) ($dataRI['entryDate'] ?? ''))->toIso8601String()];
                 $idList = $this->kirimSetVital($awal['tandaVital'], $dasarAwal);
-                foreach (TandaVitalObservationMap::ANTROPOMETRI as $kunci => $peta) {
+                foreach (C01ObservationTandaVital::ANTROPOMETRI as $kunci => $peta) {
                     $nilai = $awal['tandaVital'][$kunci] ?? null;
                     if (empty($nilai) || !is_numeric($nilai)) continue;
                     $respons = $this->createObservation(array_merge($dasarAwal, [
@@ -302,7 +306,7 @@ new class extends Component {
         $idList = [];
 
         if (!empty($tandaVital['sistolik']) && !empty($tandaVital['distolik'])) {
-            $tekananDarah = TandaVitalObservationMap::TEKANAN_DARAH;
+            $tekananDarah = C01ObservationTandaVital::TEKANAN_DARAH;
             $respons = $this->createObservation(array_merge($payloadDasar, [
                 'code' => $tekananDarah['panel'],
                 'components' => [
@@ -313,7 +317,7 @@ new class extends Component {
             if (!empty($respons['id'])) $idList[] = $respons['id'];
         }
 
-        foreach (TandaVitalObservationMap::VITAL_TUNGGAL as $kunci => $vital) {
+        foreach (C01ObservationTandaVital::VITAL_TUNGGAL as $kunci => $vital) {
             $nilai = $tandaVital[$kunci] ?? null;
             if (empty($nilai) || !is_numeric($nilai)) continue;
             $respons = $this->createObservation(array_merge($payloadDasar, [

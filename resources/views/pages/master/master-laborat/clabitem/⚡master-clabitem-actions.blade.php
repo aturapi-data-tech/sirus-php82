@@ -10,6 +10,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
 use App\Support\CakupanLoincLab;
 use App\Support\KategoriNilaiRujukanLab;
+use App\Support\Terminologi\D01SpecimenJenisLab;
+use Illuminate\Validation\Rule;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\SATUSEHAT\LoincTrait;
 
@@ -82,6 +84,7 @@ new class extends Component {
         'unit_convert' => '',
         'loinc_code' => '',
         'loinc_display' => '',
+        'spesimen_kode' => '', // SNOMED jenis spesimen SATUSEHAT; kosong = darah
         'nilai_kritis' => 'N', // Y=alert nilai kritis aktif, N=tidak
         'status' => '',
     ];
@@ -167,6 +170,7 @@ new class extends Component {
             'unit_convert' => (string) ($row->unit_convert ?? ''),
             'loinc_code' => (string) ($row->loinc_code ?? ''),
             'loinc_display' => (string) ($row->loinc_display ?? ''),
+            'spesimen_kode' => (string) ($row->spesimen_kode ?? ''),
             'nilai_kritis' => (string) ($row->nilai_kritis ?? 'N'),
             // Nonaktif = 'N'. Nilai lama '0'/'1' (bawaan data lama, masih dipakai order) = Aktif.
             'status' => (string) ($row->status ?? '') === 'N' ? 'N' : '',
@@ -404,7 +408,7 @@ new class extends Component {
             str_starts_with($kunci, 'kategoriList') => 'nilai-rujukan',
             (bool) preg_match('/\.(unit_desc|lowhigh_status|normal_[mf]|low_limit_|high_limit_|critical_|unit_convert|nilai_kritis)/', $kunci) => 'nilai-rujukan',
             (bool) preg_match('/\.(price|status|product_id|dosage)$/', $kunci) => 'tarif',
-            (bool) preg_match('/\.(item_code|loinc_)/', $kunci) => 'mapping',
+            (bool) preg_match('/\.(item_code|loinc_|spesimen_kode)/', $kunci) => 'mapping',
             default => 'pemeriksaan',
         };
     }
@@ -450,6 +454,7 @@ new class extends Component {
             'formClabitem.unit_convert' => 'nullable|numeric',
             'formClabitem.loinc_code' => 'nullable|string|max:20',
             'formClabitem.loinc_display' => 'nullable|string|max:200',
+            'formClabitem.spesimen_kode' => ['nullable', Rule::in(array_keys(D01SpecimenJenisLab::pilihanList()))],
             'formClabitem.nilai_kritis' => 'nullable|in:Y,N',
             'formClabitem.status' => 'nullable|string|max:10',
         ];
@@ -495,6 +500,7 @@ new class extends Component {
             'formClabitem.hidden_status.max' => ':attribute maksimal :max karakter.',
             'formClabitem.loinc_code.max' => ':attribute maksimal :max karakter.',
             'formClabitem.loinc_display.max' => ':attribute maksimal :max karakter.',
+            'formClabitem.spesimen_kode.in' => ':attribute tidak ada di daftar.',
             'formClabitem.status.max' => ':attribute maksimal :max karakter.',
             'formClabitem.nilai_kritis.in' => 'Pilihan :attribute tidak valid.',
         ];
@@ -529,6 +535,7 @@ new class extends Component {
             'formClabitem.unit_convert' => 'Faktor Konversi Satuan Alat',
             'formClabitem.loinc_code' => 'Kode LOINC',
             'formClabitem.loinc_display' => 'Nama LOINC',
+            'formClabitem.spesimen_kode' => 'Jenis Spesimen',
             'formClabitem.is_group' => 'Jenis item (grup)',
             'formClabitem.clabitem_group' => 'Grup item',
             'formClabitem.lowhigh_status' => 'Jenis hasil',
@@ -593,6 +600,9 @@ new class extends Component {
             'unit_convert' => $this->formClabitem['unit_convert'] !== '' ? (float) $this->formClabitem['unit_convert'] : null,
             'loinc_code' => $this->formClabitem['loinc_code'] ?: null,
             'loinc_display' => $this->formClabitem['loinc_display'] ?: null,
+            'spesimen_kode' => $this->formClabitem['spesimen_kode'] ?: null,
+            // Display ikut kode (dari helper, bukan isian) — supaya query langsung ke tabel terbaca seperti loinc_display.
+            'spesimen_display' => $this->formClabitem['spesimen_kode'] ? D01SpecimenJenisLab::jenis($this->formClabitem['spesimen_kode'])['display'] : null,
             'nilai_kritis' => ($this->formClabitem['nilai_kritis'] ?? 'N') === 'Y' ? 'Y' : 'N',
             // Aktif → nilai lama dikembalikan apa adanya (tidak menimpa '0'/'1' data lama); Nonaktif → 'N'.
             'status' => $this->formClabitem['status'] === 'N' ? 'N' : ($this->statusAsli !== '' && $this->statusAsli !== 'N' ? $this->statusAsli : null),
@@ -782,6 +792,7 @@ new class extends Component {
             'unit_convert' => '',
             'loinc_code' => '',
             'loinc_display' => '',
+            'spesimen_kode' => '',
             'nilai_kritis' => 'N',
             'status' => '',
         ];
@@ -1342,6 +1353,21 @@ new class extends Component {
                                     <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">Cek ini memastikan kodenya ada dan
                                         menampilkan artinya. Satu Sehat tidak menyediakan cek kode, jadi diterima atau tidaknya
                                         baru pasti saat kirim.</p>
+                                </div>
+
+                                <div class="sm:col-span-3">
+                                    <x-input-label value="Jenis Spesimen (SATUSEHAT)" />
+                                    <div class="mt-1 max-w-md">
+                                        <x-select-input wire:model="formClabitem.spesimen_kode" :error="$errors->has('formClabitem.spesimen_kode')">
+                                            <option value="">— Belum dipilih (dikirim sebagai Darah) —</option>
+                                            @foreach (D01SpecimenJenisLab::pilihanList() as $kode => $label)
+                                                <option value="{{ $kode }}">{{ $label }}</option>
+                                            @endforeach
+                                        </x-select-input>
+                                    </div>
+                                    <x-input-error :messages="$errors->get('formClabitem.spesimen_kode')" class="mt-1" />
+                                    <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">Jenis sampel pemeriksaan ini untuk
+                                        Specimen SATUSEHAT (mis. Urinalisa = Urin, Plano Test = Urin, BTA = Sputum).</p>
                                 </div>
                             </div>
                 </x-border-form>

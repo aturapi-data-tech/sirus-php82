@@ -23,15 +23,112 @@ SENYAP — "berhasil dikirim (0 item)" atau "tidak ada data", tanpa error:
 Sebelum menulis sender: `findDataRJ('...')` lalu `array_keys()` node yang dipakai. Sekali
 saja, tapi wajib.
 
+## 1a. Blok keterangan `┌─ SATUSEHAT` WAJIB di trait & terminologi baru
+
+Setiap file di `app/Http/Traits/SATUSEHAT` dan `app/Support/Terminologi` diawali blok komentar baku
+(tepat setelah `namespace`): Peta (kelompok Peta Reference → Resource) · Jalur · Arah data · Menunjuk ke ·
+Urutan kirim · Dipakai oleh · Catatan. Isinya dari kode (reference yang dirakit, grep pemakai), bukan tebakan.
+Nama file terminologi: huruf kelompok peta + nomor + Resource (lihat `app/Support/Terminologi/README.md`).
+
+## 1b. Model langkah (app/Services/SatuSehat/Kirim) — SELURUH RJ (26 langkah, 2026-12-19); UGD/RI masih kartu lama
+
+Semua kartu kirim RJ (`rj/satu-sehat/⚡kirim-*`) DIHAPUS, diganti satu kartu umum
+`pages::transaksi.satu-sehat.kartu-kirim` (jalur, langkah, noKunjungan, nomorUrut, hanyaPratinjau) — dipakai modal
+(`KARTU_GRID`) dan layar Coding SATUSEHAT RJ (pratinjau). Langkah baru: kelas di `Kirim/Rj/`, daftar di
+`DaftarLangkahKirim::RJ`, tambah ke `KARTU_GRID`/`URUTAN_KIRIM` modal. `teksPratinjauKosong()` = kalimat pratinjau kosong.
+
+| Bagian | Isi |
+|---|---|
+| `LangkahKirim` (turunan: `Kirim\Rj\EncounterRj`, `ConditionRj`, `EncounterSelesaiRj`) | HANYA aturan resource: `kirim()`, `pratinjau()`, `keadaan()`, `keyMilik()` |
+| `SumberDataKunjungan` (`Kirim\Rj\SumberDataRj`) | baca JSON, simpan key, IHS, `tanggal()` — sekali per jalur |
+| `MesinKirim::jalankan(jalur, langkah, no)` | kunci + baca JSON sesudah kunci + golongkan galat + catat status. Dipakai kartu, job, Kirim Ulang |
+| `DaftarLangkahKirim::RJ` | satu-satunya daftar langkah → kelas |
+| `KonteksKirim::simpan()` | MENOLAK key di luar `keyMilik()` (LogicException) |
+
+**Langkah banyak item = PETA PER ITEM** (`LangkahKirim::kirimPerItem()`): JSON menyimpan peta kunci item → id
+(mis. `observationIdPerKode`, `medicationRequestIdPerItem`) + daftar id turunannya. Kirim hanya kunci yang belum ada;
+galat di tengah → peta disimpan dulu baru dilempar (kirim ulang melanjutkan sisa, tak menggandakan). Kunci WAJIB stabil
+(kode LOINC, productId, waktu penilaian) — bukan nomor urut. Daftar id lama tanpa peta → info "sudah pernah dikirim",
+jangan kirim ulang. JANGAN lagi penjaga semua-atau-tidak `if (!empty(ids)) return info(...)` untuk langkah banyak item.
+
+Aturan wajib:
+- **Kunci** `satusehat:{jalur}:{no}:{namaKunci()}` di `Cache::store('database')` — BUKAN Redis, supaya tombol
+  tetap jalan saat antrean mati. encounter & encounter-selesai berbagi kunci `encounter`.
+- Data tak lengkap → lempar `\DomainException` (gagal DATA, tak diulang); galat HTTP dibiarkan terlempar (SEMENTARA).
+- **Simpan hanya key milik langkah**, jangan `$data['satusehat'] = $salinanLama`.
+- **Cari dulu lewat identifier** sebelum POST; ada → pulihkan id, jangan POST ulang.
+- Langkah TIDAK memanggil toast/dispatch (worker tak punya layar) — kembalikan `HasilKirim`.
+- Rantai Kirim Semua: langkah terdaftar dipanggil lewat event `satusehat.kirim-langkah`; kartu WAJIB membalas
+  `rj-satu-sehat.langkah-selesai`.
+- **Condition RJ** (`Kirim\Rj\ConditionRj`, keputusan user 2026-12-19, terbukti staging): belum ada ICD-10 →
+  SATU Condition `code.text` = `diagnosisFreeText`, `provisional` (`satusehat.conditionTeksId`); sesudah dikoding →
+  PUT id yang sama dgn ICD-10 PRIMER + `confirmed` (`conditionTeksKode`), kode lain POST baru; peta kode→id di
+  `conditionIdPerKode` (kirim hanya kode yang belum ada). Encounter finished + Condition baru → PUT Encounter.diagnosis.
+  Pemicu antrean: TaskId5 → `condition`; tambah ICD-10 di EMR Diagnosa → `condition` ditunda 180 dtk.
+- **Finish Encounter & SOAP TIDAK otomatis** (keputusan user 2026-12-19): pasien tanpa obat selesai di task 5, dengan obat
+  di task 7 — cara memicunya masih dicari + cek lapangan. Sementara Finish & Resume Medis manual lewat kartu penutup
+  modal, TIDAK ikut Kirim Semua (`URUTAN_KIRIM`). Jangan
+  menambah pemicu antrean `encounter-selesai`/SOAP tanpa keputusan baru.
+- Tiap hasil `MesinKirim::jalankan()` dicatat ke `RSTXN_SATUSEHAT_KIRIMS` (`StatusKirimSatuSehat`, 1 baris per
+  jalur+kunjungan+langkah `nama()`, ditimpa; DDL `docs/ddl-satusehat-kirim.sql`). Tampil di Monitoring Pengiriman
+  SATUSEHAT → tab Status Kirim. Gagal data TIDAK dicoba ulang dan TIDAK ada penyapu (keputusan user 2026-12-19) → kirim manual.
+
+## 1b-2. Perbarui (sidik + PUT ke id lama) — keputusan user 2026-12-19
+
+- `kirimPerItem(..., $simpanPeta, $sidikLama)`: `$sidikLama` ≠ null → tiap item disidik (`sidik()` = sha1 isi,
+  kunci diurutkan). Item terkirim + sidik berubah → **PUT ke id lama** lewat `perbaruiLewat($id, fn)`; item
+  terkirim tanpa sidik (data sebelum fitur) → hanya dicatat sebagai patokan, TIDAK di-PUT. Item yang hilang
+  dari EMR **dibiarkan** di SATUSEHAT (belum entered-in-error).
+- Pengait di `SatuSehatTrait::makeRequest()`: properti `idPerbaruiSatuSehat` (sekali pakai) mengubah POST
+  berikutnya menjadi PUT `/{Resource}/{id}` + `id` di body; resourceType ≠ endpoint → LogicException (bukan
+  diam-diam POST ganda). Di luar model langkah properti ini selalu null → kartu UGD/RI tak berubah.
+- Terpasang: tanda vital (`observationSidikPerKode`), nyeri-kesadaran, penilaian (`…SidikPerItem`),
+  procedure (`procedureSidikPerKode`, juga baru pindah ke peta per item), head-to-toe (`headToToeSidik`).
+  Belum: resep/dispense, lab/radiologi, langkah satu resource. Key sidik WAJIB masuk `keyMilik()`.
+- **Item yang disidik = isian yang DIKIRIM ke builder** (patient, encounter, performer, tanggal, kode, nilai),
+  BUKAN entri EMR mentah — field EMR yang tak dikirim (mis. `ketProcedure`, `rjNo`) tak boleh memicu PUT.
+
+## 1b-3. Prasyarat belum terkirim ≠ gagal data (PROD 2026-12-19, RJ 720276)
+
+- Langkah yang butuh langkah lain lebih dulu (Encounter; Resep untuk dispense) WAJIB melempar
+  `Kirim\PrasyaratBelumTerkirim` (turunan DomainException; `::encounter()`), BUKAN `\DomainException` biasa.
+- Manual/Kirim Semua: tetap gagal data. Antrean: `HasilKirim->prasyaratBelum` → job `release()` dengan jeda
+  backoff (status MENUNGGU, tidak masuk Failed Horizon); jatah habis → gagal data.
+- Sebab: urutan antar-job hanya dijaga jeda waktu; saat antrean menumpuk (Horizon baru hidup) semua job jatuh
+  tempo bersamaan dan dispense bisa jalan sebelum MR → dulu berhenti permanen.
+- Kirim Semua RJ berhenti bila Encounter gagal (event `langkah-selesai` membawa `berhasil`).
+
+## 1c. Pemicu otomatis RJ (antrean Redis) — `AntreanSatuSehat`
+
+| Pemicu (kejadian) | Titik | Langkah |
+|---|---|---|
+| TaskId4 | `task-id-poli-actions` → `jadwalkanKirimRj` | encounter |
+| Diagnosa ICD-10 ditambah (+180 dtk) / TaskId5 | `rm-diagnosa-rj-actions` / `task-id-poli-actions` | condition |
+| `ttd-dokter` | `rm-perencanaan-rj-actions` `stempelDrPemeriksa()` (TTD biasa + perwakilan) | EMR poli + resep + allergy bila tak butuh Coding ("Tidak" = 716186003, atau alergen sudah ada) |
+| `simpan-coding` | `coding-anamnesa-rj` `save()` (anak — induk hanya kirim event) | keluhan, riwayat, alergi |
+| `hasil-lab` | `daftar-laborat-actions` status H, hanya `status_rjri = RJ` | lab |
+| `bacaan-radiologi` | `upload-radiologi-bacaan-actions` generate/upload, hanya sumber RJ | radiologi |
+| `telaah-resep` | `antrian-apotek-rj-actions` `ttdTelaahResep()` | telaah-resep |
+| `obat-diserahkan` | `task-id-apotek-actions` TaskId7 baru | resep (pengaman) → dispense +30 dtk |
+
+Daftar langkah per pemicu = `AntreanSatuSehat::PEMICU_RJ` (satu-satunya tempat). `jadwalkanPemicuRj()`: Encounter
+pengaman didahulukan bila `encounterId` kosong, langkah lain +30 dtk; procedure/clinical-impression/resep hanya
+bila datanya ada. Pemicu TIDAK memeriksa "sudah terkirim" — worker yang memeriksa. Finish & Resume TIDAK di sini.
+
+**Hasil "tidak mengirim apa-apa" WAJIB dibedakan** (Monitoring membacanya): `HasilKirim::sudahTerkirim()` = semua isi
+sudah terkirim sebelumnya (baris BERHASIL tidak ditimpa); `HasilKirim::dilewati()` = data opsional kosong / belum di-coding
+→ status DILEWATI (abu-abu, bukan hijau). `HasilKirim::info()` hanya untuk yang memang terkirim sebagian (mis. Encounter
+status datang, Condition teks menunggu ICD-10).
+
 ## 2. Pakai helper bersama, jangan menyalin logika
 
 | Helper | Untuk |
 |---|---|
 | `App\Support\EresepJson` | bentuk e-resep RJ/UGD (datar) vs RI (berlembar) → `lembar()`, `jumlahRacikan()` |
-| `App\Support\ObatKfa` | obat non-racikan + kode KFA dari `immst_products.product_id_satusehat` |
-| `App\Support\RacikanKfa` | grup racikan → `ingredient[]` KFA; `grupList()`, `ringkas()`, `fhirIngredient()` |
-| `App\Support\MedicationRequestItem` | peta obat → MedicationRequest untuk `authorizingPrescription` dispense |
-| `App\Support\AlergiSnomed` | kode "tidak ada alergi" + `kategoriFhir()` |
+| `App\Support\Terminologi\E01MedicationKfa` | obat non-racikan + kode KFA dari `immst_products.product_id_satusehat` |
+| `App\Support\Terminologi\E02MedicationCompoundKfa` | grup racikan → `ingredient[]` KFA; `grupList()`, `ringkas()`, `fhirIngredient()` |
+| `App\Support\Terminologi\E03MedicationRequestItem` | peta obat → MedicationRequest untuk `authorizingPrescription` dispense |
+| `App\Support\Terminologi\C10AllergyIntoleranceSnomed` | kode "tidak ada alergi" + `kategoriFhir()` |
 
 Logika KFA yang disalin ke dua tempat itulah yang dulu bikin RJ/UGD berbeda diam-diam dari RI.
 
@@ -79,12 +176,19 @@ racikan disebut **nama bahan** yang menghalangi supaya bisa langsung dilengkapi 
 ## 6. Waktu "selesai" beda tiap modul
 
 `Encounter.period.end` = jam layanan berakhir, bukan `now()`:
-RJ `taskId7` → `taskId5`; UGD `taskId7` → `perencanaan.pengkajianMedis.selesaiPemeriksaan`
+RJ: **ada e-resep (`EresepJson::adaObat`) → `taskId7` saja, tanpa e-resep → `taskId5`** (keputusan user 2026-12-19; cadangan hanya jam datang UGD bila transfer). Finish RJ = manual: kartu per pasien atau tombol **Finish Harian** di tab Capaian (RJ, mode Harian → antrean `encounter-selesai`); UGD `taskId7` → `perencanaan.pengkajianMedis.selesaiPemeriksaan`
 (task5 tak pernah dipakai UGD); RI `exitDate`. Lihat skill `bpjs-antrean-task-id`.
+
+Status antara RJ (`arrived → in-progress`): arrived = `rjDate`; in-progress = `taskIdPelayanan.taskId4`
+(dijepit ≥ rjDate). TaskId4 kosong → kartu hanya mengirim arrived (tombol jadi "Kirim Masuk Ruang");
+Finish melengkapi in-progress dengan cadangan rjDate + toast peringatan. Status pengunjung baru/lama:
+`App\Support\Terminologi\B01EncounterNovelty::rawatJalan()` dari JSON (`passStatus`, `kunjunganId`, `postInap`),
+tersimpan di `satusehat.statusPasienBaruLama` (key lama `kebaruan` dibaca cadangan), dipasang `EncounterTrait::pasangStatusPasienBaruLama()` saat create & finish.
+`buildBaseEncounterPayload()` kini MELEMPAR bila `encounterId` kosong (cadangan uniqid() dibuang).
 
 Status antara UGD (`arrived → triaged → in-progress`): triaged = `screening.tanggalPelayanan`
 (TTD Screening) → cadangan `anamnesa.pengkajianPerawatan.jamDatang`, hanya bila tingkat triase ada
-(`KedatanganIgd::tingkatTriase`); in-progress = `perencanaan.pengkajianMedis.waktuPemeriksaan`.
+(`C06ObservationKedatanganIgd::tingkatTriase`); in-progress = `perencanaan.pengkajianMedis.waktuPemeriksaan`.
 Dijepit `waktuTerakhir()` agar tak mendahului status sebelumnya. Flag `satusehat.encounterTriaged`.
 
 Kelas layanan: `EncounterTrait::pasangKelasLayanan()` → extension `https://fhir.kemkes.go.id/r4/StructureDefinition/ServiceClass`
@@ -98,7 +202,7 @@ biasa. Encounter RI lama ditautkan saat finish. Host wajib `EmrUGDTrait`.
 Tautan RJ→UGD (pola sama — TUJUAN mengecek asal): kartu Encounter UGD `RujukanIgdTrait::rujukanIgdDariRj()` cek
 `rstxn_ugdbiayaselamadirjs` (`rj_no_rsugd` = UGD) → SR `3457005`/`306104004` di Encounter RJ (`satusehat.rujukanIgdId`
 di JSON RJ) → Encounter UGD `basedOn`; host wajib `EmrRJTrait`. Penutupan RJ: kartu Encounter RJ `transferKeUgd()` cek `rstxn_ugdbiayaselamadirjs` → cara keluar
-`DischargeDisposition::pindahKeIgd()` (`oth`, mengalahkan Tindak Lanjut) dan jam selesai cadangan = `jamDatang`
+`B02EncounterDischargeDisposition::pindahKeIgd()` (`oth`, mengalahkan Tindak Lanjut) dan jam selesai cadangan = `jamDatang`
 Pengkajian Perawat UGD tujuan (sesudah task 7 → task 5).
 
 ## 6a. Zona waktu: UTC dikonversi terpusat
@@ -114,6 +218,6 @@ Kosong → batal / lewati entri **+ toast**, bukan jam sekarang ("nanti malah ng
 Cadangan hanya ke tanggal lain yang tercatat (resepDate, tgl kunjungan/masuk). Trait SATUSEHAT
 kini **melempar** bila field tanggal tak dikirim (`?? throw`), dan `parseDate()` tiap kartu melempar
 bila kosong/tak terbaca — sender baru wajib mengirim SEMUA field tanggal (termasuk
-`ClinicalImpression.date`). Penyerahan obat RI: task 6/7 per lembar (`ObatKfa` membawa
+`ClinicalImpression.date`). Penyerahan obat RI: task 6/7 per lembar (`E01MedicationKfa` membawa
 `taskIdPelayanan`). Tabel lengkap: `docs/satusehat-api.md` §11.4b. Uji kering seluruh kartu:
 Http::fake + transaksi rollback, cek tak ada tanggal = hari ini.

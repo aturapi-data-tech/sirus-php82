@@ -2,6 +2,14 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : — (alat bantu: orkestrator lama kirim Rawat Jalan sekaligus)
+// │ Jalur       : RJ
+// │ Arah data   : JSON kunjungan RJ → kirimRawatJalan() → step* per resource
+// │ Dipakai oleh: TIDAK ADA — kirimRawatJalan() tidak dipanggil di mana pun
+// │ Catatan     : kode mati; kirim RJ lewat kartu rj/satu-sehat/⚡kirim-* (lihat satu-sehat-rj-actions)
+// └─────────────────────────────────────────────────────────────────────────
+
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -132,7 +140,7 @@ trait KirimRawatJalanTrait
         try {
             if (empty($ss['encounterId'])) {
                 $encRes = $this->createNewEncounter([
-                    'encounterId'      => 'RJ-' . ($dataRJ['rjNo'] ?? uniqid()),
+                    'encounterId'      => 'RJ-' . ($dataRJ['rjNo'] ?? ''),
                     'patientId'        => $patientId,
                     'patientName'      => $patientName,
                     'practitionerId'   => $practitionerId,

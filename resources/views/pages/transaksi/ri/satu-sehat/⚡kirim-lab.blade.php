@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-lab.blade.php
+// SATUSEHAT · Peta 4. Penunjang → ServiceRequest → Specimen → Observation → DiagnosticReport (lab)
+//   Sumber  : lbtxn_checkuphdrs/lbtxn_checkupdtls (status_rjri='RI', ref_no = rihdr_no) — bukan JSON
+//   Kirim   : ServiceRequestTrait + SpecimenTrait + ObservationTrait + DiagnosticReportTrait + PenunjangKirimTrait → POST · disimpan di satusehat.labServiceRequestIds, labSpecimenIds, labObservationIds, labDiagnosticReportIds, labKirim
+//   Urutan  : #17 sesudah Encounter
 // Kirim Penunjang Lab RI — ServiceRequest → Specimen → Observation → DiagnosticReport.
 // Sumber: lbtxn_checkuphdrs.status_rjri='RI', ref_no=rihdr_no, checkup_status<>'P'.
 // Item tanpa LOINC (lbmst_clabitems.loinc_code) di-skip.

@@ -166,7 +166,7 @@
                 @endforeach
                 <br>
                 <span class="font-bold">Alergi :</span>
-                {!! nl2br(e(\App\Support\Terminologi\AlergiSnomed::untukCetak($dataDaftarTxn['anamnesa']['alergi'] ?? []))) !!}
+                {!! nl2br(e(\App\Support\Terminologi\C10AllergyIntoleranceSnomed::untukCetak($dataDaftarTxn['anamnesa']['alergi'] ?? []))) !!}
                 <br>
                 {{-- Rekonsiliasi Obat — TIDAK dicetak di RJ: entry-nya memang tidak ada di
                      EMR RJ (skema rekonsiliasiObat dikomentari di rm-anamnesa-rj-actions.blade.php),

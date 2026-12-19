@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-keluhan-penyerta.blade.php
+// SATUSEHAT · Peta 3. Klinis → Condition (problem-list-item, SNOMED)
+//   Sumber  : datadaftarri_json.kodingSatuSehat.keluhanPenyerta.snomedList[]
+//   Kirim   : ConditionTrait::createAdditionalComplaint → POST Condition · disimpan di satusehat.keluhanPenyertaIds
+//   Urutan  : #9 sesudah Encounter
 // Kirim Keluhan Penyerta (Condition / problem-list-item, SNOMED CT) — Playbook RI bab 3b.
 // Pola kirim-chief-complaint, tapi kodenya DAFTAR: kodingSatuSehat.keluhanPenyerta.snomedList[] (baris dari
 // App\Support\KeluhanPenyerta) → satu Condition per kode. Hasil: satusehat.keluhanPenyertaIds =

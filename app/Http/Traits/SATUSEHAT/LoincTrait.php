@@ -2,6 +2,14 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : — (alat bantu: cari & periksa kode LOINC lewat tx.fhir.org)
+// │ Jalur       : — (master)
+// │ Arah data   : kata kunci / kode → searchLoincConcepts() / lookupLoincCode() → GET tx.fhir.org
+// │ Menunjuk ke : — (bukan SATUSEHAT; terminology server HL7)
+// │ Dipakai oleh: lov/loinc/lov-loinc, master/master-laborat/clabitem/master-clabitem-actions
+// └─────────────────────────────────────────────────────────────────────────
+
 use Illuminate\Support\Facades\Http;
 
 trait LoincTrait

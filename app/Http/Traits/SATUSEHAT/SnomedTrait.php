@@ -3,6 +3,15 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : — (alat bantu: cari & cek konsep SNOMED di tx.fhir.org, tidak ke SATUSEHAT)
+// │ Jalur       : — (layar Coding / LOV)
+// │ Arah data   : kata kunci / kode → GET tx.fhir.org (edisi dipin config txfhir.snomed_version)
+// │ Menunjuk ke : —
+// │ Dipakai oleh: livewire/lov/snomed/lov-snomed · Console BersihkanCacheSnomed
+// │ Catatan     : konsep lebih baru dari edisi SATUSEHAT ditolak validator (10003)
+// └─────────────────────────────────────────────────────────────────────────
+
 use Illuminate\Support\Facades\Http;
 
 trait SnomedTrait

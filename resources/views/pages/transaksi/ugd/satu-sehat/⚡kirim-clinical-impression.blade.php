@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-clinical-impression.blade.php
+// SATUSEHAT · Peta 3. Klinis → ClinicalImpression (kesimpulan klinis UGD)
+//   Sumber  : datadaftarugd_json.diagnosis[] (ringkasan diagnosis) + satusehat.chiefComplaintId
+//   Kirim   : ClinicalImpressionTrait::createClinicalImpression → POST ClinicalImpression · disimpan di satusehat.clinicalImpressionId
+//   Urutan  : sesudah radiologi
 // Step 9: Kirim Impresi Klinik (ClinicalImpression). Summary = ringkasan diagnosis UGD.
 
 use Livewire\Component;

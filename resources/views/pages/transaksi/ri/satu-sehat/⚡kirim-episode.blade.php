@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-episode.blade.php
+// SATUSEHAT · Peta 2. Encounter (sisi Episode) → EpisodeOfCare (1 rawat inap = 1 episode)
+//   Sumber  : datadaftarri_json: entryDate, exitDate, drId, regNo
+//   Kirim   : EpisodeOfCareTrait::createEpisodeOfCare → POST EpisodeOfCare; bagian Selesai → PUT finished · disimpan di satusehat.episodeOfCareId, episodeOfCareFinished
+//   Urutan  : #2 sesudah Encounter; Selesai sesudah encounter-selesai, sebelum resume-medis
 // Kirim EpisodeOfCare — RI (1 rawat inap = 1 episode).
 //
 // episodeNo = rihdr_no, careManager = DPJP, start = tgl masuk, end = tgl pulang.

@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-encounter.blade.php
+// SATUSEHAT · Peta 2. Encounter → Encounter (class IMP, lokasi = kamar)
+//   Sumber  : datadaftarri_json: entryDate, exitDate, roomId, drId, perencanaan.tindakLanjut; IHS pasien/dokter/kamar dari master
+//   Kirim   : EncounterTrait::createNewEncounter / startRoomEncounter / appendEncounterLocation + RujukanRawatInapTrait (basedOn dari IGD) → POST/PUT Encounter; bagian Selesai: siapkanFinishEncounter + B02EncounterDischargeDisposition → PUT finished · disimpan di satusehat.encounterId, encounterInProgress, encounterRooms, encounterFinished
+//   Urutan  : PERTAMA (#1); bagian Selesai sesudah kondisi-pulang (#28), sebelum episode-selesai
 //
 // Encounter Rawat Inap (class IMP). Port dari RJ (kirim-encounter RJ) dengan beda:
 //   - class_code = 'IMP' (inpatient), bukan 'AMB'
@@ -20,7 +24,7 @@ use App\Http\Traits\SATUSEHAT\EncounterTrait;
 use App\Http\Traits\SATUSEHAT\SatuSehatRujukanTrait;
 use App\Http\Traits\Txn\RujukanMasuk\RujukanMasukTrait;
 use App\Http\Traits\SATUSEHAT\RujukanRawatInapTrait;
-use App\Support\Terminologi\DischargeDisposition;
+use App\Support\Terminologi\B02EncounterDischargeDisposition;
 
 new class extends Component {
     // EmrUGDTrait HANYA untuk RujukanRawatInapTrait (baca/tulis dokumen UGD asal) — pola sama
@@ -299,7 +303,7 @@ new class extends Component {
             // dgn RJ/UGD & alur Rawat Inap apikesehatan.com (keputusan user 2026-10-28; dulu SNOMED).
             // Kode tak dikenal → field TIDAK diisi (jangan menebak), tapi dilaporkan.
             $tindakLanjut = $dataRI['perencanaan']['tindakLanjut'] ?? [];
-            $caraKeluar = DischargeDisposition::rawatInap($tindakLanjut['tindakLanjutKode'] ?? null, $tindakLanjut['keteranganTindakLanjut'] ?? null);
+            $caraKeluar = B02EncounterDischargeDisposition::rawatInap($tindakLanjut['tindakLanjutKode'] ?? null, $tindakLanjut['keteranganTindakLanjut'] ?? null);
             if ($caraKeluar !== null) {
                 $encounterTersimpan['hospitalization']['dischargeDisposition'] = $caraKeluar;
             }

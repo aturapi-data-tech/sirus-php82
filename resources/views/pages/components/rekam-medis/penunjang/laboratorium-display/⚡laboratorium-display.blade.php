@@ -252,7 +252,7 @@ new class extends Component {
         )->first();
 
         $this->detailHeader = collect($header)->toArray();
-        $this->dokterPenanggungJawabLab = (array) (PenanggungJawabPenunjang::dokter(PenanggungJawabPenunjang::POLI_LABORATORIUM) ?? []);
+        $this->dokterPenanggungJawabLab = (array) (PenanggungJawabPenunjang::dokterPaketLab((string) $checkupNo) ?? []);
 
         $this->detailTxn = DB::select(
             "

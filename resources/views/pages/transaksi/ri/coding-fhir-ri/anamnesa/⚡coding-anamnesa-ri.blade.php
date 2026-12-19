@@ -31,9 +31,9 @@ use App\Support\RiwayatPenyakitPribadi;
 use App\Support\RiwayatPenyakitKeluarga;
 use App\Support\RiwayatPengobatan;
 use App\Support\AlergiAlergen;
-use App\Support\Terminologi\ObatKfa;
-use App\Support\Terminologi\StatusPsikologisMap;
-use App\Support\Terminologi\AlergiSnomed;
+use App\Support\Terminologi\E01MedicationKfa;
+use App\Support\Terminologi\C04ObservationStatusPsikologis;
+use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 use App\Support\AnamnesaRi;
 
 new class extends Component {
@@ -160,7 +160,7 @@ new class extends Component {
         $barisEmosional = array_values(array_map(fn($peta) => [
             'isi' => $peta['label'],
             'kode' => 'LOINC 8693-4 Mental status · nilai SNOMED ' . $peta['code'] . ' ' . $peta['display'] . ' (otomatis dari Pengkajian Awal)',
-        ], StatusPsikologisMap::aktifRi($kunciEmosional)));
+        ], C04ObservationStatusPsikologis::aktifRi($kunciEmosional)));
         $this->statusPsikologisBaris = match (true) {
             $kunciEmosional === '' => [],
             $barisEmosional !== [] => $barisEmosional,
@@ -460,7 +460,7 @@ new class extends Component {
             return;
         }
 
-        $kfa = ObatKfa::kfaProduk($productId);
+        $kfa = E01MedicationKfa::kfaProduk($productId);
         if ($kfa === null) {
             $this->dispatch('toast', type: 'error', message: 'Obat ' . $namaObat . ' belum punya kode KFA di master obat — lengkapi dulu di Master Obat.');
             return;
@@ -633,7 +633,7 @@ new class extends Component {
     {
         $berubah = false;
 
-        $alergi = AlergiSnomed::normalisasi($anamnesa['alergi'] ?? []);
+        $alergi = C10AllergyIntoleranceSnomed::normalisasi($anamnesa['alergi'] ?? []);
         $teksAlergiMaster = trim((string) ($pasien['alergi'] ?? ''));
         if (($alergi['adaAlergi'] ?? '') === 'Ya' && $teksAlergiMaster !== '' && $teksAlergiMaster === trim((string) ($alergi['alergi'] ?? ''))) {
             $pasien['alergiAlergenList'] = $alergi['alergenList'] ?? [];

@@ -28,7 +28,7 @@
         <x-border-form :title="__('Kondisi Saat Keluar')" :collapsible="true" padding="p-3"
             :open="filled($perencanaan['kondisiPulang']['kondisiPulang'] ?? null)">
             <div class="grid grid-cols-2 gap-2">
-                @foreach (array_keys(\App\Support\Terminologi\KondisiPulang::OPTIONS) as $kondisi)
+                @foreach (array_keys(\App\Support\Terminologi\C09ConditionKondisiPulang::OPTIONS) as $kondisi)
                     <x-radio-button :label="$kondisi" :value="$kondisi" name="kondisiPulang-ugd"
                         wire:model.live="perencanaan.kondisiPulang.kondisiPulang" :disabled="$isFormLocked" />
                 @endforeach

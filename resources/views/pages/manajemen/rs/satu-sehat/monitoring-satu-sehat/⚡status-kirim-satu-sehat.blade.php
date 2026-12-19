@@ -1,0 +1,372 @@
+<?php
+
+use Livewire\Component;
+use Livewire\WithPagination;
+use Livewire\Attributes\Url;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
+use App\Services\SatuSehat\Kirim\MesinKirim;
+use App\Services\SatuSehat\StatusKirimSatuSehat;
+use Carbon\Carbon;
+
+/*
+ * STATUS KIRIM SATUSEHAT — tab di Monitoring Pengiriman SATUSEHAT.
+ * Membaca RSTXN_SATUSEHAT_KIRIMS (DDL docs/ddl-satusehat-kirim.sql): hasil terakhir tiap langkah tiap
+ * kunjungan, ditulis oleh layanan kirim (tombol modal + worker antrean). Daftar kerja kirim MANUAL
+ * (keputusan user 2026-12-19: gagal data & surat hilang ditutup lewat tombol, tanpa penyapu terjadwal).
+ * Tombol Kirim memanggil layanan yang SAMA dengan tombol di modal SATUSEHAT RJ.
+ */
+new class extends Component {
+    use WithPagination;
+
+    /** perlu (GAGAL + MENUNGGU) | GAGAL | MENUNGGU | DILEWATI | BERHASIL | semua */
+    #[Url(as: 'status', history: true)]
+    public string $filterStatus = 'perlu';
+
+    #[Url(as: 'q', history: true)]
+    public string $searchKeyword = '';
+
+    /** harian | bulanan — pola Casemix; bawaan harian (hari ini). Tanggal = waktu kirim terakhir. */
+    #[Url(as: 'mode', history: true)]
+    public string $filterMode = 'harian';
+
+    #[Url(as: 'tgl', history: true)]
+    public string $filterTanggal = ''; // dd/mm/yyyy
+
+    #[Url(as: 'bln', history: true)]
+    public string $filterBulan = ''; // mm/yyyy
+
+    public int $itemsPerPage = 25;
+
+    private const FILTER_STATUS = ['perlu', 'GAGAL', 'MENUNGGU', 'DILEWATI', 'BERHASIL', 'semua'];
+
+    public function mount(): void
+    {
+        $this->filterTanggal = $this->filterTanggal ?: now()->format('d/m/Y');
+        $this->filterBulan = $this->filterBulan ?: now()->format('m/Y');
+    }
+
+    public function updating($name): void
+    {
+        if (in_array($name, ['filterStatus', 'searchKeyword', 'filterMode', 'filterTanggal', 'filterBulan', 'itemsPerPage'], true)) {
+            $this->resetPage();
+        }
+    }
+
+    public function resetFilters(): void
+    {
+        $this->reset(['searchKeyword']);
+        $this->filterStatus = 'perlu';
+        $this->filterMode = 'harian';
+        $this->filterTanggal = now()->format('d/m/Y');
+        $this->filterBulan = now()->format('m/Y');
+        $this->resetPage();
+    }
+
+    /**
+     * Rentang waktu kirim terakhir: harian = satu hari, bulanan = satu bulan (akhir eksklusif).
+     * Isian tak valid / setengah diketik → hari ini / bulan ini.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function rentangTanggal(): array
+    {
+        if ($this->filterMode === 'bulanan') {
+            $isianBulan = trim($this->filterBulan);
+            $awalBulan = preg_match('#^(\d{1,2})/(\d{4})$#', $isianBulan, $bagianBulan) && (int) $bagianBulan[1] >= 1 && (int) $bagianBulan[1] <= 12
+                ? Carbon::create((int) $bagianBulan[2], (int) $bagianBulan[1], 1)->startOfDay()
+                : now()->startOfMonth();
+
+            return [$awalBulan, $awalBulan->copy()->addMonth()];
+        }
+
+        $isianTanggal = trim($this->filterTanggal);
+        $awalHari = preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $isianTanggal, $bagianTanggal) && checkdate((int) $bagianTanggal[2], (int) $bagianTanggal[1], (int) $bagianTanggal[3])
+            ? Carbon::create((int) $bagianTanggal[3], (int) $bagianTanggal[2], (int) $bagianTanggal[1])->startOfDay()
+            : now()->startOfDay();
+
+        return [$awalHari, $awalHari->copy()->addDay()];
+    }
+
+    private function tabelTerpasang(): bool
+    {
+        try {
+            return (int) DB::selectOne("SELECT COUNT(*) AS jumlah FROM user_tables WHERE table_name = 'RSTXN_SATUSEHAT_KIRIMS'")->jumlah > 0;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** Kirim ulang satu langkah — jalur sama dengan tombol modal (layanan + kunci + status). */
+    public function kirimUlang(string $jalur, int $noKunjungan, string $langkahKirim): void
+    {
+        if ($jalur !== 'RJ') {
+            $this->dispatch('toast', type: 'error', message: "Jalur {$jalur} belum didukung kirim dari halaman ini.");
+            return;
+        }
+        if (!Gate::allows('rj.satusehat.kirim')) {
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak punya hak Kirim SATUSEHAT Rawat Jalan.');
+            return;
+        }
+        if (!DaftarLangkahKirim::ada('RJ', $langkahKirim)) {
+            $this->dispatch('toast', type: 'error', message: "Langkah '{$langkahKirim}' tidak dikenal.");
+            return;
+        }
+
+        $hasilKirim = app(MesinKirim::class)->jalankan('RJ', $langkahKirim, (string) $noKunjungan);
+        $this->dispatch('toast', type: $hasilKirim->tipe, message: "RJ {$noKunjungan} · {$langkahKirim}: {$hasilKirim->pesan}");
+    }
+
+    public function with(): array
+    {
+        if (!$this->tabelTerpasang()) {
+            return ['tabelAda' => false, 'rows' => collect(), 'rekap' => []];
+        }
+
+        [$dari, $sampai] = $this->rentangTanggal();
+
+        $dasar = DB::table(StatusKirimSatuSehat::TABEL . ' as sk')
+            ->where('sk.waktu_terakhir', '>=', $dari)
+            ->where('sk.waktu_terakhir', '<', $sampai);
+
+        // Rekap per status (mengabaikan filter status & pencarian) untuk pil ringkasan.
+        $rekap = (clone $dasar)
+            ->selectRaw('sk.status_kirim, sk.jenis_gagal, COUNT(*) AS jumlah')
+            ->groupBy('sk.status_kirim', 'sk.jenis_gagal')
+            ->get()
+            ->reduce(function (array $hitung, $row) {
+                $kunci = $row->status_kirim === StatusKirimSatuSehat::GAGAL ? 'GAGAL_' . ($row->jenis_gagal ?: 'DATA') : $row->status_kirim;
+                $hitung[$kunci] = ($hitung[$kunci] ?? 0) + (int) $row->jumlah;
+                return $hitung;
+            }, []);
+
+        $query = (clone $dasar)
+            ->leftJoin('rstxn_rjhdrs as rh', function ($join) {
+                // Konstanta di JOIN ditulis literal, bukan binding (yajra menyusun ulang urutan join).
+                $join->on('rh.rj_no', '=', 'sk.no_kunjungan')->on('sk.jalur', '=', DB::raw("'RJ'"));
+            })
+            ->leftJoin('rsmst_pasiens as ps', 'ps.reg_no', '=', 'rh.reg_no')
+            ->leftJoin('rsmst_polis as pl', 'pl.poli_id', '=', 'rh.poli_id')
+            ->select(
+                'sk.jalur', 'sk.no_kunjungan', 'sk.langkah', 'sk.status_kirim', 'sk.jenis_gagal', 'sk.pesan',
+                'sk.percobaan', 'sk.sumber', 'sk.user_name',
+                DB::raw("to_char(sk.waktu_terakhir, 'DD/MM/YYYY HH24:MI') as waktu_terakhir_str"),
+                DB::raw("to_char(sk.ulang_berikut, 'DD/MM HH24:MI') as ulang_berikut_str"),
+                DB::raw("to_char(rh.rj_date, 'DD/MM/YYYY HH24:MI') as tgl_kunjungan_str"),
+                'rh.reg_no', 'ps.reg_name', 'ps.patient_uuid', 'pl.poli_desc',
+            );
+
+        $filterStatus = in_array($this->filterStatus, self::FILTER_STATUS, true) ? $this->filterStatus : 'perlu';
+        if ($filterStatus === 'perlu') {
+            $query->whereIn('sk.status_kirim', [StatusKirimSatuSehat::GAGAL, StatusKirimSatuSehat::MENUNGGU]);
+        }
+        if (in_array($filterStatus, [StatusKirimSatuSehat::GAGAL, StatusKirimSatuSehat::MENUNGGU, StatusKirimSatuSehat::DILEWATI, StatusKirimSatuSehat::BERHASIL], true)) {
+            $query->where('sk.status_kirim', $filterStatus);
+        }
+
+        if (filled(trim($this->searchKeyword))) {
+            $keyword = '%' . mb_strtoupper(trim($this->searchKeyword)) . '%';
+            $query->where(function ($subQuery) use ($keyword) {
+                $subQuery->whereRaw('UPPER(ps.reg_name) LIKE ?', [$keyword])
+                    ->orWhereRaw('UPPER(rh.reg_no) LIKE ?', [$keyword])
+                    ->orWhereRaw('TO_CHAR(sk.no_kunjungan) LIKE ?', [$keyword])
+                    ->orWhereRaw('UPPER(sk.pesan) LIKE ?', [$keyword]);
+            });
+        }
+
+        return [
+            'tabelAda' => true,
+            'rows' => $query->orderByDesc('sk.waktu_terakhir')->paginate($this->itemsPerPage),
+            'rekap' => $rekap,
+        ];
+    }
+};
+?>
+
+<div class="flex flex-col flex-1 min-h-0">
+    @if (!$tabelAda)
+        <div class="p-4 mt-2 text-sm border rounded-xl text-amber-800 border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-900/50">
+            Tabel <span class="font-mono">RSTXN_SATUSEHAT_KIRIMS</span> belum dipasang di database ini — hasil kirim
+            belum tercatat. Jalankan <span class="font-mono">docs/ddl-satusehat-kirim.sql</span>.
+        </div>
+    @else
+        {{-- TOOLBAR — pola Pelayanan RJ: cari (sisa ruang) · filter · aksi kanan --}}
+        <div class="px-4 pt-2 pb-2 border-b bg-surface-soft border-hairline dark:bg-gray-900 dark:border-gray-700">
+            <div class="flex flex-wrap items-end gap-3">
+                <div class="w-full sm:flex-1 sm:min-w-[12rem]">
+                    <x-input-label value="Pencarian" class="sr-only" />
+                    <div class="relative mt-1">
+                        <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                            <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
+                        <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
+                            placeholder="Cari Nama / No RM / No Kunjungan / isi pesan (mis. IHS)..." />
+                    </div>
+                </div>
+
+                <div class="w-full sm:w-auto">
+                    <x-input-label value="Status" />
+                    <x-select-input wire:model.live="filterStatus" class="w-full mt-1 sm:w-44">
+                        <option value="perlu">Perlu tindakan</option>
+                        <option value="GAGAL">Gagal</option>
+                        <option value="MENUNGGU">Menunggu ulang</option>
+                        <option value="DILEWATI">Dilewati</option>
+                        <option value="BERHASIL">Berhasil</option>
+                        <option value="semua">Semua</option>
+                    </x-select-input>
+                </div>
+
+                {{-- MODE: Harian / Bulanan — pola Casemix (rekap-idrg-rj) --}}
+                <div class="w-full sm:w-auto">
+                    <x-input-label value="Mode" />
+                    <div class="inline-flex mt-1 overflow-hidden border border-gray-300 rounded-lg dark:border-gray-600">
+                        <button type="button" wire:click="$set('filterMode', 'harian')"
+                            class="px-3 py-1.5 text-xs font-medium transition-colors
+                                {{ $filterMode === 'harian' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
+                            Harian
+                        </button>
+                        <button type="button" wire:click="$set('filterMode', 'bulanan')"
+                            class="px-3 py-1.5 text-xs font-medium transition-colors border-l border-gray-300 dark:border-gray-600
+                                {{ $filterMode === 'bulanan' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
+                            Bulanan
+                        </button>
+                    </div>
+                </div>
+
+                {{-- TANGGAL / BULAN kirim terakhir --}}
+                @if ($filterMode === 'bulanan')
+                    <div class="w-full sm:w-auto">
+                        <x-input-label value="Bulan Kirim" />
+                        <div class="relative mt-1">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                </svg>
+                            </div>
+                            <x-text-input type="text" wire:model.live.debounce.500ms="filterBulan" placeholder="mm/yyyy" maxlength="7" class="block w-full pl-10 sm:w-36" />
+                        </div>
+                    </div>
+                @else
+                    <div class="w-full sm:w-auto">
+                        <x-input-label value="Tanggal Kirim" />
+                        <div class="relative mt-1">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                </svg>
+                            </div>
+                            <x-text-input type="text" wire:model.live.debounce.500ms="filterTanggal" placeholder="dd/mm/yyyy" maxlength="10" class="block w-full pl-10 sm:w-40" />
+                        </div>
+                    </div>
+                @endif
+
+                <div class="flex items-center gap-2 ml-auto">
+                    <x-toolbar-refresh-reset :label="null" />
+                    <div class="w-20">
+                        <x-select-input wire:model.live="itemsPerPage" class="text-sm" title="Per halaman">
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </x-select-input>
+                    </div>
+                </div>
+            </div>
+
+            {{-- RINGKASAN — hitungan per status pada rentang tanggal --}}
+            <div class="flex flex-wrap items-center gap-2 mt-2 text-sm">
+                @foreach ([
+                    ['GAGAL_DATA', 'Gagal data', 'danger'],
+                    ['GAGAL_SEMENTARA', 'Gagal sementara', 'warning'],
+                    ['MENUNGGU', 'Menunggu ulang', 'info'],
+                    ['DILEWATI', 'Dilewati', 'gray'],
+                    ['BERHASIL', 'Berhasil', 'success'],
+                ] as [$kunci, $label, $varian])
+                    <x-badge :variant="$varian">{{ $label }} <span class="ml-1 font-bold">{{ number_format($rekap[$kunci] ?? 0) }}</span></x-badge>
+                @endforeach
+                <span class="text-xs text-muted dark:text-gray-400">
+                    Gagal data tidak dicoba ulang otomatis: betulkan datanya (IHS pasien/dokter/poli di master) lalu klik Kirim.
+                    Menunggu = antrean mencoba lagi sendiri.
+                    Dilewati = tidak ada yang dikirim karena data opsionalnya kosong / belum di-coding — bukan terkirim.
+                </span>
+            </div>
+        </div>
+
+        {{-- TABLE WRAPPER — pola Pelayanan RJ: kartu tinggi penuh, thead menempel, baris kartu --}}
+        <div class="flex flex-col flex-1 min-h-0 mt-4 border shadow-sm bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
+            <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
+                <table class="w-full min-w-[1100px] text-base -mt-3 border-separate border-spacing-y-3 table-fixed">
+                    <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
+                        <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
+                            <th class="px-6 py-3 w-[15%]">Kunjungan</th>
+                            <th class="px-6 py-3 w-[19%]">Pasien</th>
+                            <th class="px-6 py-3 w-[11%]">Langkah</th>
+                            <th class="px-6 py-3 w-[31%]">Status / Pesan</th>
+                            <th class="px-6 py-3 w-[14%]">Kirim Terakhir</th>
+                            <th class="px-6 py-3 w-[10%] text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($rows as $row)
+                            <tr wire:key="status-kirim-{{ $row->jalur }}-{{ $row->no_kunjungan }}-{{ $row->langkah }}"
+                                class="transition shadow-sm rounded-2xl ring-1 ring-hairline bg-canvas hover:shadow-lg hover:bg-surface-soft dark:ring-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800">
+                                <td class="px-6 py-4 align-top">
+                                    <div class="font-mono text-sm text-ink dark:text-gray-100">{{ $row->jalur }} {{ $row->no_kunjungan }}</div>
+                                    <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->tgl_kunjungan_str ?? '-' }}</div>
+                                    <div class="text-sm text-muted dark:text-gray-400">{{ $row->poli_desc ?? '' }}</div>
+                                </td>
+                                <td class="px-6 py-4 align-top">
+                                    <div class="font-semibold text-brand-green dark:text-brand-lime">{{ $row->reg_name ?? '-' }}</div>
+                                    <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->reg_no ?? '-' }}</div>
+                                    @if (blank($row->patient_uuid))
+                                        <x-badge variant="danger" class="mt-1">IHS pasien kosong</x-badge>
+                                    @endif
+                                </td>
+                                <td class="px-6 py-4 font-mono text-sm align-top text-ink dark:text-gray-100">{{ $row->langkah }}</td>
+                                <td class="px-6 py-4 align-top">
+                                    @if ($row->status_kirim === 'BERHASIL')
+                                        <x-badge variant="success">Berhasil</x-badge>
+                                    @elseif ($row->status_kirim === 'MENUNGGU')
+                                        <x-badge variant="info">Menunggu ulang {{ $row->ulang_berikut_str }}</x-badge>
+                                    @elseif ($row->status_kirim === 'DILEWATI')
+                                        <x-badge variant="gray">Dilewati</x-badge>
+                                    @elseif ($row->jenis_gagal === 'SEMENTARA')
+                                        <x-badge variant="warning">Gagal sementara</x-badge>
+                                    @else
+                                        <x-badge variant="danger">Gagal data</x-badge>
+                                    @endif
+                                    <div class="mt-1 text-sm break-words text-body dark:text-gray-300">{{ $row->pesan }}</div>
+                                </td>
+                                <td class="px-6 py-4 align-top">
+                                    <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->waktu_terakhir_str }}</div>
+                                    <div class="text-sm text-muted dark:text-gray-400">
+                                        {{ $row->sumber === 'MANUAL' ? 'Manual' . (filled($row->user_name) ? ' · ' . $row->user_name : '') : 'Otomatis' }}
+                                    </div>
+                                    <div class="text-sm text-muted dark:text-gray-400">{{ (int) $row->percobaan }}× tercatat</div>
+                                </td>
+                                <td class="px-6 py-4 text-center align-top">
+                                    @if ($row->status_kirim !== 'BERHASIL' && $row->jalur === 'RJ')
+                                        @can('rj.satusehat.kirim')
+                                            <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700"
+                                                wire:click="kirimUlang('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, '{{ $row->langkah }}')"
+                                                wire:loading.attr="disabled" wire:target="kirimUlang">
+                                                <x-ikon nama="kirim" /> Kirim
+                                            </x-primary-button>
+                                        @endcan
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <x-baris-kosong :kolom="6" pesan="Tidak ada catatan kirim pada filter ini." />
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="sticky bottom-0 z-10 px-4 py-3 border-t bg-canvas border-hairline rounded-b-2xl dark:bg-gray-900 dark:border-gray-700">
+                {{ $rows->links() }}
+            </div>
+        </div>
+    @endif
+</div>

@@ -1402,21 +1402,29 @@ new class extends Component {
                                                 </div>{{-- /baris atas tombol aksi sejajar --}}
 
                                                 {{-- Batal (Task ID 99) — baris bawah. Manager Medis/Umum (Admin otomatis via super-user).
-                                                     Tombol di sini; logika di host task-id-99 (mount 1×). wire:click="$dispatch(...)"
-                                                     = aksi Livewire → host tangkap via #[On]. Redup dari $row->task_id99. --}}
+                                                     Tombol di sini; logika di host task-id-99 (mount 1×). Konfirmasi dulu (x-confirm-button):
+                                                     batal ke BPJS + Encounter SATUSEHAT cancelled TIDAK bisa dikembalikan. Aksi = $wire.$dispatch(...)
+                                                     → host tangkap via #[On]. Redup dari $row->task_id99. --}}
                                                 @can('rj.daftar.batalTaskId99')
-                                                    <div class="inline-block">
-                                                        <x-danger-button type="button"
-                                                            wire:click="$dispatch('task-id-batal-proses-rj', { rjNo: {{ $row->rj_no }} })"
-                                                            class="!px-4 !py-2 text-sm {{ $row->task_id99 ? '!opacity-60' : '' }}"
-                                                            title="{{ $row->task_id99 ? 'Sudah dijalankan, klik untuk update' : 'Batal antrean BPJS (Task ID 99) — hanya sebelum TaskId4/5. Bukan batal transaksi (itu di Kasir).' }}">
-                                                            <x-ikon nama="batalkan" />
-                                                            <span class="flex flex-col items-center leading-tight">
-                                                                <span>Batal</span>
-                                                                <span class="text-[11px] font-normal opacity-90">Task 99</span>
-                                                            </span>
-                                                        </x-danger-button>
-                                                    </div>
+                                                    @php
+                                                        $pesanKonfirmasiTask99 = $row->task_id99
+                                                            ? "Task 99 untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi? Pembatalan ke BPJS tidak dikirim ulang bila sudah sukses."
+                                                            : "Batalkan antrean {$row->reg_name} (RJ {$row->rj_no})? Dilaporkan ke antrean BPJS dan Encounter SATUSEHAT yang sudah terkirim ikut dibatalkan — TIDAK bisa dikembalikan.";
+                                                    @endphp
+                                                    <x-confirm-button variant="danger"
+                                                        action="$dispatch('task-id-batal-proses-rj', { rjNo: {{ $row->rj_no }} })"
+                                                        wireTarget="proses"
+                                                        title="Batal Antrean (Task 99)"
+                                                        :message="$pesanKonfirmasiTask99"
+                                                        confirmText="Ya, batalkan"
+                                                        class="!px-4 !py-2 text-sm {{ $row->task_id99 ? '!opacity-60' : '' }}"
+                                                        wire:key="batal-task99-{{ $row->rj_no }}">
+                                                        <x-ikon nama="batalkan" />
+                                                        <span class="flex flex-col items-center leading-tight">
+                                                            <span>Batal</span>
+                                                            <span class="text-[11px] font-normal opacity-90">Task 99</span>
+                                                        </span>
+                                                    </x-confirm-button>
                                                 @endcan
 
                                             </div>

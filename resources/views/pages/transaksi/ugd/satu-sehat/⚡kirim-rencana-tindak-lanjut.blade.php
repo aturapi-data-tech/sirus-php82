@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-rencana-tindak-lanjut.blade.php
+// SATUSEHAT · Peta 6. Rencana → ServiceRequest kontrol (category 3457005, code 185389009)
+//   Sumber  : datadaftarugd_json.kontrol
+//   Kirim   : ServiceRequestTrait::postServiceRequest → POST ServiceRequest · disimpan di satusehat.rencanaTindakLanjutId
+//   Urutan  : sesudah telaah-resep
 // Kirim Rencana Tindak Lanjut (ServiceRequest kontrol) — UGD, Playbook IGD bab 23 (port RJ), disamakan dgn
 // alur apikesehatan.com: category SNOMED 3457005 Patient referral, code 185389009 Follow-up visit
 // (diverifikasi tx.fhir.org), occurrenceDateTime = tanggal kontrol. Sumber: node kontrol (SKDP) —

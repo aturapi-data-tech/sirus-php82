@@ -4,7 +4,7 @@ Dokumen ini menjelaskan **cara sistem mengirim data ke SATUSEHAT** (platform int
 
 - Lapisan trait: `app/Http/Traits/SATUSEHAT/*.php` (20 file, ~3.200 baris)
 - Lapisan UI (aktif): `resources/views/pages/transaksi/{rj,ugd,ri}/satu-sehat/*.blade.php` + `daftar-*/satu-sehat-*-actions.blade.php`
-- Helper data (dipakai bersama): `App\Support\{EresepJson, ObatKfa, RacikanKfa, MedicationRequestItem, AlergiSnomed}`
+- Helper data (dipakai bersama): `App\Support\{EresepJson, E01MedicationKfa, E02MedicationCompoundKfa, E03MedicationRequestItem, C10AllergyIntoleranceSnomed}`
 - Orkestrator batch (referensi): `app/Http/Traits/SATUSEHAT/KirimRawatJalanTrait.php`
 
 > **Ruang lingkup aktif = RJ, UGD, dan RI.** Masing-masing punya modal kirim sendiri
@@ -113,15 +113,15 @@ Urutan kanonik (dari orkestrator `KirimRawatJalanTrait::kirimRawatJalan()`, `:74
 | Condition (diagnosa) | ConditionTrait `createFinalDiagnosis` | `Condition` / active·confirmed, `encounter-diagnosis` | **ICD-10** `http://hl7.org/fhir/sid/icd-10` (SNOMED opsional dual-coding, tak diisi di RJ) | `diagnosis[]` { `icdX`/`diagId`, `diagDesc` } — ditulis rm-diagnosa-*-actions; key lama `diagnpinaList`/`kodeIcdx` tidak pernah ditulis (bug "Tidak ada data diagnosa" 2026-08-05) |
 | Condition (keluhan utama) | ConditionTrait `createChiefComplaint` | `Condition` / `problem-list-item` | **SNOMED** `http://snomed.info/sct` | `keluhanUtama` + `keluhanUtamaSnomedCode` |
 | Observation (vital) | ObservationTrait | `Observation` / final, `vital-signs` | **LOINC** `http://loinc.org`, unit UCUM `http://unitsofmeasure.org` | `pemeriksaanFisik`/`tandaVital`: sistole/diastole/nadi/suhu/rr |
-| Observation (penilaian) | ObservationTrait + `App\Support\PenilaianObservationMap` | `Observation` / final, **`survey`** (risiko jatuh) · `vital-signs` (antropometri) | **LOINC** — Morse `59460-6` (skor) & `59461-4` (level, answer list **LL905-1**); BB `29463-7`, TB `8302-2`, IMT `39156-5` | `penilaian.resikoJatuh[]` & `penilaian.gizi[]` (**RJ = UGD = RI identik**) |
-| MedicationAdministration (RI) | MedicationAdministrationTrait + `App\Support\ObservasiLanjutanMap` | `MedicationAdministration` / completed + contained `Medication` | **KFA**; route **SNOMED** (`route-codes`) | `observasi.obatDanCairan.pemberianObatDanCairan[]` — obat/cairan yang benar-benar **diberikan** |
-| Observation (oksigen & cairan, RI) | ObservationTrait + `App\Support\ObservasiLanjutanMap` | `Observation` / final | **LOINC** — alat oksigen `107117-4`, laju `3151-8` (**valueRange**), urine output `9187-6` | `observasi.pemakaianOksigen.pemakaianOksigenData[]`, `observasi.pengeluaranCairan.pengeluaranCairan[]` |
+| Observation (penilaian) | ObservationTrait + `App\Support\Terminologi\C05ObservationPenilaian` | `Observation` / final, **`survey`** (risiko jatuh) · `vital-signs` (antropometri) | **LOINC** — Morse `59460-6` (skor) & `59461-4` (level, answer list **LL905-1**); BB `29463-7`, TB `8302-2`, IMT `39156-5` | `penilaian.resikoJatuh[]` & `penilaian.gizi[]` (**RJ = UGD = RI identik**) |
+| MedicationAdministration (RI) | MedicationAdministrationTrait + `App\Support\Terminologi\C07ObservationLanjutanRi` | `MedicationAdministration` / completed + contained `Medication` | **KFA**; route **SNOMED** (`route-codes`) | `observasi.obatDanCairan.pemberianObatDanCairan[]` — obat/cairan yang benar-benar **diberikan** |
+| Observation (oksigen & cairan, RI) | ObservationTrait + `App\Support\Terminologi\C07ObservationLanjutanRi` | `Observation` / final | **LOINC** — alat oksigen `107117-4`, laju `3151-8` (**valueRange**), urine output `9187-6` | `observasi.pemakaianOksigen.pemakaianOksigenData[]`, `observasi.pengeluaranCairan.pengeluaranCairan[]` |
 | Procedure | ProcedureTrait | `Procedure` / completed | **ICD-9-CM** `http://hl7.org/fhir/sid/icd-9-cm` (category SNOMED `71388002`) | `procedure[]` { `procedureId` = ICD-9, `procedureDesc` } — ditulis rm-diagnosa-*-actions; key lama `tindakanList`/`kodeIcd9` tidak pernah ditulis (bug "tidak ada data tindakan" RJ/UGD 2026-08-05) |
-| AllergyIntolerance | AllergyIntoleranceTrait + `App\Support\AlergiSnomed` | `AllergyIntolerance` / active·confirmed | **SNOMED** — `category` WAJIB selalu ada (RuleNumber 10075) | `kirim-allergy` RJ/UGD/RI. Kode `716186003` ("no known allergy") DITOLAK sebagai substance-code |
+| AllergyIntolerance | AllergyIntoleranceTrait + `App\Support\Terminologi\C10AllergyIntoleranceSnomed` | `AllergyIntolerance` / active·confirmed | **SNOMED** — `category` WAJIB selalu ada (RuleNumber 10075) | `kirim-allergy` RJ/UGD/RI. Kode `716186003` ("no known allergy") DITOLAK sebagai substance-code |
 | MedicationRequest | MedicationRequestTrait | `MedicationRequest` + contained `Medication` | **KFA** `http://sys-ids.kemkes.go.id/kfa` | `eresep`/`resepObat`; KFA dari master obat `product_id_satusehat` |
-| MedicationDispense | MedicationDispenseTrait + `App\Support\MedicationRequestItem` | `MedicationDispense` (encounter via `context`) | **KFA**; `quantity.system` = `…/v3-orderableDrugForm` (RuleNumber 10050) | `kirim-medication-dispense` RJ/UGD/RI. `authorizingPrescription` dari peta eksplisit, bukan urutan — §11.5 |
+| MedicationDispense | MedicationDispenseTrait + `App\Support\Terminologi\E03MedicationRequestItem` | `MedicationDispense` (encounter via `context`) | **KFA**; `quantity.system` = `…/v3-orderableDrugForm` (RuleNumber 10050) | `kirim-medication-dispense` RJ/UGD/RI. `authorizingPrescription` dari peta eksplisit, bukan urutan — §11.5 |
 | ServiceRequest | ServiceRequestTrait | `ServiceRequest` / active·original-order | **LOINC** — lab panel `26436-6`; radiologi dari `rsmst_radiologis.loinc_code`, generik `18748-4` bila master kosong | order lab (`lbtxn_checkuphdrs`) & radiologi (`rstxn_*rads`) — dipakai sender Lab & Radiologi RJ/UGD/RI |
-| Specimen | SpecimenTrait | `Specimen` / available | **SNOMED** — `119297000` Blood specimen, metode `129300006` | satu per paket checkup — dipakai sender Lab RJ/UGD/RI |
+| Specimen | SpecimenTrait | `Specimen` / available | **SNOMED** — Lab RJ: jenis dari master item `lbmst_clabitems.spesimen_kode` (`D01SpecimenJenisLab`), bawaan `119297000` Blood; metode `129300006` hanya darah/serum/plasma. UGD/RI: masih selalu darah | Lab RJ: satu per JENIS per paket (indeks `spPerJenis`); UGD/RI: satu per paket |
 | DiagnosticReport | DiagnosticReportTrait | `DiagnosticReport` / final, category `LAB` / `RAD` | **LOINC** | dipakai sender Lab & Radiologi RJ/UGD/RI. **`identifier.system` bercabang**: `…/diagnostic/{org}/lab` atau `/rad` (RuleNumber 10432) — record yang terkirim SEBELUM aturan itu memakai bentuk lama tanpa akhiran, lihat §12 |
 
 **Kode LOINC vital di-hardcode di blade** (`kirim-observation.blade.php:86-99`): TD panel `85354-9` (komponen `8480-6` sistole / `8462-4` diastole), Nadi `8867-4`, Suhu `8310-5`, RR `9279-1`. `LoincTrait`/`SnomedTrait` (lookup live ke `tx.fhir.org`) **tidak dipakai** di alur RJ.
@@ -186,11 +186,11 @@ Kolom di dashboard platform SATUSEHAT (jumlah resource per bulan) vs kondisi di 
 9. **Tidak ada sandbox — dan `.env` menunjuk PRODUKSI.** `SATUSEHAT_BASE_URL` = `api-satusehat.kemkes.go.id` (**tanpa `-stg`**), sementara `CLIENT_ID`/`SECRET_ID`/`ORGANIZATION_ID` **kosong**. Artinya: begitu kredensial diisi di file itu, kiriman uji pertama **langsung menembak produksi**. **Siapkan kredensial `-stg` dulu sebelum uji apa pun.** Konsekuensi: seluruh resource RI/UGD (termasuk Penilaian) **benar secara konstruksi tapi belum pernah divalidasi server** — yang perlu dibuktikan lebih dulu: `category=survey` dan unit UCUM anotasi `{score}`.
 10. **Racikan obat — TERPECAHKAN 2026-08-03** *(sebelumnya buntu spek + data)*.
     - *Spek:* dikirim sebagai compound — `Medication.contained` dengan `ingredient[]` ber-KFA per bahan, `medicationType` **SD/Compound**, dan `Medication.code` cukup `code.text` karena campurannya memang tak punya KFA tunggal. `ingredient[]` di `MedicationRequestTrait` & `MedicationDispenseTrait` sudah diaktifkan.
-    - *Data:* kuncinya bukan `productId` melainkan **nama** — probe 200 kunjungan RJ: 38 nama bahan tanpa `productId` (393 baris) semuanya cocok **persis satu** produk ber-KFA di master. `App\Support\RacikanKfa` memetakan `productId` → KFA, dan bila kosong mencocokkan `productName` **hanya bila kandidatnya tepat satu** (nama kembar ditolak — menebak berarti salah obat).
+    - *Data:* kuncinya bukan `productId` melainkan **nama** — probe 200 kunjungan RJ: 38 nama bahan tanpa `productId` (393 baris) semuanya cocok **persis satu** produk ber-KFA di master. `App\Support\Terminologi\E02MedicationCompoundKfa` memetakan `productId` → KFA, dan bila kosong mencocokkan `productName` **hanya bila kandidatnya tepat satu** (nama kembar ditolak — menebak berarti salah obat).
     - *Hasil:* RJ **203/205 grup (99%)**, UGD **198/214 (93%)**, RI 2/2 — dari sebelumnya 13%/11%. Grup yang gagal dilaporkan **beserta nama bahannya** (mis. `VITAMIN B KOMPLEKS`, `SIRPLUS TABLET`), tinggal dilengkapi KFA-nya di Master Obat.
     - *Sisa:* `ingredient.strength` tidak diisi (dosis di JSON teks bebas: "1/2", "sesuai bb"), dan bentuk sediaan racikan masih default Tablet.
 
-11. **⚠️ Satuan dosis `gr` = GRAM, bukan GRAIN.** Di EMR, `"1 gr"` (669 baris) berarti 1 gram; di UCUM `gr` adalah **grain** (~0,065 g) → kalau dikirim apa adanya, dosis salah ~15×. `ObservasiLanjutanMap::SATUAN_UCUM` memaksa `gr/gram/g → 'g'`. Satuan non-UCUM (`amp`, `tab`, `unit`, `flash`) pakai anotasi UCUM `{ampul}` dsb. (dimensionless, jujur). Satuan tak dikenal → dosis `null` → **seluruh `dosage` dibuang** karena constraint FHIR **mad-1** (`dosage` wajib punya `dose` atau `rate`); route ikut dibuang, jangan kirim setengah.
+11. **⚠️ Satuan dosis `gr` = GRAM, bukan GRAIN.** Di EMR, `"1 gr"` (669 baris) berarti 1 gram; di UCUM `gr` adalah **grain** (~0,065 g) → kalau dikirim apa adanya, dosis salah ~15×. `C07ObservationLanjutanRi::SATUAN_UCUM` memaksa `gr/gram/g → 'g'`. Satuan non-UCUM (`amp`, `tab`, `unit`, `flash`) pakai anotasi UCUM `{ampul}` dsb. (dimensionless, jujur). Satuan tak dikenal → dosis `null` → **seluruh `dosage` dibuang** karena constraint FHIR **mad-1** (`dosage` wajib punya `dose` atau `rate`); route ikut dibuang, jangan kirim setengah.
 12. **`rute` pemberian obat = 63 varian teks bebas** (`iv` 6.449, `IV` 684, `Iv` 27, `inheler` 35 — salah ketik). Dipetakan ke SNOMED atas teks ternormalkan; yang tak dikenal **tidak dipetakan** (lebih baik tanpa route daripada salah kode). Perbaikan hulu: jadikan rute picklist, bukan teks bebas.
 13. **Hanya ~31% baris pemberian obat punya `productId`** (2.497 dari 8.078) — cairan (RL/NaCl) tampaknya diketik bebas tanpa memilih master obat. Baris tanpa productId/KFA dilewati tapi **dihitung & dilaporkan** di kartu 13. Perbaikan hulu: wajibkan pilih dari master obat untuk cairan.
 14. **`product_id` tidak ditulis ke tabel racikan.** Kolom `PRODUCT_ID` **ADA** di `rstxn_rjobatracikans` (51.035 baris) & `rstxn_ugdobatracikans` (8.394) tapi **0% terisi** — INSERT di `eresep-{rj,ugd}-racikan.blade.php` tak menyertakannya, padahal nilainya tersedia (dipakai lookup `takar` dua baris di atas). Tabel non-racikan `rstxn_rjobats` menulisnya dengan benar. Akibat: `productId` racikan lama **tak bisa di-backfill lewat join**; satu-satunya jalan tersisa = pencocokan nama (berisiko, ada nama kembar). **Perbaikan termurah: sertakan `product_id` di INSERT racikan.** Dampak non-SATUSEHAT: `hitungSaldoPerObat` melewati baris racikan tanpa `productId` → cek saldo stok apotek diam-diam skip.
@@ -444,7 +444,7 @@ Sub-section ditulis di `section[i].section[j]`:
 | | | | Riwayat Penyakit Keluarga | 10157-6 | FamilyMemberHistory |
 | | | | Riwayat Pengobatan | 10160-0 | MedicationStatement |
 | 2 | Pemeriksaan Fisik | TK000007 | Tanda Vital | 8716-3 | Observation (TTV, kesadaran, antropometri) |
-| | | | Head to Toe | 10187-3 | Observation kategori `exam` (kartu `kirim-head-to-toe`, peta `HeadToToeMap`, id di `satusehat.headToToeIds`; hanya bagian yang diperiksa, Faring tak ada di playbook jadi tidak dikirim) |
+| | | | Head to Toe | 10187-3 | Observation kategori `exam` (kartu `kirim-head-to-toe`, peta `C02ObservationHeadToToe`, id di `satusehat.headToToeIds`; hanya bagian yang diperiksa, Faring tak ada di playbook jadi tidak dikirim) |
 | 3 | Pemeriksaan Fungsional | 47420-5 | — | — | Observation (status psikologis) |
 | 4 | Perencanaan Perawatan | 18776-5 | — | — | ClinicalImpression, Goal, CarePlan |
 | 5 | Pemeriksaan Penunjang | TK000009 | Hasil Lab | 11502-2 | ServiceRequest, Procedure, Specimen, Observation, DiagnosticReport |
@@ -481,23 +481,23 @@ membaca dari JSON EMR seperti biasa.
 | 1e Riw. Penyakit Sekarang | `anamnesa.riwayatPenyakitSekarangUmum.snomedList[]` (tglMulai) | kirim-riwayat-penyakit → `riwayatPenyakitSekarangIds` |
 | 1f Riw. Penyakit Keluarga | `anamnesa.riwayatPenyakitKeluarga.snomedList[]` | kirim-riwayat-keluarga (FamilyMemberHistory) → `riwayatPenyakitKeluargaIds` |
 | 1g Riwayat Pengobatan | `anamnesa.riwayatPengobatan.obatList[]` (KFA dari master obat) | kirim-riwayat-pengobatan (MedicationStatement) → `riwayatPengobatanIds` |
-| 2a Tanda Vital | `pemeriksaan.tandaVital` + antropometri BB/TB `pemeriksaan.nutrisi` (LOINC: `TandaVitalObservationMap`); kesadaran = `tandaVital.tingkatKesadaran` AVPU (`NyeriKesadaranObservationMap::kesadaranRj`, cadangan skrining) | kirim-observation → `observationIds`; kirim-nyeri-kesadaran |
-| 3 Pemeriksaan Fungsional | `penilaianObservationIds` + status psikologis `anamnesa.statusPsikologis` (`StatusPsikologisMap`, LOINC 8693-4) | kirim-status-psikologis → `statusPsikologisIds` |
+| 2a Tanda Vital | `pemeriksaan.tandaVital` + antropometri BB/TB `pemeriksaan.nutrisi` (LOINC: `C01ObservationTandaVital`); kesadaran = `tandaVital.tingkatKesadaran` AVPU (`C03ObservationNyeriKesadaran::kesadaranRj`, cadangan skrining) | kirim-observation → `observationIds`; kirim-nyeri-kesadaran |
+| 3 Pemeriksaan Fungsional | `penilaianObservationIds` + status psikologis `anamnesa.statusPsikologis` (`C04ObservationStatusPsikologis`, LOINC 8693-4) | kirim-status-psikologis → `statusPsikologisIds` |
 | 4 Perencanaan Perawatan | `clinicalImpressionId` | |
 | 5a/5b Lab / Radiologi | `lab*Ids`, `rad*Ids` | |
 | 6 Diagnosis | `conditionIds` (+ `clinicalImpressionId`) | |
 | 7 Tindakan | `procedureIds` | |
 | 8a Obat Saat Kunjungan | `medicationRequestIds`, `medicationDispenseIds` | |
-| 11 Kondisi Pulang | `perencanaan.kondisiPulang.kondisiPulang` (kode tetap `KondisiPulang`) | kirim-kondisi-pulang → `kondisiPulangId` |
+| 11 Kondisi Pulang | `perencanaan.kondisiPulang.kondisiPulang` (kode tetap `C09ConditionKondisiPulang`) | kirim-kondisi-pulang → `kondisiPulangId` |
 | 12 Rencana Tindak Lanjut | node `kontrol` (SKDP: tglKontrol, drKontrol, poli, catatan) | kirim-rencana-tindak-lanjut (ServiceRequest 3457005/185389009) → `rencanaTindakLanjutId` |
 | 13 Perjalanan Kunjungan | narasi dari EMR | |
 
-Cara keluar (bab 26–27) ikut `PUT Encounter` saat finish: `DischargeDisposition::rawatJalan()` dari
+Cara keluar (bab 26–27) ikut `PUT Encounter` saat finish: `B02EncounterDischargeDisposition::rawatJalan()` dari
 `perencanaan.tindakLanjut` (HL7 discharge-disposition).
 
 ⚠️ **Jangan menyalin kode bab 25 dari apikesehatan.com** — 3 dari 4 salah arti (Membaik 271299001 =
 *worsened*, Memburuk 271593001 = *Moribund*, Tidak Berubah 162467007 = *Free of symptoms*). Kode benar di
-`App\Support\Terminologi\KondisiPulang` (diverifikasi tx.fhir.org).
+`App\Support\Terminologi\C09ConditionKondisiPulang` (diverifikasi tx.fhir.org).
 
 Tambahan di luar section resume: bab 6 riwayat perjalanan penyakit (ClinicalImpression 312850006, narasi
 = Riwayat Penyakit Sekarang) → `riwayatPerjalananId`; bab 22 prognosis (ClinicalImpression 20481000 +
@@ -505,12 +505,12 @@ Tambahan di luar section resume: bab 6 riwayat perjalanan penyakit (ClinicalImpr
 
 Penyesuaian payload lama (2026-10-28): Condition diagnosis + `onsetDateTime`; ClinicalImpression `date` =
 waktu kunjungan + `problem` keluhan utama; Procedure tanpa `performer.function` kosong; MedicationRequest
-`status: active` + `dosageInstruction.text` dari signa e-resep (`ObatKfa::signa`); MedicationDispense tanpa
+`status: active` + `dosageInstruction.text` dari signa e-resep (`E01MedicationKfa::signa`); MedicationDispense tanpa
 `daysSupply` karangan, jam dari taskId6/7; Observation lab/radiologi `basedOn` (+`specimen`, `issued`);
 radiologi bacaan & DR `conclusion` dari `hasil_bacaan`.
 
 ⚠️ Kode **prognosis** apikesehatan juga salah arti (Cukup 170969009 = *bad*, Buruk 170970005 = *uncertain*,
-65872001 tak ada) — pakai `App\Support\Terminologi\Prognosis`.
+65872001 tak ada) — pakai `App\Support\Terminologi\C11ClinicalImpressionPrognosis`.
 
 Sengaja TIDAK dipasang untuk RJ: Goal (7/7b), status puasa (10.1), kehamilan & alergi kontras (11.1/11.2),
 RiskAssessment (14), permintaan/hasil tindakan (15a/15c), MedicationAdministration (19), diet (20),
@@ -534,10 +534,10 @@ section-nya berbeda dari rawat jalan:
   Penunjang 2 sub, Diagnosis 2 sub, Tindakan, Farmasi 2 sub, Kondisi Pulang, Rencana Tindak
   Lanjut, Perjalanan Kunjungan) identik kodenya dengan RJ.
 
-Total slot yang bisa diisi: **RJ 24, IGD 23**. `ResumeMedisSection::daftar($jalur)` yang
+Total slot yang bisa diisi: **RJ 24, IGD 23**. `G01CompositionResumeMedis::daftar($jalur)` yang
 mengurus perbedaan ini; jalur yang playbook-nya belum dibaca (mis. `ri`) sengaja melempar.
 
-**Implementasi (RJ & UGD):** `App\Support\Terminologi\ResumeMedisSection` (peta 13 section +
+**Implementasi (RJ & UGD):** `App\Support\Terminologi\G01CompositionResumeMedis` (peta 13 section +
 `tipeDokumen()` per jalur — jalur selain `rj` sengaja melempar sampai playbooknya dibaca),
 `App\Http\Traits\SATUSEHAT\CompositionTrait` (`buildComposition()` terpisah dari
 `createComposition()` supaya payload bisa diuji tanpa API), dan kartu ke-13
@@ -558,14 +558,14 @@ Encounter + finish Episode + Resume Medis.
 | 3a/3c | Keluhan utama, alergi | AnamnesaRi + kodingSatuSehat | kartu dihidupkan lagi; alergi DILEWATI bila Pengkajian Dokter belum mengisinya (bukan "tidak ada alergi") |
 | 3b/3d/3e/3f | Keluhan penyerta, riwayat penyakit/keluarga, pengobatan | kodingSatuSehat | port RJ |
 | 4 | Pemeriksaan fisik | Pengkajian Awal (TTV, BB/TB, kesadaran) → `pemeriksaanAwalIds`; Observasi Lanjutan per entri → `tandaVitalLanjutanIds[jam]` | kesadaran skala klasik → SNOMED AVPU (`kesadaranRi`) |
-| 5b | Psikologis | status emosional Pengkajian Awal | `StatusPsikologisMap::aktifRi` |
+| 5b | Psikologis | status emosional Pengkajian Awal | `C04ObservationStatusPsikologis::aktifRi` |
 | 19 | Pemberian obat | observasi lanjutan | + identifier `RI-…`, category inpatient, request |
 | 21 | Edukasi (Procedure 409073007 + KPTL 10913) | Edukasi Terintegrasi | `edukasiIds[id]` |
 | 22b | Perencanaan pemulangan (CarePlan 736372004) | Discharge Planning | `CarePlanTrait` |
 | 23/26 | Prognosis, kondisi saat keluar | isian baru di Perencanaan RI | port RJ |
 | 24 | Rencana tindak lanjut | SKDP RI | identifier `RI-…-KONTROL` |
-| 27–28 | Cara keluar | status pulang | **HL7** `DischargeDisposition::rawatInap()` (dulu SNOMED) |
-| 29 | Resume medis (Composition 18842-5) | indeks semua resource | `ResumeMedisSection` jalur `ri`, identifier `RI-…` |
+| 27–28 | Cara keluar | status pulang | **HL7** `B02EncounterDischargeDisposition::rawatInap()` (dulu SNOMED) |
+| 29 | Resume medis (Composition 18842-5) | indeks semua resource | `G01CompositionResumeMedis` jalur `ri`, identifier `RI-…` |
 
 ⚠️ Kode apikesehatan RI yang salah: "Emotionally stable" `276746005` = *Environmental event*. Kooperatif
 memakai `134417007` Normal mood; Depresi `366979004` Depressed mood (temuan, bukan diagnosis).
@@ -589,11 +589,11 @@ Kirim Semua UGD = 23 kartu + selesaikan Encounter + resume.
 | 8a/8b | Status psikologis, riwayat perjalanan | `anamnesa.statusPsikologis` / `riwayatPenyakitSekarangUmum` | port kartu RJ |
 | 21 | Pemberian obat (MedicationAdministration, identifier `UGD-…`, category inpatient, request → resep bila produk sama) | `observasi.obatDanCairan.pemberianObatDanCairan[]` | `kirim-pemberian-obat` → `pemberianObatIds[id entri]` |
 | 23 / 25 | Rencana tindak lanjut (identifier `UGD-…-KONTROL`) / kondisi saat keluar | `kontrol` / `perencanaan.kondisiPulang` | port kartu RJ |
-| 26–27 | Cara keluar | `perencanaan.tindakLanjut` | `DischargeDisposition::gawatDarurat()` |
+| 26–27 | Cara keluar | `perencanaan.tindakLanjut` | `B02EncounterDischargeDisposition::gawatDarurat()` |
 
 ⚠️ **Kode CTAS apikesehatan salah dua**: level 5 `LA6116-3` tidak ada di LOINC → `LA10137-0`;
 level 2 `LA6113-0` benar tapi display resminya "2 or more" (answer list LL3059-4). Lihat
-`App\Support\Terminologi\KedatanganIgd`. Pemetaan **P1→CTAS 1, P2→3, P3→4 masih usulan**;
+`App\Support\Terminologi\C06ObservationKedatanganIgd`. Pemetaan **P1→CTAS 1, P2→3, P3→4 masih usulan**;
 P0 (meninggal saat tiba) tidak dikirim. Cara keluar UGD: Meninggal `exp`, KRS (nilai lama) `home`,
 APS (nilai lama) `aadvice`, sisanya peta rawat jalan.
 
@@ -777,7 +777,7 @@ errornya seragam: `OperationOutcome` dengan `expression` menunjuk elemen yang sa
 |---|---|---|
 | `invalid value (expected a DispenseRequest object): []` — `MedicationRequest.dispenseRequest` | elemen ber-kardinalitas 0..1 (objek) dikirim sebagai array kosong | field opsional hanya disertakan bila ada isinya (`MedicationRequestTrait`, `MedicationDispenseTrait`) |
 | `Invalid coding system: …/CodeSystem/kfa-satuan (RuleNumber 10050)` — `MedicationDispense.quantity.system` | CodeSystem `kfa-satuan` tidak dikenal | pakai `http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm` kode `TAB` (pola yang sudah dipakai `KirimRawatJalanTrait`) |
-| `Element not found: AllergyIntolerance.category (RuleNumber 10075)` | `category` dihilangkan untuk pernyataan "tidak ada alergi" | `category` WAJIB selalu ada → `AlergiSnomed::kategoriFhir()`; `type`/`criticality` tetap boleh dihilangkan |
+| `Element not found: AllergyIntolerance.category (RuleNumber 10075)` | `category` dihilangkan untuk pernyataan "tidak ada alergi" | `category` WAJIB selalu ada → `C10AllergyIntoleranceSnomed::kategoriFhir()`; `type`/`criticality` tetap boleh dihilangkan |
 | `every statusHistory period start and end must be filled (Rule 10122)` — `Encounter.statusHistory` | entri dari `createNewEncounter()`/`startRoomEncounter()` hanya punya `start` | `EncounterTrait::siapkanFinishEncounter()` mengisi `end` tiap entri dari `start` entri berikutnya |
 | `Element not found: Encounter.diagnosis (RuleNumber 10457)` | finish dikirim tanpa diagnosis | `Encounter.diagnosis` diisi dari `conditionIds` (`use` = `DD`, `rank` berurutan); tombol Finish menolak lebih dulu bila diagnosa belum dikirim |
 | `Code not found: '1306548008' in system: http://snomed.info/sct (RuleNumber 10003)` — `Condition.code[0].code` (Chief Complaint, 2026-08-04) | edisi SNOMED server SATUSEHAT lebih tua dari tx.fhir.org — LOV keluhan bisa memilih konsep baru (contoh ini effective 2024-04-01) yang belum dikenal Kemkes | pin edisi via `config/txfhir.php` `snomed_version` (default International Edition `20240201`): `SnomedTrait` kirim `system-version` di `$expand` & `version` di `$lookup`; cache lama dibersihkan `php artisan snomed:bersihkan-cache` (`--dry-run` dulu); EMR yang terlanjur menyimpan kode baru → pilih ulang kode induk yang mapan (kasus ini `254837009` Malignant neoplasm of breast) |
@@ -806,7 +806,7 @@ Dua sender membaca key yang **tak pernah ada** di JSON EMR, dan keduanya gagal s
 | Sender | Dibaca (salah) | Yang benar |
 |---|---|---|
 | Observation RJ | `pemeriksaanFisik` / `tandaVital` di akar; key `sistole`, `diastole`, `nadi`, `rr` | `pemeriksaan.tandaVital`; key `sistolik`, `distolik`, `frekuensiNadi`, `frekuensiNafas`, `spo2` |
-| MedicationRequest & Dispense RJ/UGD | `kfaCode` / `product_id_satusehat` di item e-resep | lookup `immst_products.product_id_satusehat` lewat `productId` (`App\Support\ObatKfa`) |
+| MedicationRequest & Dispense RJ/UGD | `kfaCode` / `product_id_satusehat` di item e-resep | lookup `immst_products.product_id_satusehat` lewat `productId` (`App\Support\Terminologi\E01MedicationKfa`) |
 
 Pelajarannya: **verifikasi key ke data nyata** (`findDataRJ()` lalu `array_keys()`), jangan
 percaya nama field di kode lama.
@@ -841,14 +841,14 @@ Cadangan hanya ke tanggal lain yang **tercatat**; semua kosong → batal / entri
 
 Jaring pengaman: bawaan `?? now()` di 14 trait diganti `?? throw new \RuntimeException(...)` —
 sender yang lupa mengirim tanggal gagal dengan pesan jelas. `EresepJson::lembar()`,
-`ObatKfa::nonRacikanList()`, `RacikanKfa::grupList()` membawa `resepDate` + `taskIdPelayanan` per item.
+`E01MedicationKfa::nonRacikanList()`, `E02MedicationCompoundKfa::grupList()` membawa `resepDate` + `taskIdPelayanan` per item.
 
 ### 11.5 Pasangan resep → penyerahan
 
 `MedicationDispense.authorizingPrescription` dulu ditebak dari **urutan** daftar
 `medicationRequestIds`. Sejak racikan ikut dikirim, urutan itu makin rawan. Sekarang resep
 mencatat peta eksplisit `satusehat.medicationRequestItems` (`id`, `jenis`, `kunci`, `kode`,
-`display`, `qty`), dan `App\Support\MedicationRequestItem::ambil()` menyusun ulang peta itu
+`display`, `qty`), dan `App\Support\Terminologi\E03MedicationRequestItem::ambil()` menyusun ulang peta itu
 untuk kunjungan lama — **ditolak bila jumlahnya tak cocok**, bukan menebak.
 
 

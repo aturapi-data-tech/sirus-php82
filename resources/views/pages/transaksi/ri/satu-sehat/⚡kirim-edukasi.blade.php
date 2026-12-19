@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ri/satu-sehat/kirim-edukasi.blade.php
+// SATUSEHAT · Peta 3. Klinis → Procedure (category 409073007 Education)
+//   Sumber  : datadaftarri_json.edukasiPasienTerintegrasi[]
+//   Kirim   : ProcedureTrait::createProcedure → POST Procedure · disimpan di satusehat.edukasiIds
+//   Urutan  : #23 sesudah Encounter
 // Kirim Edukasi Pasien (Procedure, category SNOMED 409073007 Education) — RI, Playbook RI bab 21,
 // disamakan dgn alur Rawat Inap apikesehatan.com: code = jenis edukasi SNOMED + KPTL 10913 "Edukasi
 // Kesehatan Individu", note = materi. Sumber: edukasiPasienTerintegrasi[] (Formulir Edukasi Terintegrasi):

@@ -2,6 +2,17 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 6. Rencana → ServiceRequest rujukan RJ → IGD (3457005 / 306104004)
+// │ Jalur       : RJ → UGD (dijalankan dari sisi UGD)
+// │ Arah data   : rstxn_ugdbiayaselamadirjs (rj_no → rj_no_rsugd) + JSON RJ `satusehat`
+// │               → ServiceRequest di Encounter RJ → id disimpan di JSON RJ `satusehat.rujukanIgdId`
+// │ Menunjuk ke : Patient · Encounter RJ · Practitioner RJ (requester) · dokter UGD (performer)
+// │               — Encounter UGD lalu menunjuk SR ini lewat basedOn
+// │ Urutan kirim: sesudah Encounter RJ; sebelum Encounter UGD dibuat
+// │ Dipakai oleh: ugd/satu-sehat/⚡kirim-encounter (host wajib EmrRJTrait)
+// └─────────────────────────────────────────────────────────────────────────
+
 use Illuminate\Support\Facades\DB;
 
 /**

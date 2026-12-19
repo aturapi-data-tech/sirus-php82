@@ -1,5 +1,9 @@
 <?php
 // resources/views/pages/transaksi/ugd/satu-sehat/kirim-riwayat-pengobatan.blade.php
+// SATUSEHAT · Peta 3. Klinis → MedicationStatement (KFA)
+//   Sumber  : datadaftarugd_json.anamnesa.riwayatPengobatan.obatList[]
+//   Kirim   : MedicationStatementTrait::createMedicationStatement → POST MedicationStatement · disimpan di satusehat.riwayatPengobatanIds
+//   Urutan  : sesudah riwayat-keluarga
 // Kirim Riwayat Pengobatan (MedicationStatement, KFA) — UGD, Playbook IGD bab 4e (port RJ 3f).
 // Pola kirim-riwayat-keluarga. Sumber: anamnesa.riwayatPengobatan.obatList[] (baris dari
 // App\Support\RiwayatPengobatan, KFA dari master obat, diisi di layar Coding SATUSEHAT).

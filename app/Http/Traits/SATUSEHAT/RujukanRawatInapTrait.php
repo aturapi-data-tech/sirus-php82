@@ -2,6 +2,17 @@
 
 namespace App\Http\Traits\SATUSEHAT;
 
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 6. Rencana → ServiceRequest rujukan IGD → RI (3457005 / 737481003)
+// │ Jalur       : UGD → RI (dijalankan dari sisi RI)
+// │ Arah data   : rstxn_ribiayaselamadugds (rj_no → ugd_no_rsri) + JSON UGD `satusehat`
+// │               → ServiceRequest di Encounter UGD → id disimpan di JSON UGD `satusehat.rujukanRawatInapId`
+// │ Menunjuk ke : Patient · Encounter UGD · Practitioner UGD (requester) · DPJP RI (performer)
+// │               — Encounter RI lalu menunjuk SR ini lewat basedOn
+// │ Urutan kirim: sesudah Encounter UGD; sebelum/ saat Encounter RI
+// │ Dipakai oleh: ri/satu-sehat/⚡kirim-encounter · EncounterTrait (host wajib EmrUGDTrait)
+// └─────────────────────────────────────────────────────────────────────────
+
 use Illuminate\Support\Facades\DB;
 
 /**
