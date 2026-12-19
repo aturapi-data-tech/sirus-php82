@@ -37,6 +37,10 @@ use App\Services\SatuSehat\Kirim\Ugd\AllergyUgd;
 use App\Services\SatuSehat\Kirim\Ugd\PersalinanUgd;
 use App\Services\SatuSehat\Kirim\Ugd\BayiBaruLahirUgd;
 use App\Services\SatuSehat\Kirim\Ugd\SmpkUgd;
+use App\Services\SatuSehat\Kirim\Ri\BayiBaruLahirRi;
+use App\Services\SatuSehat\Kirim\Ri\PersalinanRi;
+use App\Services\SatuSehat\Kirim\Ri\SmpkRi;
+use App\Services\SatuSehat\Kirim\Ri\SumberDataRi;
 use App\Services\SatuSehat\Kirim\Ugd\AsuhanKeperawatanUgd;
 use App\Services\SatuSehat\Kirim\Ugd\RencanaRawatUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ChiefComplaintUgd;
@@ -113,6 +117,16 @@ final class DaftarLangkahKirim
      * Langkah UGD yang sudah memakai model langkah (Tahap 1: EMR). Langkah UGD lain masih kartu Volt lama di
      * pages/transaksi/ugd/satu-sehat sampai tahapnya dipindah.
      */
+    /**
+     * RI: hanya langkah BARU (2026-12-20). Resource RI lain masih kartu Volt lama ri/satu-sehat/⚡kirim-*;
+     * Encounter RI dikirim kartu lama (satusehat.encounterId), langkah di sini menunggunya.
+     */
+    public const RI = [
+        'persalinan' => PersalinanRi::class,
+        'bayi-baru-lahir' => BayiBaruLahirRi::class,
+        'smpk' => SmpkRi::class,
+    ];
+
     public const UGD = [
         'encounter' => EncounterUgd::class,
         'kedatangan' => KedatanganUgd::class,
@@ -171,12 +185,18 @@ final class DaftarLangkahKirim
         if ($jalur === 'UGD') {
             return app(SumberDataUgd::class);
         }
+        if ($jalur === 'RI') {
+            return app(SumberDataRi::class);
+        }
         throw new \InvalidArgumentException("Jalur SATUSEHAT belum didukung model langkah: {$jalur}");
     }
 
     /** @return array<string, class-string<LangkahKirim>> */
     private static function kelasPerLangkah(string $jalur): array
     {
+        if ($jalur === 'RI') {
+            return self::RI;
+        }
         if ($jalur === 'RJ') {
             return self::RJ;
         }

@@ -37,8 +37,15 @@ new class extends Component {
         'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy', 'medication-dispense',
         'observasi-lanjutan', 'lab', 'radiologi', 'cppt', 'penilaian', 'status-psikologis', 'diet',
         'edukasi', 'perencanaan-pulang', 'prognosis', 'rencana-tindak-lanjut', 'kondisi-pulang',
+        'persalinan', 'bayi-baru-lahir', 'smpk',
         'encounter-selesai', 'episode-selesai', 'resume-medis',
     ];
+
+    /**
+     * Langkah model baru (kartu generik kartu-kirim jalur RI, kelas di DaftarLangkahKirim::RI) — dipanggil lewat
+     * event bersama `satusehat.kirim-langkah`, bukan `ss-{langkah}-ri.kirim` milik kartu RI lama.
+     */
+    private const LANGKAH_MODEL_BARU = ['persalinan', 'bayi-baru-lahir', 'smpk'];
 
     /** Sisa langkah yang belum dijalankan; kosong = tidak ada rantai berjalan. */
     public array $antrianKirim = [];
@@ -102,6 +109,11 @@ new class extends Component {
             return;
         }
 
+        if (in_array($langkah, self::LANGKAH_MODEL_BARU, true)) {
+            $this->dispatch('satusehat.kirim-langkah', jalur: 'RI', langkah: $langkah, noKunjungan: (string) $this->riHdrNo);
+            return;
+        }
+
         $this->dispatch('ss-' . $langkah . '-ri.kirim', riHdrNo: $this->riHdrNo);
     }
 
@@ -111,7 +123,7 @@ new class extends Component {
      * dari tombol Kirim satuan yang ditekan petugas di tengah rantai berjalan.
      */
     #[On('ri-satu-sehat.langkah-selesai')]
-    public function langkahSelesai(string $langkah): void
+    public function langkahSelesai(string $langkah, bool $berhasil = true): void
     {
         if ($this->langkahAktif === '' || $langkah !== $this->langkahAktif) {
             return;
@@ -314,6 +326,12 @@ new class extends Component {
                         wire:key="ss-rencana-tindak-lanjut-ri-{{ $riHdrNo ?? 'none' }}" />
                     <livewire:pages::transaksi.ri.satu-sehat.kirim-kondisi-pulang :riHdrNo="$riHdrNo"
                         wire:key="ss-kondisi-pulang-ri-{{ $riHdrNo ?? 'none' }}" />
+
+                    {{-- Langkah model baru (kartu generik, opsional): VK & kematian. --}}
+                    @foreach (['persalinan', 'bayi-baru-lahir', 'smpk'] as $langkahModelBaru)
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RI" :langkah="$langkahModelBaru" :noKunjungan="$riHdrNo"
+                            wire:key="ss-{{ $langkahModelBaru }}-ri-{{ $riHdrNo ?? 'none' }}" />
+                    @endforeach
 
                     {{-- Resume medis dikirim SESUDAH encounter & episode ditutup — kartunya paling bawah. --}}
                     <div class="md:col-span-2 xl:col-span-3">

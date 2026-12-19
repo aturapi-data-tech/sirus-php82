@@ -114,43 +114,10 @@
                     </tr>
                     @php
                         // Tampilan SMPK (Lampiran 1). Surat lama tanpa isian SMPK tetap tercetak seperti dulu.
-                        $opsiSmpk = \App\Support\Options\SmpkOptions::class;
-                        $labelPilihan = fn(array $daftar, $kunci) => $daftar[$kunci ?? '']['label'] ?? '';
-                        $barisPenyebabCetak = [];
-                        foreach (['a' => 'sebabKematian', 'b' => 'penyebabB', 'c' => 'penyebabC', 'd' => 'penyebabD', 'lain' => 'kondisiLain'] as $kunciBaris => $kunciPenyebab) {
-                            if (trim((string) ($form[$kunciPenyebab] ?? '')) !== '') {
-                                $barisPenyebabCetak[] = [
-                                    'label' => $kunciBaris === 'lain' ? 'II. Kondisi lain yang berkontribusi' : $opsiSmpk::BARIS_PENYEBAB[$kunciBaris]['label'],
-                                    'penyebab' => $form[$kunciPenyebab],
-                                    'interval' => $opsiSmpk::teksInterval($form, $kunciBaris),
-                                ];
-                            }
-                        }
-                        $adaEksternal = !in_array($form['caraKematian'] ?? '', $opsiSmpk::CARA_KEMATIAN_TANPA_PENYEBAB_EKSTERNAL, true);
-                        $dasarDiagnosisCetak = collect($opsiSmpk::DASAR_DIAGNOSIS)->filter(fn($dasar, $kunciDasar) => !empty($form['dasarDiagnosis' . ucfirst($kunciDasar)]))
-                            ->pluck('label')->push(trim((string) ($form['dasarDiagnosisLainnya'] ?? '')))->filter()->implode(', ');
-                        $isianTambahanCetak = array_filter([
-                            'Meninggal sebelum tiba (DoA)' => ['ya' => 'Ya', 'tidak' => 'Tidak'][$form['deadOnArrival'] ?? ''] ?? '',
-                            'Cara kematian' => trim($labelPilihan($opsiSmpk::CARA_KEMATIAN, $form['caraKematian'] ?? '') . (($form['caraKematian'] ?? '') === 'lainnya' && !empty($form['caraKematianLainnya']) ? ' (' . $form['caraKematianLainnya'] . ')' : '')),
-                            'Kejadian penyebab eksternal' => $adaEksternal ? trim(implode(', ', array_filter([$form['tanggalKejadianEksternal'] ?? '', $form['deskripsiPenyebabEksternal'] ?? '',
-                                ($form['tempatKejadianEksternal'] ?? '') === 'lainnya' ? ($form['tempatKejadianEksternalLainnya'] ?? '') : $labelPilihan($opsiSmpk::TEMPAT_KEJADIAN, $form['tempatKejadianEksternal'] ?? '')]))) : '',
-                            'Hamil 1 tahun terakhir' => $labelPilihan($opsiSmpk::YA_TIDAK, $form['riwayatHamilSetahun'] ?? ''),
-                            'Kondisi saat meninggal' => $labelPilihan($opsiSmpk::KONDISI_PEREMPUAN, $form['kondisiSaatMeninggal'] ?? ''),
-                            'Kehamilan berkontribusi' => $labelPilihan($opsiSmpk::YA_TIDAK, $form['kehamilanBerkontribusi'] ?? ''),
-                            'Kehamilan kembar / lahir mati' => trim(implode(' / ', array_filter([$labelPilihan($opsiSmpk::YA_TIDAK, $form['kehamilanKembar'] ?? ''), $labelPilihan($opsiSmpk::YA_TIDAK, $form['lahirMati'] ?? '')]))),
-                            'Data bayi' => implode(', ', array_filter([
-                                !empty($form['lamaHidupJam']) ? 'hidup ' . $form['lamaHidupJam'] . ' jam' : '',
-                                !empty($form['beratLahirGram']) ? 'BB lahir ' . $form['beratLahirGram'] . ' g' : '',
-                                !empty($form['usiaKehamilanMinggu']) ? 'usia kehamilan ' . $form['usiaKehamilanMinggu'] . ' mgg' : '',
-                                !empty($form['usiaIbuTahun']) ? 'usia ibu ' . $form['usiaIbuTahun'] . ' th' : '',
-                            ])),
-                            'Kondisi ibu' => ($form['kondisiIbu'] ?? '') === 'M6' ? 'M6 - ' . ($form['kondisiIbuLainnya'] ?? '') : $labelPilihan($opsiSmpk::KONDISI_IBU, $form['kondisiIbu'] ?? ''),
-                            'Operasi 4 minggu terakhir' => trim($labelPilihan($opsiSmpk::YA_TIDAK, $form['operasiEmpatMinggu'] ?? '') . (($form['operasiEmpatMinggu'] ?? '') === 'ya' ? ' ' . trim(($form['tanggalOperasi'] ?? '') . ' ' . ($form['alasanOperasi'] ?? '')) : '')),
-                            'Dasar diagnosis' => $dasarDiagnosisCetak,
-                            'Hasil autopsi digunakan' => $labelPilihan($opsiSmpk::YA_TIDAK, $form['hasilAutopsiDipakai'] ?? ''),
-                        ], fn($nilai) => $nilai !== '');
+                        $barisPenyebabCetak = \App\Support\Options\SmpkOptions::barisPenyebabCetak($form);
+                        $isianTambahanCetak = \App\Support\Options\SmpkOptions::isianTambahanCetak($form);
                     @endphp
-                    @if (count($barisPenyebabCetak) > 1 || !empty($form['intervalSatuanA']))
+                    @if (\App\Support\Options\SmpkOptions::pakaiTabelPenyebab($form))
                         <tr>
                             <td colspan="3" class="pt-1 pb-0.5 font-bold">Penyebab Kematian</td>
                         </tr>

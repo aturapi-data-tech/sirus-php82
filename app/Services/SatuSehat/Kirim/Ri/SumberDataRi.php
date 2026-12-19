@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Services\SatuSehat\Kirim\Ri;
+
+use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\Kirim\SumberDataKunjungan;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Data RI untuk langkah kirim: JSON datadaftarri_json + master IHS. RI masih memakai kartu Volt lama
+ * (ri/satu-sehat/⚡kirim-*) untuk resource yang sudah ada; model langkah dipakai langkah BARU RI (2026-12-20:
+ * persalinan, bayi baru lahir, SMPK). Encounter RI tetap dikirim kartu lama → id di satusehat.encounterId.
+ */
+final class SumberDataRi implements SumberDataKunjungan
+{
+    use EmrRITrait;
+
+    public function jalur(): string
+    {
+        return 'RI';
+    }
+
+    public function baca(string $noKunjungan): array
+    {
+        $dataDaftarRi = $this->findDataRI($noKunjungan);
+        if (empty($dataDaftarRi['riHdrNo'])) {
+            throw new \DomainException("Data RI {$noKunjungan} tidak ditemukan.");
+        }
+
+        return $dataDaftarRi;
+    }
+
+    public function simpanKeySatuSehat(string $noKunjungan, array $nilaiPerKey): void
+    {
+        DB::transaction(function () use ($noKunjungan, $nilaiPerKey) {
+            $this->lockRIRow($noKunjungan);
+            $dataDaftarRi = $this->findDataRI($noKunjungan);
+            foreach ($nilaiPerKey as $keySatuSehat => $nilaiKeySatuSehat) {
+                $dataDaftarRi['satusehat'][$keySatuSehat] = $nilaiKeySatuSehat;
+            }
+            $this->updateJsonRI((int) $noKunjungan, $dataDaftarRi);
+        });
+    }
+
+    public function ihsPasien(array $dataKunjungan): string
+    {
+        $regNo = (string) ($dataKunjungan['regNo'] ?? '');
+
+        return $regNo === '' ? '' : (string) (DB::table('rsmst_pasiens')->where('reg_no', $regNo)->value('patient_uuid') ?? '');
+    }
+
+    /** DPJP rawat inap (rihdr dr_id → rsmst_doctors.dr_uuid). */
+    public function ihsDokter(array $dataKunjungan): string
+    {
+        $drId = (string) ($dataKunjungan['drId'] ?? '');
+
+        return $drId === '' ? '' : (string) (DB::table('rsmst_doctors')->where('dr_id', $drId)->value('dr_uuid') ?? '');
+    }
+
+    public function tanggal(string $teksTanggal, string $namaData): Carbon
+    {
+        $teksTanggal = trim($teksTanggal);
+        if ($teksTanggal === '') {
+            throw new \DomainException("{$namaData} kosong — lengkapi datanya dulu (tidak diisi jam sekarang).");
+        }
+        try {
+            return Carbon::createFromFormat('d/m/Y H:i:s', $teksTanggal);
+        } catch (\Throwable) {
+            try {
+                return Carbon::parse($teksTanggal);
+            } catch (\Throwable) {
+                throw new \DomainException("{$namaData} '{$teksTanggal}' tidak terbaca — betulkan datanya dulu (tidak diisi jam sekarang).");
+            }
+        }
+    }
+}

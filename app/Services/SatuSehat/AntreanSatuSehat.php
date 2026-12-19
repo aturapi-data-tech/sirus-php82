@@ -14,6 +14,7 @@ namespace App\Services\SatuSehat;
 
 use App\Jobs\SatuSehat\KirimSatuSehatRj;
 use App\Jobs\SatuSehat\KirimSatuSehatUgd;
+use App\Jobs\SatuSehat\KirimSatuSehatRi;
 use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
 use App\Support\EresepJson;
 use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
@@ -45,7 +46,13 @@ final class AntreanSatuSehat
         return self::jadwalkanKirim('UGD', $rjNo, $langkahKirim, $tundaDetik);
     }
 
-    /** Inti jadwalkanKirimRj/Ugd — satu jalur, satu job per jalur. */
+    /** Padanan untuk kunjungan RI (job KirimSatuSehatRi, langkah DaftarLangkahKirim::RI — langkah baru RI saja). */
+    public static function jadwalkanKirimRi(string $riHdrNo, string $langkahKirim, int $tundaDetik = 0): bool
+    {
+        return self::jadwalkanKirim('RI', $riHdrNo, $langkahKirim, $tundaDetik);
+    }
+
+    /** Inti jadwalkanKirimRj/Ugd/Ri — satu jalur, satu job per jalur. */
     private static function jadwalkanKirim(string $jalur, string $rjNo, string $langkahKirim, int $tundaDetik): bool
     {
         try {
@@ -67,6 +74,10 @@ final class AntreanSatuSehat
             }
             if ($jalur === 'UGD') {
                 KirimSatuSehatUgd::dispatch($rjNo, $langkahKirim)
+                    ->delay($tundaDetik > 0 ? now()->addSeconds($tundaDetik) : null);
+            }
+            if ($jalur === 'RI') {
+                KirimSatuSehatRi::dispatch($rjNo, $langkahKirim)
                     ->delay($tundaDetik > 0 ? now()->addSeconds($tundaDetik) : null);
             }
 

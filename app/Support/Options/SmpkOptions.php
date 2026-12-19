@@ -4,7 +4,8 @@ namespace App\Support\Options;
 
 /**
  * Sumber tunggal pilihan formulir SERTIFIKAT MEDIS PENYEBAB KEMATIAN (SMPK) — dipakai formulir Surat Kematian
- * (UGD; RI menyusul), cetakan, dan langkah kirim SATUSEHAT `App\Services\SatuSehat\Kirim\Ugd\SmpkUgd`.
+ * (UGD & RI — isian bersama komponen x-modul-dokumen.isian-smpk), cetakan, dan langkah kirim SATUSEHAT
+ * `App\Services\SatuSehat\Kirim\LangkahSmpk` (Ugd\SmpkUgd, Ri\SmpkRi).
  *
  * Acuan: Buku Panduan SATUSEHAT SMPK v1.5 (9 September 2026) — Lampiran 1 (formulir), Lampiran 3 (cara mati),
  * Lampiran 4 (tempat kejadian penyebab eksternal), Lampiran 5 (kondisi ibu), Tabel 6–9.
@@ -104,6 +105,143 @@ class SmpkOptions
         'autopsiKlinis' => ['label' => 'Autopsi klinis', 'system' => self::KEMKES, 'code' => 'TK000637', 'display' => 'Autopsi Klinis'],
     ];
 
+    /**
+     * Key isian SMPK di form Surat Kematian (Lampiran 1) — DIGABUNG ke defaultForm() tiap jalur. sebabKematian
+     * (baris a) tetap milik form jalur karena key lama. Key boleh kurang pada surat lama → array_replace default.
+     */
+    public static function isianKosong(): array
+    {
+        return [
+            'deadOnArrival' => '',
+            'caraKematian' => '',
+            'caraKematianLainnya' => '',
+            'intervalNilaiA' => '', 'intervalSatuanA' => '',
+            'penyebabB' => '', 'intervalNilaiB' => '', 'intervalSatuanB' => '',
+            'penyebabC' => '', 'intervalNilaiC' => '', 'intervalSatuanC' => '',
+            'penyebabD' => '', 'intervalNilaiD' => '', 'intervalSatuanD' => '',
+            'kondisiLain' => '', 'intervalNilaiLain' => '', 'intervalSatuanLain' => '',
+            'tanggalKejadianEksternal' => '',
+            'deskripsiPenyebabEksternal' => '',
+            'tempatKejadianEksternal' => '',
+            'tempatKejadianEksternalLainnya' => '',
+            'riwayatHamilSetahun' => '',
+            'kondisiSaatMeninggal' => '',
+            'kehamilanBerkontribusi' => '',
+            'kehamilanKembar' => '',
+            'lahirMati' => '',
+            'lamaHidupJam' => '',
+            'beratLahirGram' => '',
+            'usiaKehamilanMinggu' => '',
+            'usiaIbuTahun' => '',
+            'kondisiIbu' => '',
+            'kondisiIbuLainnya' => '',
+            'operasiEmpatMinggu' => '',
+            'tanggalOperasi' => '',
+            'alasanOperasi' => '',
+            'dasarDiagnosisRekamMedis' => false,
+            'dasarDiagnosisPemeriksaanLuar' => false,
+            'dasarDiagnosisAutopsiForensik' => false,
+            'dasarDiagnosisAutopsiKlinis' => false,
+            'dasarDiagnosisLainnya' => '',
+            'hasilAutopsiDipakai' => '',
+        ];
+    }
+
+    /** Aturan validasi isian SMPK (prefix newForm.) — digabung ke rules() form jalur. */
+    public static function aturanValidasi(): array
+    {
+        $pilihanSatuan = 'in:' . implode(',', array_keys(self::SATUAN_INTERVAL));
+        $aturan = [
+            'newForm.deadOnArrival' => 'required|in:ya,tidak',
+            'newForm.caraKematian' => 'required|in:' . implode(',', array_keys(self::CARA_KEMATIAN)),
+            'newForm.caraKematianLainnya' => 'required_if:newForm.caraKematian,lainnya|nullable|string|max:200',
+            'newForm.penyebabB' => 'nullable|string|max:300',
+            'newForm.penyebabC' => 'nullable|string|max:300',
+            'newForm.penyebabD' => 'nullable|string|max:300',
+            'newForm.kondisiLain' => 'nullable|string|max:300',
+            'newForm.tanggalKejadianEksternal' => 'nullable|date_format:d/m/Y H:i:s',
+            'newForm.deskripsiPenyebabEksternal' => 'nullable|string|max:300',
+            'newForm.tempatKejadianEksternal' => 'nullable|in:' . implode(',', array_keys(self::TEMPAT_KEJADIAN)),
+            'newForm.tanggalOperasi' => 'nullable|date_format:d/m/Y',
+            'newForm.alasanOperasi' => 'nullable|string|max:300',
+            'newForm.lamaHidupJam' => 'nullable|numeric|min:0|max:24',
+            'newForm.beratLahirGram' => 'nullable|numeric|min:100|max:7000',
+            'newForm.usiaKehamilanMinggu' => 'nullable|numeric|min:10|max:45',
+            'newForm.usiaIbuTahun' => 'nullable|numeric|min:10|max:60',
+        ];
+        foreach (['A', 'B', 'C', 'D', 'Lain'] as $akhiranBaris) {
+            $aturan["newForm.intervalNilai{$akhiranBaris}"] = 'nullable|numeric|min:0';
+            $aturan["newForm.intervalSatuan{$akhiranBaris}"] = "required_with:newForm.intervalNilai{$akhiranBaris}|nullable|{$pilihanSatuan}";
+        }
+
+        return $aturan;
+    }
+
+    /** Pesan validasi umum isian SMPK — digabung ke messages() form jalur. */
+    public static function pesanValidasi(): array
+    {
+        return [
+            'required' => ':attribute wajib diisi.',
+            'required_if' => ':attribute wajib diisi.',
+            'required_with' => ':attribute wajib dipilih bila angka selang waktu diisi.',
+            'in' => ':attribute tidak valid.',
+            'numeric' => ':attribute harus angka.',
+            'min' => ':attribute minimal :min.',
+            'max' => ':attribute maksimal :max.',
+            'newForm.tanggalKejadianEksternal.date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'newForm.tanggalOperasi.date_format' => ':attribute harus format dd/mm/yyyy.',
+        ];
+    }
+
+    /** Nama atribut isian SMPK — digabung ke validationAttributes() form jalur. */
+    public static function namaAtributValidasi(): array
+    {
+        $namaAtribut = [
+            'newForm.sebabKematian' => 'Penyebab langsung (a)',
+            'newForm.deadOnArrival' => 'Meninggal sebelum tiba (DoA)',
+            'newForm.caraKematian' => 'Cara Kematian',
+            'newForm.caraKematianLainnya' => 'Keterangan cara kematian lainnya',
+            'newForm.penyebabB' => 'Penyebab b', 'newForm.penyebabC' => 'Penyebab c', 'newForm.penyebabD' => 'Penyebab d',
+            'newForm.kondisiLain' => 'Kondisi lain yang berkontribusi',
+            'newForm.tanggalKejadianEksternal' => 'Tanggal kejadian penyebab eksternal',
+            'newForm.deskripsiPenyebabEksternal' => 'Deskripsi penyebab eksternal',
+            'newForm.tempatKejadianEksternal' => 'Tempat kejadian',
+            'newForm.tanggalOperasi' => 'Tanggal operasi', 'newForm.alasanOperasi' => 'Alasan operasi',
+            'newForm.lamaHidupJam' => 'Lama bertahan hidup', 'newForm.beratLahirGram' => 'Berat lahir',
+            'newForm.usiaKehamilanMinggu' => 'Usia kehamilan', 'newForm.usiaIbuTahun' => 'Usia ibu',
+        ];
+        foreach (['A' => 'a', 'B' => 'b', 'C' => 'c', 'D' => 'd', 'Lain' => 'kondisi lain'] as $akhiranBaris => $namaBaris) {
+            $namaAtribut["newForm.intervalNilai{$akhiranBaris}"] = "Selang waktu {$namaBaris}";
+            $namaAtribut["newForm.intervalSatuan{$akhiranBaris}"] = "Satuan selang waktu {$namaBaris}";
+        }
+
+        return $namaAtribut;
+    }
+
+    /**
+     * Bagian bersyarat formulir: [tampilKematianPerempuan (P, 10–54 th), tampilKematianBayi (< 1 th)] dari jenis
+     * kelamin & tanggal lahir master pasien, umur dihitung pada $tanggalAcuan (tgl kunjungan, d/m/Y H:i:s).
+     *
+     * @return array{0: bool, 1: bool}
+     */
+    public static function bagianBersyarat(string $regNo, string $tanggalAcuan): array
+    {
+        $pasien = \Illuminate\Support\Facades\DB::table('rsmst_pasiens')->where('reg_no', $regNo)->first(['sex', 'birth_date']);
+        $perempuan = trim((string) ($pasien->sex ?? '')) === 'P';
+        if ($pasien === null || empty($pasien->birth_date)) {
+            return [$perempuan, false];
+        }
+        $tanggalLahir = \Carbon\Carbon::parse($pasien->birth_date);
+        try {
+            $acuan = \Carbon\Carbon::createFromFormat('d/m/Y H:i:s', trim($tanggalAcuan));
+        } catch (\Throwable) {
+            $acuan = $tanggalLahir;
+        }
+        $usiaTahun = $tanggalLahir->diffInYears($acuan, true);
+
+        return [$perempuan && $usiaTahun >= 10 && $usiaTahun < 55, $usiaTahun < 1];
+    }
+
     public static function systemKondisiIbu(): string
     {
         return self::ICD_10_PM;
@@ -113,6 +251,68 @@ class SmpkOptions
     public static function labelList(array $definisiList): array
     {
         return array_map(fn(array $definisi) => $definisi['label'], $definisiList);
+    }
+
+    /**
+     * Baris tabel penyebab untuk cetakan/tampilan: [label, penyebab, interval] per baris a–d + kondisi lain yang terisi.
+     *
+     * @return list<array{label: string, penyebab: string, interval: string}>
+     */
+    public static function barisPenyebabCetak(array $surat): array
+    {
+        $barisList = [];
+        foreach (['a' => 'sebabKematian', 'b' => 'penyebabB', 'c' => 'penyebabC', 'd' => 'penyebabD', 'lain' => 'kondisiLain'] as $kunciBaris => $kunciPenyebab) {
+            if (trim((string) ($surat[$kunciPenyebab] ?? '')) === '') {
+                continue;
+            }
+            $barisList[] = [
+                'label' => $kunciBaris === 'lain' ? 'II. Kondisi lain yang berkontribusi' : self::BARIS_PENYEBAB[$kunciBaris]['label'],
+                'penyebab' => (string) $surat[$kunciPenyebab],
+                'interval' => self::teksInterval($surat, $kunciBaris),
+            ];
+        }
+
+        return $barisList;
+    }
+
+    /** Surat berformat SMPK (punya baris b–d / selang waktu) → cetak tabel; surat lama → satu baris "Sebab Kematian". */
+    public static function pakaiTabelPenyebab(array $surat): bool
+    {
+        return count(self::barisPenyebabCetak($surat)) > 1 || !empty($surat['intervalSatuanA']);
+    }
+
+    /** Isian SMPK lain yang terisi, label => teks, untuk cetakan. Kosong dibuang (surat lama tetap ringkas). */
+    public static function isianTambahanCetak(array $surat): array
+    {
+        $labelPilihan = fn(array $daftar, $kunci) => $daftar[(string) ($kunci ?? '')]['label'] ?? '';
+        $adaEksternal = !in_array($surat['caraKematian'] ?? '', self::CARA_KEMATIAN_TANPA_PENYEBAB_EKSTERNAL, true);
+        $dasarDiagnosis = collect(self::DASAR_DIAGNOSIS)->filter(fn($dasar, $kunciDasar) => !empty($surat['dasarDiagnosis' . ucfirst($kunciDasar)]))
+            ->pluck('label')->push(trim((string) ($surat['dasarDiagnosisLainnya'] ?? '')))->filter()->implode(', ');
+        $tempatKejadian = ($surat['tempatKejadianEksternal'] ?? '') === 'lainnya'
+            ? (string) ($surat['tempatKejadianEksternalLainnya'] ?? '') : $labelPilihan(self::TEMPAT_KEJADIAN, $surat['tempatKejadianEksternal'] ?? '');
+
+        return array_filter([
+            'Meninggal sebelum tiba (DoA)' => ['ya' => 'Ya', 'tidak' => 'Tidak'][$surat['deadOnArrival'] ?? ''] ?? '',
+            'Cara kematian' => trim($labelPilihan(self::CARA_KEMATIAN, $surat['caraKematian'] ?? '')
+                . (($surat['caraKematian'] ?? '') === 'lainnya' && !empty($surat['caraKematianLainnya']) ? ' (' . $surat['caraKematianLainnya'] . ')' : '')),
+            'Kejadian penyebab eksternal' => $adaEksternal
+                ? implode(', ', array_filter([$surat['tanggalKejadianEksternal'] ?? '', $surat['deskripsiPenyebabEksternal'] ?? '', $tempatKejadian])) : '',
+            'Hamil 1 tahun terakhir' => $labelPilihan(self::YA_TIDAK, $surat['riwayatHamilSetahun'] ?? ''),
+            'Kondisi saat meninggal' => $labelPilihan(self::KONDISI_PEREMPUAN, $surat['kondisiSaatMeninggal'] ?? ''),
+            'Kehamilan berkontribusi' => $labelPilihan(self::YA_TIDAK, $surat['kehamilanBerkontribusi'] ?? ''),
+            'Kehamilan kembar / lahir mati' => implode(' / ', array_filter([$labelPilihan(self::YA_TIDAK, $surat['kehamilanKembar'] ?? ''), $labelPilihan(self::YA_TIDAK, $surat['lahirMati'] ?? '')])),
+            'Data bayi' => implode(', ', array_filter([
+                !empty($surat['lamaHidupJam']) ? 'hidup ' . $surat['lamaHidupJam'] . ' jam' : '',
+                !empty($surat['beratLahirGram']) ? 'BB lahir ' . $surat['beratLahirGram'] . ' g' : '',
+                !empty($surat['usiaKehamilanMinggu']) ? 'usia kehamilan ' . $surat['usiaKehamilanMinggu'] . ' mgg' : '',
+                !empty($surat['usiaIbuTahun']) ? 'usia ibu ' . $surat['usiaIbuTahun'] . ' th' : '',
+            ])),
+            'Kondisi ibu' => ($surat['kondisiIbu'] ?? '') === 'M6' ? 'M6 - ' . ($surat['kondisiIbuLainnya'] ?? '') : $labelPilihan(self::KONDISI_IBU, $surat['kondisiIbu'] ?? ''),
+            'Operasi 4 minggu terakhir' => trim($labelPilihan(self::YA_TIDAK, $surat['operasiEmpatMinggu'] ?? '')
+                . (($surat['operasiEmpatMinggu'] ?? '') === 'ya' ? ' ' . trim(($surat['tanggalOperasi'] ?? '') . ' ' . ($surat['alasanOperasi'] ?? '')) : '')),
+            'Dasar diagnosis' => $dasarDiagnosis,
+            'Hasil autopsi digunakan' => $labelPilihan(self::YA_TIDAK, $surat['hasilAutopsiDipakai'] ?? ''),
+        ], fn($nilai) => trim((string) $nilai) !== '');
     }
 
     /** Teks satu baris penyebab + selang waktu, untuk tampilan & cetak. */

@@ -247,7 +247,16 @@ Langkah `smpk` (`Ugd\SmpkUgd`, 2026-12-20): Surat Kematian UGD dikembangkan jadi
 `App\Support\Options\SmpkOptions`; key lama `sebabKematian` = baris a). Hanya `isFinal`; Observation per variabel
 + Composition 64297-5 (contained Location LT000002, attester official = Org, identifier = nomorSurat); pemicu TTD dokter.
 Staging: playbook Tabel 8 `condition-category` DITOLAK (10009) untuk Observation → pakai observation-category `exam`.
-Observation isi identik ditolak duplikat (20002) walau yang lama entered-in-error. RI belum.
+Observation isi identik ditolak duplikat (20002) walau yang lama entered-in-error.
+
+**RI (2026-12-20):** model langkah kini juga jalur `RI` (`DaftarLangkahKirim::RI`, `Ri\SumberDataRi`, job
+`KirimSatuSehatRi`, `AntreanSatuSehat::jadwalkanKirimRi`) — HANYA untuk langkah baru `persalinan`, `bayi-baru-lahir`,
+`smpk`; resource RI lain tetap kartu Volt lama `ri/satu-sehat/⚡kirim-*` (Encounter RI = kartu lama, id di
+`satusehat.encounterId`). Logika bersama di kelas dasar `Kirim\LangkahPersalinan|LangkahBayiBaruLahir|LangkahSmpk`;
+subkelas per jalur hanya akhiran key JSON (`UGD`/`RI`) + IHS dokter (RI = DPJP). Surat Kematian RI: nomor &
+TANGGAL milik Perencanaan (`tindakLanjut.noSuratMeninggal/tglMeninggal`, hanya tanggal) → jam di `suratKematianRI.jamMeninggal`
+(wajib). Isian SMPK UGD+RI = komponen `x-modul-dokumen.isian-smpk` + `SmpkOptions::aturanValidasi/isianKosong/...`.
+`kartu-kirim` mengirim refresh RI dengan parameter `riHdrNo` (kartu RI lama), RJ/UGD `rjNo`.
 
 ## 6b. PPA sisi perawat = Perawat Penerima (RJ & UGD)
 
