@@ -10,11 +10,18 @@ use Carbon\Carbon;
 
 /*
  * CAPAIAN BULANAN — tab di Monitoring Pengiriman SATUSEHAT.
- * Skor kelengkapan/konsistensi (alur Kemenkes) + daftar kunjungan sebulan dengan centang per resource.
+ * Skor kelengkapan/konsistensi (alur Kemenkes, selalu per bulan) + daftar kunjungan harian/bulanan dengan centang per resource.
  * Sumber: node `satusehat` JSON kunjungan (App\Support\SatuSehatMonitor). Tata letak baku Pelayanan RJ.
  */
 new class extends Component {
     use WithPagination;
+
+    /** harian | bulanan — pola Casemix (sama dengan tab Status Kirim); bawaan harian (hari ini). */
+    #[Url(as: 'mode', history: true)]
+    public string $filterMode = 'harian';
+
+    #[Url(as: 'tgl', history: true)]
+    public string $filterTanggal = '';      // dd/mm/yyyy
 
     #[Url(as: 'bulan', history: true)]
     public string $filterBulan = '';        // mm/yyyy
@@ -28,26 +35,46 @@ new class extends Component {
 
     public function mount(): void
     {
-        if (empty($this->filterBulan)) {
-            $this->filterBulan = Carbon::now()->format('m/Y');
-        }
+        $this->filterTanggal = $this->filterTanggal ?: Carbon::now()->format('d/m/Y');
+        $this->filterBulan = $this->filterBulan ?: Carbon::now()->format('m/Y');
     }
 
     public function updating($name): void
     {
-        if (in_array($name, ['filterBulan', 'filterModul', 'searchKeyword', 'filterBelumSaja', 'itemsPerPage'], true)) {
+        if (in_array($name, ['filterMode', 'filterTanggal', 'filterBulan', 'filterModul', 'searchKeyword', 'filterBelumSaja', 'itemsPerPage'], true)) {
             $this->resetPage();
         }
     }
 
-    /** 'YYYY-MM' dari filter mm/yyyy. */
+    /**
+     * Rentang tanggal kunjungan: harian = satu hari, bulanan = satu bulan (akhir eksklusif).
+     * Isian tak valid / setengah diketik → hari ini / bulan ini.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function rentangTanggal(): array
+    {
+        if ($this->filterMode === 'bulanan') {
+            $isianBulan = trim($this->filterBulan);
+            $awalBulan = preg_match('#^(\d{1,2})/(\d{4})$#', $isianBulan, $bagianBulan) && (int) $bagianBulan[1] >= 1 && (int) $bagianBulan[1] <= 12
+                ? Carbon::create((int) $bagianBulan[2], (int) $bagianBulan[1], 1)->startOfDay()
+                : Carbon::now()->startOfMonth();
+
+            return [$awalBulan, $awalBulan->copy()->addMonth()];
+        }
+
+        $isianTanggal = trim($this->filterTanggal);
+        $awalHari = preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $isianTanggal, $bagianTanggal) && checkdate((int) $bagianTanggal[2], (int) $bagianTanggal[1], (int) $bagianTanggal[3])
+            ? Carbon::create((int) $bagianTanggal[3], (int) $bagianTanggal[2], (int) $bagianTanggal[1])->startOfDay()
+            : Carbon::now()->startOfDay();
+
+        return [$awalHari, $awalHari->copy()->addDay()];
+    }
+
+    /** 'YYYY-MM' bulan yang memuat rentang — rincian per resource tetap per bulan (mode harian = bulan tanggal itu). */
     private function bulanIso(): string
     {
-        try {
-            return Carbon::createFromFormat('m/Y', trim($this->filterBulan))->format('Y-m');
-        } catch (\Exception) {
-            return Carbon::now()->format('Y-m');
-        }
+        return $this->rentangTanggal()[0]->format('Y-m');
     }
 
     #[Computed]
@@ -81,7 +108,9 @@ new class extends Component {
         $query = DB::table($modul['tabel'] . ' as h')
             ->join('rsmst_pasiens as p', 'p.reg_no', '=', 'h.reg_no')
             ->select($pilih)
-            ->whereRaw("to_char(h.{$modul['tanggal']},'yyyy-mm') = ?", [$this->bulanIso()]);
+            // Rentang (bukan to_char) supaya indeks tanggal kunjungan terpakai.
+            ->whereRaw("h.{$modul['tanggal']} >= TO_DATE(?, 'YYYY-MM-DD') AND h.{$modul['tanggal']} < TO_DATE(?, 'YYYY-MM-DD')",
+                [$this->rentangTanggal()[0]->format('Y-m-d'), $this->rentangTanggal()[1]->format('Y-m-d')]);
 
         if (trim($this->searchKeyword) !== '') {
             $keyword = '%' . strtoupper(trim($this->searchKeyword)) . '%';
@@ -103,6 +132,8 @@ new class extends Component {
     {
         $this->reset(['searchKeyword', 'filterBelumSaja']);
         $this->filterModul = 'RJ';
+        $this->filterMode = 'harian';
+        $this->filterTanggal = Carbon::now()->format('d/m/Y');
         $this->filterBulan = Carbon::now()->format('m/Y');
         $this->resetPage();
     }
@@ -132,15 +163,36 @@ new class extends Component {
                 </div>
             </div>
 
+            {{-- MODE: Harian / Bulanan — pola Casemix (rekap-idrg-rj), sama dengan tab Status Kirim --}}
             <div class="w-full sm:w-auto">
-                <x-input-label value="Bulan" />
+                <x-input-label value="Mode" />
+                <div class="inline-flex mt-1 overflow-hidden border border-gray-300 rounded-lg dark:border-gray-600">
+                    <button type="button" wire:click="$set('filterMode', 'harian')"
+                        class="px-3 py-1.5 text-xs font-medium transition-colors
+                            {{ $filterMode === 'harian' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
+                        Harian
+                    </button>
+                    <button type="button" wire:click="$set('filterMode', 'bulanan')"
+                        class="px-3 py-1.5 text-xs font-medium transition-colors border-l border-gray-300 dark:border-gray-600
+                            {{ $filterMode === 'bulanan' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
+                        Bulanan
+                    </button>
+                </div>
+            </div>
+
+            <div class="w-full sm:w-auto">
+                <x-input-label :value="$filterMode === 'bulanan' ? 'Bulan' : 'Tanggal'" />
                 <div class="relative mt-1">
                     <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
                         <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
                     </div>
-                    <x-text-input type="text" wire:model.live="filterBulan" placeholder="mm/yyyy" maxlength="7" class="block w-full pl-10 sm:w-32" />
+                    @if ($filterMode === 'bulanan')
+                        <x-text-input type="text" wire:model.live.debounce.500ms="filterBulan" placeholder="mm/yyyy" maxlength="7" class="block w-full pl-10 sm:w-32" />
+                    @else
+                        <x-text-input type="text" wire:model.live.debounce.500ms="filterTanggal" placeholder="dd/mm/yyyy" maxlength="10" class="block w-full pl-10 sm:w-36" />
+                    @endif
                 </div>
             </div>
 
@@ -276,7 +328,7 @@ new class extends Component {
                             @endforeach
                         </tr>
                     @empty
-                        <x-baris-kosong :kolom="12" pesan="Tidak ada kunjungan pada bulan &amp; modul ini." />
+                        <x-baris-kosong :kolom="12" pesan="Tidak ada kunjungan pada periode &amp; modul ini." />
                     @endforelse
                 </tbody>
             </table>
