@@ -10,6 +10,8 @@ use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Support\Clause\SuratKematianClause;
 use App\Support\NomorSuratKematian;
+use App\Support\Options\SmpkOptions;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrUGDTrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -27,6 +29,10 @@ new class extends Component {
 
     /** Data screening — read-only, dipakai prefill pasien yang sudah meninggal saat datang. */
     public array $screening = [];
+
+    /** Bagian SMPK bersyarat: Kematian Perempuan (P, 10–54 th) & Kematian Janin/Bayi (< 1 th saat meninggal). */
+    public bool $tampilKematianPerempuan = false;
+    public bool $tampilKematianBayi = false;
 
     public array $renderVersions = [];
     protected array $renderAreas = ['modal-surat-kematian-ugd'];
@@ -55,6 +61,7 @@ new class extends Component {
         }
 
         $this->screening = $data['screening'] ?? [];
+        $this->tentukanBagianBersyarat((string) ($data['regNo'] ?? ''), (string) ($data['rjDate'] ?? ''));
 
         $tersimpan = $data['suratKematianUGD'] ?? [];
         $this->sudahAda = !empty($tersimpan);
@@ -70,6 +77,8 @@ new class extends Component {
         // menimpa koreksi manual dokter pada surat yang sudah dibuat.
         if (!$this->sudahAda) {
             $this->newForm['tanggalMeninggal'] = $this->screening['waktuMeninggal'] ?? '';
+            // Screening P0 = meninggal sebelum tiba (DoA).
+            $this->newForm['deadOnArrival'] = ($this->screening['triaseSaran'] ?? '') === 'P0' ? 'ya' : '';
             $this->newForm['nomorSurat'] = NomorSuratKematian::generate();
         }
     }
@@ -101,6 +110,32 @@ new class extends Component {
             'newForm.tanggalMeninggal' => 'required|date_format:d/m/Y H:i:s',
             'newForm.tempatMeninggal' => 'required|string|max:120',
             'newForm.sebabKematian' => 'required|string|max:500',
+            'newForm.deadOnArrival' => 'required|in:ya,tidak',
+            'newForm.caraKematian' => 'required|in:' . implode(',', array_keys(SmpkOptions::CARA_KEMATIAN)),
+            'newForm.caraKematianLainnya' => 'required_if:newForm.caraKematian,lainnya|nullable|string|max:200',
+            'newForm.intervalNilaiA' => 'nullable|numeric|min:0',
+            'newForm.intervalNilaiB' => 'nullable|numeric|min:0',
+            'newForm.intervalNilaiC' => 'nullable|numeric|min:0',
+            'newForm.intervalNilaiD' => 'nullable|numeric|min:0',
+            'newForm.intervalNilaiLain' => 'nullable|numeric|min:0',
+            'newForm.intervalSatuanA' => 'required_with:newForm.intervalNilaiA|nullable|in:' . implode(',', array_keys(SmpkOptions::SATUAN_INTERVAL)),
+            'newForm.intervalSatuanB' => 'required_with:newForm.intervalNilaiB|nullable|in:' . implode(',', array_keys(SmpkOptions::SATUAN_INTERVAL)),
+            'newForm.intervalSatuanC' => 'required_with:newForm.intervalNilaiC|nullable|in:' . implode(',', array_keys(SmpkOptions::SATUAN_INTERVAL)),
+            'newForm.intervalSatuanD' => 'required_with:newForm.intervalNilaiD|nullable|in:' . implode(',', array_keys(SmpkOptions::SATUAN_INTERVAL)),
+            'newForm.intervalSatuanLain' => 'required_with:newForm.intervalNilaiLain|nullable|in:' . implode(',', array_keys(SmpkOptions::SATUAN_INTERVAL)),
+            'newForm.penyebabB' => 'nullable|string|max:300',
+            'newForm.penyebabC' => 'nullable|string|max:300',
+            'newForm.penyebabD' => 'nullable|string|max:300',
+            'newForm.kondisiLain' => 'nullable|string|max:300',
+            'newForm.tanggalKejadianEksternal' => 'nullable|date_format:d/m/Y H:i:s',
+            'newForm.deskripsiPenyebabEksternal' => 'nullable|string|max:300',
+            'newForm.tempatKejadianEksternal' => 'nullable|in:' . implode(',', array_keys(SmpkOptions::TEMPAT_KEJADIAN)),
+            'newForm.tanggalOperasi' => 'nullable|date_format:d/m/Y',
+            'newForm.alasanOperasi' => 'nullable|string|max:300',
+            'newForm.lamaHidupJam' => 'nullable|numeric|min:0|max:24',
+            'newForm.beratLahirGram' => 'nullable|numeric|min:100|max:7000',
+            'newForm.usiaKehamilanMinggu' => 'nullable|numeric|min:10|max:45',
+            'newForm.usiaIbuTahun' => 'nullable|numeric|min:10|max:60',
         ];
     }
 
@@ -115,6 +150,15 @@ new class extends Component {
             'newForm.tempatMeninggal.max' => ':attribute maksimal :max karakter.',
             'newForm.sebabKematian.required' => ':attribute wajib diisi.',
             'newForm.sebabKematian.max' => ':attribute maksimal :max karakter.',
+            'required' => ':attribute wajib diisi.',
+            'required_if' => ':attribute wajib diisi.',
+            'required_with' => ':attribute wajib dipilih bila angka selang waktu diisi.',
+            'in' => ':attribute tidak valid.',
+            'numeric' => ':attribute harus angka.',
+            'min' => ':attribute minimal :min.',
+            'max' => ':attribute maksimal :max.',
+            'newForm.tanggalKejadianEksternal.date_format' => ':attribute harus format dd/mm/yyyy hh:mm:ss.',
+            'newForm.tanggalOperasi.date_format' => ':attribute harus format dd/mm/yyyy.',
         ];
     }
 
@@ -124,7 +168,23 @@ new class extends Component {
             'newForm.nomorSurat' => 'Nomor Surat',
             'newForm.tanggalMeninggal' => 'Tanggal / Jam Meninggal',
             'newForm.tempatMeninggal' => 'Tempat Meninggal',
-            'newForm.sebabKematian' => 'Sebab Kematian',
+            'newForm.sebabKematian' => 'Penyebab langsung (a)',
+            'newForm.deadOnArrival' => 'Meninggal sebelum tiba (DoA)',
+            'newForm.caraKematian' => 'Cara Kematian',
+            'newForm.caraKematianLainnya' => 'Keterangan cara kematian lainnya',
+            'newForm.intervalNilaiA' => 'Selang waktu a', 'newForm.intervalSatuanA' => 'Satuan selang waktu a',
+            'newForm.intervalNilaiB' => 'Selang waktu b', 'newForm.intervalSatuanB' => 'Satuan selang waktu b',
+            'newForm.intervalNilaiC' => 'Selang waktu c', 'newForm.intervalSatuanC' => 'Satuan selang waktu c',
+            'newForm.intervalNilaiD' => 'Selang waktu d', 'newForm.intervalSatuanD' => 'Satuan selang waktu d',
+            'newForm.intervalNilaiLain' => 'Selang waktu kondisi lain', 'newForm.intervalSatuanLain' => 'Satuan selang waktu kondisi lain',
+            'newForm.penyebabB' => 'Penyebab b', 'newForm.penyebabC' => 'Penyebab c', 'newForm.penyebabD' => 'Penyebab d',
+            'newForm.kondisiLain' => 'Kondisi lain yang berkontribusi',
+            'newForm.tanggalKejadianEksternal' => 'Tanggal kejadian penyebab eksternal',
+            'newForm.deskripsiPenyebabEksternal' => 'Deskripsi penyebab eksternal',
+            'newForm.tempatKejadianEksternal' => 'Tempat kejadian',
+            'newForm.tanggalOperasi' => 'Tanggal operasi', 'newForm.alasanOperasi' => 'Alasan operasi',
+            'newForm.lamaHidupJam' => 'Lama bertahan hidup', 'newForm.beratLahirGram' => 'Berat lahir',
+            'newForm.usiaKehamilanMinggu' => 'Usia kehamilan', 'newForm.usiaIbuTahun' => 'Usia ibu',
         ];
     }
 
@@ -174,6 +234,13 @@ new class extends Component {
         $this->newForm['dokterPenerangDate'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
 
         $this->persist(true, 'Kunci (TTD Dokter)');
+
+        // SATUSEHAT: SMPK ke antrean sesudah TTD — hanya bila surat benar tersimpan final & Encounter UGD sudah terkirim.
+        $dataKunjunganUgd = $this->findDataUGD($this->rjNo) ?? [];
+        if (!empty($dataKunjunganUgd['suratKematianUGD']['isFinal']) && !empty($dataKunjunganUgd['satusehat']['encounterId'])
+            && !AntreanSatuSehat::jadwalkanKirimUgd((string) $this->rjNo, 'smpk', 60)) {
+            $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tidak terjangkau — kirim SMPK lewat menu Kirim Satu Sehat UGD.');
+        }
     }
 
     public function cetak(): void
@@ -316,6 +383,25 @@ new class extends Component {
         }
     }
 
+    /** Bagian Kematian Perempuan & Janin/Bayi hanya relevan untuk pasien tertentu — dari jenis kelamin & tgl lahir. */
+    private function tentukanBagianBersyarat(string $regNo, string $tanggalKunjungan): void
+    {
+        $pasien = DB::table('rsmst_pasiens')->where('reg_no', $regNo)->first(['sex', 'birth_date']);
+        if ($pasien === null || empty($pasien->birth_date)) {
+            $this->tampilKematianPerempuan = trim((string) ($pasien->sex ?? '')) === 'P';
+            $this->tampilKematianBayi = false;
+            return;
+        }
+        try {
+            $tanggalAcuan = Carbon::createFromFormat('d/m/Y H:i:s', $tanggalKunjungan);
+        } catch (\Throwable) {
+            $tanggalAcuan = Carbon::parse($pasien->birth_date);
+        }
+        $usiaTahun = Carbon::parse($pasien->birth_date)->diffInYears($tanggalAcuan, true);
+        $this->tampilKematianPerempuan = trim((string) $pasien->sex) === 'P' && $usiaTahun >= 10 && $usiaTahun < 55;
+        $this->tampilKematianBayi = $usiaTahun < 1;
+    }
+
     /* ===============================
      | DEFAULT
      =============================== */
@@ -325,7 +411,40 @@ new class extends Component {
             'nomorSurat' => '',
             'tanggalMeninggal' => '',
             'tempatMeninggal' => 'Instalasi Gawat Darurat',
+            // SMPK (Lampiran 1). sebabKematian = baris a "penyebab langsung" (key lama dipertahankan).
             'sebabKematian' => '',
+            'deadOnArrival' => '',
+            'caraKematian' => '',
+            'caraKematianLainnya' => '',
+            'intervalNilaiA' => '', 'intervalSatuanA' => '',
+            'penyebabB' => '', 'intervalNilaiB' => '', 'intervalSatuanB' => '',
+            'penyebabC' => '', 'intervalNilaiC' => '', 'intervalSatuanC' => '',
+            'penyebabD' => '', 'intervalNilaiD' => '', 'intervalSatuanD' => '',
+            'kondisiLain' => '', 'intervalNilaiLain' => '', 'intervalSatuanLain' => '',
+            'tanggalKejadianEksternal' => '',
+            'deskripsiPenyebabEksternal' => '',
+            'tempatKejadianEksternal' => '',
+            'tempatKejadianEksternalLainnya' => '',
+            'riwayatHamilSetahun' => '',
+            'kondisiSaatMeninggal' => '',
+            'kehamilanBerkontribusi' => '',
+            'kehamilanKembar' => '',
+            'lahirMati' => '',
+            'lamaHidupJam' => '',
+            'beratLahirGram' => '',
+            'usiaKehamilanMinggu' => '',
+            'usiaIbuTahun' => '',
+            'kondisiIbu' => '',
+            'kondisiIbuLainnya' => '',
+            'operasiEmpatMinggu' => '',
+            'tanggalOperasi' => '',
+            'alasanOperasi' => '',
+            'dasarDiagnosisRekamMedis' => false,
+            'dasarDiagnosisPemeriksaanLuar' => false,
+            'dasarDiagnosisAutopsiForensik' => false,
+            'dasarDiagnosisAutopsiKlinis' => false,
+            'dasarDiagnosisLainnya' => '',
+            'hasilAutopsiDipakai' => '',
             'keterangan' => '',
             'dokterPenerang' => '',
             'dokterPenerangCode' => '',
@@ -357,8 +476,9 @@ new class extends Component {
             @endif
         </x-slot:tombolLain>
         <p class="text-base text-muted dark:text-gray-400">
-            Surat keterangan kematian yang diterbitkan rumah sakit untuk pasien meninggal di IGD. Nomor surat,
-            sebab kematian, dan tanda tangan dokter diisi di formulir. Sekali ditandatangani, surat terkunci.
+            Surat keterangan kematian pasien meninggal di IGD, berformat Sertifikat Medis Penyebab Kematian (SMPK)
+            Kemenkes: penyebab a–d beserta selang waktunya, cara kematian, dan data medis lain. Sekali ditandatangani
+            dokter, surat terkunci dan dikirim ke SATUSEHAT.
         </p>
 
         @if ($sudahAda && !empty($newForm['nomorSurat']))
@@ -466,12 +586,277 @@ new class extends Component {
                     <x-input-error :messages="$errors->get('newForm.tempatMeninggal')" class="mt-1" />
                 </div>
 
+                <div class="pt-4 border-t border-hairline dark:border-gray-700">
+                    <h4 class="text-sm font-semibold tracking-wide uppercase text-muted dark:text-gray-400">Informasi Kematian</h4>
+                    <p class="mt-1 text-sm text-muted dark:text-gray-400">Sertifikat Medis Penyebab Kematian (SMPK) — format Kemenkes, dikirim ke SATUSEHAT setelah ditandatangani dokter.</p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div>
+                        <x-input-label value="Meninggal Sebelum Tiba" :required="true" />
+                        <x-select-input wire:model="newForm.deadOnArrival" :disabled="$isFormLocked" :error="$errors->has('newForm.deadOnArrival')" class="mt-1">
+                            <option value="">Pilih...</option>
+                            @foreach (SmpkOptions::labelList(['ya' => ['label' => 'Ya — meninggal sebelum tiba (DoA)'], 'tidak' => ['label' => 'Tidak — meninggal saat dirawat']]) as $kunciPilihan => $labelPilihan)
+                                <option value="{{ $kunciPilihan }}">{{ $labelPilihan }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('newForm.deadOnArrival')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Cara Kematian" :required="true" />
+                        <x-select-input wire:model.live="newForm.caraKematian" :disabled="$isFormLocked" :error="$errors->has('newForm.caraKematian')" class="mt-1">
+                            <option value="">Pilih...</option>
+                            @foreach (SmpkOptions::labelList(SmpkOptions::CARA_KEMATIAN) as $kunciPilihan => $labelPilihan)
+                                <option value="{{ $kunciPilihan }}">{{ $labelPilihan }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('newForm.caraKematian')" class="mt-1" />
+                    </div>
+                    @if (($newForm['caraKematian'] ?? '') === 'lainnya')
+                    <div>
+                        <x-input-label value="Cara Kematian Lainnya" :required="true" />
+                        <x-text-input wire:model.blur="newForm.caraKematianLainnya" placeholder="Sebutkan..." :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.caraKematianLainnya')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.caraKematianLainnya')" class="mt-1" />
+                    </div>
+                    @endif
+                </div>
+                <div class="pt-4 border-t border-hairline dark:border-gray-700">
+                    <h4 class="text-sm font-semibold tracking-wide uppercase text-muted dark:text-gray-400">Penyebab Kematian</h4>
+                    <p class="mt-1 text-sm text-muted dark:text-gray-400">Tulis dari penyebab langsung (a) mundur ke penyebab dasar (b, c, d). Selang waktu = perkiraan sejak kondisi itu mulai; pilih "tidak diketahui" bila tidak dapat diperkirakan.</p>
+                </div>
+                <div class="space-y-3">
+                    @foreach (['a' => 'sebabKematian', 'b' => 'penyebabB', 'c' => 'penyebabC', 'd' => 'penyebabD', 'lain' => 'kondisiLain'] as $kunciBaris => $kunciPenyebab)
+                        @php $akhiranBaris = ucfirst($kunciBaris); @endphp
+                        <div class="grid grid-cols-1 gap-2 md:grid-cols-3" wire:key="smpk-baris-{{ $kunciBaris }}">
+                            <div class="md:col-span-2">
+                                <x-input-label :value="$kunciBaris === 'lain' ? 'Kondisi lain yang berkontribusi pada kematian' : SmpkOptions::BARIS_PENYEBAB[$kunciBaris]['label']"
+                                    :required="$kunciBaris === 'a'" />
+                                <x-text-input wire:model.blur="newForm.{{ $kunciPenyebab }}" :disabled="$isFormLocked"
+                                    :error="$errors->has('newForm.' . $kunciPenyebab)" class="w-full mt-1" />
+                                <x-input-error :messages="$errors->get('newForm.' . $kunciPenyebab)" class="mt-1" />
+                            </div>
+                            <div>
+                                <x-input-label :value="$kunciBaris === 'lain' ? 'Selang waktu sampai kematian' : SmpkOptions::BARIS_PENYEBAB[$kunciBaris]['labelInterval']" />
+                                <div class="flex gap-2 mt-1">
+                                    <div class="w-24 shrink-0">
+                                        <x-text-input wire:model.blur="newForm.intervalNilai{{ $akhiranBaris }}" :disabled="$isFormLocked"
+                                            :error="$errors->has('newForm.intervalNilai' . $akhiranBaris)" class="w-full" />
+                                    </div>
+                                    <x-select-input wire:model.blur="newForm.intervalSatuan{{ $akhiranBaris }}" :disabled="$isFormLocked"
+                                        :error="$errors->has('newForm.intervalSatuan' . $akhiranBaris)">
+                                        <option value="">Satuan...</option>
+                                        @foreach (SmpkOptions::labelList(SmpkOptions::SATUAN_INTERVAL) as $kunciSatuan => $labelSatuan)
+                                            <option value="{{ $kunciSatuan }}">{{ $labelSatuan }}</option>
+                                        @endforeach
+                                    </x-select-input>
+                                </div>
+                                <x-input-error :messages="array_merge($errors->get('newForm.intervalNilai' . $akhiranBaris), $errors->get('newForm.intervalSatuan' . $akhiranBaris))" class="mt-1" />
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+                @if (!in_array($newForm['caraKematian'] ?? '', SmpkOptions::CARA_KEMATIAN_TANPA_PENYEBAB_EKSTERNAL, true))
+                <div class="pt-4 border-t border-hairline dark:border-gray-700">
+                    <h4 class="text-sm font-semibold tracking-wide uppercase text-muted dark:text-gray-400">Penyebab Eksternal</h4>
+                    <p class="mt-1 text-sm text-muted dark:text-gray-400">Muncul karena cara kematian bukan sakit: kecelakaan, kekerasan, keracunan, dan sebagainya.</p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div>
+                        <x-input-label value="Tanggal / Jam Kejadian" />
+                        <x-text-input wire:model.blur="newForm.tanggalKejadianEksternal" placeholder="dd/mm/yyyy hh:mm:ss" :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.tanggalKejadianEksternal')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.tanggalKejadianEksternal')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Deskripsi Penyebab / Jenis Racun" />
+                        <x-text-input wire:model.blur="newForm.deskripsiPenyebabEksternal" placeholder="" :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.deskripsiPenyebabEksternal')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.deskripsiPenyebabEksternal')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Tempat Kejadian" />
+                        <x-select-input wire:model.live="newForm.tempatKejadianEksternal" :disabled="$isFormLocked" :error="$errors->has('newForm.tempatKejadianEksternal')" class="mt-1">
+                            <option value="">Pilih...</option>
+                            @foreach (SmpkOptions::labelList(SmpkOptions::TEMPAT_KEJADIAN) as $kunciPilihan => $labelPilihan)
+                                <option value="{{ $kunciPilihan }}">{{ $labelPilihan }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('newForm.tempatKejadianEksternal')" class="mt-1" />
+                    </div>
+                    @if (($newForm['tempatKejadianEksternal'] ?? '') === 'lainnya')
+                    <div>
+                        <x-input-label value="Tempat Kejadian Lainnya" />
+                        <x-text-input wire:model.blur="newForm.tempatKejadianEksternalLainnya" placeholder="Sebutkan..." :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.tempatKejadianEksternalLainnya')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.tempatKejadianEksternalLainnya')" class="mt-1" />
+                    </div>
+                    @endif
+                </div>
+                @endif
+                @if ($tampilKematianPerempuan)
+                <div class="pt-4 border-t border-hairline dark:border-gray-700">
+                    <h4 class="text-sm font-semibold tracking-wide uppercase text-muted dark:text-gray-400">Kematian Perempuan</h4>
+                    <p class="mt-1 text-sm text-muted dark:text-gray-400">Untuk perempuan usia 10–54 tahun.</p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div>
+                        <x-input-label value="Hamil dalam 1 tahun terakhir" />
+                        <x-select-input wire:model="newForm.riwayatHamilSetahun" :disabled="$isFormLocked" :error="$errors->has('newForm.riwayatHamilSetahun')" class="mt-1">
+                            <option value="">Pilih...</option>
+                            @foreach (SmpkOptions::labelList(SmpkOptions::YA_TIDAK) as $kunciPilihan => $labelPilihan)
+                                <option value="{{ $kunciPilihan }}">{{ $labelPilihan }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('newForm.riwayatHamilSetahun')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Kondisi saat meninggal (bila pernah hamil)" />
+                        <x-select-input wire:model="newForm.kondisiSaatMeninggal" :disabled="$isFormLocked" :error="$errors->has('newForm.kondisiSaatMeninggal')" class="mt-1">
+                            <option value="">Pilih...</option>
+                            @foreach (SmpkOptions::labelList(SmpkOptions::KONDISI_PEREMPUAN) as $kunciPilihan => $labelPilihan)
+                                <option value="{{ $kunciPilihan }}">{{ $labelPilihan }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('newForm.kondisiSaatMeninggal')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Kehamilan berkontribusi pada kematian" />
+                        <x-select-input wire:model="newForm.kehamilanBerkontribusi" :disabled="$isFormLocked" :error="$errors->has('newForm.kehamilanBerkontribusi')" class="mt-1">
+                            <option value="">Pilih...</option>
+                            @foreach (SmpkOptions::labelList(SmpkOptions::YA_TIDAK) as $kunciPilihan => $labelPilihan)
+                                <option value="{{ $kunciPilihan }}">{{ $labelPilihan }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('newForm.kehamilanBerkontribusi')" class="mt-1" />
+                    </div>
+                </div>
+                @endif
+                @if ($tampilKematianBayi)
+                <div class="pt-4 border-t border-hairline dark:border-gray-700">
+                    <h4 class="text-sm font-semibold tracking-wide uppercase text-muted dark:text-gray-400">Kematian Janin / Bayi</h4>
+                    <p class="mt-1 text-sm text-muted dark:text-gray-400">Untuk bayi di bawah 1 tahun. Data ibu dikirim dengan rujukan ke pasien ibu bila ibu tercatat ber-IHS.</p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div>
+                        <x-input-label value="Kehamilan kembar" />
+                        <x-select-input wire:model="newForm.kehamilanKembar" :disabled="$isFormLocked" :error="$errors->has('newForm.kehamilanKembar')" class="mt-1">
+                            <option value="">Pilih...</option>
+                            @foreach (SmpkOptions::labelList(SmpkOptions::YA_TIDAK) as $kunciPilihan => $labelPilihan)
+                                <option value="{{ $kunciPilihan }}">{{ $labelPilihan }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('newForm.kehamilanKembar')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Lahir mati" />
+                        <x-select-input wire:model="newForm.lahirMati" :disabled="$isFormLocked" :error="$errors->has('newForm.lahirMati')" class="mt-1">
+                            <option value="">Pilih...</option>
+                            @foreach (SmpkOptions::labelList(SmpkOptions::YA_TIDAK) as $kunciPilihan => $labelPilihan)
+                                <option value="{{ $kunciPilihan }}">{{ $labelPilihan }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('newForm.lahirMati')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Lama bertahan hidup bila kurang dari 24 jam (jam)" />
+                        <x-text-input wire:model.blur="newForm.lamaHidupJam" placeholder="" :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.lamaHidupJam')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.lamaHidupJam')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Berat lahir (gram)" />
+                        <x-text-input wire:model.blur="newForm.beratLahirGram" placeholder="" :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.beratLahirGram')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.beratLahirGram')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Usia kehamilan (minggu)" />
+                        <x-text-input wire:model.blur="newForm.usiaKehamilanMinggu" placeholder="" :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.usiaKehamilanMinggu')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.usiaKehamilanMinggu')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Usia ibu (tahun)" />
+                        <x-text-input wire:model.blur="newForm.usiaIbuTahun" placeholder="" :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.usiaIbuTahun')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.usiaIbuTahun')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Kondisi ibu yang mempengaruhi janin/neonatal" />
+                        <x-select-input wire:model.live="newForm.kondisiIbu" :disabled="$isFormLocked" :error="$errors->has('newForm.kondisiIbu')" class="mt-1">
+                            <option value="">Pilih...</option>
+                            @foreach (SmpkOptions::labelList(SmpkOptions::KONDISI_IBU) as $kunciPilihan => $labelPilihan)
+                                <option value="{{ $kunciPilihan }}">{{ $labelPilihan }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('newForm.kondisiIbu')" class="mt-1" />
+                    </div>
+                    @if (($newForm['kondisiIbu'] ?? '') === 'M6')
+                    <div>
+                        <x-input-label value="Kondisi/penyakit ibu lainnya" />
+                        <x-text-input wire:model.blur="newForm.kondisiIbuLainnya" placeholder="Sebutkan..." :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.kondisiIbuLainnya')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.kondisiIbuLainnya')" class="mt-1" />
+                    </div>
+                    @endif
+                </div>
+                @endif
+                <div class="pt-4 border-t border-hairline dark:border-gray-700">
+                    <h4 class="text-sm font-semibold tracking-wide uppercase text-muted dark:text-gray-400">Data Medis Lainnya</h4>
+                </div>
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div>
+                        <x-input-label value="Operasi dalam 4 minggu sebelum kematian" />
+                        <x-select-input wire:model.live="newForm.operasiEmpatMinggu" :disabled="$isFormLocked" :error="$errors->has('newForm.operasiEmpatMinggu')" class="mt-1">
+                            <option value="">Pilih...</option>
+                            @foreach (SmpkOptions::labelList(SmpkOptions::YA_TIDAK) as $kunciPilihan => $labelPilihan)
+                                <option value="{{ $kunciPilihan }}">{{ $labelPilihan }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('newForm.operasiEmpatMinggu')" class="mt-1" />
+                    </div>
+                    @if (($newForm['operasiEmpatMinggu'] ?? '') === 'ya')
+                    <div>
+                        <x-input-label value="Tanggal operasi" />
+                        <x-text-input wire:model.blur="newForm.tanggalOperasi" placeholder="dd/mm/yyyy" :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.tanggalOperasi')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.tanggalOperasi')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Alasan operasi" />
+                        <x-text-input wire:model.blur="newForm.alasanOperasi" placeholder="" :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.alasanOperasi')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.alasanOperasi')" class="mt-1" />
+                    </div>
+                    @endif
+                </div>
                 <div>
-                    <x-input-label value="Sebab Kematian" :required="true" />
-                    <x-textarea wire:model.blur="newForm.sebabKematian" rows="3"
-                        placeholder="Sebab kematian menurut pemeriksaan dokter..." :disabled="$isFormLocked"
-                        :error="$errors->has('newForm.sebabKematian')" class="w-full mt-1" />
-                    <x-input-error :messages="$errors->get('newForm.sebabKematian')" class="mt-1" />
+                    <x-input-label value="Dasar diagnosis penyebab kematian" />
+                    <div class="grid grid-cols-1 gap-2 mt-2 md:grid-cols-4">
+                        @foreach (SmpkOptions::DASAR_DIAGNOSIS as $kunciDasar => $dasarDiagnosis)
+                            <x-check-box :label="$dasarDiagnosis['label']" wire:model="newForm.dasarDiagnosis{{ ucfirst($kunciDasar) }}"
+                                :checked="(bool) ($newForm['dasarDiagnosis' . ucfirst($kunciDasar)] ?? false)" :disabled="$isFormLocked"
+                                id="smpk-dasar-{{ $kunciDasar }}-{{ $rjNo }}" />
+                        @endforeach
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div>
+                        <x-input-label value="Dasar diagnosis lainnya" />
+                        <x-text-input wire:model.blur="newForm.dasarDiagnosisLainnya" placeholder="Opsional..." :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.dasarDiagnosisLainnya')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.dasarDiagnosisLainnya')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Hasil autopsi digunakan untuk SMPK" />
+                        <x-select-input wire:model="newForm.hasilAutopsiDipakai" :disabled="$isFormLocked" :error="$errors->has('newForm.hasilAutopsiDipakai')" class="mt-1">
+                            <option value="">Pilih...</option>
+                            @foreach (SmpkOptions::labelList(SmpkOptions::YA_TIDAK) as $kunciPilihan => $labelPilihan)
+                                <option value="{{ $kunciPilihan }}">{{ $labelPilihan }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('newForm.hasilAutopsiDipakai')" class="mt-1" />
+                    </div>
                 </div>
 
                 <div>

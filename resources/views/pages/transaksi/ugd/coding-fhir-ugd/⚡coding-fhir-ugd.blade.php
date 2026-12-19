@@ -43,7 +43,7 @@ new class extends Component {
         'A' => ['Assessment — Diagnosis', 'bg-amber-100 dark:border-amber-700', 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
             ['condition', 'procedure', 'laporan-operasi', 'clinical-impression']],
         'P' => ['Plan — Perencanaan', 'bg-rose-100 dark:border-rose-700', 'bg-rose-100 text-error dark:bg-rose-900/40 dark:text-rose-300',
-            ['medication-request', 'medication-dispense', 'pemberian-obat', 'telaah-resep', 'rencana-rawat', 'asuhan-keperawatan', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'kondisi-pulang', 'resume-medis']],
+            ['medication-request', 'medication-dispense', 'pemberian-obat', 'telaah-resep', 'rencana-rawat', 'asuhan-keperawatan', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'kondisi-pulang', 'smpk', 'resume-medis']],
     ];
 
     /** Bagian "Yang akan dikirim" baru dimuat saat diminta — tiap kartu membaca data sendiri. */

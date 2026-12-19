@@ -243,6 +243,12 @@ Langkah `bayi-baru-lahir` (`Ugd\BayiBaruLahirUgd`): di kunjungan UGD BAYI sendir
 nik-ibu `IhsPasienSatuSehat`), sumber Pengkajian Awal Bayi ber-TTD: APGAR 1/5/10 (jumlah 5 komponen, semua harus terisi),
 BB 8339-4 + interpretation SNOMED Lampiran 3 (clinical-term DITOLAK 10398), PB 89269-5, LK 9843-4, LD 8279-2.
 
+Langkah `smpk` (`Ugd\SmpkUgd`, 2026-12-20): Surat Kematian UGD dikembangkan jadi format SMPK (pilihan di
+`App\Support\Options\SmpkOptions`; key lama `sebabKematian` = baris a). Hanya `isFinal`; Observation per variabel
++ Composition 64297-5 (contained Location LT000002, attester official = Org, identifier = nomorSurat); pemicu TTD dokter.
+Staging: playbook Tabel 8 `condition-category` DITOLAK (10009) untuk Observation → pakai observation-category `exam`.
+Observation isi identik ditolak duplikat (20002) walau yang lama entered-in-error. RI belum.
+
 ## 6b. PPA sisi perawat = Perawat Penerima (RJ & UGD)
 
 Resource sisi perawat (kedatangan, keluhan utama, alergi, nyeri/kesadaran, penilaian, status psikologis, riwayat

@@ -36,6 +36,7 @@ use App\Services\SatuSehat\Kirim\Rj\TelaahResepRj;
 use App\Services\SatuSehat\Kirim\Ugd\AllergyUgd;
 use App\Services\SatuSehat\Kirim\Ugd\PersalinanUgd;
 use App\Services\SatuSehat\Kirim\Ugd\BayiBaruLahirUgd;
+use App\Services\SatuSehat\Kirim\Ugd\SmpkUgd;
 use App\Services\SatuSehat\Kirim\Ugd\AsuhanKeperawatanUgd;
 use App\Services\SatuSehat\Kirim\Ugd\RencanaRawatUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ChiefComplaintUgd;
@@ -144,6 +145,7 @@ final class DaftarLangkahKirim
         'permintaan-rawat-inap' => PermintaanRawatInapUgd::class,
         'perencanaan-pulang' => PerencanaanPulangUgd::class,
         'kondisi-pulang' => KondisiPulangUgd::class,
+        'smpk' => SmpkUgd::class,
         'encounter-selesai' => EncounterSelesaiUgd::class,
         'resume-medis' => ResumeMedisUgd::class,
     ];

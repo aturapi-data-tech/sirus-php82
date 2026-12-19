@@ -214,6 +214,7 @@ new class extends Component {
         'telaah' => ['label' => 'Telaah Resep', 'langkah' => ['telaah-resep']],
         'obat' => ['label' => 'Obat Diserahkan', 'langkah' => ['medication-dispense']],
         'pemberianObat' => ['label' => 'Pemberian Obat', 'langkah' => ['pemberian-obat']],
+        'kematian' => ['label' => 'SMPK', 'langkah' => ['smpk']],
         'finish' => ['label' => 'Finish', 'langkah' => ['encounter-selesai']],
         'resume' => ['label' => 'Resume', 'langkah' => ['resume-medis']],
     ];
