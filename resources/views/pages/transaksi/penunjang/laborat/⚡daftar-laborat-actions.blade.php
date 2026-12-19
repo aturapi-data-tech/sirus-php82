@@ -9,6 +9,7 @@ use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use WithRenderVersioningTrait;
@@ -411,6 +412,13 @@ new class extends Component {
                 $this->loadHeader();
                 $this->dispatch('refresh-after-lab.saved');
                 $this->dispatch('toast', type: 'success', message: 'Proses hasil LAB sudah tersimpan.');
+
+                // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): hasil lab selesai → kirim paket lab kunjungan RJ.
+                // UGD/RI belum memakai model langkah — tetap lewat kartu modal.
+                if (strtoupper((string) ($this->headerData['status_rjri'] ?? '')) === 'RJ'
+                    && !AntreanSatuSehat::jadwalkanPemicuRj((string) ($this->headerData['ref_no'] ?? ''), 'hasil-lab')) {
+                    $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis lab ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+                }
             } catch (\RuntimeException $e) {
                 $this->dispatch('toast', type: 'error', message: $e->getMessage());
             } catch (\Exception $e) {

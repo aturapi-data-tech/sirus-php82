@@ -53,14 +53,14 @@ class RencanaTindakLanjutRj extends LangkahKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
         if (!empty($konteks->satuSehat('rencanaTindakLanjutId'))) {
-            return HasilKirim::info('Rencana tindak lanjut sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Rencana tindak lanjut sudah pernah dikirim.');
         }
 
         $data = $konteks->dataKunjungan;
         $kontrol = $data['kontrol'] ?? [];
         $tglKontrol = trim((string) ($kontrol['tglKontrol'] ?? ''));
         if ($tglKontrol === '') {
-            return HasilKirim::info('Belum ada tanggal kontrol (SKDP) — rencana tindak lanjut dilewati (opsional).');
+            return HasilKirim::dilewati('Belum ada tanggal kontrol (SKDP) — rencana tindak lanjut dilewati (opsional).');
         }
         try {
             $tglKontrolIso = Carbon::createFromFormat('d/m/Y', $tglKontrol)->format('Y-m-d');

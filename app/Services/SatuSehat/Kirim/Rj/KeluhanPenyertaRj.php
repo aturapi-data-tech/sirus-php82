@@ -54,7 +54,7 @@ class KeluhanPenyertaRj extends LangkahKirim
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
         $snomedList = $this->snomedList($konteks->dataKunjungan);
         if (empty($snomedList)) {
-            return HasilKirim::info(trim((string) ($konteks->dataKunjungan['anamnesa']['keluhanPenyerta']['keluhanPenyerta'] ?? '')) !== ''
+            return HasilKirim::dilewati(trim((string) ($konteks->dataKunjungan['anamnesa']['keluhanPenyerta']['keluhanPenyerta'] ?? '')) !== ''
                 ? 'Keluhan penyerta baru berupa teks — isi kode SNOMED-nya lewat menu Coding SATUSEHAT supaya bisa dikirim.'
                 : 'Tidak ada keluhan penyerta di anamnesa — dilewati.');
         }
@@ -62,7 +62,7 @@ class KeluhanPenyertaRj extends LangkahKirim
         $keluhanPenyertaIds = (array) $konteks->satuSehat('keluhanPenyertaIds', []);
         $belumTerkirimList = array_filter($snomedList, fn($row) => !isset($keluhanPenyertaIds[$row['snomedCode'] ?? '']));
         if (empty($belumTerkirimList)) {
-            return HasilKirim::info('Semua kode keluhan penyerta sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Semua kode keluhan penyerta sudah pernah dikirim.');
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($konteks->dataKunjungan) ?: throw new \DomainException('Patient IHS Number kosong.');

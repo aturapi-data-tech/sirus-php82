@@ -60,10 +60,10 @@ class StatusPsikologisRj extends LangkahKirim
         $statusTerkirim = (array) $konteks->satuSehat('statusPsikologisIds', []);
         $statusBelumTerkirim = array_diff_key($statusAktif, $statusTerkirim);
         if ($statusAktif === []) {
-            return HasilKirim::info('Status psikologis belum dicentang di anamnesa (opsional) — dilewati.');
+            return HasilKirim::dilewati('Status psikologis belum dicentang di anamnesa (opsional) — dilewati.');
         }
         if ($statusBelumTerkirim === []) {
-            return HasilKirim::info('Status psikologis sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Status psikologis sudah pernah dikirim.');
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');

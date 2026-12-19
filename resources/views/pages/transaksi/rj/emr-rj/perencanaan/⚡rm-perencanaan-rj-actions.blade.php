@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Carbon\Carbon;
 use Illuminate\Validation\ValidationException;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrRJTrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -470,6 +471,12 @@ new class extends Component {
             $this->afterSave($diwakilkanOleh
                 ? 'TTD-E atas nama ' . ($this->drDesc ?: 'dokter pemeriksa') . ' berhasil (perwakilan tercatat di log).'
                 : 'TTD-E berhasil.');
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): rekam medis sudah SAH → isi EMR poli + resep.
+            // TTD ulang sesudah Buka Kunci aman: worker hanya mengirim yang belum terkirim.
+            if (!AntreanSatuSehat::jadwalkanPemicuRj((string) $this->rjNo, 'ttd-dokter')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

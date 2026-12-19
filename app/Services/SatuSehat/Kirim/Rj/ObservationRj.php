@@ -58,7 +58,7 @@ class ObservationRj extends LangkahKirim
         $petaId = (array) $konteks->satuSehat('observationIdPerKode', []);
         if ($petaId === [] && !empty($konteks->satuSehat('observationIds'))) {
             // Dikirim sebelum peta per item ada: tak bisa dipastikan nilai mana yang sudah berangkat.
-            return HasilKirim::info('Tanda vital sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Tanda vital sudah pernah dikirim.');
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
@@ -90,7 +90,7 @@ class ObservationRj extends LangkahKirim
                 throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Observation (' . implode(', ', $hasilPerItem['tanpaIdList']) . ').');
             }
 
-            return HasilKirim::info('Semua tanda vital sudah terkirim.');
+            return HasilKirim::sudahTerkirim('Semua tanda vital sudah terkirim.');
         }
 
         return HasilKirim::sukses('Tanda vital berhasil dikirim (' . $hasilPerItem['jumlahBaru'] . ' item baru, '

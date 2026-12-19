@@ -51,7 +51,7 @@ class ChiefComplaintRj extends LangkahKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
         if (!empty($konteks->satuSehat('chiefComplaintId'))) {
-            return HasilKirim::info('Keluhan utama sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Keluhan utama sudah pernah dikirim.');
         }
         $ihsPasien = $this->sumberDataRj->ihsPasien($konteks->dataKunjungan) ?: throw new \DomainException('Patient IHS Number kosong.');
 

@@ -77,9 +77,9 @@ class RiwayatPenyakitRj extends LangkahKirim
         if (empty($antreanList)) {
             $adaKode = collect(self::SUMBER)->contains(fn($sumber) => !empty($data['anamnesa'][$sumber[0]]['snomedList']));
 
-            return HasilKirim::info($adaKode
-                ? 'Semua kode riwayat penyakit sudah pernah dikirim.'
-                : 'Belum ada kode riwayat penyakit — isi lewat menu Coding SATUSEHAT (opsional), dilewati.');
+            return $adaKode
+                ? HasilKirim::sudahTerkirim('Semua kode riwayat penyakit sudah pernah dikirim.')
+                : HasilKirim::dilewati('Belum ada kode riwayat penyakit — isi lewat menu Coding SATUSEHAT (opsional), dilewati.');
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');

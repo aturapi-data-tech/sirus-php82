@@ -33,6 +33,7 @@ use App\Support\AlergiAlergen;
 use App\Support\Terminologi\E01MedicationKfa;
 use App\Support\Terminologi\C04ObservationStatusPsikologis;
 use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrRJTrait, MasterPasienTrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -598,6 +599,12 @@ new class extends Component {
             $this->dispatch('rj-satu-sehat.refresh', rjNo: (string) $this->rjNo);
             $this->dispatch('refresh-after-rj.saved');
             $this->dispatch('coding-fhir-rj.tersimpan', berhasil: true);
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): kode SNOMED/KFA baru terpasang → keluhan, riwayat,
+            // alergi. Simpan senyap tanpa perubahan kode sudah berhenti di atas, jadi tidak menaruh apa pun.
+            if (!AntreanSatuSehat::jadwalkanPemicuRj((string) $this->rjNo, 'simpan-coding')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\Throwable $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan coding: ' . $e->getMessage());
             $this->dispatch('coding-fhir-rj.tersimpan', berhasil: false);

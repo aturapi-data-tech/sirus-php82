@@ -63,10 +63,10 @@ class HeadToToeRj extends LangkahKirim
         $catatanTanpaKode = $bagianTanpaKode === [] ? '' : ' Tidak dikirim (tak ada di playbook): ' . implode(', ', $bagianTanpaKode) . '.';
 
         if ($bagianTarget === []) {
-            return HasilKirim::info('Belum ada bagian anatomi yang diperiksa di EMR (opsional).' . $catatanTanpaKode);
+            return HasilKirim::dilewati('Belum ada bagian anatomi yang diperiksa di EMR (opsional).' . $catatanTanpaKode);
         }
         if ($bagianBelumTerkirim === []) {
-            return HasilKirim::info('Head to Toe sudah pernah dikirim.' . $catatanTanpaKode);
+            return HasilKirim::sudahTerkirim('Head to Toe sudah pernah dikirim.' . $catatanTanpaKode);
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');

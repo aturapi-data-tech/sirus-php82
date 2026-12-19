@@ -289,7 +289,7 @@ class RadiologiRj extends LangkahKirim
 
         // Tak ada yang dikerjakan DAN tak ada yang gagal → memang semuanya sudah pernah dikirim.
         if ($orderBaru === 0 && $disusul === 0 && $gagalServiceRequest === 0) {
-            return HasilKirim::info('Radiologi sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Radiologi sudah pernah dikirim.');
         }
 
         if (empty($idPerKey['radServiceRequestIds'])) {

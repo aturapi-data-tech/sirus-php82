@@ -43,7 +43,7 @@ class EncounterSelesaiRj extends EncounterRj
             throw new \DomainException('Encounter belum dibuat.');
         }
         if ($konteks->satuSehat('encounterFinished')) {
-            return HasilKirim::info('Encounter sudah finished.');
+            return HasilKirim::sudahTerkirim('Encounter sudah finished.');
         }
         // Encounter.diagnosis wajib (Rule 10457) — tolak lebih dulu, jangan kirim lalu pasti ditolak.
         $conditionIdList = $konteks->satuSehat('conditionIds', []);

@@ -73,6 +73,28 @@ Aturan wajib:
   jalur+kunjungan+langkah `nama()`, ditimpa; DDL `docs/ddl-satusehat-kirim.sql`). Tampil di Monitoring Pengiriman
   SATUSEHAT → tab Status Kirim. Gagal data TIDAK dicoba ulang dan TIDAK ada penyapu (keputusan user 2026-12-19) → kirim manual.
 
+## 1c. Pemicu otomatis RJ (antrean Redis) — `AntreanSatuSehat`
+
+| Pemicu (kejadian) | Titik | Langkah |
+|---|---|---|
+| TaskId4 | `task-id-poli-actions` → `jadwalkanKirimRj` | encounter |
+| Diagnosa ICD-10 ditambah (+180 dtk) / TaskId5 | `rm-diagnosa-rj-actions` / `task-id-poli-actions` | condition |
+| `ttd-dokter` | `rm-perencanaan-rj-actions` `stempelDrPemeriksa()` (TTD biasa + perwakilan) | EMR poli + resep + allergy bila tak butuh Coding ("Tidak" = 716186003, atau alergen sudah ada) |
+| `simpan-coding` | `coding-anamnesa-rj` `save()` (anak — induk hanya kirim event) | keluhan, riwayat, alergi |
+| `hasil-lab` | `daftar-laborat-actions` status H, hanya `status_rjri = RJ` | lab |
+| `bacaan-radiologi` | `upload-radiologi-bacaan-actions` generate/upload, hanya sumber RJ | radiologi |
+| `telaah-resep` | `antrian-apotek-rj-actions` `ttdTelaahResep()` | telaah-resep |
+| `obat-diserahkan` | `task-id-apotek-actions` TaskId7 baru | resep (pengaman) → dispense +30 dtk |
+
+Daftar langkah per pemicu = `AntreanSatuSehat::PEMICU_RJ` (satu-satunya tempat). `jadwalkanPemicuRj()`: Encounter
+pengaman didahulukan bila `encounterId` kosong, langkah lain +30 dtk; procedure/clinical-impression/resep hanya
+bila datanya ada. Pemicu TIDAK memeriksa "sudah terkirim" — worker yang memeriksa. Finish & Resume TIDAK di sini.
+
+**Hasil "tidak mengirim apa-apa" WAJIB dibedakan** (Monitoring membacanya): `HasilKirim::sudahTerkirim()` = semua isi
+sudah terkirim sebelumnya (baris BERHASIL tidak ditimpa); `HasilKirim::dilewati()` = data opsional kosong / belum di-coding
+→ status DILEWATI (abu-abu, bukan hijau). `HasilKirim::info()` hanya untuk yang memang terkirim sebagian (mis. Encounter
+status datang, Condition teks menunggu ICD-10).
+
 ## 2. Pakai helper bersama, jangan menyalin logika
 
 | Helper | Untuk |

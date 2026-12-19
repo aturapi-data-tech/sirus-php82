@@ -5,6 +5,7 @@ use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
@@ -200,6 +201,11 @@ new class extends Component {
             $this->incrementVersion('modal-telaah-apotek');
             $this->dispatch('toast', type: 'success', message: 'TTD-E Telaah Resep berhasil disimpan.');
             $this->afterSave();
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): apoteker mengesahkan telaah → kirim Telaah Resep.
+            if (!AntreanSatuSehat::jadwalkanPemicuRj((string) $this->rjNo, 'telaah-resep')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

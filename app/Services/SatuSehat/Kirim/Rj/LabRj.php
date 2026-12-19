@@ -269,7 +269,7 @@ class LabRj extends LangkahKirim
             }
 
             // Tak ada yang dikerjakan DAN tak ada yang gagal → memang semuanya sudah pernah dikirim.
-            return HasilKirim::info('Lab sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Lab sudah pernah dikirim.');
         }
 
         if (empty($idPerKey['labDiagnosticReportIds'])) {

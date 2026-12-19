@@ -52,7 +52,7 @@ class KondisiPulangRj extends LangkahKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
         if (!empty($konteks->satuSehat('kondisiPulangId'))) {
-            return HasilKirim::info('Kondisi pulang sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Kondisi pulang sudah pernah dikirim.');
         }
 
         $data = $konteks->dataKunjungan;

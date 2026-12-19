@@ -53,7 +53,7 @@ class PrognosisRj extends LangkahKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
         if (!empty($konteks->satuSehat('prognosisId'))) {
-            return HasilKirim::info('Prognosis sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Prognosis sudah pernah dikirim.');
         }
 
         $data = $konteks->dataKunjungan;
@@ -61,7 +61,7 @@ class PrognosisRj extends LangkahKirim
         $labelPrognosis = trim((string) ($prognosis['prognosis'] ?? ''));
         $kodePrognosis = C11ClinicalImpressionPrognosis::kode($labelPrognosis);
         if ($kodePrognosis === null) {
-            return HasilKirim::info('Prognosis belum dipilih di Perencanaan EMR (opsional) — dilewati.');
+            return HasilKirim::dilewati('Prognosis belum dipilih di Perencanaan EMR (opsional) — dilewati.');
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');

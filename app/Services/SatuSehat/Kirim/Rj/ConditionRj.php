@@ -134,7 +134,7 @@ class ConditionRj extends LangkahKirim
         }
 
         return empty($catatanList)
-            ? HasilKirim::info('Semua diagnosa sudah terkirim.')
+            ? HasilKirim::sudahTerkirim('Semua diagnosa sudah terkirim.')
             : HasilKirim::sukses('Diagnosa: ' . implode(', ', $catatanList) . '.');
     }
 

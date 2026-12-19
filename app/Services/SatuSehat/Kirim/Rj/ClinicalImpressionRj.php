@@ -51,7 +51,7 @@ class ClinicalImpressionRj extends LangkahKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
         if (!empty($konteks->satuSehat('clinicalImpressionId'))) {
-            return HasilKirim::info('Impresi klinik sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Impresi klinik sudah pernah dikirim.');
         }
 
         $data = $konteks->dataKunjungan;

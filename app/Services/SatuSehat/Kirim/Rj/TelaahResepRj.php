@@ -57,7 +57,7 @@ class TelaahResepRj extends LangkahKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
         if (!empty($konteks->satuSehat('telaahResepQuestionnaireId'))) {
-            return HasilKirim::info('Telaah resep sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Telaah resep sudah pernah dikirim.');
         }
 
         $data = $konteks->dataKunjungan;

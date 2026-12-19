@@ -29,6 +29,8 @@ final class StatusKirimSatuSehat
     public const BERHASIL = 'BERHASIL';
     public const GAGAL = 'GAGAL';
     public const MENUNGGU = 'MENUNGGU';
+    /** Data opsional kosong — tidak ada yang dikirim, tapi bukan kegagalan (mis. prognosis tak dipilih, belum di-coding). */
+    public const DILEWATI = 'DILEWATI';
 
     public const JENIS_DATA = 'DATA';
     public const JENIS_SEMENTARA = 'SEMENTARA';
@@ -45,13 +47,22 @@ final class StatusKirimSatuSehat
         if ($hasilKirim->sedangDikirim) {
             return;
         }
+        // "Sudah pernah dikirim" bukan kiriman baru: baris yang sudah BERHASIL dibiarkan (pesan & waktu kirim
+        // aslinya tetap terlihat). Baris lain (gagal/menunggu/dilewati/belum ada) tetap dicatat BERHASIL.
+        if ($hasilKirim->sudahTerkirim && self::statusTerakhir($jalur, $noKunjungan, $langkahKirim) === self::BERHASIL) {
+            return;
+        }
 
         $sumber = app()->runningInConsole() ? self::OTOMATIS : self::MANUAL;
-        $status = $hasilKirim->berhasil ? self::BERHASIL : self::GAGAL;
+        $status = match (true) {
+            $hasilKirim->dilewati => self::DILEWATI,
+            $hasilKirim->berhasil => self::BERHASIL,
+            default => self::GAGAL,
+        };
         $jenisGagal = $hasilKirim->berhasil ? null : ($hasilKirim->bolehDiulang ? self::JENIS_SEMENTARA : self::JENIS_DATA);
 
         self::timpaAtauSisipkan($jalur, $noKunjungan, $langkahKirim, [
-            'status' => $status,
+            'status_kirim' => $status,
             'jenis_gagal' => $jenisGagal,
             'pesan' => self::teksLatin1($hasilKirim->pesan),
             'sumber' => $sumber,
@@ -64,7 +75,7 @@ final class StatusKirimSatuSehat
     public static function tandaiMenunggu(string $jalur, string $noKunjungan, string $langkahKirim, Carbon $jadwalUlang): void
     {
         self::timpaAtauSisipkan($jalur, $noKunjungan, $langkahKirim, [
-            'status' => self::MENUNGGU,
+            'status_kirim' => self::MENUNGGU,
             'ulang_berikut' => $jadwalUlang,
         ], false);
     }
@@ -73,12 +84,23 @@ final class StatusKirimSatuSehat
     public static function tandaiGagalAkhir(string $jalur, string $noKunjungan, string $langkahKirim, string $pesan): void
     {
         self::timpaAtauSisipkan($jalur, $noKunjungan, $langkahKirim, [
-            'status' => self::GAGAL,
+            'status_kirim' => self::GAGAL,
             'jenis_gagal' => self::JENIS_SEMENTARA,
             'pesan' => self::teksLatin1($pesan),
             'sumber' => self::OTOMATIS,
             'ulang_berikut' => null,
         ], false);
+    }
+
+    private static function statusTerakhir(string $jalur, string $noKunjungan, string $langkahKirim): ?string
+    {
+        try {
+            return DB::table(self::TABEL)
+                ->where(['jalur' => $jalur, 'no_kunjungan' => (int) $noKunjungan, 'langkah' => $langkahKirim])
+                ->value('status_kirim');
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

@@ -58,7 +58,7 @@ class ResumeMedisRj extends LangkahKirim
             throw new \DomainException('Selesaikan Encounter dulu — resume medis dikirim setelah kunjungan selesai.');
         }
         if (!empty($konteks->satuSehat('compositionId'))) {
-            return HasilKirim::info('Resume medis sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Resume medis sudah pernah dikirim.');
         }
 
         $data = $konteks->dataKunjungan;

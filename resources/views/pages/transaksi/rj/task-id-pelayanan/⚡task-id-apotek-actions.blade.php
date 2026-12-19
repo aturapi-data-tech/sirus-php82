@@ -10,6 +10,7 @@ use App\Support\OracleLob;
 use App\Http\Traits\BPJS\AntrianTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Support\TaskIdAntrean;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 /**
  * KOMPONEN AKSI Task ID apotek RJ (TaskId6 Masuk Apotek, TaskId7 Keluar Apotek)
@@ -333,6 +334,12 @@ new class extends Component {
             $this->dispatch('toast', type: 'success', message: "Berhasil keluar apotek pada {$waktuSekarang}", title: 'Berhasil');
             $this->dispatch('refresh-after-rj.saved');
             $this->dispatch('refresh-after-apotek.saved'); // refresh list apotek ini → nomor antrian langsung tampil
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): obat diserahkan → resep (pengaman) + Obat Diserahkan.
+            // Hanya saat TaskId7 BARU tercatat — sama dengan TaskId4/TaskId5.
+            if (!$sudahTercatat && !AntreanSatuSehat::jadwalkanPemicuRj((string) $this->rjNo, 'obat-diserahkan')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim Obat Diserahkan lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage(), title: 'Error');
         } catch (\Exception $e) {

@@ -31,23 +31,31 @@ CREATE TABLE RSTXN_SATUSEHAT_KIRIMS (
     JALUR           VARCHAR2(3)     NOT NULL,   -- RJ / UGD / RI
     NO_KUNJUNGAN    NUMBER          NOT NULL,   -- rj_no (RJ/UGD) / rihdr_no (RI)
     LANGKAH         VARCHAR2(40)    NOT NULL,   -- encounter, encounter-selesai, condition, ...
-    STATUS          VARCHAR2(10)    NOT NULL,   -- BERHASIL / GAGAL / MENUNGGU (antrean akan mencoba ulang)
+    STATUS_KIRIM    VARCHAR2(10)    NOT NULL,   -- hasil kirim terakhir: BERHASIL / GAGAL / MENUNGGU (antrean akan mencoba ulang) /
+                                                --   DILEWATI (data opsional kosong — tidak ada yang dikirim, bukan terkirim)
     JENIS_GAGAL     VARCHAR2(10),               -- DATA (perlu dibetulkan) / SEMENTARA (jaringan, server)
     PESAN           VARCHAR2(1000),             -- pesan hasil terakhir (sama dengan toast)
     PERCOBAAN       NUMBER          DEFAULT 1 NOT NULL,  -- jumlah hasil tercatat untuk baris ini
     SUMBER          VARCHAR2(10)    NOT NULL,   -- OTOMATIS (worker antrean) / MANUAL (tombol)
     USER_NAME       VARCHAR2(100),              -- pengirim manual (users.myuser_name); kosong bila OTOMATIS
-    ULANG_BERIKUT   DATE,                       -- jadwal coba ulang antrean (hanya STATUS = MENUNGGU)
+    ULANG_BERIKUT   DATE,                       -- jadwal coba ulang antrean (hanya STATUS_KIRIM = MENUNGGU)
     WAKTU_PERTAMA   DATE            NOT NULL,
     WAKTU_TERAKHIR  DATE            NOT NULL,
 
     CONSTRAINT PK_SATUSEHAT_KIRIMS PRIMARY KEY (JALUR, NO_KUNJUNGAN, LANGKAH)
 );
 
-CREATE INDEX IX_SATUSEHAT_KIRIMS_STATUS ON RSTXN_SATUSEHAT_KIRIMS (STATUS, WAKTU_TERAKHIR);
+CREATE INDEX IX_SATUSEHAT_KIRIMS_STATUS ON RSTXN_SATUSEHAT_KIRIMS (STATUS_KIRIM, WAKTU_TERAKHIR);
 
 
 -- =============================================================
 -- BAGIAN B — CEK
 -- =============================================================
--- SELECT STATUS, JENIS_GAGAL, COUNT(*) FROM RSTXN_SATUSEHAT_KIRIMS GROUP BY STATUS, JENIS_GAGAL;
+-- SELECT STATUS_KIRIM, JENIS_GAGAL, COUNT(*) FROM RSTXN_SATUSEHAT_KIRIMS GROUP BY STATUS_KIRIM, JENIS_GAGAL;
+
+
+-- =============================================================
+-- BAGIAN C — SUDAH memasang versi lama (kolom masih STATUS, termasuk PRODUKSI):
+-- jalankan database/sql/2026_12_19_alter_rstxn_satusehat_kirims_rename_status.sql
+-- BERSAMAAN dengan deploy kode (urutan & cek ada di skrip itu).
+-- =============================================================

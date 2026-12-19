@@ -60,7 +60,7 @@ class EncounterRj extends LangkahKirim
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         if ($konteks->satuSehat('encounterId') && $konteks->satuSehat('encounterInProgress')) {
-            return HasilKirim::info('Encounter sudah terkirim (datang + masuk ruang periksa).');
+            return HasilKirim::sudahTerkirim('Encounter sudah terkirim (datang + masuk ruang periksa).');
         }
 
         $data = $konteks->dataKunjungan;

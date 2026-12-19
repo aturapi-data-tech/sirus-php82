@@ -53,13 +53,13 @@ class RiwayatPengobatanRj extends LangkahKirim
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
         $obatList = $this->obatList($konteks->dataKunjungan);
         if (empty($obatList)) {
-            return HasilKirim::info('Belum ada obat riwayat pengobatan — isi lewat menu Coding SATUSEHAT (opsional), dilewati.');
+            return HasilKirim::dilewati('Belum ada obat riwayat pengobatan — isi lewat menu Coding SATUSEHAT (opsional), dilewati.');
         }
 
         $riwayatPengobatanIds = (array) $konteks->satuSehat('riwayatPengobatanIds', []);
         $belumTerkirimList = array_filter($obatList, fn($obat) => !isset($riwayatPengobatanIds[$obat['productId'] ?? '']));
         if (empty($belumTerkirimList)) {
-            return HasilKirim::info('Semua riwayat pengobatan sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Semua riwayat pengobatan sudah pernah dikirim.');
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($konteks->dataKunjungan) ?: throw new \DomainException('Patient IHS Number kosong.');

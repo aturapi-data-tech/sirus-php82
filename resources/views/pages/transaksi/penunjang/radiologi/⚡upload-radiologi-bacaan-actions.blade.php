@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Storage;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use WithFileUploads, WithValidationToastTrait;
@@ -119,6 +120,7 @@ new class extends Component {
             }
 
             $this->dispatch('toast', type: 'success', message: 'Hasil bacaan PDF berhasil di-upload.');
+            $this->taruhKirimRadiologiSatuSehat();
             $this->closeUploadPdfModal();
             $this->dispatch('radiologi-refresh');
         } catch (\Exception $e) {
@@ -261,10 +263,26 @@ new class extends Component {
             }
 
             $this->dispatch('toast', type: 'success', message: 'Hasil bacaan ter-generate & PDF tersimpan.');
+            $this->taruhKirimRadiologiSatuSehat();
             $this->closeGenerateModal();
             $this->dispatch('radiologi-refresh');
         } catch (\Exception $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal generate: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): bacaan radiologi tersimpan → kirim radiologi kunjungan RJ.
+     * Dipanggil SEBELUM modal ditutup (penutupan mengosongkan sumber & nomor kunjungan). UGD/RI belum memakai
+     * model langkah — tetap lewat kartu modal.
+     */
+    private function taruhKirimRadiologiSatuSehat(): void
+    {
+        if ($this->selectedSource !== 'RJ') {
+            return;
+        }
+        if (!AntreanSatuSehat::jadwalkanPemicuRj((string) $this->selectedRefNo, 'bacaan-radiologi')) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis radiologi ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
         }
     }
 

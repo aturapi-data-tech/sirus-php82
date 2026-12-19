@@ -59,7 +59,7 @@ class MedicationRequestRj extends LangkahKirim
         $itemTersimpanList = array_values((array) $konteks->satuSehat('medicationRequestItems', []));
         if ($petaId === [] && !empty($konteks->satuSehat('medicationRequestIds'))) {
             // Dikirim sebelum peta per item ada: tak bisa dipastikan item mana yang sudah berangkat.
-            return HasilKirim::info('Resep obat sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Resep obat sudah pernah dikirim.');
         }
 
         $data = $konteks->dataKunjungan;
@@ -130,7 +130,7 @@ class MedicationRequestRj extends LangkahKirim
                 throw new \RuntimeException('SATUSEHAT tidak mengembalikan id MedicationRequest.' . $catatan);
             }
 
-            return HasilKirim::info('Semua obat di resep sudah terkirim.' . $catatan);
+            return HasilKirim::sudahTerkirim('Semua obat di resep sudah terkirim.' . $catatan);
         }
 
         return HasilKirim::sukses('Resep obat berhasil dikirim (' . $hasilPerItem['jumlahBaru'] . ' item baru, '

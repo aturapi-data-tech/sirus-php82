@@ -52,11 +52,11 @@ class RiwayatPerjalananRj extends LangkahKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
         if (!empty($konteks->satuSehat('riwayatPerjalananId'))) {
-            return HasilKirim::info('Riwayat perjalanan penyakit sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Riwayat perjalanan penyakit sudah pernah dikirim.');
         }
         $narasi = $this->narasi($konteks->dataKunjungan);
         if ($narasi === '') {
-            return HasilKirim::info('Riwayat Penyakit Sekarang belum diisi di anamnesa (opsional) — dilewati.');
+            return HasilKirim::dilewati('Riwayat Penyakit Sekarang belum diisi di anamnesa (opsional) — dilewati.');
         }
         $ihsPasien = $this->sumberDataRj->ihsPasien($konteks->dataKunjungan) ?: throw new \DomainException('Patient IHS Number kosong.');
         $ihsDokter = $this->sumberDataRj->ihsDokter($konteks->dataKunjungan) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong — lengkapi di master dokter.');

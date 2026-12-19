@@ -60,7 +60,7 @@ class PenilaianRj extends LangkahKirim
         $petaId = (array) $konteks->satuSehat('penilaianIdPerItem', []);
         if ($petaId === [] && !empty($konteks->satuSehat('penilaianObservationIds'))) {
             // Dikirim sebelum peta per item ada: tak bisa dipastikan entri mana yang sudah berangkat.
-            return HasilKirim::info('Penilaian sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Penilaian sudah pernah dikirim.');
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
@@ -89,7 +89,7 @@ class PenilaianRj extends LangkahKirim
         }
         if ($observationPerKunci === []) {
             // Wajar kosong: entri tanpa skala (jawaban "Tidak berisiko") sengaja dilewati.
-            return HasilKirim::info('Tidak ada penilaian ber-skala untuk dikirim (entri tanpa skala dilewati).');
+            return HasilKirim::dilewati('Tidak ada penilaian ber-skala untuk dikirim (entri tanpa skala dilewati).');
         }
 
         $hasilPerItem = $this->kirimPerItem($petaId, $observationPerKunci,
@@ -101,7 +101,7 @@ class PenilaianRj extends LangkahKirim
                 throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Observation.');
             }
 
-            return HasilKirim::info('Semua penilaian sudah terkirim.');
+            return HasilKirim::sudahTerkirim('Semua penilaian sudah terkirim.');
         }
 
         return HasilKirim::sukses('Penilaian berhasil dikirim (' . $hasilPerItem['jumlahBaru'] . ' observation baru, '

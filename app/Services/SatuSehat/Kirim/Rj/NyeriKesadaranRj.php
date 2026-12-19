@@ -62,7 +62,7 @@ class NyeriKesadaranRj extends LangkahKirim
         $petaId = (array) $konteks->satuSehat('nyeriKesadaranIdPerItem', []);
         if ($petaId === [] && !empty($konteks->satuSehat('nyeriKesadaranObservationIds'))) {
             // Dikirim sebelum peta per item ada: tak bisa dipastikan entri mana yang sudah berangkat.
-            return HasilKirim::info('Nyeri & kesadaran sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Nyeri & kesadaran sudah pernah dikirim.');
         }
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
@@ -105,7 +105,7 @@ class NyeriKesadaranRj extends LangkahKirim
         $catatanDilewati = $skalaDilewati === [] ? ''
             : ' ' . count($skalaDilewati) . ' skala dilewati (' . implode(', ', array_keys($skalaDilewati)) . ') — belum ada kode resmi SATUSEHAT.';
         if ($observationPerKunci === []) {
-            return HasilKirim::info('Tidak ada yang bisa dikirim.' . $catatanDilewati);
+            return HasilKirim::dilewati('Tidak ada yang bisa dikirim.' . $catatanDilewati);
         }
 
         $hasilPerItem = $this->kirimPerItem($petaId, $observationPerKunci,
@@ -117,7 +117,7 @@ class NyeriKesadaranRj extends LangkahKirim
                 throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Observation.' . $catatanDilewati);
             }
 
-            return HasilKirim::info('Semua nyeri & kesadaran sudah terkirim.' . $catatanDilewati);
+            return HasilKirim::sudahTerkirim('Semua nyeri & kesadaran sudah terkirim.' . $catatanDilewati);
         }
 
         $pesan = 'Nyeri & kesadaran terkirim (' . $hasilPerItem['jumlahBaru'] . ' observation baru, '

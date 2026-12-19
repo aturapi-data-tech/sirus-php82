@@ -20,7 +20,7 @@ use Carbon\Carbon;
 new class extends Component {
     use WithPagination;
 
-    /** perlu (GAGAL + MENUNGGU) | GAGAL | MENUNGGU | BERHASIL | semua */
+    /** perlu (GAGAL + MENUNGGU) | GAGAL | MENUNGGU | DILEWATI | BERHASIL | semua */
     #[Url(as: 'status', history: true)]
     public string $filterStatus = 'perlu';
 
@@ -39,7 +39,7 @@ new class extends Component {
 
     public int $itemsPerPage = 25;
 
-    private const FILTER_STATUS = ['perlu', 'GAGAL', 'MENUNGGU', 'BERHASIL', 'semua'];
+    private const FILTER_STATUS = ['perlu', 'GAGAL', 'MENUNGGU', 'DILEWATI', 'BERHASIL', 'semua'];
 
     public function mount(): void
     {
@@ -132,11 +132,11 @@ new class extends Component {
 
         // Rekap per status (mengabaikan filter status & pencarian) untuk pil ringkasan.
         $rekap = (clone $dasar)
-            ->selectRaw('sk.status, sk.jenis_gagal, COUNT(*) AS jumlah')
-            ->groupBy('sk.status', 'sk.jenis_gagal')
+            ->selectRaw('sk.status_kirim, sk.jenis_gagal, COUNT(*) AS jumlah')
+            ->groupBy('sk.status_kirim', 'sk.jenis_gagal')
             ->get()
             ->reduce(function (array $hitung, $row) {
-                $kunci = $row->status === StatusKirimSatuSehat::GAGAL ? 'GAGAL_' . ($row->jenis_gagal ?: 'DATA') : $row->status;
+                $kunci = $row->status_kirim === StatusKirimSatuSehat::GAGAL ? 'GAGAL_' . ($row->jenis_gagal ?: 'DATA') : $row->status_kirim;
                 $hitung[$kunci] = ($hitung[$kunci] ?? 0) + (int) $row->jumlah;
                 return $hitung;
             }, []);
@@ -149,7 +149,7 @@ new class extends Component {
             ->leftJoin('rsmst_pasiens as ps', 'ps.reg_no', '=', 'rh.reg_no')
             ->leftJoin('rsmst_polis as pl', 'pl.poli_id', '=', 'rh.poli_id')
             ->select(
-                'sk.jalur', 'sk.no_kunjungan', 'sk.langkah', 'sk.status', 'sk.jenis_gagal', 'sk.pesan',
+                'sk.jalur', 'sk.no_kunjungan', 'sk.langkah', 'sk.status_kirim', 'sk.jenis_gagal', 'sk.pesan',
                 'sk.percobaan', 'sk.sumber', 'sk.user_name',
                 DB::raw("to_char(sk.waktu_terakhir, 'DD/MM/YYYY HH24:MI') as waktu_terakhir_str"),
                 DB::raw("to_char(sk.ulang_berikut, 'DD/MM HH24:MI') as ulang_berikut_str"),
@@ -159,10 +159,10 @@ new class extends Component {
 
         $filterStatus = in_array($this->filterStatus, self::FILTER_STATUS, true) ? $this->filterStatus : 'perlu';
         if ($filterStatus === 'perlu') {
-            $query->whereIn('sk.status', [StatusKirimSatuSehat::GAGAL, StatusKirimSatuSehat::MENUNGGU]);
+            $query->whereIn('sk.status_kirim', [StatusKirimSatuSehat::GAGAL, StatusKirimSatuSehat::MENUNGGU]);
         }
-        if (in_array($filterStatus, [StatusKirimSatuSehat::GAGAL, StatusKirimSatuSehat::MENUNGGU, StatusKirimSatuSehat::BERHASIL], true)) {
-            $query->where('sk.status', $filterStatus);
+        if (in_array($filterStatus, [StatusKirimSatuSehat::GAGAL, StatusKirimSatuSehat::MENUNGGU, StatusKirimSatuSehat::DILEWATI, StatusKirimSatuSehat::BERHASIL], true)) {
+            $query->where('sk.status_kirim', $filterStatus);
         }
 
         if (filled(trim($this->searchKeyword))) {
@@ -213,6 +213,7 @@ new class extends Component {
                         <option value="perlu">Perlu tindakan</option>
                         <option value="GAGAL">Gagal</option>
                         <option value="MENUNGGU">Menunggu ulang</option>
+                        <option value="DILEWATI">Dilewati</option>
                         <option value="BERHASIL">Berhasil</option>
                         <option value="semua">Semua</option>
                     </x-select-input>
@@ -280,6 +281,7 @@ new class extends Component {
                     ['GAGAL_DATA', 'Gagal data', 'danger'],
                     ['GAGAL_SEMENTARA', 'Gagal sementara', 'warning'],
                     ['MENUNGGU', 'Menunggu ulang', 'info'],
+                    ['DILEWATI', 'Dilewati', 'gray'],
                     ['BERHASIL', 'Berhasil', 'success'],
                 ] as [$kunci, $label, $varian])
                     <x-badge :variant="$varian">{{ $label }} <span class="ml-1 font-bold">{{ number_format($rekap[$kunci] ?? 0) }}</span></x-badge>
@@ -287,6 +289,7 @@ new class extends Component {
                 <span class="text-xs text-muted dark:text-gray-400">
                     Gagal data tidak dicoba ulang otomatis: betulkan datanya (IHS pasien/dokter/poli di master) lalu klik Kirim.
                     Menunggu = antrean mencoba lagi sendiri.
+                    Dilewati = tidak ada yang dikirim karena data opsionalnya kosong / belum di-coding — bukan terkirim.
                 </span>
             </div>
         </div>
@@ -323,10 +326,12 @@ new class extends Component {
                                 </td>
                                 <td class="px-6 py-4 font-mono text-sm align-top text-ink dark:text-gray-100">{{ $row->langkah }}</td>
                                 <td class="px-6 py-4 align-top">
-                                    @if ($row->status === 'BERHASIL')
+                                    @if ($row->status_kirim === 'BERHASIL')
                                         <x-badge variant="success">Berhasil</x-badge>
-                                    @elseif ($row->status === 'MENUNGGU')
+                                    @elseif ($row->status_kirim === 'MENUNGGU')
                                         <x-badge variant="info">Menunggu ulang {{ $row->ulang_berikut_str }}</x-badge>
+                                    @elseif ($row->status_kirim === 'DILEWATI')
+                                        <x-badge variant="gray">Dilewati</x-badge>
                                     @elseif ($row->jenis_gagal === 'SEMENTARA')
                                         <x-badge variant="warning">Gagal sementara</x-badge>
                                     @else
@@ -342,7 +347,7 @@ new class extends Component {
                                     <div class="text-sm text-muted dark:text-gray-400">{{ (int) $row->percobaan }}× tercatat</div>
                                 </td>
                                 <td class="px-6 py-4 text-center align-top">
-                                    @if ($row->status !== 'BERHASIL' && $row->jalur === 'RJ')
+                                    @if ($row->status_kirim !== 'BERHASIL' && $row->jalur === 'RJ')
                                         @can('rj.satusehat.kirim')
                                             <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700"
                                                 wire:click="kirimUlang('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, '{{ $row->langkah }}')"

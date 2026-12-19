@@ -20,6 +20,10 @@ final class HasilKirim
         public readonly bool $sedangDikirim = false,
         /** true bila gagal karena jaringan/balasan SATUSEHAT — layak dicoba ulang; false = data perlu dibetulkan. */
         public readonly bool $bolehDiulang = false,
+        /** true bila langkah tidak mengirim apa pun karena data opsionalnya memang kosong (bukan kekurangan EMR). */
+        public readonly bool $dilewati = false,
+        /** true bila semua isinya sudah terkirim sebelumnya — tak ada POST; status hijau & pesan lama dipertahankan. */
+        public readonly bool $sudahTerkirim = false,
     ) {}
 
     public static function sukses(string $pesan): self
@@ -30,6 +34,18 @@ final class HasilKirim
     public static function info(string $pesan, bool $berhasil = true): self
     {
         return new self('info', $pesan, $berhasil);
+    }
+
+    /** Data opsional kosong — tidak ada yang dikirim, tapi juga bukan kegagalan. Tercatat DILEWATI di Monitoring. */
+    public static function dilewati(string $pesan): self
+    {
+        return new self('info', $pesan, true, dilewati: true);
+    }
+
+    /** Semua isinya sudah terkirim sebelumnya — tidak ada kiriman baru. */
+    public static function sudahTerkirim(string $pesan): self
+    {
+        return new self('info', $pesan, true, sudahTerkirim: true);
     }
 
     public static function peringatan(string $pesan, bool $berhasil = true): self

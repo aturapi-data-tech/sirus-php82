@@ -74,7 +74,7 @@ class AllergyRj extends LangkahKirim
         // ── Satu resource: pernyataan "tidak ada alergi" ATAU kode tunggal lama ──
         if ($rencana['mode'] !== 'daftar') {
             if ($konteks->satuSehat('allergyId')) {
-                return HasilKirim::info('Alergi sudah pernah dikirim.');
+                return HasilKirim::sudahTerkirim('Alergi sudah pernah dikirim.');
             }
             $kodeSnomed = trim((string) ($alergi['snomedCode'] ?? ''));
             $tidakAdaAlergi = C10AllergyIntoleranceSnomed::adalahTidakAdaAlergi($kodeSnomed);
@@ -103,7 +103,7 @@ class AllergyRj extends LangkahKirim
         $alergenTerkirim = (array) $konteks->satuSehat('allergyIds', []);
         $alergenBelumTerkirim = array_filter($rencana['alergenList'], fn($alergen) => !isset($alergenTerkirim[AlergiAlergen::kunci($alergen)]));
         if ($alergenBelumTerkirim === []) {
-            return HasilKirim::info('Semua alergen sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Semua alergen sudah pernah dikirim.');
         }
 
         $gagalList = [];

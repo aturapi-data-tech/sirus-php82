@@ -54,7 +54,7 @@ class ProcedureRj extends LangkahKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
         if (!empty($konteks->satuSehat('procedureIds'))) {
-            return HasilKirim::info('Tindakan sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim('Tindakan sudah pernah dikirim.');
         }
 
         $data = $konteks->dataKunjungan;
