@@ -21,6 +21,7 @@ use App\Http\Traits\SATUSEHAT\QuestionnaireResponseTrait;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\Terminologi\E04QuestionnaireResponseQ0007;
 use Carbon\Carbon;
@@ -55,7 +56,7 @@ class TelaahResepRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
+        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
         if (!empty($konteks->satuSehat('telaahResepQuestionnaireId'))) {
             return HasilKirim::sudahTerkirim('Telaah resep sudah pernah dikirim.');
         }

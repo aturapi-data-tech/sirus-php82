@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Cache;
  *     saat antrean mati. Kunci dipegang pihak lain → "sedang dikirim", tidak menunggu, tidak mengirim.
  *  2. JSON kunjungan dibaca SESUDAH kunci didapat — keputusan kirim memakai data terbaru.
  *  3. Penggolongan galat: \DomainException = gagal DATA (betulkan data, tidak diulang);
- *     galat lain (HTTP / SATUSEHAT) = gagal SEMENTARA (antrean mencoba ulang).
+ *     PrasyaratBelumTerkirim (turunan DomainException) = gagal data juga, tapi job antrean menunda lalu
+ *     mencoba lagi (langkah syarat mungkin masih antre); galat lain (HTTP / SATUSEHAT) = gagal SEMENTARA.
  *  4. Hasil dicatat ke RSTXN_SATUSEHAT_KIRIMS (tab Status Kirim).
  */
 final class MesinKirim
@@ -34,6 +35,8 @@ final class MesinKirim
         try {
             $langkah->siapkan();
             $hasilKirim = $langkah->kirim($this->konteks($jalur, $langkah, $noKunjungan));
+        } catch (PrasyaratBelumTerkirim $exception) {
+            $hasilKirim = HasilKirim::prasyaratBelum($exception->getMessage());
         } catch (\DomainException $exception) {
             $hasilKirim = HasilKirim::gagal($exception->getMessage());
         } catch (\Throwable $exception) {

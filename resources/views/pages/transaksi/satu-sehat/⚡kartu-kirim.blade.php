@@ -60,15 +60,18 @@ new class extends Component {
         if ($this->hanyaPratinjau) {
             return;
         }
+        $berhasil = false;
         if (!empty($this->noKunjungan)) {
             $hasilKirim = app(MesinKirim::class)->jalankan($this->jalur, $this->langkah, (string) $this->noKunjungan);
+            $berhasil = $hasilKirim->berhasil;
             $this->dispatch('toast', type: $hasilKirim->tipe, message: $hasilKirim->pesan);
             if ($hasilKirim->berhasil) {
                 $this->dispatch(strtolower($this->jalur) . '-satu-sehat.refresh', rjNo: (string) $this->noKunjungan);
             }
         }
         // Rantai "Kirim Semua" menunggu kabar ini — tanpa itu rantai menggantung pada langkah yang gagal.
-        $this->dispatch(strtolower($this->jalur) . '-satu-sehat.langkah-selesai', langkah: $this->langkah);
+        // `berhasil` dipakai rantai untuk berhenti bila Encounter gagal (langkah lain pasti ikut gagal).
+        $this->dispatch(strtolower($this->jalur) . '-satu-sehat.langkah-selesai', langkah: $this->langkah, berhasil: $berhasil);
     }
 
     public function kirimDariRantai(string $jalur, string $langkah, string $noKunjungan): void

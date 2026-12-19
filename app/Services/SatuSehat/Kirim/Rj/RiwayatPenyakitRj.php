@@ -19,6 +19,7 @@ use App\Http\Traits\SATUSEHAT\ConditionTrait;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\RiwayatPenyakitPribadi;
 use Carbon\Carbon;
@@ -58,7 +59,7 @@ class RiwayatPenyakitRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
+        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
         $data = $konteks->dataKunjungan;
 
         // Hanya key yang sudah ada / bertambah yang ditulis (sama dengan kartu lama: key jenis tanpa kiriman tak dibuat).

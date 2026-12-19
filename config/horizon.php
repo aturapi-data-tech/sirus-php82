@@ -113,7 +113,9 @@ return [
 
     'trim' => [
         'recent' => 60,
-        'pending' => 60,
+        // 1 hari (bawaan 60): rincian job yang tertahan (worker mati) tidak hilang sebelum dikerjakan —
+        // PROD 2026-12-19 job menunggu >60 menit → daftar Selesai Horizon kosong padahal terhitung 58.
+        'pending' => 1440,
         'completed' => 60,
         'recent_failed' => 10080,
         'failed' => 10080,

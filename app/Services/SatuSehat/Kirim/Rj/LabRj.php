@@ -25,6 +25,7 @@ use App\Http\Traits\SATUSEHAT\SpecimenTrait;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\HasilLab;
 use App\Support\PenanggungJawabPenunjang;
@@ -71,7 +72,7 @@ class LabRj extends LangkahKirim
     {
         $data = $konteks->dataKunjungan;
         $noKunjungan = $konteks->noKunjungan;
-        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
+        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
         $ihsDokter = $this->sumberDataRj->ihsDokter($data) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong.');
         $namaDokter = (string) ($data['drDesc'] ?? '');

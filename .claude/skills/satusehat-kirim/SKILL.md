@@ -88,6 +88,16 @@ Aturan wajib:
 - **Item yang disidik = isian yang DIKIRIM ke builder** (patient, encounter, performer, tanggal, kode, nilai),
   BUKAN entri EMR mentah — field EMR yang tak dikirim (mis. `ketProcedure`, `rjNo`) tak boleh memicu PUT.
 
+## 1b-3. Prasyarat belum terkirim ≠ gagal data (PROD 2026-12-19, RJ 720276)
+
+- Langkah yang butuh langkah lain lebih dulu (Encounter; Resep untuk dispense) WAJIB melempar
+  `Kirim\PrasyaratBelumTerkirim` (turunan DomainException; `::encounter()`), BUKAN `\DomainException` biasa.
+- Manual/Kirim Semua: tetap gagal data. Antrean: `HasilKirim->prasyaratBelum` → job `release()` dengan jeda
+  backoff (status MENUNGGU, tidak masuk Failed Horizon); jatah habis → gagal data.
+- Sebab: urutan antar-job hanya dijaga jeda waktu; saat antrean menumpuk (Horizon baru hidup) semua job jatuh
+  tempo bersamaan dan dispense bisa jalan sebelum MR → dulu berhenti permanen.
+- Kirim Semua RJ berhenti bila Encounter gagal (event `langkah-selesai` membawa `berhasil`).
+
 ## 1c. Pemicu otomatis RJ (antrean Redis) — `AntreanSatuSehat`
 
 | Pemicu (kejadian) | Titik | Langkah |

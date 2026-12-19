@@ -17,6 +17,7 @@ use App\Http\Traits\SATUSEHAT\ObservationTrait;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\Terminologi\C04ObservationStatusPsikologis;
 
@@ -53,7 +54,7 @@ class StatusPsikologisRj extends LangkahKirim
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $data = $konteks->dataKunjungan;
-        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
+        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
 
         $statusPsikologis = $data['anamnesa']['statusPsikologis'] ?? [];
         $statusAktif = C04ObservationStatusPsikologis::aktif($statusPsikologis);

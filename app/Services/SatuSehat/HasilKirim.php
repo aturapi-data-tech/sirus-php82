@@ -24,6 +24,8 @@ final class HasilKirim
         public readonly bool $dilewati = false,
         /** true bila semua isinya sudah terkirim sebelumnya — tak ada POST; status hijau & pesan lama dipertahankan. */
         public readonly bool $sudahTerkirim = false,
+        /** true bila langkah syarat (Encounter / Resep) belum terkirim — antrean menunda & mencoba lagi. */
+        public readonly bool $prasyaratBelum = false,
     ) {}
 
     public static function sukses(string $pesan): self
@@ -56,6 +58,12 @@ final class HasilKirim
     public static function gagal(string $pesan): self
     {
         return new self('error', $pesan, false);
+    }
+
+    /** Gagal karena langkah syarat belum terkirim. Tercatat gagal DATA; job antrean menunda lalu mencoba lagi. */
+    public static function prasyaratBelum(string $pesan): self
+    {
+        return new self('error', $pesan, false, prasyaratBelum: true);
     }
 
     /** Gagal saat berbicara dengan SATUSEHAT (jaringan, token, ditolak/eror server) — antrean mencoba ulang. */

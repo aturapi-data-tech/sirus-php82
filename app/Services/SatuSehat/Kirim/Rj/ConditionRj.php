@@ -18,6 +18,7 @@ use App\Http\Traits\SATUSEHAT\ConditionTrait;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use Carbon\Carbon;
 
@@ -58,7 +59,7 @@ class ConditionRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Encounter belum terkirim — kirim Encounter dulu.');
+        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new PrasyaratBelumTerkirim('Encounter belum terkirim — kirim Encounter dulu.');
         $ihsPasien = $this->sumberDataRj->ihsPasien($konteks->dataKunjungan) ?: throw new \DomainException('Patient IHS Number kosong di Master Pasien.');
         $tanggalKunjungan = $this->sumberDataRj->tanggal((string) ($konteks->dataKunjungan['rjDate'] ?? ''), 'Tanggal kunjungan');
         $diagnosaBerkode = $this->diagnosaBerkode($konteks->dataKunjungan);

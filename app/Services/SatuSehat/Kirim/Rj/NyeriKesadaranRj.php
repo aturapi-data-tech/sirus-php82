@@ -21,6 +21,7 @@ use App\Http\Traits\SATUSEHAT\ObservationTrait;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\Options\NyeriOptions;
 use App\Support\Terminologi\C03ObservationNyeriKesadaran;
@@ -58,7 +59,7 @@ class NyeriKesadaranRj extends LangkahKirim
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $data = $konteks->dataKunjungan;
-        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
+        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
         $petaId = (array) $konteks->satuSehat('nyeriKesadaranIdPerItem', []);
         if ($petaId === [] && !empty($konteks->satuSehat('nyeriKesadaranObservationIds'))) {
             // Dikirim sebelum peta per item ada: tak bisa dipastikan entri mana yang sudah berangkat.

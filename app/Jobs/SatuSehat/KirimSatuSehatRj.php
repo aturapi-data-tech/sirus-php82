@@ -106,6 +106,16 @@ class KirimSatuSehatRj implements ShouldQueue, ShouldBeUniqueUntilProcessing
 
             return;
         }
+        if ($hasilKirim->prasyaratBelum && $this->attempts() < $this->tries) {
+            // Langkah syarat (Encounter / Resep) belum ada — bisa jadi masih antre atau sedang dikirim, karena
+            // urutan antar-job tidak dijamin saat antrean menumpuk. Tunda (release, bukan throw: tidak masuk
+            // daftar Failed Horizon) mengikuti jeda backoff yang sama dengan langkah syaratnya.
+            $jedaDetik = $this->backoff()[$this->attempts() - 1] ?? last($this->backoff());
+            StatusKirimSatuSehat::tandaiMenunggu('RJ', $this->rjNo, $this->langkahKirim, now()->addSeconds($jedaDetik));
+            $this->release($jedaDetik);
+
+            return;
+        }
         if ($hasilKirim->bolehDiulang) {
             // Status GAGAL/SEMENTARA sudah dicatat layanan; bila masih ada jatah, tandai MENUNGGU + jadwalnya.
             if ($this->attempts() < $this->tries) {

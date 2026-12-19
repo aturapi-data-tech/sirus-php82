@@ -17,6 +17,7 @@ use App\Http\Traits\SATUSEHAT\ObservationTrait;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\Terminologi\C02ObservationHeadToToe;
 
@@ -53,7 +54,7 @@ class HeadToToeRj extends LangkahKirim
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $data = $konteks->dataKunjungan;
-        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
+        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
 
         $anatomi = $this->anatomi($data);
         $bagianTarget = C02ObservationHeadToToe::target($anatomi);

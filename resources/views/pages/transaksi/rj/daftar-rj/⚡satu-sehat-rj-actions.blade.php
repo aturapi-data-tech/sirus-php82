@@ -112,13 +112,24 @@ new class extends Component {
      * tanpa pencocokan ini antrean akan melompati satu langkah.
      */
     #[On('rj-satu-sehat.langkah-selesai')]
-    public function langkahSelesai(string $langkah): void
+    public function langkahSelesai(string $langkah, bool $berhasil = true): void
     {
         if ($this->langkahAktif === '' || $langkah !== $this->langkahAktif) {
             return;
         }
 
         $this->langkahAktif = '';
+
+        // Encounter gagal → semua langkah lain pasti gagal "Kirim Encounter terlebih dahulu" dan mengotori
+        // Monitoring dengan puluhan baris (PROD 2026-12-19: RJ 720184, 24 baris untuk satu masalah NIK).
+        // Rantai berhenti; pesan aslinya sudah tampil sebagai toast dari kartu Encounter.
+        if ($langkah === 'encounter' && !$berhasil) {
+            $this->antrianKirim = [];
+            $this->dispatch('toast', type: 'error', message: 'Kirim Semua dihentikan: Encounter gagal, langkah lain tidak dijalankan. Betulkan penyebabnya lalu Kirim Semua lagi.');
+
+            return;
+        }
+
         $this->jalankanLangkahBerikutnya();
     }
 

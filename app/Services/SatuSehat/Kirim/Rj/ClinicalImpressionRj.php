@@ -18,6 +18,7 @@ use App\Http\Traits\SATUSEHAT\ClinicalImpressionTrait;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 
 /** Impresi klinik RJ: satu ClinicalImpression berisi ringkasan diagnosa. Sudah ada id → tidak dikirim lagi. */
@@ -49,7 +50,7 @@ class ClinicalImpressionRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
+        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
         if (!empty($konteks->satuSehat('clinicalImpressionId'))) {
             return HasilKirim::sudahTerkirim('Impresi klinik sudah pernah dikirim.');
         }

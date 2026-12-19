@@ -18,6 +18,7 @@ use App\Http\Traits\SATUSEHAT\ConditionTrait;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 
 /** Keluhan utama RJ: satu Condition per kunjungan; sudah ada `chiefComplaintId` → tidak dikirim ulang. */
@@ -49,7 +50,7 @@ class ChiefComplaintRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
+        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
         if (!empty($konteks->satuSehat('chiefComplaintId'))) {
             return HasilKirim::sudahTerkirim('Keluhan utama sudah pernah dikirim.');
         }

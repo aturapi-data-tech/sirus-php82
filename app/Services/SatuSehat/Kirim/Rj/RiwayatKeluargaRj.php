@@ -18,6 +18,7 @@ use App\Http\Traits\SATUSEHAT\FamilyMemberHistoryTrait;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\RiwayatPenyakitKeluarga;
 
@@ -50,7 +51,7 @@ class RiwayatKeluargaRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $konteks->satuSehat('encounterId') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
+        $konteks->satuSehat('encounterId') ?: throw PrasyaratBelumTerkirim::encounter();
         $snomedList = $this->snomedList($konteks->dataKunjungan);
         if (empty($snomedList)) {
             return HasilKirim::dilewati('Belum ada kode riwayat penyakit keluarga — isi lewat menu Coding SATUSEHAT (opsional), dilewati.');

@@ -6,6 +6,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Url;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
 use Laravel\Horizon\Contracts\JobRepository;
 use Laravel\Horizon\Contracts\MasterSupervisorRepository;
 use Laravel\Horizon\Contracts\MetricsRepository;
@@ -89,7 +90,32 @@ new class extends Component {
             'pesanGagal' => trim(strtok(mb_convert_encoding((string) ($job->exception ?? ''), 'UTF-8'), "\n") ?: ''),
             'galatLengkap' => mb_substr(mb_convert_encoding((string) ($job->exception ?? ''), 'UTF-8'), 0, 4000),
             'sudahDiulang' => filled($job->retried_by ?? null) && json_decode($job->retried_by, true) !== [],
+            'kedaluwarsa' => false,
         ];
+    }
+
+    /**
+     * Repositori Horizon MEMBUANG id yang rinciannya (hash Redis) sudah hilang, padahal hitungannya tetap
+     * memasukkannya → daftar kosong tapi "dari 58 data". Terjadi bila job menunggu lebih lama dari umur
+     * rincian (trim.pending) sebelum dikerjakan, mis. Horizon mati (PROD 2026-12-19). Id dibaca sendiri dari
+     * sorted set yang sama supaya baris seperti itu tetap tampil sebagai "rincian kedaluwarsa".
+     */
+    private function barisDenganKedaluwarsa(string $jenisDaftar, ?int $afterIndex, \Illuminate\Support\Collection $jobList): array
+    {
+        $jobPerId = $jobList->keyBy(fn ($job) => (string) $job->id);
+        $kunciDaftar = ['menunggu' => 'pending_jobs', 'selesai' => 'completed_jobs', 'gagal' => 'failed_jobs'][$jenisDaftar];
+        $awal = ($afterIndex ?? -1) + 1;
+        try {
+            $idList = Redis::connection('horizon')->zrange($kunciDaftar, $awal, $awal + self::PER_HALAMAN - 1);
+        } catch (\Throwable) {
+            $idList = $jobPerId->keys()->all();
+        }
+
+        return collect($idList)->map(fn ($id) => $jobPerId->has((string) $id) ? $this->bentukJob($jobPerId[(string) $id]) : [
+            'id' => (string) $id, 'nama' => 'Rincian kedaluwarsa', 'antrean' => '-', 'tags' => [], 'percobaan' => 0,
+            'masuk' => '-', 'selesai' => '-', 'gagal' => '-', 'pesanGagal' => '', 'galatLengkap' => '', 'sudahDiulang' => false,
+            'kedaluwarsa' => true,
+        ])->all();
     }
 
     public function with(): array
@@ -117,6 +143,7 @@ new class extends Component {
                 'selesai' => $jobRepository->countCompleted(),
                 'gagal' => $jobRepository->countFailed(),
             };
+            $barisList = $this->barisDenganKedaluwarsa($jenisDaftar, $afterIndex, collect($jobList));
 
             return [
                 'redisAda' => true,
@@ -128,10 +155,11 @@ new class extends Component {
                 'jumlahSelesai' => (int) $jobRepository->countCompleted(),
                 'jumlahGagal' => (int) $jobRepository->countFailed(),
                 'jobList' => new LengthAwarePaginator(
-                    collect($jobList)->map(fn ($job) => $this->bentukJob($job))->all(),
+                    $barisList,
                     (int) $total, self::PER_HALAMAN, $halaman, ['pageName' => 'page'],
                 ),
                 'jamSimpanSelesai' => (int) round(config('horizon.trim.completed', 60)),
+                'jamSimpanMenunggu' => (int) round(config('horizon.trim.pending', 60)),
                 'hariSimpanGagal' => (int) round(config('horizon.trim.failed', 10080) / 1440),
                 'pesanGalat' => '',
             ];
@@ -224,7 +252,9 @@ new class extends Component {
                                     @endif
                                 </td>
                                 <td class="px-6 py-4 align-top">
-                                    @if ($jenisDaftar === 'gagal')
+                                    @if ($row['kedaluwarsa'])
+                                        <span class="text-sm text-muted dark:text-gray-400">Rincian job sudah terhapus dari Redis — job menunggu lebih dari {{ $jamSimpanMenunggu }} menit sebelum dikerjakan (worker mati?). Hasil kirimnya lihat tab Status Kirim.</span>
+                                    @elseif ($jenisDaftar === 'gagal')
                                         <div x-data="{ buka: false }">
                                             <div class="text-sm break-words text-body dark:text-gray-300">{{ $row['pesanGagal'] ?: '-' }}</div>
                                             <button type="button" class="mt-1 text-sm font-medium text-blue-700 hover:underline dark:text-blue-400" x-on:click="buka = !buka"
@@ -242,9 +272,11 @@ new class extends Component {
                                 </td>
                                 @if ($jenisDaftar === 'gagal')
                                     <td class="px-6 py-4 text-center align-top">
-                                        <x-secondary-button type="button" wire:click="ulangi('{{ $row['id'] }}')" wire:loading.attr="disabled" wire:target="ulangi">
-                                            <x-ikon nama="kembalikan" /> Ulangi
-                                        </x-secondary-button>
+                                        @unless ($row['kedaluwarsa'])
+                                            <x-secondary-button type="button" wire:click="ulangi('{{ $row['id'] }}')" wire:loading.attr="disabled" wire:target="ulangi">
+                                                <x-ikon nama="kembalikan" /> Ulangi
+                                            </x-secondary-button>
+                                        @endunless
                                     </td>
                                 @endif
                             </tr>

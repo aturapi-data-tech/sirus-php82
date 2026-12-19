@@ -19,6 +19,7 @@ use App\Http\Traits\SATUSEHAT\MedicationDispenseTrait;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\Terminologi\E02MedicationCompoundKfa;
 use App\Support\Terminologi\E03MedicationRequestItem;
@@ -56,9 +57,9 @@ class MedicationDispenseRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
+        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
         if (empty($konteks->satuSehat('medicationRequestIds'))) {
-            throw new \DomainException('Kirim Resep (MedicationRequest) terlebih dahulu.');
+            throw new PrasyaratBelumTerkirim('Kirim Resep (MedicationRequest) terlebih dahulu.');
         }
         $petaId = (array) $konteks->satuSehat('medicationDispenseIdPerResep', []);
         if ($petaId === [] && !empty($konteks->satuSehat('medicationDispenseIds'))) {
