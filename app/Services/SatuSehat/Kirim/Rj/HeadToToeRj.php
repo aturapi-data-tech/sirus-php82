@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Services\SatuSehat\Kirim\Rj;
+
+// ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
+// │ Peta        : 3. Klinis → Observation (exam, LOINC + bodySite SNOMED, valueString)
+// │ Jalur       : RJ
+// │ Arah data   : pemeriksaan.anatomi → C02ObservationHeadToToe::target(): satu Observation per bagian yang
+// │               diperiksa; bagian di luar daftar playbook (takTerpetakan) dilaporkan, tidak dikirim. OPSIONAL.
+// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = dokter, bila ada)
+// │ Urutan kirim: sesudah observation
+// │ Simpan key  : satusehat.headToToeIds = [kunci anatomi => id]
+// │ Dipakai oleh: kartu umum (modal SATUSEHAT RJ + layar Coding SATUSEHAT mode pratinjau)
+// └─────────────────────────────────────────────────────────────────────────
+
+use App\Http\Traits\SATUSEHAT\ObservationTrait;
+use App\Services\SatuSehat\HasilKirim;
+use App\Services\SatuSehat\Kirim\KeadaanKartu;
+use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\LangkahKirim;
+use App\Support\Terminologi\C02ObservationHeadToToe;
+
+/**
+ * Pemeriksaan Fisik Head to Toe (Playbook RJ bab Hasil Pemeriksaan Fisik). Bagian yang sudah terkirim
+ * dilewati; yang gagal dilaporkan tanpa menghanguskan yang berhasil.
+ */
+class HeadToToeRj extends LangkahKirim
+{
+    use ObservationTrait;
+
+    public function __construct(private SumberDataRj $sumberDataRj) {}
+
+    public function nama(): string
+    {
+        return 'head-to-toe';
+    }
+
+    public function judul(): string
+    {
+        return 'Head to Toe';
+    }
+
+    public function keterangan(): string
+    {
+        return 'Pemeriksaan fisik per bagian tubuh (anatomi EMR), opsional.';
+    }
+
+    public function keyMilik(): array
+    {
+        return ['headToToeIds'];
+    }
+
+    public function kirim(KonteksKirim $konteks): HasilKirim
+    {
+        $data = $konteks->dataKunjungan;
+        $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
+
+        $anatomi = $this->anatomi($data);
+        $bagianTarget = C02ObservationHeadToToe::target($anatomi);
+        $bagianTerkirim = (array) $konteks->satuSehat('headToToeIds', []);
+        $bagianBelumTerkirim = array_diff_key($bagianTarget, $bagianTerkirim);
+        $bagianTanpaKode = C02ObservationHeadToToe::takTerpetakan($anatomi);
+        $catatanTanpaKode = $bagianTanpaKode === [] ? '' : ' Tidak dikirim (tak ada di playbook): ' . implode(', ', $bagianTanpaKode) . '.';
+
+        if ($bagianTarget === []) {
+            return HasilKirim::info('Belum ada bagian anatomi yang diperiksa di EMR (opsional).' . $catatanTanpaKode);
+        }
+        if ($bagianBelumTerkirim === []) {
+            return HasilKirim::info('Head to Toe sudah pernah dikirim.' . $catatanTanpaKode);
+        }
+
+        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsDokter = $this->sumberDataRj->ihsDokter($data);
+        $waktuPemeriksaan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
+
+        $gagalList = [];
+        foreach ($bagianBelumTerkirim as $kunciAnatomi => $petaBagian) {
+            try {
+                $respons = $this->createObservation([
+                    'patientId'     => $ihsPasien,
+                    'encounterId'   => $encounterId,
+                    'performerId'   => $ihsDokter,
+                    'effectiveDate' => $waktuPemeriksaan,
+                    'category'      => C02ObservationHeadToToe::KATEGORI,
+                    'code'          => $petaBagian['code'],
+                    'bodySite'      => $petaBagian['bodySite'],
+                    'valueString'   => $petaBagian['nilai'],
+                ]);
+                if (empty($respons['id'])) {
+                    $gagalList[] = $petaBagian['label'] . ' (respons tanpa id)';
+                    continue;
+                }
+                $bagianTerkirim[$kunciAnatomi] = $respons['id'];
+            } catch (\Throwable $exception) {
+                // Per bagian: satu yang gagal tidak menghanguskan yang sudah berhasil.
+                $gagalList[] = $petaBagian['label'] . ' (' . $this->ringkasGalat($exception) . ')';
+            }
+        }
+
+        // Yang berhasil tetap disimpan walau sebagian gagal — kirim ulang tak menggandakan.
+        $konteks->simpan(['headToToeIds' => $bagianTerkirim]);
+
+        return empty($gagalList)
+            ? HasilKirim::sukses('Head to Toe berhasil dikirim (' . count($bagianTerkirim) . ').' . $catatanTanpaKode)
+            : HasilKirim::gagalSementara('Sebagian Head to Toe gagal: ' . implode('; ', $gagalList));
+    }
+
+    public function teksPratinjauKosong(): string
+    {
+        return 'Belum ada bagian anatomi yang diperiksa di EMR (opsional).';
+    }
+
+    public function pratinjau(KonteksKirim $konteks): array
+    {
+        $anatomi = $this->anatomi($konteks->dataKunjungan);
+        $bagianTerkirim = (array) $konteks->satuSehat('headToToeIds', []);
+        $barisList = [];
+        foreach (C02ObservationHeadToToe::target($anatomi) as $kunciAnatomi => $petaBagian) {
+            $barisList[] = [
+                'label' => $petaBagian['label'],
+                'nilai' => $petaBagian['nilai'],
+                'ket' => 'LOINC ' . $petaBagian['code']['code'] . (isset($bagianTerkirim[$kunciAnatomi]) ? ' — sudah terkirim' : ' — akan dikirim'),
+            ];
+        }
+        foreach (C02ObservationHeadToToe::takTerpetakan($anatomi) as $label) {
+            $barisList[] = ['label' => $label, 'nilai' => 'Tidak dikirim', 'ket' => 'Tidak ada di daftar Head to Toe playbook'];
+        }
+
+        return $barisList;
+    }
+
+    public function keadaan(KonteksKirim $konteks): KeadaanKartu
+    {
+        $jumlahTerkirim = count((array) $konteks->satuSehat('headToToeIds', []));
+        $jumlahTarget = count(C02ObservationHeadToToe::target($this->anatomi($konteks->dataKunjungan)));
+        $tuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahTarget;
+
+        return new KeadaanKartu(
+            terkirim: $tuntas,
+            bisaDikirim: (bool) $konteks->satuSehat('encounterId'),
+            labelTombol: $tuntas ? 'Terkirim' : 'Kirim',
+            catatanList: $jumlahTerkirim > 0 ? [KeadaanKartu::catatan("{$jumlahTerkirim}/{$jumlahTarget} terkirim", 'sukses')] : [],
+        );
+    }
+
+    private function anatomi(array $dataDaftarPoliRJ): array
+    {
+        return (array) ($dataDaftarPoliRJ['pemeriksaan']['anatomi'] ?? []);
+    }
+}

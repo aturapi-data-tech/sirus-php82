@@ -71,7 +71,12 @@ final class SumberDataRj implements SumberDataKunjungan
         try {
             return Carbon::createFromFormat('d/m/Y H:i:s', $teksTanggal);
         } catch (\Throwable) {
-            throw new \DomainException("{$namaData} '{$teksTanggal}' tidak terbaca — betulkan datanya dulu (tidak diisi jam sekarang).");
+            try {
+                // Cadangan bentuk lain (sama dengan parseDate kartu lama), mis. 'Y-m-d H:i:s'.
+                return Carbon::parse($teksTanggal);
+            } catch (\Throwable) {
+                throw new \DomainException("{$namaData} '{$teksTanggal}' tidak terbaca — betulkan datanya dulu (tidak diisi jam sekarang).");
+            }
         }
     }
 

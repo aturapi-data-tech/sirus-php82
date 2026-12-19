@@ -116,6 +116,11 @@ class EncounterRj extends LangkahKirim
         return HasilKirim::sukses("Encounter berhasil dikirim: {$encounterId}{$catatanPulih}.");
     }
 
+    public function teksPratinjauKosong(): string
+    {
+        return 'Data kunjungan belum lengkap — lihat pesan saat menekan Kirim.';
+    }
+
     public function pratinjau(KonteksKirim $konteks): array
     {
         $data = $konteks->dataKunjungan;

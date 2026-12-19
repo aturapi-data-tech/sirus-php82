@@ -30,10 +30,12 @@ Setiap file di `app/Http/Traits/SATUSEHAT` dan `app/Support/Terminologi` diawali
 Urutan kirim · Dipakai oleh · Catatan. Isinya dari kode (reference yang dirakit, grep pemakai), bukan tebakan.
 Nama file terminologi: huruf kelompok peta + nomor + Resource (lihat `app/Support/Terminologi/README.md`).
 
-## 1b. Model langkah (app/Services/SatuSehat/Kirim) — CONTOH, menunggu review user (2026-12-19)
+## 1b. Model langkah (app/Services/SatuSehat/Kirim) — SELURUH RJ (26 langkah, 2026-12-19); UGD/RI masih kartu lama
 
-Dipakai Encounter, Condition, Finish RJ. Kartu Volt per resource DIGANTI satu kartu umum
-`pages::transaksi.satu-sehat.kartu-kirim` (jalur, langkah, noKunjungan, nomorUrut).
+Semua kartu kirim RJ (`rj/satu-sehat/⚡kirim-*`) DIHAPUS, diganti satu kartu umum
+`pages::transaksi.satu-sehat.kartu-kirim` (jalur, langkah, noKunjungan, nomorUrut, hanyaPratinjau) — dipakai modal
+(`KARTU_GRID`) dan layar Coding SATUSEHAT RJ (pratinjau). Langkah baru: kelas di `Kirim/Rj/`, daftar di
+`DaftarLangkahKirim::RJ`, tambah ke `KARTU_GRID`/`URUTAN_KIRIM` modal. `teksPratinjauKosong()` = kalimat pratinjau kosong.
 
 | Bagian | Isi |
 |---|---|

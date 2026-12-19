@@ -79,8 +79,8 @@
                                         </div>
                                         <div class="space-y-2">
                                             @foreach ($kartuList as $kartu)
-                                                <livewire:dynamic-component :is="'pages::transaksi.rj.satu-sehat.kirim-' . $kartu"
-                                                    :rjNo="$rjNo" :hanyaPratinjau="true"
+                                                <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" :langkah="$kartu"
+                                                    :noKunjungan="$rjNo" :hanyaPratinjau="true"
                                                     :key="'coding-pratinjau-' . $kartu . '-' . $rjNo . '-' . $versi" />
                                             @endforeach
                                         </div>

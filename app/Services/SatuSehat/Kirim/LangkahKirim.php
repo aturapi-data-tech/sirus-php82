@@ -50,6 +50,12 @@ abstract class LangkahKirim
      */
     abstract public function pratinjau(KonteksKirim $konteks): array;
 
+    /** Kalimat panel pratinjau saat tak ada yang akan dikirim — sebut sebabnya (data EMR mana yang kosong). */
+    public function teksPratinjauKosong(): string
+    {
+        return 'Belum ada data yang akan dikirim — lihat pesan saat menekan Kirim.';
+    }
+
     /** Keadaan kartu: sudah terkirim?, tulisan tombol, catatan di bawah judul. */
     abstract public function keadaan(KonteksKirim $konteks): KeadaanKartu;
 

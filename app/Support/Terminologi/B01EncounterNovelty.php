@@ -78,7 +78,8 @@ class B01EncounterNovelty
     {
         $passStatus = (string) ($dataRJ['passStatus'] ?? '');
         $kunjunganId = (string) ($dataRJ['kunjunganId'] ?? '');
-        $postInap = (string) ($dataRJ['postInap'] ?? '') === '1';
+        // Data lama menyimpan postInap sebagai array kosong — hanya nilai tunggal '1' yang berarti Post Inap.
+        $postInap = is_scalar($dataRJ['postInap'] ?? null) && (string) $dataRJ['postInap'] === '1';
 
         $keFasyankes = match ($passStatus) {
             'N' => 'new',

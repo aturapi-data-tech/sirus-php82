@@ -6,7 +6,6 @@
 use Livewire\Component;
 use Livewire\Attributes\On;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
-use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
 
 new class extends Component {
     use EmrRJTrait;
@@ -28,6 +27,19 @@ new class extends Component {
      * pasien tanpa obat selesai di task 5, dengan obat di task 7 — petugas menutupnya lewat tombol kartu
      * penutup masing-masing (Finish dulu, baru Resume) setelah layanan benar-benar selesai.
      */
+    /**
+     * Kartu di grid modal (urutan tampil) → nomor bulat di kartu. Semua memakai kartu umum
+     * pages::transaksi.satu-sehat.kartu-kirim; kartu penutup (Finish, Resume) dipasang terpisah di bawah.
+     */
+    public const KARTU_GRID = [
+        'encounter' => '1', 'condition' => '2', 'observation' => '3', 'head-to-toe' => '3b', 'procedure' => '4',
+        'medication-request' => '5', 'chief-complaint' => '6', 'keluhan-penyerta' => '6b', 'riwayat-penyakit' => '6c',
+        'riwayat-keluarga' => '6d', 'riwayat-pengobatan' => '6e', 'riwayat-perjalanan' => '6f', 'allergy' => '7',
+        'medication-dispense' => '8', 'lab' => '9', 'radiologi' => '10', 'clinical-impression' => '11', 'penilaian' => '12',
+        'nyeri-kesadaran' => '13', 'status-psikologis' => '5', 'telaah-resep' => '14', 'prognosis' => '22',
+        'rencana-tindak-lanjut' => '23', 'kondisi-pulang' => '24',
+    ];
+
     private const URUTAN_KIRIM = [
         'encounter', 'condition', 'observation', 'head-to-toe', 'procedure', 'medication-request',
         'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy', 'medication-dispense', 'lab', 'radiologi',
@@ -89,13 +101,8 @@ new class extends Component {
 
         $this->langkahAktif = $langkah;
 
-        // Langkah yang sudah memakai model langkah (kartu umum) → satu event bersama.
-        if (DaftarLangkahKirim::ada('RJ', $langkah)) {
-            $this->dispatch('satusehat.kirim-langkah', jalur: 'RJ', langkah: $langkah, noKunjungan: (string) $this->rjNo);
-            return;
-        }
-
-        $this->dispatch('ss-' . $langkah . '-rj.kirim', rjNo: $this->rjNo);
+        // Semua kartu = kartu umum → satu event bersama; hanya kartu langkah ini yang mengirim.
+        $this->dispatch('satusehat.kirim-langkah', jalur: 'RJ', langkah: $langkah, noKunjungan: (string) $this->rjNo);
     }
 
     /**
@@ -250,54 +257,10 @@ new class extends Component {
                      yang pratinjaunya dibuka memanjang sendiri, tidak ikut menarik tinggi
                      tetangga sebarisnya. --}}
                 <div class="grid items-start max-w-7xl gap-3 mx-auto grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                    <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="encounter" nomorUrut="1" :noKunjungan="$rjNo"
-                        wire:key="ss-encounter-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="condition" nomorUrut="2" :noKunjungan="$rjNo"
-                        wire:key="ss-condition-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-observation :rjNo="$rjNo"
-                        wire:key="ss-observation-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-head-to-toe :rjNo="$rjNo"
-                        wire:key="ss-head-to-toe-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-procedure :rjNo="$rjNo"
-                        wire:key="ss-procedure-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-medication-request :rjNo="$rjNo"
-                        wire:key="ss-medication-request-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-chief-complaint :rjNo="$rjNo"
-                        wire:key="ss-chief-complaint-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-keluhan-penyerta :rjNo="$rjNo"
-                        wire:key="ss-keluhan-penyerta-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-riwayat-penyakit :rjNo="$rjNo"
-                        wire:key="ss-riwayat-penyakit-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-riwayat-keluarga :rjNo="$rjNo"
-                        wire:key="ss-riwayat-keluarga-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-riwayat-pengobatan :rjNo="$rjNo"
-                        wire:key="ss-riwayat-pengobatan-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-riwayat-perjalanan :rjNo="$rjNo"
-                        wire:key="ss-riwayat-perjalanan-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-allergy :rjNo="$rjNo"
-                        wire:key="ss-allergy-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-medication-dispense :rjNo="$rjNo"
-                        wire:key="ss-medication-dispense-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-lab :rjNo="$rjNo"
-                        wire:key="ss-lab-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-radiologi :rjNo="$rjNo"
-                        wire:key="ss-radiologi-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-clinical-impression :rjNo="$rjNo"
-                        wire:key="ss-clinical-impression-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-penilaian :rjNo="$rjNo"
-                        wire:key="ss-penilaian-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-nyeri-kesadaran :rjNo="$rjNo"
-                        wire:key="ss-nyeri-kesadaran-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-status-psikologis :rjNo="$rjNo"
-                        wire:key="ss-status-psikologis-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-telaah-resep :rjNo="$rjNo"
-                        wire:key="ss-telaah-resep-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-prognosis :rjNo="$rjNo"
-                        wire:key="ss-prognosis-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-rencana-tindak-lanjut :rjNo="$rjNo"
-                        wire:key="ss-rencana-tindak-lanjut-rj-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.rj.satu-sehat.kirim-kondisi-pulang :rjNo="$rjNo"
-                        wire:key="ss-kondisi-pulang-rj-{{ $rjNo ?? 'none' }}" />
+                    @foreach ($this::KARTU_GRID as $langkah => $nomorUrut)
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" :langkah="$langkah" :nomorUrut="$nomorUrut" :noKunjungan="$rjNo"
+                            wire:key="ss-{{ $langkah }}-rj-{{ $rjNo ?? 'none' }}" />
+                    @endforeach
 
                     {{-- Dua kartu penutup melebar SATU BARIS PENUH: keduanya langkah akhir
                          yang berurutan (finish dulu, baru resume), jadi menyelipkannya di
@@ -311,7 +274,7 @@ new class extends Component {
 
                         {{-- Resume medis dikirim SESUDAH encounter finished (playbook Bab 28),
                              jadi kartunya di bawah kartu penutup di atas. --}}
-                        <livewire:pages::transaksi.rj.satu-sehat.kirim-resume-medis :rjNo="$rjNo"
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="resume-medis" nomorUrut="15" :noKunjungan="$rjNo"
                             wire:key="ss-resume-medis-rj-{{ $rjNo ?? 'none' }}" />
                     </div>
                 </div>

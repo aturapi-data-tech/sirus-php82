@@ -138,6 +138,11 @@ class ConditionRj extends LangkahKirim
             : HasilKirim::sukses('Diagnosa: ' . implode(', ', $catatanList) . '.');
     }
 
+    public function teksPratinjauKosong(): string
+    {
+        return 'Belum ada diagnosa ber-ICD-10 di EMR — Kirim akan ditolak sampai diagnosa diisi.';
+    }
+
     public function pratinjau(KonteksKirim $konteks): array
     {
         $barisList = [];

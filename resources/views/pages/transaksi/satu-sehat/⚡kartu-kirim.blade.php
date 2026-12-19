@@ -5,6 +5,7 @@
 // │ (App\Services\SatuSehat\Kirim). Judul, keadaan, pratinjau, dan kirim diambil dari kelas langkahnya;
 // │ kartu ini tidak tahu apa pun tentang resource FHIR.
 // │ Pakai   : <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="condition" :noKunjungan="$rjNo" />
+// │           :hanyaPratinjau="true" = layar Coding SATUSEHAT: pratinjau terbuka, tanpa tombol, tak bisa kirim.
 // │ Event   : terima `satusehat.kirim-langkah` (rantai Kirim Semua) & `{jalur}-satu-sehat.refresh`;
 // │           kirim `{jalur}-satu-sehat.langkah-selesai` (WAJIB, apa pun hasilnya) & `.refresh` bila berhasil.
 // └─────────────────────────────────────────────────────────────────────────
@@ -27,8 +28,17 @@ new class extends Component {
     #[Locked]
     public string $nomorUrut = '';
 
+    /** Mode pratinjau saja (layar Coding SATUSEHAT): tombol disembunyikan, kirim ditolak. */
+    #[Locked]
+    public bool $hanyaPratinjau = false;
+
     /** Pratinjau dihitung hanya saat dibuka — jangan bebani muat halaman belasan kartu. */
     public bool $pratinjauTerbuka = false;
+
+    public function mount(): void
+    {
+        $this->pratinjauTerbuka = $this->hanyaPratinjau;
+    }
 
     protected function getListeners(): array
     {
@@ -47,6 +57,9 @@ new class extends Component {
 
     public function kirim(): void
     {
+        if ($this->hanyaPratinjau) {
+            return;
+        }
         if (!empty($this->noKunjungan)) {
             $hasilKirim = app(MesinKirim::class)->jalankan($this->jalur, $this->langkah, (string) $this->noKunjungan);
             $this->dispatch('toast', type: $hasilKirim->tipe, message: $hasilKirim->pesan);
@@ -77,10 +90,13 @@ new class extends Component {
 ?>
 
 <div>
-    @if ($keadaan?->tampil)
-        <div class="p-4 bg-canvas border border-hairline shadow-sm rounded-xl dark:bg-gray-900 dark:border-gray-700">
+    @if ($keadaan?->tampil || ($hanyaPratinjau && $langkahKirim))
+        <div class="{{ $hanyaPratinjau
+            ? 'p-3 border border-brand-green/30 rounded-xl bg-brand-green/5 dark:bg-brand-green/10 dark:border-brand-green/50'
+            : 'p-4 bg-canvas border border-hairline shadow-sm rounded-xl dark:bg-gray-900 dark:border-gray-700' }}">
             <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
+                    @unless ($hanyaPratinjau)
                     <div class="flex items-center justify-center w-8 h-8 rounded-full shrink-0 {{ $keadaan->terkirim ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-surface-soft text-muted-soft dark:bg-gray-800 dark:text-gray-500' }}">
                         @if ($nomorUrut !== '')
                             <span class="text-sm font-bold">{{ $nomorUrut }}</span>
@@ -90,8 +106,9 @@ new class extends Component {
                             </svg>
                         @endif
                     </div>
+                    @endunless
                     <div>
-                        <div class="font-semibold text-ink dark:text-gray-100">{{ $langkahKirim->judul() }}</div>
+                        <div class="{{ $hanyaPratinjau ? 'text-xs font-semibold tracking-wide uppercase text-brand-green dark:text-brand-lime' : 'font-semibold text-ink dark:text-gray-100' }}">{{ $langkahKirim->judul() }}</div>
                         <div class="text-xs text-muted dark:text-gray-400">{{ $langkahKirim->keterangan() }}</div>
                         @foreach ($keadaan->catatanList as $catatan)
                             <div @class([
@@ -103,6 +120,7 @@ new class extends Component {
                         @endforeach
                     </div>
                 </div>
+                @unless ($hanyaPratinjau)
                 <x-primary-button type="button" wire:click="kirim" wire:loading.attr="disabled" :disabled="!$keadaan->bisaDikirim"
                     class="shrink-0 {{ $keadaan->terkirim ? '!bg-emerald-600' : '!bg-teal-600 hover:!bg-teal-700' }}">
                     <span wire:loading.remove wire:target="kirim,kirimDariRantai">
@@ -113,10 +131,11 @@ new class extends Component {
                     </span>
                     <span wire:loading wire:target="kirim,kirimDariRantai"><x-loading />...</span>
                 </x-primary-button>
+                @endunless
             </div>
 
-            <x-satu-sehat.pratinjau :terbuka="$pratinjauTerbuka" :baris="$pratinjau"
-                kosong="Belum ada data yang akan dikirim — lihat pesan saat menekan Kirim." />
+            <x-satu-sehat.pratinjau :terbuka="$pratinjauTerbuka" :ringkas="$hanyaPratinjau" :baris="$pratinjau"
+                :kosong="$langkahKirim->teksPratinjauKosong()" />
         </div>
     @endif
 </div>
