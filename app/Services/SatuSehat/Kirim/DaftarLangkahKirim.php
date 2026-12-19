@@ -3,6 +3,8 @@
 namespace App\Services\SatuSehat\Kirim;
 
 use App\Services\SatuSehat\Kirim\Rj\AllergyRj;
+use App\Services\SatuSehat\Kirim\Rj\AsuhanKeperawatanRj;
+use App\Services\SatuSehat\Kirim\Rj\RencanaRawatRj;
 use App\Services\SatuSehat\Kirim\Rj\ChiefComplaintRj;
 use App\Services\SatuSehat\Kirim\Rj\ClinicalImpressionRj;
 use App\Services\SatuSehat\Kirim\Rj\ConditionRj;
@@ -32,6 +34,8 @@ use App\Services\SatuSehat\Kirim\Rj\StatusPsikologisRj;
 use App\Services\SatuSehat\Kirim\Rj\SumberDataRj;
 use App\Services\SatuSehat\Kirim\Rj\TelaahResepRj;
 use App\Services\SatuSehat\Kirim\Ugd\AllergyUgd;
+use App\Services\SatuSehat\Kirim\Ugd\AsuhanKeperawatanUgd;
+use App\Services\SatuSehat\Kirim\Ugd\RencanaRawatUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ChiefComplaintUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ClinicalImpressionUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ConditionUgd;
@@ -93,6 +97,8 @@ final class DaftarLangkahKirim
         'status-psikologis' => StatusPsikologisRj::class,
         'telaah-resep' => TelaahResepRj::class,
         'prognosis' => PrognosisRj::class,
+        'rencana-rawat' => RencanaRawatRj::class,
+        'asuhan-keperawatan' => AsuhanKeperawatanRj::class,
         'rencana-tindak-lanjut' => RencanaTindakLanjutRj::class,
         'permintaan-rawat-inap' => PermintaanRawatInapRj::class,
         'kondisi-pulang' => KondisiPulangRj::class,
@@ -128,6 +134,8 @@ final class DaftarLangkahKirim
         'nyeri-kesadaran' => NyeriKesadaranUgd::class,
         'status-psikologis' => StatusPsikologisUgd::class,
         'telaah-resep' => TelaahResepUgd::class,
+        'rencana-rawat' => RencanaRawatUgd::class,
+        'asuhan-keperawatan' => AsuhanKeperawatanUgd::class,
         'rencana-tindak-lanjut' => RencanaTindakLanjutUgd::class,
         'permintaan-rawat-inap' => PermintaanRawatInapUgd::class,
         'perencanaan-pulang' => PerencanaanPulangUgd::class,

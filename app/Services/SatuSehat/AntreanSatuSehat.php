@@ -91,7 +91,7 @@ final class AntreanSatuSehat
         // Dokter mengesahkan rekam medis (TTD biasa & TTD atas nama dokter).
         'ttd-dokter' => [
             'observation', 'head-to-toe', 'nyeri-kesadaran', 'penilaian', 'status-psikologis', 'riwayat-perjalanan',
-            'procedure', 'clinical-impression', 'prognosis', 'rencana-tindak-lanjut', 'kondisi-pulang', 'medication-request',
+            'procedure', 'clinical-impression', 'prognosis', 'rencana-rawat', 'rencana-tindak-lanjut', 'kondisi-pulang', 'medication-request',
             // "Tidak ada alergi" (716186003) tidak butuh Coding — jangan menunggu Simpan Coding yang belum tentu terjadi.
             'allergy',
         ],
@@ -122,7 +122,7 @@ final class AntreanSatuSehat
         // Dokter mengesahkan rekam medis UGD (TTD biasa & TTD atas nama dokter).
         'ttd-dokter' => [
             'kedatangan', 'condition', 'observation', 'head-to-toe', 'nyeri-kesadaran', 'penilaian', 'status-psikologis',
-            'riwayat-perjalanan', 'procedure', 'clinical-impression', 'rencana-tindak-lanjut', 'perencanaan-pulang',
+            'riwayat-perjalanan', 'procedure', 'clinical-impression', 'rencana-rawat', 'rencana-tindak-lanjut', 'perencanaan-pulang',
             'kondisi-pulang', 'medication-request', 'pemberian-obat',
             // "Tidak ada alergi" (716186003) tidak butuh Coding — jangan menunggu Simpan Coding yang belum tentu terjadi.
             'allergy',
@@ -229,6 +229,7 @@ final class AntreanSatuSehat
             // Condition UGD gagal data; tak ada diagnosa sama sekali = belum waktunya, bukan kekurangan.
             'condition' => !empty($dataKunjungan['diagnosis']),
             'pemberian-obat' => !empty($dataKunjungan['observasi']['obatDanCairan']['pemberianObatDanCairan']),
+            'rencana-rawat' => trim((string) ($dataKunjungan['perencanaan']['terapi']['terapi'] ?? '')) !== '',
             default => true,
         };
     }

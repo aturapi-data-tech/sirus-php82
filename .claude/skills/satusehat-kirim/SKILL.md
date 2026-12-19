@@ -208,6 +208,8 @@ Tautan IGD→RI: `RujukanRawatInapTrait::rujukanRawatInapDariUgd()` — cek `rst
 (`ugd_no_rsri` = RI); ada → cari/buat ServiceRequest `3457005`/`737481003` di Encounter UGD (id disimpan di
 JSON UGD `satusehat.rujukanRawatInapId`, dipakai ulang) → Encounter RI `basedOn`. Tak ada baris = Encounter
 biasa. Encounter RI lama ditautkan saat finish. Host wajib `EmrUGDTrait`.
+Sejak 2026-12-20 SR yang sama SUDAH dibuat dari sisi UGD: langkah `rencana-tindak-lanjut` UGD mengirimnya bila
+Tindak Lanjut = MRS (identifier `UGD-{rjNo}-RAWAT-INAP`, dicari dulu; key `rujukanRawatInapId`) → RI tinggal memakai ulang.
 Tautan RJ→UGD (pola sama — TUJUAN mengecek asal): kartu Encounter UGD `RujukanIgdTrait::rujukanIgdDariRj()` cek
 `rstxn_ugdbiayaselamadirjs` (`rj_no_rsugd` = UGD) → SR `3457005`/`306104004` di Encounter RJ (`satusehat.rujukanIgdId`
 di JSON RJ) → Encounter UGD `basedOn`; host wajib `EmrRJTrait`. Penutupan RJ: kartu Encounter RJ `transferKeUgd()` cek `rstxn_ugdbiayaselamadirjs` → cara keluar
@@ -219,6 +221,15 @@ Pengkajian Perawat UGD tujuan (sesudah task 7 → task 5).
 Task 99 (`TaskIdAntrean::waktuTask99`) → `MesinKirim` menahan semua langkah kecuali `encounter`; langkah Encounter
 membatalkan Encounter terkirim lewat `EncounterTrait::batalkanEncounterTerkirim` (GET → tutup statusHistory → PUT
 cancelled), tercatat `satusehat.encounterDibatalkan`. Status F kasir (bisa F → A) BUKAN patokan.
+
+## 6a-ter. Asuhan keperawatan & rencana rawat (RJ & UGD, 2026-12-20)
+
+SDKI/SIKI/SLKI tak punya kode SATUSEHAT → dikirim TEKS (staging menerima). `asuhan-keperawatan` (kelas dasar
+`Kirim\LangkahAsuhanKeperawatan`): per entri askep Goal (luaran SLKI, kategori goal-category `nursing`) + CarePlan
+(SDKI + SIKI + implementasi, merujuk Goal); pemicu = `afterSave()` modul askep (tambah/hapus entri & implementasi).
+`rencana-rawat` (`Kirim\LangkahRencanaRawat`): CarePlan dari `perencanaan.terapi.terapi`, pemicu TTD dokter.
+Kategori CarePlan: UGD `http://terminology.kemkes.go.id` TK000068 (wajib), RJ SNOMED 736271009. Diagnosa SDKI
+TIDAK dikirim sebagai Condition. CPPT tidak ada di playbook (kiriman CPPT RI = rancangan SIRUS sendiri).
 
 ## 6b. PPA sisi perawat = Perawat Penerima (RJ & UGD)
 

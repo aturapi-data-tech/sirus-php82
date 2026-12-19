@@ -36,14 +36,14 @@ new class extends Component {
         'medication-request' => '5', 'chief-complaint' => '6', 'keluhan-penyerta' => '6b', 'riwayat-penyakit' => '6c',
         'riwayat-keluarga' => '6d', 'riwayat-pengobatan' => '6e', 'riwayat-perjalanan' => '6f', 'allergy' => '7',
         'medication-dispense' => '8', 'lab' => '9', 'radiologi' => '10', 'clinical-impression' => '11', 'penilaian' => '12',
-        'nyeri-kesadaran' => '13', 'status-psikologis' => '5', 'telaah-resep' => '14', 'prognosis' => '22',
+        'nyeri-kesadaran' => '13', 'status-psikologis' => '5', 'telaah-resep' => '14', 'rencana-rawat' => '14b', 'asuhan-keperawatan' => '14c', 'prognosis' => '22',
         'rencana-tindak-lanjut' => '23', 'permintaan-rawat-inap' => '23b', 'kondisi-pulang' => '24',
     ];
 
     private const URUTAN_KIRIM = [
         'encounter', 'condition', 'observation', 'head-to-toe', 'procedure', 'medication-request',
         'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy', 'medication-dispense', 'lab', 'radiologi', 'laporan-operasi',
-        'clinical-impression', 'penilaian', 'nyeri-kesadaran', 'status-psikologis', 'telaah-resep', 'prognosis', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'kondisi-pulang',
+        'clinical-impression', 'penilaian', 'nyeri-kesadaran', 'status-psikologis', 'telaah-resep', 'rencana-rawat', 'asuhan-keperawatan', 'prognosis', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'kondisi-pulang',
     ];
 
     /** Sisa langkah yang belum dijalankan; kosong = tidak ada rantai berjalan. */
