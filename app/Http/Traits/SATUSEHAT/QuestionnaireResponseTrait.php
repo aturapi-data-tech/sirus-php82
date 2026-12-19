@@ -59,9 +59,9 @@ trait QuestionnaireResponseTrait
             'item'          => $data['item'],
         ];
 
-        // author opsional: kalau IHS apotekernya belum terdaftar, lebih baik
-        // kuesionernya tetap terkirim tanpa penulis daripada tidak terkirim sama
-        // sekali — elemen objek kosong justru ditolak validator.
+        // author WAJIB di validator (RuleNumber 10371 "Reference is mandatory", PROD 2026-12-19) —
+        // pemanggil menolak lebih dulu bila IHS penulis kosong. Blok if dipertahankan supaya objek
+        // kosong tak pernah terkirim.
         if (!empty($data['authorId'])) {
             $payload['author'] = array_filter([
                 'reference' => 'Practitioner/' . $data['authorId'],

@@ -23,9 +23,9 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
+use App\Support\IhsPetugas;
 use App\Support\Terminologi\E04QuestionnaireResponseQ0007;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /** Telaah resep apoteker RJ: satu QuestionnaireResponse Q0007. Sudah ada id → tidak dikirim lagi. */
 class TelaahResepRj extends LangkahKirim
@@ -82,9 +82,14 @@ class TelaahResepRj extends LangkahKirim
 
         $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
 
-        // Penulis = apoteker yang menandatangani telaah. IHS-nya tak ketemu → kuesioner tetap dikirim tanpa
-        // author — lebih baik daripada tidak terkirim.
-        $ihsApoteker = $this->ihsPenandatangan($telaah);
+        // Penulis = apoteker yang menandatangani telaah. author WAJIB (RuleNumber 10371, terbukti di PROD
+        // 2026-12-19) dan TIDAK diganti IHS dokter (penelaah resep bukan penulis resepnya) → kosong = gagal data.
+        $namaApoteker = (string) ($telaah['penanggungJawab']['userLog'] ?? '');
+        if (empty($telaah['penanggungJawab']['userLogCode'] ?? '')) {
+            throw new \DomainException('Telaah resep belum di-TTD apoteker.');
+        }
+        $ihsApoteker = IhsPetugas::dariKodeUser((string) $telaah['penanggungJawab']['userLogCode'])
+            ?: throw new \DomainException("IHS SATUSEHAT apoteker {$namaApoteker} belum diisi — isi NIK lalu Ambil IHS di User Control (Sistem › User Control), lalu kirim ulang.");
 
         // Butir 4 menunjuk resep yang dikaji; hanya disertakan bila MedicationRequest memang sudah terbit.
         $medicationRequestId = (string) (collect($konteks->satuSehat('medicationRequestIds', []))->first() ?? '');
@@ -162,14 +167,6 @@ class TelaahResepRj extends LangkahKirim
     private function adaTelaah(array $telaah): bool
     {
         return collect($telaah)->keys()->contains(fn($key) => $key !== 'penanggungJawab');
-    }
-
-    /** IHS apoteker penandatangan telaah ('' bila belum TTD / tak ada di master). */
-    private function ihsPenandatangan(array $telaah): string
-    {
-        $kodePetugas = (string) ($telaah['penanggungJawab']['userLogCode'] ?? '');
-
-        return $kodePetugas === '' ? '' : (string) (DB::table('rsmst_doctors')->where('dr_id', $kodePetugas)->value('dr_uuid') ?? '');
     }
 
     /** Waktu telaah = saat apoteker TTD; belum TTD → jatuh ke waktu kunjungan. Keduanya kosong → \DomainException. */

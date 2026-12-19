@@ -83,7 +83,7 @@ new class extends Component {
 
         $query = DB::table('users as u')
             ->leftJoin('immst_employers as e', 'u.emp_id', '=', 'e.emp_id')
-            ->select('u.id', 'u.myuser_code', 'u.myuser_name', 'u.email', 'u.myuser_sip', 'u.myuser_profesi', 'u.myuser_ttd_image', 'u.emp_id', 'e.emp_name', 'u.active_status', DB::raw("TO_CHAR(u.created_at, 'dd/mm/yyyy HH24:MI:SS') as created_at"))
+            ->select('u.id', 'u.myuser_code', 'u.myuser_name', 'u.email', 'u.myuser_sip', 'u.myuser_ihs', 'u.myuser_profesi', 'u.myuser_ttd_image', 'u.emp_id', 'e.emp_name', 'u.active_status', DB::raw("TO_CHAR(u.created_at, 'dd/mm/yyyy HH24:MI:SS') as created_at"))
             ->orderBy('u.myuser_name', 'asc');
 
         if ($this->filterRole !== '') {
@@ -387,6 +387,10 @@ new class extends Component {
                                                 <dd class="ds-caption text-body dark:text-gray-300">{{ $row->myuser_sip ?: '—' }}</dd>
                                             </div>
                                             <div class="flex gap-2">
+                                                <dt class="w-20 pt-0.5 shrink-0 ds-caption-up text-muted-soft">IHS</dt>
+                                                <dd class="font-mono ds-caption text-body dark:text-gray-300">{{ $row->myuser_ihs ?: '—' }}</dd>
+                                            </div>
+                                            <div class="flex gap-2">
                                                 <dt class="w-20 pt-0.5 shrink-0 ds-caption-up text-muted-soft">Profesi</dt>
                                                 <dd>
                                                     @if (!empty($row->myuser_profesi))
@@ -399,7 +403,7 @@ new class extends Component {
                                         </dl>
                                         <p class="mt-2 text-[11px] leading-snug text-muted-soft">
                                             🔗 <b>Kode</b> = kaitan master dokter · <b>Karyawan</b> = atribusi transaksi (emp_id) ·
-                                            <b>SIP/Profesi</b> = dokter &amp; TTD CPPT/SBAR
+                                            <b>SIP/Profesi</b> = dokter &amp; TTD CPPT/SBAR · <b>IHS</b> = PPA nakes non-dokter di SATUSEHAT
                                         </p>
                                     </td>
 
