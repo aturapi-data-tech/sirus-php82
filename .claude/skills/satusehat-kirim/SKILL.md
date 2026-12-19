@@ -115,6 +115,13 @@ Daftar langkah per pemicu = `AntreanSatuSehat::PEMICU_RJ` (satu-satunya tempat).
 pengaman didahulukan bila `encounterId` kosong, langkah lain +30 dtk; procedure/clinical-impression/resep hanya
 bila datanya ada. Pemicu TIDAK memeriksa "sudah terkirim" — worker yang memeriksa. Finish & Resume TIDAK di sini.
 
+**UGD** (2026-12-20): `PEMICU_UGD` + `jadwalkanPemicuUgd()` / `jadwalkanKirimUgd()`, job `KirimSatuSehatUgd`. Titik:
+`rm-screening-ugd-actions` TTD (`ttd-screening` → kedatangan; encounter pengaman — UGD tak punya TaskId4),
+`rm-perencanaan-ugd-actions` `stempelDrPemeriksa` (`ttd-dokter`, termasuk condition & pemberian-obat karena UGD tak punya
+TaskId5 dan Obat & Cairan tak punya momen final), `rm-diagnosa-ugd-actions` (condition +180), `coding-anamnesa-ugd`,
+lab/rad penunjang cabang `UGD` eksplisit (juga pembatalan), `antrian-apotek-ugd` telaah, `task-id-apotek` UGD TaskId7,
+modul-dokumen laporan-operasi-ugd / permintaan-rawat-inap-ugd. Finish & Resume UGD manual / Kirim Semua modal.
+
 **Hasil "tidak mengirim apa-apa" WAJIB dibedakan** (Monitoring membacanya): `HasilKirim::sudahTerkirim()` = semua isi
 sudah terkirim sebelumnya (baris BERHASIL tidak ditimpa); `HasilKirim::dilewati()` = data opsional kosong / belum di-coding
 → status DILEWATI (abu-abu, bukan hijau). `HasilKirim::info()` hanya untuk yang memang terkirim sebagian (mis. Encounter
@@ -146,6 +153,8 @@ Logika KFA yang disalin ke dua tempat itulah yang dulu bikin RJ/UGD berbeda diam
 - **`Encounter.diagnosis` wajib saat finish** (10457) → dari `conditionIds`, `use` = `DD`;
   keluhan utama (`chiefComplaintId`) ikut sebagai `use` = `CC` (Playbook bab 3/27).
   Tolak lebih dulu bila diagnosa belum dikirim, jangan kirim lalu gagal.
+- **`valueQuantity.code` UCUM peka huruf** (10012): `MG/DL` ditolak, `mg/dL` diterima; validator juga menolak
+  `1`, `mL/L`, `/mm3`, `10*3/mm3` → pakai `App\Support\Terminologi\D02ObservationSatuanLab::kodeUcum()` (diuji staging 2026-12-20).
 - **`Observation.issued` WAJIB** (10296, mulai ditegakkan 2026-10-29). `createObservation()` mengisinya
   dari `issued` bila dikirim (lab/radiologi), selain itu = `effectiveDateTime`.
 - **Racikan**: campurannya tak punya KFA → `Medication.code` cukup `code.text`,
@@ -204,6 +213,13 @@ Tautan RJ→UGD (pola sama — TUJUAN mengecek asal): kartu Encounter UGD `Rujuk
 di JSON RJ) → Encounter UGD `basedOn`; host wajib `EmrRJTrait`. Penutupan RJ: kartu Encounter RJ `transferKeUgd()` cek `rstxn_ugdbiayaselamadirjs` → cara keluar
 `B02EncounterDischargeDisposition::pindahKeIgd()` (`oth`, mengalahkan Tindak Lanjut) dan jam selesai cadangan = `jamDatang`
 Pengkajian Perawat UGD tujuan (sesudah task 7 → task 5).
+
+## 6b. PPA sisi perawat = Perawat Penerima (RJ & UGD)
+
+Resource sisi perawat (kedatangan, keluhan utama, alergi, nyeri/kesadaran, penilaian, status psikologis, riwayat
+penyakit/pengobatan, TTV awal) memakai IHS **Perawat Penerima** (`anamnesa.pengkajianPerawatan.perawatPenerimaCode`
+via `IhsPetugas`), cadangan dokter — `SumberDataRj::ihsPerawatAtauDokter` / `SumberDataUgd::ihsPerawatPenerimaAtauDokter`.
+Observasi Lanjutan UGD per entri: `pemeriksaCode` entri → dokter. Entri terkirim yang dihapus → entered-in-error.
 
 ## 6a. Zona waktu: UTC dikonversi terpusat
 

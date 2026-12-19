@@ -7,10 +7,12 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │ Jalur       : UGD
 // │ Arah data   : dua sumber, peta di C01ObservationTandaVital:
 // │               pemeriksaan.tandaVital (sistolik/distolik → panel TD; frekuensiNadi, suhu, frekuensiNafas, spo2)
-// │                 + pemeriksaan.nutrisi (bb/tb)            → pemeriksaan awal, waktu = rj_date
+// │                 + pemeriksaan.nutrisi (bb/tb)            → pemeriksaan awal, waktu = tandaVital.waktuPemeriksaan (cadangan rj_date)
 // │               observasi.observasiLanjutan.tandaVital[]   → tiap pengukuran ulang, waktu = waktuPemeriksaan entri
-// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = dokter UGD)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = perawat TTD-E Pemeriksaan / pemeriksa entri; cadangan dokter UGD)
 // │ Urutan kirim: sesudah condition
+// │ Pembatalan  : entri Observasi Lanjutan terkirim lalu dihapus di EMR → tiap Observation-nya GET → entered-in-error → PUT;
+// │               dicatat di satusehat.observasiLanjutanDibatalkan (kunci entri → idList + waktuBatal).
 // │ Simpan key  : lama (tetap ditulis, dibaca langkah lain): satusehat.observationIds (list id pemeriksaan awal) ·
 // │               observasiLanjutanIds = [kunci entri => [id, ...]]
 // │               baru: observationIdPerKode / observationSidikPerKode (awal, kunci = LOINC) ·
@@ -31,6 +33,8 @@ use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\Terminologi\C01ObservationTandaVital;
+use App\Support\IhsPetugas;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tanda vital UGD — pemeriksaan awal (sekali) + tiap entri Observasi Lanjutan (boleh berulang, pola RI multi-entri).
@@ -40,6 +44,9 @@ use App\Support\Terminologi\C01ObservationTandaVital;
 class ObservationUgd extends LangkahKirim
 {
     use ObservationTrait;
+
+    /** Tembolok nama pemeriksa → kode user selama satu kiriman. */
+    private array $kodeUserPerNama = [];
 
     private const AWALAN_AWAL = 'awal|';
 
@@ -71,7 +78,7 @@ class ObservationUgd extends LangkahKirim
     public function keyMilik(): array
     {
         return ['observationIds', 'observationIdPerKode', 'observationSidikPerKode',
-            'observasiLanjutanIds', 'observasiLanjutanIdPerKunci', 'observasiLanjutanSidikPerKunci'];
+            'observasiLanjutanIds', 'observasiLanjutanIdPerKunci', 'observasiLanjutanSidikPerKunci', 'observasiLanjutanDibatalkan'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -82,7 +89,12 @@ class ObservationUgd extends LangkahKirim
         $tandaVitalAwal = $dataKunjunganUgd['pemeriksaan']['tandaVital'] ?? [];
         $nutrisiAwal = $dataKunjunganUgd['pemeriksaan']['nutrisi'] ?? [];
         $entriObservasiLanjutanUgd = $this->entriObservasiLanjutan($dataKunjunganUgd);
-        if (empty($tandaVitalAwal) && empty($nutrisiAwal) && $entriObservasiLanjutanUgd === []) {
+        // Entri Observasi Lanjutan yang SUDAH terkirim lalu dihapus di EMR → Observation-nya dibatalkan (entered-in-error).
+        $kunciEntriLanjutanDihapusList = $this->kunciEntriLanjutanTerkirimYangDihapus($konteks, $entriObservasiLanjutanUgd);
+        if ($this->modePeriksaPerubahan && $kunciEntriLanjutanDihapusList !== []) {
+            $this->laporPemeriksaan(0, count($kunciEntriLanjutanDihapusList));
+        }
+        if (empty($tandaVitalAwal) && empty($nutrisiAwal) && $entriObservasiLanjutanUgd === [] && $kunciEntriLanjutanDihapusList === []) {
             return HasilKirim::dilewati('Tidak ada data tanda vital.');
         }
 
@@ -94,17 +106,23 @@ class ObservationUgd extends LangkahKirim
         $entriLanjutanKartuLama = $this->entriLanjutanKartuLama((array) $konteks->satuSehat('observasiLanjutanIds', []), $petaIdLanjutan);
 
         $ihsPasien = $this->sumberDataUgd->ihsPasien($dataKunjunganUgd) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataUgd->ihsDokter($dataKunjunganUgd);
-        $payloadDasar = ['patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsDokter];
+        $payloadDasar = ['patientId' => $ihsPasien, 'encounterId' => $encounterId];
 
         $observationPerKunci = [];
-        // 1) Pemeriksaan awal (+ antropometri BB/TB), waktu = rj_date. Kunci = LOINC.
+        // 1) Pemeriksaan awal (+ antropometri BB/TB). Kunci = LOINC.
+        //    Waktu = "Waktu Pemeriksaan" form Pemeriksaan UGD, cadangan rj_date (kartu lama selalu rj_date).
+        //    Performer = perawat TTD-E Pemeriksaan (perawatPemeriksaCode) → Perawat Penerima → dokter UGD (konsep RJ).
         $observationAwalList = $awalTerkirimKartuLama ? [] : [...$this->observationSetVital($tandaVitalAwal), ...$this->observationAntropometri($nutrisiAwal)];
         if ($observationAwalList !== []) {
-            $waktuPemeriksaanAwal = $this->sumberDataUgd->tanggal((string) ($dataKunjunganUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)')->toIso8601String();
+            $jamPemeriksaanAwal = trim((string) ($tandaVitalAwal['waktuPemeriksaan'] ?? ''));
+            $waktuPemeriksaanAwal = $jamPemeriksaanAwal !== ''
+                ? $this->sumberDataUgd->tanggal($jamPemeriksaanAwal, 'Waktu Pemeriksaan (tanda vital UGD)')->toIso8601String()
+                : $this->sumberDataUgd->tanggal((string) ($dataKunjunganUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)')->toIso8601String();
+            $ihsPerawatPemeriksaAwal = IhsPetugas::dariKodeUser((string) ($tandaVitalAwal['perawatPemeriksaCode'] ?? ''))
+                ?: $this->sumberDataUgd->ihsPerawatPenerimaAtauDokter($dataKunjunganUgd);
             foreach ($observationAwalList as $observation) {
                 $observationPerKunci[self::AWALAN_AWAL . $this->kodeObservation($observation)]
-                    = array_merge($payloadDasar, ['effectiveDate' => $waktuPemeriksaanAwal], $observation);
+                    = array_merge($payloadDasar, ['performerId' => $ihsPerawatPemeriksaAwal, 'effectiveDate' => $waktuPemeriksaanAwal], $observation);
             }
         }
 
@@ -120,9 +138,11 @@ class ObservationUgd extends LangkahKirim
                 continue;
             }
             $waktuPemeriksaanLanjutan = $this->sumberDataUgd->tanggal($jamPemeriksaan, 'Jam pemeriksaan Observasi Lanjutan')->toIso8601String();
+            // Performer = pemeriksa entri (pemeriksaCode; entri lama hanya punya nama → dicari di users), cadangan dokter UGD.
+            $ihsPemeriksaLanjutan = $this->sumberDataUgd->ihsPerawatAtauDokter($dataKunjunganUgd, $this->kodeUserPemeriksa($entriObservasiLanjutan));
             foreach ($this->observationSetVital($entriObservasiLanjutan) as $observation) {
                 $observationPerKunci[self::AWALAN_LANJUTAN . $kunciEntri . '|' . $this->kodeObservation($observation)]
-                    = array_merge($payloadDasar, ['effectiveDate' => $waktuPemeriksaanLanjutan], $observation);
+                    = array_merge($payloadDasar, ['performerId' => $ihsPemeriksaLanjutan, 'effectiveDate' => $waktuPemeriksaanLanjutan], $observation);
             }
         }
 
@@ -130,6 +150,11 @@ class ObservationUgd extends LangkahKirim
             ? " {$jumlahEntriTanpaJam} entri observasi lanjutan dilewati — jam pemeriksaan kosong, lengkapi di EMR." : '';
         $sudahAdaTerkirim = $awalTerkirimKartuLama || $petaIdAwal !== [] || $petaIdLanjutan !== [] || $entriLanjutanKartuLama !== [];
         if ($observationPerKunci === []) {
+            if ($kunciEntriLanjutanDihapusList !== []) {
+                $jumlahEntriDibatalkan = $this->batalkanEntriLanjutanDihapus($konteks, $kunciEntriLanjutanDihapusList);
+
+                return HasilKirim::sukses("{$jumlahEntriDibatalkan} entri observasi lanjutan yang dihapus dibatalkan di SATUSEHAT (entered-in-error)." . $pesanTanpaJam);
+            }
             if ($sudahAdaTerkirim && $jumlahEntriTanpaJam === 0) {
                 return HasilKirim::sudahTerkirim('Tanda vital & observasi lanjutan sudah pernah dikirim.');
             }
@@ -146,7 +171,14 @@ class ObservationUgd extends LangkahKirim
                 $this->pecahPetaUntukDisimpan($petaIdGabungan, $sidikPerKunci, $awalTerkirimKartuLama, $konteks)),
             $sidikGabungan);
 
+        // Pembatalan SESUDAH kirim: peta id yang baru disimpan kirimPerItem ikut dibersihkan dari entri yang dihapus.
+        $jumlahEntriDibatalkan = $kunciEntriLanjutanDihapusList === [] ? 0 : $this->batalkanEntriLanjutanDihapus($konteks, $kunciEntriLanjutanDihapusList);
+        $pesanDibatalkan = $jumlahEntriDibatalkan > 0 ? " {$jumlahEntriDibatalkan} entri observasi lanjutan yang dihapus dibatalkan (entered-in-error)." : '';
+
         if ($hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'] === 0) {
+            if ($jumlahEntriDibatalkan > 0) {
+                return HasilKirim::sukses(ltrim($pesanDibatalkan) . $pesanTanpaJam);
+            }
             if ($hasilPerItem['tanpaIdList'] !== []) {
                 throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Observation (' . implode(', ', $hasilPerItem['tanpaIdList']) . ').');
             }
@@ -157,7 +189,7 @@ class ObservationUgd extends LangkahKirim
             return HasilKirim::sudahTerkirim('Semua tanda vital & observasi lanjutan sudah terkirim.');
         }
 
-        $pesanHasilKirimObservationUgd = 'Tanda vital berhasil dikirim (' . $this->ringkasPerItem($hasilPerItem) . ').' . $pesanTanpaJam;
+        $pesanHasilKirimObservationUgd = 'Tanda vital berhasil dikirim (' . $this->ringkasPerItem($hasilPerItem) . ').' . $pesanDibatalkan . $pesanTanpaJam;
 
         return $jumlahEntriTanpaJam > 0 ? HasilKirim::peringatan($pesanHasilKirimObservationUgd) : HasilKirim::sukses($pesanHasilKirimObservationUgd);
     }
@@ -202,7 +234,17 @@ class ObservationUgd extends LangkahKirim
         $jumlahEntriLanjutanBelum = count(array_diff_key($this->entriObservasiLanjutan($konteks->dataKunjungan), $entriLanjutanTerkirim));
         $jumlahTuntas = $jumlahTerkirim > 0 && $jumlahEntriLanjutanBelum === 0;
 
+        $jumlahEntriPerluBatal = count($this->kunciEntriLanjutanTerkirimYangDihapus($konteks, $this->entriObservasiLanjutan($konteks->dataKunjungan)));
+        $jumlahTuntas = $jumlahTuntas && $jumlahEntriPerluBatal === 0;
+
         $catatanList = [];
+        if ($jumlahEntriPerluBatal > 0) {
+            $catatanList[] = KeadaanKartu::catatan("Perlu dibatalkan: {$jumlahEntriPerluBatal} entri observasi lanjutan dihapus di EMR.", 'peringatan');
+        }
+        $jumlahEntriDibatalkan = count((array) $konteks->satuSehat('observasiLanjutanDibatalkan', []));
+        if ($jumlahEntriDibatalkan > 0) {
+            $catatanList[] = KeadaanKartu::catatan("{$jumlahEntriDibatalkan} entri dibatalkan", 'biasa');
+        }
         if ($jumlahTerkirim > 0) {
             $catatanList[] = KeadaanKartu::catatan("{$jumlahTerkirim} terkirim", 'sukses');
             if ($jumlahEntriLanjutanBelum > 0) {
@@ -409,4 +451,85 @@ class ObservationUgd extends LangkahKirim
 
         return $nilaiPerKey;
     }
+
+    /** Kode user pemeriksa entri Observasi Lanjutan. Entri sebelum 2026-12-20 hanya menyimpan nama → cari nama di users,
+     *  dipakai hanya bila namanya tunggal (nama kembar = tak pasti, biarkan cadangan dokter). */
+    private function kodeUserPemeriksa(array $entriObservasiLanjutan): string
+    {
+        $kodeUserPemeriksa = trim((string) ($entriObservasiLanjutan['pemeriksaCode'] ?? ''));
+        if ($kodeUserPemeriksa !== '') {
+            return $kodeUserPemeriksa;
+        }
+        $namaPemeriksa = trim((string) ($entriObservasiLanjutan['pemeriksa'] ?? ''));
+        if ($namaPemeriksa === '') {
+            return '';
+        }
+
+        return $this->kodeUserPerNama[$namaPemeriksa] ??= (function () use ($namaPemeriksa) {
+            $kodeUserList = DB::table('users')->where('myuser_name', $namaPemeriksa)->limit(2)->pluck('myuser_code');
+
+            return $kodeUserList->count() === 1 ? trim((string) $kodeUserList->first()) : '';
+        })();
+    }
+
+
+    // ───────────────────────────────────────── pembatalan ─────────────────────────────────────────
+
+    /** Kunci entri yang tercatat terkirim (observasiLanjutanIds — kartu lama & peta baru) tapi entrinya sudah tak ada di EMR. */
+    private function kunciEntriLanjutanTerkirimYangDihapus(KonteksKirim $konteks, array $entriObservasiLanjutanUgd): array
+    {
+        $kunciEntriTerkirimList = array_map('strval', array_keys((array) $konteks->satuSehat('observasiLanjutanIds', [])));
+
+        return array_values(array_diff($kunciEntriTerkirimList, array_map('strval', array_keys($entriObservasiLanjutanUgd))));
+    }
+
+    /**
+     * Tiap Observation milik entri yang dihapus → GET, status entered-in-error, PUT utuh. Per entri langsung disimpan
+     * (keluar dari observasiLanjutanIds + peta id/sidik, tercatat di observasiLanjutanDibatalkan) supaya gagal di
+     * tengah tidak membatalkan ulang entri yang sudah beres.
+     */
+    private function batalkanEntriLanjutanDihapus(KonteksKirim $konteks, array $kunciEntriDihapusList): int
+    {
+        $jumlahEntriDibatalkan = 0;
+        foreach ($kunciEntriDihapusList as $kunciEntri) {
+            $observasiLanjutanIds = (array) $konteks->satuSehat('observasiLanjutanIds', []);
+            $idObservationEntriList = array_values(array_filter(array_map('strval', (array) ($observasiLanjutanIds[$kunciEntri] ?? []))));
+            foreach ($idObservationEntriList as $idObservation) {
+                $this->tandaiObservationSalahEntri($idObservation);
+            }
+
+            unset($observasiLanjutanIds[$kunciEntri]);
+            $awalanItemEntri = $kunciEntri . '|';
+            $buangItemEntri = fn(array $petaPerItem) => array_filter($petaPerItem,
+                fn($kunciItem) => !str_starts_with((string) $kunciItem, $awalanItemEntri), ARRAY_FILTER_USE_KEY);
+            $observasiLanjutanDibatalkan = (array) $konteks->satuSehat('observasiLanjutanDibatalkan', []);
+            // Waktu pencatatan pembatalan (bukan tanggal klinis) — sama dengan pola Lab/Laporan Operasi.
+            $observasiLanjutanDibatalkan[$kunciEntri] = ['idList' => $idObservationEntriList, 'waktuBatal' => now()->format('d/m/Y H:i:s')];
+
+            $konteks->simpan([
+                'observasiLanjutanIds' => $observasiLanjutanIds,
+                'observasiLanjutanIdPerKunci' => $buangItemEntri((array) $konteks->satuSehat('observasiLanjutanIdPerKunci', [])),
+                'observasiLanjutanSidikPerKunci' => $buangItemEntri((array) $konteks->satuSehat('observasiLanjutanSidikPerKunci', [])),
+                'observasiLanjutanDibatalkan' => $observasiLanjutanDibatalkan,
+            ]);
+            $jumlahEntriDibatalkan++;
+        }
+
+        return $jumlahEntriDibatalkan;
+    }
+
+    private function tandaiObservationSalahEntri(string $idObservation): void
+    {
+        $observationTersimpan = $this->makeRequest('get', "/Observation/{$idObservation}");
+        if (($observationTersimpan['id'] ?? '') === '') {
+            throw new \RuntimeException("Observation {$idObservation} tidak ditemukan di SATUSEHAT.");
+        }
+        if (($observationTersimpan['status'] ?? '') === 'entered-in-error') {
+            return;
+        }
+        unset($observationTersimpan['meta']);
+        $observationTersimpan['status'] = 'entered-in-error';
+        $this->makeRequest('put', "/Observation/{$idObservation}", $observationTersimpan);
+    }
+
 }

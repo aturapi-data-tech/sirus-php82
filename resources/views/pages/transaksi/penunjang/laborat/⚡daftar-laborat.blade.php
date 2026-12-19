@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Services\SatuSehat\Kirim\Rj\LabRj;
+use App\Services\SatuSehat\Kirim\Ugd\LabUgd;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait;
@@ -198,17 +199,19 @@ new class extends Component {
     }
 
     /**
-     * Status SATUSEHAT paket lab RJ di halaman aktif (checkup_no → kode/label/keterangan).
+     * Status SATUSEHAT paket lab RJ & UGD di halaman aktif (checkup_no → kode/label/keterangan).
+     * checkup_no unik lintas jalur, jadi hasil kedua jalur cukup digabung. RI belum memakai model langkah.
      * Gagal membaca (JSON rusak, DB sibuk) → kosong: daftar tetap tampil tanpa badge.
      */
     #[Computed]
     public function statusSatuSehatList(): array
     {
-        $nomorPaketList = collect($this->rows->items())
-            ->filter(fn($row) => strtoupper((string) ($row->checkup_rjri ?? '')) === 'RJ')
-            ->pluck('checkup_no')->all();
+        $nomorPaketPerJalur = collect($this->rows->items())
+            ->groupBy(fn($row) => strtoupper((string) ($row->checkup_rjri ?? '')))
+            ->map(fn($rowsJalur) => $rowsJalur->pluck('checkup_no')->all());
         try {
-            return app(LabRj::class)->statusPaketList($nomorPaketList);
+            return app(LabRj::class)->statusPaketList($nomorPaketPerJalur->get('RJ', []))
+                + app(LabUgd::class)->statusPaketList($nomorPaketPerJalur->get('UGD', []));
         } catch (\Throwable $e) {
             report($e);
             return [];

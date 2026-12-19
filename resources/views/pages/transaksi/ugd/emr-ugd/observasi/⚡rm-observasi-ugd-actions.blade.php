@@ -10,6 +10,7 @@ use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Support\Ews\EwsDefault;
 use App\Support\Ews\EwsMaster;
 use App\Support\Ews\EwsSkor;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrUGDTrait, WithRenderVersioningTrait;
@@ -51,6 +52,7 @@ new class extends Component {
         'gcs' => '',
         'waktuPemeriksaan' => '',
         'pemeriksa' => '',
+        'pemeriksaCode' => '',   // kode user → IHS performer Observation SATUSEHAT
         // ── EWS ──
         'kesadaran' => '',       // A/C/V/P/U (DEWASA, MEOWS)
         'oksigen' => '',         // ROOM_AIR / O2
@@ -68,7 +70,7 @@ new class extends Component {
     ];
 
     /** Kunci entri yang BUKAN parameter EWS (dirender di baris TTV, bukan baris EWS). */
-    private const KUNCI_TTV = ['cairan', 'tetesan', 'sistolik', 'distolik', 'frekuensiNafas', 'frekuensiNadi', 'suhu', 'spo2', 'gda', 'gcs', 'waktuPemeriksaan', 'pemeriksa', 'alatOksigen'];
+    private const KUNCI_TTV = ['cairan', 'tetesan', 'sistolik', 'distolik', 'frekuensiNafas', 'frekuensiNadi', 'suhu', 'spo2', 'gda', 'gcs', 'waktuPemeriksaan', 'pemeriksa', 'pemeriksaCode', 'alatOksigen'];
 
     public string $ewsVarian = 'DEWASA';
     public ?int $umurHari = null;
@@ -175,7 +177,7 @@ new class extends Component {
             $this->ewsPratinjau = null;
             return;
         }
-        $adaIsi = collect($this->observasiLanjutan)->except(['waktuPemeriksaan', 'pemeriksa', 'cairan', 'tetesan'])->filter(fn($v) => $v !== '' && $v !== null)->isNotEmpty();
+        $adaIsi = collect($this->observasiLanjutan)->except(['waktuPemeriksaan', 'pemeriksa', 'pemeriksaCode', 'cairan', 'tetesan'])->filter(fn($v) => $v !== '' && $v !== null)->isNotEmpty();
         $this->ewsPratinjau = $adaIsi
             ? EwsSkor::hitung($this->ewsVarian, $this->observasiLanjutan, $this->ewsMaster(), $this->umurBulan)
             : null;
@@ -398,6 +400,7 @@ new class extends Component {
         }
 
         $this->observasiLanjutan['pemeriksa'] = auth()->user()->myuser_name ?? '';
+        $this->observasiLanjutan['pemeriksaCode'] = auth()->user()->myuser_code ?? '';
         $this->validate();
 
         // Skor EWS dihitung SEKALI di sini dan disimpan bersama entri.
@@ -409,8 +412,9 @@ new class extends Component {
                 ->addMinutes($hasilEws['frekuensiMenit'])->format('d/m/Y H:i');
         }
 
+        $encounterSatuSehatAda = false;
         try {
-            DB::transaction(function () use ($hasilEws) {
+            DB::transaction(function () use ($hasilEws, &$encounterSatuSehatAda) {
                 // 1. Lock row dulu
                 $this->lockUGDRow($this->rjNo);
 
@@ -455,7 +459,14 @@ new class extends Component {
                 $this->updateJsonUGD($this->rjNo, $data);
                 $this->muatDariDokumen($data);
                 $this->generateIds('observasi_');
+                $encounterSatuSehatAda = !empty($data['satusehat']['encounterId']);
             });
+
+            // Pasien UGD diobservasi berjam-jam SESUDAH TTD dokter — entri baru dikirim lewat antrean (langkah observation
+            // hanya mengirim entri yang belum terkirim). Jeda 120 dtk: entri beruntun terkumpul jadi satu kiriman.
+            if ($encounterSatuSehatAda && !AntreanSatuSehat::jadwalkanKirimUgd((string) $this->rjNo, 'observation', 120)) {
+                $this->dispatch('toast', type: 'warning', message: 'Observasi tersimpan, tapi antrean SATUSEHAT tidak terjangkau — kirim manual lewat menu Kirim Satu Sehat.');
+            }
 
             // 8. Reset form + notify — di luar transaksi
             $this->closeModal();   // riwayat terbaru langsung terlihat di kartu tab EMR
@@ -483,8 +494,9 @@ new class extends Component {
             return;
         }
 
+        $entriPernahTerkirimSatuSehat = false;
         try {
-            DB::transaction(function () use ($waktuPemeriksaan) {
+            DB::transaction(function () use ($waktuPemeriksaan, &$entriPernahTerkirimSatuSehat) {
                 // 1. Lock row dulu
                 $this->lockUGDRow($this->rjNo);
 
@@ -516,12 +528,18 @@ new class extends Component {
                 $this->updateJsonUGD($this->rjNo, $data);
                 $this->muatDariDokumen($data);
                 $this->generateIds('observasi_');
+                // Entri yang sudah terkirim (kunci entri = jam pemeriksaan) → Observation-nya perlu dibatalkan di SATUSEHAT.
+                $entriPernahTerkirimSatuSehat = array_key_exists((string) $waktuPemeriksaan, (array) ($data['satusehat']['observasiLanjutanIds'] ?? []));
             });
 
             // 6. Notify — di luar transaksi
             $this->incrementVersion('modal-observasi-ugd');
             $this->dispatch('refresh-after-ugd.saved');
             $this->dispatch('toast', type: 'success', message: 'Observasi Lanjutan berhasil dihapus.');
+            // Langkah observation membatalkan (entered-in-error) Observation milik entri yang dihapus.
+            if ($entriPernahTerkirimSatuSehat && !AntreanSatuSehat::jadwalkanKirimUgd((string) $this->rjNo, 'observation', 60)) {
+                $this->dispatch('toast', type: 'warning', message: 'Entri ini sudah terkirim ke SATUSEHAT, tapi antrean tidak terjangkau — batalkan lewat menu Kirim Satu Sehat (kartu Observation).');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

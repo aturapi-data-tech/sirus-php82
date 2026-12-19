@@ -12,6 +12,7 @@ use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Services\SatuSehat\Kirim\Rj\RadiologiRj;
+use App\Services\SatuSehat\Kirim\Ugd\RadiologiUgd;
 
 new class extends Component {
     use WithPagination;
@@ -160,15 +161,21 @@ new class extends Component {
     }
 
     /**
-     * Status SATUSEHAT order radiologi RJ di halaman aktif (rad_dtl → kode/label/keterangan).
-     * Gagal membaca → kosong: daftar tetap tampil tanpa badge.
+     * Status SATUSEHAT order radiologi di halaman aktif, PER SUMBER: ['RJ' => [rad_dtl => status], 'UGD' => [...]].
+     * Dipisah per sumber karena rad_dtl RJ (rstxn_rjrads) dan UGD (rstxn_ugdrads) berasal dari tabel berbeda
+     * dan nomornya bisa sama. RI belum memakai model langkah. Gagal membaca → kosong: daftar tampil tanpa badge.
      */
     #[Computed]
     public function statusSatuSehatList(): array
     {
-        $nomorDetailList = collect($this->rows->items())->filter(fn($row) => ($row->src ?? '') === 'RJ')->pluck('dtl_no')->all();
+        $nomorDetailPerSumber = collect($this->rows->items())
+            ->groupBy(fn($row) => (string) ($row->src ?? ''))
+            ->map(fn($rowsSumber) => $rowsSumber->pluck('dtl_no')->all());
         try {
-            return app(RadiologiRj::class)->statusOrderList($nomorDetailList);
+            return [
+                'RJ' => app(RadiologiRj::class)->statusOrderList($nomorDetailPerSumber->get('RJ', [])),
+                'UGD' => app(RadiologiUgd::class)->statusOrderList($nomorDetailPerSumber->get('UGD', [])),
+            ];
         } catch (\Throwable $e) {
             report($e);
             return [];
@@ -417,11 +424,12 @@ new class extends Component {
             return;
         }
 
-        // SATUSEHAT RJ: order yang pernah terkirim → sesudah dihapus, laporannya dicabut lewat antrean.
+        // SATUSEHAT RJ/UGD: order yang pernah terkirim → sesudah dihapus, laporannya dicabut lewat antrean.
         $pernahTerkirim = false;
 
         try {
-            DB::transaction(function () use ($source, $dtlNo, $refNo) {
+            // &$pernahTerkirim: diisi di dalam transaksi, dibaca sesudahnya (tanpa & nilainya hilang — pemicu tak pernah jalan).
+            DB::transaction(function () use ($source, $dtlNo, $refNo, &$pernahTerkirim) {
                 // Hasil ber-TTD-E tidak boleh hilang diam-diam: Buka Kunci (Manager ke atas, tercatat) dulu.
                 $tabelOrder = match ($source) {
                     'RJ' => ['rstxn_rjrads', 'rad_dtl', 'rj_no'],
@@ -441,6 +449,7 @@ new class extends Component {
                     $this->appendAdminLogRJ($refNo, 'Batal Order Radiologi #' . $dtlNo, 'MR');
                 } elseif ($source === 'UGD') {
                     $this->lockUGDRow($refNo);
+                    $pernahTerkirim = app(RadiologiUgd::class)->pernahTerkirim((string) $refNo, (string) $dtlNo);
                     DB::table('rstxn_ugdrads')->where('rad_dtl', $dtlNo)->where('rj_no', $refNo)->delete();
                     $this->appendAdminLogUGD($refNo, 'Batal Order Radiologi #' . $dtlNo, 'MR');
                 } elseif ($source === 'RI') {
@@ -453,8 +462,11 @@ new class extends Component {
             $this->dispatch('toast', type: 'success', message: 'Order radiologi berhasil dibatalkan.');
             unset($this->rows);
 
-            if ($pernahTerkirim && !AntreanSatuSehat::jadwalkanPemicuRj((string) $refNo, 'bacaan-radiologi')) {
+            if ($pernahTerkirim && $source === 'RJ' && !AntreanSatuSehat::jadwalkanPemicuRj((string) $refNo, 'bacaan-radiologi')) {
                 $this->dispatch('toast', type: 'warning', message: 'Pembatalan radiologi di SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tab Capaian SATUSEHAT.', title: 'SATUSEHAT');
+            }
+            if ($pernahTerkirim && $source === 'UGD' && !AntreanSatuSehat::jadwalkanPemicuUgd((string) $refNo, 'bacaan-radiologi')) {
+                $this->dispatch('toast', type: 'warning', message: 'Pembatalan radiologi di SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal UGD.', title: 'SATUSEHAT');
             }
         } catch (\RuntimeException $exception) {
             $this->dispatch('toast', type: 'error', message: $exception->getMessage());
@@ -923,7 +935,7 @@ new class extends Component {
                                             @endif
                                             </div>
                                             @php
-                                                $statusSatuSehat = $row->src === 'RJ' ? ($this->statusSatuSehatList[trim((string) $row->dtl_no)] ?? null) : null;
+                                                $statusSatuSehat = $this->statusSatuSehatList[(string) $row->src][trim((string) $row->dtl_no)] ?? null;
                                                 $varianSatuSehat = match ($statusSatuSehat['kode'] ?? '') {
                                                     'terkirim', 'dikoreksi' => 'success',
                                                     'perluKoreksi' => 'warning',

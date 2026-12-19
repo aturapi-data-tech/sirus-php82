@@ -8,7 +8,6 @@ use Livewire\Component;
 use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
-use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
 
 new class extends Component {
     use EmrUGDTrait;
@@ -33,30 +32,24 @@ new class extends Component {
     private const URUTAN_KIRIM = [
         'encounter', 'kedatangan', 'condition', 'observation', 'head-to-toe', 'procedure', 'medication-request',
         'chief-complaint', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan',
-        'riwayat-perjalanan', 'allergy', 'medication-dispense', 'pemberian-obat', 'lab', 'radiologi',
+        'riwayat-perjalanan', 'allergy', 'medication-dispense', 'pemberian-obat', 'lab', 'radiologi', 'laporan-operasi',
         'clinical-impression', 'penilaian', 'nyeri-kesadaran', 'status-psikologis', 'telaah-resep',
-        'rencana-tindak-lanjut', 'perencanaan-pulang', 'kondisi-pulang', 'encounter-selesai', 'resume-medis',
+        'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'perencanaan-pulang', 'kondisi-pulang', 'encounter-selesai', 'resume-medis',
     ];
 
     /**
-     * Kartu di grid modal (urutan tampil) → nomor bulat di kartu. Langkah yang sudah memakai model langkah
-     * (DaftarLangkahKirim::UGD) dirender kartu umum pages::transaksi.satu-sehat.kartu-kirim; sisanya masih kartu
-     * Volt lama ugd/satu-sehat/⚡kirim-{langkah} sampai tahapnya dipindah. Kartu penutup (Finish, Resume) di bawah.
+     * Kartu di grid modal (urutan tampil) → nomor bulat di kartu. Semua langkah memakai model langkah
+     * (DaftarLangkahKirim::UGD) lewat kartu umum pages::transaksi.satu-sehat.kartu-kirim; kartu Volt lama
+     * ugd/satu-sehat/⚡kirim-* dihapus 2026-12-20. Kartu penutup (Finish, Resume) di bawah grid.
      */
     public const KARTU_GRID = [
         'encounter' => '1', 'kedatangan' => '2', 'condition' => '3', 'observation' => '4', 'head-to-toe' => '4b',
         'procedure' => '5', 'medication-request' => '6', 'chief-complaint' => '7', 'riwayat-penyakit' => '8',
         'riwayat-keluarga' => '9', 'riwayat-pengobatan' => '10', 'riwayat-perjalanan' => '11', 'allergy' => '12',
-        'medication-dispense' => '13', 'pemberian-obat' => '14', 'lab' => '15', 'radiologi' => '16',
+        'medication-dispense' => '13', 'pemberian-obat' => '14', 'lab' => '15', 'radiologi' => '16', 'laporan-operasi' => '16b',
         'clinical-impression' => '17', 'penilaian' => '18', 'nyeri-kesadaran' => '19', 'status-psikologis' => '20',
-        'telaah-resep' => '21', 'rencana-tindak-lanjut' => '22', 'perencanaan-pulang' => '23', 'kondisi-pulang' => '24',
+        'telaah-resep' => '21', 'rencana-tindak-lanjut' => '22', 'permintaan-rawat-inap' => '22b', 'perencanaan-pulang' => '23', 'kondisi-pulang' => '24',
     ];
-
-    /** Langkah ini sudah memakai model langkah (kartu umum + MesinKirim)? */
-    public function pakaiKartuUmum(string $langkah): bool
-    {
-        return DaftarLangkahKirim::ada('UGD', $langkah);
-    }
 
     /** Sisa langkah yang belum dijalankan; kosong = tidak ada rantai berjalan. */
     public array $antrianKirim = [];
@@ -113,18 +106,8 @@ new class extends Component {
 
         $this->langkahAktif = $langkah;
 
-        // Kartu umum → satu event bersama; hanya kartu langkah ini yang mengirim.
-        if ($this->pakaiKartuUmum($langkah)) {
-            $this->dispatch('satusehat.kirim-langkah', jalur: 'UGD', langkah: $langkah, noKunjungan: (string) $this->rjNo);
-            return;
-        }
-
-        if ($langkah === 'encounter-selesai') {
-            $this->dispatch('ss-encounter-ugd.finish', rjNo: $this->rjNo);
-            return;
-        }
-
-        $this->dispatch('ss-' . $langkah . '-ugd.kirim', rjNo: $this->rjNo);
+        // Semua kartu = kartu umum → satu event bersama; hanya kartu langkah ini yang mengirim.
+        $this->dispatch('satusehat.kirim-langkah', jalur: 'UGD', langkah: $langkah, noKunjungan: (string) $this->rjNo);
     }
 
     /**
@@ -292,24 +275,17 @@ new class extends Component {
                      tetangga sebarisnya. --}}
                 <div class="grid items-start max-w-7xl gap-3 mx-auto grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                     @foreach ($this::KARTU_GRID as $langkah => $nomorUrut)
-                        @if ($this->pakaiKartuUmum($langkah))
-                            <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="UGD" :langkah="$langkah" :nomorUrut="$nomorUrut" :noKunjungan="$rjNo"
-                                wire:key="ss-{{ $langkah }}-ugd-{{ $rjNo ?? 'none' }}" />
-                        @else
-                            <livewire:dynamic-component :is="'pages::transaksi.ugd.satu-sehat.kirim-' . $langkah" :rjNo="$rjNo"
-                                wire:key="ss-{{ $langkah }}-ugd-{{ $rjNo ?? 'none' }}" />
-                        @endif
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="UGD" :langkah="$langkah" :nomorUrut="$nomorUrut" :noKunjungan="$rjNo"
+                            wire:key="ss-{{ $langkah }}-ugd-{{ $rjNo ?? 'none' }}" />
                     @endforeach
 
                     {{-- Resume medis dikirim SESUDAH encounter finished (playbook IGD),
                          jadi kartunya paling bawah. Susunan section IGD beda dari RJ. --}}
                     <div class="md:col-span-2 xl:col-span-3 space-y-3">
-                        {{-- Penutup: status encounter jadi finished (dulu tombol Finish di kartu Encounter lama). --}}
-                        @if ($this->pakaiKartuUmum('encounter-selesai'))
-                            <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="UGD" langkah="encounter-selesai" :noKunjungan="$rjNo"
-                                wire:key="ss-encounter-selesai-ugd-{{ $rjNo ?? 'none' }}" />
-                        @endif
-                        <livewire:pages::transaksi.ugd.satu-sehat.kirim-resume-medis :rjNo="$rjNo"
+                        {{-- Penutup: status encounter jadi finished. Di UGD tetap ikut Kirim Semua (perilaku lama UGD). --}}
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="UGD" langkah="encounter-selesai" :noKunjungan="$rjNo"
+                            wire:key="ss-encounter-selesai-ugd-{{ $rjNo ?? 'none' }}" />
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="UGD" langkah="resume-medis" nomorUrut="25" :noKunjungan="$rjNo"
                             wire:key="ss-resume-medis-ugd-{{ $rjNo ?? 'none' }}" />
                     </div>
                 </div>

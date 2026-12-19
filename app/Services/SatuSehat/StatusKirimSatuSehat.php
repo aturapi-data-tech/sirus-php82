@@ -4,10 +4,10 @@ namespace App\Services\SatuSehat;
 
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
 // │ Peta        : — (catatan hasil kirim, bukan resource)
-// │ Jalur       : RJ (UGD/RI menyusul saat layanannya dipindah)
+// │ Jalur       : RJ, UGD (RI menyusul saat layanannya dipindah)
 // │ Arah data   : HasilKirim tiap langkah → RSTXN_SATUSEHAT_KIRIMS (satu baris per jalur+kunjungan+langkah,
 // │               ditimpa) → Monitoring Pengiriman SATUSEHAT, tab Status Kirim
-// │ Dipakai oleh: MesinKirim::jalankan() (kartu, worker, Kirim Ulang), job KirimSatuSehatRj (MENUNGGU/GAGAL akhir)
+// │ Dipakai oleh: MesinKirim::jalankan() (kartu, worker, Kirim Ulang), job KirimSatuSehatRj/Ugd (MENUNGGU/GAGAL akhir)
 // │ Catatan     : TIDAK PERNAH melempar — tabel belum dipasang / Oracle sibuk = dilewati + log.
 // │               Sumber kebenaran "sudah terkirim" tetap node `satusehat` di JSON kunjungan.
 // │               DDL: docs/ddl-satusehat-kirim.sql

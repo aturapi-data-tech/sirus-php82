@@ -7,7 +7,7 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │ Jalur       : UGD
 // │ Arah data   : datadaftarugd_json.anamnesa.keluhanUtama.{keluhanUtama, snomedCode, snomedDisplayEn,
 // │               snomedDisplayId} + rjDate (onset/recorded) + drId → dr_uuid (recorder)
-// │ Menunjuk ke : Patient · Encounter · Practitioner (recorder = dokter UGD)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (recorder = Perawat Penerima (cadangan dokter UGD))
 // │ Urutan kirim: sesudah medication-request
 // │ Simpan key  : satusehat.chiefComplaintId
 // │ Dipakai oleh: kartu umum (jalur UGD), clinical-impression (problem), encounter-selesai (Encounter.diagnosis)
@@ -80,7 +80,7 @@ class ChiefComplaintUgd extends LangkahKirim
             // Playbook IGD 4a, disamakan dgn alur apikesehatan.com (pola RJ 3a):
             'kategori'       => 'chief-complaint',
             'onsetDate'      => $tanggalMasukUgdIso,
-            'recorderId'     => $this->sumberDataUgd->ihsDokter($dataKunjunganUgd),
+            'recorderId'     => $this->sumberDataUgd->ihsPerawatPenerimaAtauDokter($dataKunjunganUgd),
             'note'           => $teksKeluhan,
         ]);
         $chiefComplaintId = (string) ($responsChiefComplaint['id'] ?? '') ?: throw new \RuntimeException('Keluhan utama gagal: respons tanpa id.');

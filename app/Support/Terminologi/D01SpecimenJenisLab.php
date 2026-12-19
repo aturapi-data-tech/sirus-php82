@@ -4,11 +4,11 @@ namespace App\Support\Terminologi;
 
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
 // │ Peta        : 4. Penunjang → Specimen (jenis sampel lab, Specimen.type)
-// │ Jalur       : RJ (sender LabRj); UGD/RI menyusul
+// │ Jalur       : RJ (LabRj), UGD (LabUgd); RI menyusul
 // │ Arah data   : lbmst_clabitems.spesimen_kode + spesimen_display (per item; keputusan user 2026-12-19 — tidak di kategori;
 // │               display hanya untuk dibaca di tabel, kiriman SATUSEHAT tetap memakai display dari helper ini)
 // │               → kosong = darah 119297000 (perilaku lama)
-// │ Dipakai oleh: Master Laborat (tab Mapping item) · App\Services\SatuSehat\Kirim\Rj\LabRj
+// │ Dipakai oleh: Master Laborat (tab Mapping item) · App\Services\SatuSehat\Kirim\Rj\LabRj · App\Services\SatuSehat\Kirim\Ugd\LabUgd
 // │ Catatan     : kode SNOMED dicek aktif di tx.fhir.org 2026-12-19 (semua konsep lama, < edisi 2024).
 // │               Metode pengambilan hanya dikirim untuk darah/serum/plasma (129300006 sudah terbukti diterima);
 // │               jenis lain tanpa collection.method — elemen opsional, lebih aman daripada kode yang belum diuji.

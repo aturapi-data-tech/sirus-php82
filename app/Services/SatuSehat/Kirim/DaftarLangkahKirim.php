@@ -40,15 +40,20 @@ use App\Services\SatuSehat\Kirim\Ugd\EncounterUgd;
 use App\Services\SatuSehat\Kirim\Ugd\HeadToToeUgd;
 use App\Services\SatuSehat\Kirim\Ugd\KedatanganUgd;
 use App\Services\SatuSehat\Kirim\Ugd\KondisiPulangUgd;
+use App\Services\SatuSehat\Kirim\Ugd\LabUgd;
+use App\Services\SatuSehat\Kirim\Ugd\LaporanOperasiUgd;
 use App\Services\SatuSehat\Kirim\Ugd\MedicationDispenseUgd;
 use App\Services\SatuSehat\Kirim\Ugd\MedicationRequestUgd;
 use App\Services\SatuSehat\Kirim\Ugd\NyeriKesadaranUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ObservationUgd;
 use App\Services\SatuSehat\Kirim\Ugd\PemberianObatUgd;
 use App\Services\SatuSehat\Kirim\Ugd\PenilaianUgd;
+use App\Services\SatuSehat\Kirim\Ugd\PermintaanRawatInapUgd;
+use App\Services\SatuSehat\Kirim\Ugd\RadiologiUgd;
 use App\Services\SatuSehat\Kirim\Ugd\PerencanaanPulangUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ProcedureUgd;
 use App\Services\SatuSehat\Kirim\Ugd\RencanaTindakLanjutUgd;
+use App\Services\SatuSehat\Kirim\Ugd\ResumeMedisUgd;
 use App\Services\SatuSehat\Kirim\Ugd\RiwayatKeluargaUgd;
 use App\Services\SatuSehat\Kirim\Ugd\RiwayatPengobatanUgd;
 use App\Services\SatuSehat\Kirim\Ugd\RiwayatPenyakitUgd;
@@ -115,15 +120,20 @@ final class DaftarLangkahKirim
         'allergy' => AllergyUgd::class,
         'medication-dispense' => MedicationDispenseUgd::class,
         'pemberian-obat' => PemberianObatUgd::class,
+        'lab' => LabUgd::class,
+        'radiologi' => RadiologiUgd::class,
+        'laporan-operasi' => LaporanOperasiUgd::class,
         'clinical-impression' => ClinicalImpressionUgd::class,
         'penilaian' => PenilaianUgd::class,
         'nyeri-kesadaran' => NyeriKesadaranUgd::class,
         'status-psikologis' => StatusPsikologisUgd::class,
         'telaah-resep' => TelaahResepUgd::class,
         'rencana-tindak-lanjut' => RencanaTindakLanjutUgd::class,
+        'permintaan-rawat-inap' => PermintaanRawatInapUgd::class,
         'perencanaan-pulang' => PerencanaanPulangUgd::class,
         'kondisi-pulang' => KondisiPulangUgd::class,
         'encounter-selesai' => EncounterSelesaiUgd::class,
+        'resume-medis' => ResumeMedisUgd::class,
     ];
 
     public static function ada(string $jalur, string $namaLangkah): bool

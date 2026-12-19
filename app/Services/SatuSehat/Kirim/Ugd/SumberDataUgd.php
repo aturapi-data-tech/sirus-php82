@@ -58,6 +58,15 @@ final class SumberDataUgd implements SumberDataKunjungan
     }
 
     /** PPA perawat lewat kode user (users.myuser_ihs) → cadangan IHS dokter UGD, supaya kiriman tidak gagal. */
+    /**
+     * PPA sisi perawat SOAP UGD = Perawat Penerima (TTD tab Pengkajian Perawat UGD, perawatPenerimaCode) — konsep sama
+     * dengan RJ (SumberDataRj::ihsPerawatAtauDokter, keputusan user 2026-12-19/20). Belum TTD / belum ber-IHS → dokter UGD.
+     */
+    public function ihsPerawatPenerimaAtauDokter(array $dataKunjungan): string
+    {
+        return $this->ihsPerawatAtauDokter($dataKunjungan, (string) ($dataKunjungan['anamnesa']['pengkajianPerawatan']['perawatPenerimaCode'] ?? ''));
+    }
+
     public function ihsPerawatAtauDokter(array $dataKunjungan, string $kodeUserPerawat): string
     {
         return IhsPetugas::dariKodeUser($kodeUserPerawat) ?: $this->ihsDokter($dataKunjungan);

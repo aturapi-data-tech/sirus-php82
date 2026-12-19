@@ -27,6 +27,7 @@ use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Support\Terminologi\E01MedicationKfa;
 use App\Support\Terminologi\E02MedicationCompoundKfa;
+use App\Support\Terminologi\E03MedicationRequestItem;
 
 /**
  * Resep obat UGD. Non-racikan = satu MedicationRequest per obat ber-KFA; racikan = compound bila SEMUA
@@ -83,7 +84,18 @@ class MedicationRequestUgd extends LangkahKirim
         $obatTanpaKfa = 0;
         $obatList = E01MedicationKfa::nonRacikanList($dataKunjunganUgd, $obatTanpaKfa);
         $racikanList = E02MedicationCompoundKfa::grupList($dataKunjunganUgd);
-        $itemPerKunci = $this->itemResepPerKunci($konteks->noKunjungan, $obatList, $racikanList);
+        // Nomor item (prescription-item) STABIL: item terkirim memakai nomor tersimpan (data lama disusun ulang),
+        // item baru melanjutkan dari nomor terbesar — nomor yang sudah terpakai tak pernah dibagikan lagi.
+        $itemTersimpanList = E03MedicationRequestItem::lengkapiNomor($itemTersimpanList, $dataKunjunganUgd);
+        $nomorPerIdSatuSehat = array_column($itemTersimpanList, 'nomor', 'id');
+        $nomorPerKunciItem = [];
+        foreach ($petaIdMedicationRequestPerItem as $kunciItem => $idSatuSehat) {
+            if (isset($nomorPerIdSatuSehat[$idSatuSehat])) {
+                $nomorPerKunciItem[(string) $kunciItem] = (int) $nomorPerIdSatuSehat[$idSatuSehat];
+            }
+        }
+        $itemPerKunci = $this->itemResepPerKunci($konteks->noKunjungan, $obatList, $racikanList, $nomorPerKunciItem,
+            E03MedicationRequestItem::nomorBerikutnya($itemTersimpanList));
         $racikanGagalList = [];
         foreach ($racikanList as $grupRacikan) {
             if (!$grupRacikan['siap']) {
@@ -160,18 +172,22 @@ class MedicationRequestUgd extends LangkahKirim
     /**
      * Semua item resep yang siap dikirim, berkunci STABIL: `nonRacikan:{productId}` / `racikan:{noRacikan}`
      * (obat sama diresepkan dua kali → akhiran #2). Isinya: potongan payload + ringkasan untuk peta dispense.
-     * Nomor item racikan = jumlah non-racikan + urutan racikan (kartu lama: jumlah id yang SUDAH didapat + 1 —
-     * sama selama semua non-racikan dijawab ber-id; versi ini tak bergeser saat kirim ulang melanjutkan sisa).
+     * Nomor item (`{noKunjungan}-{nomor}`) BUKAN posisi di daftar: item terkirim memakai nomor tersimpannya
+     * ($nomorPerKunciItem), item baru mendapat $nomorBerikutnya dan seterusnya (non-racikan dulu, lalu racikan).
+     * Kunjungan yang belum pernah dikirim → 1, 2, 3, … sama persis dengan penomoran posisi sebelumnya.
+     * Dulu nomor = posisi, sehingga obat yang ditambahkan sesudah racikan terkirim bisa mendapat nomor racikan itu.
      *
      * @return array<string, array{payload: array, ringkas: array}>
      */
-    private function itemResepPerKunci(string $noKunjungan, array $obatList, array $racikanList): array
+    private function itemResepPerKunci(string $noKunjungan, array $obatList, array $racikanList, array $nomorPerKunciItem, int $nomorBerikutnya): array
     {
         $itemPerKunci = [];
         $jumlahPerKunci = [];
-        foreach ($obatList as $urutanObat => $obat) {
-            $itemId = "{$noKunjungan}-" . ($urutanObat + 1);
-            $itemPerKunci[$this->kunciUnik('nonRacikan:' . $obat['productId'], $jumlahPerKunci)] = [
+        foreach ($obatList as $obat) {
+            $kunciItem = $this->kunciUnik('nonRacikan:' . $obat['productId'], $jumlahPerKunci);
+            $nomorItem = $nomorPerKunciItem[$kunciItem] ?? $nomorBerikutnya++;
+            $itemId = "{$noKunjungan}-{$nomorItem}";
+            $itemPerKunci[$kunciItem] = [
                 'payload' => [
                     'registrationId' => $obat['code'], 'medContainedId' => "med-{$itemId}",
                     'medicationCode' => $obat['code'], 'medicationDisplay' => $obat['display'],
@@ -181,20 +197,21 @@ class MedicationRequestUgd extends LangkahKirim
                     'dosageInstruction' => $obat['signa'] !== '' ? [['text' => $obat['signa']]] : [],
                     'dispenseRequest' => [], 'reasonReference' => [],
                 ],
-                'ringkas' => ['jenis' => 'nonRacikan', 'kunci' => $obat['productId'], 'kode' => $obat['code'], 'display' => $obat['display'], 'qty' => $obat['qty']],
+                'ringkas' => ['jenis' => 'nonRacikan', 'kunci' => $obat['productId'], 'kode' => $obat['code'], 'display' => $obat['display'], 'qty' => $obat['qty'], 'nomor' => $nomorItem],
             ];
         }
 
         // Racikan: campurannya tak punya kode KFA; yang ber-KFA tiap bahannya. Grup yang bahannya tak lengkap
         // TIDAK dikirim (dilaporkan pemanggil).
-        $urutanRacikan = 0;
         foreach ($racikanList as $grupRacikan) {
             if (!$grupRacikan['siap']) {
                 continue;
             }
-            $itemId = "{$noKunjungan}-" . (count($obatList) + (++$urutanRacikan));
+            $kunciItem = $this->kunciUnik('racikan:' . $grupRacikan['noRacikan'], $jumlahPerKunci);
+            $nomorItem = $nomorPerKunciItem[$kunciItem] ?? $nomorBerikutnya++;
+            $itemId = "{$noKunjungan}-{$nomorItem}";
             $namaRacikan = 'Racikan ' . $grupRacikan['noRacikan'] . ' (' . $grupRacikan['jumlahBahan'] . ' bahan)';
-            $itemPerKunci[$this->kunciUnik('racikan:' . $grupRacikan['noRacikan'], $jumlahPerKunci)] = [
+            $itemPerKunci[$kunciItem] = [
                 'payload' => [
                     'registrationId' => "RACIKAN-{$itemId}", 'medContainedId' => "med-{$itemId}",
                     'medicationCode' => '', 'medicationDisplay' => $namaRacikan,
@@ -203,7 +220,7 @@ class MedicationRequestUgd extends LangkahKirim
                     'prescriptionItemId' => $itemId,
                     'dosageInstruction' => [], 'dispenseRequest' => [], 'reasonReference' => [],
                 ],
-                'ringkas' => ['jenis' => 'racikan', 'kunci' => $grupRacikan['noRacikan'], 'kode' => '', 'display' => $namaRacikan, 'qty' => 1],
+                'ringkas' => ['jenis' => 'racikan', 'kunci' => $grupRacikan['noRacikan'], 'kode' => '', 'display' => $namaRacikan, 'qty' => 1, 'nomor' => $nomorItem],
             ];
         }
 

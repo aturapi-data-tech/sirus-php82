@@ -10,7 +10,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (assessor)
 // │               · Condition (problem)
 // │ Urutan kirim: sesudah Encounter dan Condition (problem merujuk id Condition)
-// │ Dipakai oleh: rj|ugd/satu-sehat/⚡kirim-clinical-impression, rj|ri/⚡kirim-prognosis,
+// │ Dipakai oleh: Kirim/Rj|Ugd (langkah clinical-impression), rj|ri/⚡kirim-prognosis,
 // │               rj|ugd|ri/⚡kirim-riwayat-perjalanan, ri/⚡kirim-cppt
 // │ Catatan     : belum memakai kode TK000056 (ceklis IGD-14 / RI-12)
 // └─────────────────────────────────────────────────────────────────────────

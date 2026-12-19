@@ -6,6 +6,7 @@ use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrUGDTrait, WithRenderVersioningTrait;
@@ -232,6 +233,7 @@ new class extends Component {
 
             // 6. Notify — di luar transaksi
             $this->afterSave('Diagnosis berhasil ditambahkan.');
+            $this->jadwalkanDiagnosaSatuSehat();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -441,6 +443,22 @@ new class extends Component {
     /* ===============================
      | HELPERS
      =============================== */
+    /**
+     * SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS di .env): ICD-10 baru → Condition UGD dikirim. Ditunda
+     * 3 menit supaya beberapa kode yang ditambahkan beruntun terkirim sekali (job membaca data terakhir). Hanya
+     * bila Encounter sudah terkirim — sebelum itu Condition ikut pemicu TTD Dokter UGD.
+     */
+    private function jadwalkanDiagnosaSatuSehat(): void
+    {
+        $encounterId = (string) ($this->findDataUGD($this->rjNo)['satusehat']['encounterId'] ?? '');
+        if ($encounterId === '') {
+            return;
+        }
+        if (!AntreanSatuSehat::jadwalkanKirimUgd((string) $this->rjNo, 'condition', 180)) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis diagnosa SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim Diagnosa lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+        }
+    }
+
     private function afterSave(string $message): void
     {
         $this->incrementVersion('modal-diagnosis-ugd');

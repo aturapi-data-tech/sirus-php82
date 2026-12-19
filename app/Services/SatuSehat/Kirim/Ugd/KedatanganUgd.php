@@ -8,7 +8,7 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │ Arah data   : datadaftarugd_json.anamnesa.pengkajianPerawatan — saranaTransportasiId/Desc/Ket (3a),
 // │               caraMasukIgd ('Rujuk' = membawa surat pengantar, 3b), tingkatKegawatan P1–P3 (kosong → saran
 // │               Screening screening.triaseSaran, 3c) → C06ObservationKedatanganIgd; waktu = jamDatang, cadangan rj_date
-// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = dokter UGD)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = Perawat Penerima (cadangan dokter UGD))
 // │ Urutan kirim: sesudah Encounter (kedua)
 // │ Simpan key  : satusehat.kedatanganIds = [transportasi|suratRujukan|triase => id] · kedatanganSidik = [jenis => sidik]
 // │ Dipakai oleh: kartu umum (jalur UGD)
@@ -76,7 +76,7 @@ class KedatanganUgd extends LangkahKirim
         }
 
         $ihsPasien = $this->sumberDataUgd->ihsPasien($dataKunjunganUgd) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataUgd->ihsDokter($dataKunjunganUgd);
+        $ihsPerawatPenerima = $this->sumberDataUgd->ihsPerawatPenerimaAtauDokter($dataKunjunganUgd);
         $jamDatang = trim((string) ($dataKunjunganUgd['anamnesa']['pengkajianPerawatan']['jamDatang'] ?? ''));
         $waktuDatang = ($jamDatang !== ''
             ? $this->sumberDataUgd->tanggal($jamDatang, 'Jam datang (Pengkajian Perawat)')
@@ -89,7 +89,7 @@ class KedatanganUgd extends LangkahKirim
             $observation = [
                 'patientId'     => $ihsPasien,
                 'encounterId'   => $encounterId,
-                'performerId'   => $ihsDokter,
+                'performerId'   => $ihsPerawatPenerima,
                 'effectiveDate' => $waktuDatang,
                 'issued'        => $waktuDatang,
                 'category'      => C03ObservationNyeriKesadaran::surveyCategory(),

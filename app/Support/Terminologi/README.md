@@ -46,6 +46,7 @@ nomor berikutnya, tambahkan barisnya di bawah, dan pasang blok keterangan `┌�
 | `C11ClinicalImpressionPrognosis` | ClinicalImpression | Pilihan prognosis EMR → SNOMED |
 | **D. Penunjang** | | |
 | `D01SpecimenJenisLab` | Specimen | Jenis spesimen lab (SNOMED) dari master item `lbmst_clabitems.spesimen_kode` (kosong = darah); metode tusuk hanya untuk darah/serum/plasma |
+| `D02ObservationSatuanLab` | Observation | Satuan hasil lab `lbmst_clabitems.unit_desc` → kode UCUM yang diterima SATUSEHAT (MG/DL→mg/dL, mL/L→[ppth], /Lp→/[HPF], kosong→{ratio}); diuji staging 2026-12-20 |
 | **E. Obat** | | |
 | `E01MedicationKfa` | Medication | Obat non-racikan e-resep → kode KFA dari master obat |
 | `E02MedicationCompoundKfa` | Medication | Racikan e-resep → `ingredient[]` KFA per bahan |

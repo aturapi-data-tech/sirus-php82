@@ -43,6 +43,7 @@ use App\Support\HasilLab;
 use App\Support\PenanggungJawabPenunjang;
 use App\Support\OracleLob;
 use App\Support\Terminologi\D01SpecimenJenisLab;
+use App\Support\Terminologi\D02ObservationSatuanLab;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -782,8 +783,14 @@ class LabRj extends LangkahKirim
         // Nilai yang dikirim = hasil × unit_convert, sama dengan yang dibaca dokter di layar.
         $nilaiKirim = HasilLab::nilaiKirim($hasilPemeriksaan, $itemLab->unit_convert ?? null, $itemLab->lowhigh_status ?? null);
         if ($nilaiKirim !== null) {
-            $satuan = trim((string) ($itemLab->unit_desc ?? '')) ?: '1';
-            $payloadObservationLab['valueQuantity'] = ['value' => $nilaiKirim, 'unit' => $satuan, 'system' => 'http://unitsofmeasure.org', 'code' => $satuan];
+            // unit = teks master (tampilan); code = kode UCUM yang diterima SATUSEHAT ("MG/DL" ditolak 10012).
+            $satuanMaster = trim((string) ($itemLab->unit_desc ?? ''));
+            $payloadObservationLab['valueQuantity'] = [
+                'value' => $nilaiKirim,
+                'unit' => $satuanMaster !== '' ? $satuanMaster : D02ObservationSatuanLab::TANPA_SATUAN,
+                'system' => D02ObservationSatuanLab::SISTEM,
+                'code' => D02ObservationSatuanLab::kodeUcum($satuanMaster),
+            ];
         } else {
             $payloadObservationLab['valueString'] = $hasilPemeriksaan;
         }

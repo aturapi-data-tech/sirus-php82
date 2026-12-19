@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RI · UGD (pemberian obat)
 // │ Arah data   : observasi.obatDanCairan · observasi.pemakaianOksigen · observasi.pengeluaranCairan
 // │               → rute/dosis MedicationAdministration, Observation oksigen & output
-// │ Dipakai oleh: ri/satu-sehat/⚡kirim-observasi-lanjutan, ugd/⚡kirim-pemberian-obat,
+// │ Dipakai oleh: ri/satu-sehat/⚡kirim-observasi-lanjutan, Kirim/Ugd (langkah pemberian-obat),
 // │               Z01TampilanCodingObservasi
 // └─────────────────────────────────────────────────────────────────────────
 

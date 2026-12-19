@@ -7,7 +7,7 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │ Jalur       : UGD
 // │ Arah data   : anamnesa.riwayatPengobatan.obatList[] (baris dari App\Support\RiwayatPengobatan, KFA dari
 // │               master obat, diisi di Coding SATUSEHAT UGD) + rjDate + IHS dokter UGD (dr_uuid)
-// │ Menunjuk ke : Patient · Encounter · Practitioner (informationSource = dokter UGD)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (informationSource = Perawat Penerima (cadangan dokter UGD))
 // │ Urutan kirim: sesudah riwayat-keluarga
 // │ Simpan key  : satusehat.riwayatPengobatanIds = [productId => id]
 // │ Dipakai oleh: kartu umum (jalur UGD)
@@ -67,7 +67,7 @@ class RiwayatPengobatanUgd extends LangkahKirim
 
         $ihsPasien = $this->sumberDataUgd->ihsPasien($konteks->dataKunjungan) ?: throw new \DomainException('Patient IHS Number kosong.');
         // Kartu lama: dr_uuid dokter UGD, boleh kosong (builder yang memutuskan).
-        $ihsDokterUgd = $this->sumberDataUgd->ihsDokter($konteks->dataKunjungan);
+        $ihsPerawatPenerimaUgd = $this->sumberDataUgd->ihsPerawatPenerimaAtauDokter($konteks->dataKunjungan);
         $waktuIso = $this->sumberDataUgd->tanggal((string) ($konteks->dataKunjungan['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)')->toIso8601String();
 
         $gagalList = [];
@@ -83,7 +83,7 @@ class RiwayatPengobatanUgd extends LangkahKirim
                     'namaObat'       => $namaObat,
                     'aturanPakai'    => $obatRiwayatPengobatan['aturanPakai'] ?? '',
                     'waktuIso'       => $waktuIso,
-                    'practitionerId' => $ihsDokterUgd,
+                    'practitionerId' => $ihsPerawatPenerimaUgd,
                 ]);
                 if (empty($responsMedicationStatement['id'])) {
                     $gagalList[] = $namaObat . ' (respons tanpa id)';

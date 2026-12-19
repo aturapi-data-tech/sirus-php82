@@ -26,6 +26,7 @@ use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Support\RiwayatPenyakitPribadi;
 use App\Support\RiwayatPenyakitKeluarga;
 use App\Support\RiwayatPengobatan;
@@ -567,6 +568,12 @@ new class extends Component {
             $this->dispatch('ugd-satu-sehat.refresh', rjNo: (string) $this->rjNo);
             $this->dispatch('refresh-after-ugd.saved');
             $this->dispatch('coding-fhir-ugd.tersimpan', berhasil: true);
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): kode SNOMED/KFA baru terpasang → keluhan, riwayat,
+            // alergi UGD. Simpan senyap tanpa perubahan kode sudah berhenti di atas, jadi tidak menaruh apa pun.
+            if (!AntreanSatuSehat::jadwalkanPemicuUgd((string) $this->rjNo, 'simpan-coding')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\Throwable $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan coding: ' . $e->getMessage());
             $this->dispatch('coding-fhir-ugd.tersimpan', berhasil: false);

@@ -11,7 +11,7 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │                                    criticality = keparahan
 // │               "Ada" tanpa daftar tapi punya kode tunggal LAMA (snomedCode) → dikirim seperti dulu
 // │               + rjDate (onset) + drId → dr_uuid (recorder, WAJIB)
-// │ Menunjuk ke : Patient · Encounter · Practitioner (recorder = dokter UGD)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (recorder = Perawat Penerima (cadangan dokter UGD))
 // │ Urutan kirim: sesudah riwayat-perjalanan
 // │ Simpan key  : satusehat.allergyId (pernyataan tunggal) · allergyIds[jenis:kode] (daftar alergen)
 // │ Dipakai oleh: kartu umum (jalur UGD; modal SATUSEHAT + layar Coding SATUSEHAT mode pratinjau)
@@ -64,7 +64,7 @@ class AllergyUgd extends LangkahKirim
         $dataKunjunganUgd = $konteks->dataKunjungan;
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
         $ihsPasien = $this->sumberDataUgd->ihsPasien($dataKunjunganUgd) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataUgd->ihsDokter($dataKunjunganUgd) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong — lengkapi di master dokter.');
+        $ihsPerawatPenerima = $this->sumberDataUgd->ihsPerawatPenerimaAtauDokter($dataKunjunganUgd) ?: throw new \DomainException('IHS perawat penerima & dokter UGD kosong — isi IHS perawat di User Control atau dr_uuid di master dokter.');
 
         $rencanaKirimAlergiUgd = $this->rencanaKirim($dataKunjunganUgd);
         $alergi = $rencanaKirimAlergiUgd['alergi'];
@@ -86,7 +86,7 @@ class AllergyUgd extends LangkahKirim
             $responsAllergyIntolerance = $this->createAllergyIntolerance([
                 'patientId'   => $ihsPasien,
                 'encounterId' => $encounterId,
-                'recorderId'  => $ihsDokter,
+                'recorderId'  => $ihsPerawatPenerima,
                 'code'        => $kodeSnomed,
                 'display'     => $alergi['snomedDisplayEn'] ?? ($alergi['snomedDisplayId'] ?? $alergiTeks),
                 // "Tidak ada alergi" (mis. 716186003) = pernyataan TIADA alergi → type & criticality DIHILANGKAN
@@ -118,7 +118,7 @@ class AllergyUgd extends LangkahKirim
                 $responsAllergyIntolerance = $this->createAllergyIntolerance([
                     'patientId'   => $ihsPasien,
                     'encounterId' => $encounterId,
-                    'recorderId'  => $ihsDokter,
+                    'recorderId'  => $ihsPerawatPenerima,
                     'codeSystem'  => $alergen['sistem'] ?? AlergiAlergen::SISTEM_SNOMED,
                     'code'        => $alergen['kode'] ?? '',
                     'display'     => ($alergen['display'] ?? '') ?: $namaAlergen,

@@ -7,7 +7,7 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │ Jalur       : UGD
 // │ Arah data   : datadaftarugd_json.anamnesa.statusPsikologis (toggle EMR) → C04ObservationStatusPsikologis::aktif():
 // │               satu Observation per status dicentang; catatan dari sebutstatusPsikologis. OPSIONAL.
-// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = dokter UGD)
+// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = Perawat Penerima (cadangan dokter UGD))
 // │ Urutan kirim: sesudah nyeri-kesadaran
 // │ Simpan key  : satusehat.statusPsikologisIds = [kunci status => id]
 // │ Dipakai oleh: kartu umum (jalur UGD)
@@ -71,7 +71,7 @@ class StatusPsikologisUgd extends LangkahKirim
         }
 
         $ihsPasien = $this->sumberDataUgd->ihsPasien($dataKunjunganUgd) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataUgd->ihsDokter($dataKunjunganUgd);
+        $ihsPerawatPenerima = $this->sumberDataUgd->ihsPerawatPenerimaAtauDokter($dataKunjunganUgd);
         $waktuPemeriksaan = $this->sumberDataUgd->tanggal((string) ($dataKunjunganUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)')->toIso8601String();
         $catatanStatusPsikologis = trim((string) ($statusPsikologis['sebutstatusPsikologis'] ?? ''));
 
@@ -81,7 +81,7 @@ class StatusPsikologisUgd extends LangkahKirim
                 $responsObservationStatusPsikologis = $this->createObservation([
                     'patientId'     => $ihsPasien,
                     'encounterId'   => $encounterId,
-                    'performerId'   => $ihsDokter,
+                    'performerId'   => $ihsPerawatPenerima,
                     'effectiveDate' => $waktuPemeriksaan,
                     'category'      => [['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/observation-category', 'code' => 'survey', 'display' => 'Survey']]]],
                     'code'          => C04ObservationStatusPsikologis::CODE,

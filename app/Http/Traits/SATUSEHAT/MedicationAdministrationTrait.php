@@ -10,7 +10,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Menunjuk ke : Patient (subject) · Encounter (context) · MedicationRequest (request)
 // │               · Practitioner (performer.actor) · Organization (Medication.manufacturer)
 // │ Urutan kirim: sesudah Encounter (dan MedicationRequest bila ada)
-// │ Dipakai oleh: ri/satu-sehat/⚡kirim-observasi-lanjutan, ugd/satu-sehat/⚡kirim-pemberian-obat
+// │ Dipakai oleh: ri/satu-sehat/⚡kirim-observasi-lanjutan, Kirim/Ugd (langkah pemberian-obat)
 // │ Terminologi : C07ObservationLanjutanRi
 // └─────────────────────────────────────────────────────────────────────────
 
