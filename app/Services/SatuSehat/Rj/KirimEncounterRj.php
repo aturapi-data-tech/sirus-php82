@@ -79,6 +79,13 @@ class KirimEncounterRj extends LayananKirimRj
         $locationId = $this->ihsPoli((string) ($dataRJ['poliId'] ?? ''));
 
         if ($patientId === '') {
+            // Pencarian/pendaftaran IHS gagal karena gangguan (jaringan, token, server Kemkes, simpan ke SIRUS)
+            // → sementara, antrean mencoba ulang. Status lain (NIK tak valid, data kurang, nama beda, dst.) =
+            // masalah data → berhenti, tunggu diperbaiki di Master Pasien.
+            if (($hasilIhs['status'] ?? null) === IhsPasienSatuSehat::GAGAL) {
+                return HasilKirim::gagalSementara('Patient IHS Number belum didapat — ' . $hasilIhs['pesan']);
+            }
+
             return HasilKirim::gagal('Patient IHS Number kosong. ' . ($hasilIhs['pesan'] ?? 'Daftarkan pasien ke SATUSEHAT dulu via Master Pasien.'));
         }
         if ($practitionerId === '') {
