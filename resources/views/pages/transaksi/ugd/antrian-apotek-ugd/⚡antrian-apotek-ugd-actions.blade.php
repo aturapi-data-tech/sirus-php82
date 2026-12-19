@@ -7,9 +7,10 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
+use App\Http\Traits\Concerns\WithTtdTelaahPerwakilanTrait;
 
 new class extends Component {
-    use EmrUGDTrait, WithRenderVersioningTrait;
+    use EmrUGDTrait, WithRenderVersioningTrait, WithTtdTelaahPerwakilanTrait;
 
     public ?string $rjNo = null;
     public bool $isFormLocked = false;
@@ -168,13 +169,20 @@ new class extends Component {
             return;
         }
 
+        $this->stempelTelaahResep($this->stempelPenggunaLogin(), null);
+    }
+
+    /** Tulis stempel TTD-E Telaah Resep: atas nama $penanggungJawab; $diwakilkanOleh terisi bila lewat perwakilan. */
+    protected function stempelTelaahResep(array $penanggungJawab, ?array $diwakilkanOleh): void
+    {
+
         if (isset($this->telaahResep['penanggungJawab'])) {
             $this->dispatch('toast', type: 'info', message: 'TTD-E Telaah Resep sudah dilakukan oleh ' . $this->telaahResep['penanggungJawab']['userLog']);
             return;
         }
 
         try {
-            DB::transaction(function () {
+            DB::transaction(function () use ($penanggungJawab, $diwakilkanOleh) {
                 $this->lockUGDRow($this->rjNo);
 
                 $data = $this->findDataUGD($this->rjNo) ?? [];
@@ -184,18 +192,14 @@ new class extends Component {
 
                 $data['telaahResep'] = array_replace($this->defaultTelaahResep(), $this->telaahResep ?? []);
                 $data['telaahObat'] = array_replace($this->defaultTelaahObat(), $this->telaahObat ?? []); // satu tampilan, satu simpan
-                $data['telaahResep']['penanggungJawab'] = [
-                    'userLog' => auth()->user()->myuser_name,
-                    'userLogCode' => auth()->user()->myuser_code,
-                    'userLogDate' => Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s'),
-                ];
+                $data['telaahResep']['penanggungJawab'] = $this->stempelDenganPerwakilan($penanggungJawab, $diwakilkanOleh);
 
                 $this->updateJsonUGD($this->rjNo, $data);
                 $this->gantiStateDariDb($data, 'telaahObat');
             });
 
             $this->incrementVersion('modal-telaah-apotek-ugd');
-            $this->dispatch('toast', type: 'success', message: 'TTD-E Telaah Resep berhasil disimpan.');
+            $this->dispatch('toast', type: 'success', message: $this->pesanTtdBerhasil('Telaah Resep', $penanggungJawab, $diwakilkanOleh));
             $this->afterSave();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -244,13 +248,20 @@ new class extends Component {
             return;
         }
 
+        $this->stempelTelaahObat($this->stempelPenggunaLogin(), null);
+    }
+
+    /** Tulis stempel TTD-E Telaah Obat: atas nama $penanggungJawab; $diwakilkanOleh terisi bila lewat perwakilan. */
+    protected function stempelTelaahObat(array $penanggungJawab, ?array $diwakilkanOleh): void
+    {
+
         if (isset($this->telaahObat['penanggungJawab'])) {
             $this->dispatch('toast', type: 'info', message: 'TTD-E Telaah Obat sudah dilakukan oleh ' . $this->telaahObat['penanggungJawab']['userLog']);
             return;
         }
 
         try {
-            DB::transaction(function () {
+            DB::transaction(function () use ($penanggungJawab, $diwakilkanOleh) {
                 $this->lockUGDRow($this->rjNo);
 
                 $data = $this->findDataUGD($this->rjNo) ?? [];
@@ -260,24 +271,31 @@ new class extends Component {
 
                 $data['telaahResep'] = array_replace($this->defaultTelaahResep(), $this->telaahResep ?? []); // satu tampilan, satu simpan
                 $data['telaahObat'] = array_replace($this->defaultTelaahObat(), $this->telaahObat ?? []);
-                $data['telaahObat']['penanggungJawab'] = [
-                    'userLog' => auth()->user()->myuser_name,
-                    'userLogCode' => auth()->user()->myuser_code,
-                    'userLogDate' => Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s'),
-                ];
+                $data['telaahObat']['penanggungJawab'] = $this->stempelDenganPerwakilan($penanggungJawab, $diwakilkanOleh);
 
                 $this->updateJsonUGD($this->rjNo, $data);
                 $this->gantiStateDariDb($data, 'telaahResep');
             });
 
             $this->incrementVersion('modal-telaah-apotek-ugd');
-            $this->dispatch('toast', type: 'success', message: 'TTD-E Telaah Obat berhasil disimpan.');
+            $this->dispatch('toast', type: 'success', message: $this->pesanTtdBerhasil('Telaah Obat', $penanggungJawab, $diwakilkanOleh));
             $this->afterSave();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal TTD-E: ' . $e->getMessage());
         }
+    }
+
+    /* TTD-E PERWAKILAN — logika di WithTtdTelaahPerwakilanTrait */
+    protected function izinTtdPerwakilan(): string
+    {
+        return 'ugd.antrian-apotek.ttdTelaahPerwakilan';
+    }
+
+    protected function namaModalTtdPerwakilan(): string
+    {
+        return 'ttd-perwakilan-telaah-ugd';
     }
 
     public function closeTelaah(): void
@@ -740,7 +758,7 @@ new class extends Component {
                     @if ($ttdResep)
                         <span class="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300">
                             <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>
-                            <span>Resep: <strong>TTD-E</strong> {{ $ttdResep['userLog'] }} · {{ $ttdResep['userLogDate'] }}</span>
+                            <span>Resep: <strong>TTD-E</strong> {{ $ttdResep['userLog'] }} · {{ $ttdResep['userLogDate'] }}@if (!empty($ttdResep['diwakilkanOleh'])) <em>(diwakilkan {{ $ttdResep['diwakilkanOleh']['nama'] ?? '-' }})</em>@endif</span>
                         </span>
                         @can('ugd.dokumen.bukaKunci')
                             <x-confirm-button variant="warning-soft" action="bukaKunciTelaah('telaahResep')"
@@ -755,7 +773,7 @@ new class extends Component {
                     @if ($ttdObat)
                         <span class="flex items-center gap-1.5 text-xs text-blue-700 dark:text-blue-300">
                             <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>
-                            <span>Obat: <strong>TTD-E</strong> {{ $ttdObat['userLog'] }} · {{ $ttdObat['userLogDate'] }}</span>
+                            <span>Obat: <strong>TTD-E</strong> {{ $ttdObat['userLog'] }} · {{ $ttdObat['userLogDate'] }}@if (!empty($ttdObat['diwakilkanOleh'])) <em>(diwakilkan {{ $ttdObat['diwakilkanOleh']['nama'] ?? '-' }})</em>@endif</span>
                         </span>
                         @can('ugd.dokumen.bukaKunci')
                             <x-confirm-button variant="warning-soft" action="bukaKunciTelaah('telaahObat')"
@@ -794,6 +812,13 @@ new class extends Component {
                                     <span wire:loading wire:target="ttdTelaahObat" class="flex items-center gap-1.5"><x-loading /> Proses TTD...</span>
                                 </x-primary-button>
                             @endif
+                        @elsecan('ugd.antrian-apotek.ttdTelaahPerwakilan')
+                            <x-success-button wire:click="bukaTtdPerwakilan" wire:loading.attr="disabled">
+                                <span class="flex items-center gap-1.5">
+                                    <x-ikon nama="ttd" />
+                                    TTD-E atas nama Apoteker
+                                </span>
+                            </x-success-button>
                         @else
                             <div class="px-3 py-2 text-xs text-amber-700 bg-amber-50 rounded-lg border border-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-700">
                                 TTD-E hanya untuk Apoteker
@@ -820,4 +845,11 @@ new class extends Component {
             @endif
         </div>
     </x-modal>
+
+    @can('ugd.antrian-apotek.ttdTelaahPerwakilan')
+        <x-apotek.modal-ttd-perwakilan-telaah nama="ttd-perwakilan-telaah-ugd" jalur="UGD"
+            :daftarApoteker="$this->daftarApotekerPerwakilan()"
+            :sudahTtdResep="!empty($telaahResep['penanggungJawab'])"
+            :sudahTtdObat="!empty($telaahObat['penanggungJawab'])" />
+    @endcan
 </div>
