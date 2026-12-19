@@ -74,6 +74,66 @@ abstract class LangkahKirim
         $this->initializeSatuSehat();
     }
 
+    /**
+     * PETA PER ITEM — kirim hanya item yang kuncinya BELUM ada di peta (kunci item → id SATUSEHAT).
+     *
+     *  - Item yang sudah terkirim dilewati → kirim ulang MELANJUTKAN sisa, tidak menggandakan, dan item
+     *    yang ditambahkan belakangan ikut terkirim.
+     *  - Galat di tengah: peta yang sudah terisi DISIMPAN dulu, lalu galat diteruskan ke MesinKirim
+     *    (gagal sementara → antrean mencoba lagi mulai dari item yang tersisa).
+     *  - Kunci item WAJIB stabil antar-kiriman (mis. kode LOINC, productId, tanggal penilaian) — jangan
+     *    nomor urut yang bisa bergeser.
+     *
+     * @param  array<string, string>  $petaId        peta yang sudah tersimpan
+     * @param  array<string, mixed>   $itemPerKunci  semua item yang seharusnya terkirim
+     * @param  callable(mixed, string): string  $kirimSatu   kirim satu item → id ('' = SATUSEHAT tak mengembalikan id)
+     * @param  callable(array<string, string>): void  $simpanPeta  tulis peta (+ daftar id turunannya) ke JSON
+     * @return array{petaId: array<string, string>, jumlahBaru: int, tanpaIdList: list<string>}
+     */
+    protected function kirimPerItem(array $petaId, array $itemPerKunci, callable $kirimSatu, callable $simpanPeta): array
+    {
+        $jumlahBaru = 0;
+        $tanpaIdList = [];
+        try {
+            foreach ($itemPerKunci as $kunciItem => $item) {
+                $kunciItem = (string) $kunciItem;
+                if (isset($petaId[$kunciItem])) {
+                    continue;
+                }
+                $idSatuSehat = $kirimSatu($item, $kunciItem);
+                if ($idSatuSehat === '') {
+                    $tanpaIdList[] = $kunciItem;
+                    continue;
+                }
+                $petaId[$kunciItem] = $idSatuSehat;
+                $jumlahBaru++;
+            }
+        } catch (\Throwable $exception) {
+            // Dibungkus try sendiri supaya kegagalan menyimpan tidak menutupi galat aslinya.
+            try {
+                $simpanPeta($petaId);
+            } catch (\Throwable) {
+            }
+            throw $exception;
+        }
+        $simpanPeta($petaId);
+
+        return ['petaId' => $petaId, 'jumlahBaru' => $jumlahBaru, 'tanpaIdList' => $tanpaIdList];
+    }
+
+    /**
+     * Kunci unik untuk item yang bisa muncul lebih dari sekali (mis. obat sama diresepkan dua kali):
+     * kemunculan pertama = kunci apa adanya, berikutnya diberi akhiran #2, #3, …
+     *
+     * @param  array<string, int>  $jumlahPerKunci  penghitung, diteruskan antar-panggilan
+     */
+    protected function kunciUnik(string $kunciDasar, array &$jumlahPerKunci): string
+    {
+        $jumlahPerKunci[$kunciDasar] = ($jumlahPerKunci[$kunciDasar] ?? 0) + 1;
+
+        return $jumlahPerKunci[$kunciDasar] === 1 ? $kunciDasar : "{$kunciDasar}#{$jumlahPerKunci[$kunciDasar]}";
+    }
+
     public function ringkasGalat(\Throwable $exception): string
     {
         return $this->ringkasErrorSatuSehat($exception);

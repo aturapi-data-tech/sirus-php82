@@ -45,6 +45,12 @@ Semua kartu kirim RJ (`rj/satu-sehat/⚡kirim-*`) DIHAPUS, diganti satu kartu um
 | `DaftarLangkahKirim::RJ` | satu-satunya daftar langkah → kelas |
 | `KonteksKirim::simpan()` | MENOLAK key di luar `keyMilik()` (LogicException) |
 
+**Langkah banyak item = PETA PER ITEM** (`LangkahKirim::kirimPerItem()`): JSON menyimpan peta kunci item → id
+(mis. `observationIdPerKode`, `medicationRequestIdPerItem`) + daftar id turunannya. Kirim hanya kunci yang belum ada;
+galat di tengah → peta disimpan dulu baru dilempar (kirim ulang melanjutkan sisa, tak menggandakan). Kunci WAJIB stabil
+(kode LOINC, productId, waktu penilaian) — bukan nomor urut. Daftar id lama tanpa peta → info "sudah pernah dikirim",
+jangan kirim ulang. JANGAN lagi penjaga semua-atau-tidak `if (!empty(ids)) return info(...)` untuk langkah banyak item.
+
 Aturan wajib:
 - **Kunci** `satusehat:{jalur}:{no}:{namaKunci()}` di `Cache::store('database')` — BUKAN Redis, supaya tombol
   tetap jalan saat antrean mati. encounter & encounter-selesai berbagi kunci `encounter`.

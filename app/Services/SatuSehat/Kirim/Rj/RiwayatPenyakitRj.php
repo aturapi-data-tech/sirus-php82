@@ -86,9 +86,19 @@ class RiwayatPenyakitRj extends LangkahKirim
         $ihsDokter = $this->sumberDataRj->ihsDokter($data);
         $waktuIso = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
-        $gagalList = [];
+        $gagalList = [];       // gangguan kirim (jaringan/SATUSEHAT) → diulang antrean
+        $gagalDataList = [];   // data rusak (tglMulai tak terbaca) → mengulang tak menolong, betulkan di EMR
         foreach ($antreanList as [$jenis, $keyHasil, $entri]) {
             $namaPenyakit = RiwayatPenyakitPribadi::namaBaris($entri);
+            $tglMulaiIso = null;
+            if ($jenis === RiwayatPenyakitPribadi::JENIS_SEKARANG) {
+                try {
+                    $tglMulaiIso = Carbon::createFromFormat('d/m/Y', (string) ($entri['tglMulai'] ?? ''))->format('Y-m-d');
+                } catch (\Throwable) {
+                    $gagalDataList[] = $namaPenyakit . " (tanggal mulai '" . ($entri['tglMulai'] ?? '') . "' tidak terbaca)";
+                    continue;
+                }
+            }
             try {
                 $respons = $this->createRiwayatPenyakitPribadi([
                     'patientId'      => $ihsPasien,
@@ -97,8 +107,7 @@ class RiwayatPenyakitRj extends LangkahKirim
                     'snomedCode'     => $entri['snomedCode'],
                     'snomedDisplay'  => $entri['snomedDisplayEn'] ?? '',
                     'teks'           => $entri['snomedDisplayId'] ?? '',
-                    'tglMulaiIso'    => $jenis === RiwayatPenyakitPribadi::JENIS_SEKARANG
-                        ? Carbon::createFromFormat('d/m/Y', (string) ($entri['tglMulai'] ?? ''))->format('Y-m-d') : null,
+                    'tglMulaiIso'    => $tglMulaiIso,
                     'usiaTahun'      => $entri['usiaTahun'] ?? null,
                     'waktuIso'       => $waktuIso,
                     'practitionerId' => $ihsDokter,
@@ -109,7 +118,7 @@ class RiwayatPenyakitRj extends LangkahKirim
                 }
                 $idPerKeyHasil[$keyHasil][$entri['snomedCode']] = $respons['id'];
             } catch (\Throwable $exception) {
-                // Per kode: satu yang gagal (termasuk tglMulai tak terbaca) tidak menghanguskan yang sudah berhasil.
+                // Per kode: satu yang gagal tidak menghanguskan yang sudah berhasil.
                 $gagalList[] = $namaPenyakit . ' (' . $this->ringkasGalat($exception) . ')';
             }
         }
@@ -119,9 +128,16 @@ class RiwayatPenyakitRj extends LangkahKirim
             $konteks->simpan($idPerKeyHasil);
         }
 
-        return empty($gagalList)
-            ? HasilKirim::sukses('Riwayat penyakit berhasil dikirim (' . count($antreanList) . ' kode).')
-            : HasilKirim::gagalSementara('Sebagian riwayat penyakit gagal: ' . implode('; ', $gagalList));
+        $semuaGagal = implode('; ', array_merge($gagalList, $gagalDataList));
+        if (!empty($gagalList)) {
+            return HasilKirim::gagalSementara('Sebagian riwayat penyakit gagal: ' . $semuaGagal);
+        }
+        if (!empty($gagalDataList)) {
+            // Hanya data rusak: gagal DATA (tidak diulang antrean) — yang lain sudah tersimpan.
+            return HasilKirim::gagal('Sebagian riwayat penyakit tidak dikirim, betulkan datanya di EMR: ' . $semuaGagal);
+        }
+
+        return HasilKirim::sukses('Riwayat penyakit berhasil dikirim (' . count($antreanList) . ' kode).');
     }
 
     public function teksPratinjauKosong(): string

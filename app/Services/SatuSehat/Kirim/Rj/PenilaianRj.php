@@ -50,14 +50,16 @@ class PenilaianRj extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['penilaianObservationIds'];
+        return ['penilaianObservationIds', 'penilaianIdPerItem'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $data = $konteks->dataKunjungan;
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
-        if (!empty($konteks->satuSehat('penilaianObservationIds'))) {
+        $petaId = (array) $konteks->satuSehat('penilaianIdPerItem', []);
+        if ($petaId === [] && !empty($konteks->satuSehat('penilaianObservationIds'))) {
+            // Dikirim sebelum peta per item ada: tak bisa dipastikan entri mana yang sudah berangkat.
             return HasilKirim::info('Penilaian sudah pernah dikirim.');
         }
 
@@ -70,45 +72,40 @@ class PenilaianRj extends LangkahKirim
             throw new \DomainException('Tidak ada data Penilaian (risiko jatuh / gizi).');
         }
 
-        $observationIdList = [];
-        $jumlahDikirim = 0;
-        // Galat di tengah jalan diteruskan ke MesinKirim TANPA menyimpan id yang terlanjur terbentuk — sama dengan
-        // kartu lama (saveResult-nya menyimpan node tanpa daftar id). Menyimpan sebagian akan membuat sisa entri
-        // tak pernah terkirim (penjaga "sudah pernah dikirim"); kirim ulang = kirim semua lagi.
-        foreach ($entriResikoJatuhList as $entriResikoJatuh) {
-            $payloadDasar = $this->payloadDasar($entriResikoJatuh, $data, $ihsPasien, $encounterId, $ihsDokter);
-            foreach (C05ObservationPenilaian::resikoJatuh($entriResikoJatuh) as $observation) {
-                $jumlahDikirim++;
-                $respons = $this->createObservation(array_merge($payloadDasar, $observation));
-                if (!empty($respons['id'])) {
-                    $observationIdList[] = $respons['id'];
+        // Kunci item STABIL: `resikoJatuh|{waktu penilaian}|{kode}` / `gizi|{waktu penilaian}|{kode}`.
+        $observationPerKunci = [];
+        $jumlahPerKunci = [];
+        foreach (['resikoJatuh' => $entriResikoJatuhList, 'gizi' => $entriGiziList] as $jenisPenilaian => $entriList) {
+            foreach ($entriList as $entri) {
+                $payloadDasar = $this->payloadDasar($entri, $data, $ihsPasien, $encounterId, $ihsDokter);
+                $observationList = $jenisPenilaian === 'resikoJatuh' ? C05ObservationPenilaian::resikoJatuh($entri) : C05ObservationPenilaian::gizi($entri);
+                $waktuPenilaian = trim((string) ($entri['waktuPemeriksaan'] ?? ($entri['tglPenilaian'] ?? '')));
+                foreach ($observationList as $observation) {
+                    $kode = (string) ($observation['code']['code'] ?? ($observation['code']['coding'][0]['code'] ?? ''));
+                    $observationPerKunci[$this->kunciUnik("{$jenisPenilaian}|{$waktuPenilaian}|{$kode}", $jumlahPerKunci)]
+                        = array_merge($payloadDasar, $observation);
                 }
             }
         }
-
-        foreach ($entriGiziList as $entriGizi) {
-            $payloadDasar = $this->payloadDasar($entriGizi, $data, $ihsPasien, $encounterId, $ihsDokter);
-            foreach (C05ObservationPenilaian::gizi($entriGizi) as $observation) {
-                $jumlahDikirim++;
-                $respons = $this->createObservation(array_merge($payloadDasar, $observation));
-                if (!empty($respons['id'])) {
-                    $observationIdList[] = $respons['id'];
-                }
-            }
-        }
-
-        if (empty($observationIdList)) {
-            if ($jumlahDikirim > 0) {
-                throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Observation.');
-            }
-
+        if ($observationPerKunci === []) {
             // Wajar kosong: entri tanpa skala (jawaban "Tidak berisiko") sengaja dilewati.
             return HasilKirim::info('Tidak ada penilaian ber-skala untuk dikirim (entri tanpa skala dilewati).');
         }
 
-        $konteks->simpan(['penilaianObservationIds' => $observationIdList]);
+        $hasilPerItem = $this->kirimPerItem($petaId, $observationPerKunci,
+            fn(array $observation) => (string) ($this->createObservation($observation)['id'] ?? ''),
+            fn(array $petaId) => $konteks->simpan(['penilaianIdPerItem' => $petaId, 'penilaianObservationIds' => array_values($petaId)]));
 
-        return HasilKirim::sukses('Penilaian berhasil dikirim (' . count($observationIdList) . ' observation).');
+        if ($hasilPerItem['jumlahBaru'] === 0) {
+            if ($hasilPerItem['tanpaIdList'] !== []) {
+                throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Observation.');
+            }
+
+            return HasilKirim::info('Semua penilaian sudah terkirim.');
+        }
+
+        return HasilKirim::sukses('Penilaian berhasil dikirim (' . $hasilPerItem['jumlahBaru'] . ' observation baru, '
+            . count($hasilPerItem['petaId']) . ' total).');
     }
 
     public function teksPratinjauKosong(): string

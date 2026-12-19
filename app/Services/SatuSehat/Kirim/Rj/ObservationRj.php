@@ -48,14 +48,16 @@ class ObservationRj extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['observationIds'];
+        return ['observationIds', 'observationIdPerKode'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $data = $konteks->dataKunjungan;
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new \DomainException('Kirim Encounter terlebih dahulu.');
-        if (!empty($konteks->satuSehat('observationIds'))) {
+        $petaId = (array) $konteks->satuSehat('observationIdPerKode', []);
+        if ($petaId === [] && !empty($konteks->satuSehat('observationIds'))) {
+            // Dikirim sebelum peta per item ada: tak bisa dipastikan nilai mana yang sudah berangkat.
             return HasilKirim::info('Tanda vital sudah pernah dikirim.');
         }
 
@@ -70,36 +72,29 @@ class ObservationRj extends LangkahKirim
         }
 
         $payloadDasar = ['patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsDokter, 'effectiveDate' => $waktuPemeriksaan];
-        $observationIdList = [];
-        $jumlahDikirim = 0;
-        try {
-            foreach ($this->observationList($data) as $observation) {
-                $jumlahDikirim++;
-                $respons = $this->createObservation(array_merge($payloadDasar, $observation));
-                if (!empty($respons['id'])) {
-                    $observationIdList[] = $respons['id'];
-                }
-            }
-        } catch (\Throwable $exception) {
-            // Simpan dulu yang sudah TERLANJUR terbentuk di SATUSEHAT, lalu galat diteruskan (gagal sementara).
-            // Dibungkus try sendiri supaya kegagalan menyimpan tidak menutupi galat aslinya.
-            try {
-                $konteks->simpan(['observationIds' => $observationIdList]);
-            } catch (\Throwable) {
-            }
-            throw $exception;
+        // Kunci item = kode LOINC (satu tanda vital = satu Observation per kunjungan).
+        $observationPerKode = [];
+        foreach ($this->observationList($data) as $observation) {
+            $observationPerKode[(string) ($observation['code']['code'] ?? ($observation['code']['coding'][0]['code'] ?? ''))] = $observation;
+        }
+        if ($observationPerKode === []) {
+            throw new \DomainException('Tidak ada nilai vital valid untuk dikirim.');
         }
 
-        if (empty($observationIdList)) {
-            // Tak satu pun terkirim: nilai vital tak ada yang valid (data), atau SATUSEHAT menjawab tanpa id.
-            throw $jumlahDikirim === 0
-                ? new \DomainException('Tidak ada nilai vital valid untuk dikirim.')
-                : new \RuntimeException('Tidak ada nilai vital valid untuk dikirim — SATUSEHAT tidak mengembalikan id Observation.');
+        $hasilPerItem = $this->kirimPerItem($petaId, $observationPerKode,
+            fn(array $observation) => (string) ($this->createObservation(array_merge($payloadDasar, $observation))['id'] ?? ''),
+            fn(array $petaId) => $konteks->simpan(['observationIdPerKode' => $petaId, 'observationIds' => array_values($petaId)]));
+
+        if ($hasilPerItem['jumlahBaru'] === 0) {
+            if ($hasilPerItem['tanpaIdList'] !== []) {
+                throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Observation (' . implode(', ', $hasilPerItem['tanpaIdList']) . ').');
+            }
+
+            return HasilKirim::info('Semua tanda vital sudah terkirim.');
         }
 
-        $konteks->simpan(['observationIds' => $observationIdList]);
-
-        return HasilKirim::sukses('Tanda vital berhasil dikirim (' . count($observationIdList) . ' item).');
+        return HasilKirim::sukses('Tanda vital berhasil dikirim (' . $hasilPerItem['jumlahBaru'] . ' item baru, '
+            . count($hasilPerItem['petaId']) . ' total).');
     }
 
     public function teksPratinjauKosong(): string

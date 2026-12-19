@@ -108,7 +108,7 @@ class LabRj extends LangkahKirim
         $disusul = 0;             // paket lama yang bagian bolongnya baru dilengkapi sekarang
         $tuntas = 0;              // paket yang memang sudah lengkap — dilewati tanpa memanggil API
         $gagalServiceRequest = 0; // ServiceRequest tak terbentuk → paket ini tak bisa dilanjut
-        $takTerpetakan = 0;       // paket lama yang daftar Observation-nya tak diketahui
+        $takTerpetakan = 0;       // paket yang daftar Observation-nya tak bisa dipulihkan (pencarian gagal)
 
         try {
             foreach ($paketList as $paket) {
@@ -140,11 +140,18 @@ class LabRj extends LangkahKirim
 
                 $serviceRequestTersimpan = $this->idKirim($indeks, $kunciOrder, 'sr');
                 $observationTersimpanList = $this->daftarIdKirim($indeks, $kunciOrder, 'obs');
+                // PETA PER ITEM paket ini: clabitem_id → id Observation. Hanya item yang belum ada di peta yang dikirim.
+                $observationPerItem = (array) ($indeks[$kunciOrder]['obsPerItem'] ?? []);
 
-                // SR sudah ada tapi daftar Observation-nya TAK diketahui → tunda (kirim ulang menggandakan hasil lab).
-                if (filled($serviceRequestTersimpan) && empty($observationTersimpanList)) {
-                    $takTerpetakan++;
-                    continue;
+                // SR sudah ada tapi Observation-nya tak tercatat (gagal sebelum peta ada / respons hilang):
+                // pulihkan dari SATUSEHAT lewat based-on, jangan kirim ulang buta (menggandakan hasil lab).
+                if (filled($serviceRequestTersimpan) && empty($observationTersimpanList) && $observationPerItem === []) {
+                    $observationPerItem = $this->pulihkanObservationPaket($serviceRequestTersimpan, $itemBerLoincList);
+                    if ($observationPerItem === null) {
+                        $takTerpetakan++;
+                        continue;
+                    }
+                    $indeks[$kunciOrder]['obsPerItem'] = $observationPerItem;
                 }
 
                 $sudahAdaSebagian = filled($serviceRequestTersimpan);
@@ -189,23 +196,28 @@ class LabRj extends LangkahKirim
                     }
                 }
 
-                // 3) Observation per item ber-LOINC. Sudah pernah terbentuk → pakai yang itu, jangan buat ulang.
+                // 3) Observation per item ber-LOINC, lewat peta per item: yang sudah terbentuk dilewati.
+                //    Data lama (daftar 'obs' tanpa peta) = dianggap lengkap, tidak dikirim ulang.
                 $observationPaketList = $observationTersimpanList;
-                if (empty($observationPaketList)) {
+                if (empty($observationPaketList) || $observationPerItem !== []) {
                     foreach ($itemBerLoincList as $itemLab) {
                         $hasilPemeriksaan = trim((string) ($itemLab->lab_result ?? ''));
-                        if ($hasilPemeriksaan === '') {
+                        $kunciItem = (string) $itemLab->clabitem_id;
+                        if ($hasilPemeriksaan === '' || isset($observationPerItem[$kunciItem])) {
                             continue;
                         }
                         $observation = $this->createObservation($this->payloadObservation(
                             $itemLab, $hasilPemeriksaan, $ihsPasien, $encounterId, $ihsDokter, $waktu, $serviceRequestId, $specimenId
                         ));
                         if (!empty($observation['id'])) {
-                            $observationPaketList[] = $observation['id'];
+                            $observationPerItem[$kunciItem] = $observation['id'];
+                            // Dicatat SEGERA ke indeks: galat di item berikutnya tetap menyimpan yang ini.
+                            $indeks[$kunciOrder]['obsPerItem'] = $observationPerItem;
                             $idPerKey['labObservationIds'][] = $observation['id'];
                             $jumlahObservation++;
                         }
                     }
+                    $observationPaketList = array_values($observationPerItem);
                 }
 
                 if (empty($observationPaketList)) {
@@ -247,8 +259,16 @@ class LabRj extends LangkahKirim
         // Selalu disimpan (indeks juga) — record lama tak perlu dipulihkan lagi.
         $konteks->simpan($idPerKey + ['labKirim' => $indeks]);
 
-        // Tak ada yang dikerjakan DAN tak ada yang gagal → memang semuanya sudah pernah dikirim.
         if ($paketBaru === 0 && $disusul === 0 && $gagalServiceRequest === 0) {
+            if ($takTerpetakan > 0) {
+                // Pencarian Observation lama gagal (jaringan/SATUSEHAT) — antrean/petugas mencoba lagi.
+                return HasilKirim::gagalSementara("{$takTerpetakan} paket lab belum bisa dilanjutkan: daftar observasi lama gagal dicari di SATUSEHAT — coba kirim lagi.");
+            }
+            if ($tuntas === 0 && $jumlahTanpaLoinc > 0) {
+                throw new \DomainException("Gagal: {$jumlahTanpaLoinc} item lab belum punya kode LOINC di Master Lab.");
+            }
+
+            // Tak ada yang dikerjakan DAN tak ada yang gagal → memang semuanya sudah pernah dikirim.
             return HasilKirim::info('Lab sudah pernah dikirim.');
         }
 
@@ -263,11 +283,52 @@ class LabRj extends LangkahKirim
         $catatanDisusul = $disusul > 0 ? " — {$disusul} paket lama dilengkapi" : '';
         $catatanTuntas = $tuntas > 0 ? ", {$tuntas} sudah lengkap dilewati" : '';
         $catatanGagal = $gagalServiceRequest > 0 ? ", {$gagalServiceRequest} paket GAGAL (ServiceRequest tak terbentuk)" : '';
-        $catatanTakTerpetakan = $takTerpetakan > 0 ? ", {$takTerpetakan} paket dilewati (daftar observasi tak diketahui)" : '';
+        $catatanTakTerpetakan = $takTerpetakan > 0 ? ", {$takTerpetakan} paket ditunda (daftar observasi lama gagal dicari — kirim lagi)" : '';
         $pesan = "Lab terkirim: {$jumlahLaporan} laporan, {$jumlahObservation} observasi"
             . "{$catatanTanpaLoinc}{$catatanDisusul}{$catatanTuntas}{$catatanGagal}{$catatanTakTerpetakan}.";
 
+        if ($takTerpetakan > 0) {
+            return HasilKirim::gagalSementara($pesan);
+        }
+
         return $gagalServiceRequest > 0 ? HasilKirim::peringatan($pesan) : HasilKirim::sukses($pesan);
+    }
+
+    /**
+     * Observation paket yang SUDAH ada di SATUSEHAT (dicari lewat based-on ServiceRequest), dipetakan ke
+     * clabitem_id lewat kode LOINC. null = pencarian gagal → paket ditunda, bukan dikirim ulang buta.
+     *
+     * @return array<string, string>|null
+     */
+    private function pulihkanObservationPaket(string $serviceRequestId, Collection $itemBerLoincList): ?array
+    {
+        try {
+            $bundle = $this->makeRequest('get', '/Observation?based-on=' . rawurlencode("ServiceRequest/{$serviceRequestId}"));
+        } catch (\Throwable) {
+            return null;
+        }
+        // Jawaban yang bukan Bundle utuh = anggap pencarian gagal (lebih aman ditunda daripada kirim ganda).
+        if (($bundle['resourceType'] ?? '') !== 'Bundle' || !is_array($bundle['entry'] ?? [])) {
+            return null;
+        }
+        $idPerLoinc = [];
+        foreach ($bundle['entry'] ?? [] as $entri) {
+            $observation = $entri['resource'] ?? [];
+            foreach ($observation['code']['coding'] ?? [] as $coding) {
+                if (!empty($observation['id']) && !empty($coding['code'])) {
+                    $idPerLoinc[(string) $coding['code']] = (string) $observation['id'];
+                }
+            }
+        }
+        $observationPerItem = [];
+        foreach ($itemBerLoincList as $itemLab) {
+            $idObservation = $idPerLoinc[trim((string) $itemLab->loinc_code)] ?? null;
+            if ($idObservation !== null) {
+                $observationPerItem[(string) $itemLab->clabitem_id] = $idObservation;
+            }
+        }
+
+        return $observationPerItem;
     }
 
     /**
@@ -332,7 +393,7 @@ class LabRj extends LangkahKirim
             ->where('b.checkup_no', $nomorPaket)
             ->whereRaw("nvl(d.hidden_status,'N') = 'N'")
             ->whereRaw("nvl(d.is_group,'N') <> 'Y'")
-            ->get(['d.clabitem_desc', 'd.loinc_code', 'd.loinc_display', 'd.unit_desc', 'd.unit_convert', 'd.lowhigh_status', 'b.lab_result']);
+            ->get(['b.clabitem_id', 'd.clabitem_desc', 'd.loinc_code', 'd.loinc_display', 'd.unit_desc', 'd.unit_convert', 'd.lowhigh_status', 'b.lab_result']);
     }
 
     // ───────────────────────────────────────── payload ─────────────────────────────────────────
