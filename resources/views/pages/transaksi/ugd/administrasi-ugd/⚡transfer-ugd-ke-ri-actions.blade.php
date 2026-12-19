@@ -17,6 +17,7 @@ use App\Support\PesanOkPending;
 use App\Support\PesanLabPending;
 use App\Support\NomorPelayanan;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     // EmrRITrait dipakai HANYA untuk appendAdminLogRI — mencatat asal pasien di
@@ -640,6 +641,12 @@ new class extends Component {
             $this->dispatch('refresh-after-ugd.saved');   // list pelayanan UGD
             $this->dispatch('refresh-after-kasir.saved'); // list antrian kasir UGD
             $this->dispatch('toast', type: 'success', message: 'Transfer biaya UGD ke RI berhasil.');
+
+            // SATUSEHAT: pasien pindah ke RI → Rencana Tindak Lanjut UGD diselaraskan (SR rawat inap internal dikirim / dicabut).
+            $encounterSatuSehatUgdAda = !empty(($this->findDataUGD($this->rjNo) ?? [])['satusehat']['encounterId'] ?? null);
+            if ($encounterSatuSehatUgdAda && !AntreanSatuSehat::jadwalkanKirimUgd((string) $this->rjNo, 'rencana-tindak-lanjut', 60)) {
+                $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tidak terjangkau — kirim Rencana Tindak Lanjut lewat menu Kirim Satu Sehat UGD.');
+            }
             $this->rjNo = null; // isi modal (guard @if) ikut dihapus sesudah modal ditutup
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());

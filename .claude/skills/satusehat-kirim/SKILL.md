@@ -210,6 +210,11 @@ JSON UGD `satusehat.rujukanRawatInapId`, dipakai ulang) → Encounter RI `basedO
 biasa. Encounter RI lama ditautkan saat finish. Host wajib `EmrUGDTrait`.
 Sejak 2026-12-20 SR yang sama SUDAH dibuat dari sisi UGD: langkah `rencana-tindak-lanjut` UGD mengirimnya bila
 Tindak Lanjut = MRS (identifier `UGD-{rjNo}-RAWAT-INAP`, dicari dulu; key `rujukanRawatInapId`) → RI tinggal memakai ulang.
+Transfer kasir dipakai sbg sumber: tautan `rstxn_ribiayaselamadugds` (RI tak Batal) = MRS walau Tindak Lanjut lain
+(`SumberDataUgd::transferKeRi`); rencana tak berlaku (Batal Transfer RI / Tindak Lanjut diganti) → SR `revoked`
+(`Kirim\RawatInapInternalTrait`, dipakai RTL RJ & UGD). Batal Transfer UGD → RTL RJ mencabut `rujukanIgdId`.
+Pemicu: HANYA transferKeRI. Batal Transfer di kasir sering administratif (betulkan biaya lalu transfer ulang) →
+SENGAJA tidak memicu SATUSEHAT (keputusan user 2026-12-20). Rencana: pencabutan dipindah ke Finish Encounter (BELUM).
 Tautan RJ→UGD (pola sama — TUJUAN mengecek asal): kartu Encounter UGD `RujukanIgdTrait::rujukanIgdDariRj()` cek
 `rstxn_ugdbiayaselamadirjs` (`rj_no_rsugd` = UGD) → SR `3457005`/`306104004` di Encounter RJ (`satusehat.rujukanIgdId`
 di JSON RJ) → Encounter UGD `basedOn`; host wajib `EmrRJTrait`. Penutupan RJ: kartu Encounter RJ `transferKeUgd()` cek `rstxn_ugdbiayaselamadirjs` → cara keluar
@@ -230,6 +235,12 @@ SDKI/SIKI/SLKI tak punya kode SATUSEHAT → dikirim TEKS (staging menerima). `as
 `rencana-rawat` (`Kirim\LangkahRencanaRawat`): CarePlan dari `perencanaan.terapi.terapi`, pemicu TTD dokter.
 Kategori CarePlan: UGD `http://terminology.kemkes.go.id` TK000068 (wajib), RJ SNOMED 736271009. Diagnosa SDKI
 TIDAK dikirim sebagai Condition. CPPT tidak ada di playbook (kiriman CPPT RI = rancangan SIRUS sendiri).
+
+## 6a-quater. Persalinan INC (UGD, 2026-12-20)
+
+Langkah `persalinan` (`Ugd\PersalinanUgd`): DATA IBU saja (G-P-A, usia kehamilan dari HPHT `d/m/Y` — JANGAN
+Carbon::parse, terbaca bulan/hari —, jam persalinan, cara persalinan, penolong OC000013, kala I/III/IV) dari Laporan
+Persalinan BER-TTD + Pengkajian Awal Obstetri; pemicu TTD Laporan Persalinan. Data bayi butuh Patient bayi (belum).
 
 ## 6b. PPA sisi perawat = Perawat Penerima (RJ & UGD)
 

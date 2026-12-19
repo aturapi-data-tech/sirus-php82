@@ -8,6 +8,8 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │ Jalur       : UGD
 // │ Arah data   : kontrol (SKDP): tglKontrol, drKontrol/drKontrolDesc, poliKontrolDesc, catatan, noSKDPBPJS · rjDate ·
 // │               perencanaan.tindakLanjut (MRS) · pengkajianMedis.selesaiPemeriksaan → waktuPemeriksaan → rjDate (waktu MRS)
+// │               · rstxn_ribiayaselamadugds (tautan transfer kasir ke RI → MRS walau Tindak Lanjut tak diisi MRS;
+// │               dokter RI penerima = performer). Tak MRS & tak ada transfer lagi (Batal Transfer RI) → SR dicabut.
 // │ Menunjuk ke : Patient · Encounter · Practitioner (requester = dokter UGD, performer = dokter kontrol)
 // │ Urutan kirim: sesudah telaah-resep
 // │ Simpan key  : satusehat.rencanaTindakLanjutId · satusehat.rujukanRawatInapId (MRS, DIPAKAI ULANG Encounter RI —
@@ -27,6 +29,7 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
+use App\Services\SatuSehat\Kirim\RawatInapInternalTrait;
 use Carbon\Carbon;
 
 /**
@@ -35,7 +38,7 @@ use Carbon\Carbon;
  */
 class RencanaTindakLanjutUgd extends LangkahKirim
 {
-    use ServiceRequestTrait;
+    use ServiceRequestTrait, RawatInapInternalTrait;
 
     public function __construct(private SumberDataUgd $sumberDataUgd) {}
 
@@ -56,21 +59,14 @@ class RencanaTindakLanjutUgd extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['rencanaTindakLanjutId', 'rujukanRawatInapId'];
+        return ['rencanaTindakLanjutId', 'rujukanRawatInapId', 'rujukanRawatInapDicabut'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
+        $dataKunjunganUgd = $konteks->dataKunjungan;
         $kontrolSudahTerkirim = !empty($konteks->satuSehat('rencanaTindakLanjutId'));
-        $rawatInapSudahTerkirim = !empty($konteks->satuSehat('rujukanRawatInapId'));
-        $tindakLanjutMrs = $this->tindakLanjutMrs($konteks->dataKunjungan);
-        if ($kontrolSudahTerkirim && (!$tindakLanjutMrs || $rawatInapSudahTerkirim)) {
-            return HasilKirim::sudahTerkirim('Rencana tindak lanjut sudah pernah dikirim.');
-        }
-        if ($rawatInapSudahTerkirim && !$kontrolSudahTerkirim && blank($konteks->dataKunjungan['kontrol']['tglKontrol'] ?? null)) {
-            return HasilKirim::sudahTerkirim('Rencana rawat inap internal sudah pernah dikirim.');
-        }
 
         $pesanTerkirimList = [];
         if (!$kontrolSudahTerkirim) {
@@ -79,12 +75,21 @@ class RencanaTindakLanjutUgd extends LangkahKirim
                 $pesanTerkirimList[] = $pesanKontrol;
             }
         }
-        if ($tindakLanjutMrs && !$rawatInapSudahTerkirim) {
-            $pesanTerkirimList[] = $this->kirimRawatInapInternal($konteks, $encounterId);
+        $transferKeRi = $this->sumberDataUgd->transferKeRi($konteks->noKunjungan);
+        $perluRawatInap = $this->tindakLanjutMrs($dataKunjunganUgd) || $transferKeRi !== null;
+        $isiPermintaanRawatInap = $perluRawatInap && empty($konteks->satuSehat('rujukanRawatInapId'))
+            ? $this->isiPermintaanRawatInapUgd($dataKunjunganUgd, $transferKeRi) : null;
+        $pesanRawatInap = $this->selaraskanRawatInapInternal($konteks, $encounterId, 'UGD', $perluRawatInap, $isiPermintaanRawatInap);
+        if ($pesanRawatInap !== null) {
+            $pesanTerkirimList[] = $pesanRawatInap;
         }
 
         if ($pesanTerkirimList === []) {
-            return HasilKirim::dilewati('Belum ada tanggal kontrol (SKDP) dan Tindak Lanjut bukan MRS — rencana tindak lanjut dilewati (opsional).');
+            if ($kontrolSudahTerkirim || !empty($konteks->satuSehat('rujukanRawatInapId'))) {
+                return HasilKirim::sudahTerkirim('Rencana tindak lanjut sudah pernah dikirim.');
+            }
+
+            return HasilKirim::dilewati('Belum ada tanggal kontrol (SKDP) dan bukan MRS / transfer RI — rencana tindak lanjut dilewati (opsional).');
         }
 
         return HasilKirim::sukses('Rencana tindak lanjut: ' . implode(', ', $pesanTerkirimList) . '.');
@@ -140,49 +145,25 @@ class RencanaTindakLanjutUgd extends LangkahKirim
 
     }
 
-    /**
-     * Tindak Lanjut MRS → ServiceRequest rawat inap internal di Encounter UGD (Playbook IGD bab 24). Bentuk & identifier
-     * sama dengan RujukanRawatInapTrait (sisi RI), id disimpan di key yang sama → Encounter RI memakai ulang lewat basedOn.
-     */
-    private function kirimRawatInapInternal(KonteksKirim $konteks, string $encounterId): string
+    /** Isi SR rawat inap internal UGD. Ada tautan transfer kasir → dokter RI penerima jadi performer & No. RI ikut uraian. */
+    private function isiPermintaanRawatInapUgd(array $dataKunjunganUgd, ?array $transferKeRi): array
     {
-        $dataKunjunganUgd = $konteks->dataKunjungan;
-        $sistemIdentifier = 'http://sys-ids.kemkes.go.id/servicerequest/' . config('satusehat.organization_id');
-        $nilaiIdentifier = 'UGD-' . $konteks->noKunjungan . '-RAWAT-INAP';
-
-        // Sudah dibuat sebelumnya tapi id tak tersimpan (mis. kiriman RI lama gagal di tengah) → pulihkan, jangan POST dobel.
-        $hasilCari = $this->searchServiceRequest(['identifier' => $sistemIdentifier . '|' . $nilaiIdentifier]);
-        $idTerpulihkan = (string) ($hasilCari['entry'][0]['resource']['id'] ?? '');
-        if ($idTerpulihkan !== '') {
-            $konteks->simpan(['rujukanRawatInapId' => $idTerpulihkan]);
-
-            return 'rawat inap internal (MRS) sudah ada di SATUSEHAT — id dipulihkan';
-        }
-
-        $ihsPasien = $this->sumberDataUgd->ihsPasien($dataKunjunganUgd) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokterUgd = $this->sumberDataUgd->ihsDokter($dataKunjunganUgd) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong — lengkapi di master dokter.');
         $pengkajianMedis = $dataKunjunganUgd['perencanaan']['pengkajianMedis'] ?? [];
         $jamKeputusanMrs = trim((string) ($pengkajianMedis['selesaiPemeriksaan'] ?? '')) ?: trim((string) ($pengkajianMedis['waktuPemeriksaan'] ?? ''));
-        $waktuKeputusanMrsIso = ($jamKeputusanMrs !== ''
-            ? $this->sumberDataUgd->tanggal($jamKeputusanMrs, 'Waktu pemeriksaan dokter UGD')
-            : $this->sumberDataUgd->tanggal((string) ($dataKunjunganUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)'))->toIso8601String();
         $keteranganTindakLanjut = trim((string) ($dataKunjunganUgd['perencanaan']['tindakLanjut']['keteranganTindakLanjut'] ?? ''));
 
-        $responsServiceRequestRawatInap = $this->postServiceRequest([
-            'identifier' => ['system' => $sistemIdentifier, 'value' => $nilaiIdentifier],
-            'status' => 'active', 'intent' => 'original-order', 'priority' => 'routine',
-            'category' => ['system' => 'http://snomed.info/sct', 'code' => '3457005', 'display' => 'Patient referral'],
-            'code' => ['system' => 'http://snomed.info/sct', 'code' => '737481003', 'display' => 'Inpatient care management'],
-            'codeText' => 'Permintaan rawat inap dari IGD' . ($keteranganTindakLanjut !== '' ? ' — ' . $keteranganTindakLanjut : ''),
-            'subject' => "Patient/{$ihsPasien}", 'encounter' => "Encounter/{$encounterId}",
-            'occurrenceDateTime' => $waktuKeputusanMrsIso, 'authoredOn' => $waktuKeputusanMrsIso,
-            'requester' => "Practitioner/{$ihsDokterUgd}", 'requesterDisplay' => (string) ($dataKunjunganUgd['drDesc'] ?? ''),
-        ]);
-        $rujukanRawatInapId = (string) ($responsServiceRequestRawatInap['id'] ?? '')
-            ?: throw new \RuntimeException('Rencana rawat inap internal gagal: respons tanpa id.');
-        $konteks->simpan(['rujukanRawatInapId' => $rujukanRawatInapId]);
-
-        return 'rawat inap internal (MRS) terkirim';
+        return [
+            'ihsPasien' => $this->sumberDataUgd->ihsPasien($dataKunjunganUgd) ?: throw new \DomainException('Patient IHS Number kosong.'),
+            'ihsDokter' => $this->sumberDataUgd->ihsDokter($dataKunjunganUgd) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong — lengkapi di master dokter.'),
+            'namaDokter' => (string) ($dataKunjunganUgd['drDesc'] ?? ''),
+            'waktuKeputusan' => $jamKeputusanMrs !== ''
+                ? $this->sumberDataUgd->tanggal($jamKeputusanMrs, 'Waktu pemeriksaan dokter UGD')
+                : $this->sumberDataUgd->tanggal((string) ($dataKunjunganUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)'),
+            'uraian' => 'Permintaan rawat inap dari IGD' . ($transferKeRi !== null ? ' — RI #' . $transferKeRi['noRawatInap'] : '')
+                . ($keteranganTindakLanjut !== '' ? ' — ' . $keteranganTindakLanjut : ''),
+            'ihsDokterPenerima' => $transferKeRi !== null ? $this->sumberDataUgd->ihsDokter(['drId' => $transferKeRi['drIdPenerima']]) : '',
+            'namaDokterPenerima' => $transferKeRi['namaDokterPenerima'] ?? '',
+        ];
     }
 
     private function tindakLanjutMrs(array $dataKunjunganUgd): bool
@@ -190,9 +171,15 @@ class RencanaTindakLanjutUgd extends LangkahKirim
         return trim((string) ($dataKunjunganUgd['perencanaan']['tindakLanjut']['tindakLanjut'] ?? '')) === 'MRS';
     }
 
+    /** Rawat inap diperlukan: Tindak Lanjut MRS ATAU tautan transfer kasir ke RI (RI tidak Batal). */
+    private function perluRawatInap(KonteksKirim $konteks): bool
+    {
+        return $this->tindakLanjutMrs($konteks->dataKunjungan) || $this->sumberDataUgd->transferKeRi($konteks->noKunjungan) !== null;
+    }
+
     public function teksPratinjauKosong(): string
     {
-        return 'Belum ada tanggal kontrol (SKDP) dan Tindak Lanjut bukan MRS (opsional).';
+        return 'Belum ada tanggal kontrol (SKDP), Tindak Lanjut bukan MRS, dan tidak ada transfer ke RI (opsional).';
     }
 
     public function pratinjau(KonteksKirim $konteks): array
@@ -203,9 +190,13 @@ class RencanaTindakLanjutUgd extends LangkahKirim
             $pratinjauRencanaTindakLanjutList[] = ['label' => 'Kontrol', 'nilai' => (string) $kontrolUgd['tglKontrol'], 'ket' => trim(($kontrolUgd['poliKontrolDesc'] ?? '') . ' — ' . ($kontrolUgd['drKontrolDesc'] ?? ''), ' —')];
             $pratinjauRencanaTindakLanjutList[] = ['label' => 'Kode', 'nilai' => 'SNOMED 185389009 Follow-up visit', 'ket' => 'category 3457005 Patient referral'];
         }
-        if ($this->tindakLanjutMrs($konteks->dataKunjungan)) {
-            $pratinjauRencanaTindakLanjutList[] = ['label' => 'Rawat inap internal (MRS)', 'nilai' => 'SNOMED 737481003 Inpatient care management',
-                'ket' => 'category 3457005 Patient referral' . (!empty($konteks->satuSehat('rujukanRawatInapId')) ? ' (terkirim)' : '')];
+        $transferKeRi = $this->sumberDataUgd->transferKeRi($konteks->noKunjungan);
+        $rawatInapSudahTerkirim = !empty($konteks->satuSehat('rujukanRawatInapId'));
+        if ($this->tindakLanjutMrs($konteks->dataKunjungan) || $transferKeRi !== null) {
+            $pratinjauRencanaTindakLanjutList[] = ['label' => 'Rawat inap internal', 'nilai' => 'SNOMED 737481003 Inpatient care management',
+                'ket' => ($transferKeRi !== null ? 'transfer ke RI #' . $transferKeRi['noRawatInap'] : 'Tindak Lanjut MRS') . ($rawatInapSudahTerkirim ? ' (terkirim)' : '')];
+        } elseif ($rawatInapSudahTerkirim) {
+            $pratinjauRencanaTindakLanjutList[] = ['label' => 'Rawat inap internal', 'nilai' => 'akan dicabut (revoked)', 'ket' => 'Tindak Lanjut bukan MRS & tidak ada transfer ke RI'];
         }
 
         return $pratinjauRencanaTindakLanjutList;
@@ -216,19 +207,29 @@ class RencanaTindakLanjutUgd extends LangkahKirim
         $dataKunjunganUgd = $konteks->dataKunjungan;
         $kontrolSudahTerkirim = !empty($konteks->satuSehat('rencanaTindakLanjutId'));
         $rawatInapSudahTerkirim = !empty($konteks->satuSehat('rujukanRawatInapId'));
+        $perluRawatInap = $this->perluRawatInap($konteks);
         $kontrolPerluDikirim = !blank($dataKunjunganUgd['kontrol']['tglKontrol'] ?? null) && !$kontrolSudahTerkirim;
-        $rawatInapPerluDikirim = $this->tindakLanjutMrs($dataKunjunganUgd) && !$rawatInapSudahTerkirim;
-        $terkirim = ($kontrolSudahTerkirim || $rawatInapSudahTerkirim) && !$kontrolPerluDikirim && !$rawatInapPerluDikirim;
+        $rawatInapPerluDikirim = $perluRawatInap && !$rawatInapSudahTerkirim;
+        $rawatInapPerluDicabut = !$perluRawatInap && $rawatInapSudahTerkirim;
+        $jumlahDicabut = count((array) $konteks->satuSehat('rujukanRawatInapDicabut', []));
+        $terkirim = ($kontrolSudahTerkirim || $rawatInapSudahTerkirim || $jumlahDicabut > 0)
+            && !$kontrolPerluDikirim && !$rawatInapPerluDikirim && !$rawatInapPerluDicabut;
 
         $catatanList = [];
         if ($kontrolSudahTerkirim) {
             $catatanList[] = KeadaanKartu::catatan('Kontrol terkirim', 'sukses');
         }
-        if ($rawatInapSudahTerkirim) {
-            $catatanList[] = KeadaanKartu::catatan('Rawat inap internal (MRS) terkirim', 'sukses');
+        if ($rawatInapSudahTerkirim && !$rawatInapPerluDicabut) {
+            $catatanList[] = KeadaanKartu::catatan('Rawat inap internal terkirim', 'sukses');
+        }
+        if ($rawatInapPerluDicabut) {
+            $catatanList[] = KeadaanKartu::catatan('Perlu dicabut: rawat inap internal (Tindak Lanjut bukan MRS / transfer RI dibatalkan).', 'peringatan');
         }
         if (($kontrolSudahTerkirim || $rawatInapSudahTerkirim) && ($kontrolPerluDikirim || $rawatInapPerluDikirim)) {
-            $catatanList[] = KeadaanKartu::catatan('Belum dikirim: ' . ($kontrolPerluDikirim ? 'kontrol' : 'rawat inap internal (MRS)') . '.', 'peringatan');
+            $catatanList[] = KeadaanKartu::catatan('Belum dikirim: ' . ($kontrolPerluDikirim ? 'kontrol' : 'rawat inap internal') . '.', 'peringatan');
+        }
+        if ($jumlahDicabut > 0) {
+            $catatanList[] = KeadaanKartu::catatan("{$jumlahDicabut} rawat inap internal dicabut", 'biasa');
         }
 
         return new KeadaanKartu(

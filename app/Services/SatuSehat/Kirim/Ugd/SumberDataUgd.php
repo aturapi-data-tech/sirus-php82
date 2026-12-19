@@ -106,4 +106,29 @@ final class SumberDataUgd implements SumberDataKunjungan
             ? $this->tanggal($jamDatang, 'Jam datang (Pengkajian Perawat)')
             : $this->tanggal((string) ($dataDaftarUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)');
     }
+
+    /**
+     * Tautan transfer kasir UGD → RI (rstxn_ribiayaselamadugds). RI berstatus Batal ('F') dianggap tidak ada — tautan
+     * lama bisa tertinggal bila RI dibatalkan lewat SIRUS lama (lihat transfer-ugd-ke-ri-actions).
+     *
+     * @return array{noRawatInap: string, drIdPenerima: string, namaDokterPenerima: string}|null null = tidak dipindah ke RI
+     */
+    public function transferKeRi(string $noKunjungan): ?array
+    {
+        $rowTransfer = DB::table('rstxn_ribiayaselamadugds as tr')
+            ->join('rstxn_rihdrs as rh', 'rh.rihdr_no', '=', 'tr.ugd_no_rsri')
+            ->leftJoin('rsmst_doctors as dr', 'dr.dr_id', '=', 'rh.dr_id')
+            ->where('tr.rj_no', $noKunjungan)
+            ->select('rh.rihdr_no', 'rh.ri_status', 'rh.dr_id', 'dr.dr_name')
+            ->first();
+        if ($rowTransfer === null || $rowTransfer->ri_status === 'F') {
+            return null;
+        }
+
+        return [
+            'noRawatInap' => (string) $rowTransfer->rihdr_no,
+            'drIdPenerima' => (string) ($rowTransfer->dr_id ?? ''),
+            'namaDokterPenerima' => (string) ($rowTransfer->dr_name ?? ''),
+        ];
+    }
 }
