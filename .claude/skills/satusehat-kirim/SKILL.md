@@ -30,7 +30,7 @@ Setiap file di `app/Http/Traits/SATUSEHAT` dan `app/Support/Terminologi` diawali
 Urutan kirim · Dipakai oleh · Catatan. Isinya dari kode (reference yang dirakit, grep pemakai), bukan tebakan.
 Nama file terminologi: huruf kelompok peta + nomor + Resource (lihat `app/Support/Terminologi/README.md`).
 
-## 1b. Model langkah (app/Services/SatuSehat/Kirim) — SELURUH RJ (26 langkah, 2026-12-19); UGD/RI masih kartu lama
+## 1b. Model langkah (app/Services/SatuSehat/Kirim) — SELURUH RJ (26 langkah, 2026-12-19), UGD, RI (33 langkah, 2026-12-20)
 
 Semua kartu kirim RJ (`rj/satu-sehat/⚡kirim-*`) DIHAPUS, diganti satu kartu umum
 `pages::transaksi.satu-sehat.kartu-kirim` (jalur, langkah, noKunjungan, nomorUrut, hanyaPratinjau) — dipakai modal
@@ -249,16 +249,20 @@ Langkah `smpk` (`Ugd\SmpkUgd`, 2026-12-20): Surat Kematian UGD dikembangkan jadi
 Staging: playbook Tabel 8 `condition-category` DITOLAK (10009) untuk Observation → pakai observation-category `exam`.
 Observation isi identik ditolak duplikat (20002) walau yang lama entered-in-error.
 
-**RI (2026-12-20):** model langkah kini juga jalur `RI` (`DaftarLangkahKirim::RI`, `Ri\SumberDataRi`, job
-`KirimSatuSehatRi`, `AntreanSatuSehat::jadwalkanKirimRi`) — HANYA untuk langkah baru `persalinan`, `bayi-baru-lahir`,
-`smpk`, plus `encounter`/`episode`/`encounter-selesai`/`episode-selesai` (`Ri\EncounterRi` dkk, kartu Volt lama dihapus;
+**RI (2026-12-20):** SELURUH RI model langkah (33 langkah `DaftarLangkahKirim::RI`, `Ri\SumberDataRi`, job
+`KirimSatuSehatRi`, `AntreanSatuSehat::jadwalkanKirimRi`); folder `ri/satu-sehat/` DIHAPUS, modal RI & Coding RI
+pakai `kartu-kirim` jalur RI. Encounter: `Ri\EncounterRi` dkk (
 pindah kamar = kartu Encounter "Kirim Pindah Kamar", kamar tercatat di `encounterRooms`, dipulihkan dari location
-saat Encounter ditemukan lewat identifier `RI-{riHdrNo}`); resource RI lain tetap kartu Volt lama `ri/satu-sehat/⚡kirim-*`
-(key `satusehat` sama, saling terbaca). Logika bersama di kelas dasar `Kirim\LangkahPersalinan|LangkahBayiBaruLahir|LangkahSmpk`;
+saat Encounter ditemukan lewat identifier `RI-{riHdrNo}`); key `satusehat` sama dengan kartu lama
+(data terkirim lama tetap dikenali, tak dikirim ulang). Resume Medis RI membaca key daftar LAMA (`conditionIds`,
+`procedureIds`, `observationIds`, `tandaVitalLanjutanIds` …) — langkah lain wajib tetap menulisnya. Pemicu antrean RI = `PEMICU_RI` +
+`jadwalkanPemicuRi()` (TTD Pengkajian Awal/Dokter, Coding, lab H, bacaan rad, TaskId7 per lembar, Kasir Pulang = sapuan; pengaman
+Encounter + Episode) dan `jadwalkanKirimRi()` langsung (CPPT, observasi, penilaian, edukasi, ICD-10/9 — hanya bila Encounter RI ada);
+Finish Encounter/Episode & Resume RI manual. Jam TaskId6/7 RI dibaca `EresepJson::lembar()` dari `apotekHdr[slsNo]`. Lab RI belum UCUM/validator, rad RI belum saring TTD-E. Logika bersama di kelas dasar `Kirim\LangkahPersalinan|LangkahBayiBaruLahir|LangkahSmpk`;
 subkelas per jalur hanya akhiran key JSON (`UGD`/`RI`) + IHS dokter (RI = DPJP). Surat Kematian RI: nomor &
 TANGGAL milik Perencanaan (`tindakLanjut.noSuratMeninggal/tglMeninggal`, hanya tanggal) → jam di `suratKematianRI.jamMeninggal`
 (wajib). Isian SMPK UGD+RI = komponen `x-modul-dokumen.isian-smpk` + `SmpkOptions::aturanValidasi/isianKosong/...`.
-`kartu-kirim` mengirim refresh RI dengan parameter `riHdrNo` (kartu RI lama), RJ/UGD `rjNo`.
+`kartu-kirim` mengirim refresh RI dengan parameter `riHdrNo`, RJ/UGD `rjNo`.
 
 ## 6b. PPA sisi perawat = Perawat Penerima (RJ & UGD)
 

@@ -343,14 +343,17 @@ new class extends Component {
             $this->dispatch('refresh-after-lab.saved');
             $this->dispatch('toast', type: 'success', message: "Hasil LAB tersimpan & di-TTD-E atas nama {$dokter->dr_name}.");
 
-            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): hasil lab selesai → kirim paket lab kunjungan RJ / UGD.
-            // RI belum memakai model langkah — tetap lewat kartu modal.
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): hasil lab selesai → kirim paket lab kunjungan RJ / UGD / RI.
             if (strtoupper((string) ($this->headerData['status_rjri'] ?? '')) === 'RJ'
                 && !AntreanSatuSehat::jadwalkanPemicuRj((string) ($this->headerData['ref_no'] ?? ''), 'hasil-lab')) {
                 $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis lab ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
             }
             if (strtoupper((string) ($this->headerData['status_rjri'] ?? '')) === 'UGD'
                 && !AntreanSatuSehat::jadwalkanPemicuUgd((string) ($this->headerData['ref_no'] ?? ''), 'hasil-lab')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis lab ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
+            if (strtoupper((string) ($this->headerData['status_rjri'] ?? '')) === 'RI'
+                && !AntreanSatuSehat::jadwalkanPemicuRi((string) ($this->headerData['ref_no'] ?? ''), 'hasil-lab')) {
                 $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis lab ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
             }
         } catch (\RuntimeException $e) {

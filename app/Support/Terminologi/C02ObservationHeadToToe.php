@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : pemeriksaan.anatomi (kunci node anatomi EMR)
 // │               → satu Observation per bagian tubuh yang diisi (28 bagian Playbook)
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-head-to-toe
+// │ Dipakai oleh: langkah head-to-toe RJ/UGD/RI (Kirim/*)
 // │ Catatan     : bagian tanpa baris di Playbook tidak dikirim, dilaporkan lewat takTerpetakan()
 // └─────────────────────────────────────────────────────────────────────────
 

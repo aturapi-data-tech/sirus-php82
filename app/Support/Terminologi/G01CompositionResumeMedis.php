@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : node satusehat kunjungan (id resource yang sudah terkirim)
 // │               → susunan section + entry per jalur
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-resume-medis, CompositionTrait
+// │ Dipakai oleh: langkah resume-medis RJ/UGD/RI (Kirim/*), CompositionTrait
 // │ Catatan     : susunan section RJ/UGD/RI berbeda — jangan disamakan
 // └─────────────────────────────────────────────────────────────────────────
 

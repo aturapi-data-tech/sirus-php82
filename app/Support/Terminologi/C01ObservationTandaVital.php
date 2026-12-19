@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : pemeriksaan.tandaVital (RJ) · observasi tanda vital (RI/UGD)
 // │               → kode LOINC + satuan per parameter TTV
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-observation, coding-pemeriksaan-rj|ugd|ri,
+// │ Dipakai oleh: langkah observation RJ/UGD/RI (Kirim/*), coding-pemeriksaan-rj|ugd|ri,
 // │               Z01TampilanCodingObservasi
 // └─────────────────────────────────────────────────────────────────────────
 

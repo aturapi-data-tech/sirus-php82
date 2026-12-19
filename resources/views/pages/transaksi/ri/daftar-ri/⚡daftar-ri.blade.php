@@ -370,6 +370,8 @@ new class extends Component {
             $row->rad_status = (int) ($radPerRiHdrNo[$row->rihdr_no] ?? 0);
             $row->no_sep = $json['sep']['noSep'] ?? ($row->vno_sep ?? null);
             $row->no_spri = $json['spri']['noSPRIBPJS'] ?? null;
+            // Task 99 RI (batal kunjungan SATUSEHAT) — tombol Batal redup & badge.
+            $row->task_id99 = $json['taskIdPelayanan']['taskId99'] ?? null;
 
             $row->leveling_dokter_list = $json['pengkajianAwalPasienRawatInap']['levelingDokter'] ?? [];
 
@@ -664,6 +666,9 @@ new class extends Component {
                                         </div>
 
                                         <x-badge :variant="$row->status_variant">{{ $row->status_text }}</x-badge>
+                                        @if ($row->task_id99)
+                                            <x-badge variant="warning">Batal Task 99 {{ $row->task_id99 }}</x-badge>
+                                        @endif
 
                                         {{-- Progress bar — warna solid tanpa opacity modifier --}}
                                         <div class="w-full h-1.5 bg-surface-strong rounded-full dark:bg-gray-700">
@@ -752,6 +757,31 @@ new class extends Component {
                                         <div class="flex items-center gap-3">
 
                                             <x-cetak-button wire:click="cetakEtiket('{{ $row->reg_no }}')" label="Etiket" />
+
+                                            {{-- Batal (Task ID 99) — padanan UGD. Manager Medis/Umum (Admin otomatis). Logika di host task-id-99 RI
+                                                 (mount 1×). Konfirmasi dulu: Encounter SATUSEHAT terkirim ikut cancelled, TIDAK bisa dikembalikan.
+                                                 Batal kasir RI tetap terpisah (administrasi). Redup dari $row->task_id99. --}}
+                                            @can('ri.daftar.batalTaskId99')
+                                                @php
+                                                    $pesanKonfirmasiTask99Ri = $row->task_id99
+                                                        ? "Task 99 untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi?"
+                                                        : "Batalkan kunjungan RI {$row->reg_name} (RI {$row->rihdr_no})? Encounter SATUSEHAT yang sudah terkirim ikut dibatalkan — TIDAK bisa dikembalikan.";
+                                                @endphp
+                                                <x-confirm-button variant="danger"
+                                                    action="$dispatch('task-id-batal-proses-ri', { riHdrNo: {{ $row->rihdr_no }} })"
+                                                    wireTarget="proses"
+                                                    title="Batal Kunjungan (Task 99)"
+                                                    :message="$pesanKonfirmasiTask99Ri"
+                                                    confirmText="Ya, batalkan"
+                                                    class="!px-4 !py-2 text-sm {{ $row->task_id99 ? '!opacity-60' : '' }}"
+                                                    wire:key="batal-task99-ri-{{ $row->rihdr_no }}">
+                                                    <x-ikon nama="batalkan" />
+                                                    <span class="flex flex-col items-center leading-tight">
+                                                        <span>Batal</span>
+                                                        <span class="text-[11px] font-normal opacity-90">Task 99</span>
+                                                    </span>
+                                                </x-confirm-button>
+                                            @endcan
 
                                             <x-dropdown position="left" width="w-[440px]" :melayang="true">
                                                 <x-slot name="trigger">
@@ -1009,6 +1039,10 @@ new class extends Component {
             </div>
 
             {{-- Child components --}}
+            {{-- Host aksi Batal kunjungan (task-id-99 RI) — mount 1×. --}}
+            @can('ri.daftar.batalTaskId99')
+                <livewire:pages::transaksi.ri.task-id-pelayanan.task-id-99 wire:key="task-id-99-ri-host" />
+            @endcan
             <livewire:pages::transaksi.ri.daftar-ri.daftar-ri-actions wire:key="daftar-ri-actions" />
             {{-- EMR RI + Coding SATUSEHAT RI: satu modal bertab (mendengar 'emr-ri.rekam-medis.open' & 'coding-fhir-ri.open') --}}
             <livewire:pages::transaksi.ri.emr-coding-ri.emr-coding-ri wire:key="emr-coding-ri" />

@@ -23,6 +23,7 @@ use Livewire\Component;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
@@ -588,6 +589,12 @@ new class extends Component {
             $this->dispatch('ri-satu-sehat.refresh', riHdrNo: (string) $this->riHdrNo);
             $this->dispatch('refresh-after-ri.saved');
             $this->dispatch('coding-fhir-ri.tersimpan', berhasil: true);
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): kode SNOMED/KFA baru terpasang → keluhan, riwayat,
+            // alergi. Simpan senyap tanpa perubahan kode sudah berhenti di atas, jadi tidak menaruh apa pun.
+            if (!AntreanSatuSehat::jadwalkanPemicuRi((string) $this->riHdrNo, 'simpan-coding')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\Throwable $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan coding: ' . $e->getMessage());
             $this->dispatch('coding-fhir-ri.tersimpan', berhasil: false);

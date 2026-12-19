@@ -9,7 +9,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               → createAllergyIntolerance() → POST AllergyIntolerance
 // │ Menunjuk ke : Patient (patient) · Encounter (encounter) · Practitioner (recorder)
 // │ Urutan kirim: sesudah Encounter
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-allergy
+// │ Dipakai oleh: langkah allergy RJ/UGD/RI (Kirim/*)
 // │ Catatan     : category WAJIB (10075), juga untuk "tidak ada alergi"
 // └─────────────────────────────────────────────────────────────────────────
 

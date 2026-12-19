@@ -9,7 +9,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               → postServiceRequest() POST · getServiceRequest() / searchServiceRequest() GET
 // │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (requester, performer)
 // │ Urutan kirim: sesudah Encounter; sebelum Specimen / ImagingStudy / Observation hasil
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-lab · kirim-radiologi · kirim-rencana-tindak-lanjut;
+// │ Dipakai oleh: langkah lab RJ/UGD/RI (Kirim/*) · langkah radiologi · langkah rencana-tindak-lanjut;
 // │               RujukanIgdTrait · RujukanRawatInapTrait · KirimRawatJalanTrait (lama)
 // │               · App\Support\PenanggungJawabPenunjang
 // └─────────────────────────────────────────────────────────────────────────

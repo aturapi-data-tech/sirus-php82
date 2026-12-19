@@ -602,9 +602,8 @@ new class extends Component {
     }
 
     /**
-     * SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): bacaan radiologi tersimpan → kirim radiologi kunjungan RJ / UGD.
-     * Dipanggil SEBELUM modal ditutup (penutupan mengosongkan sumber & nomor kunjungan). RI belum memakai
-     * model langkah — tetap lewat kartu modal.
+     * SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): bacaan radiologi tersimpan → kirim radiologi kunjungan RJ / UGD / RI.
+     * Dipanggil SEBELUM modal ditutup (penutupan mengosongkan sumber & nomor kunjungan).
      */
     private function taruhKirimRadiologiSatuSehat(): void
     {
@@ -614,6 +613,10 @@ new class extends Component {
         }
         if ($this->selectedSource === 'UGD'
             && !AntreanSatuSehat::jadwalkanPemicuUgd((string) $this->selectedRefNo, 'bacaan-radiologi')) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis radiologi ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+        }
+        if ($this->selectedSource === 'RI'
+            && !AntreanSatuSehat::jadwalkanPemicuRi((string) $this->selectedRefNo, 'bacaan-radiologi')) {
             $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis radiologi ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
         }
     }

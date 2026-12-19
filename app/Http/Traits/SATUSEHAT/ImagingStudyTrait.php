@@ -10,7 +10,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (referrer)
 // │               · ServiceRequest (basedOn)
 // │ Urutan kirim: sesudah ServiceRequest radiologi, sebelum Observation/DiagnosticReport
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-radiologi
+// │ Dipakai oleh: langkah radiologi RJ/UGD/RI (Kirim/*)
 // └─────────────────────────────────────────────────────────────────────────
 
 /**

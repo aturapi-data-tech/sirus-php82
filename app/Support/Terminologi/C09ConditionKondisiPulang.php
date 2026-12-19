@@ -6,7 +6,7 @@ namespace App\Support\Terminologi;
 // │ Peta        : 3. Klinis → Condition.code (SNOMED, kategori problem-list-item)
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : perencanaan.kondisiPulang.kondisiPulang → kode SNOMED kondisi saat meninggalkan RS
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-kondisi-pulang, ConditionTrait,
+// │ Dipakai oleh: langkah kondisi-pulang RJ/UGD/RI (Kirim/*), ConditionTrait,
 // │               rm-perencanaan-rj|ugd|ri (pilihan EMR), coding-perencanaan-rj|ugd|ri
 // │ Catatan     : 162668006 "Tidak stabil" belum ada (ceklis D3)
 // └─────────────────────────────────────────────────────────────────────────

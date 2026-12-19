@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : anamnesa.statusPsikologis (RJ/UGD) · status emosional Pengkajian Awal (RI)
 // │               → satu Observation per status yang dicentang
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-status-psikologis, coding-anamnesa-rj|ugd|ri,
+// │ Dipakai oleh: langkah status-psikologis RJ/UGD/RI (Kirim/*), coding-anamnesa-rj|ugd|ri,
 // │               KelengkapanEmr
 // └─────────────────────────────────────────────────────────────────────────
 

@@ -3,6 +3,7 @@
 
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Support\Options\GiziOptions;
@@ -222,6 +223,7 @@ new class extends Component {
             });
             $this->reset(['formEntryGizi']);
             $this->afterSave('Penilaian Gizi berhasil disimpan.');
+            $this->jadwalkanPenilaianSatuSehat();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
@@ -252,6 +254,19 @@ new class extends Component {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): entri penilaian baru (risiko jatuh / gizi) → langkah Penilaian RI. Jeda 120 dtk: perubahan beruntun
+     * terkumpul jadi satu kiriman (langkah hanya mengirim yang belum terkirim / berubah). Hanya bila Encounter RI
+     * sudah terkirim — sebelum itu ikut sapuan pemicu Kasir Pulang RI (jadwalkanPemicuRi 'pasien-pulang').
+     */
+    private function jadwalkanPenilaianSatuSehat(): void
+    {
+        $encounterSatuSehatRiAda = !empty($this->findDataRI($this->riHdrNo)['satusehat']['encounterId'] ?? null);
+        if ($encounterSatuSehatRiAda && !AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, 'penilaian', 120)) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
         }
     }
 

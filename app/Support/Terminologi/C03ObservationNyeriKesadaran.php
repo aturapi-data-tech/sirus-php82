@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : penilaian.nyeri[] · pemeriksaan.tandaVital.tingkatKesadaran (cadangan screening.kesadaran)
 // │               → Observation NRS/BPS/NIPS dan tingkat kesadaran
-// │ Dipakai oleh: Kirim/Rj|Ugd (langkah nyeri-kesadaran), ri/⚡kirim-observation,
+// │ Dipakai oleh: Kirim/Rj|Ugd (langkah nyeri-kesadaran), langkah observation RI (Kirim/Ri),
 // │               Kirim/Ugd (langkah kedatangan), coding-pemeriksaan-rj|ugd|ri
 // │ Catatan     : kode hanya dari contoh Postman resmi; skala tanpa kode dilaporkan, bukan ditebak
 // └─────────────────────────────────────────────────────────────────────────

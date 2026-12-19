@@ -10,7 +10,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Observation (result)
 // │               · ServiceRequest (basedOn) · Specimen (specimen) · performer (referensi dari pemanggil)
 // │ Urutan kirim: PALING AKHIR rantai penunjang: ServiceRequest → Specimen → Observation → ini
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-lab, ⚡kirim-radiologi
+// │ Dipakai oleh: langkah lab RJ/UGD/RI (Kirim/*), langkah radiologi
 // │ Catatan     : radiologi: `result` wajib (10385); `issued` wajib dari data, bukan jam sekarang
 // └─────────────────────────────────────────────────────────────────────────
 

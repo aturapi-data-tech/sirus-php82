@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : satusehat.medicationRequestItems (dicatat saat resep dikirim)
 // │               → pasangan obat ↔ id MedicationRequest untuk penyerahan
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-medication-dispense
+// │ Dipakai oleh: langkah medication-dispense RJ/UGD/RI (Kirim/*)
 // │ Catatan     : bangunUlang() untuk kunjungan lama; jumlah tak cocok = ditolak
 // └─────────────────────────────────────────────────────────────────────────
 

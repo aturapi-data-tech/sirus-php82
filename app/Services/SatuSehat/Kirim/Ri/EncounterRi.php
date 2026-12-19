@@ -25,6 +25,7 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\IhsPasienSatuSehat;
+use App\Support\TaskIdAntrean;
 use Carbon\Carbon;
 
 /** Kunjungan rawat inap (Encounter IMP): dibuat → in-progress di kamar → kamar baru tiap pindah kamar. */
@@ -52,7 +53,7 @@ class EncounterRi extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['encounterId', 'encounterInProgress', 'encounterRooms', 'encounterFinished', 'rujukanRawatInapId'];
+        return ['encounterId', 'encounterInProgress', 'encounterRooms', 'encounterFinished', 'rujukanRawatInapId', 'encounterDibatalkan'];
     }
 
     /** encounter & encounter-selesai sama-sama mengubah Encounter → satu kunci. */
@@ -63,6 +64,12 @@ class EncounterRi extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
+        // Kunjungan dibatalkan (Task 99 RI, padanan UGD) — patokan batal di SATUSEHAT; Batal kasir RI hanya
+        // administrasi & bisa dikembalikan. Belum terkirim → tak dikirim; sudah terkirim → PUT cancelled.
+        if (TaskIdAntrean::waktuTask99($konteks->dataKunjungan) !== '') {
+            return $this->batalkanLewatTask99Ri($konteks);
+        }
+
         $dataKunjunganRi = $konteks->dataKunjungan;
         $kamarSekarang = (string) ($dataKunjunganRi['roomId'] ?? '');
         $kamarTercatatList = (array) $konteks->satuSehat('encounterRooms', []);
@@ -162,6 +169,24 @@ class EncounterRi extends LangkahKirim
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '');
+        $waktuTask99 = TaskIdAntrean::waktuTask99($konteks->dataKunjungan);
+        if ($waktuTask99 !== '') {
+            if ($encounterId === '') {
+                return new KeadaanKartu(bisaDikirim: false, labelTombol: 'Tidak dikirim',
+                    catatanList: [KeadaanKartu::catatan("Kunjungan dibatalkan (Task 99, {$waktuTask99}) — Encounter tidak dikirim.", 'biasa')]);
+            }
+            if ($konteks->satuSehat('encounterDibatalkan')) {
+                return new KeadaanKartu(terkirim: true, bisaDikirim: false, labelTombol: 'Dibatalkan', catatanList: [
+                    KeadaanKartu::catatan("ID: {$encounterId}", 'sukses'),
+                    KeadaanKartu::catatan('Dibatalkan di SATUSEHAT (cancelled) karena Task 99.', 'biasa'),
+                ]);
+            }
+
+            return new KeadaanKartu(terkirim: true, labelTombol: 'Batalkan', perluUpdate: true, teksBadge: 'Perlu dibatalkan', catatanList: [
+                KeadaanKartu::catatan("ID: {$encounterId}", 'sukses'),
+                KeadaanKartu::catatan("Kunjungan dibatalkan (Task 99, {$waktuTask99}) — Encounter perlu dibatalkan di SATUSEHAT.", 'peringatan'),
+            ]);
+        }
         $masukKamar = (bool) $konteks->satuSehat('encounterInProgress');
         $kamarSekarang = (string) ($konteks->dataKunjungan['roomId'] ?? '');
         $kamarTercatatList = (array) $konteks->satuSehat('encounterRooms', []);
@@ -188,6 +213,23 @@ class EncounterRi extends LangkahKirim
             catatanList: $catatanList,
             perluUpdate: $pindahKamarBelumDikirim,
         );
+    }
+
+    /** Task 99 RI: Encounter terkirim → cancelled (helper bersama EncounterTrait::batalkanEncounterTerkirim). */
+    private function batalkanLewatTask99Ri(KonteksKirim $konteks): HasilKirim
+    {
+        $encounterId = (string) $konteks->satuSehat('encounterId', '');
+        if ($encounterId === '') {
+            return HasilKirim::dilewati('Kunjungan dibatalkan (Task 99) — Encounter RI tidak dikirim ke SATUSEHAT.');
+        }
+        if ($konteks->satuSehat('encounterDibatalkan')) {
+            return HasilKirim::sudahTerkirim('Encounter RI sudah dibatalkan di SATUSEHAT (Task 99).');
+        }
+
+        $this->batalkanEncounterTerkirim($encounterId, $this->sumberDataRi->tanggal(TaskIdAntrean::waktuTask99($konteks->dataKunjungan), 'Waktu Task 99'));
+        $konteks->simpan(['encounterDibatalkan' => now()->format('d/m/Y H:i:s')]);
+
+        return HasilKirim::sukses("Encounter RI {$encounterId} dibatalkan di SATUSEHAT (Task 99).");
     }
 
     // ───────────────────────────── dipakai juga EncounterSelesaiRi ─────────────────────────────

@@ -9,7 +9,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               → createMedicationRequest() → POST MedicationRequest
 // │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (requester)
 // │ Urutan kirim: sesudah Encounter; sebelum MedicationDispense
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-medication-request
+// │ Dipakai oleh: langkah medication-request RJ/UGD/RI (Kirim/*)
 // │ Terminologi : E01MedicationKfa, E02MedicationCompoundKfa, E03MedicationRequestItem
 // └─────────────────────────────────────────────────────────────────────────
 

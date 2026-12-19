@@ -1,8 +1,7 @@
 <?php
 // Komponen Modal Satu Sehat RI (Rawat Inap).
 // Port dari satu-sehat-rj-actions. Trigger: event 'daftar-ri.satu-sehat.open' dengan riHdrNo.
-// Body: kartu umum model langkah (DaftarLangkahKirim::RI — encounter, episode, persalinan, bayi, SMPK, penutup)
-// + kartu Volt lama ri/satu-sehat/⚡kirim-* untuk resource yang belum dipindah.
+// Body: kartu umum model langkah (pages::transaksi.satu-sehat.kartu-kirim jalur RI, DaftarLangkahKirim::RI).
 
 use Livewire\Component;
 use Livewire\Attributes\On;
@@ -32,7 +31,7 @@ new class extends Component {
      * chief-complaint & allergy kini aktif (kodenya diisi di layar Coding SATUSEHAT RI, node
      * kodingSatuSehat) — dulu dimatikan menunggu LOV SNOMED di Pengkajian Dokter.
      */
-    private const URUTAN_KIRIM = [
+    public const URUTAN_KIRIM = [
         'encounter', 'episode', 'condition', 'procedure', 'observation', 'head-to-toe', 'medication-request',
         'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga',
         'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy', 'medication-dispense',
@@ -42,11 +41,6 @@ new class extends Component {
         'encounter-selesai', 'episode-selesai', 'resume-medis',
     ];
 
-    /**
-     * Langkah model baru (kartu generik kartu-kirim jalur RI, kelas di DaftarLangkahKirim::RI) — dipanggil lewat
-     * event bersama `satusehat.kirim-langkah`, bukan `ss-{langkah}-ri.kirim` milik kartu RI lama.
-     */
-    private const LANGKAH_MODEL_BARU = ['encounter', 'episode', 'persalinan', 'bayi-baru-lahir', 'smpk', 'encounter-selesai', 'episode-selesai'];
 
     /** Sisa langkah yang belum dijalankan; kosong = tidak ada rantai berjalan. */
     public array $antrianKirim = [];
@@ -104,12 +98,8 @@ new class extends Component {
 
         $this->langkahAktif = $langkah;
 
-        if (in_array($langkah, self::LANGKAH_MODEL_BARU, true)) {
-            $this->dispatch('satusehat.kirim-langkah', jalur: 'RI', langkah: $langkah, noKunjungan: (string) $this->riHdrNo);
-            return;
-        }
-
-        $this->dispatch('ss-' . $langkah . '-ri.kirim', riHdrNo: $this->riHdrNo);
+        // Semua langkah RI = kartu umum (DaftarLangkahKirim::RI) — dipanggil lewat event bersama.
+        $this->dispatch('satusehat.kirim-langkah', jalur: 'RI', langkah: $langkah, noKunjungan: (string) $this->riHdrNo);
     }
 
     /**
@@ -277,73 +267,13 @@ new class extends Component {
                      yang pratinjaunya dibuka memanjang sendiri, tidak ikut menarik tinggi
                      tetangga sebarisnya. --}}
                 <div class="grid items-start max-w-7xl gap-3 mx-auto grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                    {{-- Model langkah (kartu umum): Encounter & Episode beserta penutupnya. --}}
-                    @foreach (['encounter', 'episode'] as $langkahModelBaru)
-                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RI" :langkah="$langkahModelBaru" :noKunjungan="$riHdrNo"
-                            wire:key="ss-{{ $langkahModelBaru }}-ri-{{ $riHdrNo ?? 'none' }}" />
+                    {{-- Kartu umum per langkah, urutan = Kirim Semua. Resume medis (paling akhir) selebar grid. --}}
+                    @foreach ($this::URUTAN_KIRIM as $langkahKirim)
+                        <div @class(['md:col-span-2 xl:col-span-3' => $langkahKirim === 'resume-medis'])>
+                            <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RI" :langkah="$langkahKirim" :noKunjungan="$riHdrNo"
+                                wire:key="ss-{{ $langkahKirim }}-ri-{{ $riHdrNo ?? 'none' }}" />
+                        </div>
                     @endforeach
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-condition :riHdrNo="$riHdrNo"
-                        wire:key="ss-condition-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-procedure :riHdrNo="$riHdrNo"
-                        wire:key="ss-procedure-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-observation :riHdrNo="$riHdrNo"
-                        wire:key="ss-observation-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-head-to-toe :riHdrNo="$riHdrNo"
-                        wire:key="ss-head-to-toe-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-medication-request :riHdrNo="$riHdrNo"
-                        wire:key="ss-medication-request-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-chief-complaint :riHdrNo="$riHdrNo"
-                        wire:key="ss-chief-complaint-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-keluhan-penyerta :riHdrNo="$riHdrNo"
-                        wire:key="ss-keluhan-penyerta-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-riwayat-penyakit :riHdrNo="$riHdrNo"
-                        wire:key="ss-riwayat-penyakit-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-riwayat-keluarga :riHdrNo="$riHdrNo"
-                        wire:key="ss-riwayat-keluarga-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-riwayat-pengobatan :riHdrNo="$riHdrNo"
-                        wire:key="ss-riwayat-pengobatan-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-riwayat-perjalanan :riHdrNo="$riHdrNo"
-                        wire:key="ss-riwayat-perjalanan-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-allergy :riHdrNo="$riHdrNo"
-                        wire:key="ss-allergy-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-medication-dispense :riHdrNo="$riHdrNo"
-                        wire:key="ss-medication-dispense-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-observasi-lanjutan :riHdrNo="$riHdrNo"
-                        wire:key="ss-observasi-lanjutan-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-lab :riHdrNo="$riHdrNo"
-                        wire:key="ss-lab-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-radiologi :riHdrNo="$riHdrNo"
-                        wire:key="ss-radiologi-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-cppt :riHdrNo="$riHdrNo"
-                        wire:key="ss-cppt-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-penilaian :riHdrNo="$riHdrNo"
-                        wire:key="ss-penilaian-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-status-psikologis :riHdrNo="$riHdrNo"
-                        wire:key="ss-status-psikologis-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-diet :riHdrNo="$riHdrNo"
-                        wire:key="ss-diet-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-edukasi :riHdrNo="$riHdrNo"
-                        wire:key="ss-edukasi-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-perencanaan-pulang :riHdrNo="$riHdrNo"
-                        wire:key="ss-perencanaan-pulang-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-prognosis :riHdrNo="$riHdrNo"
-                        wire:key="ss-prognosis-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-rencana-tindak-lanjut :riHdrNo="$riHdrNo"
-                        wire:key="ss-rencana-tindak-lanjut-ri-{{ $riHdrNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ri.satu-sehat.kirim-kondisi-pulang :riHdrNo="$riHdrNo"
-                        wire:key="ss-kondisi-pulang-ri-{{ $riHdrNo ?? 'none' }}" />
-
-                    {{-- Langkah model baru (kartu umum): VK & kematian, lalu penutup Encounter → Episode. --}}
-                    @foreach (['persalinan', 'bayi-baru-lahir', 'smpk', 'encounter-selesai', 'episode-selesai'] as $langkahModelBaru)
-                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RI" :langkah="$langkahModelBaru" :noKunjungan="$riHdrNo"
-                            wire:key="ss-{{ $langkahModelBaru }}-ri-{{ $riHdrNo ?? 'none' }}" />
-                    @endforeach
-
-                    {{-- Resume medis dikirim SESUDAH encounter & episode ditutup — kartunya paling bawah. --}}
-                    <div class="md:col-span-2 xl:col-span-3">
-                        <livewire:pages::transaksi.ri.satu-sehat.kirim-resume-medis :riHdrNo="$riHdrNo"
-                            wire:key="ss-resume-medis-ri-{{ $riHdrNo ?? 'none' }}" />
-                    </div>
                 </div>
             </div>
         </div>

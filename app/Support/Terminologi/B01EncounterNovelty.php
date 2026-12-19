@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ
 // │ Arah data   : datadaftarpolirj_json.passStatus · kunjunganId · postInap
 // │               → EncounterToFacility / EncounterToSpecialty / EncounterToEpisode
-// │ Dipakai oleh: EncounterTrait::pasangStatusPasienBaruLama() ← rj/satu-sehat/⚡kirim-encounter
+// │ Dipakai oleh: EncounterTrait::pasangStatusPasienBaruLama() ← langkah encounter RJ (Kirim/*)
 // │ Catatan     : tersimpan di satusehat.statusPasienBaruLama; dipasang saat create & finish
 // └─────────────────────────────────────────────────────────────────────────
 

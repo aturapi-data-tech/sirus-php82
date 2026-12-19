@@ -4,6 +4,7 @@
 use Livewire\Attributes\On;
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
@@ -595,6 +596,12 @@ new class extends Component {
             $this->persistEntry($edukasiId, true, 'Kunci (TTD)');
             $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Edukasi ditandatangani & terkunci.');
+
+            // SATUSEHAT: edukasi ke antrean sesudah TTD — hanya bila Encounter RI sudah terkirim (sebelum itu ikut Kasir Pulang RI).
+            $encounterSatuSehatRiAda = !empty($this->findDataRI($this->riHdrNo)['satusehat']['encounterId'] ?? null);
+            if ($encounterSatuSehatRiAda && !AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, 'edukasi', 60)) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {

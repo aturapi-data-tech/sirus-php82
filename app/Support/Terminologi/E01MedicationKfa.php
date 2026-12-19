@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : e-resep non-racikan (EresepJson::lembar) · immst_products.product_id_satusehat
 // │               → daftar obat ber-KFA + signa + waktu lembar
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-medication-request, ri/⚡kirim-medication-dispense,
+// │ Dipakai oleh: langkah medication-request RJ/UGD/RI (Kirim/*), langkah medication-dispense RI (Kirim/Ri),
 // │               coding-anamnesa-rj|ugd|ri, RiwayatPengobatan, E03MedicationRequestItem
 // │ Catatan     : JSON e-resep tak menyimpan KFA — selalu lookup master lewat productId
 // └─────────────────────────────────────────────────────────────────────────

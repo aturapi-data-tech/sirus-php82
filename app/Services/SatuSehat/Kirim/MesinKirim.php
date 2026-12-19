@@ -93,13 +93,13 @@ final class MesinKirim
     }
 
     /**
-     * Kunjungan RJ / UGD ber-Task 99 (kunjungan dibatalkan, tak bisa dikembalikan): semua langkah ditahan kecuali
+     * Kunjungan RJ / UGD / RI ber-Task 99 (kunjungan dibatalkan, tak bisa dikembalikan): semua langkah ditahan kecuali
      * Encounter — yang justru membatalkan Encounter terkirim. Status F kasir sengaja TIDAK dipakai (bisa F → A).
      */
     private function ditahanTask99(string $jalur, LangkahKirim $langkah, KonteksKirim $konteks): bool
     {
         // Nama langkah, bukan instanceof: EncounterSelesaiRj (Finish) turunan EncounterRj dan HARUS ditahan.
-        return in_array($jalur, ['RJ', 'UGD'], true) && $langkah->nama() !== 'encounter' && TaskIdAntrean::waktuTask99($konteks->dataKunjungan) !== '';
+        return in_array($jalur, ['RJ', 'UGD', 'RI'], true) && $langkah->nama() !== 'encounter' && TaskIdAntrean::waktuTask99($konteks->dataKunjungan) !== '';
     }
 
     private function konteks(string $jalur, LangkahKirim $langkah, string $noKunjungan): KonteksKirim

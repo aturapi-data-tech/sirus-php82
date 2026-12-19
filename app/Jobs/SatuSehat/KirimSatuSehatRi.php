@@ -4,10 +4,11 @@ namespace App\Jobs\SatuSehat;
 
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
 // │ Peta        : — (pengantar antrean; resource-nya ditentukan layanan per langkah)
-// │ Jalur       : RI (langkah model baru saja: persalinan, bayi-baru-lahir, smpk)
+// │ Jalur       : RI (semua langkah DaftarLangkahKirim::RI)
 // │ Arah data   : pemicu di alur RI → dispatch job (Redis, antrean `satusehat`) → worker Horizon
 // │               → MesinKirim (SAMA dengan tombol kartu) → SATUSEHAT
-// │ Dipakai oleh: AntreanSatuSehat::jadwalkanKirimRi (TTD Laporan Persalinan, Pengkajian Awal Bayi, Surat Kematian RI);
+// │ Dipakai oleh: AntreanSatuSehat::jadwalkanKirimRi / jadwalkanPemicuRi (PEMICU_RI: TTD Pengkajian, Coding, lab, radiologi,
+// │               TaskId7, Kasir Pulang; CPPT/observasi/penilaian/edukasi/diagnosa; Persalinan, Bayi, Surat Kematian RI);
 // │               status → RSTXN_SATUSEHAT_KIRIMS (JALUR = 'RI')
 // │ Catatan     : kembaran KirimSatuSehatRj (RJ sudah di produksi — sengaja kelas terpisah, bukan parameter
 // │               jalur). Saklar SATUSEHAT_QUEUE_REDIS dicek lagi saat job jalan. Tombol modal tidak lewat sini.

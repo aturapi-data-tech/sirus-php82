@@ -6,6 +6,7 @@ use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Support\PesanOkPending;
 use App\Support\PesanLabPending;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
@@ -769,6 +770,13 @@ new class extends Component {
 
             $this->dispatch('toast', type: 'success', message: $msg);
             $this->dispatch('administrasi-ri.updated');
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): rawat inap selesai (exitDate tercatat) → kondisi pulang,
+            // prognosis, perencanaan pulang, RTL + sapuan isian berjalan yang belum terkirim. Finish Encounter/Episode
+            // & Resume Medis TIDAK di sini (manual, sama dengan RJ/UGD).
+            if (!AntreanSatuSehat::jadwalkanPemicuRi((string) $this->riHdrNo, 'pasien-pulang')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

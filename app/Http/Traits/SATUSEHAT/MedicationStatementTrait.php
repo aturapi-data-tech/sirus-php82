@@ -9,7 +9,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               → createMedicationStatement() → POST MedicationStatement
 // │ Menunjuk ke : Patient (subject) · Encounter (context) · Practitioner (informationSource)
 // │ Urutan kirim: sesudah Encounter
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-riwayat-pengobatan
+// │ Dipakai oleh: langkah riwayat-pengobatan RJ/UGD/RI (Kirim/*)
 // └─────────────────────────────────────────────────────────────────────────
 
 trait MedicationStatementTrait

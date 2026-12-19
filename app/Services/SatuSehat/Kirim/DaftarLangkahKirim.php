@@ -33,18 +33,44 @@ use App\Services\SatuSehat\Kirim\Rj\RiwayatPerjalananRj;
 use App\Services\SatuSehat\Kirim\Rj\StatusPsikologisRj;
 use App\Services\SatuSehat\Kirim\Rj\SumberDataRj;
 use App\Services\SatuSehat\Kirim\Rj\TelaahResepRj;
-use App\Services\SatuSehat\Kirim\Ugd\AllergyUgd;
-use App\Services\SatuSehat\Kirim\Ugd\PersalinanUgd;
-use App\Services\SatuSehat\Kirim\Ugd\BayiBaruLahirUgd;
-use App\Services\SatuSehat\Kirim\Ugd\SmpkUgd;
+use App\Services\SatuSehat\Kirim\Ri\AllergyRi;
 use App\Services\SatuSehat\Kirim\Ri\BayiBaruLahirRi;
+use App\Services\SatuSehat\Kirim\Ri\ChiefComplaintRi;
+use App\Services\SatuSehat\Kirim\Ri\ConditionRi;
+use App\Services\SatuSehat\Kirim\Ri\CpptRi;
+use App\Services\SatuSehat\Kirim\Ri\DietRi;
+use App\Services\SatuSehat\Kirim\Ri\EdukasiRi;
 use App\Services\SatuSehat\Kirim\Ri\EncounterRi;
 use App\Services\SatuSehat\Kirim\Ri\EncounterSelesaiRi;
 use App\Services\SatuSehat\Kirim\Ri\EpisodeRi;
 use App\Services\SatuSehat\Kirim\Ri\EpisodeSelesaiRi;
+use App\Services\SatuSehat\Kirim\Ri\HeadToToeRi;
+use App\Services\SatuSehat\Kirim\Ri\KeluhanPenyertaRi;
+use App\Services\SatuSehat\Kirim\Ri\KondisiPulangRi;
+use App\Services\SatuSehat\Kirim\Ri\LabRi;
+use App\Services\SatuSehat\Kirim\Ri\MedicationDispenseRi;
+use App\Services\SatuSehat\Kirim\Ri\MedicationRequestRi;
+use App\Services\SatuSehat\Kirim\Ri\ObservasiLanjutanRi;
+use App\Services\SatuSehat\Kirim\Ri\ObservationRi;
+use App\Services\SatuSehat\Kirim\Ri\PenilaianRi;
+use App\Services\SatuSehat\Kirim\Ri\PerencanaanPulangRi;
 use App\Services\SatuSehat\Kirim\Ri\PersalinanRi;
+use App\Services\SatuSehat\Kirim\Ri\ProcedureRi;
+use App\Services\SatuSehat\Kirim\Ri\PrognosisRi;
+use App\Services\SatuSehat\Kirim\Ri\RadiologiRi;
+use App\Services\SatuSehat\Kirim\Ri\RencanaTindakLanjutRi;
+use App\Services\SatuSehat\Kirim\Ri\ResumeMedisRi;
+use App\Services\SatuSehat\Kirim\Ri\RiwayatKeluargaRi;
+use App\Services\SatuSehat\Kirim\Ri\RiwayatPengobatanRi;
+use App\Services\SatuSehat\Kirim\Ri\RiwayatPenyakitRi;
+use App\Services\SatuSehat\Kirim\Ri\RiwayatPerjalananRi;
 use App\Services\SatuSehat\Kirim\Ri\SmpkRi;
+use App\Services\SatuSehat\Kirim\Ri\StatusPsikologisRi;
 use App\Services\SatuSehat\Kirim\Ri\SumberDataRi;
+use App\Services\SatuSehat\Kirim\Ugd\AllergyUgd;
+use App\Services\SatuSehat\Kirim\Ugd\PersalinanUgd;
+use App\Services\SatuSehat\Kirim\Ugd\BayiBaruLahirUgd;
+use App\Services\SatuSehat\Kirim\Ugd\SmpkUgd;
 use App\Services\SatuSehat\Kirim\Ugd\AsuhanKeperawatanUgd;
 use App\Services\SatuSehat\Kirim\Ugd\RencanaRawatUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ChiefComplaintUgd;
@@ -122,17 +148,43 @@ final class DaftarLangkahKirim
      * pages/transaksi/ugd/satu-sehat sampai tahapnya dipindah.
      */
     /**
-     * RI: dipindah bertahap dari kartu Volt lama ri/satu-sehat/⚡kirim-* (2026-12-20: encounter & episode + langkah
-     * baru persalinan/bayi/SMPK). Resource RI lain masih kartu lama; key `satusehat` sama, jadi saling terbaca.
+     * RI: seluruhnya model langkah sejak 2026-12-20 (kartu Volt lama ri/satu-sehat/⚡kirim-* dihapus). Urutan = urutan
+     * Kirim Semua & kartu di modal; key `satusehat` sama dengan kartu lama, jadi data terkirim lama tetap terbaca.
      */
     public const RI = [
         'encounter' => EncounterRi::class,
         'episode' => EpisodeRi::class,
+        'condition' => ConditionRi::class,
+        'procedure' => ProcedureRi::class,
+        'observation' => ObservationRi::class,
+        'head-to-toe' => HeadToToeRi::class,
+        'medication-request' => MedicationRequestRi::class,
+        'chief-complaint' => ChiefComplaintRi::class,
+        'keluhan-penyerta' => KeluhanPenyertaRi::class,
+        'riwayat-penyakit' => RiwayatPenyakitRi::class,
+        'riwayat-keluarga' => RiwayatKeluargaRi::class,
+        'riwayat-pengobatan' => RiwayatPengobatanRi::class,
+        'riwayat-perjalanan' => RiwayatPerjalananRi::class,
+        'allergy' => AllergyRi::class,
+        'medication-dispense' => MedicationDispenseRi::class,
+        'observasi-lanjutan' => ObservasiLanjutanRi::class,
+        'lab' => LabRi::class,
+        'radiologi' => RadiologiRi::class,
+        'cppt' => CpptRi::class,
+        'penilaian' => PenilaianRi::class,
+        'status-psikologis' => StatusPsikologisRi::class,
+        'diet' => DietRi::class,
+        'edukasi' => EdukasiRi::class,
+        'perencanaan-pulang' => PerencanaanPulangRi::class,
+        'prognosis' => PrognosisRi::class,
+        'rencana-tindak-lanjut' => RencanaTindakLanjutRi::class,
+        'kondisi-pulang' => KondisiPulangRi::class,
         'persalinan' => PersalinanRi::class,
         'bayi-baru-lahir' => BayiBaruLahirRi::class,
         'smpk' => SmpkRi::class,
         'encounter-selesai' => EncounterSelesaiRi::class,
         'episode-selesai' => EpisodeSelesaiRi::class,
+        'resume-medis' => ResumeMedisRi::class,
     ];
 
     public const UGD = [
