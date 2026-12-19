@@ -184,6 +184,9 @@ return [
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
             'database' => env('REDIS_DB', '0'),
+            // Batas tunggu koneksi (detik). Bawaan predis 5 detik → klik Masuk Poli tertahan 5 detik bila
+            // server Redis tak terjangkau; 1 detik cukup untuk Redis di jaringan lokal RS.
+            'timeout' => (float) env('REDIS_TIMEOUT', 1),
             'max_retries' => env('REDIS_MAX_RETRIES', 3),
             'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
             'backoff_base' => env('REDIS_BACKOFF_BASE', 100),

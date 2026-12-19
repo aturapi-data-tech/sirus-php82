@@ -37,10 +37,15 @@ dasar `Rj\LayananKirimRj`, hasil `HasilKirim`). Kartu hanya memanggil layanan la
 - **Kunci** `satusehat:RJ:{rjNo}:{langkah}` di `Cache::store('database')` (CACHE_LOCKS) — BUKAN Redis,
   supaya tombol manual tetap jalan saat Redis/antrean mati. Kunci dipegang → `HasilKirim::terkunci`.
 - Keputusan kirim dari JSON yang dibaca SESUDAH kunci didapat.
-- **Simpan hanya key milik langkah** (`simpanKeySatuSehat`), jangan `$data['satusehat'] = $salinanLama`
+- **Simpan hanya key milik langkah** (`simpanKeyMilikLangkah`), jangan `$data['satusehat'] = $salinanLama`
   (menghapus id langkah lain bila dua pengirim berjalan bersamaan).
 - **Cari dulu lewat identifier** sebelum POST; ada → pulihkan id, jangan POST ulang.
 - Layanan TIDAK memanggil toast/dispatch (worker tak punya layar) — kembalikan `HasilKirim`.
+- Tiap hasil `jalankanDenganKunci()` dicatat ke `RSTXN_SATUSEHAT_KIRIMS` (`StatusKirimSatuSehat`, 1 baris per
+  jalur+kunjungan+langkah, ditimpa; DDL `docs/ddl-satusehat-kirim.sql`). Langkah yang memakai kunci sama
+  tapi status beda (finish) memberi nama baris lewat argumen ke-3 (`'encounter-selesai'`) — samakan dengan
+  kunci `KirimLangkahRj::LANGKAH`. Tampil di Monitoring Pengiriman SATUSEHAT → tab Status Kirim.
+  Gagal data TIDAK dicoba ulang dan TIDAK ada penyapu (keputusan user 2026-12-19) → kirim manual.
 
 ## 2. Pakai helper bersama, jangan menyalin logika
 

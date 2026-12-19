@@ -1,0 +1,288 @@
+<?php
+
+use Livewire\Component;
+use Livewire\WithPagination;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
+use Illuminate\Support\Facades\DB;
+use App\Support\SatuSehatMonitor;
+use Carbon\Carbon;
+
+/*
+ * CAPAIAN BULANAN — tab di Monitoring Pengiriman SATUSEHAT.
+ * Skor kelengkapan/konsistensi (alur Kemenkes) + daftar kunjungan sebulan dengan centang per resource.
+ * Sumber: node `satusehat` JSON kunjungan (App\Support\SatuSehatMonitor). Tata letak baku Pelayanan RJ.
+ */
+new class extends Component {
+    use WithPagination;
+
+    #[Url(as: 'bulan', history: true)]
+    public string $filterBulan = '';        // mm/yyyy
+
+    #[Url(as: 'modul', history: true)]
+    public string $filterModul = 'RJ';      // RJ | UGD | RI
+
+    public string $searchKeyword = '';
+    public bool $filterBelumSaja = false;
+    public int $itemsPerPage = 25;
+
+    public function mount(): void
+    {
+        if (empty($this->filterBulan)) {
+            $this->filterBulan = Carbon::now()->format('m/Y');
+        }
+    }
+
+    public function updating($name): void
+    {
+        if (in_array($name, ['filterBulan', 'filterModul', 'searchKeyword', 'filterBelumSaja', 'itemsPerPage'], true)) {
+            $this->resetPage();
+        }
+    }
+
+    /** 'YYYY-MM' dari filter mm/yyyy. */
+    private function bulanIso(): string
+    {
+        try {
+            return Carbon::createFromFormat('m/Y', trim($this->filterBulan))->format('Y-m');
+        } catch (\Exception) {
+            return Carbon::now()->format('Y-m');
+        }
+    }
+
+    #[Computed]
+    public function rekap(): array
+    {
+        return SatuSehatMonitor::rekapBulanSemua($this->bulanIso());
+    }
+
+    #[Computed]
+    public function capaian(): array
+    {
+        // Penilaian bulan berjalan menilai kiriman bulan LALU (slide Kemenkes).
+        return SatuSehatMonitor::capaian(Carbon::now()->format('Y-m'));
+    }
+
+    #[Computed]
+    public function daftarKunjungan()
+    {
+        $modul = SatuSehatMonitor::MODUL[$this->filterModul] ?? SatuSehatMonitor::MODUL['RJ'];
+
+        $pilih = [
+            "h.{$modul['pk']} as no_kunjungan",
+            DB::raw("to_char(h.{$modul['tanggal']},'dd/mm/yyyy hh24:mi') as tgl_display"),
+            'h.reg_no',
+            'p.reg_name',
+        ];
+        foreach (array_keys(SatuSehatMonitor::RESOURCE) as $resource) {
+            $pilih[] = DB::raw(SatuSehatMonitor::ekspresiTerkirim($this->filterModul, $resource) . " as {$resource}");
+        }
+
+        $query = DB::table($modul['tabel'] . ' as h')
+            ->join('rsmst_pasiens as p', 'p.reg_no', '=', 'h.reg_no')
+            ->select($pilih)
+            ->whereRaw("to_char(h.{$modul['tanggal']},'yyyy-mm') = ?", [$this->bulanIso()]);
+
+        if (trim($this->searchKeyword) !== '') {
+            $keyword = '%' . strtoupper(trim($this->searchKeyword)) . '%';
+            $query->where(function ($subQuery) use ($keyword, $modul) {
+                $subQuery->whereRaw('UPPER(p.reg_name) like ?', [$keyword])
+                    ->orWhereRaw('UPPER(h.reg_no) like ?', [$keyword])
+                    ->orWhereRaw("TO_CHAR(h.{$modul['pk']}) like ?", [$keyword]);
+            });
+        }
+
+        if ($this->filterBelumSaja) {
+            $query->whereRaw(SatuSehatMonitor::ekspresiTerkirim($this->filterModul, 'encounter') . ' = 0');
+        }
+
+        return $query->orderByDesc("h.{$modul['tanggal']}")->paginate($this->itemsPerPage);
+    }
+
+    public function resetFilters(): void
+    {
+        $this->reset(['searchKeyword', 'filterBelumSaja']);
+        $this->filterModul = 'RJ';
+        $this->filterBulan = Carbon::now()->format('m/Y');
+        $this->resetPage();
+    }
+};
+?>
+
+<div class="flex flex-col flex-1 min-h-0">
+    @php
+        $capaian = $this->capaian;
+        $konsistensi = $capaian['rincianKonsistensi'];
+        $rekap = $this->rekap;
+    @endphp
+
+    {{-- TOOLBAR — pola Pelayanan RJ: cari (sisa ruang) · filter · aksi kanan --}}
+    <div class="px-4 pt-2 pb-2 border-b bg-surface-soft border-hairline dark:bg-gray-900 dark:border-gray-700" x-data="{ rincian: false }">
+        <div class="flex flex-wrap items-end gap-3">
+            <div class="w-full sm:flex-1 sm:min-w-[12rem]">
+                <x-input-label value="Pencarian" class="sr-only" />
+                <div class="relative mt-1">
+                    <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                        <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </div>
+                    <x-text-input wire:model.live.debounce.300ms="searchKeyword" class="block w-full pl-10"
+                        placeholder="Cari Nama / No RM / No Kunjungan..." />
+                </div>
+            </div>
+
+            <div class="w-full sm:w-auto">
+                <x-input-label value="Bulan" />
+                <div class="relative mt-1">
+                    <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                        <svg class="w-4 h-4 text-body" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                    </div>
+                    <x-text-input type="text" wire:model.live="filterBulan" placeholder="mm/yyyy" maxlength="7" class="block w-full pl-10 sm:w-32" />
+                </div>
+            </div>
+
+            <div class="w-full sm:w-auto">
+                <x-input-label value="Modul" />
+                <x-select-input wire:model.live="filterModul" class="w-full mt-1 sm:w-40">
+                    @foreach (\App\Support\SatuSehatMonitor::MODUL as $kode => $modul)
+                        <option value="{{ $kode }}">{{ $modul['label'] }}</option>
+                    @endforeach
+                </x-select-input>
+            </div>
+
+            <div class="w-full pb-2 sm:w-auto">
+                <x-toggle wire:model.live="filterBelumSaja" :trueValue="true" :falseValue="false" label="Belum terkirim saja" />
+            </div>
+
+            <div class="flex items-center gap-2 ml-auto">
+                <x-toolbar-refresh-reset :label="null" />
+                <div class="w-20">
+                    <x-select-input wire:model.live="itemsPerPage" class="text-sm" title="Per halaman">
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </x-select-input>
+                </div>
+            </div>
+        </div>
+
+        {{-- RINGKASAN — skor capaian sebagai badge; rincian konsistensi & per resource dibuka sesuai kebutuhan --}}
+        <div class="flex flex-wrap items-center gap-2 mt-2 text-sm">
+            @foreach ([
+                ['Kelengkapan', $capaian['kelengkapan'], 'info'],
+                ['Konsistensi', $capaian['konsistensi'], 'info'],
+                ['Capaian', $capaian['capaian'], 'brand'],
+            ] as [$judul, $nilai, $varian])
+                <x-badge :variant="$varian">{{ $judul }} <span class="ml-1 font-bold">{{ $nilai === null ? '—' : number_format($nilai, 1) . '%' }}</span></x-badge>
+            @endforeach
+            <x-badge variant="gray">{{ number_format($this->daftarKunjungan->total()) }} kunjungan</x-badge>
+            <span class="text-xs text-muted dark:text-gray-400">menilai kiriman {{ $capaian['bulanNilai'] }}</span>
+            <button type="button" class="ml-auto text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
+                x-on:click="rincian = !rincian" x-text="rincian ? 'Tutup rincian' : 'Rincian capaian & per resource'">Rincian capaian &amp; per resource</button>
+        </div>
+
+        <div x-show="rincian" x-cloak class="mt-3 space-y-3 overflow-y-auto shrink-0 max-h-[45vh]">
+            <p class="text-xs text-muted dark:text-gray-400">
+                Kelengkapan (bobot 40%) = resource wajib yang sudah pernah terkirim per modul · Konsistensi (bobot 60%) =
+                rata-rata growth 6 resource wajib · Capaian = kelengkapan × 40% + konsistensi × 60%. Penilaian bulan berjalan
+                memakai kiriman bulan sebelumnya (alur Kemenkes); rubrik resmi kelengkapan belum terbit.
+            </p>
+
+            <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                <div class="overflow-hidden border bg-canvas border-hairline rounded-xl dark:border-gray-700 dark:bg-gray-900">
+                    <div class="px-4 py-2 text-xs font-semibold border-b text-body border-hairline dark:text-gray-300 dark:border-gray-700">
+                        Konsistensi 6 resource wajib — {{ $konsistensi['bulanSatu'] }} dibanding {{ $konsistensi['bulanDua'] }}
+                        @if ($konsistensi['takTerhitung'] > 0)
+                            <span class="text-amber-600 dark:text-amber-400">· {{ $konsistensi['takTerhitung'] }} tak terhitung (pembagi 0)</span>
+                        @endif
+                    </div>
+                    <table class="w-full text-sm">
+                        <tbody class="divide-y divide-hairline-soft dark:divide-gray-800">
+                            @foreach ($konsistensi['growth'] as $kunci => $rowGrowth)
+                                <tr>
+                                    <td class="px-4 py-1.5 text-ink dark:text-gray-200">{{ \App\Support\SatuSehatMonitor::RESOURCE[$kunci]['label'] }}
+                                        <span class="text-xs text-muted dark:text-gray-500">({{ \App\Support\SatuSehatMonitor::RESOURCE[$kunci]['fhir'] }})</span></td>
+                                    <td class="px-4 py-1.5 text-right tabular-nums text-muted dark:text-gray-400">{{ number_format($rowGrowth['bulanDua']) }}</td>
+                                    <td class="px-4 py-1.5 text-right tabular-nums text-ink dark:text-gray-200">{{ number_format($rowGrowth['bulanSatu']) }}</td>
+                                    <td class="px-4 py-1.5 text-right font-semibold tabular-nums {{ $rowGrowth['nilai'] === null ? 'text-muted-soft' : ($rowGrowth['nilai'] >= 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400') }}">
+                                        {{ $rowGrowth['nilai'] === null ? '—' : number_format($rowGrowth['nilai'], 1) . '%' }}
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 content-start">
+                    @foreach (\App\Support\SatuSehatMonitor::RESOURCE as $kunci => $meta)
+                        @php
+                            $terkirim = $rekap['gabungan']['terkirim'][$kunci];
+                            $persen = round($terkirim / max($rekap['gabungan']['total'], 1) * 100, 1);
+                        @endphp
+                        <div class="px-3 py-2 border bg-canvas border-hairline rounded-xl dark:border-gray-700 dark:bg-gray-900">
+                            <div class="text-xs truncate text-muted dark:text-gray-400" title="{{ $meta['fhir'] }}">{{ $meta['label'] }}</div>
+                            <div class="font-semibold tabular-nums text-ink dark:text-gray-100">
+                                {{ number_format($terkirim) }}<span class="text-xs font-normal text-muted"> / {{ number_format($rekap['gabungan']['total']) }}</span>
+                            </div>
+                            <div class="text-xs {{ $meta['penanda'] === [] ? 'text-muted-soft' : ($persen > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400') }}">
+                                {{ $meta['penanda'] === [] ? 'belum ada pengirimnya' : $persen . '%' }}
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- TABLE WRAPPER — pola Pelayanan RJ: kartu tinggi penuh, thead menempel, baris kartu --}}
+    <div class="flex flex-col flex-1 min-h-0 mt-4 border shadow-sm bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
+        <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
+            <table class="w-full min-w-[1200px] text-base -mt-3 border-separate border-spacing-y-3">
+                <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
+                    <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
+                        <th class="px-6 py-3 whitespace-nowrap">Kunjungan</th>
+                        <th class="px-6 py-3 whitespace-nowrap">Pasien</th>
+                        @foreach (\App\Support\SatuSehatMonitor::RESOURCE as $meta)
+                            <th class="px-2 py-3 text-xs text-center normal-case" title="{{ $meta['fhir'] }}">{{ $meta['label'] }}</th>
+                        @endforeach
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($this->daftarKunjungan as $row)
+                        <tr wire:key="capaian-{{ $filterModul }}-{{ $row->no_kunjungan }}"
+                            class="transition shadow-sm rounded-2xl ring-1 ring-hairline bg-canvas hover:shadow-lg hover:bg-surface-soft dark:ring-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800">
+                            <td class="px-6 py-4 align-middle whitespace-nowrap">
+                                <div class="font-mono text-sm text-ink dark:text-gray-100">{{ $filterModul }} {{ $row->no_kunjungan }}</div>
+                                <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->tgl_display }}</div>
+                            </td>
+                            <td class="px-6 py-4 align-middle whitespace-nowrap">
+                                <div class="font-semibold text-brand-green dark:text-brand-lime">{{ $row->reg_name }}</div>
+                                <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->reg_no }}</div>
+                            </td>
+                            @foreach (array_keys(\App\Support\SatuSehatMonitor::RESOURCE) as $kunci)
+                                @php $terkirim = (int) ($row->{strtolower($kunci)} ?? $row->{$kunci} ?? 0); @endphp
+                                <td class="px-2 py-4 text-center align-middle">
+                                    @if ($terkirim === 1)
+                                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" title="Terkirim">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                                        </span>
+                                    @else
+                                        <span class="text-muted-soft dark:text-gray-600">–</span>
+                                    @endif
+                                </td>
+                            @endforeach
+                        </tr>
+                    @empty
+                        <x-baris-kosong :kolom="12" pesan="Tidak ada kunjungan pada bulan &amp; modul ini." />
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="sticky bottom-0 z-10 px-4 py-3 border-t bg-canvas border-hairline rounded-b-2xl dark:bg-gray-900 dark:border-gray-700">
+            {{ $this->daftarKunjungan->links() }}
+        </div>
+    </div>
+</div>

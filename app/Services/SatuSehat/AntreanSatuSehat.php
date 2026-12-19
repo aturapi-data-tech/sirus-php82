@@ -4,9 +4,10 @@ namespace App\Services\SatuSehat;
 
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
 // │ Peta        : — (pintu pemicu → antrean)
-// │ Arah data   : titik alur pelayanan (mis. TaskId4 RJ) → taruhRj() → job KirimLangkahRj (Redis)
-// │ Catatan     : TIDAK PERNAH melempar. Saklar mati = tidak menaruh apa pun; Redis mati = dicatat
-// │               di log, simpan petugas tetap berhasil, kirim tetap bisa lewat tombol modal.
+// │ Arah data   : titik alur pelayanan (mis. TaskId4 RJ) → jadwalkanKirimRj() → job KirimLangkahRj (Redis)
+// │ Catatan     : TIDAK PERNAH melempar. SATUSEHAT_QUEUE_REDIS=false = tidak menaruh apa pun (tak konek Redis).
+// │               Redis tak terjangkau = dicatat di log + RSTXN_SATUSEHAT_KIRIMS (GAGAL, muncul di tab Status
+// │               Kirim) dan mengembalikan false → pemanggil menampilkan toast. Simpan petugas tetap berhasil.
 // └─────────────────────────────────────────────────────────────────────────
 
 use App\Jobs\SatuSehat\KirimLangkahRj;
@@ -18,23 +19,29 @@ use Illuminate\Support\Facades\Log;
  */
 final class AntreanSatuSehat
 {
-    public static function taruhRj(string $rjNo, string $langkah): void
+    /** @return bool false = gagal ditaruh ke Redis (sudah dicatat ke tabel status); true = ditaruh / sengaja tak dipakai. */
+    public static function jadwalkanKirimRj(string $rjNo, string $langkah): bool
     {
         try {
-            $definisi = KirimLangkahRj::LANGKAH[$langkah] ?? null;
-            if ($definisi === null) {
+            $langkahTerdaftar = KirimLangkahRj::LANGKAH[$langkah] ?? null;
+            if ($langkahTerdaftar === null) {
                 Log::warning("SATUSEHAT antrean: langkah RJ tidak dikenal '{$langkah}' (RJ {$rjNo}) — tidak ditaruh.");
 
-                return;
+                return true;
             }
-            if ($rjNo === '' || !config($definisi['saklar'])) {
-                return;
+            if ($rjNo === '' || !config('satusehat.antrean_redis')) {
+                return true;
             }
 
             KirimLangkahRj::dispatch($rjNo, $langkah);
-        } catch (\Throwable $e) {
-            // Redis/Horizon mati atau bermasalah: jangan gagalkan pekerjaan petugas.
-            Log::warning("SATUSEHAT antrean: RJ:{$rjNo}:{$langkah} GAGAL ditaruh — " . rtrim($e->getMessage(), ".") . ". Kirim lewat tombol modal.");
+
+            return true;
+        } catch (\Throwable $exception) {
+            // Redis/Horizon mati atau bermasalah: jangan gagalkan pekerjaan petugas — catat supaya tampil di Status Kirim.
+            Log::warning("SATUSEHAT antrean: RJ:{$rjNo}:{$langkah} GAGAL ditaruh — " . rtrim($exception->getMessage(), ".") . ". Kirim lewat tombol modal.");
+            StatusKirimSatuSehat::tandaiGagalAkhir('RJ', $rjNo, $langkah, 'Antrean (Redis) tidak terjangkau - kirim manual.');
+
+            return false;
         }
     }
 }

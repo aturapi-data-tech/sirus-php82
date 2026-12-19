@@ -45,11 +45,11 @@ class KirimEncounterRj extends LayananKirimRj
 
     public function kirim(string $rjNo): HasilKirim
     {
-        return $this->denganKunci($rjNo, function () use ($rjNo) {
+        return $this->jalankanDenganKunci($rjNo, function () use ($rjNo) {
             try {
                 return $this->kirimDiDalamKunci($rjNo);
-            } catch (\Throwable $e) {
-                return HasilKirim::gagalSementara('Encounter gagal: ' . $this->ringkasErrorSatuSehat($e));
+            } catch (\Throwable $exception) {
+                return HasilKirim::gagalSementara('Encounter gagal: ' . $this->ringkasErrorSatuSehat($exception));
             }
         });
     }
@@ -57,56 +57,56 @@ class KirimEncounterRj extends LayananKirimRj
     private function kirimDiDalamKunci(string $rjNo): HasilKirim
     {
         $this->initializeSatuSehat();
-        $dataRJ = $this->findDataRJ($rjNo);
-        if (empty($dataRJ['rjNo'])) {
+        $dataDaftarPoliRJ = $this->findDataRJ($rjNo);
+        if (empty($dataDaftarPoliRJ['rjNo'])) {
             return HasilKirim::gagal('Data RJ tidak ditemukan.');
         }
-        $satuSehat = $dataRJ['satusehat'] ?? [];
+        $satuSehat = $dataDaftarPoliRJ['satusehat'] ?? [];
 
         if (!empty($satuSehat['encounterId']) && !empty($satuSehat['encounterInProgress'])) {
             return HasilKirim::info('Encounter sudah terkirim (datang + masuk ruang periksa).');
         }
 
-        $regNo = (string) ($dataRJ['regNo'] ?? '');
-        $patientId = $regNo !== '' ? (string) (DB::table('rsmst_pasiens')->where('reg_no', $regNo)->value('patient_uuid') ?? '') : '';
-        $hasilIhs = null;
-        if ($patientId === '' && $regNo !== '') {
+        $regNo = (string) ($dataDaftarPoliRJ['regNo'] ?? '');
+        $ihsPasien = $regNo !== '' ? (string) (DB::table('rsmst_pasiens')->where('reg_no', $regNo)->value('patient_uuid') ?? '') : '';
+        $hasilCariIhsPasien = null;
+        if ($ihsPasien === '' && $regNo !== '') {
             // IHS kosong: cari/daftarkan dulu, dengan aturan pengaman yang sama dengan Master Pasien.
-            $hasilIhs = (new IhsPasienSatuSehat())->pastikanDariMaster($regNo);
-            $patientId = (string) ($hasilIhs['ihs'] ?? '');
+            $hasilCariIhsPasien = (new IhsPasienSatuSehat())->pastikanDariMaster($regNo);
+            $ihsPasien = (string) ($hasilCariIhsPasien['ihs'] ?? '');
         }
-        $practitionerId = $this->ihsDokter((string) ($dataRJ['drId'] ?? ''));
-        $locationId = $this->ihsPoli((string) ($dataRJ['poliId'] ?? ''));
+        $ihsDokter = $this->cariIhsDokter((string) ($dataDaftarPoliRJ['drId'] ?? ''));
+        $ihsPoli = $this->cariIhsPoli((string) ($dataDaftarPoliRJ['poliId'] ?? ''));
 
-        if ($patientId === '') {
+        if ($ihsPasien === '') {
             // Pencarian/pendaftaran IHS gagal karena gangguan (jaringan, token, server Kemkes, simpan ke SIRUS)
             // → sementara, antrean mencoba ulang. Status lain (NIK tak valid, data kurang, nama beda, dst.) =
             // masalah data → berhenti, tunggu diperbaiki di Master Pasien.
-            if (($hasilIhs['status'] ?? null) === IhsPasienSatuSehat::GAGAL) {
-                return HasilKirim::gagalSementara('Patient IHS Number belum didapat — ' . $hasilIhs['pesan']);
+            if (($hasilCariIhsPasien['status'] ?? null) === IhsPasienSatuSehat::GAGAL) {
+                return HasilKirim::gagalSementara('Patient IHS Number belum didapat - ' . $hasilCariIhsPasien['pesan']);
             }
 
-            return HasilKirim::gagal('Patient IHS Number kosong. ' . ($hasilIhs['pesan'] ?? 'Daftarkan pasien ke SATUSEHAT dulu via Master Pasien.'));
+            return HasilKirim::gagal('Patient IHS Number kosong. ' . ($hasilCariIhsPasien['pesan'] ?? 'Daftarkan pasien ke SATUSEHAT dulu via Master Pasien.'));
         }
-        if ($practitionerId === '') {
+        if ($ihsDokter === '') {
             return HasilKirim::gagal('Dokter IHS Number kosong.');
         }
-        if ($locationId === '') {
+        if ($ihsPoli === '') {
             return HasilKirim::gagal('Poli IHS Number kosong.');
         }
 
         // period.start dibekukan SATUSEHAT begitu Encounter terbentuk — tanggal kosong ditolak
         // di sini, bukan diisi jam sekarang (skill satusehat-kirim §7).
-        $tanggalKunjungan = trim((string) ($dataRJ['rjDate'] ?? ''));
+        $tanggalKunjungan = trim((string) ($dataDaftarPoliRJ['rjDate'] ?? ''));
         if ($tanggalKunjungan === '') {
             return HasilKirim::gagal('Tanggal kunjungan (rj_date) kosong — betulkan dulu di pendaftaran sebelum kirim Encounter.');
         }
-        $rjDate = $this->parseDate($tanggalKunjungan);
+        $tanggalDaftar = $this->uraiTanggal($tanggalKunjungan);
 
         $catatanPulih = '';
         if (empty($satuSehat['encounterId'])) {
-            $kebaruan = B01EncounterNovelty::rawatJalan($dataRJ);
-            $encounterLama = $this->cariEncounterLewatIdentifier($rjNo, $patientId);
+            $kebaruan = B01EncounterNovelty::rawatJalan($dataDaftarPoliRJ);
+            $encounterLama = $this->cariEncounterLewatIdentifier($rjNo, $ihsPasien);
 
             if ($encounterLama !== null) {
                 // Sudah ada di SATUSEHAT (kiriman lalu tak sempat tersimpan) → pulihkan, jangan POST.
@@ -118,13 +118,13 @@ class KirimEncounterRj extends LayananKirimRj
             } else {
                 $respons = $this->createNewEncounter([
                     'encounterId' => 'RJ-' . $rjNo,
-                    'patientId' => $patientId,
-                    'patientName' => (string) ($dataRJ['regName'] ?? ''),
-                    'practitionerId' => $practitionerId,
-                    'practitionerName' => (string) ($dataRJ['drDesc'] ?? ''),
-                    'locationId' => $locationId,
+                    'patientId' => $ihsPasien,
+                    'patientName' => (string) ($dataDaftarPoliRJ['regName'] ?? ''),
+                    'practitionerId' => $ihsDokter,
+                    'practitionerName' => (string) ($dataDaftarPoliRJ['drDesc'] ?? ''),
+                    'locationId' => $ihsPoli,
                     'class_code' => 'AMB',
-                    'startDate' => $rjDate->toIso8601String(),
+                    'startDate' => $tanggalDaftar->toIso8601String(),
                     'kebaruan' => $kebaruan,
                 ]);
                 $satuSehat['encounterId'] = $respons['id'] ?? null;
@@ -132,7 +132,7 @@ class KirimEncounterRj extends LayananKirimRj
             $satuSehat['kebaruan'] = $satuSehat['kebaruan'] ?? $kebaruan;
 
             // Simpan SEGERA: bila langkah in-progress di bawah gagal, id ini tetap tercatat.
-            $this->simpanKeySatuSehat($rjNo, $this->keyMilikEncounter($satuSehat));
+            $this->simpanKeyMilikLangkah($rjNo, $this->keyMilikEncounter($satuSehat));
         }
 
         if (!empty($satuSehat['encounterInProgress'])) {
@@ -140,14 +140,14 @@ class KirimEncounterRj extends LayananKirimRj
         }
 
         // in-progress hanya bila TaskId4 sudah tercatat — belum dipanggil poli = menyusul.
-        $jamMasukRuang = $this->jamMasukRuang($dataRJ);
+        $jamMasukRuang = $this->jamMasukRuang($dataDaftarPoliRJ);
         if ($jamMasukRuang === '') {
             return HasilKirim::info('Encounter terkirim (status datang): ' . $satuSehat['encounterId'] . $catatanPulih
                 . '. Masuk ruang periksa menyusul setelah TaskId4 (pasien dipanggil poli) tercatat — tekan Kirim lagi.');
         }
 
-        $this->kirimMasukRuang($satuSehat, $jamMasukRuang, $rjDate, $locationId);
-        $this->simpanKeySatuSehat($rjNo, $this->keyMilikEncounter($satuSehat));
+        $this->kirimMasukRuang($satuSehat, $jamMasukRuang, $tanggalDaftar, $ihsPoli);
+        $this->simpanKeyMilikLangkah($rjNo, $this->keyMilikEncounter($satuSehat));
 
         return HasilKirim::sukses('Encounter berhasil dikirim: ' . $satuSehat['encounterId'] . $catatanPulih . '.');
     }
@@ -156,23 +156,23 @@ class KirimEncounterRj extends LayananKirimRj
 
     public function selesai(string $rjNo): HasilKirim
     {
-        return $this->denganKunci($rjNo, function () use ($rjNo) {
+        return $this->jalankanDenganKunci($rjNo, function () use ($rjNo) {
             try {
                 return $this->selesaiDiDalamKunci($rjNo);
-            } catch (\Throwable $e) {
-                return HasilKirim::gagalSementara('Finish Encounter gagal: ' . $this->ringkasErrorSatuSehat($e));
+            } catch (\Throwable $exception) {
+                return HasilKirim::gagalSementara('Finish Encounter gagal: ' . $this->ringkasErrorSatuSehat($exception));
             }
-        });
+        }, 'encounter-selesai');
     }
 
     private function selesaiDiDalamKunci(string $rjNo): HasilKirim
     {
         $this->initializeSatuSehat();
-        $dataRJ = $this->findDataRJ($rjNo);
-        if (empty($dataRJ['rjNo'])) {
+        $dataDaftarPoliRJ = $this->findDataRJ($rjNo);
+        if (empty($dataDaftarPoliRJ['rjNo'])) {
             return HasilKirim::gagal('Data RJ tidak ditemukan.');
         }
-        $satuSehat = $dataRJ['satusehat'] ?? [];
+        $satuSehat = $dataDaftarPoliRJ['satusehat'] ?? [];
 
         if (empty($satuSehat['encounterId'])) {
             return HasilKirim::gagal('Encounter belum dibuat.');
@@ -189,9 +189,9 @@ class KirimEncounterRj extends LayananKirimRj
 
         // Waktu selesai = jam layanan berakhir, bukan jam klik: task 7, lalu task 5,
         // lalu jam tiba di IGD bila pasien dipindah ke UGD.
-        $task = $dataRJ['taskIdPelayanan'] ?? [];
+        $taskIdPelayanan = $dataDaftarPoliRJ['taskIdPelayanan'] ?? [];
         $transfer = $this->transferKeUgd($rjNo);
-        $waktuSelesai = trim((string) ($task['taskId7'] ?? '')) ?: trim((string) ($task['taskId5'] ?? ''))
+        $waktuSelesai = trim((string) ($taskIdPelayanan['taskId7'] ?? '')) ?: trim((string) ($taskIdPelayanan['taskId5'] ?? ''))
             ?: (string) ($transfer['jamDatang'] ?? '');
         if ($waktuSelesai === '') {
             return HasilKirim::gagal($transfer !== null
@@ -203,17 +203,17 @@ class KirimEncounterRj extends LayananKirimRj
         // TaskId4 tetap kosong → cadangan jam daftar (data, bukan jam sekarang), dengan peringatan.
         $catatanMasukRuang = '';
         if (empty($satuSehat['encounterInProgress'])) {
-            $tanggalKunjungan = trim((string) ($dataRJ['rjDate'] ?? ''));
-            $jamMasukRuang = $this->jamMasukRuang($dataRJ);
+            $tanggalKunjungan = trim((string) ($dataDaftarPoliRJ['rjDate'] ?? ''));
+            $jamMasukRuang = $this->jamMasukRuang($dataDaftarPoliRJ);
             if ($jamMasukRuang === '') {
                 $jamMasukRuang = $tanggalKunjungan;
                 $catatanMasukRuang = ' Catatan: TaskId4 kosong, jam masuk ruang periksa = jam daftar.';
             }
-            $this->kirimMasukRuang($satuSehat, $jamMasukRuang, $this->parseDate($tanggalKunjungan), $this->ihsPoli((string) ($dataRJ['poliId'] ?? '')));
-            $this->simpanKeySatuSehat($rjNo, $this->keyMilikEncounter($satuSehat));
+            $this->kirimMasukRuang($satuSehat, $jamMasukRuang, $this->uraiTanggal($tanggalKunjungan), $this->cariIhsPoli((string) ($dataDaftarPoliRJ['poliId'] ?? '')));
+            $this->simpanKeyMilikLangkah($rjNo, $this->keyMilikEncounter($satuSehat));
         }
 
-        $akhirIso = $this->parseDate($waktuSelesai)->toIso8601String();
+        $akhirIso = $this->uraiTanggal($waktuSelesai)->toIso8601String();
 
         // statusHistory tiap entri wajib start+end (Rule 10122) — dirapikan di trait.
         $encounterTersimpan = $this->siapkanFinishEncounter(
@@ -222,21 +222,21 @@ class KirimEncounterRj extends LayananKirimRj
         );
 
         // Cara keluar: transfer ke UGD mengalahkan Tindak Lanjut; kosong = tidak diisi (jangan menebak).
-        $caraKeluar = $this->caraKeluar($rjNo, $dataRJ);
+        $caraKeluar = $this->caraKeluar($rjNo, $dataDaftarPoliRJ);
         if ($caraKeluar !== null) {
             $encounterTersimpan['hospitalization']['dischargeDisposition'] = $caraKeluar;
         }
 
         // Status pengunjung ikut dilengkapi — Encounter lama yang terbentuk sebelum extension ini dipakai
         // jadi ikut membawanya. Nilai yang sudah dikirim saat create dipakai lagi.
-        $kebaruan = $satuSehat['kebaruan'] ?? B01EncounterNovelty::rawatJalan($dataRJ);
+        $kebaruan = $satuSehat['kebaruan'] ?? B01EncounterNovelty::rawatJalan($dataDaftarPoliRJ);
         $encounterTersimpan = $this->pasangKebaruan($encounterTersimpan, $kebaruan);
 
         $this->makeRequest('put', "Encounter/{$satuSehat['encounterId']}", $encounterTersimpan);
 
         $satuSehat['kebaruan'] = $kebaruan;
         $satuSehat['encounterFinished'] = true;
-        $this->simpanKeySatuSehat($rjNo, $this->keyMilikEncounter($satuSehat));
+        $this->simpanKeyMilikLangkah($rjNo, $this->keyMilikEncounter($satuSehat));
 
         if ($caraKeluar === null) {
             return HasilKirim::peringatan('Encounter finished, tapi TANPA cara keluar: Tindak Lanjut di Perencanaan belum diisi.' . $catatanMasukRuang);
@@ -253,20 +253,20 @@ class KirimEncounterRj extends LayananKirimRj
      * Jam pasien masuk ruang periksa = TaskId4 (mulai dilayani poli), dari JSON kunjungan.
      * Dulu in-progress memakai rjDate (jam daftar), sehingga waktu tunggu poli hilang di SATUSEHAT.
      */
-    public function jamMasukRuang(array $dataRJ): string
+    public function jamMasukRuang(array $dataDaftarPoliRJ): string
     {
-        return trim((string) ($dataRJ['taskIdPelayanan']['taskId4'] ?? ''));
+        return trim((string) ($dataDaftarPoliRJ['taskIdPelayanan']['taskId4'] ?? ''));
     }
 
     /** Cara keluar Encounter RJ — satu sumber untuk pratinjau kartu & finish. */
-    public function caraKeluar(string $rjNo, array $dataRJ): ?array
+    public function caraKeluar(string $rjNo, array $dataDaftarPoliRJ): ?array
     {
         $transfer = $this->transferKeUgd($rjNo);
         if ($transfer !== null) {
             return B02EncounterDischargeDisposition::pindahKeIgd($transfer['ugdRjNo']);
         }
 
-        $tindakLanjut = $dataRJ['perencanaan']['tindakLanjut'] ?? [];
+        $tindakLanjut = $dataDaftarPoliRJ['perencanaan']['tindakLanjut'] ?? [];
 
         return B02EncounterDischargeDisposition::rawatJalan(
             $tindakLanjut['tindakLanjut'] ?? null, $tindakLanjut['keteranganTindakLanjut'] ?? null
@@ -291,12 +291,12 @@ class KirimEncounterRj extends LayananKirimRj
      * Kirim status in-progress. Jam = TaskId4, dijepit agar tidak mendahului jam daftar
      * (data waktu bisa tak rapi; SATUSEHAT menolak riwayat status yang mundur).
      */
-    private function kirimMasukRuang(array &$satuSehat, string $jamMasukRuang, Carbon $rjDate, string $locationId): void
+    private function kirimMasukRuang(array &$satuSehat, string $jamMasukRuang, Carbon $tanggalDaftar, string $ihsPoli): void
     {
-        $mulaiIso = $this->waktuTerakhir($rjDate->toIso8601String(), $this->parseDate($jamMasukRuang)->toIso8601String());
+        $mulaiIso = $this->waktuTerakhir($tanggalDaftar->toIso8601String(), $this->uraiTanggal($jamMasukRuang)->toIso8601String());
         $this->startRoomEncounter($satuSehat['encounterId'], [
             'startDate' => $mulaiIso,
-            'locationId' => $locationId,
+            'locationId' => $ihsPoli,
         ]);
         $satuSehat['encounterInProgress'] = true;
     }
@@ -308,16 +308,16 @@ class KirimEncounterRj extends LayananKirimRj
      * pencarian per pasien lalu disaring identifier-nya di sini. Hanya GET — tidak pernah
      * mengubah apa pun. Gagal mencari = null (lanjut POST seperti biasa).
      */
-    private function cariEncounterLewatIdentifier(string $rjNo, string $patientId): ?array
+    private function cariEncounterLewatIdentifier(string $rjNo, string $ihsPasien): ?array
     {
-        $system = 'http://sys-ids.kemkes.go.id/encounter/' . $this->organizationId;
-        $nilai = 'RJ-' . $rjNo;
+        $sistemIdentifier = 'http://sys-ids.kemkes.go.id/encounter/' . $this->organizationId;
+        $nilaiIdentifier = 'RJ-' . $rjNo;
 
         try {
-            $bundle = $this->makeRequest('get', 'Encounter?identifier=' . rawurlencode("{$system}|{$nilai}"));
+            $bundle = $this->makeRequest('get', 'Encounter?identifier=' . rawurlencode("{$sistemIdentifier}|{$nilaiIdentifier}"));
         } catch (\Throwable) {
             try {
-                $bundle = $this->makeRequest('get', 'Encounter?subject=' . rawurlencode($patientId));
+                $bundle = $this->makeRequest('get', 'Encounter?subject=' . rawurlencode($ihsPasien));
             } catch (\Throwable) {
                 return null;
             }
@@ -326,7 +326,7 @@ class KirimEncounterRj extends LayananKirimRj
         foreach ($bundle['entry'] ?? [] as $entri) {
             $encounter = $entri['resource'] ?? [];
             foreach ($encounter['identifier'] ?? [] as $identifier) {
-                if (($identifier['system'] ?? '') === $system && ($identifier['value'] ?? '') === $nilai && !empty($encounter['id'])) {
+                if (($identifier['system'] ?? '') === $sistemIdentifier && ($identifier['value'] ?? '') === $nilaiIdentifier && !empty($encounter['id'])) {
                     return $encounter;
                 }
             }
@@ -342,32 +342,32 @@ class KirimEncounterRj extends LayananKirimRj
      */
     private function transferKeUgd(string $rjNo): ?array
     {
-        $ugdRjNo = DB::table('rstxn_ugdbiayaselamadirjs')->where('rj_no', $rjNo)->value('rj_no_rsugd');
-        if (blank($ugdRjNo)) {
+        $noKunjunganUgd = DB::table('rstxn_ugdbiayaselamadirjs')->where('rj_no', $rjNo)->value('rj_no_rsugd');
+        if (blank($noKunjunganUgd)) {
             return null;
         }
 
         // Jam tiba di IGD = akhir layanan RJ. Kasir tak menyimpan jam transfer (rj_date UGD
         // disalin dari RJ), jadi dipakai Jam Datang di Pengkajian Perawat UGD tujuan.
-        $dataUGD = $this->findDataUGD((string) $ugdRjNo);
+        $dataUGD = $this->findDataUGD((string) $noKunjunganUgd);
 
         return [
-            'ugdRjNo' => (string) $ugdRjNo,
+            'ugdRjNo' => (string) $noKunjunganUgd,
             'jamDatang' => trim((string) ($dataUGD['anamnesa']['pengkajianPerawatan']['jamDatang'] ?? '')),
         ];
     }
 
-    private function ihsDokter(string $drId): string
+    private function cariIhsDokter(string $drId): string
     {
         return $drId === '' ? '' : (string) (DB::table('rsmst_doctors')->where('dr_id', $drId)->value('dr_uuid') ?? '');
     }
 
-    private function ihsPoli(string $poliId): string
+    private function cariIhsPoli(string $poliId): string
     {
         return $poliId === '' ? '' : (string) (DB::table('rsmst_polis')->where('poli_id', $poliId)->value('poli_uuid') ?? '');
     }
 
-    private function parseDate(string $teksTanggal): Carbon
+    private function uraiTanggal(string $teksTanggal): Carbon
     {
         if ($teksTanggal === '') {
             throw new \RuntimeException('tanggal sumber kosong — lengkapi datanya di EMR dulu (tidak diisi jam sekarang).');

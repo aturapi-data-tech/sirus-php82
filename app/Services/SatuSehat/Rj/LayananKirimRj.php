@@ -9,12 +9,14 @@ namespace App\Services\SatuSehat\Rj;
 // │               → id balikan ditulis HANYA ke key milik langkah itu di node `satusehat`
 // │ Dipakai oleh: KirimEncounterRj (langkah lain menyusul), dipanggil kartu ⚡kirim-* RJ
 // │               dan (nanti) job antrean
-// │ Catatan     : kunci per kunjungan+langkah di cache DATABASE (CACHE_LOCKS), bukan Redis,
+// │ Catatan     : tiap hasil dicatat ke RSTXN_SATUSEHAT_KIRIMS (StatusKirimSatuSehat).
+// │               kunci per kunjungan+langkah di cache DATABASE (CACHE_LOCKS), bukan Redis,
 // │               supaya tombol manual tetap jalan saat Redis/antrean mati
 // └─────────────────────────────────────────────────────────────────────────
 
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Services\SatuSehat\HasilKirim;
+use App\Services\SatuSehat\StatusKirimSatuSehat;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -29,7 +31,7 @@ use Illuminate\Support\Facades\DB;
  *     tidak mengirim. Kunci lepas sendiri setelah DURASI_KUNCI detik bila pemegangnya mati.
  *  2. Keputusan kirim/tidak dibuat dari JSON yang dibaca SESUDAH kunci didapat — jadi bila
  *     pihak pertama sudah menyimpan id, pihak kedua melihatnya dan tidak POST lagi.
- *  3. Penyimpanan HANYA menulis key milik langkah itu (`simpanKeySatuSehat`), dibaca ulang
+ *  3. Penyimpanan HANYA menulis key milik langkah itu (`simpanKeyMilikLangkah`), dibaca ulang
  *     di dalam lock baris Oracle. Dulu kartu menimpa SELURUH node `satusehat` dengan salinan
  *     yang dibaca sebelum mengirim — aman bila berurutan, tapi menghapus id langkah lain
  *     bila dua pengirim berjalan bersamaan.
@@ -45,44 +47,51 @@ abstract class LayananKirimRj
     abstract protected function langkah(): string;
 
     /**
-     * Jalankan $kerja di bawah kunci langkah ini. Kunci dipegang orang lain → HasilKirim terkunci.
+     * Jalankan $prosesKirim di bawah kunci langkah ini. Kunci dipegang orang lain → HasilKirim terkunci.
+     * Hasilnya dicatat ke RSTXN_SATUSEHAT_KIRIMS (StatusKirimSatuSehat) — tombol & worker sama-sama lewat sini.
      *
-     * @param  callable(): HasilKirim $kerja
+     * @param  callable(): HasilKirim $prosesKirim
+     * @param  string|null $namaLangkahStatus nama baris status bila beda dari langkah kunci (mis. `encounter-selesai`)
      */
-    protected function denganKunci(string $rjNo, callable $kerja): HasilKirim
+    protected function jalankanDenganKunci(string $rjNo, callable $prosesKirim, ?string $namaLangkahStatus = null): HasilKirim
     {
-        $kunci = Cache::store('database')->lock("satusehat:RJ:{$rjNo}:{$this->langkah()}", self::DURASI_KUNCI);
-        if (!$kunci->get()) {
+        $kunciKirim = Cache::store('database')->lock("satusehat:RJ:{$rjNo}:{$this->langkah()}", self::DURASI_KUNCI);
+        if (!$kunciKirim->get()) {
+            // Bukan hasil kirim (pihak lain sedang mengirim) → tidak dicatat ke tabel status.
             return HasilKirim::terkunci('Langkah ' . $this->langkah() . ' RJ ' . $rjNo . ' sedang dikirim proses lain — tunggu sebentar lalu muat ulang.');
         }
 
         try {
-            return $kerja();
+            $hasilKirim = $prosesKirim();
         } finally {
-            $kunci->release();
+            $kunciKirim->release();
         }
+
+        StatusKirimSatuSehat::catat('RJ', $rjNo, $namaLangkahStatus ?? $this->langkah(), $hasilKirim);
+
+        return $hasilKirim;
     }
 
     /**
      * Tulis key-key milik langkah ini ke node `satusehat`, dibaca ulang di dalam lock baris.
      * Key lain di node itu (milik langkah lain) tidak disentuh.
      *
-     * @param  array<string, mixed> $keyNilai
+     * @param  array<string, mixed> $nilaiPerKey
      */
-    protected function simpanKeySatuSehat(string $rjNo, array $keyNilai): void
+    protected function simpanKeyMilikLangkah(string $rjNo, array $nilaiPerKey): void
     {
-        DB::transaction(function () use ($rjNo, $keyNilai) {
+        DB::transaction(function () use ($rjNo, $nilaiPerKey) {
             $this->lockRJRow($rjNo);
-            $data = $this->findDataRJ($rjNo);
-            foreach ($keyNilai as $key => $nilai) {
-                $data['satusehat'][$key] = $nilai;
+            $dataDaftarPoliRJ = $this->findDataRJ($rjNo);
+            foreach ($nilaiPerKey as $key => $nilai) {
+                $dataDaftarPoliRJ['satusehat'][$key] = $nilai;
             }
-            $this->updateJsonRJ((int) $rjNo, $data);
+            $this->updateJsonRJ((int) $rjNo, $dataDaftarPoliRJ);
         });
     }
 
     /** Node `satusehat` terbaru dari JSON kunjungan (dibaca langsung, tanpa lock). */
-    protected function satuSehatTerbaru(string $rjNo): array
+    protected function bacaNodeSatuSehatTerbaru(string $rjNo): array
     {
         return $this->findDataRJ($rjNo)['satusehat'] ?? [];
     }

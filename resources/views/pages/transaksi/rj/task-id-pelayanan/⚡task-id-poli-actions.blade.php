@@ -173,13 +173,14 @@ new class extends Component {
                 }
             });
 
-            // SATUSEHAT otomatis (saklar Encounter RJ): pasien mulai dilayani poli → Encounter datang +
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS di .env): pasien mulai dilayani poli → Encounter datang +
             // masuk ruang periksa. Hanya saat TaskId4 BARU tercatat. Tak pernah menggagalkan simpan ini.
-            if (!$sudahTercatat) {
-                AntreanSatuSehat::taruhRj((string) $this->rjNo, 'encounter');
-            }
+            $antreanSatuSehatTerjangkau = $sudahTercatat || AntreanSatuSehat::jadwalkanKirimRj((string) $this->rjNo, 'encounter');
 
             $this->dispatch('toast', type: 'success', message: "Berhasil masuk poli pada {$waktuSekarang}", title: 'Berhasil');
+            if (!$antreanSatuSehatTerjangkau) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim Encounter lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
             $this->dispatch('refresh-after-rj.saved');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage(), title: 'Error');
