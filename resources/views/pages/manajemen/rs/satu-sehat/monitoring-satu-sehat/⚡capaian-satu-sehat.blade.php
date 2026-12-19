@@ -164,7 +164,7 @@ new class extends Component {
     }
 
     /**
-     * Kolom tabel RJ = alur kirim RJ kita (26 langkah DaftarLangkahKirim::RJ), dikelompokkan supaya muat
+     * Kolom tabel RJ = alur kirim RJ kita (28 langkah DaftarLangkahKirim::RJ), dikelompokkan supaya muat
      * selebar layar. Urutan = urutan pelayanan. UGD/RI tetap 10 resource Kemenkes (belum model langkah).
      */
     public const KELOMPOK_LANGKAH_RJ = [
@@ -172,10 +172,10 @@ new class extends Component {
         'anamnesa' => ['label' => 'Anamnesa', 'langkah' => ['chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy']],
         'pemeriksaan' => ['label' => 'Pemeriksaan', 'langkah' => ['observation', 'head-to-toe', 'nyeri-kesadaran', 'penilaian', 'status-psikologis']],
         'diagnosa' => ['label' => 'Diagnosa', 'langkah' => ['condition']],
-        'tindakan' => ['label' => 'Tindakan', 'langkah' => ['procedure']],
+        'tindakan' => ['label' => 'Tindakan', 'langkah' => ['procedure', 'laporan-operasi']],
         'laborat' => ['label' => 'Laborat', 'langkah' => ['lab']],
         'radiologi' => ['label' => 'Radiologi', 'langkah' => ['radiologi']],
-        'asesmen' => ['label' => 'Asesmen & Rencana', 'langkah' => ['clinical-impression', 'prognosis', 'rencana-tindak-lanjut', 'kondisi-pulang']],
+        'asesmen' => ['label' => 'Asesmen & Rencana', 'langkah' => ['clinical-impression', 'prognosis', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'kondisi-pulang']],
         'resep' => ['label' => 'Resep', 'langkah' => ['medication-request']],
         'telaah' => ['label' => 'Telaah Resep', 'langkah' => ['telaah-resep']],
         'obat' => ['label' => 'Obat Diserahkan', 'langkah' => ['medication-dispense']],

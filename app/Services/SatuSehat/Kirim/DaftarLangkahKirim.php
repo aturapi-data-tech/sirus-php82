@@ -12,11 +12,13 @@ use App\Services\SatuSehat\Kirim\Rj\HeadToToeRj;
 use App\Services\SatuSehat\Kirim\Rj\KeluhanPenyertaRj;
 use App\Services\SatuSehat\Kirim\Rj\KondisiPulangRj;
 use App\Services\SatuSehat\Kirim\Rj\LabRj;
+use App\Services\SatuSehat\Kirim\Rj\LaporanOperasiRj;
 use App\Services\SatuSehat\Kirim\Rj\MedicationDispenseRj;
 use App\Services\SatuSehat\Kirim\Rj\MedicationRequestRj;
 use App\Services\SatuSehat\Kirim\Rj\NyeriKesadaranRj;
 use App\Services\SatuSehat\Kirim\Rj\ObservationRj;
 use App\Services\SatuSehat\Kirim\Rj\PenilaianRj;
+use App\Services\SatuSehat\Kirim\Rj\PermintaanRawatInapRj;
 use App\Services\SatuSehat\Kirim\Rj\ProcedureRj;
 use App\Services\SatuSehat\Kirim\Rj\PrognosisRj;
 use App\Services\SatuSehat\Kirim\Rj\RadiologiRj;
@@ -54,6 +56,7 @@ final class DaftarLangkahKirim
         'medication-dispense' => MedicationDispenseRj::class,
         'lab' => LabRj::class,
         'radiologi' => RadiologiRj::class,
+        'laporan-operasi' => LaporanOperasiRj::class,
         'clinical-impression' => ClinicalImpressionRj::class,
         'penilaian' => PenilaianRj::class,
         'nyeri-kesadaran' => NyeriKesadaranRj::class,
@@ -61,6 +64,7 @@ final class DaftarLangkahKirim
         'telaah-resep' => TelaahResepRj::class,
         'prognosis' => PrognosisRj::class,
         'rencana-tindak-lanjut' => RencanaTindakLanjutRj::class,
+        'permintaan-rawat-inap' => PermintaanRawatInapRj::class,
         'kondisi-pulang' => KondisiPulangRj::class,
         'encounter-selesai' => EncounterSelesaiRj::class,
         'resume-medis' => ResumeMedisRj::class,

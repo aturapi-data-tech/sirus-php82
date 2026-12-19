@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Support\TtdUser;
 
@@ -393,10 +394,25 @@ new class extends Component {
             $this->persistEntry($key, true, 'Kunci (TTD)');
             $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Laporan operasi ditandatangani & terkunci.');
+            $this->jadwalkanKirimLaporanOperasiSatuSehat();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal mengunci: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Laporan dikunci / dihapus → kirim SATUSEHAT lewat antrean (Composition baru, PUT bila dikoreksi, entered-in-error
+     * bila dihapus). Hanya bila Encounter sudah ada; selain itu laporan ikut saat langkahnya dijalankan dari modal.
+     */
+    private function jadwalkanKirimLaporanOperasiSatuSehat(): void
+    {
+        if (empty($this->findDataRJ($this->rjNo)['satusehat']['encounterId'] ?? '')) {
+            return;
+        }
+        if (!AntreanSatuSehat::jadwalkanKirimRj((string) $this->rjNo, 'laporan-operasi')) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis Laporan Operasi ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
         }
     }
 
@@ -579,6 +595,7 @@ new class extends Component {
 
             $this->incrementVersion('modal-laporan-operasi-rj');
             $this->dispatch('toast', type: 'success', message: 'Laporan operasi berhasil dihapus.');
+            $this->jadwalkanKirimLaporanOperasiSatuSehat();   // yang sudah terkirim ditandai entered-in-error
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {

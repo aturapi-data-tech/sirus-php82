@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Support\TtdUser;
 use App\Support\TtdPasien;
@@ -331,6 +332,7 @@ new class extends Component {
         if ($finalized) {
             $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'TTD pasien/keluarga dan dokter pemeriksa lengkap — surat permintaan rawat inap terkunci.');
+            $this->jadwalkanKirimPermintaanRawatInapSatuSehat();
         } else {
             $this->editingKey = $key;   // tetap di formulir, entri kini berupa draft tersimpan
             $this->dispatch('permintaan-rawat-inap-rj-bersih'); // sudah tersimpan di DB
@@ -340,6 +342,20 @@ new class extends Component {
         }
 
         return true;
+    }
+
+    /**
+     * Surat dikunci / dihapus → kirim SATUSEHAT lewat antrean (ServiceRequest SPRI baru, PUT bila dikoreksi, revoked
+     * bila dihapus). Hanya bila Encounter sudah ada; selain itu surat ikut saat langkahnya dijalankan dari modal.
+     */
+    private function jadwalkanKirimPermintaanRawatInapSatuSehat(): void
+    {
+        if (empty($this->findDataRJ($this->rjNo)['satusehat']['encounterId'] ?? '')) {
+            return;
+        }
+        if (!AntreanSatuSehat::jadwalkanKirimRj((string) $this->rjNo, 'permintaan-rawat-inap')) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis Surat Permintaan Rawat Inap ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+        }
     }
 
     /** Simpan isi form sebagai draft (tak terkunci) dan tetap di formulir; untuk TTD yang tertahan isian. */
@@ -629,6 +645,7 @@ new class extends Component {
 
             $this->incrementVersion('modal-permintaan-rawat-inap-rj');
             $this->dispatch('toast', type: 'success', message: 'Surat permintaan rawat inap berhasil dihapus.');
+            $this->jadwalkanKirimPermintaanRawatInapSatuSehat();   // yang sudah terkirim di-revoke
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
