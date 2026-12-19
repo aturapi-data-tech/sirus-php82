@@ -25,47 +25,47 @@ trait EncounterTrait
     /**
      * Membuat encounter baru (Kunjungan Baru)
      *
-     * @param array $data  // pastikan 'locationId' disertakan
+     * @param array $isianEncounter  // pastikan 'locationId' disertakan
      * @return array
      */
-    public function createNewEncounter(array $data): array
+    public function createNewEncounter(array $isianEncounter): array
     {
         // Cek wajib: lokasi harus ada
-        if (empty($data['locationId'])) {
+        if (empty($isianEncounter['locationId'])) {
             throw new \InvalidArgumentException('Parameter locationId wajib disertakan untuk membuat Encounter.');
         }
 
         // Build payload dasarnya
-        $payload = $this->buildBaseEncounterPayload($data);
+        $payloadEncounter = $this->buildBaseEncounterPayload($isianEncounter);
 
         // Set status awal dan tambahkan history
-        $start = $payload['period']['start'];
-        $payload['status'] = 'arrived';
-        $payload['statusHistory'][] = [
+        $waktuMulaiEncounter = $payloadEncounter['period']['start'];
+        $payloadEncounter['status'] = 'arrived';
+        $payloadEncounter['statusHistory'][] = [
             'status' => 'arrived',
-            'period' => ['start' => $start],
+            'period' => ['start' => $waktuMulaiEncounter],
         ];
 
         // Opsional: kelas layanan di lokasi — ['system' => ..., 'code' => ..., 'display' => ...].
-        if (!empty($data['kelasLayanan'])) {
-            $payload = $this->pasangKelasLayanan($payload, $data['kelasLayanan']['system'],
-                $data['kelasLayanan']['code'], $data['kelasLayanan']['display']);
+        if (!empty($isianEncounter['kelasLayanan'])) {
+            $payloadEncounter = $this->pasangKelasLayanan($payloadEncounter, $isianEncounter['kelasLayanan']['system'],
+                $isianEncounter['kelasLayanan']['code'], $isianEncounter['kelasLayanan']['display']);
         }
 
         // Opsional: status pengunjung baru/lama — ['EncounterToFacility' => 'new', ...]
         // (App\Support\Terminologi\B01EncounterNovelty).
-        if (!empty($data['kebaruan'])) {
-            $payload = $this->pasangKebaruan($payload, $data['kebaruan']);
+        if (!empty($isianEncounter['statusPasienBaruLama'])) {
+            $payloadEncounter = $this->pasangStatusPasienBaruLama($payloadEncounter, $isianEncounter['statusPasienBaruLama']);
         }
 
         // Opsional: Encounter ini terjadi karena permintaan resmi — id ServiceRequest
         // (mis. rujukan rawat inap dari IGD, lihat RujukanRawatInapTrait).
-        if (!empty($data['basedOn'])) {
-            $payload['basedOn'] = [['reference' => 'ServiceRequest/' . $data['basedOn']]];
+        if (!empty($isianEncounter['basedOn'])) {
+            $payloadEncounter['basedOn'] = [['reference' => 'ServiceRequest/' . $isianEncounter['basedOn']]];
         }
 
         // Jalankan request ke SatuSehat
-        return $this->makeRequest('post', 'Encounter', $payload);
+        return $this->makeRequest('post', 'Encounter', $payloadEncounter);
     }
 
     /**
@@ -75,15 +75,15 @@ trait EncounterTrait
      *
      * @param  string $kelasSystem  …/locationServiceClass-Outpatient | …/locationServiceClass-Inpatient
      */
-    public function pasangKelasLayanan(array $encounter, string $kelasSystem, string $kode, string $display,
+    public function pasangKelasLayanan(array $encounter, string $kelasSystem, string $kodeKelasLayanan, string $display,
         string $indikator = 'kelas-tetap', string $indikatorDisplay = 'Kelas Tetap Perawatan'): array
     {
-        $url = 'https://fhir.kemkes.go.id/r4/StructureDefinition/ServiceClass';
+        $urlServiceClass = 'https://fhir.kemkes.go.id/r4/StructureDefinition/ServiceClass';
         $extension = [
-            'url' => $url,
+            'url' => $urlServiceClass,
             'extension' => [
                 ['url' => 'value', 'valueCodeableConcept' => ['coding' => [[
-                    'system' => $kelasSystem, 'code' => $kode, 'display' => $display,
+                    'system' => $kelasSystem, 'code' => $kodeKelasLayanan, 'display' => $display,
                 ]]]],
                 ['url' => 'upgradeClassIndicator', 'valueCodeableConcept' => ['coding' => [[
                     'system' => 'http://terminology.kemkes.go.id/CodeSystem/locationUpgradeClass',
@@ -92,10 +92,10 @@ trait EncounterTrait
             ],
         ];
 
-        foreach ($encounter['location'] ?? [] as $indeks => $lokasi) {
-            $sudahAda = collect($lokasi['extension'] ?? [])->contains(fn($ext) => ($ext['url'] ?? '') === $url);
+        foreach ($encounter['location'] ?? [] as $urutanLokasi => $lokasiEncounter) {
+            $sudahAda = collect($lokasiEncounter['extension'] ?? [])->contains(fn($extensionTersimpan) => ($extensionTersimpan['url'] ?? '') === $urlServiceClass);
             if (!$sudahAda) {
-                $encounter['location'][$indeks]['extension'][] = $extension;
+                $encounter['location'][$urutanLokasi]['extension'][] = $extension;
             }
         }
 
@@ -107,19 +107,19 @@ trait EncounterTrait
      * EncounterToEpisode, valueCode new|returning|unknown). Dipakai saat create dan saat
      * finish (Encounter lama yang terbentuk sebelum extension ini ada ikut dilengkapi).
      *
-     * @param  array<string, string> $kebaruan nama extension => valueCode
+     * @param  array<string, string> $statusPasienBaruLama nama extension => valueCode
      */
-    public function pasangKebaruan(array $encounter, array $kebaruan): array
+    public function pasangStatusPasienBaruLama(array $encounter, array $statusPasienBaruLama): array
     {
         $urlDasar = \App\Support\Terminologi\B01EncounterNovelty::URL_DASAR;
-        $urlBaruList = array_map(fn($nama) => $urlDasar . $nama, array_keys($kebaruan));
+        $urlBaruList = array_map(fn($namaExtension) => $urlDasar . $namaExtension, array_keys($statusPasienBaruLama));
 
         $extensionList = array_values(array_filter(
             $encounter['extension'] ?? [],
-            fn($ext) => !in_array($ext['url'] ?? '', $urlBaruList, true)
+            fn($extensionTersimpan) => !in_array($extensionTersimpan['url'] ?? '', $urlBaruList, true)
         ));
-        foreach ($kebaruan as $nama => $nilai) {
-            $extensionList[] = ['url' => $urlDasar . $nama, 'valueCode' => $nilai];
+        foreach ($statusPasienBaruLama as $namaExtension => $nilaiExtension) {
+            $extensionList[] = ['url' => $urlDasar . $namaExtension, 'valueCode' => $nilaiExtension];
         }
         $encounter['extension'] = $extensionList;
 
@@ -130,52 +130,52 @@ trait EncounterTrait
      * Pindahkan Encounter ke status berikutnya tanpa mengubah lokasi (mis. 'triaged' di IGD).
      * PUT berisi seluruh Encounter hasil GET — FHIR tak mengenal partial update.
      */
-    public function tambahStatusEncounter(string $encounterId, string $status, string $mulaiIso): array
+    public function tambahStatusEncounter(string $encounterId, string $statusEncounter, string $mulaiIso): array
     {
-        $existing = $this->getEncounter($encounterId);
-        $existing['status'] = $status;
-        $existing['statusHistory'][] = [
-            'status' => $status,
+        $encounterTersimpan = $this->getEncounter($encounterId);
+        $encounterTersimpan['status'] = $statusEncounter;
+        $encounterTersimpan['statusHistory'][] = [
+            'status' => $statusEncounter,
             'period' => ['start' => $mulaiIso],
         ];
 
-        return $this->makeRequest('put', "Encounter/{$encounterId}", $existing);
+        return $this->makeRequest('put', "Encounter/{$encounterId}", $encounterTersimpan);
     }
 
     /**
      * Update encounter status ke 'in-progress' (Pasien Masuk Ruang)
      */
-    public function startRoomEncounter(string $encounterId, array $data = []): array
+    public function startRoomEncounter(string $encounterId, array $isianMasukRuang = []): array
     {
         // Dapatkan encounter existing
-        $existing = $this->getEncounter($encounterId);
+        $encounterTersimpan = $this->getEncounter($encounterId);
 
         // Mulai periode dari tanggal RJ (ISO8601)
-        $start = isset($data['startDate'])
-            ? (\Carbon\Carbon::parse($data['startDate']))->toIso8601String()
+        $waktuMasukRuang = isset($isianMasukRuang['startDate'])
+            ? (\Carbon\Carbon::parse($isianMasukRuang['startDate']))->toIso8601String()
             : throw new \RuntimeException('Encounter.startDate: tanggal mulai tidak dikirim dari data — tidak diisi jam sekarang.');
 
         // Update status dan history
-        $existing['status'] = 'in-progress';
-        $existing['statusHistory'][] = [
+        $encounterTersimpan['status'] = 'in-progress';
+        $encounterTersimpan['statusHistory'][] = [
             'status' => 'in-progress',
-            'period' => ['start' => $start],
+            'period' => ['start' => $waktuMasukRuang],
         ];
 
         // Lokasi baru hanya ditambahkan bila BERBEDA dari lokasi terakhir — dulu lokasi yang sama
         // (poli/IGD saat arrived) tercatat dua kali begitu Encounter masuk in-progress.
-        $lokasiList = $existing['location'] ?? [];
+        $lokasiList = $encounterTersimpan['location'] ?? [];
         $lokasiTerakhir = end($lokasiList) ?: [];
-        $referensiBaru = 'Location/' . ($data['locationId'] ?? '');
-        if (!empty($data['locationId']) && ($lokasiTerakhir['location']['reference'] ?? '') !== $referensiBaru) {
-            $existing['location'][] = [
-                'location' => ['reference' => 'Location/' . $data['locationId']],
+        $referensiBaru = 'Location/' . ($isianMasukRuang['locationId'] ?? '');
+        if (!empty($isianMasukRuang['locationId']) && ($lokasiTerakhir['location']['reference'] ?? '') !== $referensiBaru) {
+            $encounterTersimpan['location'][] = [
+                'location' => ['reference' => 'Location/' . $isianMasukRuang['locationId']],
                 'status'   => 'active',
-                'period'   => ['start' => $start],
+                'period'   => ['start' => $waktuMasukRuang],
             ];
         }
 
-        return $this->makeRequest('put', "Encounter/{$encounterId}", $existing);
+        return $this->makeRequest('put', "Encounter/{$encounterId}", $encounterTersimpan);
     }
 
     /**
@@ -189,26 +189,26 @@ trait EncounterTrait
     /**
      * Build payload dasar untuk Encounter
      *
-     * @param array $data
+     * @param array $isianEncounter
      * @return array
      */
-    protected function buildBaseEncounterPayload(array $data): array
+    protected function buildBaseEncounterPayload(array $isianEncounter): array
     {
         // Mulai periode dari tanggal RJ (ISO8601)
-        $start = isset($data['startDate'])
-            ? (\Carbon\Carbon::parse($data['startDate']))->toIso8601String()
+        $waktuMulaiEncounter = isset($isianEncounter['startDate'])
+            ? (\Carbon\Carbon::parse($isianEncounter['startDate']))->toIso8601String()
             : throw new \RuntimeException('Encounter.startDate: tanggal mulai tidak dikirim dari data — tidak diisi jam sekarang.');
 
         // Identifier dengan sistem resmi SatuSehat
         $identifierSystem = 'http://sys-ids.kemkes.go.id/encounter/' . $this->organizationId;
         // Nilai identifier WAJIB stabil per kunjungan (RJ-{rj_no}, UGD-{rj_no}, RI-{rihdr_no}):
         // dulu cadangan uniqid() membuat kirim ulang tercatat sebagai kunjungan baru (dobel).
-        $identifierValue  = filled($data['encounterId'] ?? null)
-            ? (string) $data['encounterId']
+        $identifierValue  = filled($isianEncounter['encounterId'] ?? null)
+            ? (string) $isianEncounter['encounterId']
             : throw new \InvalidArgumentException('Parameter encounterId (identifier lokal kunjungan) wajib disertakan.');
 
         // Bangun payload
-        $payload = [
+        $payloadEncounter = [
             'resourceType'  => 'Encounter',
             'identifier'    => [[
                 'system' => $identifierSystem,
@@ -217,16 +217,16 @@ trait EncounterTrait
             'status'        => 'planned',
             'statusHistory' => [[
                 'status' => 'planned',
-                'period' => ['start' => $start],
+                'period' => ['start' => $waktuMulaiEncounter],
             ]],
             'class'         => [
                 'system'  => 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
-                'code'    => $data['class_code'] ?? 'AMB',
-                'display' => $this->getClassDisplay($data['class_code'] ?? 'AMB'),
+                'code'    => $isianEncounter['class_code'] ?? 'AMB',
+                'display' => $this->getClassDisplay($isianEncounter['class_code'] ?? 'AMB'),
             ],
             'subject'       => [
-                'reference' => 'Patient/' . $data['patientId'],
-                'display'   => $data['patientName'] ?? '',
+                'reference' => 'Patient/' . $isianEncounter['patientId'],
+                'display'   => $isianEncounter['patientName'] ?? '',
             ],
             'participant'   => [[
                 'type'      => [[
@@ -237,23 +237,23 @@ trait EncounterTrait
                     ]],
                 ]],
                 'individual' => [
-                    'reference' => 'Practitioner/' . $data['practitionerId'],
-                    'display'  => $data['practitionerName'] ?? '',
+                    'reference' => 'Practitioner/' . $isianEncounter['practitionerId'],
+                    'display'  => $isianEncounter['practitionerName'] ?? '',
                 ],
             ]],
-            'period'        => ['start' => $start],
+            'period'        => ['start' => $waktuMulaiEncounter],
             'serviceProvider' => [
                 'reference' => 'Organization/' . $this->organizationId,
             ],
             // Lokasi wajib
             'location'      => [[
-                'location' => ['reference' => 'Location/' . $data['locationId']],
+                'location' => ['reference' => 'Location/' . $isianEncounter['locationId']],
                 'status'   => 'active',
-                'period'   => ['start' => $start],
+                'period'   => ['start' => $waktuMulaiEncounter],
             ]],
         ];
 
-        return $payload;
+        return $payloadEncounter;
     }
 
     /**
@@ -295,11 +295,11 @@ trait EncounterTrait
     /**
      * Search encounter by patient
      */
-    public function searchEncounterByPatient(string $patientId, string $status = ''): array
+    public function searchEncounterByPatient(string $patientId, string $statusEncounter = ''): array
     {
         $endpoint = "Encounter?subject=Patient/{$patientId}";
-        if ($status !== '') {
-            $endpoint .= '&status=' . $status;
+        if ($statusEncounter !== '') {
+            $endpoint .= '&status=' . $statusEncounter;
         }
 
         return $this->makeRequest('get', $endpoint);
@@ -308,15 +308,15 @@ trait EncounterTrait
     /**
      * Update encounter status
      */
-    public function updateEncounterStatus(string $encounterId, string $status): array
+    public function updateEncounterStatus(string $encounterId, string $statusEncounter): array
     {
-        $payload = [
+        $payloadStatusEncounter = [
             'resourceType' => 'Encounter',
             'id'           => $encounterId,
-            'status'       => $status,
+            'status'       => $statusEncounter,
         ];
 
-        return $this->makeRequest('put', "Encounter/{$encounterId}", $payload);
+        return $this->makeRequest('put', "Encounter/{$encounterId}", $payloadStatusEncounter);
     }
 
     /**
@@ -356,31 +356,31 @@ trait EncounterTrait
             $akhirIso
         );
 
-        $riwayat = array_values(array_filter($encounter['statusHistory'] ?? [], 'is_array'));
-        $riwayat[] = ['status' => 'finished', 'period' => ['start' => $akhirIso]];
+        $riwayatStatusList = array_values(array_filter($encounter['statusHistory'] ?? [], 'is_array'));
+        $riwayatStatusList[] = ['status' => 'finished', 'period' => ['start' => $akhirIso]];
 
-        foreach ($riwayat as $indeks => $entri) {
-            $mulai = $entri['period']['start'] ?? $akhirIso;
-            $selesai = $entri['period']['end'] ?? null;
-            if (empty($selesai)) {
+        foreach ($riwayatStatusList as $urutanRiwayat => $riwayatStatus) {
+            $mulaiStatus = $riwayatStatus['period']['start'] ?? $akhirIso;
+            $selesaiStatus = $riwayatStatus['period']['end'] ?? null;
+            if (empty($selesaiStatus)) {
                 // Satu status berakhir saat status berikutnya dimulai.
-                $selesai = $riwayat[$indeks + 1]['period']['start'] ?? $akhirIso;
+                $selesaiStatus = $riwayatStatusList[$urutanRiwayat + 1]['period']['start'] ?? $akhirIso;
             }
             // Jaga urutan: end tak boleh mendahului start (data waktu bisa tak rapi).
-            $riwayat[$indeks]['period'] = ['start' => $mulai, 'end' => $this->waktuTerakhir($mulai, $selesai)];
+            $riwayatStatusList[$urutanRiwayat]['period'] = ['start' => $mulaiStatus, 'end' => $this->waktuTerakhir($mulaiStatus, $selesaiStatus)];
         }
-        $encounter['statusHistory'] = $riwayat;
+        $encounter['statusHistory'] = $riwayatStatusList;
 
         // Lokasi yang masih terbuka ditutup: end = start lokasi berikutnya, yang terakhir = waktu
         // selesai; status completed. Tanpa ini kamar/poli terakhir tercatat 'active' selamanya.
         $lokasiList = array_values(array_filter($encounter['location'] ?? [], 'is_array'));
-        foreach ($lokasiList as $indeks => $lokasi) {
-            if (empty($lokasi['period']['end'])) {
-                $mulai = (string) ($lokasi['period']['start'] ?? '');
-                $selesai = $lokasiList[$indeks + 1]['period']['start'] ?? $encounter['period']['end'];
-                $lokasiList[$indeks]['period']['end'] = $this->waktuTerakhir($mulai, $selesai);
+        foreach ($lokasiList as $urutanLokasi => $lokasiEncounter) {
+            if (empty($lokasiEncounter['period']['end'])) {
+                $mulaiLokasi = (string) ($lokasiEncounter['period']['start'] ?? '');
+                $selesaiLokasi = $lokasiList[$urutanLokasi + 1]['period']['start'] ?? $encounter['period']['end'];
+                $lokasiList[$urutanLokasi]['period']['end'] = $this->waktuTerakhir($mulaiLokasi, $selesaiLokasi);
             }
-            $lokasiList[$indeks]['status'] = 'completed';
+            $lokasiList[$urutanLokasi]['status'] = 'completed';
         }
         if (!empty($lokasiList)) {
             $encounter['location'] = $lokasiList;
@@ -393,9 +393,9 @@ trait EncounterTrait
         if (empty($riwayatKelas) && !empty($encounter['class'])) {
             $riwayatKelas[] = ['class' => $encounter['class'], 'period' => $encounter['period']];
         }
-        foreach ($riwayatKelas as $indeks => $entri) {
-            if (empty($entri['period']['end'])) {
-                $riwayatKelas[$indeks]['period']['end'] = $encounter['period']['end'];
+        foreach ($riwayatKelas as $urutanRiwayatKelas => $riwayatKelasEntri) {
+            if (empty($riwayatKelasEntri['period']['end'])) {
+                $riwayatKelas[$urutanRiwayatKelas]['period']['end'] = $encounter['period']['end'];
             }
         }
         if (!empty($riwayatKelas)) {
@@ -403,7 +403,7 @@ trait EncounterTrait
         }
 
         $encounter['diagnosis'] = [];
-        foreach (array_values($conditionIdList) as $indeks => $conditionId) {
+        foreach (array_values($conditionIdList) as $urutanDiagnosa => $conditionId) {
             $encounter['diagnosis'][] = [
                 'condition' => ['reference' => "Condition/{$conditionId}"],
                 'use' => [
@@ -413,7 +413,7 @@ trait EncounterTrait
                         'display' => 'Discharge diagnosis',
                     ]],
                 ],
-                'rank' => $indeks + 1,
+                'rank' => $urutanDiagnosa + 1,
             ];
         }
 
@@ -445,21 +445,21 @@ trait EncounterTrait
      * bisa diurai, jatuh ke perbandingan teks — tetap benar untuk offset seragam, dan
      * tetap lebih baik daripada melempar di tengah penyusunan payload.
      */
-    private function waktuTerakhir(string $pertama, string $kedua): string
+    private function waktuTerakhir(string $waktuSatu, string $waktuDua): string
     {
-        if ($pertama === '') {
-            return $kedua;
+        if ($waktuSatu === '') {
+            return $waktuDua;
         }
-        if ($kedua === '') {
-            return $pertama;
+        if ($waktuDua === '') {
+            return $waktuSatu;
         }
 
         try {
-            return \Carbon\Carbon::parse($pertama)->greaterThan(\Carbon\Carbon::parse($kedua))
-                ? $pertama
-                : $kedua;
+            return \Carbon\Carbon::parse($waktuSatu)->greaterThan(\Carbon\Carbon::parse($waktuDua))
+                ? $waktuSatu
+                : $waktuDua;
         } catch (\Throwable) {
-            return max($pertama, $kedua);
+            return max($waktuSatu, $waktuDua);
         }
     }
 }

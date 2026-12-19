@@ -35,8 +35,8 @@ final class SumberDataRj implements SumberDataKunjungan
         DB::transaction(function () use ($noKunjungan, $nilaiPerKey) {
             $this->lockRJRow($noKunjungan);
             $dataDaftarPoliRJ = $this->findDataRJ($noKunjungan);
-            foreach ($nilaiPerKey as $key => $nilai) {
-                $dataDaftarPoliRJ['satusehat'][$key] = $nilai;
+            foreach ($nilaiPerKey as $keySatuSehat => $nilaiKeySatuSehat) {
+                $dataDaftarPoliRJ['satusehat'][$keySatuSehat] = $nilaiKeySatuSehat;
             }
             $this->updateJsonRJ((int) $noKunjungan, $dataDaftarPoliRJ);
         });

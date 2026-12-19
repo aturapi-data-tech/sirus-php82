@@ -21,9 +21,9 @@ final class KonteksKirim
     }
 
     /** Nilai di node `satusehat` (sudah termasuk yang baru disimpan langkah ini). */
-    public function satuSehat(string $key, mixed $bawaan = null): mixed
+    public function satuSehat(string $keySatuSehat, mixed $bawaan = null): mixed
     {
-        return $this->nodeSatuSehat[$key] ?? $bawaan;
+        return $this->nodeSatuSehat[$keySatuSehat] ?? $bawaan;
     }
 
     /**

@@ -60,64 +60,64 @@ class RiwayatPenyakitRj extends LangkahKirim
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        $data = $konteks->dataKunjungan;
+        $dataKunjunganRj = $konteks->dataKunjungan;
 
         // Hanya key yang sudah ada / bertambah yang ditulis (sama dengan kartu lama: key jenis tanpa kiriman tak dibuat).
         $idPerKeyHasil = [];
         $antreanList = [];
-        foreach (self::SUMBER as $jenis => [$node, $keyHasil]) {
-            if ($konteks->satuSehat($keyHasil) !== null) {
-                $idPerKeyHasil[$keyHasil] = (array) $konteks->satuSehat($keyHasil);
+        foreach (self::SUMBER as $jenisRiwayatPenyakit => [$nodeRiwayatPenyakit, $keyIdRiwayatPenyakit]) {
+            if ($konteks->satuSehat($keyIdRiwayatPenyakit) !== null) {
+                $idPerKeyHasil[$keyIdRiwayatPenyakit] = (array) $konteks->satuSehat($keyIdRiwayatPenyakit);
             }
-            foreach ($data['anamnesa'][$node]['snomedList'] ?? [] as $entri) {
-                if (!isset($idPerKeyHasil[$keyHasil][$entri['snomedCode'] ?? ''])) {
-                    $antreanList[] = [$jenis, $keyHasil, $entri];
+            foreach ($dataKunjunganRj['anamnesa'][$nodeRiwayatPenyakit]['snomedList'] ?? [] as $snomedRiwayatPenyakit) {
+                if (!isset($idPerKeyHasil[$keyIdRiwayatPenyakit][$snomedRiwayatPenyakit['snomedCode'] ?? ''])) {
+                    $antreanList[] = [$jenisRiwayatPenyakit, $keyIdRiwayatPenyakit, $snomedRiwayatPenyakit];
                 }
             }
         }
         if (empty($antreanList)) {
-            $adaKode = collect(self::SUMBER)->contains(fn($sumber) => !empty($data['anamnesa'][$sumber[0]]['snomedList']));
+            $adaKode = collect(self::SUMBER)->contains(fn($sumberRiwayatPenyakit) => !empty($dataKunjunganRj['anamnesa'][$sumberRiwayatPenyakit[0]]['snomedList']));
 
             return $adaKode
                 ? HasilKirim::sudahTerkirim('Semua kode riwayat penyakit sudah pernah dikirim.')
                 : HasilKirim::dilewati('Belum ada kode riwayat penyakit — isi lewat menu Coding SATUSEHAT (opsional), dilewati.');
         }
 
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($data);
-        $waktuIso = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($dataKunjunganRj);
+        $waktuIso = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
         $gagalList = [];       // gangguan kirim (jaringan/SATUSEHAT) → diulang antrean
         $gagalDataList = [];   // data rusak (tglMulai tak terbaca) → mengulang tak menolong, betulkan di EMR
-        foreach ($antreanList as [$jenis, $keyHasil, $entri]) {
-            $namaPenyakit = RiwayatPenyakitPribadi::namaBaris($entri);
+        foreach ($antreanList as [$jenisRiwayatPenyakit, $keyIdRiwayatPenyakit, $snomedRiwayatPenyakit]) {
+            $namaPenyakit = RiwayatPenyakitPribadi::namaBaris($snomedRiwayatPenyakit);
             $tglMulaiIso = null;
-            if ($jenis === RiwayatPenyakitPribadi::JENIS_SEKARANG) {
+            if ($jenisRiwayatPenyakit === RiwayatPenyakitPribadi::JENIS_SEKARANG) {
                 try {
-                    $tglMulaiIso = Carbon::createFromFormat('d/m/Y', (string) ($entri['tglMulai'] ?? ''))->format('Y-m-d');
+                    $tglMulaiIso = Carbon::createFromFormat('d/m/Y', (string) ($snomedRiwayatPenyakit['tglMulai'] ?? ''))->format('Y-m-d');
                 } catch (\Throwable) {
-                    $gagalDataList[] = $namaPenyakit . " (tanggal mulai '" . ($entri['tglMulai'] ?? '') . "' tidak terbaca)";
+                    $gagalDataList[] = $namaPenyakit . " (tanggal mulai '" . ($snomedRiwayatPenyakit['tglMulai'] ?? '') . "' tidak terbaca)";
                     continue;
                 }
             }
             try {
-                $respons = $this->createRiwayatPenyakitPribadi([
+                $responsRiwayatPenyakit = $this->createRiwayatPenyakitPribadi([
                     'patientId'      => $ihsPasien,
                     'encounterId'    => $encounterId,
-                    'jenis'          => $jenis,
-                    'snomedCode'     => $entri['snomedCode'],
-                    'snomedDisplay'  => $entri['snomedDisplayEn'] ?? '',
-                    'teks'           => $entri['snomedDisplayId'] ?? '',
+                    'jenis'          => $jenisRiwayatPenyakit,
+                    'snomedCode'     => $snomedRiwayatPenyakit['snomedCode'],
+                    'snomedDisplay'  => $snomedRiwayatPenyakit['snomedDisplayEn'] ?? '',
+                    'teks'           => $snomedRiwayatPenyakit['snomedDisplayId'] ?? '',
                     'tglMulaiIso'    => $tglMulaiIso,
-                    'usiaTahun'      => $entri['usiaTahun'] ?? null,
+                    'usiaTahun'      => $snomedRiwayatPenyakit['usiaTahun'] ?? null,
                     'waktuIso'       => $waktuIso,
                     'practitionerId' => $ihsPerawat,
                 ]);
-                if (empty($respons['id'])) {
+                if (empty($responsRiwayatPenyakit['id'])) {
                     $gagalList[] = $namaPenyakit . ' (respons tanpa id)';
                     continue;
                 }
-                $idPerKeyHasil[$keyHasil][$entri['snomedCode']] = $respons['id'];
+                $idPerKeyHasil[$keyIdRiwayatPenyakit][$snomedRiwayatPenyakit['snomedCode']] = $responsRiwayatPenyakit['id'];
             } catch (\Throwable $exception) {
                 // Per kode: satu yang gagal tidak menghanguskan yang sudah berhasil.
                 $gagalList[] = $namaPenyakit . ' (' . $this->ringkasGalat($exception) . ')';
@@ -148,36 +148,36 @@ class RiwayatPenyakitRj extends LangkahKirim
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $barisList = [];
-        foreach (self::SUMBER as $jenis => [$node, $keyHasil]) {
-            $idTerkirim = (array) $konteks->satuSehat($keyHasil, []);
-            foreach ($konteks->dataKunjungan['anamnesa'][$node]['snomedList'] ?? [] as $entri) {
-                $barisList[] = [
-                    'label' => RiwayatPenyakitPribadi::namaBaris($entri),
-                    'nilai' => (string) ($entri['snomedCode'] ?? ''),
-                    'ket' => ($jenis === RiwayatPenyakitPribadi::JENIS_SEKARANG ? 'sekarang, ' : 'dahulu, ') . RiwayatPenyakitPribadi::keteranganBaris($entri)
-                        . (isset($idTerkirim[$entri['snomedCode'] ?? '']) ? ' — sudah terkirim' : ' — akan dikirim'),
+        $pratinjauRiwayatPenyakitList = [];
+        foreach (self::SUMBER as $jenisRiwayatPenyakit => [$nodeRiwayatPenyakit, $keyIdRiwayatPenyakit]) {
+            $idTerkirim = (array) $konteks->satuSehat($keyIdRiwayatPenyakit, []);
+            foreach ($konteks->dataKunjungan['anamnesa'][$nodeRiwayatPenyakit]['snomedList'] ?? [] as $snomedRiwayatPenyakit) {
+                $pratinjauRiwayatPenyakitList[] = [
+                    'label' => RiwayatPenyakitPribadi::namaBaris($snomedRiwayatPenyakit),
+                    'nilai' => (string) ($snomedRiwayatPenyakit['snomedCode'] ?? ''),
+                    'ket' => ($jenisRiwayatPenyakit === RiwayatPenyakitPribadi::JENIS_SEKARANG ? 'sekarang, ' : 'dahulu, ') . RiwayatPenyakitPribadi::keteranganBaris($snomedRiwayatPenyakit)
+                        . (isset($idTerkirim[$snomedRiwayatPenyakit['snomedCode'] ?? '']) ? ' — sudah terkirim' : ' — akan dikirim'),
                 ];
             }
         }
 
-        return $barisList;
+        return $pratinjauRiwayatPenyakitList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
         $jumlahTerkirim = 0;
         $jumlahKode = 0;
-        foreach (self::SUMBER as [$node, $keyHasil]) {
-            $jumlahTerkirim += count((array) $konteks->satuSehat($keyHasil, []));
-            $jumlahKode += count($konteks->dataKunjungan['anamnesa'][$node]['snomedList'] ?? []);
+        foreach (self::SUMBER as [$nodeRiwayatPenyakit, $keyIdRiwayatPenyakit]) {
+            $jumlahTerkirim += count((array) $konteks->satuSehat($keyIdRiwayatPenyakit, []));
+            $jumlahKode += count($konteks->dataKunjungan['anamnesa'][$nodeRiwayatPenyakit]['snomedList'] ?? []);
         }
-        $tuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahKode;
+        $jumlahTuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahKode;
 
         return new KeadaanKartu(
-            terkirim: $tuntas,
+            terkirim: $jumlahTuntas,
             bisaDikirim: (bool) $konteks->satuSehat('encounterId'),
-            labelTombol: $tuntas ? 'Terkirim' : 'Kirim',
+            labelTombol: $jumlahTuntas ? 'Terkirim' : 'Kirim',
             catatanList: $jumlahTerkirim > 0 ? [KeadaanKartu::catatan("{$jumlahTerkirim}/{$jumlahKode} kode terkirim", 'sukses')] : [],
         );
     }

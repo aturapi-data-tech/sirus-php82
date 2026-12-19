@@ -60,20 +60,20 @@ class ObservationRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $data = $konteks->dataKunjungan;
+        $dataKunjunganRj = $konteks->dataKunjungan;
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        $petaId = (array) $konteks->satuSehat('observationIdPerKode', []);
-        if ($petaId === [] && !empty($konteks->satuSehat('observationIds'))) {
+        $petaIdObservationTandaVital = (array) $konteks->satuSehat('observationIdPerKode', []);
+        if ($petaIdObservationTandaVital === [] && !empty($konteks->satuSehat('observationIds'))) {
             // Dikirim sebelum peta per item ada: tak bisa dipastikan nilai mana yang sudah berangkat.
             return HasilKirim::sudahTerkirim('Tanda vital sudah pernah dikirim.');
         }
 
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($data);
-        $waktuPemeriksaan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($dataKunjunganRj);
+        $waktuPemeriksaan = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
         // Tanda vital RJ bersarang di pemeriksaan.tandaVital — tidak ada node 'pemeriksaanFisik'/'tandaVital' di akar.
-        $tandaVital = $data['pemeriksaan']['tandaVital'] ?? [];
+        $tandaVital = $dataKunjunganRj['pemeriksaan']['tandaVital'] ?? [];
         if (empty($tandaVital)) {
             throw new \DomainException('Tidak ada data tanda vital.');
         }
@@ -81,17 +81,17 @@ class ObservationRj extends LangkahKirim
         $payloadDasar = ['patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsPerawat, 'effectiveDate' => $waktuPemeriksaan];
         // Kunci item = kode LOINC (satu tanda vital = satu Observation per kunjungan).
         $observationPerKode = [];
-        foreach ($this->observationList($data) as $observation) {
+        foreach ($this->observationList($dataKunjunganRj) as $observation) {
             $observationPerKode[(string) ($observation['code']['code'] ?? ($observation['code']['coding'][0]['code'] ?? ''))] = $observation;
         }
         if ($observationPerKode === []) {
             throw new \DomainException('Tidak ada nilai vital valid untuk dikirim.');
         }
 
-        $hasilPerItem = $this->kirimPerItem($petaId, $observationPerKode,
+        $hasilPerItem = $this->kirimPerItem($petaIdObservationTandaVital, $observationPerKode,
             fn(array $observation) => (string) ($this->createObservation(array_merge($payloadDasar, $observation))['id'] ?? ''),
-            fn(array $petaId, array $sidikPerKunci) => $konteks->simpan(['observationIdPerKode' => $petaId,
-                'observationIds' => array_values($petaId), 'observationSidikPerKode' => $sidikPerKunci]),
+            fn(array $petaIdObservationTandaVital, array $sidikPerKunci) => $konteks->simpan(['observationIdPerKode' => $petaIdObservationTandaVital,
+                'observationIds' => array_values($petaIdObservationTandaVital), 'observationSidikPerKode' => $sidikPerKunci]),
             (array) $konteks->satuSehat('observationSidikPerKode', []));
 
         if ($hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'] === 0) {
@@ -114,12 +114,12 @@ class ObservationRj extends LangkahKirim
     {
         // Nilai kosong sengaja TIDAK ditampilkan: kirim() juga melewatinya.
         $tandaVital = $konteks->dataKunjungan['pemeriksaan']['tandaVital'] ?? [];
-        $barisList = [];
+        $pratinjauTandaVitalList = [];
 
         $sistolik = $tandaVital['sistolik'] ?? null;
         $distolik = $tandaVital['distolik'] ?? null;
         if (!empty($sistolik) && !empty($distolik)) {
-            $barisList[] = ['label' => 'Tekanan darah', 'nilai' => "{$sistolik}/{$distolik} mm[Hg]", 'ket' => 'LOINC 85354-9'];
+            $pratinjauTandaVitalList[] = ['label' => 'Tekanan darah', 'nilai' => "{$sistolik}/{$distolik} mm[Hg]", 'ket' => 'LOINC 85354-9'];
         }
 
         foreach ([
@@ -127,15 +127,15 @@ class ObservationRj extends LangkahKirim
             ['suhu', 'Suhu', '°C', '8310-5'],
             ['frekuensiNafas', 'Pernapasan', 'x/menit', '9279-1'],
             ['spo2', 'Saturasi O₂', '%', '59408-5'],
-        ] as [$key, $label, $satuan, $loinc]) {
-            $nilai = $tandaVital[$key] ?? null;
-            if (empty($nilai)) {
+        ] as [$keyTandaVital, $labelTandaVital, $satuan, $loinc]) {
+            $nilaiTandaVital = $tandaVital[$keyTandaVital] ?? null;
+            if (empty($nilaiTandaVital)) {
                 continue;
             }
-            $barisList[] = ['label' => $label, 'nilai' => "{$nilai} {$satuan}", 'ket' => 'LOINC ' . $loinc];
+            $pratinjauTandaVitalList[] = ['label' => $labelTandaVital, 'nilai' => "{$nilaiTandaVital} {$satuan}", 'ket' => 'LOINC ' . $loinc];
         }
 
-        return $barisList;
+        return $pratinjauTandaVitalList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
@@ -177,26 +177,26 @@ class ObservationRj extends LangkahKirim
         }
 
         // Nadi, Suhu, RR, SpO2 — peta di C01ObservationTandaVital (juga dibaca layar Coding SATUSEHAT).
-        foreach (C01ObservationTandaVital::VITAL_TUNGGAL as $kunci => $peta) {
-            $nilai = $tandaVital[$kunci] ?? null;
-            if (empty($nilai)) {
+        foreach (C01ObservationTandaVital::VITAL_TUNGGAL as $keyTandaVital => $petaTandaVital) {
+            $nilaiTandaVital = $tandaVital[$keyTandaVital] ?? null;
+            if (empty($nilaiTandaVital)) {
                 continue;
             }
             $observationList[] = [
-                'code' => ['system' => 'http://loinc.org', 'code' => $peta['loinc'], 'display' => $peta['display']],
-                'valueQuantity' => ['value' => (float) $nilai, 'unit' => $peta['unit'], 'system' => 'http://unitsofmeasure.org', 'code' => $peta['ucum']],
+                'code' => ['system' => 'http://loinc.org', 'code' => $petaTandaVital['loinc'], 'display' => $petaTandaVital['display']],
+                'valueQuantity' => ['value' => (float) $nilaiTandaVital, 'unit' => $petaTandaVital['unit'], 'system' => 'http://unitsofmeasure.org', 'code' => $petaTandaVital['ucum']],
             ];
         }
 
         // Antropometri BB/TB (pemeriksaan.nutrisi) — empty() sekaligus melewati nilai "0".
         $nutrisi = $dataDaftarPoliRJ['pemeriksaan']['nutrisi'] ?? [];
-        foreach (C01ObservationTandaVital::ANTROPOMETRI as $kunci => $peta) {
-            if (empty($nutrisi[$kunci]) || !is_numeric($nutrisi[$kunci])) {
+        foreach (C01ObservationTandaVital::ANTROPOMETRI as $keyTandaVital => $petaTandaVital) {
+            if (empty($nutrisi[$keyTandaVital]) || !is_numeric($nutrisi[$keyTandaVital])) {
                 continue;
             }
             $observationList[] = [
-                'code' => ['system' => 'http://loinc.org', 'code' => $peta['loinc'], 'display' => $peta['display']],
-                'valueQuantity' => ['value' => (float) $nutrisi[$kunci], 'unit' => $peta['unit'], 'system' => 'http://unitsofmeasure.org', 'code' => $peta['ucum']],
+                'code' => ['system' => 'http://loinc.org', 'code' => $petaTandaVital['loinc'], 'display' => $petaTandaVital['display']],
+                'valueQuantity' => ['value' => (float) $nutrisi[$keyTandaVital], 'unit' => $petaTandaVital['unit'], 'system' => 'http://unitsofmeasure.org', 'code' => $petaTandaVital['ucum']],
             ];
         }
 

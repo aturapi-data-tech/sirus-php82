@@ -58,29 +58,29 @@ class AllergyRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $data = $konteks->dataKunjungan;
+        $dataKunjunganRj = $konteks->dataKunjungan;
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($data) ?: throw new \DomainException('IHS perawat penerima & dokter poli kosong — isi IHS perawat di User Control atau dr_uuid di master dokter.');
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($dataKunjunganRj) ?: throw new \DomainException('IHS perawat penerima & dokter poli kosong — isi IHS perawat di User Control atau dr_uuid di master dokter.');
 
-        $rencana = $this->rencanaKirim($data);
-        $alergi = $rencana['alergi'];
+        $rencanaKirimAlergi = $this->rencanaKirim($dataKunjunganRj);
+        $alergi = $rencanaKirimAlergi['alergi'];
         $alergiTeks = trim((string) ($alergi['alergi'] ?? ''));
-        $onset = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
+        $onset = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
-        if ($rencana['mode'] === 'kosong') {
+        if ($rencanaKirimAlergi['mode'] === 'kosong') {
             throw new \DomainException('EMR menyatakan ada alergi, tapi daftar alergen belum diisi — isi lewat menu Coding SATUSEHAT.');
         }
 
         // ── Satu resource: pernyataan "tidak ada alergi" ATAU kode tunggal lama ──
-        if ($rencana['mode'] !== 'daftar') {
+        if ($rencanaKirimAlergi['mode'] !== 'daftar') {
             if ($konteks->satuSehat('allergyId')) {
                 return HasilKirim::sudahTerkirim('Alergi sudah pernah dikirim.');
             }
             $kodeSnomed = trim((string) ($alergi['snomedCode'] ?? ''));
             $tidakAdaAlergi = C10AllergyIntoleranceSnomed::adalahTidakAdaAlergi($kodeSnomed);
 
-            $respons = $this->createAllergyIntolerance([
+            $responsAllergyIntolerance = $this->createAllergyIntolerance([
                 'patientId'   => $ihsPasien,
                 'encounterId' => $encounterId,
                 'recorderId'  => $ihsPerawat,
@@ -95,14 +95,14 @@ class AllergyRj extends LangkahKirim
                 'note'        => $alergiTeks,
                 'onset'       => $onset,
             ]);
-            $konteks->simpan(['allergyId' => $respons['id'] ?? throw new \RuntimeException('SATUSEHAT tidak mengembalikan id AllergyIntolerance.')]);
+            $konteks->simpan(['allergyId' => $responsAllergyIntolerance['id'] ?? throw new \RuntimeException('SATUSEHAT tidak mengembalikan id AllergyIntolerance.')]);
 
             return HasilKirim::sukses('Alergi berhasil dikirim.');
         }
 
         // ── Daftar alergen: satu AllergyIntolerance per alergen ──
         $alergenTerkirim = (array) $konteks->satuSehat('allergyIds', []);
-        $alergenBelumTerkirim = array_filter($rencana['alergenList'], fn($alergen) => !isset($alergenTerkirim[AlergiAlergen::kunci($alergen)]));
+        $alergenBelumTerkirim = array_filter($rencanaKirimAlergi['alergenList'], fn($alergen) => !isset($alergenTerkirim[AlergiAlergen::kunci($alergen)]));
         if ($alergenBelumTerkirim === []) {
             return HasilKirim::sudahTerkirim('Semua alergen sudah pernah dikirim.');
         }
@@ -111,7 +111,7 @@ class AllergyRj extends LangkahKirim
         foreach ($alergenBelumTerkirim as $alergen) {
             $namaAlergen = AlergiAlergen::namaBaris($alergen);
             try {
-                $respons = $this->createAllergyIntolerance([
+                $responsAllergyIntolerance = $this->createAllergyIntolerance([
                     'patientId'   => $ihsPasien,
                     'encounterId' => $encounterId,
                     'recorderId'  => $ihsPerawat,
@@ -125,11 +125,11 @@ class AllergyRj extends LangkahKirim
                     'note'        => $alergiTeks,
                     'onset'       => $onset,
                 ]);
-                if (empty($respons['id'])) {
+                if (empty($responsAllergyIntolerance['id'])) {
                     $gagalList[] = $namaAlergen . ' (respons tanpa id)';
                     continue;
                 }
-                $alergenTerkirim[AlergiAlergen::kunci($alergen)] = $respons['id'];
+                $alergenTerkirim[AlergiAlergen::kunci($alergen)] = $responsAllergyIntolerance['id'];
             } catch (\Throwable $exception) {
                 // Per alergen: satu yang gagal tidak menghanguskan yang sudah berhasil.
                 $gagalList[] = $namaAlergen . ' (' . $this->ringkasGalat($exception) . ')';
@@ -151,16 +151,16 @@ class AllergyRj extends LangkahKirim
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $rencana = $this->rencanaKirim($konteks->dataKunjungan);
-        $alergi = $rencana['alergi'];
+        $rencanaKirimAlergi = $this->rencanaKirim($konteks->dataKunjungan);
+        $alergi = $rencanaKirimAlergi['alergi'];
 
-        return match ($rencana['mode']) {
+        return match ($rencanaKirimAlergi['mode']) {
             'tidak-ada' => [['label' => 'Alergi', 'nilai' => 'Pernyataan TIDAK ADA alergi', 'ket' => 'SNOMED ' . ($alergi['snomedCode'] ?? '716186003')]],
             'daftar' => array_map(fn($alergen) => [
                 'label' => AlergiAlergen::labelJenis($alergen['jenis'] ?? '') . ' — ' . AlergiAlergen::namaBaris($alergen),
                 'nilai' => (($alergen['sistem'] ?? '') === AlergiAlergen::SISTEM_KFA ? 'KFA ' : 'SNOMED ') . ($alergen['kode'] ?? ''),
                 'ket' => AlergiAlergen::labelKeparahan($alergen['keparahan'] ?? ''),
-            ], $rencana['alergenList']),
+            ], $rencanaKirimAlergi['alergenList']),
             'kode-lama' => [['label' => 'Alergi', 'nilai' => 'SNOMED ' . $alergi['snomedCode'], 'ket' => 'kode tunggal lama — buka Coding SATUSEHAT untuk melengkapi']],
             default => [['label' => 'Alergi', 'nilai' => '(daftar alergen kosong — Kirim akan ditolak)', 'ket' => 'isi lewat menu Coding SATUSEHAT']],
         };
@@ -169,14 +169,14 @@ class AllergyRj extends LangkahKirim
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
         $jumlahTerkirim = ($konteks->satuSehat('allergyId') ? 1 : 0) + count((array) $konteks->satuSehat('allergyIds', []));
-        $rencana = $this->rencanaKirim($konteks->dataKunjungan);
-        $jumlahTarget = $rencana['mode'] === 'daftar' ? count($rencana['alergenList']) : 1;
-        $tuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahTarget;
+        $rencanaKirimAlergi = $this->rencanaKirim($konteks->dataKunjungan);
+        $jumlahTarget = $rencanaKirimAlergi['mode'] === 'daftar' ? count($rencanaKirimAlergi['alergenList']) : 1;
+        $jumlahTuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahTarget;
 
         return new KeadaanKartu(
-            terkirim: $tuntas,
+            terkirim: $jumlahTuntas,
             bisaDikirim: (bool) $konteks->satuSehat('encounterId'),
-            labelTombol: $tuntas ? 'Terkirim' : 'Kirim',
+            labelTombol: $jumlahTuntas ? 'Terkirim' : 'Kirim',
             catatanList: $jumlahTerkirim > 0 ? [KeadaanKartu::catatan("{$jumlahTerkirim}/{$jumlahTarget} terkirim", 'sukses')] : [],
         );
     }
@@ -195,13 +195,13 @@ class AllergyRj extends LangkahKirim
         $alergenList = array_values((array) ($alergi['alergenList'] ?? []));
         $kodeLama = trim((string) ($alergi['snomedCode'] ?? ''));
 
-        $mode = match (true) {
+        $modeKirimAlergi = match (true) {
             ($alergi['adaAlergi'] ?? '') !== 'Ya' => 'tidak-ada',
             $alergenList !== [] => 'daftar',
             $kodeLama !== '' => 'kode-lama',
             default => 'kosong',
         };
 
-        return ['mode' => $mode, 'alergi' => $alergi, 'alergenList' => $alergenList];
+        return ['mode' => $modeKirimAlergi, 'alergi' => $alergi, 'alergenList' => $alergenList];
     }
 }

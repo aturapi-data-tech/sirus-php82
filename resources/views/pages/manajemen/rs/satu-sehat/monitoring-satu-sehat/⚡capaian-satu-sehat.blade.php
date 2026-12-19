@@ -226,8 +226,11 @@ new class extends Component {
                 $perubahan = null;
                 try {
                     $konteks = new KonteksKirim($rjNo, $dataKunjungan, $sumberData, $langkah->keyMilik());
-                    $terkirim = $langkah->keadaan($konteks)->terkirim;
-                    $perubahan = $terkirim ? $langkah->periksaPerubahan($konteks) : null;
+                    $keadaanKartu = $langkah->keadaan($konteks);
+                    $terkirim = $keadaanKartu->terkirim;
+                    $perubahan = $keadaanKartu->perluUpdate
+                        ? ['jumlah' => 1, 'teks' => $keadaanKartu->teksBadge]   // mis. Encounter perlu dibatalkan (Task 99)
+                        : ($terkirim ? $langkah->periksaPerubahan($konteks) : null);
                 } catch (\Throwable) {
                 }
                 $tercatat = $statusTercatat[$rjNo][$namaLangkah] ?? null;

@@ -67,7 +67,7 @@ class ChiefComplaintRj extends LangkahKirim
         }
 
         $tanggalKunjungan = $this->sumberDataRj->tanggal((string) ($konteks->dataKunjungan['rjDate'] ?? ''), 'Tanggal kunjungan');
-        $respons = $this->createChiefComplaint([
+        $responsChiefComplaint = $this->createChiefComplaint([
             'patientId'      => $ihsPasien,
             'encounterId'    => $encounterId,
             'snomed_code'    => $kodeSnomed,
@@ -80,7 +80,7 @@ class ChiefComplaintRj extends LangkahKirim
             'recorderId'     => $this->sumberDataRj->ihsPerawatAtauDokter($konteks->dataKunjungan),
             'note'           => $teksKeluhan,
         ]);
-        $chiefComplaintId = (string) ($respons['id'] ?? '') ?: throw new \RuntimeException('respons tanpa id.');
+        $chiefComplaintId = (string) ($responsChiefComplaint['id'] ?? '') ?: throw new \RuntimeException('respons tanpa id.');
 
         $konteks->simpan(['chiefComplaintId' => $chiefComplaintId]);
 

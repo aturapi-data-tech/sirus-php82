@@ -7,8 +7,8 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ
 // │ Arah data   : datadaftarpolirj_json.passStatus · kunjunganId · postInap
 // │               → EncounterToFacility / EncounterToSpecialty / EncounterToEpisode
-// │ Dipakai oleh: EncounterTrait::pasangKebaruan() ← rj/satu-sehat/⚡kirim-encounter
-// │ Catatan     : tersimpan di satusehat.kebaruan; dipasang saat create & finish
+// │ Dipakai oleh: EncounterTrait::pasangStatusPasienBaruLama() ← rj/satu-sehat/⚡kirim-encounter
+// │ Catatan     : tersimpan di satusehat.statusPasienBaruLama; dipasang saat create & finish
 // └─────────────────────────────────────────────────────────────────────────
 
 /**
@@ -29,7 +29,7 @@ namespace App\Support\Terminologi;
  * model"); tidak menghitung dari riwayat kunjungan di tabel. Yang tidak bisa dipastikan dari
  * JSON dikirim `unknown`, bukan ditebak.
  *
- * Pemakai: kartu kirim-encounter RJ (create & finish) lewat EncounterTrait::pasangKebaruan().
+ * Pemakai: kartu kirim-encounter RJ (create & finish) lewat EncounterTrait::pasangStatusPasienBaruLama().
  */
 class B01EncounterNovelty
 {
@@ -114,11 +114,11 @@ class B01EncounterNovelty
      * Baris pratinjau kartu Encounter: label Indonesia + nilai (Baru/Lama/Tidak diketahui)
      * + nama extension, supaya petugas melihat persis apa yang akan dikirim.
      */
-    public static function ringkas(array $kebaruan): array
+    public static function ringkas(array $statusPasienBaruLama): array
     {
         $barisList = [];
         foreach (self::EXTENSION as $nama => $label) {
-            $nilai = $kebaruan[$nama] ?? 'unknown';
+            $nilai = $statusPasienBaruLama[$nama] ?? 'unknown';
             $barisList[] = ['label' => $label, 'nilai' => self::NILAI[$nilai] ?? $nilai, 'ket' => $nama];
         }
 

@@ -61,7 +61,7 @@ class KeluhanPenyertaRj extends LangkahKirim
         }
 
         $keluhanPenyertaIds = (array) $konteks->satuSehat('keluhanPenyertaIds', []);
-        $belumTerkirimList = array_filter($snomedList, fn($row) => !isset($keluhanPenyertaIds[$row['snomedCode'] ?? '']));
+        $belumTerkirimList = array_filter($snomedList, fn($snomedKeluhanPenyerta) => !isset($keluhanPenyertaIds[$snomedKeluhanPenyerta['snomedCode'] ?? '']));
         if (empty($belumTerkirimList)) {
             return HasilKirim::sudahTerkirim('Semua kode keluhan penyerta sudah pernah dikirim.');
         }
@@ -71,23 +71,23 @@ class KeluhanPenyertaRj extends LangkahKirim
         $waktuIso = $this->sumberDataRj->tanggal((string) ($konteks->dataKunjungan['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
         $gagalList = [];
-        foreach ($belumTerkirimList as $row) {
-            $namaKeluhan = KeluhanPenyerta::namaBaris($row);
+        foreach ($belumTerkirimList as $snomedKeluhanPenyerta) {
+            $namaKeluhan = KeluhanPenyerta::namaBaris($snomedKeluhanPenyerta);
             try {
-                $respons = $this->createAdditionalComplaint([
+                $responsKeluhanPenyerta = $this->createAdditionalComplaint([
                     'patientId'      => $ihsPasien,
                     'encounterId'    => $encounterId,
-                    'snomedCode'     => $row['snomedCode'],
-                    'snomedDisplay'  => $row['snomedDisplayEn'] ?? '',
-                    'teks'           => $row['snomedDisplayId'] ?? '',
+                    'snomedCode'     => $snomedKeluhanPenyerta['snomedCode'],
+                    'snomedDisplay'  => $snomedKeluhanPenyerta['snomedDisplayEn'] ?? '',
+                    'teks'           => $snomedKeluhanPenyerta['snomedDisplayId'] ?? '',
                     'waktuIso'       => $waktuIso,
                     'practitionerId' => $ihsPerawat,
                 ]);
-                if (empty($respons['id'])) {
+                if (empty($responsKeluhanPenyerta['id'])) {
                     $gagalList[] = $namaKeluhan . ' (respons tanpa id)';
                     continue;
                 }
-                $keluhanPenyertaIds[$row['snomedCode']] = $respons['id'];
+                $keluhanPenyertaIds[$snomedKeluhanPenyerta['snomedCode']] = $responsKeluhanPenyerta['id'];
             } catch (\Throwable $exception) {
                 // Per kode: satu yang gagal tidak menghanguskan yang sudah berhasil.
                 $gagalList[] = $namaKeluhan . ' (' . $this->ringkasGalat($exception) . ')';
@@ -111,10 +111,10 @@ class KeluhanPenyertaRj extends LangkahKirim
     {
         $keluhanPenyertaIds = (array) $konteks->satuSehat('keluhanPenyertaIds', []);
 
-        return array_map(fn($row) => [
-            'label' => KeluhanPenyerta::namaBaris($row),
-            'nilai' => (string) ($row['snomedCode'] ?? ''),
-            'ket' => isset($keluhanPenyertaIds[$row['snomedCode'] ?? '']) ? 'sudah terkirim' : 'akan dikirim',
+        return array_map(fn($snomedKeluhanPenyerta) => [
+            'label' => KeluhanPenyerta::namaBaris($snomedKeluhanPenyerta),
+            'nilai' => (string) ($snomedKeluhanPenyerta['snomedCode'] ?? ''),
+            'ket' => isset($keluhanPenyertaIds[$snomedKeluhanPenyerta['snomedCode'] ?? '']) ? 'sudah terkirim' : 'akan dikirim',
         ], $this->snomedList($konteks->dataKunjungan));
     }
 
@@ -122,12 +122,12 @@ class KeluhanPenyertaRj extends LangkahKirim
     {
         $jumlahTerkirim = count((array) $konteks->satuSehat('keluhanPenyertaIds', []));
         $jumlahKode = count($this->snomedList($konteks->dataKunjungan));
-        $tuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahKode;
+        $jumlahTuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahKode;
 
         return new KeadaanKartu(
-            terkirim: $tuntas,
+            terkirim: $jumlahTuntas,
             bisaDikirim: (bool) $konteks->satuSehat('encounterId'),
-            labelTombol: $tuntas ? 'Terkirim' : 'Kirim',
+            labelTombol: $jumlahTuntas ? 'Terkirim' : 'Kirim',
             catatanList: $jumlahTerkirim > 0 ? [KeadaanKartu::catatan("{$jumlahTerkirim}/{$jumlahKode} kode terkirim", 'sukses')] : [],
         );
     }

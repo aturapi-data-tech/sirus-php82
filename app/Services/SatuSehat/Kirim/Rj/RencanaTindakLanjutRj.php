@@ -57,8 +57,8 @@ class RencanaTindakLanjutRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Rencana tindak lanjut sudah pernah dikirim.');
         }
 
-        $data = $konteks->dataKunjungan;
-        $kontrol = $data['kontrol'] ?? [];
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $kontrol = $dataKunjunganRj['kontrol'] ?? [];
         $tglKontrol = trim((string) ($kontrol['tglKontrol'] ?? ''));
         if ($tglKontrol === '') {
             return HasilKirim::dilewati('Belum ada tanggal kontrol (SKDP) — rencana tindak lanjut dilewati (opsional).');
@@ -69,8 +69,8 @@ class RencanaTindakLanjutRj extends LangkahKirim
             throw new \DomainException('Format tanggal kontrol tidak dikenali: ' . $tglKontrol);
         }
 
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong — lengkapi di master dokter.');
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsDokter = $this->sumberDataRj->ihsDokter($dataKunjunganRj) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong — lengkapi di master dokter.');
         // Dokter kontrol tak punya IHS / tak diisi → DPJP kunjungan ini.
         $ihsDokterKontrol = $this->sumberDataRj->ihsDokter(['drId' => (string) ($kontrol['drKontrol'] ?? '')]) ?: $ihsDokter;
 
@@ -81,9 +81,9 @@ class RencanaTindakLanjutRj extends LangkahKirim
             trim((string) ($kontrol['catatan'] ?? '')),
             filled($kontrol['noSKDPBPJS'] ?? null) ? 'No. SKDP ' . $kontrol['noSKDPBPJS'] : null,
         ])));
-        $waktuKunjungan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
+        $waktuKunjungan = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
-        $respons = $this->postServiceRequest([
+        $responsServiceRequestRtl = $this->postServiceRequest([
             'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . config('satusehat.organization_id'), 'value' => 'RJ-' . $konteks->noKunjungan . '-KONTROL'],
             'status' => 'active', 'intent' => 'original-order', 'priority' => 'routine',
             'category' => ['system' => 'http://snomed.info/sct', 'code' => '3457005', 'display' => 'Patient referral'],
@@ -91,11 +91,11 @@ class RencanaTindakLanjutRj extends LangkahKirim
             'codeText' => $uraian,
             'subject' => "Patient/{$ihsPasien}", 'encounter' => "Encounter/{$encounterId}",
             'occurrenceDateTime' => $tglKontrolIso, 'authoredOn' => $waktuKunjungan,
-            'requester' => "Practitioner/{$ihsDokter}", 'requesterDisplay' => (string) ($data['drDesc'] ?? ''),
+            'requester' => "Practitioner/{$ihsDokter}", 'requesterDisplay' => (string) ($dataKunjunganRj['drDesc'] ?? ''),
             'performer' => "Practitioner/{$ihsDokterKontrol}", 'performerDisplay' => (string) ($kontrol['drKontrolDesc'] ?? ''),
             'patientInstruction' => $instruksi !== '' ? $instruksi : $uraian,
         ]);
-        $rencanaTindakLanjutId = (string) ($respons['id'] ?? '')
+        $rencanaTindakLanjutId = (string) ($responsServiceRequestRtl['id'] ?? '')
             ?: throw new \RuntimeException('Rencana tindak lanjut gagal: respons tanpa id.');
 
         $konteks->simpan(['rencanaTindakLanjutId' => $rencanaTindakLanjutId]);

@@ -90,8 +90,8 @@ class ConditionRj extends LangkahKirim
         }
 
         foreach ($diagnosaBerkode as $diagnosa) {
-            $kode = $diagnosa['kode'];
-            if (isset($conditionIdPerKode[$kode])) {
+            $kodeIcd10 = $diagnosa['kode'];
+            if (isset($conditionIdPerKode[$kodeIcd10])) {
                 continue;
             }
             try {
@@ -99,16 +99,16 @@ class ConditionRj extends LangkahKirim
                     // Diagnosa pertama (primer) melengkapi Condition teks — id tetap, teks dokter dipertahankan.
                     $this->makeRequest('put', "Condition/{$conditionTeksId}",
                         $this->payload($ihsPasien, $encounterId, $tanggalKunjungan, $teksDokter, $diagnosa) + ['id' => $conditionTeksId]);
-                    $conditionIdPerKode[$kode] = $conditionTeksId;
-                    $conditionTeksKode = $kode;
-                    $catatanList[] = "teks dokter dilengkapi {$kode}";
+                    $conditionIdPerKode[$kodeIcd10] = $conditionTeksId;
+                    $conditionTeksKode = $kodeIcd10;
+                    $catatanList[] = "teks dokter dilengkapi {$kodeIcd10}";
                     continue;
                 }
-                $conditionIdPerKode[$kode] = $conditionIdList[] = $this->postBerkode($ihsPasien, $encounterId, $tanggalKunjungan, $diagnosa, $conditionIdList);
-                $catatanList[] = "{$kode} terkirim";
+                $conditionIdPerKode[$kodeIcd10] = $conditionIdList[] = $this->postBerkode($ihsPasien, $encounterId, $tanggalKunjungan, $diagnosa, $conditionIdList);
+                $catatanList[] = "{$kodeIcd10} terkirim";
             } catch (\Throwable $exception) {
                 // Per diagnosa: satu yang gagal tidak menghanguskan yang sudah berhasil.
-                $gagalList[] = "{$kode}: " . $this->ringkasGalat($exception);
+                $gagalList[] = "{$kodeIcd10}: " . $this->ringkasGalat($exception);
             }
         }
 
@@ -146,18 +146,18 @@ class ConditionRj extends LangkahKirim
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $barisList = [];
-        foreach ($this->diagnosaBerkode($konteks->dataKunjungan) as $urutan => $diagnosa) {
-            $barisList[] = ['label' => 'Diagnosa ' . ($urutan + 1) . ($diagnosa['primer'] ? ' (primer)' : ''),
+        $pratinjauDiagnosaList = [];
+        foreach ($this->diagnosaBerkode($konteks->dataKunjungan) as $urutanDiagnosa => $diagnosa) {
+            $pratinjauDiagnosaList[] = ['label' => 'Diagnosa ' . ($urutanDiagnosa + 1) . ($diagnosa['primer'] ? ' (primer)' : ''),
                             'nilai' => $diagnosa['kode'], 'ket' => $diagnosa['nama']];
         }
         $teksDokter = $this->teksDokter($konteks->dataKunjungan);
-        if (empty($barisList) && $teksDokter !== '') {
-            $barisList[] = ['label' => 'Teks dokter', 'nilai' => 'tanpa ICD-10',
+        if (empty($pratinjauDiagnosaList) && $teksDokter !== '') {
+            $pratinjauDiagnosaList[] = ['label' => 'Teks dokter', 'nilai' => 'tanpa ICD-10',
                             'ket' => $teksDokter . ' — dikirim provisional, dilengkapi kode setelah dikoding'];
         }
 
-        return $barisList;
+        return $pratinjauDiagnosaList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
@@ -185,13 +185,13 @@ class ConditionRj extends LangkahKirim
     {
         $diagnosaList = [];
         foreach ($dataDaftarPoliRJ['diagnosis'] ?? [] as $diagnosa) {
-            $kode = trim((string) ($diagnosa['icdX'] ?? ($diagnosa['diagId'] ?? '')));
-            if ($kode !== '') {
-                $diagnosaList[] = ['kode' => $kode, 'nama' => (string) ($diagnosa['diagDesc'] ?? ''),
+            $kodeIcd10 = trim((string) ($diagnosa['icdX'] ?? ($diagnosa['diagId'] ?? '')));
+            if ($kodeIcd10 !== '') {
+                $diagnosaList[] = ['kode' => $kodeIcd10, 'nama' => (string) ($diagnosa['diagDesc'] ?? ''),
                                    'primer' => ($diagnosa['kategoriDiagnosa'] ?? '') === 'Primary'];
             }
         }
-        usort($diagnosaList, fn($kiri, $kanan) => (int) $kanan['primer'] - (int) $kiri['primer']);
+        usort($diagnosaList, fn($diagnosaSatu, $diagnosaDua) => (int) $diagnosaDua['primer'] - (int) $diagnosaSatu['primer']);
 
         return $diagnosaList;
     }
@@ -209,12 +209,12 @@ class ConditionRj extends LangkahKirim
      */
     private function payload(string $ihsPasien, string $encounterId, Carbon $tanggalKunjungan, string $teksDokter, ?array $diagnosa = null): array
     {
-        $status = $diagnosa === null ? ['provisional', 'Provisional'] : ['confirmed', 'Confirmed'];
+        $statusVerifikasiDiagnosa = $diagnosa === null ? ['provisional', 'Provisional'] : ['confirmed', 'Confirmed'];
 
         return [
             'resourceType' => 'Condition',
             'clinicalStatus' => ['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/condition-clinical', 'code' => 'active', 'display' => 'Active']]],
-            'verificationStatus' => ['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/condition-ver-status', 'code' => $status[0], 'display' => $status[1]]]],
+            'verificationStatus' => ['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/condition-ver-status', 'code' => $statusVerifikasiDiagnosa[0], 'display' => $statusVerifikasiDiagnosa[1]]]],
             'category' => [['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/condition-category', 'code' => 'encounter-diagnosis', 'display' => 'Encounter Diagnosis']]]],
             'code' => $diagnosa === null
                 ? ['text' => $teksDokter]
@@ -249,12 +249,12 @@ class ConditionRj extends LangkahKirim
     private function cariConditionTeks(string $encounterId, string $teksDokter): string
     {
         try {
-            $bundle = $this->makeRequest('get', "Condition?encounter=Encounter/{$encounterId}");
+            $bundleConditionEncounter = $this->makeRequest('get', "Condition?encounter=Encounter/{$encounterId}");
         } catch (\Throwable) {
             return '';
         }
-        foreach ($bundle['entry'] ?? [] as $entri) {
-            $condition = $entri['resource'] ?? [];
+        foreach ($bundleConditionEncounter['entry'] ?? [] as $entriBundleCondition) {
+            $condition = $entriBundleCondition['resource'] ?? [];
             if (($condition['resourceType'] ?? '') === 'Condition' && empty($condition['code']['coding'])
                 && trim((string) ($condition['code']['text'] ?? '')) === $teksDokter && !empty($condition['id'])) {
                 return (string) $condition['id'];
@@ -289,7 +289,7 @@ class ConditionRj extends LangkahKirim
     {
         $encounter = $this->makeRequest('get', "Encounter/{$encounterId}");
         $diagnosisList = array_values(array_filter($encounter['diagnosis'] ?? [], 'is_array'));
-        $referensiAda = array_map(fn($entri) => (string) ($entri['condition']['reference'] ?? ''), $diagnosisList);
+        $referensiAda = array_map(fn($diagnosisEncounter) => (string) ($diagnosisEncounter['condition']['reference'] ?? ''), $diagnosisList);
         foreach ($conditionIdList as $conditionId) {
             if (!in_array("Condition/{$conditionId}", $referensiAda, true)) {
                 $diagnosisList[] = [

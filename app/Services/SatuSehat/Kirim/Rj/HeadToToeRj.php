@@ -59,10 +59,10 @@ class HeadToToeRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $data = $konteks->dataKunjungan;
+        $dataKunjunganRj = $konteks->dataKunjungan;
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
 
-        $anatomi = $this->anatomi($data);
+        $anatomi = $this->anatomi($dataKunjunganRj);
         $bagianTarget = C02ObservationHeadToToe::target($anatomi);
         $bagianTerkirim = (array) $konteks->satuSehat('headToToeIds', []);
         $sidikPerBagian = (array) $konteks->satuSehat('headToToeSidik', []);
@@ -73,9 +73,9 @@ class HeadToToeRj extends LangkahKirim
             return HasilKirim::dilewati('Belum ada bagian anatomi yang diperiksa di EMR (opsional).' . $catatanTanpaKode);
         }
 
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data);
-        $waktuPemeriksaan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsDokter = $this->sumberDataRj->ihsDokter($dataKunjunganRj);
+        $waktuPemeriksaan = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
         $jumlahBaru = 0;
         $jumlahDiperbarui = 0;
@@ -114,12 +114,12 @@ class HeadToToeRj extends LangkahKirim
                     $jumlahDiperbarui++;
                     continue;
                 }
-                $respons = $this->createObservation($observation);
-                if (empty($respons['id'])) {
+                $responsObservationHeadToToe = $this->createObservation($observation);
+                if (empty($responsObservationHeadToToe['id'])) {
                     $gagalList[] = $petaBagian['label'] . ' (respons tanpa id)';
                     continue;
                 }
-                $bagianTerkirim[$kunciAnatomi] = $respons['id'];
+                $bagianTerkirim[$kunciAnatomi] = $responsObservationHeadToToe['id'];
                 $sidikPerBagian[$kunciAnatomi] = $sidikBagian;
                 $jumlahBaru++;
             } catch (\Throwable $exception) {
@@ -156,31 +156,31 @@ class HeadToToeRj extends LangkahKirim
     {
         $anatomi = $this->anatomi($konteks->dataKunjungan);
         $bagianTerkirim = (array) $konteks->satuSehat('headToToeIds', []);
-        $barisList = [];
+        $pratinjauHeadToToeList = [];
         foreach (C02ObservationHeadToToe::target($anatomi) as $kunciAnatomi => $petaBagian) {
-            $barisList[] = [
+            $pratinjauHeadToToeList[] = [
                 'label' => $petaBagian['label'],
                 'nilai' => $petaBagian['nilai'],
                 'ket' => 'LOINC ' . $petaBagian['code']['code'] . (isset($bagianTerkirim[$kunciAnatomi]) ? ' — sudah terkirim' : ' — akan dikirim'),
             ];
         }
-        foreach (C02ObservationHeadToToe::takTerpetakan($anatomi) as $label) {
-            $barisList[] = ['label' => $label, 'nilai' => 'Tidak dikirim', 'ket' => 'Tidak ada di daftar Head to Toe playbook'];
+        foreach (C02ObservationHeadToToe::takTerpetakan($anatomi) as $labelBagianTakTerpetakan) {
+            $pratinjauHeadToToeList[] = ['label' => $labelBagianTakTerpetakan, 'nilai' => 'Tidak dikirim', 'ket' => 'Tidak ada di daftar Head to Toe playbook'];
         }
 
-        return $barisList;
+        return $pratinjauHeadToToeList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
         $jumlahTerkirim = count((array) $konteks->satuSehat('headToToeIds', []));
         $jumlahTarget = count(C02ObservationHeadToToe::target($this->anatomi($konteks->dataKunjungan)));
-        $tuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahTarget;
+        $jumlahTuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahTarget;
 
         return new KeadaanKartu(
-            terkirim: $tuntas,
+            terkirim: $jumlahTuntas,
             bisaDikirim: (bool) $konteks->satuSehat('encounterId'),
-            labelTombol: $tuntas ? 'Terkirim' : 'Kirim',
+            labelTombol: $jumlahTuntas ? 'Terkirim' : 'Kirim',
             catatanList: $jumlahTerkirim > 0 ? [KeadaanKartu::catatan("{$jumlahTerkirim}/{$jumlahTarget} terkirim", 'sukses')] : [],
         );
     }

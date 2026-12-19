@@ -63,7 +63,7 @@ class RiwayatPerjalananRj extends LangkahKirim
         $ihsDokter = $this->sumberDataRj->ihsDokter($konteks->dataKunjungan) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong — lengkapi di master dokter.');
 
         $tanggalIso = $this->sumberDataRj->tanggal((string) ($konteks->dataKunjungan['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
-        $respons = $this->createClinicalImpression([
+        $responsRiwayatPerjalanan = $this->createClinicalImpression([
             'patientId'   => $ihsPasien,
             'encounterId' => $encounterId,
             'assessorId'  => $ihsDokter,
@@ -72,7 +72,7 @@ class RiwayatPerjalananRj extends LangkahKirim
             'code'        => ['system' => 'http://snomed.info/sct', 'code' => '312850006', 'display' => 'H/O: Disorder'],
             'summary'     => $narasi,
         ]);
-        $riwayatPerjalananId = (string) ($respons['id'] ?? '') ?: throw new \RuntimeException('respons tanpa id.');
+        $riwayatPerjalananId = (string) ($responsRiwayatPerjalanan['id'] ?? '') ?: throw new \RuntimeException('respons tanpa id.');
 
         $konteks->simpan(['riwayatPerjalananId' => $riwayatPerjalananId]);
 

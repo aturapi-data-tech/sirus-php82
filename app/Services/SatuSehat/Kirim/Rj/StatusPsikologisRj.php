@@ -53,10 +53,10 @@ class StatusPsikologisRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $data = $konteks->dataKunjungan;
+        $dataKunjunganRj = $konteks->dataKunjungan;
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
 
-        $statusPsikologis = $data['anamnesa']['statusPsikologis'] ?? [];
+        $statusPsikologis = $dataKunjunganRj['anamnesa']['statusPsikologis'] ?? [];
         $statusAktif = C04ObservationStatusPsikologis::aktif($statusPsikologis);
         $statusTerkirim = (array) $konteks->satuSehat('statusPsikologisIds', []);
         $statusBelumTerkirim = array_diff_key($statusAktif, $statusTerkirim);
@@ -67,32 +67,32 @@ class StatusPsikologisRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Status psikologis sudah pernah dikirim.');
         }
 
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($data);
-        $waktuPemeriksaan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
-        $catatan = trim((string) ($statusPsikologis['sebutstatusPsikologis'] ?? ''));
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($dataKunjunganRj);
+        $waktuPemeriksaan = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
+        $catatanStatusPsikologis = trim((string) ($statusPsikologis['sebutstatusPsikologis'] ?? ''));
 
         $gagalList = [];
-        foreach ($statusBelumTerkirim as $kunciStatus => $petaStatus) {
+        foreach ($statusBelumTerkirim as $kunciStatus => $petaStatusPsikologis) {
             try {
-                $respons = $this->createObservation([
+                $responsObservationStatusPsikologis = $this->createObservation([
                     'patientId'     => $ihsPasien,
                     'encounterId'   => $encounterId,
                     'performerId'   => $ihsPerawat,
                     'effectiveDate' => $waktuPemeriksaan,
                     'category'      => [['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/observation-category', 'code' => 'survey', 'display' => 'Survey']]]],
                     'code'          => C04ObservationStatusPsikologis::CODE,
-                    'valueCodeableConcept' => ['system' => 'http://snomed.info/sct', 'code' => $petaStatus['code'], 'display' => $petaStatus['display'],
-                        'text' => $petaStatus['label'] . ($catatan !== '' ? ' — ' . $catatan : '')],
+                    'valueCodeableConcept' => ['system' => 'http://snomed.info/sct', 'code' => $petaStatusPsikologis['code'], 'display' => $petaStatusPsikologis['display'],
+                        'text' => $petaStatusPsikologis['label'] . ($catatanStatusPsikologis !== '' ? ' — ' . $catatanStatusPsikologis : '')],
                 ]);
-                if (empty($respons['id'])) {
-                    $gagalList[] = $petaStatus['label'] . ' (respons tanpa id)';
+                if (empty($responsObservationStatusPsikologis['id'])) {
+                    $gagalList[] = $petaStatusPsikologis['label'] . ' (respons tanpa id)';
                     continue;
                 }
-                $statusTerkirim[$kunciStatus] = $respons['id'];
+                $statusTerkirim[$kunciStatus] = $responsObservationStatusPsikologis['id'];
             } catch (\Throwable $exception) {
                 // Per status: satu yang gagal tidak menghanguskan yang sudah berhasil.
-                $gagalList[] = $petaStatus['label'] . ' (' . $this->ringkasGalat($exception) . ')';
+                $gagalList[] = $petaStatusPsikologis['label'] . ' (' . $this->ringkasGalat($exception) . ')';
             }
         }
 
@@ -112,28 +112,28 @@ class StatusPsikologisRj extends LangkahKirim
     public function pratinjau(KonteksKirim $konteks): array
     {
         $statusTerkirim = (array) $konteks->satuSehat('statusPsikologisIds', []);
-        $barisList = [];
-        foreach (C04ObservationStatusPsikologis::aktif($konteks->dataKunjungan['anamnesa']['statusPsikologis'] ?? []) as $kunciStatus => $petaStatus) {
-            $barisList[] = [
-                'label' => $petaStatus['label'],
-                'nilai' => 'SNOMED ' . $petaStatus['code'],
-                'ket' => $petaStatus['display'] . (isset($statusTerkirim[$kunciStatus]) ? ' — sudah terkirim' : ' — akan dikirim'),
+        $pratinjauStatusPsikologisList = [];
+        foreach (C04ObservationStatusPsikologis::aktif($konteks->dataKunjungan['anamnesa']['statusPsikologis'] ?? []) as $kunciStatus => $petaStatusPsikologis) {
+            $pratinjauStatusPsikologisList[] = [
+                'label' => $petaStatusPsikologis['label'],
+                'nilai' => 'SNOMED ' . $petaStatusPsikologis['code'],
+                'ket' => $petaStatusPsikologis['display'] . (isset($statusTerkirim[$kunciStatus]) ? ' — sudah terkirim' : ' — akan dikirim'),
             ];
         }
 
-        return $barisList;
+        return $pratinjauStatusPsikologisList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
         $jumlahTerkirim = count((array) $konteks->satuSehat('statusPsikologisIds', []));
         $jumlahTarget = count(C04ObservationStatusPsikologis::aktif($konteks->dataKunjungan['anamnesa']['statusPsikologis'] ?? []));
-        $tuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahTarget;
+        $jumlahTuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahTarget;
 
         return new KeadaanKartu(
-            terkirim: $tuntas,
+            terkirim: $jumlahTuntas,
             bisaDikirim: (bool) $konteks->satuSehat('encounterId'),
-            labelTombol: $tuntas ? 'Terkirim' : 'Kirim',
+            labelTombol: $jumlahTuntas ? 'Terkirim' : 'Kirim',
             catatanList: $jumlahTerkirim > 0 ? [KeadaanKartu::catatan("{$jumlahTerkirim}/{$jumlahTarget} terkirim", 'sukses')] : [],
         );
     }

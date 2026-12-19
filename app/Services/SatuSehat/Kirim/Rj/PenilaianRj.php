@@ -62,19 +62,19 @@ class PenilaianRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $data = $konteks->dataKunjungan;
+        $dataKunjunganRj = $konteks->dataKunjungan;
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        $petaId = (array) $konteks->satuSehat('penilaianIdPerItem', []);
-        if ($petaId === [] && !empty($konteks->satuSehat('penilaianObservationIds'))) {
+        $petaIdObservationPenilaian = (array) $konteks->satuSehat('penilaianIdPerItem', []);
+        if ($petaIdObservationPenilaian === [] && !empty($konteks->satuSehat('penilaianObservationIds'))) {
             // Dikirim sebelum peta per item ada: tak bisa dipastikan entri mana yang sudah berangkat.
             return HasilKirim::sudahTerkirim('Penilaian sudah pernah dikirim.');
         }
 
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($data);
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($dataKunjunganRj);
 
-        $entriResikoJatuhList = $this->entriResikoJatuhList($data);
-        $entriGiziList = $this->entriGiziList($data);
+        $entriResikoJatuhList = $this->entriResikoJatuhList($dataKunjunganRj);
+        $entriGiziList = $this->entriGiziList($dataKunjunganRj);
         if (empty($entriResikoJatuhList) && empty($entriGiziList)) {
             throw new \DomainException('Tidak ada data Penilaian (risiko jatuh / gizi).');
         }
@@ -83,13 +83,13 @@ class PenilaianRj extends LangkahKirim
         $observationPerKunci = [];
         $jumlahPerKunci = [];
         foreach (['resikoJatuh' => $entriResikoJatuhList, 'gizi' => $entriGiziList] as $jenisPenilaian => $entriList) {
-            foreach ($entriList as $entri) {
-                $payloadDasar = $this->payloadDasar($entri, $data, $ihsPasien, $encounterId, $ihsPerawat);
-                $observationList = $jenisPenilaian === 'resikoJatuh' ? C05ObservationPenilaian::resikoJatuh($entri) : C05ObservationPenilaian::gizi($entri);
-                $waktuPenilaian = trim((string) ($entri['waktuPemeriksaan'] ?? ($entri['tglPenilaian'] ?? '')));
+            foreach ($entriList as $entriPenilaian) {
+                $payloadDasar = $this->payloadDasar($entriPenilaian, $dataKunjunganRj, $ihsPasien, $encounterId, $ihsPerawat);
+                $observationList = $jenisPenilaian === 'resikoJatuh' ? C05ObservationPenilaian::resikoJatuh($entriPenilaian) : C05ObservationPenilaian::gizi($entriPenilaian);
+                $waktuPenilaian = trim((string) ($entriPenilaian['waktuPemeriksaan'] ?? ($entriPenilaian['tglPenilaian'] ?? '')));
                 foreach ($observationList as $observation) {
-                    $kode = (string) ($observation['code']['code'] ?? ($observation['code']['coding'][0]['code'] ?? ''));
-                    $observationPerKunci[$this->kunciUnik("{$jenisPenilaian}|{$waktuPenilaian}|{$kode}", $jumlahPerKunci)]
+                    $kodeObservationPenilaian = (string) ($observation['code']['code'] ?? ($observation['code']['coding'][0]['code'] ?? ''));
+                    $observationPerKunci[$this->kunciUnik("{$jenisPenilaian}|{$waktuPenilaian}|{$kodeObservationPenilaian}", $jumlahPerKunci)]
                         = array_merge($payloadDasar, $observation);
                 }
             }
@@ -99,10 +99,10 @@ class PenilaianRj extends LangkahKirim
             return HasilKirim::dilewati('Tidak ada penilaian ber-skala untuk dikirim (entri tanpa skala dilewati).');
         }
 
-        $hasilPerItem = $this->kirimPerItem($petaId, $observationPerKunci,
+        $hasilPerItem = $this->kirimPerItem($petaIdObservationPenilaian, $observationPerKunci,
             fn(array $observation) => (string) ($this->createObservation($observation)['id'] ?? ''),
-            fn(array $petaId, array $sidikPerKunci) => $konteks->simpan(['penilaianIdPerItem' => $petaId,
-                'penilaianObservationIds' => array_values($petaId), 'penilaianSidikPerItem' => $sidikPerKunci]),
+            fn(array $petaIdObservationPenilaian, array $sidikPerKunci) => $konteks->simpan(['penilaianIdPerItem' => $petaIdObservationPenilaian,
+                'penilaianObservationIds' => array_values($petaIdObservationPenilaian), 'penilaianSidikPerItem' => $sidikPerKunci]),
             (array) $konteks->satuSehat('penilaianSidikPerItem', []));
 
         if ($hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'] === 0) {
@@ -123,49 +123,49 @@ class PenilaianRj extends LangkahKirim
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $data = $konteks->dataKunjungan;
-        $barisList = [];
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $pratinjauPenilaianList = [];
 
-        foreach ($this->entriResikoJatuhList($data) as $urutan => $entriResikoJatuh) {
+        foreach ($this->entriResikoJatuhList($dataKunjunganRj) as $urutanResikoJatuh => $entriResikoJatuh) {
             $skor = $entriResikoJatuh['skor'] ?? ($entriResikoJatuh['totalSkor'] ?? null);
-            $kategori = $entriResikoJatuh['kategori'] ?? ($entriResikoJatuh['hasil'] ?? '');
-            $barisList[] = [
-                'label' => 'Risiko jatuh ' . ($urutan + 1),
-                'nilai' => trim(($skor !== null ? 'skor ' . $skor : '') . ($kategori !== '' ? ' · ' . $kategori : '')) ?: '(nilai kosong)',
+            $kategoriResikoJatuh = $entriResikoJatuh['kategori'] ?? ($entriResikoJatuh['hasil'] ?? '');
+            $pratinjauPenilaianList[] = [
+                'label' => 'Risiko jatuh ' . ($urutanResikoJatuh + 1),
+                'nilai' => trim(($skor !== null ? 'skor ' . $skor : '') . ($kategoriResikoJatuh !== '' ? ' · ' . $kategoriResikoJatuh : '')) ?: '(nilai kosong)',
                 'ket' => trim((string) ($entriResikoJatuh['waktuPemeriksaan'] ?? ($entriResikoJatuh['tglPenilaian'] ?? ''))),
             ];
         }
 
-        foreach ($this->entriGiziList($data) as $urutan => $entriGizi) {
+        foreach ($this->entriGiziList($dataKunjunganRj) as $urutanResikoJatuh => $entriGizi) {
             $beratBadan = $entriGizi['beratBadan'] ?? ($entriGizi['bb'] ?? null);
             $tinggiBadan = $entriGizi['tinggiBadan'] ?? ($entriGizi['tb'] ?? null);
             $indeksMassaTubuh = $entriGizi['imt'] ?? null;
-            $isiList = [];
+            $ukuranGiziList = [];
             if (!empty($beratBadan)) {
-                $isiList[] = "BB {$beratBadan} kg";
+                $ukuranGiziList[] = "BB {$beratBadan} kg";
             }
             if (!empty($tinggiBadan)) {
-                $isiList[] = "TB {$tinggiBadan} cm";
+                $ukuranGiziList[] = "TB {$tinggiBadan} cm";
             }
             if (!empty($indeksMassaTubuh)) {
-                $isiList[] = "IMT {$indeksMassaTubuh}";
+                $ukuranGiziList[] = "IMT {$indeksMassaTubuh}";
             }
-            $barisList[] = [
-                'label' => 'Gizi ' . ($urutan + 1),
-                'nilai' => implode(' · ', $isiList) ?: '(nilai kosong)',
+            $pratinjauPenilaianList[] = [
+                'label' => 'Gizi ' . ($urutanResikoJatuh + 1),
+                'nilai' => implode(' · ', $ukuranGiziList) ?: '(nilai kosong)',
                 'ket' => trim((string) ($entriGizi['waktuPemeriksaan'] ?? ($entriGizi['tglPenilaian'] ?? ''))),
             ];
         }
 
-        return $barisList;
+        return $pratinjauPenilaianList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
-        $data = $konteks->dataKunjungan;
+        $dataKunjunganRj = $konteks->dataKunjungan;
         $jumlahTerkirim = count((array) $konteks->satuSehat('penilaianObservationIds', []));
-        $jumlahResikoJatuh = count($this->entriResikoJatuhList($data));
-        $jumlahGizi = count($this->entriGiziList($data));
+        $jumlahResikoJatuh = count($this->entriResikoJatuhList($dataKunjunganRj));
+        $jumlahGizi = count($this->entriGiziList($dataKunjunganRj));
 
         $catatanList = [];
         if ($jumlahResikoJatuh > 0 || $jumlahGizi > 0) {
@@ -207,9 +207,9 @@ class PenilaianRj extends LangkahKirim
     }
 
     /** Subject/encounter/performer/waktu untuk satu entri. Waktu entri kosong → jam daftar (bukan jam sekarang). */
-    private function payloadDasar(array $entri, array $dataDaftarPoliRJ, string $ihsPasien, string $encounterId, string $ihsPerawat): array
+    private function payloadDasar(array $entriPenilaian, array $dataDaftarPoliRJ, string $ihsPasien, string $encounterId, string $ihsPerawat): array
     {
-        $waktuPenilaian = trim((string) ($entri['tglPenilaian'] ?? ''));
+        $waktuPenilaian = trim((string) ($entriPenilaian['tglPenilaian'] ?? ''));
         $tanggalPenilaian = $waktuPenilaian !== ''
             ? $this->sumberDataRj->tanggal($waktuPenilaian, 'Tanggal penilaian')
             : $this->sumberDataRj->tanggal((string) ($dataDaftarPoliRJ['rjDate'] ?? ''), 'Tanggal kunjungan');

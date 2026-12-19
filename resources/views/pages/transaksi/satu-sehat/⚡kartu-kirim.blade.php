@@ -114,7 +114,7 @@ new class extends Component {
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="{{ $hanyaPratinjau ? 'text-xs font-semibold tracking-wide uppercase text-brand-green dark:text-brand-lime' : 'font-semibold text-ink dark:text-gray-100' }}">{{ $langkahKirim->judul() }}</span>
                             @if (!$hanyaPratinjau && $keadaan->perluUpdate)
-                                <x-badge variant="warning">Perlu update</x-badge>
+                                <x-badge variant="warning">{{ $keadaan->teksBadge }}</x-badge>
                             @endif
                         </div>
                         <div class="text-xs text-muted dark:text-gray-400">{{ $langkahKirim->keterangan() }}</div>

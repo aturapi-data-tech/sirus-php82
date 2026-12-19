@@ -57,20 +57,20 @@ class PrognosisRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Prognosis sudah pernah dikirim.');
         }
 
-        $data = $konteks->dataKunjungan;
-        $prognosis = $data['perencanaan']['prognosis'] ?? [];
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $prognosis = $dataKunjunganRj['perencanaan']['prognosis'] ?? [];
         $labelPrognosis = trim((string) ($prognosis['prognosis'] ?? ''));
         $kodePrognosis = C11ClinicalImpressionPrognosis::kode($labelPrognosis);
         if ($kodePrognosis === null) {
             return HasilKirim::dilewati('Prognosis belum dipilih di Perencanaan EMR (opsional) — dilewati.');
         }
 
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong — lengkapi di master dokter.');
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsDokter = $this->sumberDataRj->ihsDokter($dataKunjunganRj) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong — lengkapi di master dokter.');
 
-        $keterangan = trim((string) ($prognosis['keteranganPrognosis'] ?? ''));
-        $waktuKunjungan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
-        $respons = $this->createClinicalImpression([
+        $keteranganPrognosis = trim((string) ($prognosis['keteranganPrognosis'] ?? ''));
+        $waktuKunjungan = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
+        $responsPrognosis = $this->createClinicalImpression([
             'patientId'   => $ihsPasien,
             'encounterId' => $encounterId,
             'assessorId'  => $ihsDokter,
@@ -78,10 +78,10 @@ class PrognosisRj extends LangkahKirim
             'date'        => $waktuKunjungan,
             'code'        => C11ClinicalImpressionPrognosis::CODE,
             'prognosis'   => $kodePrognosis,
-            'summary'     => 'Prognosis ' . mb_strtolower($labelPrognosis) . ($keterangan !== '' ? ' — ' . $keterangan : ''),
+            'summary'     => 'Prognosis ' . mb_strtolower($labelPrognosis) . ($keteranganPrognosis !== '' ? ' — ' . $keteranganPrognosis : ''),
             'problemIds'  => array_values(array_filter((array) $konteks->satuSehat('conditionIds', []))),
         ]);
-        $prognosisId = (string) ($respons['id'] ?? '') ?: throw new \RuntimeException('Prognosis gagal: respons tanpa id.');
+        $prognosisId = (string) ($responsPrognosis['id'] ?? '') ?: throw new \RuntimeException('Prognosis gagal: respons tanpa id.');
 
         $konteks->simpan(['prognosisId' => $prognosisId]);
 

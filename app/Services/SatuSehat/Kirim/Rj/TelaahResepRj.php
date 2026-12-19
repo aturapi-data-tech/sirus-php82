@@ -61,50 +61,50 @@ class TelaahResepRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Telaah resep sudah pernah dikirim.');
         }
 
-        $data = $konteks->dataKunjungan;
-        $telaah = $data['telaahResep'] ?? [];
-        if (!$this->adaTelaah($telaah)) {
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $telaahResep = $dataKunjunganRj['telaahResep'] ?? [];
+        if (!$this->adaTelaah($telaahResep)) {
             throw new \DomainException('Telaah resep belum diisi.');
         }
 
         // Telaah lama (sebelum 21/08/2026) hanya punya 10 butir. Membiarkannya lewat berarti lima pertanyaan
         // Q0007 dijawab "Sesuai" padahal tak pernah diajukan ke apoteker — mengarang isi rekam medis nasional.
-        $butirBelumDijawab = E04QuestionnaireResponseQ0007::butirBelumDijawab($telaah);
+        $butirBelumDijawab = E04QuestionnaireResponseQ0007::butirBelumDijawab($telaahResep);
         if ($butirBelumDijawab !== []) {
             throw new \DomainException('Belum bisa dikirim: butir "' . implode('", "', $butirBelumDijawab) . '" belum dijawab. Buka Telaah Resep dan lengkapi dulu — mengirim sekarang akan mencatat jawaban yang tidak pernah diberikan.');
         }
 
         // Penjagaan yang paling penting di berkas ini — lihat catatan di kepala.
-        $butirPenghalang = E04QuestionnaireResponseQ0007::butirTanpaKode($telaah);
+        $butirPenghalang = E04QuestionnaireResponseQ0007::butirTanpaKode($telaahResep);
         if ($butirPenghalang !== []) {
             throw new \DomainException('Belum bisa dikirim: butir "' . implode('", "', $butirPenghalang) . '" dijawab Tidak, sedangkan kode "Tidak Sesuai" dari SATUSEHAT belum tersedia. Mengirimnya sekarang akan menghilangkan temuan itu dari rekam medis.');
         }
 
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
 
         // Penulis = apoteker yang menandatangani telaah. author WAJIB (RuleNumber 10371, terbukti di PROD
         // 2026-12-19) dan TIDAK diganti IHS dokter (penelaah resep bukan penulis resepnya) → kosong = gagal data.
-        $namaApoteker = (string) ($telaah['penanggungJawab']['userLog'] ?? '');
-        if (empty($telaah['penanggungJawab']['userLogCode'] ?? '')) {
+        $namaApoteker = (string) ($telaahResep['penanggungJawab']['userLog'] ?? '');
+        if (empty($telaahResep['penanggungJawab']['userLogCode'] ?? '')) {
             throw new \DomainException('Telaah resep belum di-TTD apoteker.');
         }
-        $ihsApoteker = IhsPetugas::dariKodeUser((string) $telaah['penanggungJawab']['userLogCode'])
+        $ihsApoteker = IhsPetugas::dariKodeUser((string) $telaahResep['penanggungJawab']['userLogCode'])
             ?: throw new \DomainException("IHS SATUSEHAT apoteker {$namaApoteker} belum diisi — isi NIK lalu Ambil IHS di User Control (Sistem › User Control), lalu kirim ulang.");
 
         // Butir 4 menunjuk resep yang dikaji; hanya disertakan bila MedicationRequest memang sudah terbit.
         $medicationRequestId = (string) (collect($konteks->satuSehat('medicationRequestIds', []))->first() ?? '');
 
-        $respons = $this->createQuestionnaireResponse([
+        $responsQuestionnaireResponse = $this->createQuestionnaireResponse([
             'questionnaire' => E04QuestionnaireResponseQ0007::CANONICAL,
             'patientId'     => $ihsPasien,
-            'patientName'   => (string) ($data['regName'] ?? ''),
+            'patientName'   => (string) ($dataKunjunganRj['regName'] ?? ''),
             'encounterId'   => $encounterId,
             'authorId'      => $ihsApoteker,
-            'authorName'    => (string) ($telaah['penanggungJawab']['userLog'] ?? ''),
-            'authored'      => $this->waktuTelaah($telaah, $data)->toIso8601String(),
-            'item'          => E04QuestionnaireResponseQ0007::item($telaah, $medicationRequestId ?: null),
+            'authorName'    => (string) ($telaahResep['penanggungJawab']['userLog'] ?? ''),
+            'authored'      => $this->waktuTelaah($telaahResep, $dataKunjunganRj)->toIso8601String(),
+            'item'          => E04QuestionnaireResponseQ0007::item($telaahResep, $medicationRequestId ?: null),
         ]);
-        $questionnaireResponseId = (string) ($respons['id'] ?? '')
+        $questionnaireResponseId = (string) ($responsQuestionnaireResponse['id'] ?? '')
             ?: throw new \RuntimeException('SATUSEHAT tidak mengembalikan id QuestionnaireResponse.');
 
         $konteks->simpan(['telaahResepQuestionnaireId' => $questionnaireResponseId]);
@@ -121,26 +121,26 @@ class TelaahResepRj extends LangkahKirim
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $barisList = [];
-        foreach ($konteks->dataKunjungan['telaahResep'] ?? [] as $key => $butir) {
-            if ($key === 'penanggungJawab' || !is_array($butir) || !isset($butir[$key])) {
+        $pratinjauTelaahResepList = [];
+        foreach ($konteks->dataKunjungan['telaahResep'] ?? [] as $kodeButirTelaah => $butirTelaah) {
+            if ($kodeButirTelaah === 'penanggungJawab' || !is_array($butirTelaah) || !isset($butirTelaah[$kodeButirTelaah])) {
                 continue;
             }
-            $barisList[] = ['label' => $key, 'nilai' => (string) $butir[$key], 'ket' => trim((string) ($butir['desc'] ?? ''))];
+            $pratinjauTelaahResepList[] = ['label' => $kodeButirTelaah, 'nilai' => (string) $butirTelaah[$kodeButirTelaah], 'ket' => trim((string) ($butirTelaah['desc'] ?? ''))];
         }
 
-        return $barisList;
+        return $pratinjauTelaahResepList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
-        $telaah = $konteks->dataKunjungan['telaahResep'] ?? [];
-        $butirBelumDijawab = $telaah === [] ? [] : E04QuestionnaireResponseQ0007::butirBelumDijawab($telaah);
-        $butirPenghalang = $telaah === [] ? [] : E04QuestionnaireResponseQ0007::butirTanpaKode($telaah);
+        $telaahResep = $konteks->dataKunjungan['telaahResep'] ?? [];
+        $butirBelumDijawab = $telaahResep === [] ? [] : E04QuestionnaireResponseQ0007::butirBelumDijawab($telaahResep);
+        $butirPenghalang = $telaahResep === [] ? [] : E04QuestionnaireResponseQ0007::butirTanpaKode($telaahResep);
         $terkirim = (string) $konteks->satuSehat('telaahResepQuestionnaireId', '') !== '';
 
         $catatanList = [];
-        if ($this->adaTelaah($telaah) && !isset($telaah['penanggungJawab'])) {
+        if ($this->adaTelaah($telaahResep) && !isset($telaahResep['penanggungJawab'])) {
             $catatanList[] = KeadaanKartu::catatan('Belum ditandatangani apoteker.');
         }
         if ($butirBelumDijawab !== []) {
@@ -164,15 +164,15 @@ class TelaahResepRj extends LangkahKirim
     }
 
     /** Ada butir telaah selain blok TTD penanggungJawab? */
-    private function adaTelaah(array $telaah): bool
+    private function adaTelaah(array $telaahResep): bool
     {
-        return collect($telaah)->keys()->contains(fn($key) => $key !== 'penanggungJawab');
+        return collect($telaahResep)->keys()->contains(fn($kodeButirTelaah) => $kodeButirTelaah !== 'penanggungJawab');
     }
 
     /** Waktu telaah = saat apoteker TTD; belum TTD → jatuh ke waktu kunjungan. Keduanya kosong → \DomainException. */
-    private function waktuTelaah(array $telaah, array $dataDaftarPoliRJ): Carbon
+    private function waktuTelaah(array $telaahResep, array $dataDaftarPoliRJ): Carbon
     {
-        $teksWaktu = trim((string) ($telaah['penanggungJawab']['userLogDate'] ?? ''));
+        $teksWaktu = trim((string) ($telaahResep['penanggungJawab']['userLogDate'] ?? ''));
         if ($teksWaktu !== '') {
             return $this->sumberDataRj->tanggal($teksWaktu, 'Waktu telaah (TTD apoteker)');
         }

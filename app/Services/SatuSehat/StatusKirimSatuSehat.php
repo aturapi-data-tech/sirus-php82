@@ -53,8 +53,8 @@ final class StatusKirimSatuSehat
             return;
         }
 
-        $sumber = app()->runningInConsole() ? self::OTOMATIS : self::MANUAL;
-        $status = match (true) {
+        $sumberKirim = app()->runningInConsole() ? self::OTOMATIS : self::MANUAL;
+        $statusKirim = match (true) {
             $hasilKirim->dilewati => self::DILEWATI,
             $hasilKirim->berhasil => self::BERHASIL,
             default => self::GAGAL,
@@ -62,11 +62,11 @@ final class StatusKirimSatuSehat
         $jenisGagal = $hasilKirim->berhasil ? null : ($hasilKirim->bolehDiulang ? self::JENIS_SEMENTARA : self::JENIS_DATA);
 
         self::timpaAtauSisipkan($jalur, $noKunjungan, $langkahKirim, [
-            'status_kirim' => $status,
+            'status_kirim' => $statusKirim,
             'jenis_gagal' => $jenisGagal,
             'pesan' => self::teksLatin1($hasilKirim->pesan),
-            'sumber' => $sumber,
-            'user_name' => $sumber === self::MANUAL ? mb_substr((string) (auth()->user()?->myuser_name ?? ''), 0, 100) : null,
+            'sumber' => $sumberKirim,
+            'user_name' => $sumberKirim === self::MANUAL ? mb_substr((string) (auth()->user()?->myuser_name ?? ''), 0, 100) : null,
             'ulang_berikut' => null,
         ], true);
     }
@@ -81,12 +81,12 @@ final class StatusKirimSatuSehat
     }
 
     /** Antrean berhenti mencoba (jatah percobaan habis / job dibatalkan) — pesan terakhir dipertahankan. */
-    public static function tandaiGagalAkhir(string $jalur, string $noKunjungan, string $langkahKirim, string $pesan): void
+    public static function tandaiGagalAkhir(string $jalur, string $noKunjungan, string $langkahKirim, string $pesanGagal): void
     {
         self::timpaAtauSisipkan($jalur, $noKunjungan, $langkahKirim, [
             'status_kirim' => self::GAGAL,
             'jenis_gagal' => self::JENIS_SEMENTARA,
-            'pesan' => self::teksLatin1($pesan),
+            'pesan' => self::teksLatin1($pesanGagal),
             'sumber' => self::OTOMATIS,
             'ulang_berikut' => null,
         ], false);
@@ -107,12 +107,12 @@ final class StatusKirimSatuSehat
      * Charset Oracle Latin-1: — ≤ ≥ dsb. tersimpan sebagai ¿. Tanda yang lazim di pesan diganti padanan ASCII,
      * sisanya di luar Latin-1 jadi '?'. Dipotong 1000 karakter (lebar kolom PESAN).
      */
-    private static function teksLatin1(string $teks): string
+    private static function teksLatin1(string $teksAsli): string
     {
-        $teks = strtr($teks, ['—' => '-', '–' => '-', '…' => '...', '≤' => '<=', '≥' => '>=', '→' => '->', '·' => '-', '‘' => "'", '’' => "'", '“' => '"', '”' => '"']);
-        $teks = preg_replace('/[^\x{0000}-\x{00FF}]/u', '?', $teks) ?? $teks;
+        $teksAsli = strtr($teksAsli, ['—' => '-', '–' => '-', '…' => '...', '≤' => '<=', '≥' => '>=', '→' => '->', '·' => '-', '‘' => "'", '’' => "'", '“' => '"', '”' => '"']);
+        $teksAsli = preg_replace('/[^\x{0000}-\x{00FF}]/u', '?', $teksAsli) ?? $teksAsli;
 
-        return mb_substr($teks, 0, 1000);
+        return mb_substr($teksAsli, 0, 1000);
     }
 
     /**
@@ -126,9 +126,9 @@ final class StatusKirimSatuSehat
     {
         try {
             $kunciBaris = ['jalur' => $jalur, 'no_kunjungan' => (int) $noKunjungan, 'langkah' => $langkahKirim];
-            $sekarang = Carbon::now();
+            $waktuSekarang = Carbon::now();
 
-            $nilaiKolomTimpa = $nilaiKolom + ['waktu_terakhir' => $sekarang];
+            $nilaiKolomTimpa = $nilaiKolom + ['waktu_terakhir' => $waktuSekarang];
             if ($hitungPercobaan) {
                 $nilaiKolomTimpa['percobaan'] = DB::raw('percobaan + 1');
             }
@@ -141,8 +141,8 @@ final class StatusKirimSatuSehat
                 DB::table(self::TABEL)->insert($kunciBaris + $nilaiKolom + [
                     'sumber' => $nilaiKolom['sumber'] ?? self::OTOMATIS,
                     'percobaan' => 1,
-                    'waktu_pertama' => $sekarang,
-                    'waktu_terakhir' => $sekarang,
+                    'waktu_pertama' => $waktuSekarang,
+                    'waktu_terakhir' => $waktuSekarang,
                 ]);
             } catch (\Throwable $exception) {
                 if (!str_contains($exception->getMessage(), 'ORA-00001')) {

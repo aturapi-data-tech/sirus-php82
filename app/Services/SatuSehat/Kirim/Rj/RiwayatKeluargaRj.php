@@ -58,7 +58,7 @@ class RiwayatKeluargaRj extends LangkahKirim
         }
 
         $riwayatKeluargaIds = (array) $konteks->satuSehat('riwayatPenyakitKeluargaIds', []);
-        $belumTerkirimList = array_filter($snomedList, fn($row) => !isset($riwayatKeluargaIds[RiwayatPenyakitKeluarga::kunci($row)]));
+        $belumTerkirimList = array_filter($snomedList, fn($snomedRiwayatKeluarga) => !isset($riwayatKeluargaIds[RiwayatPenyakitKeluarga::kunci($snomedRiwayatKeluarga)]));
         if (empty($belumTerkirimList)) {
             return HasilKirim::sudahTerkirim('Semua riwayat penyakit keluarga sudah pernah dikirim.');
         }
@@ -67,23 +67,23 @@ class RiwayatKeluargaRj extends LangkahKirim
         $tanggalIso = $this->sumberDataRj->tanggal((string) ($konteks->dataKunjungan['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
         $gagalList = [];
-        foreach ($belumTerkirimList as $row) {
-            $namaRiwayat = $this->namaRiwayat($row);
+        foreach ($belumTerkirimList as $snomedRiwayatKeluarga) {
+            $namaRiwayat = $this->namaRiwayat($snomedRiwayatKeluarga);
             try {
-                $respons = $this->createFamilyMemberHistory([
+                $responsFamilyMemberHistory = $this->createFamilyMemberHistory([
                     'patientId'     => $ihsPasien,
-                    'hubungan'      => $row['hubungan'] ?? '',
-                    'snomedCode'    => $row['snomedCode'] ?? '',
-                    'snomedDisplay' => $row['snomedDisplayEn'] ?? '',
-                    'teks'          => $row['snomedDisplayId'] ?? '',
-                    'keterangan'    => $row['keterangan'] ?? '',
+                    'hubungan'      => $snomedRiwayatKeluarga['hubungan'] ?? '',
+                    'snomedCode'    => $snomedRiwayatKeluarga['snomedCode'] ?? '',
+                    'snomedDisplay' => $snomedRiwayatKeluarga['snomedDisplayEn'] ?? '',
+                    'teks'          => $snomedRiwayatKeluarga['snomedDisplayId'] ?? '',
+                    'keterangan'    => $snomedRiwayatKeluarga['keterangan'] ?? '',
                     'tanggalIso'    => $tanggalIso,
                 ]);
-                if (empty($respons['id'])) {
+                if (empty($responsFamilyMemberHistory['id'])) {
                     $gagalList[] = $namaRiwayat . ' (respons tanpa id)';
                     continue;
                 }
-                $riwayatKeluargaIds[RiwayatPenyakitKeluarga::kunci($row)] = $respons['id'];
+                $riwayatKeluargaIds[RiwayatPenyakitKeluarga::kunci($snomedRiwayatKeluarga)] = $responsFamilyMemberHistory['id'];
             } catch (\Throwable $exception) {
                 // Per baris: satu yang gagal tidak menghanguskan yang sudah berhasil.
                 $gagalList[] = $namaRiwayat . ' (' . $this->ringkasGalat($exception) . ')';
@@ -107,10 +107,10 @@ class RiwayatKeluargaRj extends LangkahKirim
     {
         $riwayatKeluargaIds = (array) $konteks->satuSehat('riwayatPenyakitKeluargaIds', []);
 
-        return array_map(fn($row) => [
-            'label' => $this->namaRiwayat($row),
-            'nilai' => (string) ($row['snomedCode'] ?? ''),
-            'ket' => isset($riwayatKeluargaIds[RiwayatPenyakitKeluarga::kunci($row)]) ? 'sudah terkirim' : 'akan dikirim',
+        return array_map(fn($snomedRiwayatKeluarga) => [
+            'label' => $this->namaRiwayat($snomedRiwayatKeluarga),
+            'nilai' => (string) ($snomedRiwayatKeluarga['snomedCode'] ?? ''),
+            'ket' => isset($riwayatKeluargaIds[RiwayatPenyakitKeluarga::kunci($snomedRiwayatKeluarga)]) ? 'sudah terkirim' : 'akan dikirim',
         ], $this->snomedList($konteks->dataKunjungan));
     }
 
@@ -118,12 +118,12 @@ class RiwayatKeluargaRj extends LangkahKirim
     {
         $jumlahTerkirim = count((array) $konteks->satuSehat('riwayatPenyakitKeluargaIds', []));
         $jumlahKode = count($this->snomedList($konteks->dataKunjungan));
-        $tuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahKode;
+        $jumlahTuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahKode;
 
         return new KeadaanKartu(
-            terkirim: $tuntas,
+            terkirim: $jumlahTuntas,
             bisaDikirim: (bool) $konteks->satuSehat('encounterId'),
-            labelTombol: $tuntas ? 'Terkirim' : 'Kirim',
+            labelTombol: $jumlahTuntas ? 'Terkirim' : 'Kirim',
             catatanList: $jumlahTerkirim > 0 ? [KeadaanKartu::catatan("{$jumlahTerkirim}/{$jumlahKode} terkirim", 'sukses')] : [],
         );
     }
@@ -135,8 +135,8 @@ class RiwayatKeluargaRj extends LangkahKirim
     }
 
     /** "Hubungan — nama penyakit", untuk pratinjau & pesan gagal. */
-    private function namaRiwayat(array $row): string
+    private function namaRiwayat(array $snomedRiwayatKeluarga): string
     {
-        return RiwayatPenyakitKeluarga::labelHubungan($row['hubungan'] ?? '') . ' — ' . RiwayatPenyakitKeluarga::namaBaris($row);
+        return RiwayatPenyakitKeluarga::labelHubungan($snomedRiwayatKeluarga['hubungan'] ?? '') . ' — ' . RiwayatPenyakitKeluarga::namaBaris($snomedRiwayatKeluarga);
     }
 }

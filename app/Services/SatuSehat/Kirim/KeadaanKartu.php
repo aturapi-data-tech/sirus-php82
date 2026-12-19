@@ -19,10 +19,12 @@ final class KeadaanKartu
         public readonly array $catatanList = [],
         /** Sudah terkirim TAPI isi EMR berubah sesudahnya → tombol kuning "Kirim Update" + badge. */
         public readonly bool $perluUpdate = false,
+        /** Tulisan badge kuning saat perluUpdate. */
+        public readonly string $teksBadge = 'Perlu update',
     ) {}
 
-    public static function catatan(string $teks, string $nada = 'biasa'): array
+    public static function catatan(string $teksCatatan, string $nada = 'biasa'): array
     {
-        return ['teks' => $teks, 'nada' => $nada];
+        return ['teks' => $teksCatatan, 'nada' => $nada];
     }
 }

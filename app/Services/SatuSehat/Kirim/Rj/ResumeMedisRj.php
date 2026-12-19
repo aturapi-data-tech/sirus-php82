@@ -62,39 +62,39 @@ class ResumeMedisRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Resume medis sudah pernah dikirim.');
         }
 
-        $data = $konteks->dataKunjungan;
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong.');
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsDokter = $this->sumberDataRj->ihsDokter($dataKunjunganRj) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong.');
 
-        $entri = $this->petaEntri($konteks);
-        $narasi = $this->susunNarasi($data);
-        $sectionKosongList = $this->sectionCompositionKosong($entri, $narasi);
+        $petaEntriResume = $this->petaEntri($konteks);
+        $narasi = $this->susunNarasi($dataKunjunganRj);
+        $sectionKosongList = $this->sectionCompositionKosong($petaEntriResume, $narasi);
         $jumlahSection = $this->jumlahSection();
         if (count($sectionKosongList) >= $jumlahSection) {
             throw new \DomainException('Belum ada resource yang bisa diringkas — kirim data kunjungan lebih dulu.');
         }
 
-        $respons = $this->createComposition([
+        $responsComposition = $this->createComposition([
             'identifier' => $konteks->noKunjungan,
             'patientId' => $ihsPasien,
-            'patientName' => (string) ($data['regName'] ?? ''),
+            'patientName' => (string) ($dataKunjunganRj['regName'] ?? ''),
             'encounterId' => $encounterId,
             'authorId' => $ihsDokter,
-            'authorName' => (string) ($data['drDesc'] ?? ''),
-            'date' => $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String(),
-            'entri' => $entri,
+            'authorName' => (string) ($dataKunjunganRj['drDesc'] ?? ''),
+            'date' => $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String(),
+            'entri' => $petaEntriResume,
             'narasi' => $narasi,
         ]);
-        $konteks->simpan(['compositionId' => ($respons['id'] ?? '') ?: throw new \RuntimeException('Resume medis gagal: respons tanpa id.')]);
+        $konteks->simpan(['compositionId' => ($responsComposition['id'] ?? '') ?: throw new \RuntimeException('Resume medis gagal: respons tanpa id.')]);
 
         $jumlahTerisi = $jumlahSection - count($sectionKosongList);
-        $pesan = "Resume medis terkirim — {$jumlahTerisi} dari {$jumlahSection} bagian terisi.";
+        $pesanHasilKirimResume = "Resume medis terkirim — {$jumlahTerisi} dari {$jumlahSection} bagian terisi.";
         if ($sectionKosongList !== []) {
-            $pesan .= ' Tidak terisi: ' . implode(', ', array_slice($sectionKosongList, 0, 4))
+            $pesanHasilKirimResume .= ' Tidak terisi: ' . implode(', ', array_slice($sectionKosongList, 0, 4))
                 . (count($sectionKosongList) > 4 ? ', dan ' . (count($sectionKosongList) - 4) . ' lainnya.' : '.');
         }
 
-        return HasilKirim::sukses($pesan);
+        return HasilKirim::sukses($pesanHasilKirimResume);
     }
 
     /** Jumlah rujukan per bagian (bukan isi klinisnya) — memakai petaEntri() yang SAMA dengan kirim(). */
@@ -105,17 +105,17 @@ class ResumeMedisRj extends LangkahKirim
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $barisList = [];
-        foreach ($this->petaEntri($konteks) as $bagian => $rujukanList) {
-            $jumlah = count($rujukanList);
-            $barisList[] = [
-                'label' => $bagian,
-                'nilai' => $jumlah > 0 ? $jumlah . ' resource' : '(belum ada — bagian dikosongkan)',
-                'ket' => $jumlah > 0 ? implode(', ', array_slice($rujukanList, 0, 3)) . ($jumlah > 3 ? ' …' : '') : '',
+        $pratinjauResumeMedisList = [];
+        foreach ($this->petaEntri($konteks) as $bagianResume => $rujukanList) {
+            $jumlahRujukanBagian = count($rujukanList);
+            $pratinjauResumeMedisList[] = [
+                'label' => $bagianResume,
+                'nilai' => $jumlahRujukanBagian > 0 ? $jumlahRujukanBagian . ' resource' : '(belum ada — bagian dikosongkan)',
+                'ket' => $jumlahRujukanBagian > 0 ? implode(', ', array_slice($rujukanList, 0, 3)) . ($jumlahRujukanBagian > 3 ? ' …' : '') : '',
             ];
         }
 
-        return $barisList;
+        return $pratinjauResumeMedisList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
@@ -153,9 +153,9 @@ class ResumeMedisRj extends LangkahKirim
      */
     private function petaEntri(KonteksKirim $konteks): array
     {
-        $referensi = fn(string $tipe, string $key) => collect((array) $konteks->satuSehat($key, []))
-            ->filter(fn($id) => is_string($id) && trim($id) !== '')
-            ->map(fn($id) => $tipe . '/' . $id)
+        $referensi = fn(string $tipeResource, string $keyIdSatuSehat) => collect((array) $konteks->satuSehat($keyIdSatuSehat, []))
+            ->filter(fn($idSatuSehat) => is_string($idSatuSehat) && trim($idSatuSehat) !== '')
+            ->map(fn($idSatuSehat) => $tipeResource . '/' . $idSatuSehat)
             ->values()
             ->all();
 
@@ -202,28 +202,28 @@ class ResumeMedisRj extends LangkahKirim
     /** Narasi section "Perjalanan Kunjungan Pasien" (satu-satunya yang naratif). */
     private function susunNarasi(array $dataDaftarPoliRJ): string
     {
-        $bagianList = [];
+        $bagianNarasiList = [];
 
         $keluhanUtama = trim((string) ($dataDaftarPoliRJ['anamnesa']['keluhanUtama']['keluhanUtama'] ?? ''));
         if ($keluhanUtama !== '') {
-            $bagianList[] = 'Keluhan utama: ' . $keluhanUtama . '.';
+            $bagianNarasiList[] = 'Keluhan utama: ' . $keluhanUtama . '.';
         }
 
         $keluhanPenyerta = trim((string) ($dataDaftarPoliRJ['anamnesa']['keluhanPenyerta']['keluhanPenyerta'] ?? ''));
         if ($keluhanPenyerta !== '') {
-            $bagianList[] = 'Keluhan penyerta: ' . $keluhanPenyerta . '.';
+            $bagianNarasiList[] = 'Keluhan penyerta: ' . $keluhanPenyerta . '.';
         }
 
         $diagnosaList = [];
         foreach ($dataDaftarPoliRJ['diagnosis'] ?? [] as $diagnosa) {
-            $kode = trim((string) ($diagnosa['icdX'] ?? ($diagnosa['diagId'] ?? '')));
+            $kodeIcd10 = trim((string) ($diagnosa['icdX'] ?? ($diagnosa['diagId'] ?? '')));
             $deskripsi = trim((string) ($diagnosa['diagDesc'] ?? ''));
-            if ($kode !== '' || $deskripsi !== '') {
-                $diagnosaList[] = trim("{$kode} - {$deskripsi}", ' -');
+            if ($kodeIcd10 !== '' || $deskripsi !== '') {
+                $diagnosaList[] = trim("{$kodeIcd10} - {$deskripsi}", ' -');
             }
         }
         if ($diagnosaList !== []) {
-            $bagianList[] = 'Diagnosis: ' . implode('; ', $diagnosaList) . '.';
+            $bagianNarasiList[] = 'Diagnosis: ' . implode('; ', $diagnosaList) . '.';
         }
 
         $tindakanList = [];
@@ -234,9 +234,9 @@ class ResumeMedisRj extends LangkahKirim
             }
         }
         if ($tindakanList !== []) {
-            $bagianList[] = 'Tindakan: ' . implode('; ', $tindakanList) . '.';
+            $bagianNarasiList[] = 'Tindakan: ' . implode('; ', $tindakanList) . '.';
         }
 
-        return implode(' ', $bagianList);
+        return implode(' ', $bagianNarasiList);
     }
 }

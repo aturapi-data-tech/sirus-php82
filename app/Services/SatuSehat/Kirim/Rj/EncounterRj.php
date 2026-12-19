@@ -7,7 +7,7 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Jalur       : RJ
 // │ Arah data   : rjDate (arrived) · taskIdPelayanan.taskId4 (in-progress) · passStatus/kunjunganId/postInap
 // │               (status pengunjung) + IHS pasien/dokter/poli → POST Encounter + PUT in-progress
-// │ Simpan key  : satusehat.encounterId · encounterInProgress · encounterFinished · kebaruan
+// │ Simpan key  : satusehat.encounterId · encounterInProgress · encounterFinished · statusPasienBaruLama
 // │ Dipakai oleh: kartu umum (modal SATUSEHAT RJ), antrean (pemicu TaskId4)
 // └─────────────────────────────────────────────────────────────────────────
 
@@ -48,7 +48,7 @@ class EncounterRj extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['encounterId', 'encounterInProgress', 'encounterFinished', 'kebaruan'];
+        return ['encounterId', 'encounterInProgress', 'encounterFinished', 'statusPasienBaruLama', 'encounterDibatalkan'];
     }
 
     /** encounter & encounter-selesai sama-sama mengubah Encounter → satu kunci. */
@@ -59,44 +59,50 @@ class EncounterRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
+        // Antrean dibatalkan (Task 99) — patokan batal kunjungan untuk SATUSEHAT (status F kasir bisa
+        // dikembalikan, Task 99 tidak). Belum terkirim → tak dikirim; sudah terkirim → PUT cancelled.
+        if (self::waktuTask99($konteks->dataKunjungan) !== '') {
+            return $this->batalkanLewatTask99($konteks);
+        }
+
         if ($konteks->satuSehat('encounterId') && $konteks->satuSehat('encounterInProgress')) {
             return HasilKirim::sudahTerkirim('Encounter sudah terkirim (datang + masuk ruang periksa).');
         }
 
-        $data = $konteks->dataKunjungan;
-        $ihsPasien = $this->pastikanIhsPasien($data);
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data) ?: throw new \DomainException('Dokter IHS Number kosong.');
-        $ihsPoli = $this->sumberDataRj->ihsPoli($data) ?: throw new \DomainException('Poli IHS Number kosong.');
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $ihsPasien = $this->pastikanIhsPasien($dataKunjunganRj);
+        $ihsDokter = $this->sumberDataRj->ihsDokter($dataKunjunganRj) ?: throw new \DomainException('Dokter IHS Number kosong.');
+        $ihsPoli = $this->sumberDataRj->ihsPoli($dataKunjunganRj) ?: throw new \DomainException('Poli IHS Number kosong.');
         // period.start dibekukan SATUSEHAT begitu Encounter terbentuk — kosong ditolak, bukan diisi jam sekarang.
-        $tanggalDaftar = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan (rj_date)');
+        $tanggalDaftar = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan (rj_date)');
 
         $catatanPulih = '';
         if (!$konteks->satuSehat('encounterId')) {
-            $kebaruan = B01EncounterNovelty::rawatJalan($data);
+            $statusPasienBaruLama = B01EncounterNovelty::rawatJalan($dataKunjunganRj);
             $encounterLama = $this->cariEncounterLewatIdentifier($konteks->noKunjungan, $ihsPasien);
             if ($encounterLama !== null) {
-                $status = (string) ($encounterLama['status'] ?? '');
+                $statusEncounterLama = (string) ($encounterLama['status'] ?? '');
                 $konteks->simpan([
                     'encounterId' => $encounterLama['id'],
-                    'encounterInProgress' => in_array($status, ['in-progress', 'finished'], true),
-                    'encounterFinished' => $status === 'finished',
-                    'kebaruan' => $kebaruan,
+                    'encounterInProgress' => in_array($statusEncounterLama, ['in-progress', 'finished'], true),
+                    'encounterFinished' => $statusEncounterLama === 'finished',
+                    'statusPasienBaruLama' => $statusPasienBaruLama,
                 ]);
                 $catatanPulih = ' (dipulihkan dari SATUSEHAT, tidak dikirim ulang)';
             } else {
-                $respons = $this->createNewEncounter([
+                $responsEncounterBaru = $this->createNewEncounter([
                     'encounterId' => 'RJ-' . $konteks->noKunjungan,
                     'patientId' => $ihsPasien,
-                    'patientName' => (string) ($data['regName'] ?? ''),
+                    'patientName' => (string) ($dataKunjunganRj['regName'] ?? ''),
                     'practitionerId' => $ihsDokter,
-                    'practitionerName' => (string) ($data['drDesc'] ?? ''),
+                    'practitionerName' => (string) ($dataKunjunganRj['drDesc'] ?? ''),
                     'locationId' => $ihsPoli,
                     'class_code' => 'AMB',
                     'startDate' => $tanggalDaftar->toIso8601String(),
-                    'kebaruan' => $kebaruan,
+                    'statusPasienBaruLama' => $statusPasienBaruLama,
                 ]);
                 // Simpan SEGERA: bila in-progress di bawah gagal, id ini tetap tercatat.
-                $konteks->simpan(['encounterId' => $respons['id'] ?? throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Encounter.'), 'kebaruan' => $kebaruan]);
+                $konteks->simpan(['encounterId' => $responsEncounterBaru['id'] ?? throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Encounter.'), 'statusPasienBaruLama' => $statusPasienBaruLama]);
             }
         }
 
@@ -105,7 +111,7 @@ class EncounterRj extends LangkahKirim
             return HasilKirim::sukses("Encounter terkirim: {$encounterId}{$catatanPulih}.");
         }
 
-        $jamMasukRuang = $this->sumberDataRj->jamMasukRuang($data);
+        $jamMasukRuang = $this->sumberDataRj->jamMasukRuang($dataKunjunganRj);
         if ($jamMasukRuang === '') {
             return HasilKirim::info("Encounter terkirim (status datang): {$encounterId}{$catatanPulih}. "
                 . 'Masuk ruang periksa menyusul setelah TaskId4 (pasien dipanggil poli) tercatat — tekan Kirim lagi.');
@@ -123,25 +129,43 @@ class EncounterRj extends LangkahKirim
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $data = $konteks->dataKunjungan;
-        $tanggal = trim((string) ($data['rjDate'] ?? ''));
-        $jamMasukRuang = $this->sumberDataRj->jamMasukRuang($data);
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $tanggalKunjunganTeks = trim((string) ($dataKunjunganRj['rjDate'] ?? ''));
+        $jamMasukRuang = $this->sumberDataRj->jamMasukRuang($dataKunjunganRj);
 
         return [
-            ['label' => 'Pasien', 'nilai' => (string) ($data['regName'] ?? '-'), 'ket' => 'No. RM ' . ($data['regNo'] ?? '-')],
-            ['label' => 'Dokter', 'nilai' => (string) ($data['drDesc'] ?? '-')],
-            ['label' => 'Waktu mulai (period.start)', 'nilai' => $tanggal ?: '(KOSONG — Kirim akan ditolak)',
-             'ket' => $tanggal ? 'status arrived (jam pendaftaran); dibekukan di SATUSEHAT begitu Encounter terbentuk' : 'betulkan dulu di pendaftaran'],
+            ['label' => 'Pasien', 'nilai' => (string) ($dataKunjunganRj['regName'] ?? '-'), 'ket' => 'No. RM ' . ($dataKunjunganRj['regNo'] ?? '-')],
+            ['label' => 'Dokter', 'nilai' => (string) ($dataKunjunganRj['drDesc'] ?? '-')],
+            ['label' => 'Waktu mulai (period.start)', 'nilai' => $tanggalKunjunganTeks ?: '(KOSONG — Kirim akan ditolak)',
+             'ket' => $tanggalKunjunganTeks ? 'status arrived (jam pendaftaran); dibekukan di SATUSEHAT begitu Encounter terbentuk' : 'betulkan dulu di pendaftaran'],
             ['label' => 'Masuk ruang periksa (in-progress)', 'nilai' => $jamMasukRuang ?: '(belum ada TaskId4)',
              'ket' => $jamMasukRuang ? 'TaskId4: mulai dilayani poli' : 'dikirim menyusul begitu pasien dipanggil poli'],
             ['label' => 'Kelas kunjungan', 'nilai' => 'AMB (rawat jalan)'],
-            ...B01EncounterNovelty::ringkas(B01EncounterNovelty::rawatJalan($data)),
+            ...B01EncounterNovelty::ringkas(B01EncounterNovelty::rawatJalan($dataKunjunganRj)),
         ];
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '');
+        $waktuTask99 = self::waktuTask99($konteks->dataKunjungan);
+        if ($waktuTask99 !== '') {
+            if ($encounterId === '') {
+                return new KeadaanKartu(bisaDikirim: false, labelTombol: 'Tidak dikirim',
+                    catatanList: [KeadaanKartu::catatan("Antrean dibatalkan (Task 99, {$waktuTask99}) — Encounter tidak dikirim.", 'biasa')]);
+            }
+            if ($konteks->satuSehat('encounterDibatalkan')) {
+                return new KeadaanKartu(terkirim: true, bisaDikirim: false, labelTombol: 'Dibatalkan', catatanList: [
+                    KeadaanKartu::catatan("ID: {$encounterId}", 'sukses'),
+                    KeadaanKartu::catatan('Dibatalkan di SATUSEHAT (cancelled) karena Task 99.', 'biasa'),
+                ]);
+            }
+
+            return new KeadaanKartu(terkirim: true, labelTombol: 'Batalkan', perluUpdate: true, teksBadge: 'Perlu dibatalkan', catatanList: [
+                KeadaanKartu::catatan("ID: {$encounterId}", 'sukses'),
+                KeadaanKartu::catatan("Antrean dibatalkan (Task 99, {$waktuTask99}) — Encounter perlu dibatalkan di SATUSEHAT.", 'peringatan'),
+            ]);
+        }
         $masukRuang = (bool) $konteks->satuSehat('encounterInProgress');
         $catatanList = [];
         if ($encounterId !== '') {
@@ -156,6 +180,51 @@ class EncounterRj extends LangkahKirim
             labelTombol: $encounterId === '' ? 'Kirim' : ($masukRuang ? 'Terkirim' : 'Kirim Masuk Ruang'),
             catatanList: $catatanList,
         );
+    }
+
+    /** Stempel Task 99 (antrean dibatalkan) kunjungan RJ, '' bila belum. Dipakai juga MesinKirim (pengaman). */
+    public static function waktuTask99(array $dataKunjungan): string
+    {
+        return trim((string) ($dataKunjungan['taskIdPelayanan']['taskId99'] ?? ''));
+    }
+
+    /** Task 99: Encounter yang sudah terkirim → GET, tutup riwayat status, status cancelled, PUT (diuji staging 2026-12-19). */
+    private function batalkanLewatTask99(KonteksKirim $konteks): HasilKirim
+    {
+        $encounterId = (string) $konteks->satuSehat('encounterId', '');
+        if ($encounterId === '') {
+            return HasilKirim::dilewati('Antrean dibatalkan (Task 99) — Encounter tidak dikirim ke SATUSEHAT.');
+        }
+        if ($konteks->satuSehat('encounterDibatalkan')) {
+            return HasilKirim::sudahTerkirim('Encounter sudah dibatalkan di SATUSEHAT (Task 99).');
+        }
+
+        $encounterRjTersimpan = $this->makeRequest('get', "/Encounter/{$encounterId}");
+        if (($encounterRjTersimpan['resourceType'] ?? '') !== 'Encounter') {
+            throw new \RuntimeException("Encounter/{$encounterId} tidak terbaca dari SATUSEHAT — pembatalan ditunda.");
+        }
+        if (($encounterRjTersimpan['status'] ?? '') !== 'cancelled') {
+            // Jam batal = stempel Task 99, dijepit agar tak mendahului riwayat status sebelumnya.
+            $jamBatal = $this->sumberDataRj->tanggal(self::waktuTask99($konteks->dataKunjungan), 'Waktu Task 99');
+            foreach ((array) ($encounterRjTersimpan['statusHistory'] ?? []) as $riwayatStatusEncounter) {
+                $mulaiStatusEncounter = (string) ($riwayatStatusEncounter['period']['start'] ?? '');
+                if ($mulaiStatusEncounter !== '' && Carbon::parse($mulaiStatusEncounter)->greaterThan($jamBatal)) {
+                    $jamBatal = Carbon::parse($mulaiStatusEncounter);
+                }
+            }
+            $waktuBatal = $jamBatal->toIso8601String();
+            unset($encounterRjTersimpan['meta']);
+            foreach ($encounterRjTersimpan['statusHistory'] ?? [] as $urutanRiwayatStatus => $riwayatStatusEncounter) {
+                $encounterRjTersimpan['statusHistory'][$urutanRiwayatStatus]['period']['end'] ??= $waktuBatal;
+            }
+            $encounterRjTersimpan['statusHistory'][] = ['status' => 'cancelled', 'period' => ['start' => $waktuBatal, 'end' => $waktuBatal]];
+            $encounterRjTersimpan['status'] = 'cancelled';
+            $encounterRjTersimpan['period']['end'] = $waktuBatal;
+            $this->makeRequest('put', "/Encounter/{$encounterId}", $encounterRjTersimpan);
+        }
+        $konteks->simpan(['encounterDibatalkan' => now()->format('d/m/Y H:i:s')]);
+
+        return HasilKirim::sukses("Encounter {$encounterId} dibatalkan di SATUSEHAT (Task 99).");
     }
 
     // ───────────────────────────── dipakai juga EncounterSelesaiRj ─────────────────────────────
@@ -180,10 +249,10 @@ class EncounterRj extends LangkahKirim
      * IHS pasien; kosong → cari/daftarkan dengan aturan pengaman Master Pasien.
      * Gangguan (jaringan/token/Kemkes) = sementara (diulang antrean); masalah data = berhenti.
      */
-    private function pastikanIhsPasien(array $data): string
+    private function pastikanIhsPasien(array $dataKunjunganRj): string
     {
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data);
-        $regNo = (string) ($data['regNo'] ?? '');
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj);
+        $regNo = (string) ($dataKunjunganRj['regNo'] ?? '');
         if ($ihsPasien !== '' || $regNo === '') {
             return $ihsPasien ?: throw new \DomainException('Patient IHS Number kosong — No. RM tidak ada.');
         }
@@ -205,19 +274,19 @@ class EncounterRj extends LangkahKirim
         $sistemIdentifier = 'http://sys-ids.kemkes.go.id/encounter/' . $this->organizationId;
         $nilaiIdentifier = 'RJ-' . $noKunjungan;
         try {
-            $bundle = $this->makeRequest('get', 'Encounter?identifier=' . rawurlencode("{$sistemIdentifier}|{$nilaiIdentifier}"));
+            $bundleEncounterIdentifier = $this->makeRequest('get', 'Encounter?identifier=' . rawurlencode("{$sistemIdentifier}|{$nilaiIdentifier}"));
         } catch (\Throwable) {
             try {
                 // Cadangan bila server menolak parameter identifier: cari per pasien, saring di sini.
-                $bundle = $this->makeRequest('get', 'Encounter?subject=' . rawurlencode($ihsPasien));
+                $bundleEncounterIdentifier = $this->makeRequest('get', 'Encounter?subject=' . rawurlencode($ihsPasien));
             } catch (\Throwable) {
                 return null;
             }
         }
-        foreach ($bundle['entry'] ?? [] as $entri) {
-            $encounter = $entri['resource'] ?? [];
-            foreach ($encounter['identifier'] ?? [] as $identifier) {
-                if (($identifier['system'] ?? '') === $sistemIdentifier && ($identifier['value'] ?? '') === $nilaiIdentifier && !empty($encounter['id'])) {
+        foreach ($bundleEncounterIdentifier['entry'] ?? [] as $entriBundleEncounter) {
+            $encounter = $entriBundleEncounter['resource'] ?? [];
+            foreach ($encounter['identifier'] ?? [] as $identifierEncounter) {
+                if (($identifierEncounter['system'] ?? '') === $sistemIdentifier && ($identifierEncounter['value'] ?? '') === $nilaiIdentifier && !empty($encounter['id'])) {
                     return $encounter;
                 }
             }

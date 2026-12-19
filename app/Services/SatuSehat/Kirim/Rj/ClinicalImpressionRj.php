@@ -55,28 +55,28 @@ class ClinicalImpressionRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Impresi klinik sudah pernah dikirim.');
         }
 
-        $data = $konteks->dataKunjungan;
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong.');
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsDokter = $this->sumberDataRj->ihsDokter($dataKunjunganRj) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong.');
 
-        $ringkasan = $this->ringkasanDiagnosa($data);
-        if ($ringkasan === '') {
+        $ringkasanDiagnosaTeks = $this->ringkasanDiagnosa($dataKunjunganRj);
+        if ($ringkasanDiagnosaTeks === '') {
             throw new \DomainException('Belum ada diagnosa sebagai dasar impresi klinik.');
         }
-        $waktuKunjungan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
+        $waktuKunjungan = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
-        $respons = $this->createClinicalImpression([
+        $responsClinicalImpression = $this->createClinicalImpression([
             'patientId'   => $ihsPasien,
             'encounterId' => $encounterId,
             'assessorId'  => $ihsDokter,
-            'summary'     => $ringkasan,
+            'summary'     => $ringkasanDiagnosaTeks,
             'description' => 'Asesmen kunjungan rawat jalan',
             'effective'   => $waktuKunjungan,
             // Playbook RJ 12: tanggal = waktu kunjungan (bukan jam klik), problem = keluhan utama.
             'date'        => $waktuKunjungan,
             'problemIds'  => array_filter([$konteks->satuSehat('chiefComplaintId')]),
         ]);
-        $clinicalImpressionId = (string) ($respons['id'] ?? '')
+        $clinicalImpressionId = (string) ($responsClinicalImpression['id'] ?? '')
             ?: throw new \RuntimeException('Impresi klinik gagal: respons tanpa id.');
 
         $konteks->simpan(['clinicalImpressionId' => $clinicalImpressionId]);
@@ -91,16 +91,16 @@ class ClinicalImpressionRj extends LangkahKirim
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $barisList = [];
-        foreach ($konteks->dataKunjungan['diagnosis'] ?? [] as $urutan => $diagnosa) {
-            $kode = $diagnosa['icdX'] ?? ($diagnosa['diagId'] ?? '');
-            if (empty($kode)) {
+        $pratinjauClinicalImpressionList = [];
+        foreach ($konteks->dataKunjungan['diagnosis'] ?? [] as $urutanDiagnosa => $diagnosa) {
+            $kodeIcd10 = $diagnosa['icdX'] ?? ($diagnosa['diagId'] ?? '');
+            if (empty($kodeIcd10)) {
                 continue;
             }
-            $barisList[] = ['label' => 'Diagnosa ' . ($urutan + 1), 'nilai' => $kode, 'ket' => $diagnosa['diagDesc'] ?? ''];
+            $pratinjauClinicalImpressionList[] = ['label' => 'Diagnosa ' . ($urutanDiagnosa + 1), 'nilai' => $kodeIcd10, 'ket' => $diagnosa['diagDesc'] ?? ''];
         }
 
-        return $barisList;
+        return $pratinjauClinicalImpressionList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
@@ -118,15 +118,15 @@ class ClinicalImpressionRj extends LangkahKirim
     /** "Kesimpulan klinis: kode - deskripsi; …" dari diagnosis[]; '' bila belum ada diagnosa. */
     private function ringkasanDiagnosa(array $dataDaftarPoliRJ): string
     {
-        $bagianList = [];
+        $bagianRingkasanDiagnosaList = [];
         foreach ($dataDaftarPoliRJ['diagnosis'] ?? [] as $diagnosa) {
-            $kode = $diagnosa['icdX'] ?? ($diagnosa['diagId'] ?? '');
+            $kodeIcd10 = $diagnosa['icdX'] ?? ($diagnosa['diagId'] ?? '');
             $deskripsi = $diagnosa['diagDesc'] ?? '';
-            if ($kode !== '' || $deskripsi !== '') {
-                $bagianList[] = trim("{$kode} - {$deskripsi}", ' -');
+            if ($kodeIcd10 !== '' || $deskripsi !== '') {
+                $bagianRingkasanDiagnosaList[] = trim("{$kodeIcd10} - {$deskripsi}", ' -');
             }
         }
 
-        return $bagianList ? 'Kesimpulan klinis: ' . implode('; ', $bagianList) : '';
+        return $bagianRingkasanDiagnosaList ? 'Kesimpulan klinis: ' . implode('; ', $bagianRingkasanDiagnosaList) : '';
     }
 }

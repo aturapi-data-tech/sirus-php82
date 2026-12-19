@@ -58,7 +58,7 @@ class RiwayatPengobatanRj extends LangkahKirim
         }
 
         $riwayatPengobatanIds = (array) $konteks->satuSehat('riwayatPengobatanIds', []);
-        $belumTerkirimList = array_filter($obatList, fn($obat) => !isset($riwayatPengobatanIds[$obat['productId'] ?? '']));
+        $belumTerkirimList = array_filter($obatList, fn($obatRiwayatPengobatan) => !isset($riwayatPengobatanIds[$obatRiwayatPengobatan['productId'] ?? '']));
         if (empty($belumTerkirimList)) {
             return HasilKirim::sudahTerkirim('Semua riwayat pengobatan sudah pernah dikirim.');
         }
@@ -68,25 +68,25 @@ class RiwayatPengobatanRj extends LangkahKirim
         $waktuIso = $this->sumberDataRj->tanggal((string) ($konteks->dataKunjungan['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
         $gagalList = [];
-        foreach ($belumTerkirimList as $obat) {
-            $namaObat = (string) ($obat['namaObat'] ?? '-');
+        foreach ($belumTerkirimList as $obatRiwayatPengobatan) {
+            $namaObat = (string) ($obatRiwayatPengobatan['namaObat'] ?? '-');
             try {
-                $respons = $this->createMedicationStatement([
+                $responsMedicationStatement = $this->createMedicationStatement([
                     'patientId'      => $ihsPasien,
                     'encounterId'    => $encounterId,
-                    'status'         => $obat['status'] ?? 'active',
-                    'kfaCode'        => $obat['kfaCode'] ?? '',
-                    'kfaDisplay'     => $obat['kfaDisplay'] ?? '',
+                    'status'         => $obatRiwayatPengobatan['status'] ?? 'active',
+                    'kfaCode'        => $obatRiwayatPengobatan['kfaCode'] ?? '',
+                    'kfaDisplay'     => $obatRiwayatPengobatan['kfaDisplay'] ?? '',
                     'namaObat'       => $namaObat,
-                    'aturanPakai'    => $obat['aturanPakai'] ?? '',
+                    'aturanPakai'    => $obatRiwayatPengobatan['aturanPakai'] ?? '',
                     'waktuIso'       => $waktuIso,
                     'practitionerId' => $ihsPerawat,
                 ]);
-                if (empty($respons['id'])) {
+                if (empty($responsMedicationStatement['id'])) {
                     $gagalList[] = $namaObat . ' (respons tanpa id)';
                     continue;
                 }
-                $riwayatPengobatanIds[$obat['productId']] = $respons['id'];
+                $riwayatPengobatanIds[$obatRiwayatPengobatan['productId']] = $responsMedicationStatement['id'];
             } catch (\Throwable $exception) {
                 // Per obat: satu yang gagal tidak menghanguskan yang sudah berhasil.
                 $gagalList[] = $namaObat . ' (' . $this->ringkasGalat($exception) . ')';
@@ -110,11 +110,11 @@ class RiwayatPengobatanRj extends LangkahKirim
     {
         $riwayatPengobatanIds = (array) $konteks->satuSehat('riwayatPengobatanIds', []);
 
-        return array_map(fn($obat) => [
-            'label' => (string) ($obat['namaObat'] ?? '-'),
-            'nilai' => 'KFA ' . ($obat['kfaCode'] ?? ''),
-            'ket' => RiwayatPengobatan::labelStatus($obat['status'] ?? '')
-                . (isset($riwayatPengobatanIds[$obat['productId'] ?? '']) ? ' — sudah terkirim' : ' — akan dikirim'),
+        return array_map(fn($obatRiwayatPengobatan) => [
+            'label' => (string) ($obatRiwayatPengobatan['namaObat'] ?? '-'),
+            'nilai' => 'KFA ' . ($obatRiwayatPengobatan['kfaCode'] ?? ''),
+            'ket' => RiwayatPengobatan::labelStatus($obatRiwayatPengobatan['status'] ?? '')
+                . (isset($riwayatPengobatanIds[$obatRiwayatPengobatan['productId'] ?? '']) ? ' — sudah terkirim' : ' — akan dikirim'),
         ], $this->obatList($konteks->dataKunjungan));
     }
 
@@ -122,12 +122,12 @@ class RiwayatPengobatanRj extends LangkahKirim
     {
         $jumlahTerkirim = count((array) $konteks->satuSehat('riwayatPengobatanIds', []));
         $jumlahObat = count($this->obatList($konteks->dataKunjungan));
-        $tuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahObat;
+        $jumlahTuntas = $jumlahTerkirim > 0 && $jumlahTerkirim >= $jumlahObat;
 
         return new KeadaanKartu(
-            terkirim: $tuntas,
+            terkirim: $jumlahTuntas,
             bisaDikirim: (bool) $konteks->satuSehat('encounterId'),
-            labelTombol: $tuntas ? 'Terkirim' : 'Kirim',
+            labelTombol: $jumlahTuntas ? 'Terkirim' : 'Kirim',
             catatanList: $jumlahTerkirim > 0 ? [KeadaanKartu::catatan("{$jumlahTerkirim}/{$jumlahObat} terkirim", 'sukses')] : [],
         );
     }

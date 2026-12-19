@@ -89,13 +89,13 @@ abstract class LangkahKirim
             $this->kirim($konteksBacaSaja);
 
             return null;
-        } catch (PemeriksaanPerubahan $hasil) {
-            $bagianList = array_filter([
-                $hasil->jumlahBerubah > 0 ? "{$hasil->jumlahBerubah} berubah" : '',
-                $hasil->jumlahBaru > 0 ? "{$hasil->jumlahBaru} baru" : '',
+        } catch (PemeriksaanPerubahan $pemeriksaan) {
+            $bagianPesanList = array_filter([
+                $pemeriksaan->jumlahBerubah > 0 ? "{$pemeriksaan->jumlahBerubah} berubah" : '',
+                $pemeriksaan->jumlahBaru > 0 ? "{$pemeriksaan->jumlahBaru} baru" : '',
             ]);
 
-            return ['jumlah' => $hasil->jumlahBaru + $hasil->jumlahBerubah, 'teks' => 'Perlu kirim update: ' . implode(', ', $bagianList)];
+            return ['jumlah' => $pemeriksaan->jumlahBaru + $pemeriksaan->jumlahBerubah, 'teks' => 'Perlu kirim update: ' . implode(', ', $bagianPesanList)];
         } catch (\Throwable) {
             return null;
         } finally {
@@ -140,14 +140,14 @@ abstract class LangkahKirim
      *    punya sidik (dikirim sebelum fitur ini) hanya dicatat sidiknya, tidak di-PUT. Item yang hilang
      *    dari EMR dibiarkan di SATUSEHAT (keputusan user 2026-12-19).
      *
-     * @param  array<string, string>  $petaId        peta yang sudah tersimpan
+     * @param  array<string, string>  $petaIdSatuSehat        peta yang sudah tersimpan
      * @param  array<string, mixed>   $itemPerKunci  semua item yang seharusnya terkirim
      * @param  callable(mixed, string): string  $kirimSatu   kirim satu item → id ('' = SATUSEHAT tak mengembalikan id)
      * @param  callable(array<string, string>, array<string, string>): void  $simpanPeta  tulis peta id (+ sidik) ke JSON
      * @param  array<string, string>|null  $sidikLama  sidik tersimpan; null = tanpa fitur perbarui
      * @return array{petaId: array<string, string>, sidikPerKunci: array<string, string>, jumlahBaru: int, jumlahDiperbarui: int, tanpaIdList: list<string>}
      */
-    protected function kirimPerItem(array $petaId, array $itemPerKunci, callable $kirimSatu, callable $simpanPeta, ?array $sidikLama = null): array
+    protected function kirimPerItem(array $petaIdSatuSehat, array $itemPerKunci, callable $kirimSatu, callable $simpanPeta, ?array $sidikLama = null): array
     {
         $pakaiSidik = $sidikLama !== null;
         $sidikPerKunci = (array) $sidikLama;
@@ -155,11 +155,11 @@ abstract class LangkahKirim
             // periksaPerubahan(): hitung saja, jangan kirim/simpan. Item lama tanpa sidik = patokan, tak dihitung.
             $jumlahBaruPeriksa = 0;
             $jumlahBerubahPeriksa = 0;
-            foreach ($itemPerKunci as $kunciItem => $item) {
+            foreach ($itemPerKunci as $kunciItem => $itemKirim) {
                 $kunciItem = (string) $kunciItem;
-                if (!isset($petaId[$kunciItem])) {
+                if (!isset($petaIdSatuSehat[$kunciItem])) {
                     $jumlahBaruPeriksa++;
-                } elseif ($pakaiSidik && isset($sidikPerKunci[$kunciItem]) && $sidikPerKunci[$kunciItem] !== $this->sidik($item)) {
+                } elseif ($pakaiSidik && isset($sidikPerKunci[$kunciItem]) && $sidikPerKunci[$kunciItem] !== $this->sidik($itemKirim)) {
                     $jumlahBerubahPeriksa++;
                 }
             }
@@ -169,10 +169,10 @@ abstract class LangkahKirim
         $jumlahDiperbarui = 0;
         $tanpaIdList = [];
         try {
-            foreach ($itemPerKunci as $kunciItem => $item) {
+            foreach ($itemPerKunci as $kunciItem => $itemKirim) {
                 $kunciItem = (string) $kunciItem;
-                $sidikItem = $pakaiSidik ? $this->sidik($item) : '';
-                if (isset($petaId[$kunciItem])) {
+                $sidikItem = $pakaiSidik ? $this->sidik($itemKirim) : '';
+                if (isset($petaIdSatuSehat[$kunciItem])) {
                     if (!$pakaiSidik || ($sidikPerKunci[$kunciItem] ?? '') === $sidikItem) {
                         continue;
                     }
@@ -180,17 +180,17 @@ abstract class LangkahKirim
                         $sidikPerKunci[$kunciItem] = $sidikItem; // patokan awal item lama, tanpa PUT
                         continue;
                     }
-                    $this->perbaruiLewat($petaId[$kunciItem], fn() => $kirimSatu($item, $kunciItem));
+                    $this->perbaruiLewat($petaIdSatuSehat[$kunciItem], fn() => $kirimSatu($itemKirim, $kunciItem));
                     $sidikPerKunci[$kunciItem] = $sidikItem;
                     $jumlahDiperbarui++;
                     continue;
                 }
-                $idSatuSehat = $kirimSatu($item, $kunciItem);
+                $idSatuSehat = $kirimSatu($itemKirim, $kunciItem);
                 if ($idSatuSehat === '') {
                     $tanpaIdList[] = $kunciItem;
                     continue;
                 }
-                $petaId[$kunciItem] = $idSatuSehat;
+                $petaIdSatuSehat[$kunciItem] = $idSatuSehat;
                 if ($pakaiSidik) {
                     $sidikPerKunci[$kunciItem] = $sidikItem;
                 }
@@ -199,61 +199,61 @@ abstract class LangkahKirim
         } catch (\Throwable $exception) {
             // Dibungkus try sendiri supaya kegagalan menyimpan tidak menutupi galat aslinya.
             try {
-                $simpanPeta($petaId, $sidikPerKunci);
+                $simpanPeta($petaIdSatuSehat, $sidikPerKunci);
             } catch (\Throwable) {
             }
             throw $exception;
         }
-        $simpanPeta($petaId, $sidikPerKunci);
+        $simpanPeta($petaIdSatuSehat, $sidikPerKunci);
 
-        return ['petaId' => $petaId, 'sidikPerKunci' => $sidikPerKunci, 'jumlahBaru' => $jumlahBaru,
+        return ['petaId' => $petaIdSatuSehat, 'sidikPerKunci' => $sidikPerKunci, 'jumlahBaru' => $jumlahBaru,
             'jumlahDiperbarui' => $jumlahDiperbarui, 'tanpaIdList' => $tanpaIdList];
     }
 
     /**
-     * Jalankan $kirim dengan pengait perbarui terpasang: POST pertama di dalamnya menjadi PUT ke $idSatuSehat
-     * (SatuSehatTrait::makeRequest). Pengait selalu dilepas lagi, juga bila $kirim gagal sebelum mengirim.
+     * Jalankan $kirimResource dengan pengait perbarui terpasang: POST pertama di dalamnya menjadi PUT ke $idSatuSehat
+     * (SatuSehatTrait::makeRequest). Pengait selalu dilepas lagi, juga bila $kirimResource gagal sebelum mengirim.
      */
-    protected function perbaruiLewat(string $idSatuSehat, callable $kirim): mixed
+    protected function perbaruiLewat(string $idSatuSehat, callable $kirimResource): mixed
     {
         $this->idPerbaruiSatuSehat = $idSatuSehat;
         try {
-            return $kirim();
+            return $kirimResource();
         } finally {
             $this->idPerbaruiSatuSehat = null;
         }
     }
 
     /** Sidik isi item: hash dari isinya dengan kunci array diurutkan, supaya urutan field tak dianggap perubahan. */
-    protected function sidik(mixed $item): string
+    protected function sidik(mixed $itemKirim): string
     {
-        $urutkan = function (mixed $nilai) use (&$urutkan): mixed {
-            if (!is_array($nilai)) {
-                return $nilai;
+        $urutkan = function (mixed $nilaiSidik) use (&$urutkan): mixed {
+            if (!is_array($nilaiSidik)) {
+                return $nilaiSidik;
             }
-            if (!array_is_list($nilai)) {
-                ksort($nilai);
+            if (!array_is_list($nilaiSidik)) {
+                ksort($nilaiSidik);
             }
 
-            return array_map($urutkan, $nilai);
+            return array_map($urutkan, $nilaiSidik);
         };
 
-        return sha1(json_encode($urutkan($item), JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
+        return sha1(json_encode($urutkan($itemKirim), JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
     }
 
     /** Ringkasan hasil per item untuk pesan: "2 baru, 1 diperbarui, 5 total". */
     protected function ringkasPerItem(array $hasilPerItem, string $satuan = 'item'): string
     {
-        $bagianList = [];
+        $bagianRingkasanList = [];
         if ($hasilPerItem['jumlahBaru'] > 0) {
-            $bagianList[] = "{$hasilPerItem['jumlahBaru']} {$satuan} baru";
+            $bagianRingkasanList[] = "{$hasilPerItem['jumlahBaru']} {$satuan} baru";
         }
         if (($hasilPerItem['jumlahDiperbarui'] ?? 0) > 0) {
-            $bagianList[] = "{$hasilPerItem['jumlahDiperbarui']} diperbarui";
+            $bagianRingkasanList[] = "{$hasilPerItem['jumlahDiperbarui']} diperbarui";
         }
-        $bagianList[] = count($hasilPerItem['petaId']) . ' total';
+        $bagianRingkasanList[] = count($hasilPerItem['petaId']) . ' total';
 
-        return implode(', ', $bagianList);
+        return implode(', ', $bagianRingkasanList);
     }
 
     /**

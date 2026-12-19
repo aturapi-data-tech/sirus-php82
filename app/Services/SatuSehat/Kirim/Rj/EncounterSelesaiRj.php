@@ -52,13 +52,13 @@ class EncounterSelesaiRj extends EncounterRj
             throw new \DomainException('Kirim Diagnosa (Condition) dulu — SATUSEHAT mewajibkan Encounter.diagnosis saat finish.');
         }
 
-        $data = $konteks->dataKunjungan;
-        $transfer = $this->sumberDataRj->transferKeUgd($konteks->noKunjungan);
-        $waktuSelesai = $this->waktuSelesai($data, $transfer);
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $transferKeUgd = $this->sumberDataRj->transferKeUgd($konteks->noKunjungan);
+        $waktuSelesai = $this->waktuSelesai($dataKunjunganRj, $transferKeUgd);
         if ($waktuSelesai === '') {
             throw new \DomainException(match (true) {
-                $transfer !== null => "Pasien dipindah ke UGD #{$transfer['noKunjunganUgd']}, tapi Jam Datang di Pengkajian Perawat UGD belum diisi — Encounter RJ tidak di-finish (jam sekarang tidak relevan).",
-                EresepJson::adaObat($data) => 'Ada e-resep: jam selesai = task 7 (obat diserahkan) yang belum tercatat — selesaikan di Apotek dulu.',
+                $transferKeUgd !== null => "Pasien dipindah ke UGD #{$transferKeUgd['noKunjunganUgd']}, tapi Jam Datang di Pengkajian Perawat UGD belum diisi — Encounter RJ tidak di-finish (jam sekarang tidak relevan).",
+                EresepJson::adaObat($dataKunjunganRj) => 'Ada e-resep: jam selesai = task 7 (obat diserahkan) yang belum tercatat — selesaikan di Apotek dulu.',
                 default => 'Tanpa e-resep: jam selesai = task 5 (keluar poli) yang belum tercatat — Encounter tidak di-finish.',
             });
         }
@@ -66,14 +66,14 @@ class EncounterSelesaiRj extends EncounterRj
         // Belum masuk ruang periksa: lengkapi dulu. TaskId4 kosong → cadangan jam daftar + peringatan.
         $catatanMasukRuang = '';
         if (!$konteks->satuSehat('encounterInProgress')) {
-            $jamMasukRuang = $this->sumberDataRj->jamMasukRuang($data);
+            $jamMasukRuang = $this->sumberDataRj->jamMasukRuang($dataKunjunganRj);
             if ($jamMasukRuang === '') {
-                $jamMasukRuang = (string) ($data['rjDate'] ?? '');
+                $jamMasukRuang = (string) ($dataKunjunganRj['rjDate'] ?? '');
                 $catatanMasukRuang = ' Catatan: TaskId4 kosong, jam masuk ruang periksa = jam daftar.';
             }
             $this->kirimMasukRuang($konteks, $jamMasukRuang,
-                $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan (rj_date)'),
-                $this->sumberDataRj->ihsPoli($data));
+                $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan (rj_date)'),
+                $this->sumberDataRj->ihsPoli($dataKunjunganRj));
         }
 
         // statusHistory tiap entri wajib start+end (Rule 10122) — dirapikan di trait.
@@ -83,31 +83,32 @@ class EncounterSelesaiRj extends EncounterRj
             $conditionIdList,
             $konteks->satuSehat('chiefComplaintId')
         );
-        $caraKeluar = $this->caraKeluar($data, $transfer);
+        $caraKeluar = $this->caraKeluar($dataKunjunganRj, $transferKeUgd);
         if ($caraKeluar !== null) {
             $encounter['hospitalization']['dischargeDisposition'] = $caraKeluar;
         }
-        $kebaruan = $konteks->satuSehat('kebaruan') ?? B01EncounterNovelty::rawatJalan($data);
-        $this->makeRequest('put', "Encounter/{$encounterId}", $this->pasangKebaruan($encounter, $kebaruan));
-        $konteks->simpan(['encounterFinished' => true, 'kebaruan' => $kebaruan]);
+        // Key lama 'kebaruan' (data PROD sebelum 2026-12-19) tetap dibaca sebagai cadangan.
+        $statusPasienBaruLama = $konteks->satuSehat('statusPasienBaruLama') ?? $konteks->satuSehat('kebaruan') ?? B01EncounterNovelty::rawatJalan($dataKunjunganRj);
+        $this->makeRequest('put', "Encounter/{$encounterId}", $this->pasangStatusPasienBaruLama($encounter, $statusPasienBaruLama));
+        $konteks->simpan(['encounterFinished' => true, 'statusPasienBaruLama' => $statusPasienBaruLama]);
 
         if ($caraKeluar === null) {
             return HasilKirim::peringatan('Encounter finished, tapi TANPA cara keluar: Tindak Lanjut di Perencanaan belum diisi.' . $catatanMasukRuang);
         }
-        $pesan = 'Encounter finished — cara keluar: ' . $caraKeluar['text'] . '.' . $catatanMasukRuang;
+        $pesanHasilFinish = 'Encounter finished — cara keluar: ' . $caraKeluar['text'] . '.' . $catatanMasukRuang;
 
-        return $catatanMasukRuang === '' ? HasilKirim::sukses($pesan) : HasilKirim::peringatan($pesan);
+        return $catatanMasukRuang === '' ? HasilKirim::sukses($pesanHasilFinish) : HasilKirim::peringatan($pesanHasilFinish);
     }
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $data = $konteks->dataKunjungan;
-        $transfer = $this->sumberDataRj->transferKeUgd($konteks->noKunjungan);
-        $caraKeluar = $this->caraKeluar($data, $transfer);
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $transferKeUgd = $this->sumberDataRj->transferKeUgd($konteks->noKunjungan);
+        $caraKeluar = $this->caraKeluar($dataKunjunganRj, $transferKeUgd);
 
         return [
-            ['label' => 'Jam selesai (period.end)', 'nilai' => $this->waktuSelesai($data, $transfer) ?: '(KOSONG — Finish akan ditolak)',
-             'ket' => EresepJson::adaObat($data) ? 'ada e-resep → task 7 (obat diserahkan)' : 'tanpa e-resep → task 5 (keluar poli)'],
+            ['label' => 'Jam selesai (period.end)', 'nilai' => $this->waktuSelesai($dataKunjunganRj, $transferKeUgd) ?: '(KOSONG — Finish akan ditolak)',
+             'ket' => EresepJson::adaObat($dataKunjunganRj) ? 'ada e-resep → task 7 (obat diserahkan)' : 'tanpa e-resep → task 5 (keluar poli)'],
             ['label' => 'Diagnosa (Encounter.diagnosis)', 'nilai' => count($konteks->satuSehat('conditionIds', [])) . ' Condition terkirim'],
             ['label' => 'Cara keluar', 'nilai' => $caraKeluar['text'] ?? '(kosong — isi Tindak Lanjut di Perencanaan EMR)'],
         ];
@@ -115,13 +116,13 @@ class EncounterSelesaiRj extends EncounterRj
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
-        $selesai = (bool) $konteks->satuSehat('encounterFinished');
+        $encounterSudahFinished = (bool) $konteks->satuSehat('encounterFinished');
         $caraKeluar = $this->caraKeluar($konteks->dataKunjungan, $this->sumberDataRj->transferKeUgd($konteks->noKunjungan));
 
         return new KeadaanKartu(
             tampil: (string) $konteks->satuSehat('encounterId', '') !== '',   // baru muncul setelah Encounter ada
-            terkirim: $selesai,
-            labelTombol: $selesai ? 'Selesai' : 'Finish',
+            terkirim: $encounterSudahFinished,
+            labelTombol: $encounterSudahFinished ? 'Selesai' : 'Finish',
             catatanList: [$caraKeluar !== null
                 ? KeadaanKartu::catatan('Cara keluar: ' . $caraKeluar['text'])
                 : KeadaanKartu::catatan('Cara keluar kosong — isi Tindak Lanjut di Perencanaan EMR dulu.', 'peringatan')],
@@ -133,23 +134,23 @@ class EncounterSelesaiRj extends EncounterRj
      * baru selesai saat obat diserahkan; task 5 tidak dipakai sebagai cadangan, nanti Encounter tertutup
      * sebelum obat diterima); TANPA e-resep → task 5 (keluar poli). Dipindah ke UGD → jam tiba di IGD.
      */
-    private function waktuSelesai(array $data, ?array $transfer): string
+    private function waktuSelesai(array $dataKunjunganRj, ?array $transferKeUgd): string
     {
-        $taskIdPelayanan = $data['taskIdPelayanan'] ?? [];
-        $jamSelesaiPoli = EresepJson::adaObat($data)
+        $taskIdPelayanan = $dataKunjunganRj['taskIdPelayanan'] ?? [];
+        $jamSelesaiPoli = EresepJson::adaObat($dataKunjunganRj)
             ? trim((string) ($taskIdPelayanan['taskId7'] ?? ''))
             : trim((string) ($taskIdPelayanan['taskId5'] ?? ''));
 
-        return $jamSelesaiPoli ?: (string) ($transfer['jamDatang'] ?? '');
+        return $jamSelesaiPoli ?: (string) ($transferKeUgd['jamDatang'] ?? '');
     }
 
     /** Transfer ke UGD mengalahkan Tindak Lanjut; kosong = tidak diisi (jangan menebak). */
-    private function caraKeluar(array $data, ?array $transfer): ?array
+    private function caraKeluar(array $dataKunjunganRj, ?array $transferKeUgd): ?array
     {
-        if ($transfer !== null) {
-            return B02EncounterDischargeDisposition::pindahKeIgd($transfer['noKunjunganUgd']);
+        if ($transferKeUgd !== null) {
+            return B02EncounterDischargeDisposition::pindahKeIgd($transferKeUgd['noKunjunganUgd']);
         }
-        $tindakLanjut = $data['perencanaan']['tindakLanjut'] ?? [];
+        $tindakLanjut = $dataKunjunganRj['perencanaan']['tindakLanjut'] ?? [];
 
         return B02EncounterDischargeDisposition::rawatJalan($tindakLanjut['tindakLanjut'] ?? null, $tindakLanjut['keteranganTindakLanjut'] ?? null);
     }

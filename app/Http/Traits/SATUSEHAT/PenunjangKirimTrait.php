@@ -49,16 +49,16 @@ trait PenunjangKirimTrait
     /** Indeks per-order dari node satusehat. Selalu array, walau nodenya belum ada. */
     protected function indeksKirim(array $satuSehat, string $kunciNode): array
     {
-        $indeks = $satuSehat[$kunciNode] ?? [];
+        $indeksKirimPenunjang = $satuSehat[$kunciNode] ?? [];
 
-        return is_array($indeks) ? $indeks : [];
+        return is_array($indeksKirimPenunjang) ? $indeksKirimPenunjang : [];
     }
 
     /** Satu order tuntas bila SEMUA bagian wajibnya sudah punya id. */
-    protected function orderTuntas(array $indeks, string $kunciOrder, array $bagianWajib): bool
+    protected function orderTuntas(array $indeksKirimPenunjang, string $kunciOrder, array $bagianWajib): bool
     {
-        foreach ($bagianWajib as $bagian) {
-            if (blank($indeks[$kunciOrder][$bagian] ?? null)) {
+        foreach ($bagianWajib as $bagianKirim) {
+            if (blank($indeksKirimPenunjang[$kunciOrder][$bagianKirim] ?? null)) {
                 return false;
             }
         }
@@ -67,29 +67,29 @@ trait PenunjangKirimTrait
     }
 
     /** Id satu bagian (sr/sp/dr/is) — null bila belum terbentuk. */
-    protected function idKirim(array $indeks, string $kunciOrder, string $bagian): ?string
+    protected function idKirim(array $indeksKirimPenunjang, string $kunciOrder, string $bagianKirim): ?string
     {
-        $id = $indeks[$kunciOrder][$bagian] ?? null;
+        $idSatuSehat = $indeksKirimPenunjang[$kunciOrder][$bagianKirim] ?? null;
 
-        return filled($id) ? (string) $id : null;
+        return filled($idSatuSehat) ? (string) $idSatuSehat : null;
     }
 
     /** Daftar id Observation satu order — kosong bila belum ada. */
-    protected function daftarIdKirim(array $indeks, string $kunciOrder, string $bagian): array
+    protected function daftarIdKirim(array $indeksKirimPenunjang, string $kunciOrder, string $bagianKirim): array
     {
-        $daftar = $indeks[$kunciOrder][$bagian] ?? [];
+        $idList = $indeksKirimPenunjang[$kunciOrder][$bagianKirim] ?? [];
 
-        return is_array($daftar) ? array_values(array_filter($daftar)) : [];
+        return is_array($idList) ? array_values(array_filter($idList)) : [];
     }
 
     /** Catat id yang baru terbentuk. Nilai kosong diabaikan supaya indeks tak terisi null. */
-    protected function catatKirim(array &$indeks, string $kunciOrder, string $bagian, $id): void
+    protected function catatKirim(array &$indeksKirimPenunjang, string $kunciOrder, string $bagianKirim, $idSatuSehat): void
     {
-        if (blank($id)) {
+        if (blank($idSatuSehat)) {
             return;
         }
 
-        $indeks[$kunciOrder][$bagian] = is_array($id) ? array_values($id) : (string) $id;
+        $indeksKirimPenunjang[$kunciOrder][$bagianKirim] = is_array($idSatuSehat) ? array_values($idSatuSehat) : (string) $idSatuSehat;
     }
 
     /**
@@ -127,10 +127,10 @@ trait PenunjangKirimTrait
         }
 
         try {
-            $hasil = $this->makeRequest('get', "/{$resource}?identifier=" . rawurlencode("{$system}|{$value}"));
-            $id    = $hasil['entry'][0]['resource']['id'] ?? null;
+            $hasilCari = $this->makeRequest('get', "/{$resource}?identifier=" . rawurlencode("{$system}|{$value}"));
+            $idSatuSehat    = $hasilCari['entry'][0]['resource']['id'] ?? null;
 
-            return filled($id) ? (string) $id : null;
+            return filled($idSatuSehat) ? (string) $idSatuSehat : null;
         } catch (\Throwable) {
             return null;
         }
@@ -143,15 +143,15 @@ trait PenunjangKirimTrait
      */
     protected function ubahStatusResource(string $resource, string $idSatuSehat, string $statusBaru): void
     {
-        $isi = $this->makeRequest('get', "/{$resource}/{$idSatuSehat}");
-        if (($isi['resourceType'] ?? '') !== $resource) {
+        $resourceTersimpan = $this->makeRequest('get', "/{$resource}/{$idSatuSehat}");
+        if (($resourceTersimpan['resourceType'] ?? '') !== $resource) {
             throw new \RuntimeException("{$resource}/{$idSatuSehat} tidak terbaca dari SATUSEHAT — ubah status '{$statusBaru}' ditunda.");
         }
-        if (($isi['status'] ?? '') === $statusBaru) {
+        if (($resourceTersimpan['status'] ?? '') === $statusBaru) {
             return;   // sudah berstatus itu (mis. percobaan sebelumnya berhasil tapi catatannya hilang)
         }
-        unset($isi['meta']);
-        $isi['status'] = $statusBaru;
-        $this->makeRequest('put', "/{$resource}/{$idSatuSehat}", $isi);
+        unset($resourceTersimpan['meta']);
+        $resourceTersimpan['status'] = $statusBaru;
+        $this->makeRequest('put', "/{$resource}/{$idSatuSehat}", $resourceTersimpan);
     }
 }

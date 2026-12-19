@@ -62,26 +62,26 @@ class MedicationRequestRj extends LangkahKirim
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        $petaId = (array) $konteks->satuSehat('medicationRequestIdPerItem', []);
+        $petaIdMedicationRequestPerItem = (array) $konteks->satuSehat('medicationRequestIdPerItem', []);
         $itemTersimpanList = array_values((array) $konteks->satuSehat('medicationRequestItems', []));
-        if ($petaId === [] && !empty($konteks->satuSehat('medicationRequestIds'))) {
+        if ($petaIdMedicationRequestPerItem === [] && !empty($konteks->satuSehat('medicationRequestIds'))) {
             // Dikirim sebelum peta per item ada: tak bisa dipastikan item mana yang sudah berangkat.
             return HasilKirim::sudahTerkirim('Resep obat sudah pernah dikirim.');
         }
 
-        $data = $konteks->dataKunjungan;
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data);
-        $tanggalResep = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsDokter = $this->sumberDataRj->ihsDokter($dataKunjunganRj);
+        $tanggalResep = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
         $obatTanpaKfa = 0;
-        $obatList = E01MedicationKfa::nonRacikanList($data, $obatTanpaKfa);
-        $racikanList = E02MedicationCompoundKfa::grupList($data);
+        $obatList = E01MedicationKfa::nonRacikanList($dataKunjunganRj, $obatTanpaKfa);
+        $racikanList = E02MedicationCompoundKfa::grupList($dataKunjunganRj);
         $itemPerKunci = $this->itemResepPerKunci($konteks->noKunjungan, $obatList, $racikanList);
         $racikanGagalList = [];
-        foreach ($racikanList as $grup) {
-            if (!$grup['siap']) {
-                $racikanGagalList[] = "{$grup['noRacikan']} ({$grup['alasan']})";
+        foreach ($racikanList as $grupRacikan) {
+            if (!$grupRacikan['siap']) {
+                $racikanGagalList[] = "{$grupRacikan['noRacikan']} ({$grupRacikan['alasan']})";
             }
         }
         if ($itemPerKunci === []) {
@@ -91,18 +91,18 @@ class MedicationRequestRj extends LangkahKirim
         // Bagian payload yang sama untuk non-racikan & racikan.
         $payloadBersama = [
             'orgId' => config('satusehat.organization_id'), 'prescriptionId' => $konteks->noKunjungan,
-            'patientId' => $ihsPasien, 'patientName' => (string) ($data['regName'] ?? ''),
-            'encounterId' => $encounterId, 'requesterId' => $ihsDokter, 'requesterName' => (string) ($data['drDesc'] ?? ''),
+            'patientId' => $ihsPasien, 'patientName' => (string) ($dataKunjunganRj['regName'] ?? ''),
+            'encounterId' => $encounterId, 'requesterId' => $ihsDokter, 'requesterName' => (string) ($dataKunjunganRj['drDesc'] ?? ''),
             'authoredOn' => $tanggalResep, 'category' => 'outpatient',
             // Playbook RJ 16b: resep aktif (default trait 'completed' keliru untuk resep baru).
             'status' => 'active',
             'medicationFormCode' => 'BS066', 'medicationFormDisplay' => 'Tablet',
         ];
 
-        $hasilPerItem = $this->kirimPerItem($petaId, $itemPerKunci,
+        $hasilPerItem = $this->kirimPerItem($petaIdMedicationRequestPerItem, $itemPerKunci,
             function (array $itemResep, string $kunciItem) use ($payloadBersama, &$itemTersimpanList): string {
-                $respons = $this->createMedicationRequest($payloadBersama + $itemResep['payload']);
-                $idSatuSehat = (string) ($respons['id'] ?? '');
+                $responsMedicationRequest = $this->createMedicationRequest($payloadBersama + $itemResep['payload']);
+                $idSatuSehat = (string) ($responsMedicationRequest['id'] ?? '');
                 if ($idSatuSehat !== '') {
                     // Peta eksplisit untuk MedicationDispense: tanpa ini dispense harus menebak pasangan
                     // resepnya lewat urutan daftar.
@@ -111,10 +111,10 @@ class MedicationRequestRj extends LangkahKirim
 
                 return $idSatuSehat;
             },
-            function (array $petaId) use ($konteks, &$itemTersimpanList): void {
+            function (array $petaIdMedicationRequestPerItem) use ($konteks, &$itemTersimpanList): void {
                 $konteks->simpan([
-                    'medicationRequestIdPerItem' => $petaId,
-                    'medicationRequestIds' => array_values($petaId),
+                    'medicationRequestIdPerItem' => $petaIdMedicationRequestPerItem,
+                    'medicationRequestIds' => array_values($petaIdMedicationRequestPerItem),
                     'medicationRequestItems' => $itemTersimpanList,
                 ]);
             });
@@ -130,18 +130,18 @@ class MedicationRequestRj extends LangkahKirim
         if ($hasilPerItem['tanpaIdList'] !== []) {
             $catatanList[] = count($hasilPerItem['tanpaIdList']) . ' obat dijawab SATUSEHAT tanpa id — dicoba lagi pada kiriman berikutnya.';
         }
-        $catatan = $catatanList === [] ? '' : ' ' . implode(' ', $catatanList);
+        $catatanHasilKirim = $catatanList === [] ? '' : ' ' . implode(' ', $catatanList);
 
         if ($hasilPerItem['jumlahBaru'] === 0) {
             if ($hasilPerItem['tanpaIdList'] !== []) {
-                throw new \RuntimeException('SATUSEHAT tidak mengembalikan id MedicationRequest.' . $catatan);
+                throw new \RuntimeException('SATUSEHAT tidak mengembalikan id MedicationRequest.' . $catatanHasilKirim);
             }
 
-            return HasilKirim::sudahTerkirim('Semua obat di resep sudah terkirim.' . $catatan);
+            return HasilKirim::sudahTerkirim('Semua obat di resep sudah terkirim.' . $catatanHasilKirim);
         }
 
         return HasilKirim::sukses('Resep obat berhasil dikirim (' . $hasilPerItem['jumlahBaru'] . ' item baru, '
-            . count($hasilPerItem['petaId']) . ' total).' . $catatan);
+            . count($hasilPerItem['petaId']) . ' total).' . $catatanHasilKirim);
     }
 
     /**
@@ -154,8 +154,8 @@ class MedicationRequestRj extends LangkahKirim
     {
         $itemPerKunci = [];
         $jumlahPerKunci = [];
-        foreach ($obatList as $indeks => $obat) {
-            $itemId = "{$noKunjungan}-" . ($indeks + 1);
+        foreach ($obatList as $urutanObat => $obat) {
+            $itemId = "{$noKunjungan}-" . ($urutanObat + 1);
             $itemPerKunci[$this->kunciUnik('nonRacikan:' . $obat['productId'], $jumlahPerKunci)] = [
                 'payload' => [
                     'registrationId' => $obat['code'], 'medContainedId' => "med-{$itemId}",
@@ -173,22 +173,22 @@ class MedicationRequestRj extends LangkahKirim
         // Racikan: campurannya tak punya kode KFA; yang ber-KFA tiap bahannya. Grup yang bahannya tak lengkap
         // TIDAK dikirim (dilaporkan pemanggil).
         $urutanRacikan = 0;
-        foreach ($racikanList as $grup) {
-            if (!$grup['siap']) {
+        foreach ($racikanList as $grupRacikan) {
+            if (!$grupRacikan['siap']) {
                 continue;
             }
             $itemId = "{$noKunjungan}-" . (count($obatList) + (++$urutanRacikan));
-            $namaRacikan = 'Racikan ' . $grup['noRacikan'] . ' (' . $grup['jumlahBahan'] . ' bahan)';
-            $itemPerKunci[$this->kunciUnik('racikan:' . $grup['noRacikan'], $jumlahPerKunci)] = [
+            $namaRacikan = 'Racikan ' . $grupRacikan['noRacikan'] . ' (' . $grupRacikan['jumlahBahan'] . ' bahan)';
+            $itemPerKunci[$this->kunciUnik('racikan:' . $grupRacikan['noRacikan'], $jumlahPerKunci)] = [
                 'payload' => [
                     'registrationId' => "RACIKAN-{$itemId}", 'medContainedId' => "med-{$itemId}",
                     'medicationCode' => '', 'medicationDisplay' => $namaRacikan,
-                    'ingredient' => E02MedicationCompoundKfa::fhirIngredient($grup['bahanList']),
+                    'ingredient' => E02MedicationCompoundKfa::fhirIngredient($grupRacikan['bahanList']),
                     'medicationTypeCode' => 'SD', 'medicationTypeDisplay' => 'Compound',
                     'prescriptionItemId' => $itemId,
                     'dosageInstruction' => [], 'dispenseRequest' => [], 'reasonReference' => [],
                 ],
-                'ringkas' => ['jenis' => 'racikan', 'kunci' => $grup['noRacikan'], 'kode' => '', 'display' => $namaRacikan, 'qty' => 1],
+                'ringkas' => ['jenis' => 'racikan', 'kunci' => $grupRacikan['noRacikan'], 'kode' => '', 'display' => $namaRacikan, 'qty' => 1],
             ];
         }
 
@@ -207,32 +207,32 @@ class MedicationRequestRj extends LangkahKirim
     public function pratinjau(KonteksKirim $konteks): array
     {
         $obatTanpaKfa = 0;
-        $barisList = [];
-        foreach (E01MedicationKfa::nonRacikanList($konteks->dataKunjungan, $obatTanpaKfa) as $urutan => $obat) {
-            $barisList[] = [
-                'label' => 'Obat ' . ($urutan + 1),
+        $pratinjauResepList = [];
+        foreach (E01MedicationKfa::nonRacikanList($konteks->dataKunjungan, $obatTanpaKfa) as $urutanObat => $obat) {
+            $pratinjauResepList[] = [
+                'label' => 'Obat ' . ($urutanObat + 1),
                 'nilai' => (string) ($obat['display'] ?? '-'),
                 'ket' => 'KFA ' . ($obat['code'] ?? '-') . ' · qty ' . ($obat['qty'] ?? 1),
             ];
         }
         if ($obatTanpaKfa > 0) {
-            $barisList[] = [
+            $pratinjauResepList[] = [
                 'label' => 'TIDAK dikirim',
                 'nilai' => $obatTanpaKfa . ' obat tanpa kode KFA',
                 'ket' => 'productId kosong di Master Obat — dilewati diam-diam oleh pengiriman',
             ];
         }
 
-        return $barisList;
+        return $pratinjauResepList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
-        $data = $konteks->dataKunjungan;
+        $dataKunjunganRj = $konteks->dataKunjungan;
         $jumlahTerkirim = count($konteks->satuSehat('medicationRequestIds', []));
-        $ringkasRacikan = E02MedicationCompoundKfa::ringkas($data);
+        $ringkasRacikan = E02MedicationCompoundKfa::ringkas($dataKunjunganRj);
         $obatTanpaKfa = 0;
-        $siapKirim = count(E01MedicationKfa::nonRacikanList($data, $obatTanpaKfa));
+        $siapKirim = count(E01MedicationKfa::nonRacikanList($dataKunjunganRj, $obatTanpaKfa));
 
         $catatanList = [KeadaanKartu::catatan("Non-racikan: {$siapKirim} siap kirim.")];
         if ($ringkasRacikan['siap'] > 0) {

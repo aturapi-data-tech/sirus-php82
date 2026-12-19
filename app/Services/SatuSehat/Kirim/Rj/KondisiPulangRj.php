@@ -56,28 +56,28 @@ class KondisiPulangRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Kondisi pulang sudah pernah dikirim.');
         }
 
-        $data = $konteks->dataKunjungan;
-        $labelKondisi = $this->labelKondisi($data);
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $labelKondisi = $this->labelKondisi($dataKunjunganRj);
         $kodeKondisi = C09ConditionKondisiPulang::kode($labelKondisi)
             ?? throw new \DomainException('Kondisi Saat Pulang belum diisi di Perencanaan EMR (wajib utk Satu Sehat).');
 
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
 
         // Waktu = jam layanan berakhir (task 7 → task 5), sama dengan finish Encounter; cadangan jam daftar.
-        $taskIdPelayanan = $data['taskIdPelayanan'] ?? [];
+        $taskIdPelayanan = $dataKunjunganRj['taskIdPelayanan'] ?? [];
         $waktuSelesai = trim((string) ($taskIdPelayanan['taskId7'] ?? '')) ?: trim((string) ($taskIdPelayanan['taskId5'] ?? ''))
-            ?: (string) ($data['rjDate'] ?? '');
+            ?: (string) ($dataKunjunganRj['rjDate'] ?? '');
 
-        $respons = $this->createKondisiPulang([
+        $responsKondisiPulang = $this->createKondisiPulang([
             'patientId'      => $ihsPasien,
             'encounterId'    => $encounterId,
             'snomedCode'     => $kodeKondisi['code'],
             'snomedDisplay'  => $kodeKondisi['display'],
             'teks'           => $labelKondisi,
             'waktuIso'       => $this->sumberDataRj->tanggal($waktuSelesai, 'Jam selesai layanan')->toIso8601String(),
-            'practitionerId' => $this->sumberDataRj->ihsDokter($data),
+            'practitionerId' => $this->sumberDataRj->ihsDokter($dataKunjunganRj),
         ]);
-        $kondisiPulangId = (string) ($respons['id'] ?? '') ?: throw new \RuntimeException('Kondisi pulang gagal: respons tanpa id.');
+        $kondisiPulangId = (string) ($responsKondisiPulang['id'] ?? '') ?: throw new \RuntimeException('Kondisi pulang gagal: respons tanpa id.');
 
         $konteks->simpan(['kondisiPulangId' => $kondisiPulangId]);
 

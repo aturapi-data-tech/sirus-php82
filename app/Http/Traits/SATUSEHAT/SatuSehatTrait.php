@@ -56,28 +56,28 @@ trait SatuSehatTrait
     {
         return Cache::remember('satusehat_access_token', 3500, function () {
             $headers = ['Content-Type' => 'application/x-www-form-urlencoded'];
-            $url = config('satusehat.auth_url') . "accesstoken?grant_type=client_credentials";
+            $urlToken = config('satusehat.auth_url') . "accesstoken?grant_type=client_credentials";
 
-            $response = Http::timeout(10)
+            $responseToken = Http::timeout(10)
                 ->withHeaders($headers)
                 ->asForm()
-                ->post($url, [
+                ->post($urlToken, [
                     'client_id' => $this->clientId,
                     'client_secret' => $this->clientSecret
                 ]);
 
-            if ($response->successful()) {
-                return $response->json()['access_token'];
+            if ($responseToken->successful()) {
+                return $responseToken->json()['access_token'];
             }
 
-            throw new \Exception('Failed to get access token: ' . $response->body());
+            throw new \Exception('Failed to get access token: ' . $responseToken->body());
         });
     }
 
     /**
      * Make API Request to SatuSehat
      */
-    protected function makeRequest($method, $endpoint, $data = [])
+    protected function makeRequest($method, $endpoint, $payloadRequest = [])
     {
         // LangkahKirim::periksaPerubahan(): kirim() dijalankan hanya untuk menghitung — tak boleh ada HTTP sama sekali.
         if (property_exists($this, 'modePeriksaPerubahan') && $this->modePeriksaPerubahan) {
@@ -90,21 +90,21 @@ trait SatuSehatTrait
             $resource = trim((string) $endpoint, '/');
             // Pengaman: payload harus resource yang sama dengan endpoint, kalau tidak lebih baik gagal daripada
             // diam-diam POST (menggandakan) atau PUT ke resource lain.
-            if (!is_array($data) || ($data['resourceType'] ?? '') !== $resource || str_contains($resource, '/')) {
+            if (!is_array($payloadRequest) || ($payloadRequest['resourceType'] ?? '') !== $resource || str_contains($resource, '/')) {
                 throw new \LogicException("Pengait perbarui tidak cocok untuk POST {$endpoint}.");
             }
             $method = 'put';
             $endpoint = "/{$resource}/{$idPerbarui}";
-            $data = ['resourceType' => $resource, 'id' => $idPerbarui] + $data;
+            $payloadRequest = ['resourceType' => $resource, 'id' => $idPerbarui] + $payloadRequest;
         }
 
         $token = $this->getAccessToken();
-        $url = $this->baseUrl . $endpoint;
+        $urlRequest = $this->baseUrl . $endpoint;
 
         // Aturan main #1 SATUSEHAT: semua dateTime dikirim UTC+00. Sender menyusun waktu
         // dengan offset lokal (+07:00) — dikonversi di SATU tempat ini, bukan per sender.
         if (strtolower($method) !== 'get') {
-            $data = $this->waktuKeUtc($data);
+            $payloadRequest = $this->waktuKeUtc($payloadRequest);
         }
 
         // Base client: timeout, bearer token, common headers
@@ -117,33 +117,33 @@ trait SatuSehatTrait
         // Eksekusi HTTP — bungkus try/catch supaya koneksi gagal pun tetap ke-log.
         try {
             if (strtolower($method) === 'get') {
-                $response = $client->get($url);
+                $responseSatuSehat = $client->get($urlRequest);
             } else {
-                // Untuk POST/PUT/PATCH/DELETE: kirim $data sebagai JSON-body
-                $response = $client
+                // Untuk POST/PUT/PATCH/DELETE: kirim $payloadRequest sebagai JSON-body
+                $responseSatuSehat = $client
                     ->withHeaders(['Content-Type' => 'application/json'])
-                    ->{$method}($url, $data);
+                    ->{$method}($urlRequest, $payloadRequest);
             }
-        } catch (\Exception $e) {
-            // Network/timeout — tidak ada $response, jadi $payload pakai $data yang akan dikirim.
-            $this->logSatuSehat($url, 0, null, $e->getMessage(), strtolower($method) === 'get' ? null : json_encode($data));
-            throw $e;
+        } catch (\Exception $exception) {
+            // Network/timeout — tidak ada $responseSatuSehat, jadi $bodyTerkirim pakai $payloadRequest yang akan dikirim.
+            $this->logSatuSehat($urlRequest, 0, null, $exception->getMessage(), strtolower($method) === 'get' ? null : json_encode($payloadRequest));
+            throw $exception;
         }
 
         // Sniff request body dari Guzzle + log full call (sukses maupun error 4xx/5xx).
-        $payload = $response->transferStats?->getRequest()?->getBody()?->__toString();
+        $bodyTerkirim = $responseSatuSehat->transferStats?->getRequest()?->getBody()?->__toString();
         $this->logSatuSehat(
-            $url,
-            $response->status(),
-            $response->transferStats?->getTransferTime(),
-            $response->body(),
-            $payload
+            $urlRequest,
+            $responseSatuSehat->status(),
+            $responseSatuSehat->transferStats?->getTransferTime(),
+            $responseSatuSehat->body(),
+            $bodyTerkirim
         );
 
-        if ($response->successful()) {
-            return $response->json();
+        if ($responseSatuSehat->successful()) {
+            return $responseSatuSehat->json();
         }
-        throw new \Exception('API request failed: ' . $response->body());
+        throw new \Exception('API request failed: ' . $responseSatuSehat->body());
     }
 
     /**
@@ -156,35 +156,35 @@ trait SatuSehatTrait
      * Yang disentuh hanya string yang SELURUHNYA berbentuk dateTime dengan offset/Z;
      * tanggal saja (Y-m-d), teks bebas, dan key array dibiarkan.
      */
-    protected function waktuKeUtc(mixed $data): mixed
+    protected function waktuKeUtc(mixed $nilaiPayload): mixed
     {
-        if (is_array($data)) {
-            foreach ($data as $key => $nilai) {
-                $data[$key] = $this->waktuKeUtc($nilai);
+        if (is_array($nilaiPayload)) {
+            foreach ($nilaiPayload as $kunciPayload => $nilaiAnakPayload) {
+                $nilaiPayload[$kunciPayload] = $this->waktuKeUtc($nilaiAnakPayload);
             }
-            return $data;
+            return $nilaiPayload;
         }
 
-        if (is_string($data) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/', $data)) {
+        if (is_string($nilaiPayload) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/', $nilaiPayload)) {
             try {
-                return Carbon::parse($data)->utc()->format('Y-m-d\TH:i:sP');
+                return Carbon::parse($nilaiPayload)->utc()->format('Y-m-d\TH:i:sP');
             } catch (\Throwable) {
-                return $data;
+                return $nilaiPayload;
             }
         }
 
-        return $data;
+        return $nilaiPayload;
     }
 
-    private function logSatuSehat(string $url, ?int $code, ?float $rtt, ?string $responseBody, ?string $payload): void
+    private function logSatuSehat(string $urlRequest, ?int $code, ?float $durasiRequest, ?string $responseBody, ?string $bodyTerkirim): void
     {
         DB::table('web_log_status')->insert([
             'code'                => $code,
             'date_ref'            => Carbon::now(config('app.timezone')),
             'response'            => $responseBody,
-            'http_req'            => $url,
-            'http_payload'        => $payload,
-            'requestTransferTime' => $rtt,
+            'http_req'            => $urlRequest,
+            'http_payload'        => $bodyTerkirim,
+            'requestTransferTime' => $durasiRequest,
         ]);
     }
 
@@ -197,19 +197,19 @@ trait SatuSehatTrait
      * di tengah. Nama diberi akhiran SatuSehat supaya tidak bentrok dengan method
      * ringkasError milik komponen Livewire yang memakai trait ini.
      */
-    protected function ringkasErrorSatuSehat(\Throwable $e): string
+    protected function ringkasErrorSatuSehat(\Throwable $exception): string
     {
-        $pesan = $e->getMessage();
+        $pesanGalat = $exception->getMessage();
 
-        if (preg_match('~\{.*\}~s', $pesan, $cocok)) {
-            $body = json_decode($cocok[0], true);
-            $teks = $body['issue'][0]['details']['text']
-                ?? ($body['issue'][0]['diagnostics'] ?? null);
-            if (is_string($teks) && $teks !== '') {
-                return Str::limit($teks, 160);
+        if (preg_match('~\{.*\}~s', $pesanGalat, $cocokJson)) {
+            $bodyGalat = json_decode($cocokJson[0], true);
+            $teksGalat = $bodyGalat['issue'][0]['details']['text']
+                ?? ($bodyGalat['issue'][0]['diagnostics'] ?? null);
+            if (is_string($teksGalat) && $teksGalat !== '') {
+                return Str::limit($teksGalat, 160);
             }
         }
 
-        return Str::limit($pesan, 160);
+        return Str::limit($pesanGalat, 160);
     }
 }

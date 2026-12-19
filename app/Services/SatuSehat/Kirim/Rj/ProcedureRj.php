@@ -60,19 +60,19 @@ class ProcedureRj extends LangkahKirim
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        $petaId = (array) $konteks->satuSehat('procedureIdPerKode', []);
-        if ($petaId === [] && !empty($konteks->satuSehat('procedureIds'))) {
+        $petaIdProcedurePerKode = (array) $konteks->satuSehat('procedureIdPerKode', []);
+        if ($petaIdProcedurePerKode === [] && !empty($konteks->satuSehat('procedureIds'))) {
             // Dikirim sebelum peta per item ada: tak bisa dipastikan tindakan mana yang sudah berangkat.
             return HasilKirim::sudahTerkirim('Tindakan sudah pernah dikirim.');
         }
 
-        $data = $konteks->dataKunjungan;
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
         // Dokter boleh kosong (sama dengan kartu lama): performer dihilangkan trait.
-        $ihsDokter = $this->sumberDataRj->ihsDokter($data);
-        $tanggalKunjungan = $this->sumberDataRj->tanggal((string) ($data['rjDate'] ?? ''), 'Tanggal kunjungan');
+        $ihsDokter = $this->sumberDataRj->ihsDokter($dataKunjunganRj);
+        $tanggalKunjungan = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan');
 
-        $tindakanList = $data['procedure'] ?? [];
+        $tindakanList = $dataKunjunganRj['procedure'] ?? [];
         if (empty($tindakanList)) {
             throw new \DomainException('Tidak ada data tindakan.');
         }
@@ -83,21 +83,21 @@ class ProcedureRj extends LangkahKirim
         $isianPerKode = [];
         $jumlahPerKunci = [];
         foreach ($tindakanList as $tindakan) {
-            $kode = trim((string) ($tindakan['procedureId'] ?? ''));
-            if ($kode === '') {
+            $kodeIcd9 = trim((string) ($tindakan['procedureId'] ?? ''));
+            if ($kodeIcd9 === '') {
                 continue;
             }
-            $isianPerKode[$this->kunciUnik($kode, $jumlahPerKunci)] = [
+            $isianPerKode[$this->kunciUnik($kodeIcd9, $jumlahPerKunci)] = [
                 'patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsDokter,
-                'code' => $kode, 'display' => (string) ($tindakan['procedureDesc'] ?? ''), 'codeSystem' => self::SISTEM_ICD9CM,
+                'code' => $kodeIcd9, 'display' => (string) ($tindakan['procedureDesc'] ?? ''), 'codeSystem' => self::SISTEM_ICD9CM,
                 'performedDateTime' => $tanggalKunjungan->toIso8601String(),
             ];
         }
 
-        $hasilPerItem = $this->kirimPerItem($petaId, $isianPerKode,
-            fn(array $isian) => (string) ($this->createProcedure($isian)['id'] ?? ''),
-            fn(array $petaId, array $sidikPerKunci) => $konteks->simpan(['procedureIdPerKode' => $petaId,
-                'procedureIds' => array_values($petaId), 'procedureSidikPerKode' => $sidikPerKunci]),
+        $hasilPerItem = $this->kirimPerItem($petaIdProcedurePerKode, $isianPerKode,
+            fn(array $isianProcedure) => (string) ($this->createProcedure($isianProcedure)['id'] ?? ''),
+            fn(array $petaIdProcedurePerKode, array $sidikPerKunci) => $konteks->simpan(['procedureIdPerKode' => $petaIdProcedurePerKode,
+                'procedureIds' => array_values($petaIdProcedurePerKode), 'procedureSidikPerKode' => $sidikPerKunci]),
             (array) $konteks->satuSehat('procedureSidikPerKode', []));
 
         if ($hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'] === 0) {
@@ -118,16 +118,16 @@ class ProcedureRj extends LangkahKirim
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $barisList = [];
-        foreach ($konteks->dataKunjungan['procedure'] ?? [] as $urutan => $tindakan) {
-            $kode = trim((string) ($tindakan['procedureId'] ?? ''));
-            if ($kode === '') {
+        $pratinjauTindakanList = [];
+        foreach ($konteks->dataKunjungan['procedure'] ?? [] as $urutanTindakan => $tindakan) {
+            $kodeIcd9 = trim((string) ($tindakan['procedureId'] ?? ''));
+            if ($kodeIcd9 === '') {
                 continue;
             }
-            $barisList[] = ['label' => 'Tindakan ' . ($urutan + 1), 'nilai' => $kode, 'ket' => (string) ($tindakan['procedureDesc'] ?? '')];
+            $pratinjauTindakanList[] = ['label' => 'Tindakan ' . ($urutanTindakan + 1), 'nilai' => $kodeIcd9, 'ket' => (string) ($tindakan['procedureDesc'] ?? '')];
         }
 
-        return $barisList;
+        return $pratinjauTindakanList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu

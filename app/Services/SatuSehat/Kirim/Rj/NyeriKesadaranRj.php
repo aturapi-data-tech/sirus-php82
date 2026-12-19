@@ -64,21 +64,21 @@ class NyeriKesadaranRj extends LangkahKirim
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
-        $data = $konteks->dataKunjungan;
+        $dataKunjunganRj = $konteks->dataKunjungan;
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        $petaId = (array) $konteks->satuSehat('nyeriKesadaranIdPerItem', []);
-        if ($petaId === [] && !empty($konteks->satuSehat('nyeriKesadaranObservationIds'))) {
+        $petaIdObservationNyeriKesadaran = (array) $konteks->satuSehat('nyeriKesadaranIdPerItem', []);
+        if ($petaIdObservationNyeriKesadaran === [] && !empty($konteks->satuSehat('nyeriKesadaranObservationIds'))) {
             // Dikirim sebelum peta per item ada: tak bisa dipastikan entri mana yang sudah berangkat.
             return HasilKirim::sudahTerkirim('Nyeri & kesadaran sudah pernah dikirim.');
         }
 
-        $ihsPasien = $this->sumberDataRj->ihsPasien($data) ?: throw new \DomainException('Patient IHS Number kosong.');
-        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($data);
+        $ihsPasien = $this->sumberDataRj->ihsPasien($dataKunjunganRj) ?: throw new \DomainException('Patient IHS Number kosong.');
+        $ihsPerawat = $this->sumberDataRj->ihsPerawatAtauDokter($dataKunjunganRj);
 
-        $entriNyeriList = NyeriOptions::daftarEntri($data['penilaian']['nyeri'] ?? []);
+        $entriNyeriList = NyeriOptions::daftarEntri($dataKunjunganRj['penilaian']['nyeri'] ?? []);
         // Kesadaran: tingkat kesadaran PEMERIKSAAN (AVPU) dulu, skrining awal sebagai cadangan.
-        $tingkatKesadaran = trim((string) ($data['pemeriksaan']['tandaVital']['tingkatKesadaran'] ?? ''));
-        $kesadaranSkrining = trim((string) ($data['screening']['kesadaran'] ?? ''));
+        $tingkatKesadaran = trim((string) ($dataKunjunganRj['pemeriksaan']['tandaVital']['tingkatKesadaran'] ?? ''));
+        $kesadaranSkrining = trim((string) ($dataKunjunganRj['screening']['kesadaran'] ?? ''));
         if (empty($entriNyeriList) && $kesadaranSkrining === '' && $tingkatKesadaran === '') {
             throw new \DomainException('Tidak ada data Skala Nyeri maupun Tingkat Kesadaran.');
         }
@@ -97,7 +97,7 @@ class NyeriKesadaranRj extends LangkahKirim
                 continue;
             }
             $tglPenilaian = (string) ($entriNyeri['tglPenilaian'] ?? '');
-            $payloadDasar = $this->payloadDasar($tglPenilaian, $data, $ihsPasien, $encounterId, $ihsPerawat);
+            $payloadDasar = $this->payloadDasar($tglPenilaian, $dataKunjunganRj, $ihsPasien, $encounterId, $ihsPerawat);
             foreach ($observationList as $observation) {
                 $observationPerKunci[$this->kunciUnik("nyeri|{$tglPenilaian}|" . $this->kodeObservation($observation), $jumlahPerKunci)]
                     = array_merge($payloadDasar, $observation);
@@ -106,7 +106,7 @@ class NyeriKesadaranRj extends LangkahKirim
         // Waktu kesadaran mengikuti kunjungan.
         foreach (C03ObservationNyeriKesadaran::kesadaranRj($tingkatKesadaran, $kesadaranSkrining) as $observation) {
             $observationPerKunci[$this->kunciUnik('kesadaran|' . $this->kodeObservation($observation), $jumlahPerKunci)]
-                = array_merge($this->payloadDasar('', $data, $ihsPasien, $encounterId, $ihsPerawat), $observation);
+                = array_merge($this->payloadDasar('', $dataKunjunganRj, $ihsPasien, $encounterId, $ihsPerawat), $observation);
         }
 
         $catatanDilewati = $skalaDilewati === [] ? ''
@@ -115,10 +115,10 @@ class NyeriKesadaranRj extends LangkahKirim
             return HasilKirim::dilewati('Tidak ada yang bisa dikirim.' . $catatanDilewati);
         }
 
-        $hasilPerItem = $this->kirimPerItem($petaId, $observationPerKunci,
+        $hasilPerItem = $this->kirimPerItem($petaIdObservationNyeriKesadaran, $observationPerKunci,
             fn(array $observation) => (string) ($this->createObservation($observation)['id'] ?? ''),
-            fn(array $petaId, array $sidikPerKunci) => $konteks->simpan(['nyeriKesadaranIdPerItem' => $petaId,
-                'nyeriKesadaranObservationIds' => array_values($petaId), 'nyeriKesadaranSidikPerItem' => $sidikPerKunci]),
+            fn(array $petaIdObservationNyeriKesadaran, array $sidikPerKunci) => $konteks->simpan(['nyeriKesadaranIdPerItem' => $petaIdObservationNyeriKesadaran,
+                'nyeriKesadaranObservationIds' => array_values($petaIdObservationNyeriKesadaran), 'nyeriKesadaranSidikPerItem' => $sidikPerKunci]),
             (array) $konteks->satuSehat('nyeriKesadaranSidikPerItem', []));
 
         if ($hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'] === 0) {
@@ -129,9 +129,9 @@ class NyeriKesadaranRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Semua nyeri & kesadaran sudah terkirim.' . $catatanDilewati);
         }
 
-        $pesan = 'Nyeri & kesadaran terkirim (' . $this->ringkasPerItem($hasilPerItem, 'observation') . ').' . $catatanDilewati;
+        $pesanHasilKirimNyeriKesadaran = 'Nyeri & kesadaran terkirim (' . $this->ringkasPerItem($hasilPerItem, 'observation') . ').' . $catatanDilewati;
 
-        return $skalaDilewati === [] ? HasilKirim::sukses($pesan) : HasilKirim::peringatan($pesan);
+        return $skalaDilewati === [] ? HasilKirim::sukses($pesanHasilKirimNyeriKesadaran) : HasilKirim::peringatan($pesanHasilKirimNyeriKesadaran);
     }
 
     /** Kode utama Observation (LOINC/SNOMED) untuk kunci peta per item. */
@@ -147,17 +147,17 @@ class NyeriKesadaranRj extends LangkahKirim
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $data = $konteks->dataKunjungan;
-        $barisList = [];
+        $dataKunjunganRj = $konteks->dataKunjungan;
+        $pratinjauNyeriKesadaranList = [];
 
-        foreach (NyeriOptions::daftarEntri($data['penilaian']['nyeri'] ?? []) as $urutan => $entriNyeri) {
+        foreach (NyeriOptions::daftarEntri($dataKunjunganRj['penilaian']['nyeri'] ?? []) as $urutanEntriNyeri => $entriNyeri) {
             $nodeNyeri = $entriNyeri['nyeri'] ?? [];
             $kodeSkala = (string) ($nodeNyeri['nyeriMetode']['nyeriMetode'] ?? '');
             $skor = $nodeNyeri['nyeriMetode']['nyeriMetodeScore'] ?? null;
             $akanTerkirim = C03ObservationNyeriKesadaran::nyeri($entriNyeri) !== [];
 
-            $barisList[] = [
-                'label' => 'Nyeri ' . ($urutan + 1) . ($kodeSkala !== '' ? ' (' . $kodeSkala . ')' : ''),
+            $pratinjauNyeriKesadaranList[] = [
+                'label' => 'Nyeri ' . ($urutanEntriNyeri + 1) . ($kodeSkala !== '' ? ' (' . $kodeSkala . ')' : ''),
                 'nilai' => $akanTerkirim
                     ? 'skor ' . $skor
                     : ($kodeSkala !== '' && !C03ObservationNyeriKesadaran::skalaDidukung($kodeSkala)
@@ -168,22 +168,22 @@ class NyeriKesadaranRj extends LangkahKirim
         }
 
         // Sama dengan kirim(): kesadaran pemeriksaan (AVPU) dulu, skrining sebagai cadangan.
-        $kesadaran = $this->kesadaran($data);
+        $kesadaran = $this->kesadaran($dataKunjunganRj);
         if ($kesadaran !== '') {
-            $barisList[] = ['label' => 'Tingkat kesadaran', 'nilai' => $kesadaran, 'ket' => ''];
+            $pratinjauNyeriKesadaranList[] = ['label' => 'Tingkat kesadaran', 'nilai' => $kesadaran, 'ket' => ''];
         }
 
-        return $barisList;
+        return $pratinjauNyeriKesadaranList;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
-        $data = $konteks->dataKunjungan;
+        $dataKunjunganRj = $konteks->dataKunjungan;
         $jumlahTerkirim = count((array) $konteks->satuSehat('nyeriKesadaranObservationIds', []));
 
         $nyeriSiap = 0;
         $nyeriDilewati = 0;
-        foreach (NyeriOptions::daftarEntri($data['penilaian']['nyeri'] ?? []) as $entriNyeri) {
+        foreach (NyeriOptions::daftarEntri($dataKunjunganRj['penilaian']['nyeri'] ?? []) as $entriNyeri) {
             if (C03ObservationNyeriKesadaran::nyeri($entriNyeri) !== []) {
                 $nyeriSiap++;
                 continue;
@@ -195,7 +195,7 @@ class NyeriKesadaranRj extends LangkahKirim
                 $nyeriDilewati++;
             }
         }
-        $adaKesadaran = $this->kesadaran($data) !== '';
+        $adaKesadaran = $this->kesadaran($dataKunjunganRj) !== '';
 
         $catatanList = [];
         if ($nyeriSiap > 0 || $adaKesadaran) {

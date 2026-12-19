@@ -120,14 +120,14 @@ final class AntreanSatuSehat
             self::PEMICU_RJ[$pemicu],
             fn(string $langkahKirim) => $dataKunjungan === null || self::adaDataLangkah($langkahKirim, $dataKunjungan, $pemicu),
         ));
-        $jeda = 0;
+        $jedaDetik = 0;
         if ($dataKunjungan === null || blank($dataKunjungan['satusehat']['encounterId'] ?? '')) {
             array_unshift($langkahList, 'encounter');
-            $jeda = self::JEDA_SESUDAH_ENCOUNTER;
+            $jedaDetik = self::JEDA_SESUDAH_ENCOUNTER;
         }
 
         foreach ($langkahList as $langkahKirim) {
-            $tundaDetik = $langkahKirim === 'encounter' ? 0 : $jeda + (self::JEDA_TAMBAHAN[$langkahKirim] ?? 0);
+            $tundaDetik = $langkahKirim === 'encounter' ? 0 : $jedaDetik + (self::JEDA_TAMBAHAN[$langkahKirim] ?? 0);
             if (!self::jadwalkanKirimRj($rjNo, $langkahKirim, $tundaDetik)) {
                 // Redis mati: berhenti — mencoba langkah berikutnya hanya menambah tunggu koneksi.
                 return false;
@@ -154,10 +154,10 @@ final class AntreanSatuSehat
     /** "Tidak ada alergi" (kode dipaksa 716186003 oleh normalisasi) atau "Ya" yang alergennya sudah terisi. */
     private static function alergiSiapTanpaCoding(array $dataKunjungan): bool
     {
-        $alergi = C10AllergyIntoleranceSnomed::normalisasi($dataKunjungan['anamnesa']['alergi'] ?? []);
+        $alergiPasienList = C10AllergyIntoleranceSnomed::normalisasi($dataKunjungan['anamnesa']['alergi'] ?? []);
 
-        return ($alergi['adaAlergi'] ?? '') !== 'Ya'
-            || !empty($alergi['alergenList'])
-            || trim((string) ($alergi['snomedCode'] ?? '')) !== '';
+        return ($alergiPasienList['adaAlergi'] ?? '') !== 'Ya'
+            || !empty($alergiPasienList['alergenList'])
+            || trim((string) ($alergiPasienList['snomedCode'] ?? '')) !== '';
     }
 }

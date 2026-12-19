@@ -183,7 +183,7 @@ Status antara RJ (`arrived → in-progress`): arrived = `rjDate`; in-progress = 
 (dijepit ≥ rjDate). TaskId4 kosong → kartu hanya mengirim arrived (tombol jadi "Kirim Masuk Ruang");
 Finish melengkapi in-progress dengan cadangan rjDate + toast peringatan. Status pengunjung baru/lama:
 `App\Support\Terminologi\B01EncounterNovelty::rawatJalan()` dari JSON (`passStatus`, `kunjunganId`, `postInap`),
-tersimpan di `satusehat.kebaruan`, dipasang `EncounterTrait::pasangKebaruan()` saat create & finish.
+tersimpan di `satusehat.statusPasienBaruLama` (key lama `kebaruan` dibaca cadangan), dipasang `EncounterTrait::pasangStatusPasienBaruLama()` saat create & finish.
 `buildBaseEncounterPayload()` kini MELEMPAR bila `encounterId` kosong (cadangan uniqid() dibuang).
 
 Status antara UGD (`arrived → triaged → in-progress`): triaged = `screening.tanggalPelayanan`
