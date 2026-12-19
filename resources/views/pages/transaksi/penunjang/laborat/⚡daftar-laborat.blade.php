@@ -7,6 +7,7 @@ use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
+use App\Services\SatuSehat\Kirim\Rj\LabRj;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait;
@@ -194,6 +195,24 @@ new class extends Component {
     public function rows()
     {
         return $this->baseQuery()->paginate($this->itemsPerPage);
+    }
+
+    /**
+     * Status SATUSEHAT paket lab RJ di halaman aktif (checkup_no → kode/label/keterangan).
+     * Gagal membaca (JSON rusak, DB sibuk) → kosong: daftar tetap tampil tanpa badge.
+     */
+    #[Computed]
+    public function statusSatuSehatList(): array
+    {
+        $nomorPaketList = collect($this->rows->items())
+            ->filter(fn($row) => strtoupper((string) ($row->checkup_rjri ?? '')) === 'RJ')
+            ->pluck('checkup_no')->all();
+        try {
+            return app(LabRj::class)->statusPaketList($nomorPaketList);
+        } catch (\Throwable $e) {
+            report($e);
+            return [];
+        }
     }
 
 };
@@ -455,6 +474,23 @@ new class extends Component {
                                         <x-badge :variant="$statusVariant">
                                             {{ $statusText }}
                                         </x-badge>
+                                        @php
+                                            $statusSatuSehat = $this->statusSatuSehatList[trim((string) $row->checkup_no)] ?? null;
+                                            $varianSatuSehat = match ($statusSatuSehat['kode'] ?? '') {
+                                                'terkirim', 'dikoreksi' => 'success',
+                                                'perluKoreksi', 'perluBatal' => 'warning',
+                                                'menungguTtd' => 'info',
+                                                default => 'gray',
+                                            };
+                                        @endphp
+                                        @if ($statusSatuSehat)
+                                            <div class="mt-2" title="{{ $statusSatuSehat['keterangan'] }}">
+                                                <div class="text-xs text-muted dark:text-gray-400">SATUSEHAT</div>
+                                                <x-badge :variant="$varianSatuSehat">
+                                                    {{ $statusSatuSehat['label'] }}
+                                                </x-badge>
+                                            </div>
+                                        @endif
                                     </td>
 
                                     {{-- AKSI --}}

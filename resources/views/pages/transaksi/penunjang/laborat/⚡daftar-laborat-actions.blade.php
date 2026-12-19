@@ -10,6 +10,8 @@ use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Services\SatuSehat\AntreanSatuSehat;
+use App\Services\SatuSehat\Kirim\Rj\LabRj;
+use App\Support\PenanggungJawabPenunjang;
 
 new class extends Component {
     use WithRenderVersioningTrait;
@@ -29,6 +31,9 @@ new class extends Component {
 
     // Transaksi induk (RJ/UGD/RI) sudah pulang/ditutup/transfer → tombol batal di-disable.
     public bool $indukTerkunci = false;
+
+    // TTD-E dokter penanggung jawab paket (pola perwakilan, seperti radiologi).
+    public ?string $kodeDokterPenanggungJawab = null;
     public string $indukTerkunciAlasan = '';
 
     // -- Tab Badge Counts --
@@ -95,7 +100,7 @@ new class extends Component {
      * ======================= */
     private function loadHeader(): void
     {
-        $header = DB::table('lbtxn_checkuphdrs as a')->join('rsmst_pasiens as c', 'a.reg_no', '=', 'c.reg_no')->leftJoin('rsmst_doctors as f', 'a.dr_id', '=', 'f.dr_id')->select('a.checkup_no', DB::raw("to_char(a.checkup_date,'dd/mm/yyyy hh24:mi:ss') as checkup_date"), 'a.reg_no', 'c.reg_name', 'c.sex', DB::raw("to_char(c.birth_date,'dd/mm/yyyy') as birth_date"), 'c.address', 'a.dr_id', 'f.dr_name', 'a.emp_id', 'a.checkup_status', 'a.status_rjri', 'a.ref_no', 'a.checkup_kesimpulan')->where('a.checkup_no', $this->checkupNo)->first();
+        $header = DB::table('lbtxn_checkuphdrs as a')->join('rsmst_pasiens as c', 'a.reg_no', '=', 'c.reg_no')->leftJoin('rsmst_doctors as f', 'a.dr_id', '=', 'f.dr_id')->select('a.checkup_no', DB::raw("to_char(a.checkup_date,'dd/mm/yyyy hh24:mi:ss') as checkup_date"), 'a.reg_no', 'c.reg_name', 'c.sex', DB::raw("to_char(c.birth_date,'dd/mm/yyyy') as birth_date"), 'c.address', 'a.dr_id', 'f.dr_name', 'a.emp_id', 'a.checkup_status', 'a.status_rjri', 'a.ref_no', 'a.checkup_kesimpulan', 'a.ttd_validasi_nama', 'a.ttd_validasi_kode', 'a.dr_penanggung_jawab_id', 'a.dr_penanggung_jawab_nama', DB::raw("to_char(a.ttd_validasi_waktu,'dd/mm/yyyy hh24:mi:ss') as ttd_validasi_waktu"))->where('a.checkup_no', $this->checkupNo)->first();
 
         $this->headerData = $header ? (array) $header : [];
         $this->evaluasiIndukTerkunci();
@@ -242,6 +247,157 @@ new class extends Component {
         return [$itemList->count(), $kosong];
     }
 
+    /* =======================
+     | TTD-E DOKTER PENANGGUNG JAWAB (perwakilan) — petugas lab memilih dokter PJ paket ini; tersimpan
+     | dr_penanggung_jawab_id + _nama. Belum dipilih → dokter aktif pertama Poli Laboratorium (perilaku lama).
+     * ======================= */
+    protected function rules(): array
+    {
+        return ['kodeDokterPenanggungJawab' => 'required|string|max:20'];
+    }
+
+    protected function messages(): array
+    {
+        return ['kodeDokterPenanggungJawab.required' => ':attribute wajib dipilih.'];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return ['kodeDokterPenanggungJawab' => 'Dokter penanggung jawab'];
+    }
+
+    public function daftarDokterPenanggungJawab(): \Illuminate\Support\Collection
+    {
+        return PenanggungJawabPenunjang::daftarDokter(PenanggungJawabPenunjang::POLI_LABORATORIUM);
+    }
+
+    /**
+     * Simpan Hasil (C → H) TIDAK langsung menyimpan: dialog TTD-E dibuka dulu (pola TTD perwakilan
+     * Telaah apotek). Petugas lab memilih dokter penanggung jawab → hasil disimpan, divalidasi atas
+     * nama petugas, dan di-TTD-E atas nama dokter itu dalam SATU transaksi → hasil terkunci.
+     */
+    private function bukaDialogTtdSimpanHasil(): void
+    {
+        $this->resetValidation();
+        $daftarDokter = $this->daftarDokterPenanggungJawab();
+        $this->kodeDokterPenanggungJawab = $daftarDokter->count() === 1 ? (string) $daftarDokter->first()->dr_id : null;
+        $this->dispatch('open-modal', name: 'lab-ttd-dokter-penanggung-jawab');
+    }
+
+    public function tutupTtdDokterPenanggungJawab(): void
+    {
+        $this->dispatch('close-modal', name: 'lab-ttd-dokter-penanggung-jawab');
+        $this->reset('kodeDokterPenanggungJawab');
+    }
+
+    public function simpanHasilDenganTtd(): void
+    {
+        if (!$this->isAllowedRole()) {
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak memiliki akses.');
+            return;
+        }
+        $this->validate();
+        $dokter = $this->daftarDokterPenanggungJawab()->firstWhere('dr_id', $this->kodeDokterPenanggungJawab);
+        if (!$dokter) {
+            $this->addError('kodeDokterPenanggungJawab', 'Dokter tidak ada di daftar dokter Laboratorium aktif.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($dokter) {
+                $hdr = DB::table('lbtxn_checkuphdrs')->where('checkup_no', $this->checkupNo)->lockForUpdate()->first();
+
+                if (!$hdr || $hdr->checkup_status !== 'C') {
+                    throw new \RuntimeException('Status sudah berubah, silakan refresh.');
+                }
+
+                $updateData = [
+                    'checkup_status' => 'H',
+                    // Validator hasil = petugas yang menekan TTD-E (kode dipakai SATUSEHAT sebagai performer).
+                    'ttd_validasi_nama' => auth()->user()->myuser_name,
+                    'ttd_validasi_kode' => auth()->user()->myuser_code,
+                    'ttd_validasi_waktu' => DB::raw('SYSDATE'),
+                    // Dokter penanggung jawab = TTD-E perwakilan (cetak + SATUSEHAT DiagnosticReport).
+                    'dr_penanggung_jawab_id' => $dokter->dr_id,
+                    'dr_penanggung_jawab_nama' => $dokter->dr_name,
+                ];
+
+                // Set waktu_masuk_pelayanan dari checkup_date jika belum ada
+                if (empty($hdr->waktu_masuk_pelayanan)) {
+                    $updateData['waktu_masuk_pelayanan'] = DB::raw("TO_DATE(TO_CHAR(checkup_date,'dd/mm/yyyy hh24:mi:ss'),'dd/mm/yyyy hh24:mi:ss')");
+                }
+
+                // Set waktu_selesai_pelayanan
+                if (empty($hdr->waktu_selesai_pelayanan)) {
+                    $updateData['waktu_selesai_pelayanan'] = DB::raw('SYSDATE');
+                }
+
+                DB::table('lbtxn_checkuphdrs')->where('checkup_no', $this->checkupNo)->update($updateData);
+                $this->logKeParent((string) $hdr->status_rjri, $hdr->ref_no,
+                    "Simpan Hasil Lab + TTD-E Dokter PJ {$dokter->dr_name} (checkup {$this->checkupNo}), diwakilkan " . auth()->user()->myuser_name);
+            });
+
+            $this->tutupTtdDokterPenanggungJawab();
+            $this->loadHeader();
+            $this->dispatch('refresh-after-lab.saved');
+            $this->dispatch('toast', type: 'success', message: "Hasil LAB tersimpan & di-TTD-E atas nama {$dokter->dr_name}.");
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): hasil lab selesai → kirim paket lab kunjungan RJ.
+            // UGD/RI belum memakai model langkah — tetap lewat kartu modal.
+            if (strtoupper((string) ($this->headerData['status_rjri'] ?? '')) === 'RJ'
+                && !AntreanSatuSehat::jadwalkanPemicuRj((string) ($this->headerData['ref_no'] ?? ''), 'hasil-lab')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis lab ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Exception $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Buka Kunci (revisi) — hanya Manager ke atas (permission penunjang.laborat.bukaKunci). Hasil kembali
+     * ke status Proses (C) supaya bisa diperbaiki; TTD-E dokter & validator dicabut. TTD lama dicatat di
+     * log kunjungan induk (userLogs, kategori MR) — itu riwayatnya. Simpan Hasil berikutnya = TTD-E baru.
+     */
+    public function bukaKunciHasilLab(): void
+    {
+        if (!auth()->user()?->can('penunjang.laborat.bukaKunci')) {
+            $this->dispatch('toast', type: 'error', message: 'Buka kunci hanya untuk Manager ke atas.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () {
+                $hdr = DB::table('lbtxn_checkuphdrs')->where('checkup_no', $this->checkupNo)->lockForUpdate()->first();
+                if (!$hdr || $hdr->checkup_status !== 'H') {
+                    throw new \RuntimeException('Hanya hasil yang sudah Selesai yang bisa dibuka kuncinya.');
+                }
+
+                DB::table('lbtxn_checkuphdrs')->where('checkup_no', $this->checkupNo)->update([
+                    'checkup_status' => 'C',
+                    'ttd_validasi_nama' => null,
+                    'ttd_validasi_kode' => null,
+                    'ttd_validasi_waktu' => null,
+                    'dr_penanggung_jawab_id' => null,
+                    'dr_penanggung_jawab_nama' => null,
+                ]);
+                $ttdLama = trim((string) ($hdr->dr_penanggung_jawab_nama ?? '')) ?: 'belum ada';
+                $validasiLama = trim((string) ($hdr->ttd_validasi_nama ?? '')) ?: '-';
+                $this->logKeParent((string) $hdr->status_rjri, $hdr->ref_no,
+                    "Buka Kunci Hasil Lab (checkup {$this->checkupNo}) — TTD-E lama: {$ttdLama}, validasi {$validasiLama} — dibuka " . auth()->user()->myuser_name);
+            });
+
+            $this->loadHeader();
+            $this->dispatch('refresh-after-lab.saved');
+            $this->dispatch('toast', type: 'success', message: 'Kunci dibuka. Perbaiki hasil lalu Simpan Hasil & TTD-E ulang.');
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Exception $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal buka kunci: ' . $e->getMessage());
+        }
+    }
+
     /** $tetapSimpan = true dari dialog konfirmasi "sebagian hasil kosong". */
     public function updateCheckupStatus(string $status, bool $tetapSimpan = false): void
     {
@@ -385,45 +541,7 @@ new class extends Component {
             }
             $this->itemHasilKosong = [];
             $this->dispatch('close-modal', name: 'konfirmasi-hasil-kosong');
-
-            try {
-                DB::transaction(function () {
-                    $hdr = DB::table('lbtxn_checkuphdrs')->where('checkup_no', $this->checkupNo)->lockForUpdate()->first();
-
-                    if (!$hdr || $hdr->checkup_status !== 'C') {
-                        throw new \RuntimeException('Status sudah berubah, silakan refresh.');
-                    }
-
-                    $updateData = ['checkup_status' => 'H'];
-
-                    // Set waktu_masuk_pelayanan dari checkup_date jika belum ada
-                    if (empty($hdr->waktu_masuk_pelayanan)) {
-                        $updateData['waktu_masuk_pelayanan'] = DB::raw("TO_DATE(TO_CHAR(checkup_date,'dd/mm/yyyy hh24:mi:ss'),'dd/mm/yyyy hh24:mi:ss')");
-                    }
-
-                    // Set waktu_selesai_pelayanan
-                    if (empty($hdr->waktu_selesai_pelayanan)) {
-                        $updateData['waktu_selesai_pelayanan'] = DB::raw('SYSDATE');
-                    }
-
-                    DB::table('lbtxn_checkuphdrs')->where('checkup_no', $this->checkupNo)->update($updateData);
-                });
-
-                $this->loadHeader();
-                $this->dispatch('refresh-after-lab.saved');
-                $this->dispatch('toast', type: 'success', message: 'Proses hasil LAB sudah tersimpan.');
-
-                // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): hasil lab selesai → kirim paket lab kunjungan RJ.
-                // UGD/RI belum memakai model langkah — tetap lewat kartu modal.
-                if (strtoupper((string) ($this->headerData['status_rjri'] ?? '')) === 'RJ'
-                    && !AntreanSatuSehat::jadwalkanPemicuRj((string) ($this->headerData['ref_no'] ?? ''), 'hasil-lab')) {
-                    $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis lab ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
-                }
-            } catch (\RuntimeException $e) {
-                $this->dispatch('toast', type: 'error', message: $e->getMessage());
-            } catch (\Exception $e) {
-                $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan: ' . $e->getMessage());
-            }
+            $this->bukaDialogTtdSimpanHasil();
 
             return;
         }
@@ -511,6 +629,11 @@ new class extends Component {
                         'checkup_status' => 'P',
                         'waktu_masuk_pelayanan' => null,
                         'waktu_selesai_pelayanan' => null,
+                        'ttd_validasi_nama' => null,
+                        'ttd_validasi_kode' => null,
+                        'ttd_validasi_waktu' => null,
+                        'dr_penanggung_jawab_id' => null,
+                        'dr_penanggung_jawab_nama' => null,
                     ]);
 
                 $this->logKeParent($statusRjri, $refNo, 'Batal Transaksi Lab (checkup ' . $this->checkupNo . ')');
@@ -605,6 +728,14 @@ new class extends Component {
             $this->loadSums();
             $this->dispatch('refresh-after-lab.saved');
             $this->dispatch('toast', type: 'success', message: 'Pendaftaran lab dibatalkan.');
+
+            // SATUSEHAT: paket ini pernah terkirim (Batal Transaksi H→P lalu Batal Pendaftaran) → laporannya dicabut
+            // lewat antrean (LabRj: SR revoked, DR/Observation/Specimen entered-in-error).
+            if (strtoupper((string) ($this->headerData['status_rjri'] ?? '')) === 'RJ'
+                && (app(LabRj::class)->statusPaketList([$this->checkupNo])[trim((string) $this->checkupNo)]['kode'] ?? '') === 'perluBatal'
+                && !AntreanSatuSehat::jadwalkanPemicuRj((string) ($this->headerData['ref_no'] ?? ''), 'hasil-lab')) {
+                $this->dispatch('toast', type: 'warning', message: 'Pembatalan lab di SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tab Capaian SATUSEHAT.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -852,6 +983,40 @@ new class extends Component {
                                     <livewire:pages::transaksi.penunjang.laborat.pemeriksaan-laborat :checkupNo="$checkupNo"
                                         :sex="$headerData['sex'] ?? 'L'" :labStatus="$labStatus"
                                         wire:key="tab-pemeriksaan-laborat-{{ $checkupNo }}" />
+
+                                    {{-- TTD-E hasil (pola status TTD modul dokumen, selaras Hasil Bacaan radiologi):
+                                         Proses → Belum TTD (TTD-E lewat dialog Simpan Hasil); Selesai → terkunci,
+                                         Buka Kunci hanya Manager ke atas. --}}
+                                    @if (in_array($labStatus, ['C', 'H'], true))
+                                        <div class="p-3 mt-4 space-y-1.5 border rounded-xl border-hairline bg-surface-soft dark:border-gray-700 dark:bg-gray-800/40">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="text-xs font-medium text-muted dark:text-gray-400">TTD-E Dokter Penanggung Jawab</span>
+                                                @if ($labStatus === 'H')
+                                                    <span class="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><x-ikon nama="kunci" ukuran="w-3.5 h-3.5" /> Terkunci</span>
+                                                @endif
+                                            </div>
+                                            @if ($labStatus === 'H' && !empty($headerData['dr_penanggung_jawab_id']))
+                                                <p class="text-sm"><x-modul-dokumen.status-ttd :nama="$headerData['dr_penanggung_jawab_nama']" /></p>
+                                                @if (!empty($headerData['ttd_validasi_nama']))
+                                                    <p class="text-xs text-muted dark:text-gray-400">diwakilkan / validasi {{ $headerData['ttd_validasi_nama'] }} · {{ $headerData['ttd_validasi_waktu'] }}</p>
+                                                @endif
+                                            @elseif ($labStatus === 'H')
+                                                <p class="text-sm italic text-muted dark:text-gray-400">Data lama tanpa TTD-E (cetak memakai dokter Laboratorium bawaan)</p>
+                                            @else
+                                                <p class="text-sm"><x-modul-dokumen.status-ttd nama="" /></p>
+                                                <p class="text-xs text-muted dark:text-gray-400">TTD-E dilakukan saat klik <span class="font-semibold">Simpan Hasil Laboratorium</span>.</p>
+                                            @endif
+                                            @if ($labStatus === 'H')
+                                                @can('penunjang.laborat.bukaKunci')
+                                                    <x-confirm-button variant="warning-soft" action="bukaKunciHasilLab()" title="Buka Kunci Hasil Lab"
+                                                        message="Buka kunci hasil ini? Status kembali Proses, TTD-E dokter & validasi dicabut, lalu petugas menyimpan & TTD-E ulang. Dicatat di log kunjungan."
+                                                        confirmText="Ya, buka kunci" cancelText="Batal" class="text-xs">
+                                                        <x-ikon nama="buka-kunci" ukuran="w-3.5 h-3.5" /> Buka Kunci
+                                                    </x-confirm-button>
+                                                @endcan
+                                            @endif
+                                        </div>
+                                    @endif
                                 </div>
 
                                 {{-- TAB 2: PEMERIKSAAN LUAR --}}
@@ -995,6 +1160,56 @@ new class extends Component {
                 </div>
             </div>
 
+        </div>
+    </x-modal>
+
+    {{-- ═══ MODAL: TTD-E atas nama Dokter Penanggung Jawab Lab (perwakilan) ═══ --}}
+    {{-- Dialog TTD-E saat Simpan Hasil (pola TTD perwakilan Telaah apotek) --}}
+    <x-modal name="lab-ttd-dokter-penanggung-jawab" size="lg" focusable>
+        <div>
+            <x-modul-dokumen.header judul="Simpan Hasil & TTD-E" :jalur="$headerData['status_rjri'] ?? null" tutup="tutupTtdDokterPenanggungJawab"
+                ikon="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z">
+                No. Lab: <span class="font-mono font-semibold">{{ $checkupNo ?: '-' }}</span>
+                &middot; {{ $headerData['reg_no'] ?? '' }} &middot; {{ $headerData['reg_name'] ?? '' }}
+            </x-modul-dokumen.header>
+
+            <div class="p-6 space-y-4">
+                <x-modul-dokumen.banner jenis="terkunci">
+                    Setelah TTD-E, hasil terkunci. Revisi hanya lewat Buka Kunci oleh Manager ke atas.
+                </x-modul-dokumen.banner>
+
+                <div>
+                    <x-input-label value="Dokter Penanggung Jawab" required />
+                    <div class="mt-1">
+                        <x-select-input wire:model="kodeDokterPenanggungJawab" class="w-full" :error="$errors->has('kodeDokterPenanggungJawab')">
+                            <option value="">— Pilih dokter —</option>
+                            @foreach ($this->daftarDokterPenanggungJawab() as $dokterLab)
+                                <option value="{{ $dokterLab->dr_id }}">{{ $dokterLab->dr_name }}</option>
+                            @endforeach
+                        </x-select-input>
+                    </div>
+                    <x-input-error :messages="$errors->get('kodeDokterPenanggungJawab')" class="mt-1" />
+                </div>
+
+                <p class="text-sm">
+                    <span class="text-muted dark:text-gray-400">Diwakilkan / validasi oleh:</span>
+                    <span class="font-medium text-ink dark:text-gray-200">{{ auth()->user()->myuser_name ?? '-' }}</span>
+                </p>
+
+                @if (($headerData['status_rjri'] ?? '') === 'RJ')
+                    <p class="text-xs text-muted dark:text-gray-400">
+                        Laporan hasil lab dikirim ke SATUSEHAT atas nama dokter ini (Practitioner dari master dokter).
+                    </p>
+                @endif
+
+                <div class="flex justify-end gap-2 pt-4 border-t border-hairline-soft dark:border-gray-800">
+                    <x-secondary-button type="button" wire:click="tutupTtdDokterPenanggungJawab"><x-ikon nama="batal" /> Batal</x-secondary-button>
+                    <x-primary-button type="button" wire:click="simpanHasilDenganTtd" wire:loading.attr="disabled" wire:target="simpanHasilDenganTtd">
+                        <span wire:loading.remove wire:target="simpanHasilDenganTtd" class="flex items-center gap-1.5"><x-ikon nama="ttd" /> TTD-E &amp; Simpan Hasil</span>
+                        <span wire:loading wire:target="simpanHasilDenganTtd" class="flex items-center gap-1.5"><x-loading /> Menyimpan...</span>
+                    </x-primary-button>
+                </div>
+            </div>
         </div>
     </x-modal>
 

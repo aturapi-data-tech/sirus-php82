@@ -44,7 +44,8 @@ nomor berikutnya, tambahkan barisnya di bawah, dan pasang blok keterangan `┌�
 | `C09ConditionKondisiPulang` | Condition | Kondisi saat meninggalkan RS |
 | `C10AllergyIntoleranceSnomed` | AllergyIntolerance | Kode SNOMED alergen dan "tidak ada alergi" (716186003) |
 | `C11ClinicalImpressionPrognosis` | ClinicalImpression | Pilihan prognosis EMR → SNOMED |
-| **D. Penunjang** | | *(belum ada; kandidat: jenis specimen per pemeriksaan lab)* |
+| **D. Penunjang** | | |
+| `D01SpecimenJenisLab` | Specimen | Jenis spesimen lab (SNOMED) dari master item `lbmst_clabitems.spesimen_kode` (kosong = darah); metode tusuk hanya untuk darah/serum/plasma |
 | **E. Obat** | | |
 | `E01MedicationKfa` | Medication | Obat non-racikan e-resep → kode KFA dari master obat |
 | `E02MedicationCompoundKfa` | Medication | Racikan e-resep → `ingredient[]` KFA per bahan |

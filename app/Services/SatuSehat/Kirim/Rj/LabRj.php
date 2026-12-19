@@ -9,14 +9,26 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │               → lbtxn_checkupdtls (lab_result) → lbmst_clabitems (loinc_code, unit_desc, unit_convert)
 // │               — DB, bukan JSON EMR. Satu paket = SR + Specimen + DR; tiap item ber-LOINC berhasil = 1 Observation.
 // │ Menunjuk ke : Patient · Encounter · Practitioner (pengirim) · PJ Laboratorium (performer SR)
+// │               · validator hasil lbtxn_checkuphdrs.ttd_validasi_kode (performer Observation, cadangan dokter poli)
+// │               · dokter PJ paket dr_penanggung_jawab_id (TTD-E; belum → dokter aktif pertama Poli Lab):
+// │                 performer ServiceRequest & DiagnosticReport
 // │ Urutan kirim: sesudah medication-dispense; sebelum radiologi
 // │ Simpan key  : satusehat.labServiceRequestIds · labSpecimenIds · labObservationIds · labDiagnosticReportIds
 // │               · labKirim (indeks per paket `{rjNo}-{checkupNo}` → sr/sp/obs/dr, lihat PenunjangKirimTrait)
 // │ Dipakai oleh: kartu umum (modal SATUSEHAT RJ)
 // │ Catatan     : item tanpa LOINC DILEWATI tapi dihitung (pratinjau + pesan). ASUMSI MVP: code panel SR/DR
-// │               LOINC generik 26436-6, Specimen darah (SNOMED 119297000) metode puncture.
+// │               LOINC generik 26436-6. Specimen: SATU PER JENIS per paket, jenis dari master item
+// │               lbmst_clabitems.spesimen_kode (kosong → darah 119297000, lihat App\Support\Terminologi\D01SpecimenJenisLab);
+// │               Observation menunjuk Specimen jenisnya.
+// │               Indeks: labKirim.{paket}.spPerJenis {kodeSnomed → id}; 'sp' lama = darah.
+// │               Hanya paket H (sudah TTD-E). KOREKSI: indeks obsSidik {clabitem_id → sidik isi}; paket terkirim yang
+// │               berubah sesudah Buka Kunci / Batal Transaksi → TTD-E ulang → Observation berubah PUT 'corrected', item
+// │               baru POST, item hilang 'entered-in-error' (obsBatal), DR PUT 'corrected'. Diterima staging 2026-12-19.
+// │               Ganti Dokter PJ saat TTD-E ulang (pjSidik) → DR PUT 'corrected' walau nilai sama; SR & Obs tetap.
+// │               BATAL (F) sesudah terkirim: SR 'revoked', DR/Observation/Specimen 'entered-in-error' (dibatalkan).
 // └─────────────────────────────────────────────────────────────────────────
 
+use App\Support\IhsPetugas;
 use App\Http\Traits\SATUSEHAT\DiagnosticReportTrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
 use App\Http\Traits\SATUSEHAT\PenunjangKirimTrait;
@@ -29,6 +41,8 @@ use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\HasilLab;
 use App\Support\PenanggungJawabPenunjang;
+use App\Support\OracleLob;
+use App\Support\Terminologi\D01SpecimenJenisLab;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -80,11 +94,18 @@ class LabRj extends LangkahKirim
 
         // performer ServiceRequest = dokter penanggung jawab unit penunjang. Array kosong bila dr_uuid-nya
         // belum diisi; ServiceRequestTrait lalu memakai dokter pengirim sebagai pengganti.
-        $penanggungJawab = PenanggungJawabPenunjang::practitionerRef(PenanggungJawabPenunjang::POLI_LABORATORIUM);
 
         $paketList = $this->paketSelesai($noKunjungan, false);
-        if ($paketList->isEmpty()) {
-            throw new \DomainException('Tidak ada hasil lab (paket selesai) untuk dikirim.');
+        $nodeSatuSehat = $this->nodeSatuSehat($konteks);
+        $indeks = $this->indeksKirim($nodeSatuSehat, 'labKirim');
+        // Paket yang DIBATALKAN (F) sesudah terkirim — laporannya dicabut dari SATUSEHAT.
+        $paketBatalList = $this->paketBatalTerkirim($noKunjungan, $indeks);
+        if ($paketList->isEmpty() && $paketBatalList === []
+            && collect($indeks)->contains(fn($entri) => !empty(((array) $entri)['dibatalkan']))) {
+            return HasilKirim::sudahTerkirim('Paket lab kunjungan ini sudah dibatalkan di SATUSEHAT.');
+        }
+        if ($paketList->isEmpty() && $paketBatalList === []) {
+            throw new \DomainException('Tidak ada hasil lab yang sudah di-TTD-E (status Selesai) untuk dikirim.');
         }
 
         $idPerKey = [];
@@ -99,8 +120,6 @@ class LabRj extends LangkahKirim
         // Sebelum RuleNumber 10432 identifier DiagnosticReport TANPA akhiran. Record yang sudah terkirim memakai
         // system lama itu, jadi pemulihan mencoba keduanya — kalau tidak, DR lama tak ketemu lalu dibuatkan DR KEDUA.
         $sistemDiagnosticReportLama = "http://sys-ids.kemkes.go.id/diagnostic/{$organizationId}";
-        $nodeSatuSehat = $this->nodeSatuSehat($konteks);
-        $indeks = $this->indeksKirim($nodeSatuSehat, 'labKirim');
         $pulihkan = $this->perluPulihIndeks($nodeSatuSehat, 'labKirim', ['labServiceRequestIds', 'labDiagnosticReportIds']);
 
         $jumlahTanpaLoinc = 0;
@@ -110,13 +129,61 @@ class LabRj extends LangkahKirim
         $tuntas = 0;              // paket yang memang sudah lengkap — dilewati tanpa memanggil API
         $gagalServiceRequest = 0; // ServiceRequest tak terbentuk → paket ini tak bisa dilanjut
         $takTerpetakan = 0;       // paket yang daftar Observation-nya tak bisa dipulihkan (pencarian gagal)
+        $dikoreksi = 0;           // paket terkirim yang isinya berubah (Buka Kunci / Batal Transaksi → TTD-E ulang) → PUT
+        $jumlahObservationDikoreksi = 0;
+        $jumlahObservationDibatalkan = 0;
+        $dibatalkan = 0;
+        $jumlahPenanggungJawabBerganti = 0;          // paket F yang laporannya dicabut dari SATUSEHAT putaran ini
 
         try {
+            // 0) Pembatalan: SR → revoked; DR, Observation, Specimen → entered-in-error. Tiap id yang selesai dicatat
+            //    (batalSelesai) supaya percobaan ulang sesudah galat tidak mengulang dari awal.
+            foreach ($paketBatalList as $kunciOrder) {
+                $entri = (array) $indeks[$kunciOrder];
+                $daftarBatal = [];
+                if (filled($entri['dr'] ?? null)) {
+                    $daftarBatal[] = ['DiagnosticReport', (string) $entri['dr'], 'entered-in-error'];
+                }
+                $observationList = array_unique(array_merge(array_values((array) ($entri['obsPerItem'] ?? [])), (array) ($entri['obs'] ?? [])));
+                foreach ($observationList as $idObservation) {
+                    $daftarBatal[] = ['Observation', (string) $idObservation, 'entered-in-error'];
+                }
+                $specimenList = array_unique(array_filter(array_merge(array_values((array) ($entri['spPerJenis'] ?? [])), [(string) ($entri['sp'] ?? '')])));
+                foreach ($specimenList as $idSpecimen) {
+                    $daftarBatal[] = ['Specimen', (string) $idSpecimen, 'entered-in-error'];
+                }
+                if (filled($entri['sr'] ?? null)) {
+                    $daftarBatal[] = ['ServiceRequest', (string) $entri['sr'], 'revoked'];
+                }
+                foreach ($daftarBatal as [$resource, $idSatuSehat, $statusBaru]) {
+                    if (in_array("{$resource}/{$idSatuSehat}", (array) ($indeks[$kunciOrder]['batalSelesai'] ?? []), true)) {
+                        continue;
+                    }
+                    $this->ubahStatusResource($resource, $idSatuSehat, $statusBaru);
+                    $indeks[$kunciOrder]['batalSelesai'][] = "{$resource}/{$idSatuSehat}";
+                }
+                $indeks[$kunciOrder]['dibatalkan'] = now()->format('d/m/Y H:i:s');
+                // Id yang dicabut dikeluarkan dari daftar id kunjungan (dipakai hitungan Capaian); jejaknya tetap di indeks.
+                $idDicabutList = array_map(fn($baris) => $baris[1], $daftarBatal);
+                foreach (self::KEY_ID_LIST as $keyIdList) {
+                    $idPerKey[$keyIdList] = array_values(array_diff((array) ($idPerKey[$keyIdList] ?? []), $idDicabutList));
+                }
+                $dibatalkan++;
+            }
+
             foreach ($paketList as $paket) {
                 $nomorPaket = trim((string) $paket->checkup_no);
                 $waktu = $this->sumberDataRj->tanggal((string) ($paket->checkup_date ?? ($data['rjDate'] ?? '')), "Tanggal pemeriksaan lab paket {$nomorPaket}")->toIso8601String();
 
                 $itemList = $this->itemPaket($paket->checkup_no);
+                // performer hasil = petugas yang memvalidasi (TTD Simpan Hasil); belum TTD / belum ber-IHS → dokter poli.
+                $ihsPelaksana = IhsPetugas::dariKodeUser((string) ($paket->ttd_validasi_kode ?? '')) ?: $ihsDokter;
+                // Dokter penanggung jawab paket (TTD-E; belum dipilih → dokter aktif pertama Poli Laboratorium):
+                // performer ServiceRequest & DiagnosticReport. dr_uuid kosong → SR tanpa performer, DR → pelaksana.
+                $dokterPenanggungJawab = PenanggungJawabPenunjang::dokterPaketLab($nomorPaket);
+                $ihsPenanggungJawab = trim((string) ($dokterPenanggungJawab->dr_uuid ?? ''));
+                $penanggungJawab = $ihsPenanggungJawab === '' ? []
+                    : ['reference' => "Practitioner/{$ihsPenanggungJawab}", 'display' => (string) ($dokterPenanggungJawab->dr_name ?? '')];
                 $itemBerLoincList = $itemList->filter(fn($itemLab) => trim((string) ($itemLab->loinc_code ?? '')) !== '');
                 $jumlahTanpaLoinc += $itemList->count() - $itemBerLoincList->count();
                 if ($itemBerLoincList->isEmpty()) {
@@ -134,9 +201,42 @@ class LabRj extends LangkahKirim
                         ?? $this->cariIdLewatIdentifier('DiagnosticReport', $sistemDiagnosticReportLama, $kunciOrder));
                 }
 
+                // Item yang dikirim = item ber-LOINC yang hasilnya terisi; kunci = clabitem_id (stabil antar-kiriman).
+                $itemKirimPerKunci = [];
+                foreach ($itemBerLoincList as $itemLab) {
+                    if (trim((string) ($itemLab->lab_result ?? '')) !== '') {
+                        $itemKirimPerKunci[(string) $itemLab->clabitem_id] = $itemLab;
+                    }
+                }
+                $sidikSekarang = array_map(fn($itemLab) => $this->sidik($this->isiSidikItem($itemLab)), $itemKirimPerKunci);
+                $sidikLama = isset($indeks[$kunciOrder]['obsSidik']) ? (array) $indeks[$kunciOrder]['obsSidik'] : null;
+                // Dokter PJ ikut disidik di tingkat paket: ganti PJ saat TTD-E ulang → DR dikoreksi walau nilai sama.
+                $sidikPenanggungJawab = $this->sidikPenanggungJawab($dokterPenanggungJawab);
+                $sidikPenanggungJawabLama = $indeks[$kunciOrder]['pjSidik'] ?? null;
+                $penanggungJawabBerganti = $sidikPenanggungJawabLama !== null && $sidikPenanggungJawabLama !== $sidikPenanggungJawab;
+
+                // KOREKSI (Buka Kunci / Batal Transaksi lalu TTD-E ulang): paket yang SR & DR-nya sudah ada tetap
+                // diproses bila isinya berbeda dari sidik saat terakhir dikirim. Paket lama tanpa sidik → sidiknya
+                // dicatat sebagai patokan, TANPA PUT (aturan yang sama dengan LangkahKirim::kirimPerItem).
                 if ($this->orderTuntas($indeks, $kunciOrder, ['sr', 'dr'])) {
-                    $tuntas++;
-                    continue;
+                    $petaLama = (array) ($indeks[$kunciOrder]['obsPerItem'] ?? []);
+                    if ($petaLama === [] && $this->daftarIdKirim($indeks, $kunciOrder, 'obs') !== []) {
+                        $tuntas++;   // record sangat lama tanpa peta per item: tak bisa dibandingkan, dibiarkan
+                        continue;
+                    }
+                    if ($sidikPenanggungJawabLama === null) {
+                        $indeks[$kunciOrder]['pjSidik'] = $sidikPenanggungJawab;   // paket lama: patokan, tanpa PUT
+                    }
+                    if ($sidikLama === null) {
+                        $indeks[$kunciOrder]['obsSidik'] = array_intersect_key($sidikSekarang, $petaLama);
+                        $tuntas++;
+                        continue;
+                    }
+                    if (!$penanggungJawabBerganti
+                        && !$this->paketBerubah($petaLama, $sidikLama, $sidikSekarang, (array) ($indeks[$kunciOrder]['spPerJenis'] ?? []), $itemKirimPerKunci)) {
+                        $tuntas++;
+                        continue;
+                    }
                 }
 
                 $serviceRequestTersimpan = $this->idKirim($indeks, $kunciOrder, 'sr');
@@ -180,43 +280,92 @@ class LabRj extends LangkahKirim
                     $this->catatKirim($indeks, $kunciOrder, 'sr', $serviceRequestId);
                 }
 
-                // 2) Specimen — darah, venipuncture.
-                $specimenId = $this->idKirim($indeks, $kunciOrder, 'sp');
-                if (empty($specimenId)) {
-                    $specimen = $this->postSpecimen([
-                        'identifier' => ['system' => $sistemSpecimen, 'value' => $kunciOrder, 'assigner' => "Organization/{$organizationId}"],
+                $perubahanPaket = 0;   // item baru / dikoreksi / dibatalkan / spesimen baru di paket yang DR-nya sudah ada
+
+                // 2) Specimen — satu per JENIS spesimen item paket ini (urin, feses, darah, …).
+                //    Paket lama (sebelum per jenis) punya 'sp' tunggal = darah → dipakai lagi, tidak dikirim ulang.
+                $specimenPerJenis = (array) ($indeks[$kunciOrder]['spPerJenis'] ?? []);
+                $specimenLama = $this->idKirim($indeks, $kunciOrder, 'sp');
+                if ($specimenPerJenis === [] && filled($specimenLama)) {
+                    $specimenPerJenis[D01SpecimenJenisLab::BAWAAN] = $specimenLama;
+                }
+                $jenisSpesimenList = $itemBerLoincList
+                    ->filter(fn($itemLab) => trim((string) ($itemLab->lab_result ?? '')) !== '')
+                    ->map(fn($itemLab) => $this->jenisSpesimenItem($itemLab))
+                    ->unique()->values();
+                foreach ($jenisSpesimenList as $kodeSpesimen) {
+                    if (filled($specimenPerJenis[$kodeSpesimen] ?? null)) {
+                        continue;
+                    }
+                    // Darah memakai identifier lama (= kunci paket) supaya pemulihan record lama tetap cocok.
+                    $nilaiIdentifier = $kodeSpesimen === D01SpecimenJenisLab::BAWAAN ? $kunciOrder : "{$kunciOrder}-{$kodeSpesimen}";
+                    $payloadSpecimen = [
+                        'identifier' => ['system' => $sistemSpecimen, 'value' => $nilaiIdentifier, 'assigner' => "Organization/{$organizationId}"],
                         'status' => 'available', 'subject' => "Patient/{$ihsPasien}",
-                        'type' => ['system' => 'http://snomed.info/sct', 'code' => '119297000', 'display' => 'Blood specimen'],
-                        'collection' => ['collectedDateTime' => $waktu, 'method' => ['system' => 'http://snomed.info/sct', 'code' => '129300006', 'display' => 'Puncture - action']],
+                        'type' => D01SpecimenJenisLab::jenis($kodeSpesimen),
+                        'collection' => ['collectedDateTime' => $waktu, 'method' => D01SpecimenJenisLab::metode($kodeSpesimen)],
                         'receivedTime' => $waktu, 'request' => ["ServiceRequest/{$serviceRequestId}"],
-                    ]);
-                    $specimenId = $specimen['id'] ?? null;
-                    if (!empty($specimenId)) {
-                        $idPerKey['labSpecimenIds'][] = $specimenId;
-                        $this->catatKirim($indeks, $kunciOrder, 'sp', $specimenId);
+                    ];
+                    $specimen = $this->postSpecimen($payloadSpecimen);
+                    if (!empty($specimen['id'])) {
+                        $specimenPerJenis[$kodeSpesimen] = $specimen['id'];
+                        $idPerKey['labSpecimenIds'][] = $specimen['id'];
+                        $perubahanPaket++;   // jenis spesimen baru → DR (bila sudah ada) perlu dikoreksi
                     }
                 }
+                if ($specimenPerJenis !== []) {
+                    $indeks[$kunciOrder]['spPerJenis'] = $specimenPerJenis;
+                    $this->catatKirim($indeks, $kunciOrder, 'sp', $specimenPerJenis[D01SpecimenJenisLab::BAWAAN] ?? reset($specimenPerJenis));
+                }
 
-                // 3) Observation per item ber-LOINC, lewat peta per item: yang sudah terbentuk dilewati.
+                // 3) Observation per item, lewat peta per item + sidik:
+                //    - belum ada di peta → POST;
+                //    - sudah ada & sidik berubah (nilai/satuan/LOINC/spesimen) → PUT ke id yang sama, status 'corrected';
+                //    - ada di peta tapi tak ada lagi di paket (item dihapus / hasil dikosongkan) → 'entered-in-error'.
                 //    Data lama (daftar 'obs' tanpa peta) = dianggap lengkap, tidak dikirim ulang.
+                $drSudahAda = filled($this->idKirim($indeks, $kunciOrder, 'dr'));
+                $sidikTersimpan = (array) ($sidikLama ?? []);
                 $observationPaketList = $observationTersimpanList;
                 if (empty($observationPaketList) || $observationPerItem !== []) {
-                    foreach ($itemBerLoincList as $itemLab) {
-                        $hasilPemeriksaan = trim((string) ($itemLab->lab_result ?? ''));
-                        $kunciItem = (string) $itemLab->clabitem_id;
-                        if ($hasilPemeriksaan === '' || isset($observationPerItem[$kunciItem])) {
+                    foreach ($itemKirimPerKunci as $kunciItem => $itemLab) {
+                        $kunciItem = (string) $kunciItem;
+                        $payloadObservation = $this->payloadObservation(
+                            $itemLab, trim((string) $itemLab->lab_result), $ihsPasien, $encounterId, $ihsPelaksana, $waktu, $serviceRequestId,
+                            $specimenPerJenis[$this->jenisSpesimenItem($itemLab)] ?? null
+                        );
+                        if (isset($observationPerItem[$kunciItem])) {
+                            if ($sidikLama !== null && isset($sidikTersimpan[$kunciItem]) && $sidikTersimpan[$kunciItem] !== $sidikSekarang[$kunciItem]) {
+                                $this->perbaruiLewat($observationPerItem[$kunciItem],
+                                    fn() => $this->createObservation(['status' => 'corrected'] + $payloadObservation));
+                                $jumlahObservationDikoreksi++;
+                                $perubahanPaket++;
+                            }
+                            $sidikTersimpan[$kunciItem] = $sidikSekarang[$kunciItem];
+                            $indeks[$kunciOrder]['obsSidik'] = $sidikTersimpan;
                             continue;
                         }
-                        $observation = $this->createObservation($this->payloadObservation(
-                            $itemLab, $hasilPemeriksaan, $ihsPasien, $encounterId, $ihsDokter, $waktu, $serviceRequestId, $specimenId
-                        ));
+                        $observation = $this->createObservation($payloadObservation);
                         if (!empty($observation['id'])) {
                             $observationPerItem[$kunciItem] = $observation['id'];
+                            $sidikTersimpan[$kunciItem] = $sidikSekarang[$kunciItem];
                             // Dicatat SEGERA ke indeks: galat di item berikutnya tetap menyimpan yang ini.
                             $indeks[$kunciOrder]['obsPerItem'] = $observationPerItem;
+                            $indeks[$kunciOrder]['obsSidik'] = $sidikTersimpan;
                             $idPerKey['labObservationIds'][] = $observation['id'];
                             $jumlahObservation++;
+                            if ($drSudahAda) {
+                                $perubahanPaket++;   // item tambahan di paket yang laporannya sudah terkirim
+                            }
                         }
+                    }
+                    foreach (array_diff_key($observationPerItem, $itemKirimPerKunci) as $kunciItem => $idObservation) {
+                        $this->tandaiSalahEntri('Observation', (string) $idObservation);
+                        unset($observationPerItem[$kunciItem], $sidikTersimpan[$kunciItem]);
+                        $indeks[$kunciOrder]['obsBatal'][] = (string) $idObservation;
+                        $indeks[$kunciOrder]['obsPerItem'] = $observationPerItem;
+                        $indeks[$kunciOrder]['obsSidik'] = $sidikTersimpan;
+                        $jumlahObservationDibatalkan++;
+                        $perubahanPaket++;
                     }
                     $observationPaketList = array_values($observationPerItem);
                 }
@@ -224,26 +373,44 @@ class LabRj extends LangkahKirim
                 if (empty($observationPaketList)) {
                     continue;
                 }
-                $this->catatKirim($indeks, $kunciOrder, 'obs', $observationPaketList);
+                // Langsung ditulis (bukan catatKirim): daftar bisa MENYUSUT bila ada item yang dibatalkan.
+                $indeks[$kunciOrder]['obs'] = $observationPaketList;
 
-                // 4) DiagnosticReport — merangkum paket.
-                if (empty($this->idKirim($indeks, $kunciOrder, 'dr'))) {
-                    $diagnosticReport = $this->createDiagnosticReport([
-                        'identifier' => [['system' => $sistemDiagnosticReport, 'use' => 'official', 'value' => $kunciOrder]],
-                        'status' => 'final', 'categoryCode' => 'LAB', 'categoryDisplay' => 'Laboratory',
-                        'codeSystem' => 'http://loinc.org', 'code' => '26436-6', 'display' => 'Laboratory studies',
-                        'patientId' => $ihsPasien, 'encounterId' => $encounterId,
-                        'effectiveDate' => $waktu, 'issued' => $waktu,
-                        'performer' => ["Practitioner/{$ihsDokter}"],
-                        'specimen' => $specimenId ? ["Specimen/{$specimenId}"] : [],
-                        'observationIds' => $observationPaketList, 'basedOn' => [$serviceRequestId],
-                    ]);
+                // 4) DiagnosticReport — merangkum paket. Sudah ada & paket berubah → PUT, status 'corrected'.
+                $payloadDiagnosticReport = [
+                    'identifier' => [['system' => $sistemDiagnosticReport, 'use' => 'official', 'value' => $kunciOrder]],
+                    'status' => 'final', 'categoryCode' => 'LAB', 'categoryDisplay' => 'Laboratory',
+                    'codeSystem' => 'http://loinc.org', 'code' => '26436-6', 'display' => 'Laboratory studies',
+                    'patientId' => $ihsPasien, 'encounterId' => $encounterId,
+                    'effectiveDate' => $waktu, 'issued' => $waktu,
+                    'performer' => ['Practitioner/' . ($ihsPenanggungJawab ?: $ihsPelaksana)],
+                    // Hanya spesimen yang masih dipakai item paket (item urin dihapus → Specimen urin tak dicantumkan lagi).
+                    'specimen' => array_values(array_map(fn($idSpecimen) => "Specimen/{$idSpecimen}",
+                        array_intersect_key($specimenPerJenis, array_flip($jenisSpesimenList->all())))),
+                    'observationIds' => $observationPaketList, 'basedOn' => [$serviceRequestId],
+                ];
+                $idDiagnosticReport = $this->idKirim($indeks, $kunciOrder, 'dr');
+                $paketDikoreksi = false;
+                if (empty($idDiagnosticReport)) {
+                    $diagnosticReport = $this->createDiagnosticReport($payloadDiagnosticReport);
                     if (!empty($diagnosticReport['id'])) {
                         $idPerKey['labDiagnosticReportIds'][] = $diagnosticReport['id'];
                         $this->catatKirim($indeks, $kunciOrder, 'dr', $diagnosticReport['id']);
+                        $indeks[$kunciOrder]['pjSidik'] = $sidikPenanggungJawab;
                     }
+                } elseif ($perubahanPaket > 0 || $penanggungJawabBerganti) {
+                    $this->perbaruiLewat($idDiagnosticReport,
+                        fn() => $this->createDiagnosticReport(['status' => 'corrected'] + $payloadDiagnosticReport));
+                    $paketDikoreksi = true;
+                    $jumlahPenanggungJawabBerganti += $penanggungJawabBerganti ? 1 : 0;
+                    $indeks[$kunciOrder]['dikoreksi'] = now()->format('d/m/Y H:i:s');
+                    $indeks[$kunciOrder]['pjSidik'] = $sidikPenanggungJawab;
                 }
 
+                if ($paketDikoreksi) {
+                    $dikoreksi++;
+                    continue;
+                }
                 $sudahAdaSebagian ? $disusul++ : $paketBaru++;
             }
         } catch (\Throwable $exception) {
@@ -260,7 +427,11 @@ class LabRj extends LangkahKirim
         // Selalu disimpan (indeks juga) — record lama tak perlu dipulihkan lagi.
         $konteks->simpan($idPerKey + ['labKirim' => $indeks]);
 
-        if ($paketBaru === 0 && $disusul === 0 && $gagalServiceRequest === 0) {
+        $catatanBatal = $dibatalkan > 0 ? "{$dibatalkan} paket lab dibatalkan di SATUSEHAT" : '';
+        if ($paketBaru === 0 && $disusul === 0 && $dikoreksi === 0 && $gagalServiceRequest === 0 && $dibatalkan > 0 && $takTerpetakan === 0) {
+            return HasilKirim::sukses("{$catatanBatal}.");
+        }
+        if ($paketBaru === 0 && $disusul === 0 && $dikoreksi === 0 && $gagalServiceRequest === 0) {
             if ($takTerpetakan > 0) {
                 // Pencarian Observation lama gagal (jaringan/SATUSEHAT) — antrean/petugas mencoba lagi.
                 return HasilKirim::gagalSementara("{$takTerpetakan} paket lab belum bisa dilanjutkan: daftar observasi lama gagal dicari di SATUSEHAT — coba kirim lagi.");
@@ -284,9 +455,14 @@ class LabRj extends LangkahKirim
         $catatanDisusul = $disusul > 0 ? " — {$disusul} paket lama dilengkapi" : '';
         $catatanTuntas = $tuntas > 0 ? ", {$tuntas} sudah lengkap dilewati" : '';
         $catatanGagal = $gagalServiceRequest > 0 ? ", {$gagalServiceRequest} paket GAGAL (ServiceRequest tak terbentuk)" : '';
+        $catatanKoreksi = $dikoreksi > 0
+            ? " — {$dikoreksi} paket dikoreksi ({$jumlahObservationDikoreksi} observasi diperbarui, {$jumlahObservationDibatalkan} dibatalkan"
+                . ($jumlahPenanggungJawabBerganti > 0 ? ", Dokter PJ berganti di {$jumlahPenanggungJawabBerganti} paket" : '') . ')'
+            : '';
         $catatanTakTerpetakan = $takTerpetakan > 0 ? ", {$takTerpetakan} paket ditunda (daftar observasi lama gagal dicari — kirim lagi)" : '';
         $pesan = "Lab terkirim: {$jumlahLaporan} laporan, {$jumlahObservation} observasi"
-            . "{$catatanTanpaLoinc}{$catatanDisusul}{$catatanTuntas}{$catatanGagal}{$catatanTakTerpetakan}.";
+            . "{$catatanTanpaLoinc}{$catatanDisusul}{$catatanKoreksi}{$catatanTuntas}{$catatanGagal}{$catatanTakTerpetakan}"
+            . ($catatanBatal !== '' ? " — {$catatanBatal}" : '') . '.';
 
         if ($takTerpetakan > 0) {
             return HasilKirim::gagalSementara($pesan);
@@ -372,18 +548,21 @@ class LabRj extends LangkahKirim
 
     // ───────────────────────────────────────── data lab ─────────────────────────────────────────
 
-    /** Paket checkup lab internal RJ yang SUDAH ada hasilnya (checkup_status <> 'P'). */
+    /**
+     * Paket checkup lab internal RJ yang SUDAH di-TTD-E (checkup_status 'H'). P/C (belum TTD-E, hasil bisa berubah)
+     * dan F (dibatalkan) tidak ikut — termasuk lewat Kirim manual / Kirim Semua.
+     */
     private function paketSelesai(string $noKunjungan, bool $urutNomor): Collection
     {
         $query = DB::table('lbtxn_checkuphdrs')
             ->where('ref_no', $noKunjungan)
             ->where('status_rjri', 'RJ')
-            ->where('checkup_status', '<>', 'P');
+            ->where('checkup_status', 'H');
         if ($urutNomor) {
             $query->orderBy('checkup_no');   // pratinjau berurutan; kirim memakai urutan bawaan seperti kartu lama
         }
 
-        return $query->get(['checkup_no', 'checkup_date']);
+        return $query->get(['checkup_no', 'checkup_date', 'ttd_validasi_kode']);
     }
 
     /** Item hasil satu paket (kecuali yang disembunyikan & group header). */
@@ -394,16 +573,207 @@ class LabRj extends LangkahKirim
             ->where('b.checkup_no', $nomorPaket)
             ->whereRaw("nvl(d.hidden_status,'N') = 'N'")
             ->whereRaw("nvl(d.is_group,'N') <> 'Y'")
-            ->get(['b.clabitem_id', 'd.clabitem_desc', 'd.loinc_code', 'd.loinc_display', 'd.unit_desc', 'd.unit_convert', 'd.lowhigh_status', 'b.lab_result']);
+            ->get(['b.clabitem_id', 'd.clabitem_desc', 'd.loinc_code', 'd.loinc_display', 'd.unit_desc', 'd.unit_convert', 'd.lowhigh_status', 'b.lab_result',
+                'd.spesimen_kode']);
+    }
+
+    /**
+     * Status SATUSEHAT per paket lab RJ untuk ditampilkan di layar Laboratorium (hanya baca, tidak mengirim).
+     * Dipanggil untuk baris HALAMAN AKTIF saja: JSON kunjungan dibaca lewat OracleLob::readMany (ORA-01555).
+     *
+     * @param  array<int, string|int>  $nomorPaketList  checkup_no
+     * @return array<string, array{kode: string, label: string, keterangan: string}>  checkup_no → status;
+     *         paket non-RJ / belum ada yang perlu ditampilkan tidak masuk hasil.
+     */
+    public function statusPaketList(array $nomorPaketList): array
+    {
+        $nomorPaketList = array_values(array_unique(array_filter(array_map(fn($nomor) => trim((string) $nomor), $nomorPaketList))));
+        if ($nomorPaketList === []) {
+            return [];
+        }
+        $paketList = DB::table('lbtxn_checkuphdrs')->whereIn('checkup_no', $nomorPaketList)->where('status_rjri', 'RJ')
+            ->get(['checkup_no', 'ref_no', 'checkup_status']);
+        if ($paketList->isEmpty()) {
+            return [];
+        }
+        $jsonPerKunjungan = OracleLob::readMany('rstxn_rjhdrs', 'rj_no', $paketList->pluck('ref_no')->map(fn($nomor) => (string) $nomor)->all(),
+            'datadaftarpolirj_json');
+
+        $statusList = [];
+        foreach ($paketList as $paket) {
+            $nomorPaket = trim((string) $paket->checkup_no);
+            $noKunjungan = trim((string) $paket->ref_no);
+            $labKirim = (array) ((json_decode($jsonPerKunjungan[$noKunjungan] ?? '', true) ?: [])['satusehat']['labKirim'] ?? []);
+            $entri = (array) ($labKirim["{$noKunjungan}-{$nomorPaket}"] ?? []);
+            $sudahTerkirim = filled($entri['dr'] ?? null);
+            $statusPaket = (string) $paket->checkup_status;
+
+            if ($statusPaket === 'F') {
+                if (!empty($entri['dibatalkan'])) {
+                    $statusList[$nomorPaket] = ['kode' => 'dibatalkan', 'label' => 'Dibatalkan',
+                        'keterangan' => "Laporan dicabut dari SATUSEHAT {$entri['dibatalkan']}."];
+                } elseif ($sudahTerkirim || filled($entri['sr'] ?? null)) {
+                    $statusList[$nomorPaket] = ['kode' => 'perluBatal', 'label' => 'Perlu dibatalkan',
+                        'keterangan' => 'Pemeriksaan batal, tapi laporannya masih berlaku di SATUSEHAT.'];
+                }
+                continue;
+            }
+            if (!$sudahTerkirim) {
+                if ($statusPaket === 'H') {
+                    $adaLoinc = $this->itemPaket($nomorPaket)->contains(fn($itemLab) => trim((string) ($itemLab->loinc_code ?? '')) !== '');
+                    $statusList[$nomorPaket] = $adaLoinc
+                        ? ['kode' => 'belum', 'label' => 'Belum terkirim', 'keterangan' => 'Sudah TTD-E, laporan lab belum ada di SATUSEHAT.']
+                        : ['kode' => 'tanpaLoinc', 'label' => 'Tak dikirim', 'keterangan' => 'Tak ada item ber-LOINC — lengkapi di Master Laborat.'];
+                }
+                continue;
+            }
+            if ($statusPaket !== 'H') {
+                $statusList[$nomorPaket] = ['kode' => 'menungguTtd', 'label' => 'Menunggu TTD-E ulang',
+                    'keterangan' => 'Laporan sudah di SATUSEHAT; perubahan dikirim sebagai koreksi sesudah TTD-E ulang.'];
+                continue;
+            }
+            if ($this->entriBerubah($entri, $nomorPaket)) {
+                $statusList[$nomorPaket] = ['kode' => 'perluKoreksi', 'label' => 'Perlu kirim koreksi',
+                    'keterangan' => 'Hasil berubah sesudah terkirim; SATUSEHAT masih memuat versi lama.'];
+                continue;
+            }
+            $dikoreksi = trim((string) ($entri['dikoreksi'] ?? ''));
+            $statusList[$nomorPaket] = $dikoreksi !== '' || !empty($entri['obsBatal'])
+                ? ['kode' => 'dikoreksi', 'label' => 'Terkirim (dikoreksi)', 'keterangan' => 'Koreksi terakhir terkirim' . ($dikoreksi !== '' ? " {$dikoreksi}" : '') . '.']
+                : ['kode' => 'terkirim', 'label' => 'Terkirim', 'keterangan' => 'Laporan lab sama dengan yang ada di SATUSEHAT.'];
+        }
+
+        return $statusList;
+    }
+
+    /** Isi paket sekarang berbeda dari sidik saat terakhir dikirim? Paket lama tanpa sidik/peta = dianggap sama. */
+    private function entriBerubah(array $entri, string $nomorPaket): bool
+    {
+        if (isset($entri['pjSidik'])
+            && $entri['pjSidik'] !== $this->sidikPenanggungJawab(PenanggungJawabPenunjang::dokterPaketLab($nomorPaket))) {
+            return true;
+        }
+        $petaLama = (array) ($entri['obsPerItem'] ?? []);
+        if ($petaLama === [] || !isset($entri['obsSidik'])) {
+            return false;
+        }
+        $itemKirimPerKunci = [];
+        foreach ($this->itemPaket($nomorPaket) as $itemLab) {
+            if (trim((string) ($itemLab->loinc_code ?? '')) !== '' && trim((string) ($itemLab->lab_result ?? '')) !== '') {
+                $itemKirimPerKunci[(string) $itemLab->clabitem_id] = $itemLab;
+            }
+        }
+        $sidikSekarang = array_map(fn($itemLab) => $this->sidik($this->isiSidikItem($itemLab)), $itemKirimPerKunci);
+
+        return $this->paketBerubah($petaLama, (array) $entri['obsSidik'], $sidikSekarang, (array) ($entri['spPerJenis'] ?? []), $itemKirimPerKunci);
+    }
+
+    /** Sidik Dokter PJ paket (= performer DR). SR tidak dikoreksi saat PJ berganti: SR catatan permintaan. */
+    private function sidikPenanggungJawab(?object $dokterPenanggungJawab): string
+    {
+        return $this->sidik([
+            'dokter' => trim((string) ($dokterPenanggungJawab->dr_id ?? '')),
+            'ihs' => trim((string) ($dokterPenanggungJawab->dr_uuid ?? '')),
+        ]);
+    }
+
+    /** Isi yang disidik per item: bila salah satunya berubah sesudah terkirim, Observation-nya dikoreksi (PUT). */
+    private function isiSidikItem(object $itemLab): array
+    {
+        return [
+            'hasil' => trim((string) ($itemLab->lab_result ?? '')),
+            'satuan' => trim((string) ($itemLab->unit_desc ?? '')),
+            'konversi' => trim((string) ($itemLab->unit_convert ?? '')),
+            'jenisNilai' => trim((string) ($itemLab->lowhigh_status ?? '')),
+            'loinc' => trim((string) ($itemLab->loinc_code ?? '')),
+            'spesimen' => $this->jenisSpesimenItem($itemLab),
+        ];
+    }
+
+    /** Paket yang sudah terkirim berubah? Item baru, item hilang, isi berubah, atau jenis spesimen baru. */
+    private function paketBerubah(array $petaLama, array $sidikLama, array $sidikSekarang, array $specimenPerJenis, array $itemKirimPerKunci): bool
+    {
+        if (array_diff_key($sidikSekarang, $petaLama) !== [] || array_diff_key($petaLama, $sidikSekarang) !== []) {
+            return true;
+        }
+        foreach ($sidikSekarang as $kunciItem => $sidikItem) {
+            if (isset($sidikLama[$kunciItem]) && $sidikLama[$kunciItem] !== $sidikItem) {
+                return true;
+            }
+        }
+        if ($specimenPerJenis !== []) {
+            foreach ($itemKirimPerKunci as $itemLab) {
+                if (!isset($specimenPerJenis[$this->jenisSpesimenItem($itemLab)])) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Tandai resource yang sudah terkirim sebagai salah entri: ambil versi di SATUSEHAT, ganti status, PUT balik.
+     * Dipakai untuk Observation item yang dihapus dari paket / hasilnya dikosongkan sesudah terkirim.
+     */
+    private function tandaiSalahEntri(string $resource, string $idSatuSehat): void
+    {
+        $this->ubahStatusResource($resource, $idSatuSehat, 'entered-in-error');
+    }
+
+    /**
+     * Ganti status resource yang sudah terkirim: GET versi di SATUSEHAT → buang meta → ganti status → PUT.
+     * Diterima staging 2026-12-19: Observation/DiagnosticReport/Specimen 'entered-in-error', ServiceRequest 'revoked'.
+     */
+    private function ubahStatusResource(string $resource, string $idSatuSehat, string $statusBaru): void
+    {
+        $isi = $this->makeRequest('get', "/{$resource}/{$idSatuSehat}");
+        if (($isi['resourceType'] ?? '') !== $resource) {
+            throw new \RuntimeException("{$resource}/{$idSatuSehat} tidak terbaca dari SATUSEHAT — ubah status '{$statusBaru}' ditunda.");
+        }
+        if (($isi['status'] ?? '') === $statusBaru) {
+            return;   // sudah berstatus itu (mis. percobaan sebelumnya berhasil tapi catatannya hilang)
+        }
+        unset($isi['meta']);
+        $isi['status'] = $statusBaru;
+        $this->makeRequest('put', "/{$resource}/{$idSatuSehat}", $isi);
+    }
+
+    /**
+     * Kunci indeks paket lab RJ kunjungan ini yang berstatus F (dibatalkan), PERNAH terkirim (SR/DR ada di indeks),
+     * dan belum dicabut dari SATUSEHAT.
+     *
+     * @return array<int, string>
+     */
+    private function paketBatalTerkirim(string $noKunjungan, array $indeks): array
+    {
+        $kunciList = [];
+        $nomorBatalList = DB::table('lbtxn_checkuphdrs')->where('ref_no', $noKunjungan)->where('status_rjri', 'RJ')
+            ->where('checkup_status', 'F')->pluck('checkup_no');
+        foreach ($nomorBatalList as $nomorPaket) {
+            $kunciOrder = "{$noKunjungan}-" . trim((string) $nomorPaket);
+            $entri = (array) ($indeks[$kunciOrder] ?? []);
+            if ((filled($entri['sr'] ?? null) || filled($entri['dr'] ?? null)) && empty($entri['dibatalkan'])) {
+                $kunciList[] = $kunciOrder;
+            }
+        }
+
+        return $kunciList;
+    }
+
+    /** Kode SNOMED jenis spesimen satu item (master item; kosong → darah). */
+    private function jenisSpesimenItem(object $itemLab): string
+    {
+        return D01SpecimenJenisLab::kodeItem($itemLab->spesimen_kode ?? null);
     }
 
     // ───────────────────────────────────────── payload ─────────────────────────────────────────
 
     private function payloadObservation(object $itemLab, string $hasilPemeriksaan, string $ihsPasien, string $encounterId,
-        string $ihsDokter, string $waktu, string $serviceRequestId, ?string $specimenId): array
+        string $ihsPelaksana, string $waktu, string $serviceRequestId, ?string $specimenId): array
     {
         $payload = [
-            'patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsDokter,
+            'patientId' => $ihsPasien, 'encounterId' => $encounterId, 'performerId' => $ihsPelaksana,
             'effectiveDate' => $waktu,
             'category' => [['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/observation-category', 'code' => 'laboratory', 'display' => 'Laboratory']]]],
             'code' => ['system' => 'http://loinc.org', 'code' => trim((string) $itemLab->loinc_code), 'display' => $itemLab->loinc_display ?: $itemLab->clabitem_desc],
