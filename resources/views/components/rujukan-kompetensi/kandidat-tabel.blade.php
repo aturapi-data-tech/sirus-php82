@@ -45,7 +45,7 @@
                 $terpilih = $selectedIndex === $indexKandidat;
                 $tanpaBpjs = $requireBpjs && $kandidat['bpjs'] === '';
                 $estimasi = RujukanKompetensiTampil::waktu($kandidat['estimasi']);
-                // Kuota habis (terpakai ≥ kapasitas) → merah; masih ada → hijau.
+                // Kuota habis (terpakai ≥ kapasitas) → merah sebagai peringatan; selain itu gelap seperti jarak & jadwal.
                 $kuotaPenuh = is_numeric($kandidat['kapasitas'] ?? null) && is_numeric($kandidat['terpakai'] ?? null)
                     && (int) $kandidat['terpakai'] >= (int) $kandidat['kapasitas'];
             @endphp
@@ -90,10 +90,12 @@
                         @if ($kandidat['jadwal'] === '')
                             <x-badge variant="warning" title="BPJS tidak mengirim jadwal praktik poli tujuan untuk tanggal rencana kunjungan">Jadwal kosong{{ filled($kandidat['tglJadwal']) ? ' ' . $kandidat['tglJadwal'] : '' }}</x-badge>
                         @elseif ($kandidat['jadwal'] !== null)
-                            <span class="font-semibold whitespace-nowrap tabular-nums text-brand-green dark:text-brand-lime" title="Jadwal praktik poli tujuan pada tanggal rencana">{{ $kandidat['jadwal'] }}</span>
+                            <span class="font-semibold whitespace-nowrap tabular-nums text-ink dark:text-gray-100" title="Jadwal praktik poli tujuan pada tanggal rencana">{{ $kandidat['jadwal'] }}</span>
                         @endif
                         @if (filled($kandidat['kapasitas']))
-                            <span class="font-semibold whitespace-nowrap tabular-nums {{ $kuotaPenuh ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300' }}" title="Kuota rujukan poli tujuan pada tanggal rencana (semua sesi) dan yang sudah terpakai, menurut BPJS">kuota {{ $kandidat['kapasitas'] }}@if (filled($kandidat['terpakai'])), terpakai {{ $kandidat['terpakai'] }}@endif</span>
+                            {{-- Label biasa seperti "Kelas"; hanya angkanya tebal (merah bila kuota habis). --}}
+                            @php $warnaAngkaKuota = $kuotaPenuh ? 'text-red-700 dark:text-red-300' : 'text-ink dark:text-gray-100'; @endphp
+                            <span class="whitespace-nowrap tabular-nums" title="Kuota rujukan poli tujuan pada tanggal rencana (semua sesi) dan yang sudah terpakai, menurut BPJS">kuota <span class="font-semibold {{ $warnaAngkaKuota }}">{{ $kandidat['kapasitas'] }}</span>@if (filled($kandidat['terpakai'])), terpakai <span class="font-semibold {{ $warnaAngkaKuota }}">{{ $kandidat['terpakai'] }}</span>@endif</span>
                         @endif
                     </div>
                     {{-- Ketersediaan tempat tidur per ruang (jalur FHIR, bed-availability): tersedia/total. --}}
