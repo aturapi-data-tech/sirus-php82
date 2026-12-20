@@ -13,7 +13,7 @@ use App\Services\SatuSehat\Kirim\KonteksKirim;
 use Carbon\Carbon;
 
 /*
- * CAPAIAN BULANAN — tab di Monitoring Pengiriman SATUSEHAT.
+ * CAPAIAN KIRIM (harian & bulanan) — tab di Monitoring Pengiriman SATUSEHAT.
  * Skor kelengkapan/konsistensi (alur Kemenkes, selalu per bulan) + daftar kunjungan harian/bulanan dengan centang per resource.
  * Sumber: node `satusehat` JSON kunjungan (App\Support\SatuSehatMonitor). Tata letak baku Pelayanan RJ.
  * RJ, UGD & RI: kolom = kelompok langkah model kirim (DaftarLangkahKirim), keadaan dibaca per halaman aktif.
@@ -679,13 +679,16 @@ new class extends Component {
          kolom Pasien = x-list.identitas-pasien, kolom Layanan = poli/bangsal · dokter · klaim · tanggal --}}
     <div class="flex flex-col flex-1 min-h-0 mt-4 border shadow-sm bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
         <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
-            <table class="w-full min-w-[1400px] -mt-2 text-sm border-separate border-spacing-y-2">
+            {{-- table-fixed + judul kelompok TEGAK: 14–17 kolom langkah muat selebar layar tanpa geser ke kanan --}}
+            <table class="w-full min-w-[1000px] -mt-2 text-sm border-separate border-spacing-y-2 table-fixed">
                 <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                     <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                        <th class="px-4 py-3 w-[260px] min-w-[260px]">Pasien</th>
-                        <th class="px-4 py-3 w-[220px] min-w-[220px]">{{ $filterModul === 'RI' ? 'Kamar / Dokter' : ($filterModul === 'UGD' ? 'Dokter / Klaim' : 'Poli / Dokter') }}</th>
+                        <th class="px-4 py-3 align-bottom w-[19%]">Pasien</th>
+                        <th class="px-4 py-3 align-bottom w-[15%]">{{ $filterModul === 'RI' ? 'Kamar / Dokter' : ($filterModul === 'UGD' ? 'Dokter / Klaim' : 'Poli / Dokter') }}</th>
                         @foreach ($kelompokLangkahAktif as $kelompok)
-                            <th class="px-1 py-3 text-xs text-center normal-case" title="{{ count($kelompok['langkah']) }} langkah">{{ $kelompok['label'] }}</th>
+                            <th class="px-0.5 pt-2 pb-3 text-center align-bottom normal-case" title="{{ $kelompok['label'] }} — {{ count($kelompok['langkah']) }} langkah">
+                                <span class="inline-block h-24 text-xs leading-tight text-left [writing-mode:vertical-rl] rotate-180">{{ $kelompok['label'] }}</span>
+                            </th>
                         @endforeach
                     </tr>
                 </thead>
@@ -726,7 +729,7 @@ new class extends Component {
                             </td>
                             @foreach ($kelompokLangkahAktif as $kelompok)
                                 @php $sel = $this->ringkasKelompok((string) $row->no_kunjungan, $kelompok['langkah']); @endphp
-                                <td class="px-1 py-2 text-center align-middle">
+                                <td class="px-0.5 py-2 text-center align-middle">
                                     @if ($sel['nada'] === 'belum')
                                         <span class="text-muted-soft dark:text-gray-600" title="{{ $sel['rincian'] }}">–</span>
                                     @elseif ($sel['total'] === 1 && $sel['nada'] === 'terkirim')
