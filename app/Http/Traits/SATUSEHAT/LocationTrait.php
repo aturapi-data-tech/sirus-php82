@@ -10,8 +10,8 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               · updateLocationStatus() PUT
 // │ Menunjuk ke : Organization (managingOrganization)
 // │ Urutan kirim: sebelum semua kunjungan (Encounter.location menunjuk ke sini)
-// │ Dipakai oleh: master/master-poli/master-poli-actions, master/master-kamar/kamar/detail-kamar,
-// │               master/master-kamar/kelola-kamar/satusehat/tab-satusehat
+// │ Dipakai oleh: App\Services\SatuSehat\Location\LayananLocationSatuSehat (satu-satunya pemakai —
+// │               tab SATUSEHAT Kamar/Poli, detail kamar & Master Poli lewat layanan itu)
 // └─────────────────────────────────────────────────────────────────────────
 
 trait LocationTrait

@@ -12,10 +12,10 @@ use App\Support\CakupanLocationPoli;
 // Deklarasi Render Versioning Trait //
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 // Registrasi Location SATUSEHAT (mendaftarkan poli → poli_uuid; dipakai Encounter UGD/RJ).
-use App\Http\Traits\SATUSEHAT\LocationTrait;
+use App\Services\SatuSehat\Location\LayananLocationSatuSehat;
 
 new class extends Component {
-    use WithRenderVersioningTrait, LocationTrait;
+    use WithRenderVersioningTrait;
     #[Locked]
     public string $formMode = 'create'; // create|edit
     public string $originalPoliId = '';
@@ -185,7 +185,7 @@ new class extends Component {
 
     /**
      * Daftarkan poli sebagai Location di SATUSEHAT → dapat poli_uuid.
-     * Idempoten: cari dulu by identifier (poli_id); kalau belum ada baru createLocation.
+     * Idempoten: cari dulu by identifier (poli_id); kalau belum ada baru POST (LayananLocationSatuSehat).
      * Untuk poli UGD/IGD, poli_uuid ini dipakai sebagai lokasi Encounter UGD.
      */
     #[Authorize('master.poli.ubah')]
@@ -199,43 +199,24 @@ new class extends Component {
             return;
         }
 
+        $layanan = new LayananLocationSatuSehat();
         try {
-            $this->initializeSatuSehat();
-            $orgId = $this->organizationId ?: config('satusehat.organization_id');
+            // Lewat LayananLocationSatuSehat (sama dengan tab SATUSEHAT Poli di Master Kamar): kelas Reguler,
+            // physicalType Room, idempoten — Location ber-identifier poli_id yang sudah ada dipakai ulang.
+            $hasil = $layanan->daftarkan(LayananLocationSatuSehat::isiPoli($poliId, $poliName));
+            $uuid = $hasil['id'];
 
-            // 1. Cari Location existing (idempoten) by identifier bisnis = poli_id.
-            $search = $this->searchLocation(['identifier' => "http://sys-ids.kemkes.go.id/location/{$orgId}|{$poliId}"]);
-            $foundUuid = collect($search['entry'] ?? [])->pluck('resource.id')->first();
-
-            $uuid = $foundUuid;
-            if (empty($uuid)) {
-                // 2. Belum ada → buat Location baru.
-                $res = $this->createLocation([
-                    'name' => $poliName,
-                    'description' => 'Poli ' . $poliName,
-                    'identifier' => $poliId,
-                    'physical_type_code' => 'ro',
-                    'physical_type_display' => 'Room',
-                    'organization_id' => $orgId,
-                ]);
-                $uuid = $res['id'] ?? null;
-            }
-
-            if (empty($uuid)) {
-                $this->dispatch('toast', type: 'error', message: 'Gagal mendapatkan UUID Location dari SATUSEHAT.');
-                return;
-            }
-
-            // 3. Set ke form; kalau poli sudah tersimpan (edit) langsung persist ke DB.
+            // Set ke form; kalau poli sudah tersimpan (edit) langsung persist ke DB.
             $this->formPoli['poliUuid'] = $uuid;
             if ($this->formMode === 'edit') {
                 DB::table('rsmst_polis')->where('poli_id', $poliId)->update(['poli_uuid' => $uuid]);
+                CakupanLocationPoli::lupakan();
             }
 
             $this->dispatch('toast', type: 'success',
-                message: ($foundUuid ? 'UUID Location ditemukan' : 'Location baru dibuat') . ": {$uuid}");
+                message: ($hasil['ditemukan'] ? 'UUID Location ditemukan' : 'Location baru dibuat') . ": {$uuid}");
         } catch (\Throwable $e) {
-            $this->dispatch('toast', type: 'error', message: 'Daftar UUID Poli gagal: ' . $e->getMessage());
+            $this->dispatch('toast', type: 'error', message: 'Daftar UUID Poli gagal: ' . $layanan->ringkasError($e));
         }
     }
 

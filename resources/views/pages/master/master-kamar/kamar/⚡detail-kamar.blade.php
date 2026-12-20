@@ -26,10 +26,10 @@ use App\Support\CakupanLocationKamar;
 use App\Support\Kamar\TempatTidurKamar;
 use App\Http\Traits\BPJS\AplicaresTrait;
 use App\Http\Traits\SIRS\SirsTrait;
-use App\Http\Traits\SATUSEHAT\LocationTrait;
+use App\Services\SatuSehat\Location\LayananLocationSatuSehat;
 
 new class extends Component {
-    use AplicaresTrait, SirsTrait, LocationTrait;
+    use AplicaresTrait, SirsTrait;
 
     #[Locked]
     public string $roomId = '';
@@ -261,47 +261,29 @@ new class extends Component {
 
     /**
      * Daftarkan kamar sebagai Location SATUSEHAT → room_uuid (lokasi Encounter Rawat Inap).
-     * Idempoten: cari dulu lewat identifier bisnis (room_id); bila belum ada baru createLocation.
+     * Lewat LayananLocationSatuSehat (sama dengan tab SATUSEHAT Kamar): identifier `kamar-{room_id}`, kelas dari
+     * master kelas, idempoten (Location berkode sama dipakai ulang). room_id polos (bentuk lama) ikut dicari
+     * hanya bila tak sama dengan poli_id mana pun — kamar 1/2 vs Poli Umum/Gigi.
      */
     #[Authorize('master.kamar.ubah')]
     public function daftarkanLocationKamar(): void
     {
         $kamar = $this->kamar;
-        $namaKamar = trim((string) ($kamar->room_name ?? ''));
-        if (!$kamar || $namaKamar === '') {
+        if (!$kamar || trim((string) ($kamar->room_name ?? '')) === '') {
             $this->dispatch('toast', type: 'warning', message: 'Isi Nama Kamar dulu sebelum daftarkan Location.');
             return;
         }
 
+        $layanan = new LayananLocationSatuSehat();
         try {
-            $this->initializeSatuSehat();
-            $organizationId = $this->organizationId ?: config('satusehat.organization_id');
+            $isi = LayananLocationSatuSehat::isiKamar((string) $this->roomId, (string) $kamar->room_name, (string) ($kamar->class_id ?? ''));
+            $identifierLama = DB::table('rsmst_polis')->where('poli_id', $this->roomId)->exists() ? '' : (string) $this->roomId;
+            $hasil = $layanan->daftarkan($isi, $identifierLama);
 
-            $pencarian = $this->searchLocation(['identifier' => "http://sys-ids.kemkes.go.id/location/{$organizationId}|{$this->roomId}"]);
-            $uuidDitemukan = collect($pencarian['entry'] ?? [])->pluck('resource.id')->first();
-
-            $uuid = $uuidDitemukan;
-            if (empty($uuid)) {
-                $respons = $this->createLocation([
-                    'name' => $namaKamar,
-                    'description' => 'Kamar Rawat Inap ' . $namaKamar,
-                    'identifier' => $this->roomId,
-                    'physical_type_code' => 'bd',
-                    'physical_type_display' => 'Bed',
-                    'organization_id' => $organizationId,
-                ]);
-                $uuid = $respons['id'] ?? null;
-            }
-
-            if (empty($uuid)) {
-                $this->dispatch('toast', type: 'error', message: 'Gagal mendapatkan UUID Location dari SATUSEHAT.');
-                return;
-            }
-
-            $this->simpanKolom('room_uuid', $uuid, ($uuidDitemukan ? 'UUID Location ditemukan' : 'Location baru dibuat') . ": {$uuid}");
+            $this->simpanKolom('room_uuid', $hasil['id'], ($hasil['ditemukan'] ? 'UUID Location ditemukan' : 'Location baru dibuat') . ": {$hasil['id']}");
             CakupanLocationKamar::lupakan();
         } catch (\Throwable $error) {
-            $this->dispatch('toast', type: 'error', message: 'Daftar Location kamar gagal: ' . $error->getMessage());
+            $this->dispatch('toast', type: 'error', message: 'Daftar Location kamar gagal: ' . $layanan->ringkasError($error));
         }
     }
 
