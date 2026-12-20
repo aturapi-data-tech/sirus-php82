@@ -78,6 +78,22 @@ class LayananLocationSatuSehat
         return self::AWALAN_IDENTIFIER_KAMAR . trim($roomId);
     }
 
+    /**
+     * Identifier lama (room_id polos) yang boleh ikut dicari saat mendaftarkan kamar: room_id itu sendiri,
+     * KECUALI sama dengan salah satu poli_id (kamar 1/2 vs Poli Umum/Gigi) → ''.
+     * RSMST_POLIS.POLI_ID kolom ANGKA: room_id berhuruf (1G, H5) dibandingkan langsung → ORA-01722,
+     * padahal kode berhuruf memang tak mungkin sama dengan poli mana pun — jadi query hanya untuk room_id angka.
+     */
+    public static function identifierLamaKamar(string $roomId): string
+    {
+        $roomId = trim($roomId);
+        if ($roomId === '' || !ctype_digit($roomId)) {
+            return $roomId;
+        }
+
+        return DB::table('rsmst_polis')->where('poli_id', (int) $roomId)->exists() ? '' : $roomId;
+    }
+
     public static function kodeKelasKamar(string $classId): string
     {
         return self::KELAS_DARI_CLASS_ID[trim($classId)] ?? '';
@@ -118,7 +134,8 @@ class LayananLocationSatuSehat
         }
         $nilai = match ($jenis) {
             'kamar' => DB::table('rsmst_rooms')->where('room_id', $kode)->value('satusehat_kelas'),
-            'poli' => DB::table('rsmst_polis')->where('poli_id', $kode)->value('satusehat_kelas'),
+            // POLI_ID kolom angka — kode bukan angka tak mungkin ada (dan memicu ORA-01722).
+            'poli' => ctype_digit(trim($kode)) ? DB::table('rsmst_polis')->where('poli_id', (int) trim($kode))->value('satusehat_kelas') : '',
             default => '',
         };
 

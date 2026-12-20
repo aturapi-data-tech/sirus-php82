@@ -180,8 +180,9 @@ new class extends Component {
         }
         try {
             $kode = $row['master']['kode'];
-            // Kamar: identifier lama (room_id polos) ikut dicari hanya bila tak sama dengan poli_id mana pun.
-            $identifierLama = $this->jenis === 'kamar' && !DB::table('rsmst_polis')->where('poli_id', $kode)->exists() ? $kode : '';
+            // Kamar: identifier lama (room_id polos) ikut dicari hanya bila tak sama dengan poli_id mana pun
+            // (identifierLamaKamar — aman untuk room_id berhuruf, POLI_ID kolom angka).
+            $identifierLama = $this->jenis === 'kamar' ? LayananLocationSatuSehat::identifierLamaKamar($kode) : '';
             $hasil = (new LayananLocationSatuSehat())->daftarkan($row['master']['isi'], $identifierLama);
             $this->simpanUuid($kode, $hasil['id']);
 
