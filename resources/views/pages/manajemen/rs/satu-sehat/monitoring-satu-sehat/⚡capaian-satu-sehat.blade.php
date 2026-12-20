@@ -587,22 +587,28 @@ new class extends Component {
             </div>
         </div>
 
-        {{-- RINGKASAN — skor capaian sebagai badge; rincian konsistensi & per resource dibuka sesuai kebutuhan --}}
-        <div class="flex flex-wrap items-center gap-2 mt-2 text-sm">
+        {{-- RINGKASAN — satu baris: skor · jumlah · legenda warna sel · rincian. Penjelasan panjang ada di tooltip. --}}
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-muted dark:text-gray-400">
+            <x-badge variant="brand" title="Kelengkapan {{ $capaian['kelengkapan'] === null ? '—' : number_format($capaian['kelengkapan'], 1) . '%' }} · Konsistensi {{ $capaian['konsistensi'] === null ? '—' : number_format($capaian['konsistensi'], 1) . '%' }} · menilai kiriman {{ $capaian['bulanNilai'] }}">
+                Capaian <span class="ml-1 font-bold">{{ $capaian['capaian'] === null ? '—' : number_format($capaian['capaian'], 1) . '%' }}</span>
+            </x-badge>
+            <span class="font-semibold text-ink dark:text-gray-200">{{ number_format($this->daftarKunjungan->total()) }} kunjungan</span>
+            <span class="text-hairline dark:text-gray-700">|</span>
             @foreach ([
-                ['Kelengkapan', $capaian['kelengkapan'], 'info'],
-                ['Konsistensi', $capaian['konsistensi'], 'info'],
-                ['Capaian', $capaian['capaian'], 'brand'],
-            ] as [$judul, $nilai, $varian])
-                <x-badge :variant="$varian">{{ $judul }} <span class="ml-1 font-bold">{{ $nilai === null ? '—' : number_format($nilai, 1) . '%' }}</span></x-badge>
+                ['bg-emerald-500', 'Terkirim', 'Semua langkah di kelompok terkirim'],
+                ['bg-sky-500', 'Sebagian', 'Sebagian langkah selesai'],
+                ['bg-orange-500', 'Perlu update', 'EMR berubah sesudah terkirim'],
+                ['bg-amber-500', 'Antre', 'Menunggu dicoba ulang antrean'],
+                ['bg-red-500', 'Gagal', 'Ada langkah yang gagal'],
+                ['bg-gray-400', 'Dilewati', 'Data opsional kosong'],
+            ] as [$warna, $label, $keterangan])
+                <span class="inline-flex items-center gap-1" title="{{ $keterangan }}"><span class="w-2 h-2 rounded-full {{ $warna }}"></span>{{ $label }}</span>
             @endforeach
-            <x-badge variant="gray">{{ number_format($this->daftarKunjungan->total()) }} kunjungan</x-badge>
-            <span class="text-xs text-muted dark:text-gray-400">menilai kiriman {{ $capaian['bulanNilai'] }}</span>
             {{-- Rekap per resource = pemindaian CLOB sebulan × 3 modul → baru dihitung saat panel dibuka --}}
-            <button type="button" class="ml-auto text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
+            <button type="button" class="ml-auto font-medium text-blue-700 hover:underline dark:text-blue-400"
                 wire:click="$toggle('tampilRincian')" wire:loading.attr="disabled" wire:target="tampilRincian">
-                <span wire:loading.remove wire:target="tampilRincian">{{ $tampilRincian ? 'Tutup rincian' : 'Rincian capaian & per resource' }}</span>
-                <span wire:loading wire:target="tampilRincian">Menghitung rekap…</span>
+                <span wire:loading.remove wire:target="tampilRincian">{{ $tampilRincian ? 'Tutup rincian' : 'Rincian' }}</span>
+                <span wire:loading wire:target="tampilRincian">Menghitung…</span>
             </button>
         </div>
 
@@ -660,20 +666,6 @@ new class extends Component {
         </div>
         @endif
     </div>
-
-    @if ($this->pakaiKelompokLangkah())
-        <div class="flex flex-wrap items-center gap-3 px-4 mt-3 text-xs text-muted dark:text-gray-400">
-            <span>Kolom = alur kirim {{ \App\Support\SatuSehatMonitor::MODUL[$filterModul]['label'] ?? $filterModul }}
-                ({{ collect($kelompokLangkahAktif)->sum(fn ($kelompok) => count($kelompok['langkah'])) }} langkah, dikelompokkan);
-                angka = langkah selesai / jumlah langkah; arahkan kursor untuk rincian per langkah.</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Terkirim semua</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Sebagian</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Perlu update (EMR berubah sesudah terkirim)</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Antre (dicoba ulang)</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Ada yang gagal</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>Dilewati (data opsional kosong)</span>
-        </div>
-    @endif
 
     {{-- TABLE WRAPPER — pola Pelayanan RJ/UGD/RI: kartu tinggi penuh, thead menempel, baris kartu,
          kolom Pasien = x-list.identitas-pasien, kolom Layanan = poli/bangsal · dokter · klaim · tanggal --}}
