@@ -31,11 +31,16 @@ namespace App\Support\Terminologi;
  */
 class C05ObservationPenilaian
 {
-    /** Kategori repo → answer list LOINC LL905-1 (milik kode 59461-4). */
-    private const MORSE_LEVEL = [
-        'rendah' => ['code' => 'LA13038-7', 'display' => 'Low Risk (MFS Score 0 - 24)'],
-        'sedang' => ['code' => 'LA13039-5', 'display' => 'Moderate Risk (MFS Score 25 - 45)'],
-        'tinggi' => ['code' => 'LA13040-3', 'display' => 'High Risk (MFS Score 50+)'],
+    /**
+     * Kategori repo → interpretasi clinical-term Kemkes (Observation.interpretation di Observation skor Morse).
+     * Jawaban LOINC LL905-1 (LA13038-7/LA13039-5/LA13040-3, kode 59461-4) DITOLAK SATUSEHAT PROD 2026-12-20
+     * ("Code not found … loinc", RuleNumber 10297). OI000026–28 terbukti diterima staging (simulator satusehatsirus).
+     * Ambang sama dengan EMR: Rendah < 25, Sedang 25–44, Tinggi ≥ 45.
+     */
+    private const MORSE_INTERPRETASI = [
+        'rendah' => ['code' => 'OI000026', 'display' => '0 - 24 (Risiko rendah)'],
+        'sedang' => ['code' => 'OI000027', 'display' => '25 - 44 (Risiko sedang)'],
+        'tinggi' => ['code' => 'OI000028', 'display' => '>= 45 (Risiko tinggi)'],
     ];
 
     /** Category FHIR untuk observasi skala/kuesioner (LOINC CLASSTYPE=4 Surveys). */
@@ -51,9 +56,9 @@ class C05ObservationPenilaian
     }
 
     /**
-     * Satu entri risiko jatuh → 0..2 potongan payload Observation.
+     * Satu entri risiko jatuh → 0..1 potongan payload Observation.
      *
-     * Morse punya LOINC penuh (skor total + level ber-answer-list).
+     * Morse ber-skor: skor total LOINC 59460-6 + kategori sebagai interpretation clinical-term (OI000026–28).
      * Humpty Dumpty TIDAK punya padanan LOINC → kode generik 73830-2 + nilai teks.
      *
      * Entri TANPA metode DAN tanpa kategori tidak menghasilkan apa-apa. Ini pola dominan
@@ -80,22 +85,23 @@ class C05ObservationPenilaian
         $adaSkor = is_numeric($skor);
         $out = [];
 
-        if (stripos($metode, 'morse') !== false) {
-            if ($adaSkor) {
-                $out[] = [
-                    'category' => self::surveyCategory(),
-                    'code' => ['system' => 'http://loinc.org', 'code' => '59460-6', 'display' => 'Fall risk total [Morse Fall Scale]'],
-                    'valueQuantity' => ['value' => (float) $skor, 'unit' => '{score}', 'system' => 'http://unitsofmeasure.org', 'code' => '{score}'],
-                ];
+        // Morse ber-skor: satu Observation skor total + kategori sebagai interpretation (bukan Observation kedua).
+        // Morse tanpa skor jatuh ke cabang teks di bawah.
+        if (stripos($metode, 'morse') !== false && $adaSkor) {
+            $observationSkor = [
+                'category' => self::surveyCategory(),
+                'code' => ['system' => 'http://loinc.org', 'code' => '59460-6', 'display' => 'Fall risk total [Morse Fall Scale]'],
+                'valueQuantity' => ['value' => (float) $skor, 'unit' => '{score}', 'system' => 'http://unitsofmeasure.org', 'code' => '{score}'],
+            ];
+            $interpretasi = self::MORSE_INTERPRETASI[strtolower($kategori)] ?? null;
+            if ($interpretasi !== null) {
+                $observationSkor['interpretation'] = [[
+                    'coding' => [['system' => 'http://terminology.kemkes.go.id/CodeSystem/clinical-term',
+                        'code' => $interpretasi['code'], 'display' => $interpretasi['display']]],
+                    'text' => $interpretasi['display'],
+                ]];
             }
-            $level = self::MORSE_LEVEL[strtolower($kategori)] ?? null;
-            if ($level !== null) {
-                $out[] = [
-                    'category' => self::surveyCategory(),
-                    'code' => ['system' => 'http://loinc.org', 'code' => '59461-4', 'display' => 'Fall risk level [Morse Fall Scale]'],
-                    'valueCodeableConcept' => ['system' => 'http://loinc.org', 'code' => $level['code'], 'display' => $level['display']],
-                ];
-            }
+            $out[] = $observationSkor;
 
             return $out;
         }
