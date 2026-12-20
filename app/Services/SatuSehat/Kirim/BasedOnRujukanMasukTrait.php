@@ -19,8 +19,9 @@ use App\Http\Traits\Txn\RujukanMasuk\RujukanMasukTrait;
  *   peringatan supaya tampil di toast kartu — layanan kirim tidak boleh memanggil toast sendiri.
  * - Ditemukan → dicatat di kunjungan (pengiriman berikutnya tak mencari lagi) dan di janji rujukan
  *   (jejaknya tetap ada walau kunjungannya kelak dihapus).
- * RI: node `rujukanMasuk` disalin dari UGD saat transfer inap; biasanya id-nya sudah terisi oleh
- * Encounter UGD.
+ * RI: node `rujukanMasuk` ditulis Pendaftaran RI saat janji RAWAT INAP didaftarkan langsung (tombol
+ * Rujukan Masuk di /ri/daftar). Transfer UGD → RI tidak lagi menyalinnya (sejak 2026-12-20: satu rujukan
+ * resmi = satu Encounter); kunjungan RI lama yang terlanjur mewarisinya tetap terbaca.
  */
 trait BasedOnRujukanMasukTrait
 {
@@ -68,5 +69,56 @@ trait BasedOnRujukanMasukTrait
         }
 
         return ['serviceRequestId' => $hasilPencarian['serviceRequestId'], 'peringatan' => $peringatan];
+    }
+
+    /**
+     * Kunjungan rujukan masuk yang Encounter-nya terkirim TANPA basedOn ke rujukan resmi — kasus pasien dikirim
+     * RS perujuk sebelum nomor rujukannya terbit. Patokannya node `rujukanMasuk.serviceRequestId` (diisi begitu
+     * rujukan resmi ditemukan). Hanya membaca JSON, tanpa API — aman dipanggil dari keadaan kartu.
+     */
+    protected function rujukanMasukBelumTertaut(array $dataKunjungan): bool
+    {
+        $rujukanMasuk = (array) ($dataKunjungan['rujukanMasuk'] ?? []);
+
+        return $rujukanMasuk !== [] && trim((string) ($rujukanMasuk['serviceRequestId'] ?? '')) === '';
+    }
+
+    /** Tambahkan ServiceRequest ke Encounter.basedOn bila belum ada (tidak menggandakan, tidak menimpa tautan lain). */
+    protected function tambahBasedOnEncounter(array $encounter, string $serviceRequestId): array
+    {
+        $referensiRujukan = 'ServiceRequest/' . $serviceRequestId;
+        if (!in_array($referensiRujukan, array_column((array) ($encounter['basedOn'] ?? []), 'reference'), true)) {
+            $encounter['basedOn'][] = ['reference' => $referensiRujukan];
+        }
+
+        return $encounter;
+    }
+
+    /**
+     * Tautkan belakangan: cari rujukan resmi lagi; ketemu → GET Encounter, tambah basedOn, PUT.
+     * Dipakai langkah Encounter UGD/RI saat kartu "Perlu update" diklik / dijalankan ulang antrean.
+     * Belum terbit → tidak ada PUT; peringatannya dikembalikan (kartu tetap kuning).
+     *
+     * @return array{tertaut: bool, pesan: string}
+     */
+    protected function tautkanRujukanMasukKeEncounterTerkirim(string $encounterId, array $dataKunjungan, callable $catatKeKunjungan): array
+    {
+        $hasilRujukan = $this->serviceRequestRujukanMasuk($dataKunjungan, $catatKeKunjungan);
+        if ($hasilRujukan['serviceRequestId'] === '') {
+            return ['tertaut' => false, 'pesan' => $hasilRujukan['peringatan']];
+        }
+
+        $encounterTersimpan = $this->makeRequest('get', "/Encounter/{$encounterId}");
+        if (($encounterTersimpan['resourceType'] ?? '') !== 'Encounter') {
+            throw new \RuntimeException("Encounter/{$encounterId} tidak terbaca dari SATUSEHAT — basedOn rujukan resmi ditunda.");
+        }
+        $sudahAda = in_array('ServiceRequest/' . $hasilRujukan['serviceRequestId'], array_column((array) ($encounterTersimpan['basedOn'] ?? []), 'reference'), true);
+        if (!$sudahAda) {
+            unset($encounterTersimpan['meta']);
+            $this->makeRequest('put', "/Encounter/{$encounterId}", $this->tambahBasedOnEncounter($encounterTersimpan, $hasilRujukan['serviceRequestId']));
+        }
+
+        return ['tertaut' => true, 'pesan' => "rujukan resmi {$hasilRujukan['serviceRequestId']} ditautkan ke Encounter (basedOn)"
+            . ($hasilRujukan['peringatan'] !== '' ? " — {$hasilRujukan['peringatan']}" : '')];
     }
 }

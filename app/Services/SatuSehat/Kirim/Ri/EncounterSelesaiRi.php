@@ -71,6 +71,19 @@ class EncounterSelesaiRi extends EncounterRi
                 $konteks->simpan(['rujukanRawatInapId' => $tautanRujukanUgd['id']]);
             }
         }
+        // Pasien rujukan masuk rawat inap yang Encounter-nya terkirim sebelum nomor rujukan terbit: cari lagi &
+        // ikutkan di PUT finish.
+        $catatanRujukanMasuk = '';
+        if ((array) ($dataKunjunganRi['rujukanMasuk'] ?? []) !== []) {
+            $rujukanMasukRi = $this->serviceRequestRujukanMasuk($dataKunjunganRi,
+                fn(string $serviceRequestId, string $noRujukan) => $this->sumberDataRi->catatRujukanResmi($konteks->noKunjungan, $serviceRequestId, $noRujukan));
+            if ($rujukanMasukRi['serviceRequestId'] !== '') {
+                $encounterRiTersimpan = $this->tambahBasedOnEncounter($encounterRiTersimpan, $rujukanMasukRi['serviceRequestId']);
+            }
+            if ($rujukanMasukRi['peringatan'] !== '') {
+                $catatanRujukanMasuk = ' Peringatan: ' . $rujukanMasukRi['peringatan'] . '.';
+            }
+        }
         $caraKeluar = $this->caraKeluar($dataKunjunganRi);
         if ($caraKeluar !== null) {
             $encounterRiTersimpan['hospitalization']['dischargeDisposition'] = $caraKeluar;
@@ -78,9 +91,11 @@ class EncounterSelesaiRi extends EncounterRi
         $this->makeRequest('put', "Encounter/{$encounterId}", $encounterRiTersimpan);
         $konteks->simpan(['encounterFinished' => true]);
 
-        return $caraKeluar === null
-            ? HasilKirim::peringatan('Encounter (Rawat Inap) finished, tapi TANPA cara keluar: Tindak Lanjut di Perencanaan belum diisi.')
-            : HasilKirim::sukses('Encounter (Rawat Inap) finished — cara keluar: ' . $caraKeluar['text'] . '.');
+        return match (true) {
+            $caraKeluar === null => HasilKirim::peringatan('Encounter (Rawat Inap) finished, tapi TANPA cara keluar: Tindak Lanjut di Perencanaan belum diisi.' . $catatanRujukanMasuk),
+            $catatanRujukanMasuk !== '' => HasilKirim::peringatan('Encounter (Rawat Inap) finished — cara keluar: ' . $caraKeluar['text'] . '.' . $catatanRujukanMasuk),
+            default => HasilKirim::sukses('Encounter (Rawat Inap) finished — cara keluar: ' . $caraKeluar['text'] . '.'),
+        };
     }
 
     public function pratinjau(KonteksKirim $konteks): array

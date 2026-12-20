@@ -52,7 +52,9 @@ trait RujukanRawatInapTrait
         $dataUGD = $this->findDataUGD($ugdRjNo);
         $satuSehatUgd = $dataUGD['satusehat'] ?? [];
 
-        // Sudah pernah dibuat (oleh kiriman RI sebelumnya) → pakai ulang, jangan POST lagi.
+        // Sudah pernah dibuat (oleh kiriman RI sebelumnya) → pakai ulang, jangan POST lagi. Batal Transfer
+        // mengosongkan id ini (dipindah ke RI yang batal untuk dicabut), jadi transfer ulang membuat SR baru;
+        // identifier memuat No. RI tujuan supaya SR baru tak bertabrakan dengan yang sudah dicabut.
         if (!empty($satuSehatUgd['rujukanRawatInapId'])) {
             return ['id' => (string) $satuSehatUgd['rujukanRawatInapId'], 'ugdRjNo' => $ugdRjNo, 'catatan' => ''];
         }
@@ -72,7 +74,7 @@ trait RujukanRawatInapTrait
         }
 
         $respons = $this->postServiceRequest([
-            'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . config('satusehat.organization_id'), 'value' => 'UGD-' . $ugdRjNo . '-RAWAT-INAP'],
+            'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . config('satusehat.organization_id'), 'value' => 'UGD-' . $ugdRjNo . '-RAWAT-INAP-' . $riHdrNo],
             'status' => 'active', 'intent' => 'original-order', 'priority' => 'routine',
             'category' => ['system' => 'http://snomed.info/sct', 'code' => '3457005', 'display' => 'Patient referral'],
             'code' => ['system' => 'http://snomed.info/sct', 'code' => '737481003', 'display' => 'Inpatient care management'],

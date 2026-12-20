@@ -140,4 +140,25 @@ trait ServiceRequestTrait
 
         return $this->makeRequest('get', $endpoint);
     }
+
+    /**
+     * Cabut ServiceRequest yang sudah terkirim: GET → buang meta → status `revoked` → PUT.
+     *
+     * Dipakai saat Batal Transfer RJ → UGD / UGD → RI: rujukan internal yang ditunjuk Encounter tujuan
+     * tak berlaku lagi. Pola sama dengan PenunjangKirimTrait::ubahStatusResource (SR lab/radiologi
+     * `revoked` diterima staging 2026-12-19). Sudah `revoked` → tidak dikirim ulang.
+     */
+    public function cabutServiceRequest(string $serviceRequestId): void
+    {
+        $serviceRequestTersimpan = $this->makeRequest('get', "/ServiceRequest/{$serviceRequestId}");
+        if (($serviceRequestTersimpan['resourceType'] ?? '') !== 'ServiceRequest') {
+            throw new \RuntimeException("ServiceRequest/{$serviceRequestId} tidak terbaca dari SATUSEHAT — pencabutan ditunda.");
+        }
+        if (($serviceRequestTersimpan['status'] ?? '') === 'revoked') {
+            return;
+        }
+        unset($serviceRequestTersimpan['meta']);
+        $serviceRequestTersimpan['status'] = 'revoked';
+        $this->makeRequest('put', "/ServiceRequest/{$serviceRequestId}", $serviceRequestTersimpan);
+    }
 }

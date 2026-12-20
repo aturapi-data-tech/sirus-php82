@@ -17,6 +17,7 @@ use App\Support\PesanOkPending;
 use App\Support\PesanLabPending;
 use App\Support\NomorPelayanan;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
+use App\Services\SatuSehat\BatalTransfer\BatalTransferUgdKeRi;
 
 new class extends Component {
     // EmrRITrait dipakai HANYA untuk appendAdminLogRI — mencatat asal pasien di
@@ -205,7 +206,8 @@ new class extends Component {
      */
     private function bersihkanTautanTransferRIBatal(int $rjNo, int $riHdrNo): void
     {
-        DB::transaction(function () use ($rjNo, $riHdrNo) {
+        $perluBatalSatuSehat = false;
+        DB::transaction(function () use ($rjNo, $riHdrNo, &$perluBatalSatuSehat) {
             $this->lockUGDRow($rjNo);
 
             // Re-check di dalam lock: RI benar-benar Batal & tautan masih menunjuk ke sana.
@@ -249,8 +251,15 @@ new class extends Component {
             DB::table('rsmst_trfrooms')->where('rihdr_no', $riHdrNo)->delete();
             DB::table('rstxn_ribiayaselamadugds')->where('rj_no', $rjNo)->delete();
 
+            // SATUSEHAT: sama dengan Batal Transfer kasir — RI diberi Task 99, rujukan internal dicabut.
+            $perluBatalSatuSehat = (new BatalTransferUgdKeRi())->tandai($rjNo, $riHdrNo);
+
             $this->appendAdminLogUGD($rjNo, 'Bersihkan tautan transfer ke RI #' . $riHdrNo . ' (RI berstatus Batal)');
         });
+
+        if ($perluBatalSatuSehat && !BatalTransferUgdKeRi::jadwalkan($riHdrNo)) {
+            $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tak terjangkau — batalkan Encounter RI #' . $riHdrNo . ' lewat kartu SATUSEHAT RI.', title: 'SATUSEHAT');
+        }
     }
 
     /**
@@ -632,16 +641,12 @@ new class extends Component {
                 // tidak akan tertimpa simpan berikutnya.
                 $this->appendAdminLogRI($riHdrNo, 'Pasien pindahan dari UGD #' . $this->rjNo . ' (total biaya UGD Rp ' . number_format($totalBiayaUGD, 0, ',', '.') . ')');
 
-                // Rujukan masuk (IGD maupun Ranap) selalu diterima lewat UGD — screening
-                // dulu, baru transfer inap. Kunjungan RI mewarisi node rujukanMasuk-nya,
-                // termasuk serviceRequestId bila Encounter UGD sudah menemukannya, supaya
-                // Encounter RI bisa mengisi basedOn tanpa menunggu janji baru.
-                $rujukanMasuk = (array) ($this->findDataUGD($this->rjNo)['rujukanMasuk'] ?? []);
-                if ($rujukanMasuk !== []) {
-                    $dataRI = $this->findDataRI($riHdrNo);
-                    $dataRI['rujukanMasuk'] = $rujukanMasuk + ['asalUgdRjNo' => (int) $this->rjNo];
-                    $this->updateJsonRI($riHdrNo, $dataRI);
-                }
+                // Node rujukanMasuk UGD SENGAJA tidak disalin ke RI (2026-12-20). Satu rujukan
+                // resmi = satu Encounter: rujukan dari RS lain ditunjuk Encounter UGD, sedangkan
+                // Encounter RI menunjuk rujukan internal UGD → RI (RujukanRawatInapTrait), yang
+                // dibuat di Encounter UGD — jejak sampai RS lain tetap utuh lewat rantai itu.
+                // Rujukan RS lain yang langsung meminta rawat inap didaftarkan lewat tombol
+                // Rujukan Masuk di /ri/daftar, bukan lewat UGD.
             });
 
             // Tutup modal + refresh: kasir (lock), sibling admin, & list pelayanan

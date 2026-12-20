@@ -9,6 +9,7 @@ use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Support\PesanOkPending;
 use App\Support\PesanLabPending;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
+use App\Services\SatuSehat\BatalTransfer\BatalTransferRjKeUgd;
 
 new class extends Component {
     use EmrRJTrait, WithRenderVersioningTrait;
@@ -639,7 +640,8 @@ new class extends Component {
         // Guard lab-pending tetap ada di transfer (maju), bukan di sini.
 
         try {
-            DB::transaction(function () use ($ugdRjNo) {
+            $perluBatalSatuSehat = false;
+            DB::transaction(function () use ($ugdRjNo, &$perluBatalSatuSehat) {
                 $this->lockRJRow($this->rjNo);
 
                 $rjHdr = DB::table('rstxn_rjhdrs')->where('rj_no', $this->rjNo)->first();
@@ -670,8 +672,17 @@ new class extends Component {
                     ->where('reg_no', $rjHdr->reg_no)
                     ->update(['lockstatus' => 'RJ']);
 
+                // SATUSEHAT: UGD tujuan diberi Task 99 + rujukan internal RJ→IGD dipindah untuk dicabut.
+                // Sebelum appendAdminLogRJ — tandai() juga menulis JSON RJ (melepas id rujukan internal).
+                $perluBatalSatuSehat = (new BatalTransferRjKeUgd())->tandai($this->rjNo, $ugdRjNo);
+
                 $this->appendAdminLogRJ($this->rjNo, 'Batal Transfer ke UGD #' . $ugdRjNo);
             });
+
+            // Di luar transaksi: Encounter UGD → cancelled & rujukan internal → revoked lewat antrean.
+            if ($perluBatalSatuSehat && !BatalTransferRjKeUgd::jadwalkan($ugdRjNo)) {
+                $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tak terjangkau — batalkan Encounter UGD #' . $ugdRjNo . ' lewat kartu SATUSEHAT UGD.', title: 'SATUSEHAT');
+            }
 
             $this->isFormLocked = false;
             $this->txnStatus = 'A';

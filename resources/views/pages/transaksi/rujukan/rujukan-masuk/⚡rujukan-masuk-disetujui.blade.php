@@ -10,8 +10,13 @@
 // pendaftaran UGD terbuka sudah terisi.
 //
 // Komponen ini MODAL SAJA, dibuka lewat event 'rujukan-masuk-disetujui.open';
-// tombol pemanggilnya milik layar pemakai (toolbar /ugd/daftar berikut lencana
-// jumlahnya). Sengaja dipisah: toolbar itu sticky ber-z-index, jadi ia membuat
+// tombol pemanggilnya milik layar pemakai (toolbar /ugd/daftar dan /ri/daftar
+// berikut lencana jumlahnya).
+//
+// DUA PINTU, prop `pintu`: 'ugd' menampilkan permintaan gawat darurat, 'ri'
+// permintaan rawat inap (RujukanMasukTrait::pintuPendaftaranJanji). Aturan
+// SATUSEHAT: rujukan resmi ditautkan ke Encounter layanan yang diminta, jadi
+// permintaan rawat inap didaftarkan LANGSUNG ke RI, tidak lewat UGD. Sengaja dipisah: toolbar itu sticky ber-z-index, jadi ia membuat
 // konteks tumpukan sendiri — modal yang bersarang di dalamnya akan tertimbun
 // navbar layout yang z-50.
 //
@@ -23,10 +28,15 @@
 
 use Livewire\Component;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Locked;
 use App\Http\Traits\Txn\RujukanMasuk\RujukanMasukTrait;
 
 new class extends Component {
     use RujukanMasukTrait;
+
+    /** 'ugd' atau 'ri' — pintu pendaftaran pemakai komponen ini. */
+    #[Locked]
+    public string $pintu = 'ugd';
 
     /** Baris janji yang pasiennya masih ditunggu; diisi saat modal dibuka. */
     public array $daftar = [];
@@ -52,11 +62,11 @@ new class extends Component {
             ];
 
             return $baris;
-        }, $this->findRujukanMasukDisetujui(true));
+        }, $this->findRujukanMasukDisetujui(true, $this->pintu === 'ri' ? 'ri' : 'ugd'));
     }
 
     /**
-     * Pasiennya tiba → buka form pendaftaran UGD yang sudah terisi.
+     * Pasiennya tiba → buka form pendaftaran (UGD atau RI, sesuai pintu) yang sudah terisi.
      *
      * Yang dikirim hanya BAHAN, bukan perintah simpan: petugas tetap melengkapi
      * dokter, klaim, dan waktu, lalu menekan Simpan sendiri. Janji rujukan baru
@@ -64,7 +74,7 @@ new class extends Component {
      * ditandai di sini, membatalkan form akan menghilangkan pasien dari daftar
      * tunggu padahal ia belum terdaftar di mana pun.
      */
-    public function daftarkanKeUgd(int $indeks): void
+    public function daftarkan(int $indeks): void
     {
         $baris = $this->daftar[$indeks] ?? null;
 
@@ -74,7 +84,9 @@ new class extends Component {
             return;
         }
 
-        $this->dispatch('daftar-ugd.create.open', rujukanMasuk: [
+        $eventFormPendaftaran = $this->pintu === 'ri' ? 'daftar-ri.create.open' : 'daftar-ugd.create.open';
+
+        $this->dispatch($eventFormPendaftaran, rujukanMasuk: [
             'rujukanMasukNo' => $baris['rujukanMasukNo'],
             'taskId' => $baris['taskId'],
             // Kunci pencarian rujukan resmi belakangan: ServiceRequest yang
@@ -94,8 +106,9 @@ new class extends Component {
         $this->dispatch('close-modal', name: 'rujukan-masuk-disetujui');
     }
 
-    /** Pendaftaran UGD tersimpan → satu janji mungkin baru saja terpakai. */
+    /** Pendaftaran tersimpan → satu janji mungkin baru saja terpakai. */
     #[On('refresh-after-ugd.saved')]
+    #[On('refresh-after-ri.saved')]
     public function segarkan(): void
     {
         if ($this->sudahDimuat) {
@@ -118,7 +131,11 @@ new class extends Component {
                     </h2>
                     <p class="mt-1 text-sm text-muted dark:text-gray-400">
                         Pasien yang permintaan rujukannya sudah kita setujui dan ditunggu kedatangannya.
-                        Pilih barisnya saat pasiennya tiba — form Pendaftaran UGD terbuka sudah terisi.
+                        @if ($pintu === 'ri')
+                            Permintaan rawat inap. Pilih barisnya saat pasiennya tiba — form Pendaftaran Rawat Inap terbuka sudah terisi.
+                        @else
+                            Permintaan gawat darurat. Pilih barisnya saat pasiennya tiba — form Pendaftaran UGD terbuka sudah terisi.
+                        @endif
                     </p>
                 </div>
                 <x-outline-button type="button" wire:click="muat" wire:loading.attr="disabled" wire:target="muat"
@@ -222,12 +239,9 @@ new class extends Component {
                                     </td>
 
                                     <td class="ds-c">
-                                        {{-- Model satu pintu: rujukan Ranap pun didaftarkan lewat UGD
-                                             (screening dulu), lalu transfer inap menyalin data
-                                             rujukannya ke kunjungan RI. --}}
-                                        <x-primary-button type="button" wire:click="daftarkanKeUgd({{ $indeks }})"
+                                        <x-primary-button type="button" wire:click="daftarkan({{ $indeks }})"
                                             class="whitespace-nowrap">
-                                            Daftarkan ke UGD
+                                            {{ $pintu === 'ri' ? 'Daftarkan ke Rawat Inap' : 'Daftarkan ke UGD' }}
                                         </x-primary-button>
                                     </td>
                                 </tr>

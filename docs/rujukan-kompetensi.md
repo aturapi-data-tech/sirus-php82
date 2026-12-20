@@ -200,10 +200,14 @@ daftar tunggu padahal ia belum terdaftar di mana pun.
   nilai lain, atau IHS yang sudah dipegang No. RM lain, dilaporkan sebagai bentrok.
 - **Cara Masuk** diisi dari master (`rsmst_entryugds.rujukan_status = 'Y'`), bukan angka
   yang dipatok — id-nya bisa berbeda antar environment.
-- **Model satu pintu: rujukan IGD maupun Ranap diterima lewat UGD.** Screening dilakukan
-  di UGD, baru transfer inap. Tidak ada jalur admisi RI langsung — memang disengaja.
-  Saat transfer UGD → RI (`transfer-ugd-ke-ri-actions`), node `rujukanMasuk` kunjungan UGD
-  disalin ke kunjungan RI (plus `asalUgdRjNo`), jadi Encounter RI ikut mengisi `basedOn`.
+- **Dua pintu sesuai layanan yang diminta (2026-12-20).** Janji jalur `igd` (dan jalur tak
+  dikenali) didaftarkan lewat tombol Rujukan Masuk di `/ugd/daftar`; janji jalur `ranap`
+  lewat tombol yang sama di `/ri/daftar` → form Pendaftaran RI (`RujukanMasukTrait::pintuPendaftaranJanji`).
+  Aturannya: rujukan resmi ditunjuk Encounter layanan yang diminta.
+- **Satu rujukan resmi = satu Encounter.** Transfer UGD → RI TIDAK menyalin node `rujukanMasuk`:
+  Encounter UGD menunjuk rujukan RS lain, Encounter RI menunjuk rujukan internal UGD → RI
+  (`RujukanRawatInapTrait`) yang dibuat di Encounter UGD — rantai sampai RS lain tetap utuh.
+  Kunjungan RI lama yang sudah terlanjur mewarisi node itu tetap diproses apa adanya.
 - Kegagalan menandai janji / menulis IHS **tidak pernah menggagalkan pendaftaran** yang
   sudah tersimpan — dilaporkan lewat toast terpisah, sama seperti pencatatan janji tidak
   boleh menggagalkan persetujuan yang sudah sampai ke SATUSEHAT.

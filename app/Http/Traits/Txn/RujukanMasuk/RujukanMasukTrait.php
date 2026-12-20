@@ -129,9 +129,12 @@ trait RujukanMasukTrait
      * @param  ?bool  $belumDidaftarkan  true = hanya yang pasiennya masih ditunggu,
      *                                   false = hanya yang sudah didaftarkan,
      *                                   null = semuanya
+     * @param  ?string  $pintuPendaftaran  'ugd' / 'ri' = hanya janji yang didaftarkan
+     *                                     lewat pintu itu (lihat pintuPendaftaranJanji()),
+     *                                     null = semua jalur
      * @return array<int, array>
      */
-    protected function findRujukanMasukDisetujui(?bool $belumDidaftarkan = true): array
+    protected function findRujukanMasukDisetujui(?bool $belumDidaftarkan = true, ?string $pintuPendaftaran = null): array
     {
         $daftar = [];
 
@@ -145,6 +148,10 @@ trait RujukanMasukTrait
             $sudah = filled($isi['pendaftaran']['regNo'] ?? '');
 
             if ($belumDidaftarkan !== null && $sudah === $belumDidaftarkan) {
+                continue;
+            }
+
+            if ($pintuPendaftaran !== null && $this->pintuPendaftaranJanji((array) ($isi['permintaan'] ?? [])) !== $pintuPendaftaran) {
                 continue;
             }
 
@@ -365,22 +372,37 @@ trait RujukanMasukTrait
      * pendaftaran yang selesai membuang cache-nya sendiri, sehingga jeda satu
      * menit hanya terjadi bila janji dicatat dari sesi lain.
      */
-    protected function jumlahRujukanMasukDitunggu(): int
+    protected function jumlahRujukanMasukDitunggu(string $pintuPendaftaran): int
     {
         if (! $this->checkTabelRujukanMasuk()) {
             return 0;
         }
 
         return Cache::remember(
-            'rujukanmasuk.ditunggu.jumlah',
+            'rujukanmasuk.ditunggu.jumlah.' . $pintuPendaftaran,
             60,
-            fn (): int => count($this->findRujukanMasukDisetujui(true)),
+            fn (): int => count($this->findRujukanMasukDisetujui(true, $pintuPendaftaran)),
         );
     }
 
     protected function lupakanJumlahRujukanMasukDitunggu(): void
     {
-        Cache::forget('rujukanmasuk.ditunggu.jumlah');
+        Cache::forget('rujukanmasuk.ditunggu.jumlah.ugd');
+        Cache::forget('rujukanmasuk.ditunggu.jumlah.ri');
+    }
+
+    /**
+     * Pintu pendaftaran janji: 'ri' untuk permintaan Rawat Inap, 'ugd' untuk sisanya.
+     *
+     * Aturan SATUSEHAT: rujukan resmi (ServiceRequest) ditautkan ke Encounter
+     * LAYANAN YANG DIMINTA. Permintaan rawat inap (CarePlan 736353004) didaftarkan
+     * langsung ke Rawat Inap supaya Encounter RI-lah yang memakai basedOn-nya;
+     * permintaan gawat darurat ke UGD. Jalur tak dikenali jatuh ke UGD — pintu
+     * yang selalu buka dan tetap bisa meneruskan pasien ke rawat inap.
+     */
+    protected function pintuPendaftaranJanji(array $permintaan): string
+    {
+        return ((string) ($permintaan['jalur'] ?? '')) === 'ranap' ? 'ri' : 'ugd';
     }
 
     /**

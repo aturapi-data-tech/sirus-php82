@@ -78,7 +78,7 @@ new class extends Component {
     #[Computed]
     public function rujukanMasukDitunggu(): int
     {
-        return $this->jumlahRujukanMasukDitunggu();
+        return $this->jumlahRujukanMasukDitunggu('ugd');
     }
 
     /** Tabel janji rujukan belum dipasang (DDL belum jalan) → tombol disembunyikan. */
@@ -932,6 +932,28 @@ new class extends Component {
                                                             @endhasanyrole
                                                             --}}
 
+                                                            {{-- Batal Task 99 — paling bawah menu, dipisah garis, khusus Admin: jauh dari tombol harian supaya tak
+                                                                 terklik. Dialog konfirmasi ada di host task-id-99 (x-konfirmasi-batal-task99), karena dialog
+                                                                 x-confirm-button ikut tersembunyi saat menu titik-3 menutup. Redup bila Task 99 sudah tercatat. --}}
+                                                            @can('ugd.daftar.batalTaskId99')
+                                                            @php
+                                                                $pesanKonfirmasiTask99Ugd = $row->task_id99
+                                                                ? "Task 99 untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi?"
+                                                                : "Batalkan kunjungan UGD {$row->reg_name} (UGD {$row->rj_no})? Encounter SATUSEHAT yang sudah terkirim ikut dibatalkan — TIDAK bisa dikembalikan.";
+                                                            @endphp
+                                                                <div class="my-1 border-t border-hairline dark:border-gray-700"></div>
+                                                                <x-dropdown-link href="#"
+                                                                    x-on:click.prevent="$dispatch('task-id-batal-konfirmasi-ugd', { no: {{ $row->rj_no }}, pesan: {{ \Illuminate\Support\Js::from($pesanKonfirmasiTask99Ugd) }} })"
+                                                                    class="w-full px-3 py-2 text-sm rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 {{ $row->task_id99 ? 'opacity-60' : '' }}">
+                                                                    <div class="flex items-start gap-2 text-red-700 dark:text-red-400">
+                                                                        <span class="mt-0.5 shrink-0"><x-ikon nama="batalkan" ukuran="w-5 h-5" /></span>
+                                                                        <span class="min-w-0">
+                                                                            <span class="block font-semibold">Batal Kunjungan (Task 99)</span>
+                                                                            <span class="block text-xs font-normal text-muted dark:text-gray-400">Encounter SATUSEHAT ikut batal · tak bisa dikembalikan</span>
+                                                                        </span>
+                                                                    </div>
+                                                                </x-dropdown-link>
+                                                            @endcan
                                                         </div>
                                                     </x-slot>
                                                 </x-dropdown>
@@ -939,30 +961,6 @@ new class extends Component {
                                                 {{-- Cetak Etiket --}}
                                                 <x-cetak-button wire:click="cetakEtiket('{{ $row->reg_no }}')" label="Etiket" />
 
-                                                {{-- Batal (Task ID 99) — padanan RJ. Manager Medis/Umum (Admin otomatis). Logika di host task-id-99 UGD
-                                                     (mount 1×). Konfirmasi dulu: Encounter SATUSEHAT terkirim ikut cancelled, TIDAK bisa dikembalikan.
-                                                     Batal Transaksi kasir tetap terpisah (administrasi). Redup dari $row->task_id99. --}}
-                                                @can('ugd.daftar.batalTaskId99')
-                                                    @php
-                                                        $pesanKonfirmasiTask99Ugd = $row->task_id99
-                                                            ? "Task 99 untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi?"
-                                                            : "Batalkan kunjungan UGD {$row->reg_name} (UGD {$row->rj_no})? Encounter SATUSEHAT yang sudah terkirim ikut dibatalkan — TIDAK bisa dikembalikan.";
-                                                    @endphp
-                                                    <x-confirm-button variant="danger"
-                                                        action="$dispatch('task-id-batal-proses-ugd', { rjNo: {{ $row->rj_no }} })"
-                                                        wireTarget="proses"
-                                                        title="Batal Kunjungan (Task 99)"
-                                                        :message="$pesanKonfirmasiTask99Ugd"
-                                                        confirmText="Ya, batalkan"
-                                                        class="!px-4 !py-2 text-sm {{ $row->task_id99 ? '!opacity-60' : '' }}"
-                                                        wire:key="batal-task99-ugd-{{ $row->rj_no }}">
-                                                        <x-ikon nama="batalkan" />
-                                                        <span class="flex flex-col items-center leading-tight">
-                                                            <span>Batal</span>
-                                                            <span class="text-[11px] font-normal opacity-90">Task 99</span>
-                                                        </span>
-                                                    </x-confirm-button>
-                                                @endcan
 
                                                 </div>
 
@@ -1054,7 +1052,7 @@ new class extends Component {
                  tombolnya di toolbar: toolbar itu sticky ber-z-index, jadi ia membuat
                  konteks tumpukan sendiri dan modal di dalamnya akan tertimbun navbar
                  layout yang z-50. --}}
-            <livewire:pages::transaksi.rujukan.rujukan-masuk.rujukan-masuk-disetujui
+            <livewire:pages::transaksi.rujukan.rujukan-masuk.rujukan-masuk-disetujui pintu="ugd"
                 wire:key="rujukan-masuk-disetujui-ugd" />
 
         </div>

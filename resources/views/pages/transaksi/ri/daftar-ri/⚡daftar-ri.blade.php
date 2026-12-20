@@ -11,10 +11,11 @@ use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Txn\Ri\EmrCompletenessRITrait;
 use App\Http\Traits\Txn\Ri\JsonKunjunganRITrait;
+use App\Http\Traits\Txn\RujukanMasuk\RujukanMasukTrait;
 use App\Support\Terminologi\B02EncounterDischargeDisposition;
 
 new class extends Component {
-    use WithPagination, WithRenderVersioningTrait, EmrCompletenessRITrait, JsonKunjunganRITrait;
+    use WithPagination, WithRenderVersioningTrait, EmrCompletenessRITrait, JsonKunjunganRITrait, RujukanMasukTrait;
 
     public array $renderVersions = [];
     protected array $renderAreas = ['daftar-ri-toolbar'];
@@ -69,6 +70,32 @@ new class extends Component {
     public function openCreate(): void
     {
         $this->dispatch('daftar-ri.create.open');
+    }
+
+    /* -------------------------
+     | Rujukan masuk rawat inap yang ditunggu
+     * ------------------------- */
+    /**
+     * Lencana tombol Rujukan Masuk: permintaan RAWAT INAP yang sudah disetujui dan
+     * pasiennya belum didaftarkan. Permintaan gawat darurat tampil di /ugd/daftar.
+     */
+    #[Computed]
+    public function rujukanMasukDitunggu(): int
+    {
+        return $this->jumlahRujukanMasukDitunggu('ri');
+    }
+
+    /** Tabel janji rujukan belum dipasang (DDL belum jalan) → tombol disembunyikan. */
+    #[Computed]
+    public function tabelRujukanMasukSiap(): bool
+    {
+        return $this->checkTabelRujukanMasuk();
+    }
+
+    #[Authorize('ri.daftar.tambah')]
+    public function openRujukanMasuk(): void
+    {
+        $this->dispatch('rujukan-masuk-disetujui.open');
     }
     #[Authorize('ri.daftar.ubah')]
     public function openEdit(string $riHdrNo): void
@@ -132,6 +159,9 @@ new class extends Component {
     {
         $this->incrementVersion('daftar-ri-toolbar');
         $this->resetPage();
+
+        // Pendaftaran barusan mungkin memakai satu janji rujukan.
+        unset($this->rujukanMasukDitunggu);
     }
 
     private function isDokterOrPerawat(): bool
@@ -524,6 +554,23 @@ new class extends Component {
 
                         {{-- Pendaftaran Rawat Inap — Mr, Admin, Supervisor Tu --}}
                         @can('ri.daftar.tambah')
+                            {{-- Pasien rujukan rawat inap yang sudah disetujui dan ditunggu kedatangannya. --}}
+                            @if ($this->tabelRujukanMasukSiap)
+                                <x-outline-button type="button" wire:click="openRujukanMasuk"
+                                    class="whitespace-nowrap">
+                                    <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                        stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                    Rujukan Masuk
+                                    @if ($this->rujukanMasukDitunggu > 0)
+                                        <span
+                                            class="inline-flex items-center justify-center w-6 h-6 ml-2 text-xs font-bold text-white rounded-full bg-brand-green dark:bg-brand-lime dark:text-gray-900">{{ $this->rujukanMasukDitunggu }}</span>
+                                    @endif
+                                </x-outline-button>
+                            @endif
+
                             <x-primary-button type="button" wire:click="openCreate" class="whitespace-nowrap">
                                 <x-ikon nama="tambah" ukuran="w-5 h-5" class="mr-1" />
                                 Pendaftaran Rawat Inap
@@ -758,30 +805,6 @@ new class extends Component {
 
                                             <x-cetak-button wire:click="cetakEtiket('{{ $row->reg_no }}')" label="Etiket" />
 
-                                            {{-- Batal (Task ID 99) — padanan UGD. Manager Medis/Umum (Admin otomatis). Logika di host task-id-99 RI
-                                                 (mount 1×). Konfirmasi dulu: Encounter SATUSEHAT terkirim ikut cancelled, TIDAK bisa dikembalikan.
-                                                 Batal kasir RI tetap terpisah (administrasi). Redup dari $row->task_id99. --}}
-                                            @can('ri.daftar.batalTaskId99')
-                                                @php
-                                                    $pesanKonfirmasiTask99Ri = $row->task_id99
-                                                        ? "Task 99 untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi?"
-                                                        : "Batalkan kunjungan RI {$row->reg_name} (RI {$row->rihdr_no})? Encounter SATUSEHAT yang sudah terkirim ikut dibatalkan — TIDAK bisa dikembalikan.";
-                                                @endphp
-                                                <x-confirm-button variant="danger"
-                                                    action="$dispatch('task-id-batal-proses-ri', { riHdrNo: {{ $row->rihdr_no }} })"
-                                                    wireTarget="proses"
-                                                    title="Batal Kunjungan (Task 99)"
-                                                    :message="$pesanKonfirmasiTask99Ri"
-                                                    confirmText="Ya, batalkan"
-                                                    class="!px-4 !py-2 text-sm {{ $row->task_id99 ? '!opacity-60' : '' }}"
-                                                    wire:key="batal-task99-ri-{{ $row->rihdr_no }}">
-                                                    <x-ikon nama="batalkan" />
-                                                    <span class="flex flex-col items-center leading-tight">
-                                                        <span>Batal</span>
-                                                        <span class="text-[11px] font-normal opacity-90">Task 99</span>
-                                                    </span>
-                                                </x-confirm-button>
-                                            @endcan
 
                                             <x-dropdown position="left" width="w-[440px]" :melayang="true">
                                                 <x-slot name="trigger">
@@ -1005,6 +1028,28 @@ new class extends Component {
                                                         @endhasanyrole
                                                         --}}
 
+                                                        {{-- Batal Task 99 — paling bawah menu, dipisah garis, khusus Admin: jauh dari tombol harian supaya tak
+                                                             terklik. Dialog konfirmasi ada di host task-id-99 (x-konfirmasi-batal-task99), karena dialog
+                                                             x-confirm-button ikut tersembunyi saat menu titik-3 menutup. Redup bila Task 99 sudah tercatat. --}}
+                                                        @can('ri.daftar.batalTaskId99')
+                                                        @php
+                                                            $pesanKonfirmasiTask99Ri = $row->task_id99
+                                                            ? "Task 99 untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi?"
+                                                            : "Batalkan kunjungan RI {$row->reg_name} (RI {$row->rihdr_no})? Encounter SATUSEHAT yang sudah terkirim ikut dibatalkan — TIDAK bisa dikembalikan.";
+                                                        @endphp
+                                                            <div class="my-1 border-t border-hairline dark:border-gray-700"></div>
+                                                            <x-dropdown-link href="#"
+                                                                x-on:click.prevent="$dispatch('task-id-batal-konfirmasi-ri', { no: {{ $row->rihdr_no }}, pesan: {{ \Illuminate\Support\Js::from($pesanKonfirmasiTask99Ri) }} })"
+                                                                class="w-full px-3 py-2 text-sm rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 {{ $row->task_id99 ? 'opacity-60' : '' }}">
+                                                                <div class="flex items-start gap-2 text-red-700 dark:text-red-400">
+                                                                    <span class="mt-0.5 shrink-0"><x-ikon nama="batalkan" ukuran="w-5 h-5" /></span>
+                                                                    <span class="min-w-0">
+                                                                        <span class="block font-semibold">Batal Kunjungan (Task 99)</span>
+                                                                        <span class="block text-xs font-normal text-muted dark:text-gray-400">Encounter SATUSEHAT ikut batal · tak bisa dikembalikan</span>
+                                                                    </span>
+                                                                </div>
+                                                            </x-dropdown-link>
+                                                        @endcan
                                                     </div>
                                                 </x-slot>
                                             </x-dropdown>
@@ -1044,6 +1089,13 @@ new class extends Component {
                 <livewire:pages::transaksi.ri.task-id-pelayanan.task-id-99 wire:key="task-id-99-ri-host" />
             @endcan
             <livewire:pages::transaksi.ri.daftar-ri.daftar-ri-actions wire:key="daftar-ri-actions" />
+
+            {{-- Daftar tunggu rujukan masuk RAWAT INAP (listen: rujukan-masuk-disetujui.open).
+                 Di luar toolbar sticky supaya modalnya tidak tertimbun navbar. --}}
+            @can('ri.daftar.tambah')
+                <livewire:pages::transaksi.rujukan.rujukan-masuk.rujukan-masuk-disetujui pintu="ri"
+                    wire:key="rujukan-masuk-disetujui-ri" />
+            @endcan
             {{-- EMR RI + Coding SATUSEHAT RI: satu modal bertab (mendengar 'emr-ri.rekam-medis.open' & 'coding-fhir-ri.open') --}}
             <livewire:pages::transaksi.ri.emr-coding-ri.emr-coding-ri wire:key="emr-coding-ri" />
             <livewire:pages::transaksi.ri.administrasi-ri.administrasi-ri wire:key="administrasi-ri-actions" />

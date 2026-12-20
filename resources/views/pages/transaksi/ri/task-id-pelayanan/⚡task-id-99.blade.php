@@ -107,8 +107,10 @@ new class extends Component {
 };
 ?>
 
-{{-- Indikator proses global (tombol Batal ada di baris daftar-ri). --}}
+{{-- Dialog konfirmasi + indikator proses global. Pemicunya item paling bawah menu titik-3 daftar-ri
+     (khusus Admin) → $dispatch('task-id-batal-konfirmasi-ri') → "Ya, batalkan" memanggil proses(). --}}
 <div wire:key="task-id-99-ri-host">
+    <x-konfirmasi-batal-task99 event="task-id-batal-konfirmasi-ri" method="proses" />
     <div wire:loading wire:target="proses, prosesTaskId99Ri"
         class="fixed bottom-4 right-4 z-50 flex items-center gap-2 px-4 py-2.5 text-sm font-medium
                text-white bg-rose-600 rounded-xl shadow-lg dark:bg-rose-500">

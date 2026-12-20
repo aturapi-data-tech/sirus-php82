@@ -86,6 +86,18 @@ class EncounterSelesaiUgd extends EncounterUgd
                 $konteks->simpan(['rujukanIgdId' => $tautanRujukanRj['id']]);
             }
         }
+        // Pasien rujukan masuk yang Encounter-nya terkirim sebelum nomor rujukan terbit: cari lagi & ikutkan di PUT finish.
+        $catatanRujukanMasuk = '';
+        if ((array) ($dataKunjunganUgd['rujukanMasuk'] ?? []) !== []) {
+            $rujukanMasukUgd = $this->serviceRequestRujukanMasuk($dataKunjunganUgd,
+                fn(string $serviceRequestId, string $noRujukan) => $this->sumberDataUgd->catatRujukanResmi($konteks->noKunjungan, $serviceRequestId, $noRujukan));
+            if ($rujukanMasukUgd['serviceRequestId'] !== '') {
+                $encounterUgdTersimpan = $this->tambahBasedOnEncounter($encounterUgdTersimpan, $rujukanMasukUgd['serviceRequestId']);
+            }
+            if ($rujukanMasukUgd['peringatan'] !== '') {
+                $catatanRujukanMasuk = ' Peringatan: ' . $rujukanMasukUgd['peringatan'] . '.';
+            }
+        }
         // Encounter lama (dibuat sebelum kelas layanan dipasang) dilengkapi di sini.
         $encounterUgdTersimpan = $this->pasangKelasLayanan($encounterUgdTersimpan,
             self::KELAS_LAYANAN_IGD['system'], self::KELAS_LAYANAN_IGD['code'], self::KELAS_LAYANAN_IGD['display']);
@@ -97,11 +109,11 @@ class EncounterSelesaiUgd extends EncounterUgd
         $konteks->simpan(['encounterFinished' => true]);
 
         if ($caraKeluar === null) {
-            return HasilKirim::peringatan('Encounter finished, tapi TANPA cara keluar: Tindak Lanjut di Perencanaan belum diisi.' . $catatanMasukRuang);
+            return HasilKirim::peringatan('Encounter finished, tapi TANPA cara keluar: Tindak Lanjut di Perencanaan belum diisi.' . $catatanMasukRuang . $catatanRujukanMasuk);
         }
-        $pesanHasilFinish = 'Encounter finished — cara keluar: ' . $caraKeluar['text'] . '.' . $catatanMasukRuang;
+        $pesanHasilFinish = 'Encounter finished — cara keluar: ' . $caraKeluar['text'] . '.' . $catatanMasukRuang . $catatanRujukanMasuk;
 
-        return $catatanMasukRuang === '' ? HasilKirim::sukses($pesanHasilFinish) : HasilKirim::peringatan($pesanHasilFinish);
+        return ($catatanMasukRuang === '' && $catatanRujukanMasuk === '') ? HasilKirim::sukses($pesanHasilFinish) : HasilKirim::peringatan($pesanHasilFinish);
     }
 
     public function pratinjau(KonteksKirim $konteks): array

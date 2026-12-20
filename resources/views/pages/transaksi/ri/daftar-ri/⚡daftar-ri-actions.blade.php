@@ -18,11 +18,12 @@ use App\Support\OracleLob;
 use App\Support\LogPerubahan;
 use App\Support\NomorPelayanan;
 use Illuminate\Validation\ValidationException;
+use App\Http\Traits\Txn\RujukanMasuk\RujukanMasukTrait;
 
 new class extends Component {
     // CATATAN: SEP/SPRI RI dibuat dari komponen vclaim-ri-actions (modal terpisah),
     // bukan dari sini — komponen ini hanya menerima event sep-generated-ri/spri-generated-ri.
-    use EmrRITrait, MasterPasienTrait, WithRenderVersioningTrait;
+    use EmrRITrait, MasterPasienTrait, WithRenderVersioningTrait, RujukanMasukTrait;
 
     #[Locked] // klien tak bisa membalik mode untuk lolos cek Ubah
     public string $formMode = 'create';
@@ -66,6 +67,18 @@ new class extends Component {
     public string $entryId = '1';
     public array $entryOptions = [];
 
+    /**
+     * Janji rujukan masuk RAWAT INAP yang sedang dipakai mendaftarkan pasien ini.
+     *
+     * Kosong = pendaftaran biasa. Terisi hanya lewat daftar tunggu "Rujukan Masuk"
+     * di toolbar /ri/daftar (pola sama dengan Pendaftaran UGD). Baru berakibat
+     * SETELAH kunjungannya tersimpan: node `rujukanMasuk` masuk ke JSON RI (dibaca
+     * Encounter RI untuk basedOn), janjinya ditandai terpakai, dan IHS-nya ditulis
+     * balik ke master pasien.
+     */
+    #[Locked]
+    public array $rujukanMasuk = [];
+
     /* ---- Admin Usia & Kasus Polisi ---- */
     public bool $statusAdminAge = false; // toggle: kenakan biaya admin usia
     public bool $kasusPolisi = false; // toggle: kasus polisi / medikolegal
@@ -93,9 +106,13 @@ new class extends Component {
     /* ===============================
      | OPEN CREATE
      =============================== */
+    /**
+     * @param  array  $rujukanMasuk  bahan dari daftar tunggu rujukan masuk rawat inap;
+     *                               kosong untuk pendaftaran biasa.
+     */
     #[On('daftar-ri.create.open')]
     #[Authorize('ri.daftar.tambah')]
-    public function openCreate(): void
+    public function openCreate(array $rujukanMasuk = []): void
     {
         $this->resetForm();
         $this->formMode = 'create';
@@ -104,6 +121,10 @@ new class extends Component {
 
         $now = Carbon::now();
         $this->formDaftar['entryDate'] = $now->format('d/m/Y H:i:s');
+
+        // Sebelum entryId dipindah ke formDaftar: rujukan mengubah Cara Masuk.
+        $this->terapkanRujukanMasuk($rujukanMasuk);
+
         $this->formDaftar['entryId'] = $this->entryId;
         $this->formDaftar['entryDesc'] = collect($this->entryOptions)->firstWhere('entryId', $this->entryId)['entryDesc'] ?? '';
 
@@ -118,7 +139,46 @@ new class extends Component {
         $this->modalTerbuka = true;
         $this->incrementVersion('modal');
         $this->dispatch('open-modal', name: 'ri-actions');
-        $this->dispatch('focus-cari-pasien-ri');
+
+        // Pasien rujukan yang IHS-nya sudah terpetakan tak perlu dicari lagi.
+        $this->dispatch(($this->formDaftar['regNo'] ?? '') !== '' ? 'focus-cari-dokter-ri' : 'focus-cari-pasien-ri');
+    }
+
+    /**
+     * Isi form dari janji rujukan masuk rawat inap yang pasiennya baru tiba.
+     *
+     * Yang diisi hanya yang berasal dari rujukan: identitas pasien (bila IHS-nya
+     * sudah terpetakan) dan Cara Masuk "RUMAH SAKIT LAIN". Kamar, DPJP, dan klaim
+     * tetap diisi petugas. Pasien yang IHS-nya belum terpetakan dibiarkan kosong,
+     * bukan ditebak dari nama — nama dari SATUSEHAT hampir selalu tidak ada.
+     */
+    private function terapkanRujukanMasuk(array $rujukanMasuk): void
+    {
+        if ($rujukanMasuk === []) {
+            return;
+        }
+
+        $this->rujukanMasuk = $rujukanMasuk;
+
+        // Cara Masuk dicari dari master lewat teksnya, bukan dipatok angka: id bisa
+        // berbeda antar environment (rsmst_entrytypes tak punya penanda rujukan).
+        $caraMasukRumahSakitLain = collect($this->entryOptions)
+            ->first(fn(array $pilihan): bool => str_contains(strtoupper((string) ($pilihan['entryDesc'] ?? '')), 'RUMAH SAKIT LAIN'));
+
+        if ($caraMasukRumahSakitLain) {
+            $this->entryId = (string) $caraMasukRumahSakitLain['entryId'];
+        }
+
+        $regNo = trim((string) ($rujukanMasuk['regNo'] ?? ''));
+
+        if ($regNo === '') {
+            return;
+        }
+
+        $this->formDaftar['regNo'] = $regNo;
+        $this->formDaftar['regName'] = (string) ($rujukanMasuk['regName'] ?? '');
+        $this->dataPasien = $this->findDataMasterPasien($regNo);
+        $this->incrementVersion('pasien');
     }
 
     /* ===============================
@@ -223,6 +283,7 @@ new class extends Component {
 
                                 $riHdrNo = (string) ((int) DB::table('rstxn_rihdrs')->max('rihdr_no') + 1);
                                 $this->formDaftar['riHdrNo'] = $riHdrNo;
+                                $this->pasangNodeRujukanMasuk();
                                 DB::table('rstxn_rihdrs')->insert($this->buildPayload($riHdrNo, 'create'));
                                 $this->updateJsonData($riHdrNo);
                                 $this->insertTrfRoom($riHdrNo);
@@ -238,6 +299,13 @@ new class extends Component {
                         }
                         throw $e;
                     }
+                }
+
+                // Janji rujukan ditandai terpakai SESUDAH kunjungannya benar-benar
+                // tersimpan, dan DI LUAR transaksi: pendaftaran ini sudah sah walau
+                // penandaannya gagal, jadi kegagalannya dilaporkan terpisah.
+                if ($this->rujukanMasuk !== []) {
+                    $this->tautkanJanjiRujukan($riHdrNo);
                 }
             } else {
                 DB::transaction(function () use ($riHdrNo, &$message) {
@@ -492,11 +560,18 @@ new class extends Component {
             // updateJsonRI() dari EmrRITrait dipanggil jika trait itu juga update via ORM
             $this->updateJsonRI((int) $riHdrNo, $this->formDaftar);
 
+            $asalRujukan = '';
+            if ($this->rujukanMasuk !== []) {
+                $asalRujukan = ' - dari rujukan masuk '
+                    . (($this->rujukanMasuk['noPermintaan'] ?? '') ?: ($this->rujukanMasuk['taskId'] ?? '-'))
+                    . ' RS ' . (($this->rujukanMasuk['perujukNama'] ?? '') ?: ($this->rujukanMasuk['perujukOrgId'] ?? '-'));
+            }
+
             $this->appendAdminLogRI((int) $riHdrNo, 'Pendaftaran RI - '
                 . ($this->formDaftar['bangsalDesc'] ?? '-') . ' / '
                 . ($this->formDaftar['roomDesc'] ?? '-') . ', '
                 . ($this->formDaftar['drDesc'] ?? '-') . ', klaim '
-                . ($this->formDaftar['klaimId'] ?? '-'));
+                . ($this->formDaftar['klaimId'] ?? '-') . $asalRujukan);
 
             return;
         }
@@ -542,6 +617,68 @@ new class extends Component {
         $ringkasan = LogPerubahan::ringkas($sebelum, $existing, self::LABEL_LOG_RI);
         if ($ringkasan !== '') {
             $this->appendAdminLogRI((int) $riHdrNo, 'Ubah pendaftaran RI - ' . $ringkasan);
+        }
+    }
+
+    /**
+     * Jejak rujukan di JSON kunjungan RI — node yang dibaca Encounter RI
+     * (BasedOnRujukanMasukTrait) untuk mengisi basedOn. Bentuknya sama dengan
+     * node yang ditulis Pendaftaran UGD; serviceRequestId sengaja kosong karena
+     * rujukan resminya baru diterbitkan perujuk SESUDAH kita setuju.
+     */
+    private function pasangNodeRujukanMasuk(): void
+    {
+        if ($this->rujukanMasuk === []) {
+            return;
+        }
+
+        $this->formDaftar['rujukanMasuk'] = [
+            'rujukanMasukNo' => (int) ($this->rujukanMasuk['rujukanMasukNo'] ?? 0),
+            'taskId' => (string) ($this->rujukanMasuk['taskId'] ?? ''),
+            'rencanaId' => (string) ($this->rujukanMasuk['rencanaId'] ?? ''),
+            'noPermintaan' => (string) ($this->rujukanMasuk['noPermintaan'] ?? ''),
+            'perujukOrgId' => (string) ($this->rujukanMasuk['perujukOrgId'] ?? ''),
+            'perujukNama' => (string) ($this->rujukanMasuk['perujukNama'] ?? ''),
+            'pasienIhs' => (string) ($this->rujukanMasuk['pasienIhs'] ?? ''),
+            'serviceRequestId' => '',
+        ];
+    }
+
+    /**
+     * Tutup lingkaran janji rujukan → kunjungan RI nyata (pola tautkanJanjiRujukan UGD).
+     * Tak satu pun kegagalannya boleh menjatuhkan pendaftaran yang sudah tersimpan.
+     */
+    private function tautkanJanjiRujukan(int|string $riHdrNo): void
+    {
+        $nomorJanji = (int) ($this->rujukanMasuk['rujukanMasukNo'] ?? 0);
+        $regNo = (string) ($this->formDaftar['regNo'] ?? '');
+
+        if ($nomorJanji <= 0 || $regNo === '') {
+            return;
+        }
+
+        $penandaan = $this->tandaiRujukanMasukDidaftarkan($nomorJanji, [
+            'regNo' => $regNo,
+            'jenis' => 'ri',
+            'noKunjungan' => (int) $riHdrNo,
+        ]);
+
+        if ($penandaan['sudahAda']) {
+            $this->dispatch('toast', type: 'warning', message: 'Janji rujukan ini sudah dipakai kunjungan No. ' . ($penandaan['noKunjungan'] ?? '-') . '. Pendaftaran barusan kemungkinan dobel — periksa dan batalkan salah satunya.', duration: 10000);
+        } elseif (! $penandaan['tersimpan']) {
+            $this->dispatch('toast', type: 'warning', message: 'Pendaftaran tersimpan, tapi janji rujukannya gagal ditandai: ' . $penandaan['pesan'] . ' Pasien masih akan tampil di daftar Rujukan Masuk.', duration: 10000);
+        }
+
+        $ihs = trim((string) ($this->rujukanMasuk['pasienIhs'] ?? ''));
+
+        if ($ihs === '') {
+            return;
+        }
+
+        $pemetaan = $this->simpanPatientUuidPasien($regNo, $ihs);
+
+        if ($pemetaan['bentrok']) {
+            $this->dispatch('toast', type: 'warning', message: 'IHS rujukan tidak dipetakan: ' . $pemetaan['pesan'] . ' Pastikan pasien yang dipilih memang pasien yang dirujuk.', duration: 10000);
         }
     }
 
@@ -811,7 +948,7 @@ new class extends Component {
     protected function resetForm(): void
     {
         $this->modalTerbuka = false;
-        $this->reset(['riHdrNo', 'formDaftar', 'dataPasien']);
+        $this->reset(['riHdrNo', 'formDaftar', 'dataPasien', 'rujukanMasuk']);
         $this->resetVersion();
         $this->klaimId = 'UM';
         $this->entryId = '1';
@@ -936,6 +1073,41 @@ new class extends Component {
             <div class="flex-1 overflow-y-auto px-4 py-4 bg-surface-soft/70 dark:bg-gray-950/20" x-data
                 x-on:focus-cari-pasien-ri.window="$nextTick(() => setTimeout(() => $refs.lovPasienRi?.querySelector('input')?.focus(), 150))"
                 x-on:focus-cari-dokter-ri.window="$nextTick(() => setTimeout(() => $refs.lovDokterRi?.querySelector('input')?.focus(), 150))">
+
+                {{-- ASAL RUJUKAN — sama dengan Pendaftaran UGD: petugas perlu tahu kenapa
+                     sebagian isian sudah terisi, dan pasien mana yang harus dicari. --}}
+                @if ($rujukanMasuk !== [])
+                    <div
+                        class="mb-4 px-4 py-3 border rounded-2xl bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800">
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span class="text-sm font-semibold text-info-deep dark:text-blue-200">
+                                Pendaftaran dari rujukan masuk rawat inap
+                            </span>
+                            <span class="text-sm text-info-deep dark:text-blue-200">
+                                RS {{ ($rujukanMasuk['perujukNama'] ?? '') !== '' ? $rujukanMasuk['perujukNama'] : ($rujukanMasuk['perujukOrgId'] ?? '-') }}
+                                @if (($rujukanMasuk['layananNama'] ?? '') !== '')
+                                    &middot; {{ $rujukanMasuk['layananNama'] }}
+                                @endif
+                                @if (($rujukanMasuk['noPermintaan'] ?? '') !== '')
+                                    &middot; No. Permintaan {{ $rujukanMasuk['noPermintaan'] }}
+                                @endif
+                            </span>
+                        </div>
+
+                        @if (($formDaftar['regNo'] ?? '') === '')
+                            <p class="mt-2 text-sm text-warning-deep dark:text-amber-200">
+                                Pasien ini belum terpetakan ke nomor rekam medis — cari pasiennya di kolom
+                                Cari Pasien. IHS <span class="font-mono">{{ ($rujukanMasuk['pasienIhs'] ?? '') !== '' ? $rujukanMasuk['pasienIhs'] : '-' }}</span>
+                                akan disimpan ke pasien yang Anda pilih.
+                            </p>
+                        @else
+                            <p class="mt-2 text-sm text-info-deep dark:text-blue-200">
+                                Pasien dikenali dari IHS <span class="font-mono">{{ $rujukanMasuk['pasienIhs'] ?? '-' }}</span>.
+                                Bila ternyata bukan orang yang dimaksud, ganti lewat Cari Pasien.
+                            </p>
+                        @endif
+                    </div>
+                @endif
 
                 <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
 

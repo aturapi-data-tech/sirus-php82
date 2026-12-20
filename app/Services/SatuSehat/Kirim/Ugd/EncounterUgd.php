@@ -63,7 +63,7 @@ class EncounterUgd extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['encounterId', 'encounterTriaged', 'encounterInProgress', 'encounterFinished', 'rujukanIgdId', 'encounterDibatalkan'];
+        return ['encounterId', 'encounterTriaged', 'encounterInProgress', 'encounterFinished', 'rujukanIgdId', 'encounterDibatalkan', 'rujukanInternalDicabutId', 'rujukanInternalDicabut'];
     }
 
     /** encounter & encounter-selesai sama-sama mengubah Encounter → satu kunci. */
@@ -80,8 +80,25 @@ class EncounterUgd extends LangkahKirim
             return $this->batalkanLewatTask99Ugd($konteks);
         }
 
+        // Pasien rujukan masuk dikirim RS perujuk sebelum nomor rujukannya terbit → Encounter terkirim tanpa
+        // basedOn. Ditautkan belakangan di sini (kartu kuning "Perlu update" → Kirim) lewat PUT Encounter.
+        $hasilTautanRujukanMasuk = null;
+        if ($konteks->satuSehat('encounterId') && $this->rujukanMasukBelumTertaut($konteks->dataKunjungan)) {
+            $hasilTautanRujukanMasuk = $this->tautkanRujukanMasukKeEncounterTerkirim((string) $konteks->satuSehat('encounterId'), $konteks->dataKunjungan,
+                fn(string $serviceRequestId, string $noRujukan) => $this->sumberDataUgd->catatRujukanResmi($konteks->noKunjungan, $serviceRequestId, $noRujukan));
+        }
+
         if ($konteks->satuSehat('encounterId') && $konteks->satuSehat('encounterInProgress')) {
+            if ($hasilTautanRujukanMasuk !== null) {
+                return $hasilTautanRujukanMasuk['tertaut']
+                    ? HasilKirim::sukses('Encounter UGD: ' . $hasilTautanRujukanMasuk['pesan'] . '.')
+                    : HasilKirim::peringatan('Encounter UGD sudah terkirim, ' . $hasilTautanRujukanMasuk['pesan']);
+            }
+
             return HasilKirim::sudahTerkirim('Encounter UGD sudah terkirim (sampai in-progress).');
+        }
+        if ($hasilTautanRujukanMasuk !== null && !$hasilTautanRujukanMasuk['tertaut']) {
+            $peringatanRujukanMasukAwal = $hasilTautanRujukanMasuk['pesan'];
         }
 
         $dataKunjunganUgd = $konteks->dataKunjungan;
@@ -92,7 +109,7 @@ class EncounterUgd extends LangkahKirim
         $tanggalMasukUgd = $this->sumberDataUgd->tanggal((string) ($dataKunjunganUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)');
 
         $catatanTautanRj = '';
-        $peringatanRujukanMasuk = '';
+        $peringatanRujukanMasuk = $peringatanRujukanMasukAwal ?? '';
         $catatanPulih = '';
         if (!$konteks->satuSehat('encounterId')) {
             $encounterLama = $this->cariEncounterLewatIdentifier($konteks->noKunjungan);
@@ -184,6 +201,14 @@ class EncounterUgd extends LangkahKirim
         $encounterId = (string) $konteks->satuSehat('encounterId', '');
         $waktuTask99 = TaskIdAntrean::waktuTask99($konteks->dataKunjungan);
         if ($waktuTask99 !== '') {
+            // Batal Transfer: rujukan internal yang ditunjuk kunjungan ini harus dicabut (revoked) dulu.
+            $rujukanInternalDicabutId = (string) $konteks->satuSehat('rujukanInternalDicabutId', '');
+            if ($rujukanInternalDicabutId !== '' && !$konteks->satuSehat('rujukanInternalDicabut')) {
+                return new KeadaanKartu(terkirim: $encounterId !== '', labelTombol: 'Batalkan', perluUpdate: true, teksBadge: 'Perlu dibatalkan', catatanList: [
+                    KeadaanKartu::catatan("Transfer dibatalkan (Task 99, {$waktuTask99}) — rujukan internal {$rujukanInternalDicabutId} perlu dicabut"
+                        . ($encounterId !== '' ? " dan Encounter {$encounterId} perlu dibatalkan" : '') . ' di SATUSEHAT.', 'peringatan'),
+                ]);
+            }
             if ($encounterId === '') {
                 return new KeadaanKartu(bisaDikirim: false, labelTombol: 'Tidak dikirim',
                     catatanList: [KeadaanKartu::catatan("Kunjungan dibatalkan (Task 99, {$waktuTask99}) — Encounter tidak dikirim.", 'biasa')]);
@@ -211,19 +236,40 @@ class EncounterUgd extends LangkahKirim
             }
         }
 
+        // Pasien rujukan masuk yang Encounter-nya terkirim tanpa basedOn ke rujukan resmi (pasien dikirim sebelum
+        // nomor rujukan terbit) → kuning sampai rujukan itu ditautkan.
+        $rujukanMasukBelumTertaut = $encounterId !== '' && $this->rujukanMasukBelumTertaut($konteks->dataKunjungan);
+        if ($rujukanMasukBelumTertaut) {
+            $catatanList[] = KeadaanKartu::catatan('Rujukan resmi RS perujuk belum tertaut (basedOn) — kirim ulang setelah nomor rujukannya terbit.', 'peringatan');
+        }
+
         return new KeadaanKartu(
             terkirim: $encounterId !== '' && $masukRuang,
-            labelTombol: $encounterId === '' ? 'Kirim' : ($masukRuang ? 'Terkirim' : 'Kirim Lanjutan'),
+            labelTombol: $rujukanMasukBelumTertaut ? 'Tautkan Rujukan' : ($encounterId === '' ? 'Kirim' : ($masukRuang ? 'Terkirim' : 'Kirim Lanjutan')),
             catatanList: $catatanList,
+            perluUpdate: $rujukanMasukBelumTertaut,
         );
     }
 
     /** Task 99 UGD: Encounter terkirim → cancelled (helper bersama EncounterTrait::batalkanEncounterTerkirim). */
     private function batalkanLewatTask99Ugd(KonteksKirim $konteks): HasilKirim
     {
+        // Batal Transfer: rujukan internal (ServiceRequest di Encounter asal) dicabut lebih dulu — Batal Transfer
+        // memindahkan id-nya ke `rujukanInternalDicabutId` kunjungan ini. Tetap dijalankan walau Encounter tujuan
+        // belum pernah terkirim (rujukan terbit tapi POST Encounter-nya gagal).
+        $catatanRujukanDicabut = '';
+        $rujukanInternalDicabutId = (string) $konteks->satuSehat('rujukanInternalDicabutId', '');
+        if ($rujukanInternalDicabutId !== '' && !$konteks->satuSehat('rujukanInternalDicabut')) {
+            $this->cabutServiceRequest($rujukanInternalDicabutId);
+            $konteks->simpan(['rujukanInternalDicabut' => now()->format('d/m/Y H:i:s')]);
+            $catatanRujukanDicabut = " Rujukan internal {$rujukanInternalDicabutId} dicabut (revoked).";
+        }
+
         $encounterId = (string) $konteks->satuSehat('encounterId', '');
         if ($encounterId === '') {
-            return HasilKirim::dilewati('Kunjungan dibatalkan (Task 99) — Encounter UGD tidak dikirim ke SATUSEHAT.');
+            return $catatanRujukanDicabut !== ''
+                ? HasilKirim::sukses('Kunjungan dibatalkan (Task 99) — Encounter UGD belum pernah dikirim.' . $catatanRujukanDicabut)
+                : HasilKirim::dilewati('Kunjungan dibatalkan (Task 99) — Encounter UGD tidak dikirim ke SATUSEHAT.');
         }
         if ($konteks->satuSehat('encounterDibatalkan')) {
             return HasilKirim::sudahTerkirim('Encounter UGD sudah dibatalkan di SATUSEHAT (Task 99).');
@@ -232,7 +278,7 @@ class EncounterUgd extends LangkahKirim
         $this->batalkanEncounterTerkirim($encounterId, $this->sumberDataUgd->tanggal(TaskIdAntrean::waktuTask99($konteks->dataKunjungan), 'Waktu Task 99'));
         $konteks->simpan(['encounterDibatalkan' => now()->format('d/m/Y H:i:s')]);
 
-        return HasilKirim::sukses("Encounter UGD {$encounterId} dibatalkan di SATUSEHAT (Task 99).");
+        return HasilKirim::sukses("Encounter UGD {$encounterId} dibatalkan di SATUSEHAT (Task 99)." . $catatanRujukanDicabut);
     }
 
     // ───────────────────────────── dipakai juga EncounterSelesaiUgd ─────────────────────────────

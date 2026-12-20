@@ -54,7 +54,9 @@ trait RujukanIgdTrait
         $dataRJ = $this->findDataRJ($rjNo);
         $satuSehatRj = $dataRJ['satusehat'] ?? [];
 
-        // Sudah pernah dibuat (oleh kiriman UGD sebelumnya) → pakai ulang, jangan POST lagi.
+        // Sudah pernah dibuat (oleh kiriman UGD sebelumnya) → pakai ulang, jangan POST lagi. Batal Transfer
+        // mengosongkan id ini (dipindah ke UGD yang batal untuk dicabut), jadi transfer ulang membuat SR baru;
+        // identifier memuat No. UGD tujuan supaya SR baru tak bertabrakan dengan yang sudah dicabut.
         if (!empty($satuSehatRj['rujukanIgdId'])) {
             return ['id' => (string) $satuSehatRj['rujukanIgdId'], 'rjNo' => $rjNo, 'catatan' => ''];
         }
@@ -74,7 +76,7 @@ trait RujukanIgdTrait
         }
 
         $respons = $this->postServiceRequest([
-            'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . config('satusehat.organization_id'), 'value' => 'RJ-' . $rjNo . '-IGD'],
+            'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . config('satusehat.organization_id'), 'value' => 'RJ-' . $rjNo . '-IGD-' . $ugdRjNo],
             'status' => 'active', 'intent' => 'original-order', 'priority' => 'urgent',
             'category' => ['system' => 'http://snomed.info/sct', 'code' => '3457005', 'display' => 'Patient referral'],
             'code' => ['system' => 'http://snomed.info/sct', 'code' => '306104004', 'display' => 'Referral to accident and emergency service'],

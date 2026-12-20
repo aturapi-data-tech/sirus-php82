@@ -1376,6 +1376,28 @@ new class extends Component {
                                                             @endhasanyrole
                                                             --}}
 
+                                                            {{-- Batal Task 99 — paling bawah menu, dipisah garis, khusus Admin: jauh dari tombol harian supaya tak
+                                                                 terklik. Dialog konfirmasi ada di host task-id-99 (x-konfirmasi-batal-task99), karena dialog
+                                                                 x-confirm-button ikut tersembunyi saat menu titik-3 menutup. Redup bila Task 99 sudah tercatat. --}}
+                                                            @can('rj.daftar.batalTaskId99')
+                                                            @php
+                                                                $pesanKonfirmasiTask99 = $row->task_id99
+                                                                ? "Task 99 untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi? Pembatalan ke BPJS tidak dikirim ulang bila sudah sukses."
+                                                                : "Batalkan antrean {$row->reg_name} (RJ {$row->rj_no})? Dilaporkan ke antrean BPJS dan Encounter SATUSEHAT yang sudah terkirim ikut dibatalkan — TIDAK bisa dikembalikan.";
+                                                            @endphp
+                                                                <div class="my-1 border-t border-hairline dark:border-gray-700"></div>
+                                                                <x-dropdown-link href="#"
+                                                                    x-on:click.prevent="$dispatch('task-id-batal-konfirmasi-rj', { no: {{ $row->rj_no }}, pesan: {{ \Illuminate\Support\Js::from($pesanKonfirmasiTask99) }} })"
+                                                                    class="w-full px-3 py-2 text-sm rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 {{ $row->task_id99 ? 'opacity-60' : '' }}">
+                                                                    <div class="flex items-start gap-2 text-red-700 dark:text-red-400">
+                                                                        <span class="mt-0.5 shrink-0"><x-ikon nama="batalkan" ukuran="w-5 h-5" /></span>
+                                                                        <span class="min-w-0">
+                                                                            <span class="block font-semibold">Batal Antrean (Task 99)</span>
+                                                                            <span class="block text-xs font-normal text-muted dark:text-gray-400">Lapor BPJS + SATUSEHAT · tak bisa dikembalikan</span>
+                                                                        </span>
+                                                                    </div>
+                                                                </x-dropdown-link>
+                                                            @endcan
                                                         </div>
                                                     </x-slot>
                                                 </x-dropdown>
@@ -1401,31 +1423,6 @@ new class extends Component {
                                                 @endcan
                                                 </div>{{-- /baris atas tombol aksi sejajar --}}
 
-                                                {{-- Batal (Task ID 99) — baris bawah. Manager Medis/Umum (Admin otomatis via super-user).
-                                                     Tombol di sini; logika di host task-id-99 (mount 1×). Konfirmasi dulu (x-confirm-button):
-                                                     batal ke BPJS + Encounter SATUSEHAT cancelled TIDAK bisa dikembalikan. Aksi = $wire.$dispatch(...)
-                                                     → host tangkap via #[On]. Redup dari $row->task_id99. --}}
-                                                @can('rj.daftar.batalTaskId99')
-                                                    @php
-                                                        $pesanKonfirmasiTask99 = $row->task_id99
-                                                            ? "Task 99 untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi? Pembatalan ke BPJS tidak dikirim ulang bila sudah sukses."
-                                                            : "Batalkan antrean {$row->reg_name} (RJ {$row->rj_no})? Dilaporkan ke antrean BPJS dan Encounter SATUSEHAT yang sudah terkirim ikut dibatalkan — TIDAK bisa dikembalikan.";
-                                                    @endphp
-                                                    <x-confirm-button variant="danger"
-                                                        action="$dispatch('task-id-batal-proses-rj', { rjNo: {{ $row->rj_no }} })"
-                                                        wireTarget="proses"
-                                                        title="Batal Antrean (Task 99)"
-                                                        :message="$pesanKonfirmasiTask99"
-                                                        confirmText="Ya, batalkan"
-                                                        class="!px-4 !py-2 text-sm {{ $row->task_id99 ? '!opacity-60' : '' }}"
-                                                        wire:key="batal-task99-{{ $row->rj_no }}">
-                                                        <x-ikon nama="batalkan" />
-                                                        <span class="flex flex-col items-center leading-tight">
-                                                            <span>Batal</span>
-                                                            <span class="text-[11px] font-normal opacity-90">Task 99</span>
-                                                        </span>
-                                                    </x-confirm-button>
-                                                @endcan
 
                                             </div>
                                         @endif
