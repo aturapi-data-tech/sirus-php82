@@ -4,6 +4,7 @@ namespace App\Http\Traits\BPJS;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
+use App\Support\Bpjs\BpjsHttp;
 use Illuminate\Support\Facades\Validator;
 
 use Illuminate\Support\Facades\DB;
@@ -165,7 +166,7 @@ trait VclaimTrait
             $url = config('bpjs.vclaim.url') . "Peserta/nokartu/" . $nomorKartu . "/tglSEP/" . $tanggal;
 
             $signature = self::signature();
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -221,7 +222,7 @@ trait VclaimTrait
 
             $url = config('bpjs.vclaim.url') . "Peserta/nik/" . $nik . "/tglSEP/" . $tanggal;
             $signature = self::signature();
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -275,7 +276,7 @@ trait VclaimTrait
 
             $url = config('bpjs.vclaim.url') . "referensi/poli/" . $poliklinik;
             $signature = self::signature();
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -319,7 +320,7 @@ trait VclaimTrait
             $url = config('bpjs.vclaim.url') . "referensi/faskes/{$keyword}/{$jenisFaskes}";
             $signature = self::signature();
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -385,7 +386,7 @@ trait VclaimTrait
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $r;
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->post($url, $data);
 
@@ -457,7 +458,7 @@ trait VclaimTrait
             $data = $r;
 
             // VClaim "Update Rencana Kontrol" wajib HTTP PUT — pakai POST → 405 Method Not Allowed.
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->put($url, $data);
 
@@ -528,7 +529,7 @@ trait VclaimTrait
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $r;
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->post($url, $data);
 
@@ -599,7 +600,7 @@ trait VclaimTrait
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $r;
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->put($url, $r);
 
@@ -648,7 +649,7 @@ trait VclaimTrait
             $url = config('bpjs.vclaim.url') . "RencanaKontrol/noSuratKontrol/" . $noSPRI;
 
             $signature = self::signature();
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -687,7 +688,7 @@ trait VclaimTrait
             $url = config('bpjs.vclaim.url') . "RencanaKontrol/ListRencanaKontrol/Bulan/{$r['bulan']}/Tahun/{$r['tahun']}/Nokartu/{$r['noKartu']}/filter/{$r['filter']}";
 
             $signature = self::signature();
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -727,7 +728,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->delete($url, $r);
 
@@ -778,7 +779,7 @@ trait VclaimTrait
 
             $url = config('bpjs.vclaim.url') . "Rujukan/List/Peserta/" . $nomorKartu;
             $signature = self::signature();
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -829,7 +830,7 @@ trait VclaimTrait
 
             $url = config('bpjs.vclaim.url') . "Rujukan/RS/List/Peserta/" . $nomorKartu;
             $signature = self::signature();
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -930,7 +931,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $SEPJsonReq;
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->post($url, $data);
             // dd($response->transferStats->getTransferTime()); Get Transfertime request
@@ -993,7 +994,7 @@ trait VclaimTrait
             $signature  = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $SEPJsonReq;
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->put($url, $data);
 
@@ -1059,7 +1060,7 @@ trait VclaimTrait
                 ],
             ];
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->delete($url, $payload);
 
@@ -1122,7 +1123,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -1230,7 +1231,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
             $data = $SEPJsonReq;
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->put($url, $data);
             // dd($response->transferStats->getTransferTime()); Get Transfertime request
@@ -1284,7 +1285,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -1344,7 +1345,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -1432,7 +1433,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->post($url, $r);
 
@@ -1505,7 +1506,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->put($url, $r);
 
@@ -1555,7 +1556,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->delete($url, $r);
 
@@ -1598,7 +1599,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -1631,7 +1632,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -1655,7 +1656,7 @@ trait VclaimTrait
             $url = config('bpjs.vclaim.url') . 'referensi/diagnosaprb';
             $signature = self::signature();
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -1686,7 +1687,7 @@ trait VclaimTrait
             $url = config('bpjs.vclaim.url') . 'referensi/obatprb/' . rawurlencode($namaObat);
             $signature = self::signature();
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -1773,7 +1774,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->post($url, $payload);
 
@@ -1815,7 +1816,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->put($url, $payload);
 
@@ -1856,7 +1857,7 @@ trait VclaimTrait
             $signature = self::signature();
             $signature['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->delete($url, $payload);
 
@@ -1885,7 +1886,7 @@ trait VclaimTrait
             $url = config('bpjs.vclaim.url') . "prb/{$noSrb}/nosep/{$noSep}";
             $signature = self::signature();
 
-            $response = Http::timeout(8)->connectTimeout(3)
+            $response = BpjsHttp::mulai()
                 ->withHeaders($signature)
                 ->get($url);
 

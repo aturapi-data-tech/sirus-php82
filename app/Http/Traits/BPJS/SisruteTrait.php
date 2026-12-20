@@ -5,8 +5,8 @@ namespace App\Http\Traits\BPJS;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Client\PendingRequest;
+use App\Support\Bpjs\BpjsHttp;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -71,10 +71,13 @@ trait SisruteTrait
     }
 
     // API SISRUTE
-    /** Pembuka semua panggilan SISRUTE: langsung ke BPJS, batas waktu ketat supaya layar tidak menggantung. */
+    /**
+     * Pembuka semua panggilan SISRUTE. Di branch ini SEMUA layanan BPJS lewat BpjsHttp (saklar bpjs.proxy_aktif),
+     * jadi SISRUTE tidak punya setelan proxy sendiri seperti di main.
+     */
     private static function permintaanSisrute(): PendingRequest
     {
-        return Http::timeout(8)->connectTimeout(3);
+        return BpjsHttp::mulai();
     }
 
     /**

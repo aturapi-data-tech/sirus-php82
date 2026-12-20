@@ -65,6 +65,18 @@ final class KatalogIntegrasi
                     'bpjs.sisrute.kdppk' => ['label' => 'Kode PPK', 'env' => 'SISRUTE_KDPPK', 'tipe' => 'teks'],
                 ],
             ],
+            'jaringan_bpjs' => [
+                'judul' => 'Jaringan BPJS',
+                'ket' => 'Proxy keluar (IP whitelist BPJS) & batas waktu untuk semua layanan BPJS — dibaca App\\Support\\Bpjs\\BpjsHttp.',
+                'kolom' => [
+                    'bpjs.proxy_aktif' => ['label' => 'Pakai proxy', 'env' => 'BPJS_PROXY_AKTIF', 'tipe' => 'bool'],
+                    'bpjs.proxy_url' => ['label' => 'URL proxy', 'env' => 'BPJS_PROXY_URL', 'tipe' => 'rahasia',
+                        'ket' => 'Memuat user:password Squid, mis. http://user:pass@ip:3128.'],
+                    'bpjs.ip_whitelist' => ['label' => 'IP yang di-whitelist BPJS', 'env' => 'BPJS_IP_WHITELIST', 'tipe' => 'teks'],
+                    'bpjs.timeout' => ['label' => 'Timeout (detik)', 'env' => 'BPJS_HTTP_TIMEOUT', 'tipe' => 'angka'],
+                    'bpjs.connect_timeout' => ['label' => 'Connect timeout (detik)', 'env' => 'BPJS_HTTP_CONNECT_TIMEOUT', 'tipe' => 'angka'],
+                ],
+            ],
             'apotek' => [
                 'judul' => 'BPJS Apotek Online',
                 'ket' => 'Klaim obat PRB / kronis / kemoterapi (apotek-rest). Cons ID bisa berbeda dari VClaim.',

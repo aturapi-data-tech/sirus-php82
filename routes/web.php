@@ -128,6 +128,9 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/panduan-dev/rujukan-kompetensi', 'pages::panduan-dev.rujukan-kompetensi.rujukan-kompetensi')
         ->name('panduan-dev.rujukan-kompetensi');
 
+    // Tutorial whitelist IP BPJS — forward proxy Squid di VPS + BpjsHttp, dari nol sampai produksi
+    Route::livewire('/panduan-dev/bpjs-proxy', 'pages::panduan-dev.bpjs-proxy.bpjs-proxy')
+        ->name('panduan-dev.bpjs-proxy');
     // Panduan API Mobile JKN (Antrean Online BPJS) — cara kerja endpoint, host API terpisah,
     // operasional petugas & penanganan masalah — docs/mobile-jkn-api.md versi web
     Route::livewire('/panduan-dev/mobile-jkn', 'pages::panduan-dev.mobile-jkn.mobile-jkn')
