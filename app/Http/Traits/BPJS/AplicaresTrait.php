@@ -5,7 +5,6 @@ namespace App\Http\Traits\BPJS;
 use Carbon\Carbon;
 
 use Illuminate\Support\Facades\Http;
-use App\Support\Bpjs\BpjsHttp;
 use Illuminate\Support\Facades\Validator;
 
 use Illuminate\Support\Facades\DB;
@@ -141,7 +140,7 @@ trait AplicaresTrait
         try {
             $url      = config('bpjs.aplicares.url') . "rest/ref/kelas";
             $signature = self::signature();
-            $response  = BpjsHttp::mulai()->withHeaders($signature)->get($url);
+            $response  = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
             return self::response_no_decrypt($response);
         } catch (Exception $e) {
@@ -176,7 +175,7 @@ trait AplicaresTrait
         try {
             $url      = config('bpjs.aplicares.url') . "rest/bed/read/" . config('bpjs.aplicares.ppkrs') . "/{$start}/{$limit}";
             $signature = self::signature();
-            $response  = BpjsHttp::mulai()->withHeaders($signature)->get($url);
+            $response  = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
             return self::response_no_decrypt($response);
         } catch (Exception $e) {
@@ -248,7 +247,7 @@ trait AplicaresTrait
         try {
             $url      = config('bpjs.aplicares.url') . "rest/bed/create/" . config('bpjs.aplicares.ppkrs');
             $signature = self::signature();
-            $response  = BpjsHttp::mulai()
+            $response  = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
                 ->send('POST', $url, ['body' => json_encode($r)]);
 
@@ -291,7 +290,7 @@ trait AplicaresTrait
         try {
             $url      = config('bpjs.aplicares.url') . "rest/bed/delete/" . config('bpjs.aplicares.ppkrs');
             $signature = self::signature();
-            $response  = BpjsHttp::mulai()
+            $response  = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
                 ->send('POST', $url, ['body' => json_encode($r)]);
 
@@ -365,7 +364,7 @@ trait AplicaresTrait
         try {
             $url      = config('bpjs.aplicares.url') . "rest/bed/update/" . config('bpjs.aplicares.ppkrs');
             $signature = self::signature();
-            $response  = BpjsHttp::mulai()
+            $response  = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
                 ->send('POST', $url, ['body' => json_encode($r)]);
 

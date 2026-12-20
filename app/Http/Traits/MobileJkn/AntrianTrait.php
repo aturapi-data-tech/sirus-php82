@@ -6,7 +6,7 @@ namespace App\Http\Traits\MobileJkn;
 use Carbon\Carbon;
 
 use Illuminate\Support\Facades\DB;
-use App\Support\Bpjs\BpjsHttp;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 
 use Exception;
@@ -202,7 +202,7 @@ trait AntrianTrait
             $url = config('bpjs.antrian.url') . "antrean/add";
             $signature = $this->signature();
 
-            $response = BpjsHttp::mulai()
+            $response = Http::timeout(10)
                 ->withHeaders($signature)
                 ->post(
                     $url,
@@ -284,7 +284,7 @@ trait AntrianTrait
             $url = config('bpjs.antrian.url') . "antrean/updatewaktu";
             $signature = $this->signature();
 
-            $response = BpjsHttp::mulai()
+            $response = Http::timeout(10)
                 ->withHeaders($signature)
                 ->post(
                     $url,
