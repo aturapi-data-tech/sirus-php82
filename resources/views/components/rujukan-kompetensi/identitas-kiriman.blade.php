@@ -21,21 +21,22 @@
     $encounterId = trim((string) $encounterId);
 @endphp
 
+{{-- text-xs: UUID Encounter 36 karakter muat sebaris di kolom sempit (keputusan user 2026-12-20). --}}
 <div class="space-y-1 text-xs">
     @if ($noSep !== null)
-        <p class="text-muted-soft">No. SEP kunjungan:
+        <p class="text-body dark:text-gray-300">No. SEP kunjungan:
             @if ($noSep === '')
                 <span class="font-semibold text-red-700 dark:text-red-300">belum terbit</span>
-                <span class="text-muted-soft">— terbitkan dulu lewat menu SEP kunjungan ini.</span>
+                <span class="text-body dark:text-gray-300">— terbitkan dulu lewat menu SEP kunjungan ini.</span>
             @else
                 <span class="font-mono text-ink dark:text-gray-200">{{ $noSep }}</span>
             @endif
         </p>
     @endif
-    <p class="text-muted-soft">Encounter SATUSEHAT:
+    <p class="text-body dark:text-gray-300">Encounter SATUSEHAT:
         @if ($encounterId === '')
             <span class="font-semibold text-red-700 dark:text-red-300">belum terkirim</span>
-            <span class="text-muted-soft">— kirim lewat Daftar kunjungan → menu Satu Sehat → Encounter.</span>
+            <span class="text-body dark:text-gray-300">— kirim lewat Daftar kunjungan → menu Satu Sehat → Encounter.</span>
         @else
             {{-- break-all: UUID 36 karakter tanpa spasi; tanpa ini kolom sempit melebar. --}}
             <span class="font-mono break-all text-ink dark:text-gray-200">{{ $encounterId }}</span>

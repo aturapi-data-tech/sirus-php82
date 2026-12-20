@@ -7,7 +7,6 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\SATUSEHAT\SatuSehatRujukanTrait;
-use App\Support\RujukanKompetensiTampil;
 use App\Support\Options\RujukanKompetensiOptions;
 use App\Support\RujukanKelompokLayanan;
 use App\Support\RujukanKompetensiStatus;
@@ -829,7 +828,8 @@ new class extends Component {
         }
 
         $this->formRujukan['kandidatIdx'] = $index;
-        $this->infoKandidat = RujukanKompetensiTampil::infoTujuan($kandidat);
+        // Baris "Tujuan: …" dicabut (keputusan user 2026-12-20) — sakelar kandidat terpilih sudah menunjukkannya.
+        $this->infoKandidat = '';
     }
 
     /* ═══════════════════════════════════════
@@ -1364,7 +1364,7 @@ new class extends Component {
 
     @if ($rujukanLainSudahAda && !$rujukanIniSudahAda)
         {{-- Satu jalur per kunjungan: rujukan poli RS lain (BPJS) sudah ada di SATUSEHAT. --}}
-        <p class="px-4 py-3 text-sm border text-muted border-hairline rounded-xl bg-canvas dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400">
+        <p class="px-4 py-3 text-sm border text-body border-hairline rounded-xl bg-canvas dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400">
             Rujukan ke <b>IGD/Rawat Inap RS lain lewat SATUSEHAT</b> tidak ditampilkan: rujukan ke poli RS lain lewat BPJS
             sudah terbit di SATUSEHAT untuk kunjungan ini. Batalkan dulu di panel itu bila ingin merujuk ke IGD/Rawat Inap.
         </p>
@@ -1403,13 +1403,13 @@ new class extends Component {
                 </div>
             </div>
 
-            <p class="text-base text-muted dark:text-gray-400">
+            <p class="text-base text-body dark:text-gray-400">
                 Rujukan pasien UGD ke IGD atau ruang rawat inap RS lain, dikirim langsung ke SATUSEHAT (FHIR).
                 Alurnya: cari kandidat faskes, kirim tugas rujukan, lalu kirim rujukan (ServiceRequest).
             </p>
 
             @if ($sudahTerkirim)
-                <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted dark:text-gray-400">
+                <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-body dark:text-gray-400">
                     <span>No. Rujukan SATUSEHAT: <strong class="text-ink dark:text-gray-200">{{ $formRujukan['hasil']['noRujukanSatuSehat'] }}</strong></span>
                     <span>ServiceRequest: <strong class="text-ink dark:text-gray-200">{{ $formRujukan['hasil']['serviceRequestId'] ?? '-' }}</strong></span>
                 </div>
@@ -1423,46 +1423,24 @@ new class extends Component {
         <div class="flex flex-col min-h-[calc(100vh-8rem)]">
 
             {{-- HEADER --}}
-            <div class="px-6 py-5 border-b border-hairline dark:border-gray-700">
-                <div class="flex items-start justify-between gap-4">
-                    <div class="flex items-center gap-3">
-                        <div class="flex items-center justify-center w-8 h-8 rounded-lg bg-rose-500/10">
-                            <svg class="w-5 h-5 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" />
-                            </svg>
-                        </div>
-                        <div>
-                            <h2 class="text-lg font-semibold text-ink dark:text-gray-100">Rujukan Berbasis Kompetensi</h2>
-                            <p class="mt-0.5 text-xs text-muted dark:text-gray-400">
-                                UGD → IGD/Ranap RS lain · dikirim langsung ke SATUSEHAT (FHIR)
-                            </p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        @if ($sudahTerkirim)
-                            <x-badge variant="success">Terkirim</x-badge>
-                        @endif
-                        {{-- Tombol tutup di pojok kanan header, pola x-icon-button
-                             yang dipakai modal modul-dokumen. --}}
-                        <x-icon-button color="gray" type="button" wire:click="closeModal" title="Tutup">
-                            <span class="sr-only">Tutup</span>
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd"
-                                    d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                                    clip-rule="evenodd" />
-                            </svg>
-                        </x-icon-button>
-                    </div>
-                </div>
+            <x-modul-dokumen.header judul="Rujukan Berbasis Kompetensi" ikon="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" jalur="UGD">
+                UGD → IGD/Ranap RS lain · dikirim langsung ke SATUSEHAT (FHIR)
+                <x-slot:badge>
+                    @if ($sudahTerkirim)
+                        <x-badge variant="success">Terkirim</x-badge>
+                    @endif
+                </x-slot:badge>
+            </x-modul-dokumen.header>
+
+            {{-- DISPLAY PASIEN --}}
+            <div class="px-6 pt-3">
+                <livewire:pages::transaksi.ugd.display-pasien-ugd.display-pasien-ugd :rjNo="$rjNo"
+                    wire:key="rujukan-kompetensi-fhir-ugd-display-pasien-{{ $rjNo ?? 'init' }}" />
             </div>
 
             {{-- BODY --}}
             <div class="flex-1 px-4 py-4 overflow-y-auto bg-surface-soft dark:bg-gray-950/20">
                 <div class="max-w-full mx-auto space-y-4">
-                    {{-- Siapa pasiennya — rujukan terbit atas nama orang, dan
-                         modal ini penuh isian teknis yang tak menyebut nama sama sekali. --}}
-                    <livewire:pages::transaksi.ugd.display-pasien-ugd.display-pasien-ugd :rjNo="$rjNo"
-                        wire:key="rujukan-kompetensi-fhir-ugd-display-pasien-{{ $rjNo ?? 'init' }}" />
 
     {{-- PRASYARAT --}}
     @php $prasyaratKurang = $this->prasyaratKurang(); @endphp
@@ -1483,17 +1461,10 @@ new class extends Component {
         </x-border-form>
     @else
 
-    {{-- Panduan pemakaian — komponen bersama 3 panel. --}}
-    <div class="mb-3">
-        <x-rujukan-kompetensi.panduan-kirim :jalurGanda="true" />
-    </div>
-
-    {{-- Prasyarat & penanda langkah disandingkan: keduanya keterangan keadaan,
-         bukan isian — ditumpuk ke bawah cuma mendorong formulir menjauh. --}}
-    <div class="grid items-start grid-cols-1 gap-3 mb-3 lg:grid-cols-2">
+    {{-- Panduan & penanda langkah dicabut (keputusan user 2026-12-20) — hanya prasyarat yang kurang. --}}
         @if (!empty($prasyaratKurang) && empty($formRujukan['hasil']['noRujukanSatuSehat']))
             <div x-data="{ buka: false }"
-                class="overflow-hidden text-sm border border-red-200 rounded-lg bg-red-50 dark:bg-red-950 dark:border-red-900">
+                class="mb-3 overflow-hidden text-sm border border-red-200 rounded-lg bg-red-50 dark:bg-red-950 dark:border-red-900">
                 <button type="button" x-on:click="buka = !buka"
                     class="flex items-center justify-between w-full gap-2 px-3 py-2 font-semibold text-left text-red-800 dark:text-red-200">
                     <span>Belum bisa <em>mengirim</em> rujukan — {{ count($prasyaratKurang) }} hal perlu dilengkapi</span>
@@ -1509,23 +1480,7 @@ new class extends Component {
                 </ul>
             </div>
         @endif
-        {{-- Penanda langkah — buka-tutup, default tertutup: yang dibutuhkan sehari-hari
-             cuma "sedang di langkah apa", dan itu sudah tertulis di kepalanya. --}}
-        <div x-data="{ buka: false }"
-            class="overflow-hidden bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
-            <button type="button" x-on:click="buka = !buka"
-                class="flex items-center justify-between w-full gap-2 px-3 py-2 text-sm font-semibold text-left text-gray-700 dark:text-gray-200">
-                <span>Langkah: <span class="font-normal text-muted dark:text-gray-400">{{ collect($this->langkahRujukan())->firstWhere('state', 'current')['title'] ?? (collect($this->langkahRujukan())->contains(fn($l) => $l['state'] === 'error') ? 'ada yang ditolak' : 'selesai') }}</span></span>
-                <svg class="w-4 h-4 transition-transform shrink-0" x-bind:class="buka && 'rotate-180'"
-                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                </svg>
-            </button>
-            <div x-show="buka" x-cloak class="px-3 pb-3 overflow-x-auto">
-                <x-stepper :steps="$this->langkahRujukan()" />
-            </div>
-    </div>
-    </div>
+
 
             {{-- Dua kelompok langkah disandingkan: layar modal cukup lebar, dan
          petugas perlu melihat kandidat terpilih (kiri) sambil mengisi
@@ -1533,11 +1488,11 @@ new class extends Component {
     <div class="grid grid-cols-1 gap-3 lg:grid-cols-2 items-start">
     {{-- LANGKAH 1 — DIAGNOSA, KRITERIA IGD, WILAYAH → CARI KANDIDAT --}}
             <div class="p-3 space-y-3 bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
-                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="1" /><span>Diagnosa &amp; Kriteria</span><span class="text-muted-soft">→</span><x-step-number :n="2" /><span>Pilih Kandidat</span></p>
+                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="1" /><span>Diagnosa &amp; Kriteria</span><span class="text-body dark:text-gray-300">→</span><x-step-number :n="2" /><span>Pilih Kandidat</span></p>
 
                 {{-- Tujuan layanan di RS lain — menentukan use case FHIR --}}
                 <div class="space-y-1">
-                    <p class="text-xs text-muted-soft">Kebutuhan pasien di RS tujuan:</p>
+                    <p class="text-sm text-body dark:text-gray-300">Kebutuhan pasien di RS tujuan:</p>
                     <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
                         <x-radio-button label="IGD (gawat darurat)" value="igd" name="jalurRujukan-{{ $rjNo }}"
                             wire:model.live="formRujukan.jalur" :disabled="$isFormLocked" />
@@ -1554,7 +1509,7 @@ new class extends Component {
                             {{ $kodeIni }} {{ \Illuminate\Support\Str::limit($diagnosa['diagDesc'] ?? '', 28) }}
                         </button>
                     @empty
-                        <p class="text-sm text-muted-soft">Belum ada diagnosa EMR.</p>
+                        <p class="text-sm text-body dark:text-gray-300">Belum ada diagnosa EMR.</p>
                     @endforelse
                 </div>
 
@@ -1563,7 +1518,7 @@ new class extends Component {
                         target="rujukanKompetensiDiagnosaUGD"
                         :initialDiagnosaId="$formRujukan['kodeDiagnosa'] ?: null" :disabled="$isFormLocked"
                         wire:key="lov-diagnosa-rujukan-kompetensi-fhir-ugd-{{ $rjNo }}" />
-                    <p class="mt-1 text-xs text-muted-soft">Dipakai mencari kandidat RS. @if (filled($formRujukan['kodeDiagnosa'] ?? ''))<span class="font-mono font-semibold text-ink dark:text-gray-200">Kode terkirim: {{ $formRujukan['kodeDiagnosa'] }}</span>@endif</p>
+                    <p class="mt-1 text-sm text-body dark:text-gray-300">Dipakai mencari kandidat RS. @if (filled($formRujukan['kodeDiagnosa'] ?? ''))<span class="font-mono font-semibold text-ink dark:text-gray-200">Kode terkirim: {{ $formRujukan['kodeDiagnosa'] }}</span>@endif</p>
                 </div>
 
                 {{-- Kriteria DARI SATUSEHAT (Pra Permintaan): linkId & teks per diagnosa.
@@ -1572,24 +1527,23 @@ new class extends Component {
                     <div class="flex flex-wrap items-center gap-2">
                         <x-secondary-button type="button" wire:click="ambilKriteria" wire:loading.attr="disabled"
                             wire:target="ambilKriteria" :disabled="$isFormLocked">
-                            <span wire:loading.remove wire:target="ambilKriteria">📋 Ambil Kriteria dari SATUSEHAT</span>
+                            <span wire:loading.remove wire:target="ambilKriteria" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" />{{ $this->kriteriaSiap() ? 'Muat Ulang Kriteria' : 'Ambil Kriteria dari SATUSEHAT' }}</span>
                             <span wire:loading wire:target="ambilKriteria" class="inline-flex items-center gap-1"><x-loading /> Meminta kriteria...</span>
                         </x-secondary-button>
-                        @if ($this->kriteriaSiap())
-                            <span class="text-xs text-emerald-700 dark:text-emerald-400">✓ Kriteria diterima dari SATUSEHAT · Pra Permintaan Task <span class="font-mono">{{ $formRujukan['taskPraPermintaanId'] }}</span></span>
+                        @if (!$this->kriteriaSiap())
+                            <span class="px-2 py-0.5 text-xs text-amber-800 bg-amber-100 rounded-full dark:bg-amber-900 dark:text-amber-200">⚠ Belum dimuat</span>
                         @endif
                     </div>
 
                     @if (!$this->kriteriaSiap())
-                        <p class="text-xs text-muted-soft">Pilih tujuan layanan &amp; diagnosa, lalu tekan <b>Ambil Kriteria dari SATUSEHAT</b>. Kriteria berbeda untuk tiap diagnosa.</p>
+                        {{-- Belum dimuat: badge di samping tombol sudah memberi tahu, sama dengan panel BPJS. --}}
                     @elseif (($formRujukan['jalur'] ?? '') === 'igd')
-                        <p class="text-xs text-muted-soft">Kriteria gawat darurat (centang yang sesuai, minimal satu):</p>
+                        <p class="text-sm text-body dark:text-gray-300">Kriteria gawat darurat (centang yang sesuai, minimal satu):</p>
                         @foreach ($formRujukan['pertanyaanIgdServer'] ?? [] as $linkId => $teks)
                             <x-toggle wire:model.live="formRujukan.kriteriaIgd.{{ $linkId }}" :trueValue="true"
                                 :falseValue="false" :disabled="$isFormLocked" onColor="bg-rose-600" label="{{ $teks }}" />
                         @endforeach
                     @else
-                        <p class="text-xs text-muted-soft">Pilih <b>tepat satu</b> kriteria:</p>
                         <div class="grid grid-cols-1 gap-2 md:grid-cols-3">
                             @foreach ($formRujukan['kriteriaServer'] ?? [] as $kunciKriteria => $kriteriaServer)
                                 <x-radio-button :label="$kriteriaServer['text'] . ($kunciKriteria === 'tindakan' ? ' (ICD-9-CM)' : '')"
@@ -1602,7 +1556,7 @@ new class extends Component {
                                 <x-input-label value="Kode Tindakan ICD-9-CM" class="mb-1" />
                                 <x-text-input wire:model.blur="formRujukan.kriteriaIcd9" placeholder="mis. 01.24"
                                     :disabled="$isFormLocked" class="w-full" />
-                                <p class="mt-1 text-xs text-muted-soft">Harus valid &amp; sesuai diagnosa — menentukan kandidat RS.</p>
+                                <p class="mt-1 text-sm text-body dark:text-gray-300">Harus valid &amp; sesuai diagnosa — menentukan kandidat RS.</p>
                             </div>
                         @endif
                     @endif
@@ -1622,10 +1576,10 @@ new class extends Component {
                         @endforeach
                     </x-select-input>
                     @if (!empty($formRujukan['kelompokLayananSaran']))
-                        <p class="mt-1 text-xs text-muted-soft">"Sesuai diagnosa" = pemetaan BPJS untuk {{ $formRujukan['kodeDiagnosa'] }}.</p>
+                        <p class="mt-1 text-sm text-body dark:text-gray-300">"Sesuai diagnosa" = pemetaan BPJS untuk {{ $formRujukan['kodeDiagnosa'] }}.</p>
                     @endif
                     @if ($infoKelompokLayanan !== '')
-                        <p class="mt-1 text-xs text-amber-700 dark:text-amber-400">{{ $infoKelompokLayanan }}</p>
+                        <p class="mt-1 text-sm text-amber-700 dark:text-amber-400">{{ $infoKelompokLayanan }}</p>
                     @endif
                     @if (!$isFormLocked && filled($formRujukan['kodeDiagnosa'] ?? ''))
                         <x-secondary-button type="button" wire:click="muatUlangSaranKelompokLayanan" wire:loading.attr="disabled"
@@ -1643,7 +1597,7 @@ new class extends Component {
                         target="rujukanWilayahUGD" :initialKabId="$formRujukan['kodeKabupaten'] ?: null"
                         :readonly="$isFormLocked"
                         wire:key="lov-wilayah-rujukan-ugd-{{ $rjNo }}" />
-                    <p class="mt-1 text-xs text-muted-soft">
+                    <p class="mt-1 text-sm text-body dark:text-gray-300">
                         Terpilih:
                         <strong>{{ $formRujukan['namaKabupaten'] ?: '-' }}</strong>
                         ({{ $formRujukan['kodeKabupaten'] ?: '-' }})
@@ -1655,19 +1609,19 @@ new class extends Component {
                 <div class="flex flex-col items-start gap-2">
                     <x-secondary-button type="button" wire:click="cariKandidat" wire:loading.attr="disabled"
                         wire:target="cariKandidat" :disabled="$isFormLocked">
-                        <span wire:loading.remove wire:target="cariKandidat">🔍 Cari Kandidat Faskes</span>
+                        <span wire:loading.remove wire:target="cariKandidat" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" />Cari Kandidat Faskes</span>
                         <span wire:loading wire:target="cariKandidat" class="inline-flex items-center gap-1"><x-loading /> Mengirim permintaan...</span>
                     </x-secondary-button>
                     @if (!empty($formRujukan['taskKandidatId']))
                         <x-secondary-button type="button" wire:click="cekKandidat" wire:loading.attr="disabled"
                             wire:target="cekKandidat">
-                            <span wire:loading.remove wire:target="cekKandidat">🔄 Cek Hasil Kandidat</span>
+                            <span wire:loading.remove wire:target="cekKandidat" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" />Cek Hasil Kandidat</span>
                             <span wire:loading wire:target="cekKandidat" class="inline-flex items-center gap-1"><x-loading /> Mengecek...</span>
                         </x-secondary-button>
                     @endif
                 </div>
                 @if ($infoKandidat !== '')
-                    <p class="text-sm {{ str_starts_with($infoKandidat, '✓') || str_starts_with($infoKandidat, 'Tujuan:') ? 'text-green-700 dark:text-green-300' : 'text-muted-soft' }}">{{ $infoKandidat }}</p>
+                    <p class="text-sm {{ str_starts_with($infoKandidat, '✓') ? 'text-green-700 dark:text-green-300' : 'text-body' }}">{{ $infoKandidat }}</p>
                 @endif
 
                 <x-rujukan-kompetensi.kandidat-tabel :rows="$formRujukan['kandidatList']"
@@ -1676,7 +1630,7 @@ new class extends Component {
 
             {{-- LANGKAH 2 & 3 — TUGAS RUJUKAN + SERVICEREQUEST --}}
             <div class="p-3 space-y-3 bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
-                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="3" /><span>Kirim Tugas Rujukan</span><span class="text-muted-soft">→</span><x-step-number :n="4" /><span>Persetujuan Faskes</span><span class="text-muted-soft">→</span><x-step-number :n="5" /><span>Kirim Rujukan</span></p>
+                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="3" /><span>Kirim Tugas Rujukan</span><span class="text-body dark:text-gray-300">→</span><x-step-number :n="4" /><span>Persetujuan Faskes</span><span class="text-body dark:text-gray-300">→</span><x-step-number :n="5" /><span>Kirim Rujukan</span></p>
                 <x-rujukan-kompetensi.identitas-kiriman :encounterId="$this->encounterUuid()" />
 
                 <div class="grid grid-cols-1 gap-3">
@@ -1699,7 +1653,7 @@ new class extends Component {
                             @endforeach
                             <option value="__manual__" @selected($this->specialityManualAktif())>Lainnya — ketik manual</option>
                         </x-select-input>
-                        <p class="mt-1 text-xs text-muted-soft">
+                        <p class="mt-1 text-sm text-body dark:text-gray-300">
                             @if (filled($formRujukan['specialityCode'] ?? ''))
                                 <span class="font-mono font-semibold text-ink dark:text-gray-200">Kode terkirim: {{ $formRujukan['specialityCode'] }}</span>
                                 {{ filled($formRujukan['specialityDisplay'] ?? '') ? '— ' . $formRujukan['specialityDisplay'] : '' }}
@@ -1726,7 +1680,7 @@ new class extends Component {
                         <x-input-label value="Tgl. Rencana Kunjungan di RS Tujuan" class="mb-1" />
                         <x-text-input wire:model.blur="formRujukan.tglRencanaKunjungan" placeholder="dd/mm/yyyy"
                             :disabled="$isFormLocked" class="w-full" />
-                        <p class="mt-1 text-xs text-muted-soft">Dikirim sebagai occurrenceDateTime — kapan pasien direncanakan dilayani, bukan jam pengiriman.</p>
+                        <p class="mt-1 text-sm text-body dark:text-gray-300">Dikirim sebagai occurrenceDateTime — kapan pasien direncanakan dilayani, bukan jam pengiriman.</p>
                     </div>
                     {{-- Tanggal Rujukan tak bisa diketik — ia terisi saat Kirim Rujukan
                          ditekan. Ditampilkan tetap sebagai label supaya petugas tahu
@@ -1734,7 +1688,7 @@ new class extends Component {
                     <div>
                         <x-input-label value="Tanggal Rujukan" class="mb-1" />
                         <x-text-input :value="$this->tanggalRujukanTampil()" disabled readonly class="w-full" />
-                        <p class="mt-1 text-xs text-muted-soft">
+                        <p class="mt-1 text-sm text-body dark:text-gray-300">
                             {{ empty($formRujukan['hasil']['dikirimPada'])
                                 ? 'Terisi otomatis saat Kirim Rujukan ditekan.'
                                 : 'Tanggal terbitnya rujukan ini.' }}
@@ -1761,7 +1715,7 @@ new class extends Component {
 
                     @php $statusApproval = $formRujukan['statusApproval'] ?? ''; @endphp
                     <div class="flex flex-wrap items-center gap-2 mt-1">
-                        <span class="text-sm text-muted dark:text-gray-400">Jawaban faskes tujuan:</span>
+                        <span class="text-sm text-body dark:text-gray-400">Jawaban faskes tujuan:</span>
                         @if ($statusApproval === 'accepted')
                             <x-badge variant="success">Diterima</x-badge>
                         @elseif ($statusApproval === 'rejected')
@@ -1775,7 +1729,7 @@ new class extends Component {
                             Rujukan tidak bisa diterbitkan ke faskes ini. Pilih kandidat lain lalu kirim tugas rujukan ulang.
                         </p>
                     @elseif ($statusApproval !== 'accepted')
-                        <p class="mt-1 text-xs text-muted-soft">
+                        <p class="mt-1 text-sm text-body dark:text-gray-300">
                             Rujukan baru bisa diterbitkan setelah RS tujuan menjawab <strong>Diterima</strong> —
                             SATUSEHAT menolak sebelum itu. Tekan Cek Status berkala.
                         </p>
@@ -1794,7 +1748,7 @@ new class extends Component {
                                 </p>
                                 <x-secondary-button type="button" class="mt-2" wire:click="pulihkanTugasRujukan"
                                     wire:loading.attr="disabled" wire:target="pulihkanTugasRujukan">
-                                    <span wire:loading.remove wire:target="pulihkanTugasRujukan">🔁 Pulihkan ID Tugas Rujukan</span>
+                                    <span wire:loading.remove wire:target="pulihkanTugasRujukan" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" />Pulihkan ID Tugas Rujukan</span>
                                     <span wire:loading wire:target="pulihkanTugasRujukan" class="inline-flex items-center gap-1"><x-loading /> Mencari...</span>
                                 </x-secondary-button>
                             </div>
@@ -1813,7 +1767,7 @@ new class extends Component {
                     {{-- Keterangan singkat DI DEKAT tombolnya: dua tombol ini paling
                          sering tertukar — yang satu menanyakan kesediaan, yang satu
                          menerbitkan rujukan resmi. --}}
-                    <div class="min-w-0 text-sm text-muted dark:text-gray-400">
+                    <div class="min-w-0 text-sm text-body dark:text-gray-400">
                         <p>Perubahan tersimpan otomatis ke kunjungan ini — aman ditutup lalu dilanjutkan nanti.</p>
                         {{-- Syaratnya SAMA dengan tombolnya: begitu rujukan terbit,
                              tombolnya hilang, jadi penjelasannya ikut hilang — kalau
@@ -1821,7 +1775,7 @@ new class extends Component {
                         @if (empty($formRujukan['hasil']['noRujukanSatuSehat']) && !$isFormLocked)
                         {{-- Kalimat inti tiap tombol selalu tampil; rincian alur jawaban di balik
                              "Selengkapnya" supaya footer tidak setinggi tiga baris. --}}
-                        <ul class="mt-1 space-y-0.5 text-xs" x-data="{ buka: false }">
+                        <ul class="mt-1 space-y-0.5 text-sm" x-data="{ buka: false }">
                             <li>
                                 <span class="font-semibold text-ink dark:text-gray-200">Kirim Tugas Rujukan</span> —
                                 menanyakan kesediaan RS tujuan. Belum merujuk, belum ada nomor rujukan.
@@ -1853,17 +1807,15 @@ new class extends Component {
                     <div class="flex flex-wrap items-center justify-end gap-2 ml-auto">
                         @if (empty($formRujukan['hasil']['noRujukanSatuSehat']) && !$isFormLocked && auth()->user()?->can('ugd.emr.kirimRujukanKompetensi'))
                             @if (empty($formRujukan['taskApprovalId']))
-                                <x-outline-button type="button" wire:click="kirimTugasRujukan"
+                                <x-secondary-button type="button" wire:click="kirimTugasRujukan"
                                     wire:loading.attr="disabled" wire:target="kirimTugasRujukan"
                                     title="Langkah 3 — menanyakan kesediaan faskes tujuan">
                                     <span wire:loading.remove wire:target="kirimTugasRujukan" class="inline-flex items-center gap-2">
-                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0 1 21.485 12 59.77 59.77 0 0 1 3.27 20.876L5.999 12Zm0 0h7.5" />
-                                    </svg>
+                                    <x-ikon nama="kirim" />
                                         Kirim Tugas Rujukan
                                     </span>
                                     <span wire:loading wire:target="kirimTugasRujukan" class="inline-flex items-center gap-1"><x-loading /> Mengirim tugas...</span>
-                                </x-outline-button>
+                                </x-secondary-button>
                             @else
                                 {{-- Tugasnya sudah ada. Tombol yang SAMA tak boleh dipakai lagi:
                                      tiap tekan melahirkan tugas kembar di kotak masuk faskes
@@ -1887,9 +1839,7 @@ new class extends Component {
                                 wire:loading.attr="disabled" wire:target="cekStatusApproval"
                                 title="Tanyakan ulang jawaban faskes tujuan — SATUSEHAT tidak memberi tahu sendiri">
                                 <span wire:loading.remove wire:target="cekStatusApproval" class="inline-flex items-center gap-2">
-                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                                    </svg>
+                                    <x-ikon nama="muat-ulang" />
                                     Cek Status
                                 </span>
                                 <span wire:loading wire:target="cekStatusApproval" class="inline-flex items-center gap-1"><x-loading /> Mengecek...</span>
@@ -1909,24 +1859,22 @@ new class extends Component {
                         @endif
 
                         @if (empty($formRujukan['hasil']['noRujukanSatuSehat']) && !$isFormLocked && auth()->user()?->can('ugd.emr.kirimRujukanKompetensi'))
-                            <svg class="w-4 h-4 text-muted-soft shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <svg class="w-4 h-4 text-body shrink-0 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                             </svg>
 
-                            <x-primary-button type="button" wire:click="kirimRujukan"
+                            <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700" wire:click="kirimRujukan"
                                 wire:loading.attr="disabled" wire:target="kirimRujukan"
                                 title="Langkah 5 — menerbitkan rujukan resmi & nomor rujukan nasional">
                                 <span wire:loading.remove wire:target="kirimRujukan" class="inline-flex items-center gap-2">
-                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                                </svg>
+                                <x-ikon nama="kirim" />
                                     Kirim Rujukan
                                 </span>
                                 <span wire:loading wire:target="kirimRujukan" class="inline-flex items-center gap-1"><x-loading /> Mengirim rujukan...</span>
                             </x-primary-button>
                         @endif
 
-                        <x-secondary-button type="button" wire:click="closeModal">Tutup</x-secondary-button>
+                        <x-secondary-button type="button" wire:click="closeModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
                     </div>
                 </div>
             </div>

@@ -75,7 +75,7 @@
     ])->filter()->implode(' · ');
 
     // Kartu per kelompok (x-border-form, tema bingkai standar), berdampingan 1 → 2 → 3 kolom.
-    $label = 'pr-3 py-0.5 align-top whitespace-nowrap text-muted dark:text-gray-400';
+    $label = 'pr-3 py-0.5 align-top whitespace-nowrap text-body dark:text-gray-400';
 @endphp
 
 <div class="grid items-start grid-cols-1 gap-3 text-gray-700 md:grid-cols-2 xl:grid-cols-3 dark:text-gray-200">
@@ -106,7 +106,7 @@
             <tr><td class="{{ $label }}">Kode</td><td class="font-mono">{{ $isi($tujuanKode) }}</td></tr>
             <tr><td class="{{ $label }}">Alamat</td><td>{{ $isi($tujuanAlamat) }}</td></tr>
             @if ($jalur === 'fhir')
-                <tr><td class="{{ $label }}">Persetujuan Faskes</td><td class="font-semibold {{ $warnaApproval }}">{{ $labelApproval }}@if (filled($form['approvalOrgNama'] ?? '')) <span class="font-normal text-muted dark:text-gray-400">— {{ $form['approvalOrgNama'] }}</span>@endif</td></tr>
+                <tr><td class="{{ $label }}">Persetujuan Faskes</td><td class="font-semibold {{ $warnaApproval }}">{{ $labelApproval }}@if (filled($form['approvalOrgNama'] ?? '')) <span class="font-normal text-body dark:text-gray-400">— {{ $form['approvalOrgNama'] }}</span>@endif</td></tr>
             @endif
             <tr><td class="{{ $label }}">Jejaring Wilayah</td><td>{{ $wilayah }}</td></tr>
         </table>
@@ -137,7 +137,7 @@
         <table>
             @if ($jalur === 'sisrute')
                 <tr><td class="{{ $label }}">Kode Spesialis</td><td class="font-mono">{{ $isi($form['kodeSpesialis'] ?? '') }}</td></tr>
-                <tr><td class="{{ $label }}">Poli Rujukan</td><td class="font-mono">{{ filled($form['poliRujukan'] ?? '') ? $form['poliRujukan'] : $isi($form['kodeSpesialis'] ?? '') }}@if (blank($form['poliRujukan'] ?? '') && filled($form['kodeSpesialis'] ?? '')) <span class="font-sans text-muted dark:text-gray-400">(mengikuti Kode Spesialis)</span>@endif</td></tr>
+                <tr><td class="{{ $label }}">Poli Rujukan</td><td class="font-mono">{{ filled($form['poliRujukan'] ?? '') ? $form['poliRujukan'] : $isi($form['kodeSpesialis'] ?? '') }}@if (blank($form['poliRujukan'] ?? '') && filled($form['kodeSpesialis'] ?? '')) <span class="font-sans text-body dark:text-gray-400">(mengikuti Kode Spesialis)</span>@endif</td></tr>
                 @if (filled($form['hasil']['idKelompokLayanan'] ?? ($form['idKelompokLayanan'] ?? '')))
                     @php
                         $idKelompok = (string) ($form['hasil']['idKelompokLayanan'] ?? $form['idKelompokLayanan']);

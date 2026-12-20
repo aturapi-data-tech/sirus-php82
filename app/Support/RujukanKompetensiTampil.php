@@ -140,22 +140,6 @@ final class RujukanKompetensiTampil
         return $teks === '' ? '' : ucfirst(strtolower($teks));
     }
 
-    /**
-     * Baris "Tujuan: …" di bawah tabel kandidat. Memakai sebutan yang SAMA
-     * dengan tabelnya; sebelumnya jalur BPJS menulis "PPK … / SATUSEHAT …"
-     * sementara jalur FHIR menulis "Org …" untuk angka yang sama persis.
-     */
-    public static function infoTujuan(array $kandidat): string
-    {
-        $baris = self::kandidatBaris($kandidat);
-        $kode = array_filter([
-            $baris['bpjs'] !== '' ? 'Kode BPJS ' . $baris['bpjs'] : null,
-            $baris['orgId'] !== '' ? 'Org ID ' . $baris['orgId'] : null,
-        ]);
-
-        return 'Tujuan: ' . $baris['nama'] . ($kode ? ' (' . implode(' · ', $kode) . ')' : '');
-    }
-
     private static function angkaWajar($nilai, float $batas): ?float
     {
         if ($nilai === null || $nilai === '' || !is_numeric($nilai)) {
