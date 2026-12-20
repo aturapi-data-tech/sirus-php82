@@ -39,6 +39,7 @@ new class extends Component {
                 r.nobooking,
                 TO_CHAR(r.entry_date, 'DD/MM/YYYY HH24:MI:SS') AS entry_date,
                 k.klaim_desc,
+                k.klaim_status,
                 a.acc_name,
                 rm.room_name
             FROM imtxn_slshdrs s
@@ -131,6 +132,7 @@ new class extends Component {
             'roomDesc' => $hdr->room_name ?? '-',  // dari kolom rsmst_rooms.room_name
             'drName' => $drName,
             'klaimName' => $klaimName,
+            'klaimStatus' => $hdr->klaim_status ?? '',
             'accName' => $hdr->acc_name ?? ($hdr->acc_id ?? '-'),
 
             // Rincian

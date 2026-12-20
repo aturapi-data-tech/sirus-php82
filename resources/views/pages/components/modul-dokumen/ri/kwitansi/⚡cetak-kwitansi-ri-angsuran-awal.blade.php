@@ -35,6 +35,7 @@ new class extends Component {
                 p.address,
                 TO_CHAR(p.birth_date, 'DD/MM/YYYY') AS birth_date,
                 k.klaim_desc,
+                k.klaim_status,
                 a.acc_name,
                 e.emp_name,
                 rm.room_name
@@ -95,6 +96,7 @@ new class extends Component {
             'entryDate'  => $hdr->entry_date ?? '-',
             'roomDesc'   => $hdr->room_name ?? '-',
             'klaimName'  => $hdr->klaim_desc ?? ($hdr->klaim_id ?? '-'),
+            'klaimStatus' => $hdr->klaim_status ?? '',
             'accName'    => $hdr->acc_name ?? ($hdr->acc_id ?? '-'),
 
             'nominal'        => (int) $hdr->ripay_bayar,

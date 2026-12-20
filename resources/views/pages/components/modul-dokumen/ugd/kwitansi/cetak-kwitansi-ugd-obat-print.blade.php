@@ -48,8 +48,8 @@
                     <tr>
                         <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Jenis Pembayaran</td>
                         <td class="py-0 text-[8px] px-1">:</td>
-                        {{-- Merah = BPJS (termasuk kronis), hijau = umum & lainnya --}}
-                        <td class="py-0 text-[8px] font-bold {{ in_array($data['klaimStatus'] ?? '', ['BPJS', 'KRONIS'], true) ? 'text-red-600' : 'text-brand-green' }}">{{ $data['klaimName'] ?? '-' }}</td>
+                        {{-- Hijau = BPJS termasuk kronis, merah = selain itu (App\Support\WarnaKlaimCetak) --}}
+                        <td class="py-0 text-[8px] font-bold {{ \App\Support\WarnaKlaimCetak::kelasTeks($data['klaimStatus'] ?? '') }}">{{ $data['klaimName'] ?? '-' }}</td>
                     </tr>
                 </table>
             </td>

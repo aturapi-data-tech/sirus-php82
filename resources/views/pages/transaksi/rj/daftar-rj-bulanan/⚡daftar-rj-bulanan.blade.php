@@ -912,12 +912,13 @@ new class extends Component {
             {{-- Sibling action components — listen event dispatch dari main --}}
             <livewire:pages::transaksi.rj.daftar-rj.idrg-rj-actions wire:key="idrg-rj-actions" />
             <livewire:pages::transaksi.rj.emr-rj.log-aktivitas.log-aktivitas-rj wire:key="log-aktivitas-rj" />
-            <livewire:pages::transaksi.rj.administrasi-rj.administrasi-rj wire:key="administrasi-rj-readonly" />
             <livewire:pages::transaksi.rj.daftar-rj-bulanan.berkas-bpjs-rj-actions
                 wire:key="berkas-bpjs-rj-actions" />
             {{-- Rekam Medis: modal EMR + Coding SATUSEHAT RJ sama dengan Pelayanan RJ (listen 'emr-rj.rekam-medis.open');
                  Modul Dokumen ikut dipasang karena tombolnya ada di footer EMR. --}}
             <livewire:pages::transaksi.rj.emr-coding-rj.emr-coding-rj wire:key="emr-coding-rj" />
+            {{-- Sesudah emr-coding: tombol Administrasi di dalam Rekam Medis membuka modal ini — keduanya z-50, yang belakangan di DOM tampil di atas. --}}
+            <livewire:pages::transaksi.rj.administrasi-rj.administrasi-rj wire:key="administrasi-rj-readonly" />
             <livewire:pages::transaksi.rj.emr-rj.modul-dokumen.modul-dokumen-rj wire:key="modul-dokumen-rj" />
 
         </div>

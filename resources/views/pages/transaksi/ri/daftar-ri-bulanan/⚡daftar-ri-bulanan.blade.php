@@ -822,11 +822,12 @@ new class extends Component {
             {{-- Sibling action components --}}
             <livewire:pages::transaksi.ri.daftar-ri.idrg-ri-actions wire:key="idrg-ri-actions" />
             <livewire:pages::transaksi.ri.emr-ri.log-aktivitas.log-aktivitas-ri wire:key="log-aktivitas-ri" />
-            <livewire:pages::transaksi.ri.administrasi-ri.administrasi-ri wire:key="administrasi-ri-readonly" />
             <livewire:pages::transaksi.ri.daftar-ri-bulanan.berkas-bpjs-ri-actions wire:key="berkas-bpjs-ri-actions" />
             {{-- Rekam Medis: modal EMR + Coding SATUSEHAT RI sama dengan Daftar RI (listen 'emr-ri.rekam-medis.open');
                  Modul Dokumen ikut dipasang karena tombolnya ada di footer EMR. --}}
             <livewire:pages::transaksi.ri.emr-coding-ri.emr-coding-ri wire:key="emr-coding-ri" />
+            {{-- Sesudah emr-coding: tombol Administrasi di dalam Rekam Medis membuka modal ini — keduanya z-50, yang belakangan di DOM tampil di atas. --}}
+            <livewire:pages::transaksi.ri.administrasi-ri.administrasi-ri wire:key="administrasi-ri-readonly" />
             <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.modul-dokumen-ri wire:key="modul-dokumen-ri" />
 
         </div>

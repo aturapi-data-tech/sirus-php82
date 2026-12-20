@@ -26,7 +26,7 @@
                     <tr>
                         <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">Program</td>
                         <td class="py-0 text-[8px] px-1">:</td>
-                        <td class="py-0 text-[8px] font-bold text-red-600">PRB (Rujuk Balik)</td>
+                        <td class="py-0 text-[8px] font-bold text-brand-green">PRB (Rujuk Balik)</td>
                     </tr>
                     <tr>
                         <td class="py-0 text-[8px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>

@@ -3,7 +3,8 @@
 <x-pdf.layout-a4-with-out-background kode="RM-07.01 · Rev.0" title="RESEP UGD">
 
     @php
-        $isBpjs = ($dataDaftarUGD['klaimStatus'] ?? '') === 'BPJS' || ($dataDaftarUGD['klaimId'] ?? '') === 'JM';
+        // BPJS termasuk KRONIS (hijau + baris No SEP), merah = selain itu (App\Support\WarnaKlaimCetak).
+        $isBpjs = \App\Support\WarnaKlaimCetak::bpjs($klaim->klaim_status ?? ($dataDaftarUGD['klaimStatus'] ?? ''));
         $klaimClass = $isBpjs ? 'text-brand-green' : 'text-red-600';
     @endphp
 

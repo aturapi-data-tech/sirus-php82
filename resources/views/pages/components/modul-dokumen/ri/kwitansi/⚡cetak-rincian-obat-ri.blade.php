@@ -34,7 +34,8 @@ new class extends Component {
                 TO_CHAR(a.exit_date,  'DD/MM/YYYY HH24:MI:SS') AS exit_date,
                 a.emp_id,
                 a.klaim_id,
-                k.klaim_desc
+                k.klaim_desc,
+                k.klaim_status
             FROM  rstxn_rihdrs  a
             JOIN  rsmst_pasiens b ON b.reg_no = a.reg_no
             LEFT JOIN rsmst_klaimtypes k ON k.klaim_id = a.klaim_id
@@ -140,6 +141,7 @@ new class extends Component {
             'entryDate'  => $hdr->entry_date ?? '-',
             'exitDate'   => $hdr->exit_date ?? '-',
             'klaimName'  => $hdr->klaim_desc ?? ($hdr->klaim_id ?? '-'),
+            'klaimStatus' => $hdr->klaim_status ?? '',
 
             // Rincian
             'obatPinjam'      => $obatPinjam,
