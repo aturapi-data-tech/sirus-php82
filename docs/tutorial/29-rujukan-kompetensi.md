@@ -49,6 +49,7 @@ pendaftaran/transfer biasa ([Bagian 12](12-transfer-antar-unit.md)).
 | **Kirim** rujukan / tugas rujukan dari EMR | Admin, Dokter, Perawat |
 | **Batalkan** rujukan yang sudah terkirim | Admin, Dokter, Perawat |
 | Menu **Rujukan → Persetujuan Rujukan Masuk** dan **Pemantauan Rujukan Keluar** | Admin, Manager Medis, Supervisor TU, Perawat, Dokter, TU |
+| Tombol **Rujukan Masuk** di Daftar UGD / Daftar Rawat Inap (mendaftarkan pasien rujukan) | Yang berhak **mendaftarkan** di layar itu (Mr, Admin, Supervisor TU) |
 
 Keduanya bisa diatur ulang di **Role Control**.
 
@@ -101,7 +102,7 @@ kunjungan — panel boleh ditutup dan dilanjutkan nanti tanpa mengulang dari awa
 | **Kelompok Layanan** * | Pilih dari daftar | Membuka RS strata di atasnya bila kapasitas penuh |
 | **Tgl Rencana Kunjungan** | Tanggal pasien datang ke RS tujuan | Boleh hari ini |
 | **Tanggal Rujukan** | — | Terisi otomatis saat **Kirim Rujukan** |
-| **Muat Ulang Kriteria** | Menarik pertanyaan kriteria dari server untuk diagnosa ini | Tanda **✓ Dari Server** = kriteria sudah termuat |
+| **Muat Ulang Kriteria** | Menarik pertanyaan kriteria dari server untuk diagnosa ini | Pakai bila pilihan kriteria belum muncul |
 | **Kriteria Rujukan** | Pilih **tepat satu**: Terapi · Tindakan Medis · Upaya Diagnosis | **Tindakan Medis** wajib disertai kode **ICD-9-CM** yang sesuai diagnosa |
 | **Kode Spesialis (poli BPJS)** | Terisi otomatis dari poli kunjungan; **Ubah** bila spesialis yang dicari berbeda | Dipakai untuk mencari RS yang punya spesialis itu |
 | **Jejaring Wilayah Rujukan (Kab/Kota)** | Bawaan Tulungagung; **Ubah** untuk wilayah lain | Menentukan jejaring RS yang dicari |
@@ -258,15 +259,43 @@ boleh dirujuk ulang (juga lewat jalur yang lain).
 
 ---
 
-## 9. Sisi RS TUJUAN — Persetujuan Rujukan Masuk
+## 9. Sisi RS TUJUAN — rujukan masuk dari RS lain
 
-Bila **RS lain merujuk pasien ke kita** (IGD atau rawat inap), permintaannya masuk ke menu
-**Rujukan → Persetujuan Rujukan Masuk**. Rujukan **poli** dari RS lain tidak lewat sini — pasien datang membawa
-rujukan BPJS dan didaftarkan seperti biasa.
+Bila **RS lain merujuk pasien ke kita** untuk **IGD** atau **rawat inap**, permintaannya masuk lewat SATUSEHAT.
+Rujukan **poli** dari RS lain tidak lewat sini — pasien datang membawa rujukan BPJS dan didaftarkan seperti biasa
+([Bagian 1](01-pendaftaran-rawat-jalan.md)).
+
+### 9.1 Gambaran alurnya
+
+```
+RS perujuk                      RS kita (tujuan)
+──────────                      ────────────────
+Kirim Tugas Rujukan ─────────►  ① Kotak Masuk: Tinjau & Jawab → Setujui
+                                     (tersimpan sebagai JANJI — belum ada kunjungan)
+Kirim Rujukan  ◄── disetujui
+(Nomor Rujukan terbit)
+Pasien diantar ──────────────►  ② Pasien tiba → daftarkan dari tombol Rujukan Masuk
+                                     • layanan IGD        → Daftar UGD
+                                     • layanan Rawat Inap → Daftar Rawat Inap
+                                ③ Kunjungan dikirim ke SATUSEHAT → otomatis tertaut ke
+                                     rujukan resmi RS perujuk
+```
+
+| Tahap | Siapa | Di layar mana |
+|---|---|---|
+| ① Menjawab permintaan | Perawat/dokter IGD, admisi | **Rujukan → Persetujuan Rujukan Masuk** |
+| ② Mendaftarkan pasien saat tiba | Petugas pendaftaran UGD / admisi RI | **Daftar UGD** atau **Daftar Rawat Inap** → tombol **Rujukan Masuk** |
+| ③ Tautan ke rujukan resmi | Otomatis (saat kunjungan dikirim ke SATUSEHAT) | Kartu **Encounter** di **Kirim Satu Sehat** |
+
+> 🛑 **Menyetujui ≠ mendaftarkan.** Persetujuan hanya janji bahwa kita bersedia menerima. Kunjungan baru ada
+> setelah pasien **tiba dan didaftarkan** lewat tombol **Rujukan Masuk**. Jangan mendaftarkan lewat
+> **+ Pendaftaran** biasa — kunjungan itu tidak akan tertaut ke rujukan RS perujuk.
+
+### 9.2 Menjawab permintaan — Persetujuan Rujukan Masuk
 
 ![Kotak Masuk (SATUSEHAT): permintaan rujukan dari RS lain](img/rjk-04-masuk.jpg)
 
-### Tab Kotak Masuk (SATUSEHAT)
+Tab **Kotak Masuk (SATUSEHAT)**:
 
 1. Cari/saring permintaan (Layanan, Status), atau tekan **Cek Task ID** bila perujuk memberi nomor tugasnya.
 2. Klik **Tinjau & Jawab**.
@@ -281,29 +310,83 @@ rujukan BPJS dan didaftarkan seperti biasa.
 
 > ⏱️ Jawab secepatnya — perujuk disarankan pindah ke RS lain bila permintaan tidak dijawab ±15 menit.
 
-### Tab Janji Disetujui
-
-Daftar pasien yang **sudah kita setujui** dan ditunggu kedatangannya (sumber: DB SIRUS). Status **Ditunggu** =
+Tab **Janji Disetujui** — pasien yang **sudah kita setujui** dan ditunggu kedatangannya. Status **Ditunggu** =
 pasien belum tiba/belum didaftarkan. Kosongkan **Bulan Disetujui** untuk melihat semua bulan. **Cek di
 SATUSEHAT** menampilkan nomor rujukan resmi bila perujuk sudah menerbitkannya.
 
 ![Janji Disetujui: pasien rujukan yang ditunggu](img/rjk-06-masuk-janji.jpg)
 
-### Pasien rujukan tiba → daftarkan dari Daftar UGD
+### 9.3 Pasien tiba — daftarkan lewat pintu yang sesuai layanan
 
-Di **Daftar UGD**, tombol **Rujukan Masuk** (dengan angka jumlah yang ditunggu) membuka daftar janji. Saat
-pasiennya tiba, klik **Daftarkan ke UGD** → form **Pendaftaran UGD** terbuka sudah terisi
-([Bagian 6](06-pendaftaran-ugd.md)).
+Pintunya ditentukan **layanan yang diminta RS perujuk**, bukan pilihan petugas:
+
+| Layanan yang diminta | Pintu pendaftaran | Tombol |
+|---|---|---|
+| **Gawat Darurat (IGD)** | **Unit Gawat Darurat → Daftar UGD** | **Rujukan Masuk** → **Daftarkan ke UGD** |
+| **Rawat Inap** | **Rawat Inap → Daftar Rawat Inap** | **Rujukan Masuk** → **Daftarkan ke Rawat Inap** |
+
+Angka di tombol **Rujukan Masuk** = jumlah janji yang ditunggu **untuk pintu itu saja**. Janji rawat inap tidak
+muncul di Daftar UGD, dan sebaliknya.
 
 ![Rujukan Masuk Disetujui di Daftar UGD — Daftarkan ke UGD](img/rjk-07-ugd-rujukan-masuk.jpg)
 
+Langkahnya sama di kedua pintu:
+
+1. Klik **Rujukan Masuk** → jendela **Rujukan Masuk Disetujui** berisi janji yang ditunggu.
+2. Cocokkan pasien yang datang, lalu klik **Daftarkan ke UGD** / **Daftarkan ke Rawat Inap**.
+3. Form pendaftaran terbuka **sudah terisi**, dengan kotak biru *"Pendaftaran dari rujukan masuk …"* berisi
+   nama RS perujuk, layanan, dan nomor permintaannya.
+4. Lengkapi yang belum terisi lalu **Simpan**:
+   - **UGD**: dokter jaga & jenis klaim ([Bagian 6](06-pendaftaran-ugd.md)).
+   - **Rawat Inap**: **kamar/bed**, DPJP, dan jenis klaim ([Bagian 8](08-admisi-rawat-inap.md)). **Cara Masuk**
+     otomatis **RUMAH SAKIT LAIN**.
+5. Janji hilang dari daftar tunggu begitu kunjungannya tersimpan.
+
 | Tanda di kolom pasien | Arti |
 |---|---|
-| **No. RM xxxxxx** | Pasien sudah dikenali di master pasien kita |
-| **Cari pasiennya di form** | Belum terpetakan ke No. RM — cari/buat pasiennya di form pendaftaran |
+| **No. RM xxxxxx** | Pasien sudah dikenali di Master Pasien kita — form langsung terisi pasien itu |
+| **Cari pasiennya di form** | Belum terpetakan ke No. RM — cari pasiennya di form (atau buat lewat **Master Pasien**). Setelah disimpan, IHS-nya ikut dicatat sehingga rujukan berikutnya langsung dikenali |
 
-Baris hilang dari daftar begitu pendaftaran kunjungannya tersimpan. Menyetujui rujukan **tidak** membuat
-kunjungan apa pun — kunjungan baru ada setelah pasien didaftarkan.
+> ⚠️ Periksa nama & tanggal lahir di form sebelum Simpan. Bila ternyata **bukan** orang yang dimaksud, ganti lewat
+> **Ganti / Cari Pasien** — jangan menyimpan kunjungan atas nama pasien yang salah.
+
+### 9.4 Tautan ke rujukan resmi (basedOn) — otomatis
+
+SATUSEHAT mewajibkan kunjungan pasien rujukan **menunjuk ke rujukan resmi** RS perujuk. SIRUS melakukannya sendiri
+saat kartu **Encounter** dikirim (menu titik-3 → **Kirim Satu Sehat**, atau terkirim otomatis dari EMR). Petugas tidak
+perlu mengetik nomor rujukan apa pun.
+
+| Kunjungan | Ditautkan ke |
+|---|---|
+| UGD dari rujukan masuk | Rujukan resmi RS perujuk |
+| Rawat inap langsung dari rujukan masuk | Rujukan resmi RS perujuk |
+| Rawat inap hasil **transfer dari UGD kita** | Rujukan **internal** UGD → rawat inap (bukan rujukan RS perujuk — itu sudah melekat di kunjungan UGD-nya) |
+
+**Kasus khusus: pasien datang sebelum nomor rujukan terbit.** Kadang pasien gawat diantar lebih dulu, dan RS
+perujuk baru menerbitkan rujukannya belakangan. Encounter tetap terkirim (pelayanan tidak menunggu), dengan:
+
+- toast kuning *"… rujukan resmi belum bisa dipungut … Encounter dikirim TANPA basedOn"*;
+- kartu **Encounter** berlencana **Perlu update**, tombol oranye **Tautkan Rujukan**, dan catatan *"Rujukan resmi RS
+  perujuk belum tertaut (basedOn) — kirim ulang setelah nomor rujukannya terbit."*
+
+Yang perlu dilakukan:
+
+1. Hubungi RS perujuk agar menerbitkan rujukannya (langkah **Kirim Rujukan** di sisi mereka).
+2. Setelah terbit, buka **Kirim Satu Sehat** pasien itu dan klik **Tautkan Rujukan**. Berhasil = toast hijau
+   *"rujukan resmi … ditautkan ke Encounter"* dan kartu kembali normal.
+3. Lupa menekan? **Finish Encounter** (saat pasien pulang/dipindah) mencari rujukan resminya sekali lagi dan
+   menautkannya bila sudah terbit.
+
+> 💡 Menekan **Tautkan Rujukan** saat rujukan belum terbit aman — hanya mencari, kunjungan tidak diubah, dan
+> kartu tetap kuning.
+
+### 9.5 Pasien rujukan batal
+
+| Keadaan | Yang terjadi |
+|---|---|
+| Pasien **tidak jadi datang** | Janji tetap di daftar tunggu. Kabari RS perujuk agar mereka membatalkan tugas/rujukannya |
+| Kunjungan sudah didaftarkan lalu **dibatalkan** (Batal Task 99, khusus Admin) | Encounter SATUSEHAT ikut dibatalkan. Janji **tidak** otomatis kembali ke daftar tunggu — bila pasien ternyata datang lagi, hubungi IT |
+| **Batal Transfer** UGD → rawat inap di kasir UGD | Kunjungan rawat inap tujuan ikut dibatalkan untuk SATUSEHAT (Task 99) dan rujukan internalnya dicabut. Rujukan RS perujuk di kunjungan UGD **tidak** terpengaruh |
 
 ---
 
@@ -319,6 +402,9 @@ kunjungan apa pun — kunjungan baru ada setelah pasien didaftarkan.
 | *"Rujukan IGD/Rawat Inap lewat SATUSEHAT sudah dibuat untuk kunjungan ini — batalkan dulu …"* | Satu kunjungan hanya satu rujukan; batalkan yang lama di panel jalur lainnya |
 | Disetujui tapi surat tidak bisa dicetak | Langkah 5 **Kirim Rujukan** belum dilakukan |
 | RS tujuan: *"rujukan tidak tampil di tempat kami"* | Di Pemantauan Rujukan Keluar tekan **Cek di SATUSEHAT**; bila semuanya cocok, sampaikan Task ID ke IT untuk dilaporkan ke Kemenkes |
+| Janji rawat inap tidak ada di **Rujukan Masuk** Daftar UGD | Memang benar — janji rawat inap ada di **Daftar Rawat Inap → Rujukan Masuk** |
+| Kartu Encounter kuning **Perlu update · Tautkan Rujukan** | Pasien datang sebelum rujukan resmi terbit — lihat [§9.4](#94-tautan-ke-rujukan-resmi-basedon--otomatis) |
+| *"Kamar belum punya Location UUID …"* saat kirim Encounter rawat inap | Kamar belum didaftarkan sebagai Location SATUSEHAT — **Master Kamar** → buka kamarnya → **Daftarkan ke SATUSEHAT** ([Bagian 15](15-master-kamar.md)) |
 
 ---
 
@@ -331,6 +417,8 @@ kunjungan apa pun — kunjungan baru ada setelah pasien didaftarkan.
 - [ ] Jalur SATUSEHAT: setelah **Diterima**, **Kirim Rujukan** sampai nomor rujukan terbit
 - [ ] Surat pengantar dicetak dan diserahkan ke pasien/keluarga
 - [ ] Petugas IGD/admisi memantau **Persetujuan Rujukan Masuk** dan menjawab cepat
-- [ ] Pasien rujukan masuk didaftarkan lewat **Daftar UGD → Rujukan Masuk**
+- [ ] Pasien rujukan masuk didaftarkan lewat tombol **Rujukan Masuk** — **Daftar UGD** untuk IGD, **Daftar Rawat
+      Inap** untuk rawat inap (bukan + Pendaftaran biasa)
+- [ ] Kartu Encounter pasien rujukan tidak tersisa kuning **Tautkan Rujukan** setelah rujukan resminya terbit
 
 Kembali ke awal: [Bagian 0 — Cara Kerja SIRUS](00-cara-kerja-sirus.md).
