@@ -7,7 +7,8 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │ Jalur       : UGD
 // │ Arah data   : datadaftarugd_json (regNo, drId, rjDate, anamnesa.pengkajianPerawatan.jamDatang,
 // │               screening.tanggalPelayanan, perencanaan.pengkajianMedis.waktuPemeriksaan)
-// │ Menunjuk ke : Patient · Practitioner · Location IGD · ServiceRequest rujukan RJ → IGD (basedOn, bila ada)
+// │ Menunjuk ke : Patient · Practitioner · Location IGD · ServiceRequest rujukan RJ → IGD & rujukan masuk antar-RS
+// │               (basedOn, bila ada — BasedOnRujukanMasukTrait)
 // │ Urutan kirim: PERTAMA
 // │ Simpan key  : satusehat.encounterId · encounterTriaged · encounterInProgress · encounterFinished · rujukanIgdId
 // │ Dipakai oleh: kartu umum (jalur UGD)
@@ -22,6 +23,7 @@ use App\Http\Traits\SATUSEHAT\EncounterTrait;
 use App\Http\Traits\SATUSEHAT\RujukanIgdTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Services\SatuSehat\HasilKirim;
+use App\Services\SatuSehat\Kirim\BasedOnRujukanMasukTrait;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
@@ -33,7 +35,7 @@ use App\Support\Terminologi\C06ObservationKedatanganIgd;
 class EncounterUgd extends LangkahKirim
 {
     // EmrRJTrait HANYA untuk RujukanIgdTrait (baca/tulis dokumen RJ asal).
-    use EncounterTrait, RujukanIgdTrait, EmrRJTrait;
+    use EncounterTrait, RujukanIgdTrait, EmrRJTrait, BasedOnRujukanMasukTrait;
 
     /** Kelas layanan IGD — WAJIB di Playbook IGD (serviceClass bertanda *); IGD selalu reguler. */
     protected const KELAS_LAYANAN_IGD = [
@@ -90,6 +92,7 @@ class EncounterUgd extends LangkahKirim
         $tanggalMasukUgd = $this->sumberDataUgd->tanggal((string) ($dataKunjunganUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)');
 
         $catatanTautanRj = '';
+        $peringatanRujukanMasuk = '';
         $catatanPulih = '';
         if (!$konteks->satuSehat('encounterId')) {
             $encounterLama = $this->cariEncounterLewatIdentifier($konteks->noKunjungan);
@@ -111,8 +114,13 @@ class EncounterUgd extends LangkahKirim
                     $konteks->simpan(['rujukanIgdId' => $tautanRujukanRj['id']]);
                     $catatanTautanRj = 'tertaut ke Rawat Jalan (RJ #' . $tautanRujukanRj['rjNo'] . ')';
                 }
+                // Pasien rujukan masuk antar-RS → basedOn rujukan resminya (ditambahkan di samping tautan RJ).
+                $rujukanMasukUgd = $this->serviceRequestRujukanMasuk($dataKunjunganUgd,
+                    fn(string $serviceRequestId, string $noRujukan) => $this->sumberDataUgd->catatRujukanResmi($konteks->noKunjungan, $serviceRequestId, $noRujukan));
+                $peringatanRujukanMasuk = $rujukanMasukUgd['peringatan'];
                 $responsEncounterBaru = $this->createNewEncounter([
                     'basedOn' => $tautanRujukanRj['id'],
+                    'serviceRequestId' => $rujukanMasukUgd['serviceRequestId'],
                     'encounterId' => 'UGD-' . $konteks->noKunjungan,
                     'patientId' => $ihsPasien,
                     'patientName' => (string) ($dataKunjunganUgd['regName'] ?? ''),
@@ -140,9 +148,10 @@ class EncounterUgd extends LangkahKirim
         }
 
         $tautanRjBelum = $catatanTautanRj !== '' && !$konteks->satuSehat('rujukanIgdId');
-        $pesanHasilEncounter = "Encounter UGD dikirim: {$encounterId}{$catatanPulih}{$catatanTriase}" . ($catatanTautanRj !== '' ? " — {$catatanTautanRj}" : '');
+        $pesanHasilEncounter = "Encounter UGD dikirim: {$encounterId}{$catatanPulih}{$catatanTriase}" . ($catatanTautanRj !== '' ? " — {$catatanTautanRj}" : '')
+            . ($peringatanRujukanMasuk !== '' ? " — {$peringatanRujukanMasuk}" : '');
 
-        return ($catatanTriase === '' && !$tautanRjBelum) ? HasilKirim::sukses($pesanHasilEncounter . '.') : HasilKirim::peringatan($pesanHasilEncounter);
+        return ($catatanTriase === '' && !$tautanRjBelum && $peringatanRujukanMasuk === '') ? HasilKirim::sukses($pesanHasilEncounter . '.') : HasilKirim::peringatan($pesanHasilEncounter);
     }
 
     public function teksPratinjauKosong(): string

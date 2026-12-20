@@ -72,9 +72,28 @@ final class SumberDataUgd implements SumberDataKunjungan
         return IhsPetugas::dariKodeUser($kodeUserPerawat) ?: $this->ihsDokter($dataKunjungan);
     }
 
+    /**
+     * Lokasi IGD = poli UGD di rsmst_polis (satu baris tetap, poli_desc 'UGD'); env SATUSEHAT_IGD_LOCATION_ID boleh
+     * override untuk sandbox. rstxn_ugdhdrs.poli_id TIDAK dipakai — kosong 85% baris dan yang terisi menunjuk poli asal
+     * pasien. Dipindah dari kartu lama feat/rujukan-antar-rs (2026-12-20); UUID tetap hanya cadangan bila master kosong.
+     */
     public function ihsLokasiIgd(): string
     {
-        return (string) (config('satusehat.igd_location_id') ?: self::UGD_LOCATION_UUID);
+        $ihsPoliUgd = (string) (DB::table('rsmst_polis')->whereRaw('UPPER(poli_desc) = ?', ['UGD'])->value('poli_uuid') ?? '');
+
+        return (string) (config('satusehat.igd_location_id') ?: ($ihsPoliUgd ?: self::UGD_LOCATION_UUID));
+    }
+
+    /** Catat rujukan resmi (ServiceRequest) yang baru dipungut ke node `rujukanMasuk` kunjungan UGD. */
+    public function catatRujukanResmi(string $noKunjungan, string $serviceRequestId, string $noRujukan): void
+    {
+        DB::transaction(function () use ($noKunjungan, $serviceRequestId, $noRujukan) {
+            $this->lockUGDRow($noKunjungan);
+            $dataDaftarUgd = $this->findDataUGD($noKunjungan);
+            $dataDaftarUgd['rujukanMasuk']['serviceRequestId'] = $serviceRequestId;
+            $dataDaftarUgd['rujukanMasuk']['noRujukan'] = $noRujukan;
+            $this->updateJsonUGD((int) $noKunjungan, $dataDaftarUgd);
+        });
     }
 
     public function tanggal(string $teksTanggal, string $namaData): Carbon

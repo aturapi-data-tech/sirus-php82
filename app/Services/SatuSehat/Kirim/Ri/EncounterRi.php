@@ -7,7 +7,8 @@ namespace App\Services\SatuSehat\Kirim\Ri;
 // │ Jalur       : RI
 // │ Arah data   : datadaftarri_json (regNo, drId DPJP, entryDate, roomId) · rsmst_rooms.room_uuid ·
 // │               rsmst_trfrooms (jam masuk kamar saat pindah kamar)
-// │ Menunjuk ke : Patient · Practitioner DPJP · Location kamar · ServiceRequest rujukan IGD → RI (basedOn, bila ada)
+// │ Menunjuk ke : Patient · Practitioner DPJP · Location kamar · ServiceRequest rujukan IGD → RI & rujukan masuk
+// │               antar-RS (basedOn, bila ada — BasedOnRujukanMasukTrait)
 // │ Urutan kirim: PERTAMA
 // │ Simpan key  : satusehat.encounterId · encounterInProgress · encounterRooms · encounterFinished · rujukanRawatInapId
 // │ Dipakai oleh: kartu umum (jalur RI)
@@ -21,6 +22,7 @@ use App\Http\Traits\SATUSEHAT\EncounterTrait;
 use App\Http\Traits\SATUSEHAT\RujukanRawatInapTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Services\SatuSehat\HasilKirim;
+use App\Services\SatuSehat\Kirim\BasedOnRujukanMasukTrait;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
@@ -32,7 +34,7 @@ use Carbon\Carbon;
 class EncounterRi extends LangkahKirim
 {
     // EmrUGDTrait HANYA untuk RujukanRawatInapTrait (baca/tulis dokumen UGD asal).
-    use EncounterTrait, RujukanRawatInapTrait, EmrUGDTrait;
+    use EncounterTrait, RujukanRawatInapTrait, EmrUGDTrait, BasedOnRujukanMasukTrait;
 
     public function __construct(protected SumberDataRi $sumberDataRi) {}
 
@@ -89,6 +91,7 @@ class EncounterRi extends LangkahKirim
         $tanggalMasukRi = $this->sumberDataRi->tanggal((string) ($dataKunjunganRi['entryDate'] ?? ''), 'Tanggal masuk rawat inap (entry_date)');
 
         $catatanTautanUgd = '';
+        $peringatanRujukanMasuk = '';
         $catatanPulih = '';
         if (!$konteks->satuSehat('encounterId')) {
             $encounterLama = $this->cariEncounterLewatIdentifier($konteks->noKunjungan);
@@ -112,8 +115,14 @@ class EncounterRi extends LangkahKirim
                     $konteks->simpan(['rujukanRawatInapId' => $tautanRujukanUgd['id']]);
                     $catatanTautanUgd = 'tertaut ke IGD (UGD #' . $tautanRujukanUgd['ugdRjNo'] . ')';
                 }
+                // Pasien rujukan masuk antar-RS (node rujukanMasuk disalin dari UGD saat transfer inap) → basedOn
+                // rujukan resminya, ditambahkan di samping tautan IGD → RI.
+                $rujukanMasukRi = $this->serviceRequestRujukanMasuk($dataKunjunganRi,
+                    fn(string $serviceRequestId, string $noRujukan) => $this->sumberDataRi->catatRujukanResmi($konteks->noKunjungan, $serviceRequestId, $noRujukan));
+                $peringatanRujukanMasuk = $rujukanMasukRi['peringatan'];
                 $responsEncounterBaru = $this->createNewEncounter([
                     'basedOn' => $tautanRujukanUgd['id'],
+                    'serviceRequestId' => $rujukanMasukRi['serviceRequestId'],
                     'encounterId' => 'RI-' . $konteks->noKunjungan,
                     'patientId' => $ihsPasien,
                     'patientName' => (string) ($dataKunjunganRi['regName'] ?? ''),
@@ -139,9 +148,10 @@ class EncounterRi extends LangkahKirim
         }
 
         $tautanUgdBelum = $catatanTautanUgd !== '' && !$konteks->satuSehat('rujukanRawatInapId');
-        $pesanHasilEncounter = "Encounter RI dikirim: {$encounterId}{$catatanPulih}{$catatanKamar}" . ($catatanTautanUgd !== '' ? " — {$catatanTautanUgd}" : '');
+        $pesanHasilEncounter = "Encounter RI dikirim: {$encounterId}{$catatanPulih}{$catatanKamar}" . ($catatanTautanUgd !== '' ? " — {$catatanTautanUgd}" : '')
+            . ($peringatanRujukanMasuk !== '' ? " — {$peringatanRujukanMasuk}" : '');
 
-        return $tautanUgdBelum ? HasilKirim::peringatan($pesanHasilEncounter) : HasilKirim::sukses($pesanHasilEncounter . '.');
+        return ($tautanUgdBelum || $peringatanRujukanMasuk !== '') ? HasilKirim::peringatan($pesanHasilEncounter) : HasilKirim::sukses($pesanHasilEncounter . '.');
     }
 
     public function teksPratinjauKosong(): string

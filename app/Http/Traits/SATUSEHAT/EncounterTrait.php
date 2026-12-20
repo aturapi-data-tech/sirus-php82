@@ -58,10 +58,16 @@ trait EncounterTrait
             $payloadEncounter = $this->pasangStatusPasienBaruLama($payloadEncounter, $isianEncounter['statusPasienBaruLama']);
         }
 
-        // Opsional: Encounter ini terjadi karena permintaan resmi — id ServiceRequest
-        // (mis. rujukan rawat inap dari IGD, lihat RujukanRawatInapTrait).
+        // Opsional: Encounter ini terjadi karena permintaan resmi internal — id ServiceRequest
+        // (mis. rujukan rawat inap dari IGD, lihat RujukanRawatInapTrait). DITAMBAHKAN ke
+        // basedOn rujukan masuk dari buildBaseEncounterPayload(), bukan menimpanya: pasien
+        // rujukan masuk yang lalu pindah UGD → RI membawa dua permintaan sekaligus.
         if (!empty($isianEncounter['basedOn'])) {
-            $payloadEncounter['basedOn'] = [['reference' => 'ServiceRequest/' . $isianEncounter['basedOn']]];
+            $referensiBasedOnInternal = 'ServiceRequest/' . $isianEncounter['basedOn'];
+            $referensiBasedOnTersimpan = array_column($payloadEncounter['basedOn'] ?? [], 'reference');
+            if (!in_array($referensiBasedOnInternal, $referensiBasedOnTersimpan, true)) {
+                $payloadEncounter['basedOn'][] = ['reference' => $referensiBasedOnInternal];
+            }
         }
 
         // Jalankan request ke SatuSehat

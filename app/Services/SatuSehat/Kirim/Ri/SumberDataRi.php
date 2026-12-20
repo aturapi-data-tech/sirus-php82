@@ -43,6 +43,18 @@ final class SumberDataRi implements SumberDataKunjungan
         });
     }
 
+    /** Catat rujukan resmi (ServiceRequest) yang baru dipungut ke node `rujukanMasuk` kunjungan RI. */
+    public function catatRujukanResmi(string $noKunjungan, string $serviceRequestId, string $noRujukan): void
+    {
+        DB::transaction(function () use ($noKunjungan, $serviceRequestId, $noRujukan) {
+            $this->lockRIRow($noKunjungan);
+            $dataDaftarRi = $this->findDataRI($noKunjungan);
+            $dataDaftarRi['rujukanMasuk']['serviceRequestId'] = $serviceRequestId;
+            $dataDaftarRi['rujukanMasuk']['noRujukan'] = $noRujukan;
+            $this->updateJsonRI((int) $noKunjungan, $dataDaftarRi);
+        });
+    }
+
     public function ihsPasien(array $dataKunjungan): string
     {
         $regNo = (string) ($dataKunjungan['regNo'] ?? '');
