@@ -2,7 +2,8 @@
 
     {{-- IDENTITAS PASIEN — sejajar dengan logo --}}
     @php
-        $isBpjs = ($dataDaftarPoliRJ['klaimStatus'] ?? '') === 'BPJS' || ($dataDaftarPoliRJ['klaimId'] ?? '') === 'JM';
+        // BPJS termasuk KRONIS (hijau + baris No SEP), merah = selain itu (App\Support\WarnaKlaimCetak).
+        $isBpjs = \App\Support\WarnaKlaimCetak::bpjs($klaim->klaim_status ?? ($dataDaftarPoliRJ['klaimStatus'] ?? ''));
         $klaimClass = $isBpjs ? 'text-brand-green' : 'text-red-600';
     @endphp
     <x-slot name="patientData">
