@@ -7,6 +7,7 @@ use Livewire\Attributes\On;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Support\Kamar\PemicuSinkronKamar;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
@@ -287,6 +288,8 @@ new class extends Component {
                 );
             });
 
+            // Aplicares/SIRS kamar asal & tujuan + riwayat kamar Encounter SATUSEHAT — antrean berjeda, tanpa toast.
+            PemicuSinkronKamar::jadwalkan((string) $this->riHdrNo, [(string) ($this->activeRoom['room_id'] ?? ''), (string) $this->formEntry['roomId']]);
             $this->dispatch('toast', type: 'success', message: 'Pasien berhasil dipindahkan ke ' . $this->formEntry['roomName'] . ' Bed ' . $this->formEntry['roomBedNo'] . '.');
             $this->dispatch('administrasi-ri.updated');
             $this->dispatch('refresh-after-ri.saved');

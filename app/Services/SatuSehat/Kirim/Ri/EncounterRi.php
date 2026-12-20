@@ -6,7 +6,8 @@ namespace App\Services\SatuSehat\Kirim\Ri;
 // │ Peta        : 2. Encounter → Encounter (class IMP, lokasi = kamar)
 // │ Jalur       : RI
 // │ Arah data   : datadaftarri_json (regNo, drId DPJP, entryDate, roomId) · rsmst_rooms.room_uuid ·
-// │               rsmst_trfrooms (jam masuk kamar saat pindah kamar)
+// │               rsmst_trfrooms (riwayat kamar → Encounter.location dibangun ulang utuh, sidik encounterRoomsSidik;
+// │               aturannya di App\Services\TempatTidur\UpdateTtSatuSehat)
 // │ Menunjuk ke : Patient · Practitioner DPJP · Location kamar · ServiceRequest rujukan IGD → RI & rujukan masuk
 // │               antar-RS (basedOn, bila ada — BasedOnRujukanMasukTrait)
 // │ Urutan kirim: PERTAMA
@@ -26,17 +27,18 @@ use App\Services\SatuSehat\Kirim\BasedOnRujukanMasukTrait;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
+use App\Services\TempatTidur\UpdateTtSatuSehat;
 use App\Support\IhsPasienSatuSehat;
 use App\Support\TaskIdAntrean;
 use Carbon\Carbon;
 
-/** Kunjungan rawat inap (Encounter IMP): dibuat → in-progress di kamar → kamar baru tiap pindah kamar. */
+/** Kunjungan rawat inap (Encounter IMP): dibuat → in-progress di kamar → riwayat kamar disamakan tiap berubah. */
 class EncounterRi extends LangkahKirim
 {
     // EmrUGDTrait HANYA untuk RujukanRawatInapTrait (baca/tulis dokumen UGD asal).
     use EncounterTrait, RujukanRawatInapTrait, EmrUGDTrait, BasedOnRujukanMasukTrait;
 
-    public function __construct(protected SumberDataRi $sumberDataRi) {}
+    public function __construct(protected SumberDataRi $sumberDataRi, protected UpdateTtSatuSehat $updateTtSatuSehat) {}
 
     public function nama(): string
     {
@@ -55,7 +57,7 @@ class EncounterRi extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['encounterId', 'encounterInProgress', 'encounterRooms', 'encounterFinished', 'rujukanRawatInapId', 'encounterDibatalkan', 'rujukanInternalDicabutId', 'rujukanInternalDicabut'];
+        return ['encounterId', 'encounterInProgress', 'encounterRooms', 'encounterRoomsSidik', 'encounterFinished', 'rujukanRawatInapId', 'encounterDibatalkan', 'rujukanInternalDicabutId', 'rujukanInternalDicabut'];
     }
 
     /** encounter & encounter-selesai sama-sama mengubah Encounter → satu kunci. */
@@ -87,13 +89,12 @@ class EncounterRi extends LangkahKirim
 
         $dataKunjunganRi = $konteks->dataKunjungan;
         $kamarSekarang = (string) ($dataKunjunganRi['roomId'] ?? '');
-        $kamarTercatatList = (array) $konteks->satuSehat('encounterRooms', []);
-        if ($konteks->satuSehat('encounterId') && $konteks->satuSehat('encounterInProgress')
-            && ($kamarSekarang === '' || in_array($kamarSekarang, $kamarTercatatList, true))) {
-            return $hasilTautanSaja('Encounter RI sudah terkirim (in-progress, kamar sekarang sudah tercatat).');
-        }
+        $riwayatKamarList = $this->updateTtSatuSehat->riwayatKamar($konteks->noKunjungan);
         if ($konteks->satuSehat('encounterFinished')) {
-            return $hasilTautanSaja('Encounter RI sudah finished — pindah kamar tidak dikirim lagi.');
+            return $hasilTautanSaja('Encounter RI sudah finished — riwayat kamar tidak dikirim lagi.');
+        }
+        if ($konteks->satuSehat('encounterId') && $konteks->satuSehat('encounterInProgress') && !$this->updateTtSatuSehat->berubah($konteks, $riwayatKamarList)) {
+            return $hasilTautanSaja('Encounter RI sudah terkirim (in-progress, riwayat kamar sudah sama).');
         }
         $peringatanRujukanMasukAwal = ($hasilTautanRujukanMasuk !== null && !$hasilTautanRujukanMasuk['tertaut']) ? $hasilTautanRujukanMasuk['pesan'] : '';
 
@@ -156,10 +157,12 @@ class EncounterRi extends LangkahKirim
         $catatanKamar = '';
         if (!$konteks->satuSehat('encounterInProgress')) {
             $this->kirimMasukKamarPertama($konteks, $tanggalMasukRi, $ihsKamar, $kamarSekarang);
-        } elseif ($kamarSekarang !== '' && !in_array($kamarSekarang, (array) $konteks->satuSehat('encounterRooms', []), true)) {
-            $this->tambahKamarEncounter($encounterId, $ihsKamar, $this->sumberDataRi->jamMasukKamar($konteks->noKunjungan, $kamarSekarang));
-            $konteks->simpan(['encounterRooms' => [...(array) $konteks->satuSehat('encounterRooms', []), $kamarSekarang]]);
-            $catatanKamar = ' — pindah kamar ke ' . ((string) ($dataKunjunganRi['roomDesc'] ?? '') ?: $kamarSekarang);
+        }
+        // Pindah kamar / koreksi Administrasi Kamar (hapus lalu entri ulang, ubah tanggal): Encounter.location
+        // dibangun ulang UTUH dari rsmst_trfrooms — bukan ditambah — supaya kamar salah ikut terhapus.
+        if ($this->updateTtSatuSehat->berubah($konteks, $riwayatKamarList)) {
+            $this->sinkronkanRiwayatKamar($konteks, $encounterId, $riwayatKamarList);
+            $catatanKamar = ' — riwayat kamar dikirim (' . count($riwayatKamarList) . ' kamar, terakhir ' . ((string) ($dataKunjunganRi['roomDesc'] ?? '') ?: $kamarSekarang) . ')';
         }
 
         $tautanUgdBelum = $catatanTautanUgd !== '' && !$konteks->satuSehat('rujukanRawatInapId');
@@ -223,8 +226,8 @@ class EncounterRi extends LangkahKirim
         $masukKamar = (bool) $konteks->satuSehat('encounterInProgress');
         $kamarSekarang = (string) ($konteks->dataKunjungan['roomId'] ?? '');
         $kamarTercatatList = (array) $konteks->satuSehat('encounterRooms', []);
-        $pindahKamarBelumDikirim = $encounterId !== '' && $masukKamar && !$konteks->satuSehat('encounterFinished')
-            && $kamarSekarang !== '' && !in_array($kamarSekarang, $kamarTercatatList, true);
+        $riwayatKamarBerubah = $encounterId !== '' && $masukKamar && $this->updateTtSatuSehat->berubah($konteks, $this->updateTtSatuSehat->riwayatKamar($konteks->noKunjungan));
+        $pindahKamarBelumDikirim = $riwayatKamarBerubah && !$konteks->satuSehat('encounterFinished');
 
         $catatanList = [];
         if ($encounterId !== '') {
@@ -232,7 +235,10 @@ class EncounterRi extends LangkahKirim
             $catatanList[] = KeadaanKartu::catatan("ID: {$encounterId} · {$statusTerakhir} · " . count($kamarTercatatList) . ' kamar tercatat', 'sukses');
         }
         if ($pindahKamarBelumDikirim) {
-            $catatanList[] = KeadaanKartu::catatan('Pasien pindah ke ' . ((string) ($konteks->dataKunjungan['roomDesc'] ?? '') ?: $kamarSekarang) . ' — kamar baru belum dikirim.', 'peringatan');
+            $catatanList[] = KeadaanKartu::catatan('Riwayat kamar berubah (pindah / koreksi kamar, sekarang ' . ((string) ($konteks->dataKunjungan['roomDesc'] ?? '') ?: $kamarSekarang)
+                . ') — belum dikirim. Terkirim otomatis lewat antrean ±10 menit sesudah perubahan.', 'peringatan');
+        } elseif ($riwayatKamarBerubah) {
+            $catatanList[] = KeadaanKartu::catatan('Riwayat kamar berubah sesudah Encounter finished — tidak dikirim lagi.', 'biasa');
         }
         // Pasien rujukan masuk rawat inap yang Encounter-nya terkirim tanpa basedOn ke rujukan resmi → kuning.
         $rujukanMasukBelumTertaut = $encounterId !== '' && $this->rujukanMasukBelumTertaut($konteks->dataKunjungan);
@@ -294,26 +300,18 @@ class EncounterRi extends LangkahKirim
     }
 
     /**
-     * Pindah kamar: kamar aktif sebelumnya DITUTUP (completed, end = jam masuk kamar baru) lalu kamar baru
-     * ditambahkan sebagai location[] aktif — tanpa mengubah status Encounter.
+     * Encounter.location disamakan dengan riwayat kamar (aturannya di App\Services\TempatTidur\UpdateTtSatuSehat):
+     * GET Encounter → location dirakit ulang utuh → PUT, lalu sidiknya disimpan. HTTP lewat trait langkah ini
+     * (kunci MesinKirim, konversi UTC, mode periksa-perubahan tetap berlaku).
+     *
+     * @param list<array{roomId: string, mulai: string}> $riwayatKamarList
      */
-    protected function tambahKamarEncounter(string $encounterId, string $ihsKamar, Carbon $jamMasukKamar): void
+    protected function sinkronkanRiwayatKamar(KonteksKirim $konteks, string $encounterId, array $riwayatKamarList): void
     {
         $encounterTersimpan = $this->getEncounter($encounterId);
-        foreach ($encounterTersimpan['location'] ?? [] as $indeksLokasi => $lokasiEncounter) {
-            if (($lokasiEncounter['status'] ?? '') === 'active' && empty($lokasiEncounter['period']['end'])) {
-                $encounterTersimpan['location'][$indeksLokasi]['status'] = 'completed';
-                $encounterTersimpan['location'][$indeksLokasi]['period']['end'] = $this->waktuTerakhir(
-                    (string) ($lokasiEncounter['period']['start'] ?? ''), $jamMasukKamar->toIso8601String()
-                );
-            }
-        }
-        $encounterTersimpan['location'][] = [
-            'location' => ['reference' => 'Location/' . $ihsKamar],
-            'status' => 'active',
-            'period' => ['start' => $jamMasukKamar->toIso8601String()],
-        ];
+        $encounterTersimpan['location'] = $this->updateTtSatuSehat->lokasiEncounter((array) ($encounterTersimpan['location'] ?? []), $riwayatKamarList);
         $this->makeRequest('put', "Encounter/{$encounterId}", $encounterTersimpan);
+        $konteks->simpan($this->updateTtSatuSehat->keyTerkirim($riwayatKamarList));
     }
 
     // ───────────────────────────────────────── bantuan ─────────────────────────────────────────

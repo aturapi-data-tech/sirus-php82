@@ -9,5 +9,7 @@ return [
     'url' => env('SIRS_URL'),
     'rs_id' => env('SIRS_RS_ID'),
     'pass' => env('SIRS_PASS'),
+    // Kirim tempat tidur otomatis lewat antrean saat kamar pasien RI berubah (PemicuSinkronKamar).
+    'sinkron_otomatis' => (bool) env('SIRS_SINKRON_OTOMATIS', false),
 
 ];

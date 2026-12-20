@@ -64,6 +64,8 @@ return [
         'secret_key' => env('APLICARES_SECRET_KEY'),
         'user_key' => env('APLICARES_USER_KEY'),
         'ppkrs' => env('APLICARES_PPKRS'),
+        // Kirim ketersediaan TT otomatis lewat antrean saat kamar pasien RI berubah (PemicuSinkronKamar).
+        'sinkron_otomatis' => (bool) env('APLICARES_SINKRON_OTOMATIS', false),
     ],
 
     // SISRUTE BPJS (vclaim-sisrute-rest) — rujukan kompetensi RJ ke poli RS lain.

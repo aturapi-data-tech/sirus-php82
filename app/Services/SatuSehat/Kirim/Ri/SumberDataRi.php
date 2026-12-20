@@ -88,21 +88,6 @@ final class SumberDataRi implements SumberDataKunjungan
         return $ihsKamarList === [] ? [] : DB::table('rsmst_rooms')->whereIn('room_uuid', $ihsKamarList)->pluck('room_id')->map(fn($roomId) => (string) $roomId)->all();
     }
 
-    /** Jam pasien masuk kamar = start_date pindah kamar terakhir ke kamar itu (rsmst_trfrooms). Tak ada → berhenti, bukan jam sekarang. */
-    public function jamMasukKamar(string $riHdrNo, string $roomId): Carbon
-    {
-        $jamMasukKamar = DB::table('rsmst_trfrooms')
-            ->where('rihdr_no', $riHdrNo)
-            ->where('room_id', $roomId)
-            ->orderByDesc('start_date')
-            ->value(DB::raw("to_char(start_date, 'dd/mm/yyyy hh24:mi:ss')"));
-        if (blank($jamMasukKamar)) {
-            throw new \DomainException("Jam masuk kamar {$roomId} tidak ditemukan di riwayat pindah kamar — tidak diisi jam sekarang.");
-        }
-
-        return Carbon::createFromFormat('d/m/Y H:i:s', (string) $jamMasukKamar);
-    }
-
     public function tanggal(string $teksTanggal, string $namaData): Carbon
     {
         $teksTanggal = trim($teksTanggal);

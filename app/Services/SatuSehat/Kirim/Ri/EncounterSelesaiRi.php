@@ -54,6 +54,12 @@ class EncounterSelesaiRi extends EncounterRi
             throw new \DomainException('Kirim Diagnosa (Condition) dulu — SATUSEHAT mewajibkan Encounter.diagnosis saat finish.');
         }
 
+        // Riwayat kamar yang belum terkirim (pindah / koreksi kamar) dilengkapi dulu — sesudah finished tak dikirim lagi.
+        $riwayatKamarList = $this->updateTtSatuSehat->riwayatKamar($konteks->noKunjungan);
+        if ($this->updateTtSatuSehat->berubah($konteks, $riwayatKamarList)) {
+            $this->sinkronkanRiwayatKamar($konteks, $encounterId, $riwayatKamarList);
+        }
+
         // statusHistory tiap entri wajib start+end (Rule 10122) — dirapikan di trait.
         $encounterRiTersimpan = $this->siapkanFinishEncounter(
             $this->getEncounter($encounterId),

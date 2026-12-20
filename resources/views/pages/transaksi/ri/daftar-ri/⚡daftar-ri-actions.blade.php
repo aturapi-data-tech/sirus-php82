@@ -17,6 +17,7 @@ use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Support\OracleLob;
 use App\Support\LogPerubahan;
 use App\Support\NomorPelayanan;
+use App\Support\Kamar\PemicuSinkronKamar;
 use Illuminate\Validation\ValidationException;
 use App\Http\Traits\Txn\RujukanMasuk\RujukanMasukTrait;
 
@@ -263,6 +264,8 @@ new class extends Component {
 
         try {
             $message = '';
+            // Kamar sebelum disimpan (mode edit) — kamar lama ikut dilaporkan ke Aplicares/SIRS bila berganti.
+            $kamarSebelumSimpan = $this->formMode === 'create' ? '' : (string) (DB::table('rstxn_rihdrs')->where('rihdr_no', $riHdrNo)->value('room_id') ?? '');
             if ($this->formMode === 'create') {
                 // Global lock + retry: cegah rihdr_no kembar antar request (PK RSTXN_RIHDRS)
                 // dan toleransi race lintas-sistem (legacy Oracle Dev 6i bypass app-lock).
@@ -318,6 +321,8 @@ new class extends Component {
                 });
             }
 
+            // Ketersediaan TT kamar terdampak → Aplicares/SIRS lewat antrean berjeda, tanpa toast.
+            PemicuSinkronKamar::jadwalkan('', [$kamarSebelumSimpan, (string) ($this->formDaftar['roomId'] ?? '')]);
             $this->afterSave($message);
         } catch (LockTimeoutException) {
             $this->dispatch('toast', type: 'error', message: 'Sistem sedang sibuk, silakan coba lagi.');

@@ -3,13 +3,11 @@
 use Livewire\Component;
 use Livewire\Attributes\Authorize;
 use Illuminate\Support\Facades\DB;
-use App\Http\Traits\BPJS\AplicaresTrait;
-use App\Http\Traits\SIRS\SirsTrait;
-use App\Http\Traits\SIRS\KirimTempatTidurSirsTrait;
+use App\Services\TempatTidur\UpdateTtAplicares;
+use App\Services\TempatTidur\UpdateTtSirs;
 use App\Support\Kamar\TempatTidurKamar;
 
 new class extends Component {
-    use AplicaresTrait, SirsTrait, KirimTempatTidurSirsTrait;
 
     // Label tipe TT SIRS: App\Support\Kamar\TempatTidurKamar::LABEL_TIPE_SIRS (dipakai bersama Kelola Kamar).
 
@@ -187,46 +185,25 @@ new class extends Component {
             return;
         }
 
-        if (!$row['aplic_kodekelas']) {
-            $this->rows[$index]['status_aplic'] = 'skip';
-            $this->rows[$index]['pesan_aplic'] = 'Kode Aplicares belum diisi';
-            return;
-        }
-
         $this->rows[$index]['status_aplic'] = 'loading';
 
-        if ($row['kapasitas'] < 1) {
-            // Dulu dikirim kapasitas palsu 1 — kamar tanpa bed tidak dilaporkan ke Aplicares.
-            $this->rows[$index]['status_aplic'] = 'skip';
-            $this->rows[$index]['pesan_aplic'] = 'Kamar belum punya bed';
-            return;
-        }
-
-        // Format sama dengan Kelola Kamar → Sinkronkan & detail kamar (App\Support\Kamar\TempatTidurKamar).
-        $payload = TempatTidurKamar::payloadAplicares([
+        // Pengirim yang sama dengan job antrean pindah kamar (App\Services\TempatTidur\UpdateTtAplicares).
+        $hasil = app(UpdateTtAplicares::class)->kirim([
             'roomId' => $row['room_id'],
             'namaKamar' => $row['rs_namakamar'],
             'namaBangsal' => $row['rs_namabangsal'],
             'namaKelas' => $row['rs_namakelas'],
             'kapasitas' => $row['kapasitas'],
             'tersedia' => $row['tersedia'],
-        ], $row['aplic_kodekelas']);
-
-        try {
-            $res = $this->updateKetersediaanTempatTidur($payload)->getOriginalContent();
-            $ok = ($res['metadata']['code'] ?? 500) == 1;
-            $msg = $res['metadata']['message'] ?? '-';
-
-            $this->rows[$index]['status_aplic'] = $ok ? 'ok' : 'error';
-            $this->rows[$index]['pesan_aplic'] = $msg;
-            if ($ok) {
-                $this->rows[$index]['last_sync_aplic'] = now()->toIso8601String();
-            }
-            $this->addLog('APLIC', $row['rs_namakamar'], $ok ? 'ok' : 'error', $msg);
-        } catch (\Throwable $e) {
-            $this->rows[$index]['status_aplic'] = 'error';
-            $this->rows[$index]['pesan_aplic'] = $e->getMessage();
-            $this->addLog('APLIC', $row['rs_namakamar'], 'error', $e->getMessage());
+            'kodeKelasAplicares' => $row['aplic_kodekelas'],
+        ]);
+        $this->rows[$index]['status_aplic'] = $hasil['status'];
+        $this->rows[$index]['pesan_aplic'] = $hasil['pesan'];
+        if ($hasil['status'] === 'ok') {
+            $this->rows[$index]['last_sync_aplic'] = now()->toIso8601String();
+        }
+        if ($hasil['status'] !== 'skip') {
+            $this->addLog('APLIC', $row['rs_namakamar'], $hasil['status'], $hasil['pesan']);
         }
     }
 
@@ -272,13 +249,8 @@ new class extends Component {
     private function siapkanKirimSirs(): array
     {
         $kamarList = TempatTidurKamar::semuaKamar();
-        try {
-            $online = $this->sirsGetTempaTidur()->getOriginalContent()['fasyankes'] ?? null;
-        } catch (\Throwable $e) {
-            $online = null;
-        }
 
-        return [$kamarList, is_array($online) ? TempatTidurKamar::petakanSirs($kamarList, $online) : null];
+        return [$kamarList, app(UpdateTtSirs::class)->peta($kamarList)];
     }
 
     private function kirimSirsKamar(int $index, array $kamarList, ?array $peta): void
@@ -287,41 +259,20 @@ new class extends Component {
         if (!$row) {
             return;
         }
-        $tandai = function (string $status, string $pesan) use ($index) {
-            $this->rows[$index]['status_sirs'] = $status;
-            $this->rows[$index]['pesan_sirs'] = $pesan;
-        };
         $kamar = $kamarList[$row['room_id']] ?? null;
-        if (!$row['sirs_id_tt'] || $kamar === null) {
-            $tandai('skip', 'Tipe TT SIRS belum dipilih di detail kamar (Master Kamar)');
-            return;
-        }
-        if ($kamar['kapasitas'] < 1) {
-            $tandai('skip', 'Kamar belum punya bed');
-            return;
-        }
-        if ($peta === null) {
-            $tandai('error', 'Gagal menarik data SIRS — coba lagi');
-            return;
-        }
-        $rowSirs = $peta['perKamar'][$kamar['roomId']] ?? null;
-        if ($rowSirs !== null && $rowSirs['idTt'] !== $kamar['idTtSirs']) {
-            $tandai('skip', "Tipe di SIRS ({$rowSirs['tipe']}) beda dengan master — rapikan lewat Master Kamar → tab SIRS Kemenkes → Sinkronkan");
-            return;
-        }
-        $kamar['idTTtSirs'] = $rowSirs['idTTt'] ?? '';
-
-        try {
-            $hasil = $this->kirimTempatTidurSirs($kamar);
-        } catch (\Throwable $e) {
-            $hasil = ['ok' => false, 'pesan' => $e->getMessage(), 'idTTt' => ''];
-        }
-        $tandai($hasil['ok'] ? 'ok' : 'error', $hasil['pesan']);
-        if ($hasil['ok']) {
+        $hasil = $kamar === null
+            ? ['status' => 'skip', 'pesan' => 'Kamar tidak ditemukan di master', 'idTTt' => '']
+            // Pengirim yang sama dengan job antrean pindah kamar (App\Services\TempatTidur\UpdateTtSirs).
+            : app(UpdateTtSirs::class)->kirim($kamar, $peta);
+        $this->rows[$index]['status_sirs'] = $hasil['status'];
+        $this->rows[$index]['pesan_sirs'] = $hasil['pesan'];
+        if ($hasil['status'] === 'ok') {
             $this->rows[$index]['id_t_tt_sirs'] = $hasil['idTTt'];
             $this->rows[$index]['last_sync_sirs'] = now()->toIso8601String();
         }
-        $this->addLog('SIRS', $row['rs_namakamar'], $hasil['ok'] ? 'ok' : 'error', $hasil['pesan']);
+        if ($hasil['status'] !== 'skip') {
+            $this->addLog('SIRS', $row['rs_namakamar'], $hasil['status'], $hasil['pesan']);
+        }
     }
 
     #[Authorize('ri.update-tt.kirim')]

@@ -16,6 +16,7 @@ use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Support\PesanOkPending;
 use App\Support\PesanLabPending;
 use App\Support\NomorPelayanan;
+use App\Support\Kamar\PemicuSinkronKamar;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Services\SatuSehat\BatalTransfer\BatalTransferUgdKeRi;
 
@@ -648,6 +649,9 @@ new class extends Component {
                 // Rujukan RS lain yang langsung meminta rawat inap didaftarkan lewat tombol
                 // Rujukan Masuk di /ri/daftar, bukan lewat UGD.
             });
+
+            // Bed kamar RI tujuan terisi → Aplicares/SIRS lewat antrean berjeda, tanpa toast.
+            PemicuSinkronKamar::jadwalkan('', [(string) $this->transferRoomId]);
 
             // Tutup modal + refresh: kasir (lock), sibling admin, & list pelayanan
             $this->dispatch('close-modal', name: 'transfer-ugd-ke-ri');

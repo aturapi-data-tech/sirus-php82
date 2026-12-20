@@ -247,4 +247,44 @@ final class TempatTidurKamar
     {
         return preg_replace('/\s+/', ' ', mb_strtoupper(trim(str_replace("\u{2019}", "'", $nama))));
     }
+
+    /**
+     * Data SATU kamar dengan bentuk semuaKamar() — dipakai UpdateTtSirs / UpdateTtAplicares (job antrean), — tanpa hitungan pemakaian 90 hari (berat).
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function satuKamar(string $roomId): ?array
+    {
+        $row = DB::table('rsmst_rooms as rm')
+            ->leftJoin('rsmst_class as cl', 'cl.class_id', '=', 'rm.class_id')
+            ->leftJoin('rsmst_bangsals as bg', 'bg.bangsal_id', '=', 'rm.bangsal_id')
+            ->where('rm.room_id', $roomId)
+            ->select('rm.room_id', 'rm.room_name', 'rm.class_id', 'rm.active_status', 'rm.aplic_kodekelas', 'rm.sirs_id_tt', 'rm.sirs_id_t_tt',
+                'cl.class_desc', 'bg.bangsal_name',
+                DB::raw('(SELECT COUNT(*) FROM rsmst_beds WHERE room_id = rm.room_id) AS jumlah_bed'),
+                DB::raw("(SELECT COUNT(*) FROM rstxn_rihdrs WHERE room_id = rm.room_id AND ri_status = 'I') AS jumlah_inap"))
+            ->first();
+        if ($row === null) {
+            return null;
+        }
+        $kapasitas = (int) $row->jumlah_bed;
+        // Terpakai dijepit ke kapasitas: anomali (pasien pulang dibalikkan ke I) jangan sampai ke BPJS/SIRS.
+        $terpakai = min($kapasitas, (int) $row->jumlah_inap);
+
+        return [
+            'roomId' => (string) $row->room_id,
+            'namaKamar' => trim((string) $row->room_name),
+            'namaBangsal' => trim((string) ($row->bangsal_name ?? '')),
+            'namaKelas' => trim((string) ($row->class_desc ?? '')),
+            'classId' => (string) ($row->class_id ?? ''),
+            'aktif' => trim((string) $row->active_status) === '1',
+            'kodeKelasAplicares' => trim((string) ($row->aplic_kodekelas ?? '')),
+            'idTtSirs' => trim((string) ($row->sirs_id_tt ?? '')),
+            'idTTtSirs' => trim((string) ($row->sirs_id_t_tt ?? '')),
+            'kapasitas' => $kapasitas,
+            'terpakai' => $terpakai,
+            'terpakaiTercatat' => (int) $row->jumlah_inap,
+            'tersedia' => max(0, $kapasitas - $terpakai),
+        ];
+    }
 }

@@ -49,6 +49,8 @@ final class KatalogIntegrasi
                 'ket' => 'Ketersediaan tempat tidur.',
                 'kolom' => $bpjs('bpjs.aplicares', 'APLICARES') + [
                     'bpjs.aplicares.ppkrs' => ['label' => 'Kode PPK RS', 'env' => 'APLICARES_PPKRS', 'tipe' => 'teks'],
+                    'bpjs.aplicares.sinkron_otomatis' => ['label' => 'Kirim otomatis saat kamar berubah', 'env' => 'APLICARES_SINKRON_OTOMATIS', 'tipe' => 'bool',
+                        'ket' => 'Pindah kamar, daftar, pulang & batal RI → ketersediaan TT dikirim lewat antrean ±10 menit kemudian. Galat hanya di log.'],
                 ],
             ],
             'icare' => [
@@ -118,6 +120,8 @@ final class KatalogIntegrasi
                     'sirs.url' => ['label' => 'Base URL', 'env' => 'SIRS_URL', 'tipe' => 'url'],
                     'sirs.rs_id' => ['label' => 'Kode RS (x-rs-id)', 'env' => 'SIRS_RS_ID', 'tipe' => 'teks'],
                     'sirs.pass' => ['label' => 'Password (x-pass)', 'env' => 'SIRS_PASS', 'tipe' => 'rahasia'],
+                    'sirs.sinkron_otomatis' => ['label' => 'Kirim TT otomatis saat kamar berubah', 'env' => 'SIRS_SINKRON_OTOMATIS', 'tipe' => 'bool',
+                        'ket' => 'Pindah kamar, daftar, pulang & batal RI → tempat tidur dikirim lewat antrean ±10 menit kemudian. Galat hanya di log.'],
                 ],
             ],
             'dinkes' => [

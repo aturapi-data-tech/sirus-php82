@@ -9,6 +9,7 @@ use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Support\PesanOkPending;
 use App\Support\PesanLabPending;
+use App\Support\Kamar\PemicuSinkronKamar;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
 new class extends Component {
@@ -756,6 +757,9 @@ new class extends Component {
                     . ", shift {$shiftNow}, tgl pulang {$this->exitDate})");
             });
 
+            // Bed kosong → Aplicares/SIRS; riwayat kamar Encounter disapu sekalian. Antrean berjeda, tanpa toast.
+            PemicuSinkronKamar::jadwalkanKamarKunjungan((string) $this->riHdrNo, true);
+
             $this->statusPulang = $newStatusPulang;
             $this->riStatus     = 'P';
             $this->isFormLocked = true;
@@ -901,6 +905,8 @@ new class extends Component {
 
             $this->hitungTotal();
             $this->incrementVersion('kasir-ri');
+            // Pasien kembali dirawat → bed terisi lagi (Aplicares/SIRS), antrean berjeda, tanpa toast.
+            PemicuSinkronKamar::jadwalkanKamarKunjungan((string) $this->riHdrNo);
             $this->dispatch('toast', type: 'success', message: 'Transaksi berhasil dibatalkan. Status pasien kembali ke Rawat Inap.');
             $this->dispatch('administrasi-ri.updated');
         } catch (\RuntimeException $e) {
@@ -997,6 +1003,8 @@ new class extends Component {
                 $this->appendAdminLogRI($this->riHdrNo, 'Batal Inap (status F)');
             });
 
+            // Bed kosong → Aplicares/SIRS lewat antrean berjeda, tanpa toast.
+            PemicuSinkronKamar::jadwalkanKamarKunjungan((string) $this->riHdrNo);
             $this->riStatus     = 'F';
             $this->isFormLocked = true;
             $this->incrementVersion('kasir-ri');

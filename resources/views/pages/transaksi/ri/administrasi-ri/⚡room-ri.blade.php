@@ -6,6 +6,7 @@ use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Support\Kamar\PemicuSinkronKamar;
 use Carbon\Carbon;
 
 new class extends Component {
@@ -118,6 +119,8 @@ new class extends Component {
                 DB::table('rsmst_trfrooms')->where('trfr_no', $trfrNo)->delete();
                 $this->appendAdminLogRI($this->riHdrNo, "Hapus Kamar #{$trfrNo}");
             });
+            // Riwayat kamar Encounter SATUSEHAT disamakan lewat antrean berjeda (koreksi hapus → entri ulang digabung).
+            PemicuSinkronKamar::jadwalkan((string) $this->riHdrNo);
 
             $this->findData($this->riHdrNo);
             $this->dispatch('administrasi-ri.updated');
@@ -288,6 +291,10 @@ new class extends Component {
                         . ', Hari dihitung ulang → ' . ($hariBaru === null ? '(berjalan)' : $hariBaru),
                 );
             });
+            // Jam masuk kamar = period Encounter.location SATUSEHAT → samakan lewat antrean berjeda.
+            if ($kolom === 'start_date') {
+                PemicuSinkronKamar::jadwalkan((string) $this->riHdrNo);
+            }
 
             $this->findData($this->riHdrNo);
             $this->dispatch('administrasi-ri.updated');

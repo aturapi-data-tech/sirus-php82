@@ -10,6 +10,7 @@ use App\Support\PesanOkPending;
 use App\Support\PesanLabPending;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Services\SatuSehat\BatalTransfer\BatalTransferUgdKeRi;
+use App\Support\Kamar\PemicuSinkronKamar;
 
 new class extends Component {
     use EmrUGDTrait, WithRenderVersioningTrait;
@@ -732,6 +733,8 @@ new class extends Component {
 
                 $this->appendAdminLogUGD($this->rjNo, 'Batal Transfer ke RI #' . $riHdrNo);
             });
+            // Bed kamar RI yang dibatalkan kosong lagi → Aplicares/SIRS lewat antrean berjeda, tanpa toast.
+            PemicuSinkronKamar::jadwalkanKamarKunjungan((string) $riHdrNo);
 
             // Di luar transaksi: Encounter RI → cancelled & rujukan internal → revoked lewat antrean.
             if ($perluBatalSatuSehat && !BatalTransferUgdKeRi::jadwalkan($riHdrNo)) {
