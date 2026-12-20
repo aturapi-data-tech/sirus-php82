@@ -1489,10 +1489,12 @@ new class extends Component {
             {{-- Dua kelompok langkah disandingkan: layar modal cukup lebar, dan
          petugas perlu melihat kandidat terpilih (kiri) sambil mengisi
          tugas rujukan (kanan). Menumpuk ke bawah di layar sempit. --}}
-    <div class="grid grid-cols-1 gap-3 lg:grid-cols-2 items-start">
+    {{-- Tiga kolom seperti panel BPJS: diagnosa & kriteria | kandidat faskes (tengah) | tugas rujukan & kirim.
+         Menumpuk di layar < 1280px. --}}
+    <div class="grid items-start grid-cols-1 gap-4 xl:grid-cols-3">
     {{-- LANGKAH 1 — DIAGNOSA, KRITERIA, WILAYAH → CARI KANDIDAT --}}
             <div class="p-3 space-y-3 bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
-                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="1" /><span>Diagnosa &amp; Kriteria</span><span class="text-body dark:text-gray-300">→</span><x-step-number :n="2" /><span>Pilih Kandidat</span></p>
+                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="1" /><span>Diagnosa &amp; Kriteria</span></p>
 
                 {{-- Tujuan layanan di RS lain — menentukan pertanyaan kriteria DAN
                      kategori rencana yang dikirim, jadi harus dipilih paling awal. --}}
@@ -1614,6 +1616,11 @@ new class extends Component {
                     </p>
                 </div>
 
+            </div>
+
+            {{-- LANGKAH 2 — KANDIDAT FASKES (kolom tengah) --}}
+            <div class="p-3 space-y-3 bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
+                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="2" /><span>Kandidat Faskes Tujuan</span></p>
                 <div class="flex flex-col items-start gap-2">
                     <x-secondary-button type="button" wire:click="cariKandidat" wire:loading.attr="disabled"
                         wire:target="cariKandidat" :disabled="$isFormLocked">
@@ -1641,11 +1648,11 @@ new class extends Component {
                 <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="3" /><span>Kirim Tugas Rujukan</span><span class="text-body dark:text-gray-300">→</span><x-step-number :n="4" /><span>Persetujuan Faskes</span><span class="text-body dark:text-gray-300">→</span><x-step-number :n="5" /><span>Kirim Rujukan</span></p>
                 <x-rujukan-kompetensi.identitas-kiriman :encounterId="$this->encounterUuid()" />
 
-                <div class="grid grid-cols-1 gap-3">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {{-- Satu layanan = satu pilihan. Kotak kode & nama hanya muncul
                          saat petugas memang memilih "ketik manual", supaya tiga field
                          tidak berebut menjelaskan nilai yang sama. --}}
-                    <div>
+                    <div class="sm:col-span-2">
                         <x-input-label value="Kode Layanan (clinical-speciality)" class="mb-1" />
                         <x-select-input wire:change="pilihSpeciality($event.target.value)" :disabled="$isFormLocked" class="w-full">
                             <option value="">— belum dipilih —</option>
@@ -1671,6 +1678,15 @@ new class extends Component {
                             @endif
                         </p>
                     </div>
+                    <div class="sm:col-span-2">
+                        <x-input-label value="Jenis Tenaga Kesehatan Pelaksana (opsional)" class="mb-1" />
+                        <x-select-input wire:model.live="formRujukan.performerTypeKode" :disabled="$isFormLocked" class="w-full">
+                            <option value="">— tidak dikirim —</option>
+                            @foreach ($this->performerTypeOptions() as $kodePelaksana => $namaPelaksana)
+                                <option value="{{ $kodePelaksana }}">{{ $namaPelaksana }}</option>
+                            @endforeach
+                        </x-select-input>
+                    </div>
 
                     @if ($this->specialityManualAktif())
                         <div>
@@ -1684,12 +1700,6 @@ new class extends Component {
                                 :disabled="$isFormLocked" class="w-full" />
                         </div>
                     @endif
-                    <div>
-                        <x-input-label value="Tgl. Rencana Kunjungan di RS Tujuan" class="mb-1" />
-                        <x-text-input wire:model.blur="formRujukan.tglRencanaKunjungan" placeholder="dd/mm/yyyy"
-                            :disabled="$isFormLocked" class="w-full" />
-                        <p class="mt-1 text-sm text-body dark:text-gray-300">Dikirim sebagai occurrenceDateTime — kapan pasien direncanakan dilayani, bukan jam pengiriman.</p>
-                    </div>
                     {{-- Tanggal Rujukan tak bisa diketik — ia terisi saat Kirim Rujukan
                          ditekan. Ditampilkan tetap sebagai label supaya petugas tahu
                          tanggal apa yang menempel di dokumen rujukannya. --}}
@@ -1698,20 +1708,17 @@ new class extends Component {
                         <x-text-input :value="$this->tanggalRujukanTampil()" disabled readonly class="w-full" />
                         <p class="mt-1 text-sm text-body dark:text-gray-300">
                             {{ empty($formRujukan['hasil']['dikirimPada'])
-                                ? 'Terisi otomatis saat Kirim Rujukan ditekan.'
-                                : 'Tanggal terbitnya rujukan ini.' }}
+                                ? 'Terisi saat Kirim Rujukan.'
+                                : 'Tanggal terbit rujukan.' }}
                         </p>
                     </div>
                     <div>
-                        <x-input-label value="Jenis Tenaga Kesehatan Pelaksana (opsional)" class="mb-1" />
-                        <x-select-input wire:model.live="formRujukan.performerTypeKode" :disabled="$isFormLocked" class="w-full">
-                            <option value="">— tidak dikirim —</option>
-                            @foreach ($this->performerTypeOptions() as $kodePelaksana => $namaPelaksana)
-                                <option value="{{ $kodePelaksana }}">{{ $namaPelaksana }}</option>
-                            @endforeach
-                        </x-select-input>
+                        <x-input-label value="Tgl. Rencana Kunjungan di RS Tujuan" class="mb-1" />
+                        <x-text-input wire:model.blur="formRujukan.tglRencanaKunjungan" placeholder="dd/mm/yyyy"
+                            :disabled="$isFormLocked" class="w-full" />
+                        <p class="mt-1 text-sm text-body dark:text-gray-300">Kapan pasien direncanakan dilayani.</p>
                     </div>
-                    <div>
+                    <div class="sm:col-span-2">
                         <x-input-label value="Deskripsi Rencana Rujukan" class="mb-1" />
                         <x-text-input wire:model.blur="formRujukan.deskripsi" placeholder="Alasan & kebutuhan penanganan di RS tujuan"
                             :disabled="$isFormLocked" class="w-full" />
