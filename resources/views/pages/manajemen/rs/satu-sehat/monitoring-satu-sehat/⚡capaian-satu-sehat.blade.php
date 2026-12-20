@@ -686,7 +686,7 @@ new class extends Component {
                         <th class="px-4 py-3 align-bottom w-[19%]">Pasien</th>
                         <th class="px-4 py-3 align-bottom w-[15%]">{{ $filterModul === 'RI' ? 'Kamar / Dokter' : ($filterModul === 'UGD' ? 'Dokter / Klaim' : 'Poli / Dokter') }}</th>
                         @foreach ($kelompokLangkahAktif as $kelompok)
-                            <th class="px-0.5 pt-2 pb-3 text-center align-bottom normal-case" title="{{ $kelompok['label'] }} — {{ count($kelompok['langkah']) }} langkah">
+                            <th class="px-0.5 pt-2 pb-3 text-center align-bottom normal-case border-l border-hairline dark:border-gray-700" title="{{ $kelompok['label'] }} — {{ count($kelompok['langkah']) }} langkah">
                                 <span class="inline-block h-24 text-xs leading-tight text-left [writing-mode:vertical-rl] rotate-180">{{ $kelompok['label'] }}</span>
                             </th>
                         @endforeach
@@ -729,7 +729,7 @@ new class extends Component {
                             </td>
                             @foreach ($kelompokLangkahAktif as $kelompok)
                                 @php $sel = $this->ringkasKelompok((string) $row->no_kunjungan, $kelompok['langkah']); @endphp
-                                <td class="px-0.5 py-2 text-center align-middle">
+                                <td class="px-0.5 py-2 text-center align-middle border-l border-hairline-soft dark:border-gray-800">
                                     @if ($sel['nada'] === 'belum')
                                         <span class="text-muted-soft dark:text-gray-600" title="{{ $sel['rincian'] }}">–</span>
                                     @elseif ($sel['total'] === 1 && $sel['nada'] === 'terkirim')
