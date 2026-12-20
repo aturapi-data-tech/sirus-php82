@@ -159,6 +159,10 @@ new class extends Component {
             })
             ->leftJoin('rsmst_pasiens as ps', 'ps.reg_no', '=', DB::raw('COALESCE(rh.reg_no, uh.reg_no, rih.reg_no)'))
             ->leftJoin('rsmst_polis as pl', 'pl.poli_id', '=', 'rh.poli_id')
+            ->leftJoin('rsmst_doctors as dr', 'dr.dr_id', '=', DB::raw('COALESCE(rh.dr_id, uh.dr_id, rih.dr_id)'))
+            ->leftJoin('rsmst_klaimtypes as kl', 'kl.klaim_id', '=', DB::raw('COALESCE(rh.klaim_id, uh.klaim_id, rih.klaim_id)'))
+            ->leftJoin('rsmst_rooms as rm', 'rm.room_id', '=', 'rih.room_id')
+            ->leftJoin('rsmst_bangsals as bg', 'bg.bangsal_id', '=', 'rm.bangsal_id')
             ->select(
                 'sk.jalur', 'sk.no_kunjungan', 'sk.langkah', 'sk.status_kirim', 'sk.jenis_gagal', 'sk.pesan',
                 'sk.percobaan', 'sk.sumber', 'sk.user_name',
@@ -166,6 +170,9 @@ new class extends Component {
                 DB::raw("to_char(sk.ulang_berikut, 'DD/MM HH24:MI') as ulang_berikut_str"),
                 DB::raw("to_char(COALESCE(rh.rj_date, uh.rj_date, rih.entry_date), 'DD/MM/YYYY HH24:MI') as tgl_kunjungan_str"),
                 DB::raw('COALESCE(rh.reg_no, uh.reg_no, rih.reg_no) as reg_no'), 'ps.reg_name', 'ps.patient_uuid', 'pl.poli_desc',
+                'ps.sex', 'ps.address', DB::raw("to_char(ps.birth_date,'dd/mm/yyyy') as birth_date"),
+                'dr.dr_name', DB::raw('COALESCE(rh.klaim_id, uh.klaim_id, rih.klaim_id) as klaim_id'), 'kl.klaim_desc', 'kl.klaim_status',
+                'bg.bangsal_name', 'rm.room_name',
             );
 
         $filterStatus = in_array($this->filterStatus, self::FILTER_STATUS, true) ? $this->filterStatus : 'perlu';
@@ -308,11 +315,11 @@ new class extends Component {
         {{-- TABLE WRAPPER — pola Pelayanan RJ: kartu tinggi penuh, thead menempel, baris kartu --}}
         <div class="flex flex-col flex-1 min-h-0 mt-4 border shadow-sm bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
             <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
-                <table class="w-full min-w-[1100px] text-base -mt-3 border-separate border-spacing-y-3 table-fixed">
+                <table class="w-full min-w-[1200px] text-sm -mt-2 border-separate border-spacing-y-2 table-fixed">
                     <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
-                        <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                            <th class="px-6 py-3 w-[15%]">Kunjungan</th>
-                            <th class="px-6 py-3 w-[19%]">Pasien</th>
+                        <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
+                            <th class="px-4 py-3 w-[19%]">Pasien</th>
+                            <th class="px-4 py-3 w-[15%]">Layanan</th>
                             <th class="px-6 py-3 w-[11%]">Langkah</th>
                             <th class="px-6 py-3 w-[31%]">Status / Pesan</th>
                             <th class="px-6 py-3 w-[14%]">Kirim Terakhir</th>
@@ -323,17 +330,27 @@ new class extends Component {
                         @forelse ($rows as $row)
                             <tr wire:key="status-kirim-{{ $row->jalur }}-{{ $row->no_kunjungan }}-{{ $row->langkah }}"
                                 class="transition shadow-sm rounded-2xl ring-1 ring-hairline bg-canvas hover:shadow-lg hover:bg-surface-soft dark:ring-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800">
-                                <td class="px-6 py-4 align-top">
-                                    <div class="font-mono text-sm text-ink dark:text-gray-100">{{ $row->jalur }} {{ $row->no_kunjungan }}</div>
-                                    <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->tgl_kunjungan_str ?? '-' }}</div>
-                                    <div class="text-sm text-muted dark:text-gray-400">{{ $row->poli_desc ?? '' }}</div>
-                                </td>
-                                <td class="px-6 py-4 align-top">
-                                    <div class="font-semibold text-brand-green dark:text-brand-lime">{{ $row->reg_name ?? '-' }}</div>
-                                    <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->reg_no ?? '-' }}</div>
-                                    @if (blank($row->patient_uuid))
+                                {{-- PASIEN — pola Pelayanan RJ/UGD/RI --}}
+                                <td class="px-4 py-3 align-top">
+                                    <x-list.identitas-pasien :regNo="$row->reg_no" :nama="$row->reg_name" :sex="$row->sex"
+                                        :tglLahir="$row->birth_date" :alamat="$row->address" />
+                                    @if (blank($row->patient_uuid) && filled($row->reg_no))
                                         <x-badge variant="danger" class="mt-1">IHS pasien kosong</x-badge>
                                     @endif
+                                </td>
+                                {{-- LAYANAN — poli (RJ) / dokter (UGD) / bangsal-kamar (RI) · dokter · klaim · tanggal --}}
+                                <td class="px-4 py-3 space-y-0.5 align-top">
+                                    @if ($row->jalur === 'RJ')
+                                        <div class="font-semibold leading-tight text-brand dark:text-emerald-400">{{ $row->poli_desc ?? '-' }}</div>
+                                    @elseif ($row->jalur === 'RI')
+                                        <div class="font-semibold leading-tight text-blue-600 dark:text-blue-400">{{ $row->bangsal_name ?? '-' }}</div>
+                                        <div class="leading-tight text-ink dark:text-gray-200">{{ $row->room_name ?? '-' }}</div>
+                                    @endif
+                                    <div class="leading-tight {{ $row->jalur === 'UGD' ? 'font-semibold text-brand dark:text-emerald-400' : 'text-muted dark:text-gray-400' }}">{{ $row->dr_name ?? '-' }}</div>
+                                    @if (filled($row->klaim_id))
+                                        <div class="leading-tight"><x-list.klaim-badge :status="$row->klaim_status" :desc="$row->klaim_desc" :id="$row->klaim_id" /></div>
+                                    @endif
+                                    <div class="font-mono text-xs leading-tight text-muted dark:text-gray-500">{{ $row->jalur }} {{ $row->no_kunjungan }} · {{ $row->tgl_kunjungan_str ?? '-' }}</div>
                                 </td>
                                 <td class="px-6 py-4 font-mono text-sm align-top text-ink dark:text-gray-100">{{ $row->langkah }}</td>
                                 <td class="px-6 py-4 align-top">
