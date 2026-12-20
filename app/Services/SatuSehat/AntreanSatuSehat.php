@@ -98,14 +98,15 @@ final class AntreanSatuSehat
     /**
      * PEMICU RJ → langkah yang ditaruh. Satu pemicu = satu kejadian di lapangan saat bagian EMR-nya SAH
      * (bukan tiap Simpan): datanya sudah final, jadi yang terkirim bukan versi setengah jadi.
-     * TaskId4 (encounter), TaskId5 & tambah diagnosa (condition) memakai jadwalkanKirimRj() langsung.
+     * TaskId4 (encounter) & tambah diagnosa (condition) memakai jadwalkanKirimRj() langsung. Condition juga ikut
+     * TTD Dokter (dulu TaskId5 — dipindah 2026-12-20 supaya sama dengan UGD).
      * Finish Encounter & Resume Medis SENGAJA tidak ada di sini (keputusan user 2026-12-19: manual).
      * Daftar lengkap & alasan: skill satusehat-kirim §1c.
      */
     public const PEMICU_RJ = [
         // Dokter mengesahkan rekam medis (TTD biasa & TTD atas nama dokter).
         'ttd-dokter' => [
-            'observation', 'head-to-toe', 'nyeri-kesadaran', 'penilaian', 'status-psikologis', 'riwayat-perjalanan',
+            'condition', 'observation', 'head-to-toe', 'nyeri-kesadaran', 'penilaian', 'status-psikologis', 'riwayat-perjalanan',
             'procedure', 'clinical-impression', 'prognosis', 'rencana-rawat', 'rencana-tindak-lanjut', 'kondisi-pulang', 'medication-request',
             // "Tidak ada alergi" (716186003) tidak butuh Coding — jangan menunggu Simpan Coding yang belum tentu terjadi.
             'allergy',

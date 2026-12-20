@@ -292,14 +292,9 @@ new class extends Component {
                 }
             });
 
-            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS di .env): pasien keluar poli → diagnosa
-            // (teks dokter bila belum dikoding). Hanya saat TaskId5 BARU tercatat.
-            // Finish Encounter SENGAJA tidak otomatis (keputusan user 2026-12-19): pasien berobat baru selesai
-            // di task 7 (apotek), tanpa obat di task 5 — caranya masih dicari; sementara Finish manual di modal.
-            $antreanSatuSehatTerjangkau = $sudahTercatat || AntreanSatuSehat::jadwalkanKirimRj((string) $this->rjNo, 'condition');
-            if (!$antreanSatuSehatTerjangkau) {
-                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim Diagnosa lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
-            }
+            // SATUSEHAT: TaskId5 TIDAK mengirim apa pun lagi (keputusan user 2026-12-20). Diagnosa (Condition) ikut
+            // pemicu TTD Dokter seperti UGD, selain kiriman saat ICD-10 ditambah di EMR Diagnosa. Finish Encounter
+            // tetap manual (keputusan 2026-12-19).
 
             $this->dispatch('refresh-after-rj.saved');
         } catch (\RuntimeException $e) {

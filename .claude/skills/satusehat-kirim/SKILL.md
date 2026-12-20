@@ -64,7 +64,8 @@ Aturan wajib:
   SATU Condition `code.text` = `diagnosisFreeText`, `provisional` (`satusehat.conditionTeksId`); sesudah dikoding →
   PUT id yang sama dgn ICD-10 PRIMER + `confirmed` (`conditionTeksKode`), kode lain POST baru; peta kode→id di
   `conditionIdPerKode` (kirim hanya kode yang belum ada). Encounter finished + Condition baru → PUT Encounter.diagnosis.
-  Pemicu antrean: TaskId5 → `condition`; tambah ICD-10 di EMR Diagnosa → `condition` ditunda 180 dtk.
+  Pemicu antrean: TTD Dokter → `condition` (dulu TaskId5, dipindah 2026-12-20 = sama dgn UGD); tambah ICD-10 di EMR
+  Diagnosa → `condition` ditunda 180 dtk. TaskId5 tidak memicu SATUSEHAT apa pun.
 - **Finish Encounter & SOAP TIDAK otomatis** (keputusan user 2026-12-19): pasien tanpa obat selesai di task 5, dengan obat
   di task 7 — cara memicunya masih dicari + cek lapangan. Sementara Finish & Resume Medis manual lewat kartu penutup
   modal, TIDAK ikut Kirim Semua (`URUTAN_KIRIM`). Jangan
@@ -103,8 +104,8 @@ Aturan wajib:
 | Pemicu (kejadian) | Titik | Langkah |
 |---|---|---|
 | TaskId4 | `task-id-poli-actions` → `jadwalkanKirimRj` | encounter |
-| Diagnosa ICD-10 ditambah (+180 dtk) / TaskId5 | `rm-diagnosa-rj-actions` / `task-id-poli-actions` | condition |
-| `ttd-dokter` | `rm-perencanaan-rj-actions` `stempelDrPemeriksa()` (TTD biasa + perwakilan) | EMR poli + resep + allergy bila tak butuh Coding ("Tidak" = 716186003, atau alergen sudah ada) |
+| Diagnosa ICD-10 ditambah (+180 dtk) | `rm-diagnosa-rj-actions` | condition |
+| `ttd-dokter` | `rm-perencanaan-rj-actions` `stempelDrPemeriksa()` (TTD biasa + perwakilan) | condition + EMR poli + resep + allergy bila tak butuh Coding ("Tidak" = 716186003, atau alergen sudah ada) |
 | `simpan-coding` | `coding-anamnesa-rj` `save()` (anak — induk hanya kirim event) | keluhan, riwayat, alergi |
 | `hasil-lab` | `daftar-laborat-actions` status H, hanya `status_rjri = RJ` | lab |
 | `bacaan-radiologi` | `upload-radiologi-bacaan-actions` generate/upload, hanya sumber RJ | radiologi |
