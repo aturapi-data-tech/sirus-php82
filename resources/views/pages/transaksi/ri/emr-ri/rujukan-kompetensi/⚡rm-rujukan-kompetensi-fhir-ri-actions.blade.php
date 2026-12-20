@@ -1528,6 +1528,34 @@ new class extends Component {
                     <p class="mt-1 text-sm text-body dark:text-gray-300">Dipakai mencari kandidat RS. @if (filled($formRujukan['kodeDiagnosa'] ?? ''))<span class="font-mono font-semibold text-ink dark:text-gray-200">Kode terkirim: {{ $formRujukan['kodeDiagnosa'] }}</span>@endif</p>
                 </div>
 
+                {{-- Kelompok Layanan — WAJIB sejak info checkpoint 30/11/26. Menyaring kandidat
+                     ke faskes yang melayani kelompok ini. Saran dari API Referensi BPJS per
+                     diagnosa; pilihan tetap 24 kelompok Lampiran 4. Urutan sama dengan panel BPJS:
+                     tepat di bawah Diagnosa. Rujukan Gawat Darurat tidak memakainya (keputusan user 30/11/26) → disembunyikan. --}}
+                @if (($formRujukan['jalur'] ?? '') !== 'igd')
+                <div>
+                    <x-input-label value="Kelompok Layanan" :required="true" class="mb-1" />
+                    <x-select-input wire:model.live="formRujukan.kelompokLayananKode" :disabled="$isFormLocked" class="w-full">
+                        <option value="">— pilih kelompok layanan —</option>
+                        @foreach ($this->kelompokLayananOptions() as $kodeKelompok => $namaKelompok)
+                            <option value="{{ $kodeKelompok }}">{{ $namaKelompok }}{{ in_array($kodeKelompok, $formRujukan['kelompokLayananSaran'] ?? [], true) ? ' — sesuai diagnosa' : '' }}</option>
+                        @endforeach
+                    </x-select-input>
+                    @if (!empty($formRujukan['kelompokLayananSaran']))
+                        <p class="mt-1 text-sm text-body dark:text-gray-300">"Sesuai diagnosa" = pemetaan BPJS untuk {{ $formRujukan['kodeDiagnosa'] }}.</p>
+                    @endif
+                    @if ($infoKelompokLayanan !== '')
+                        <p class="mt-1 text-sm text-amber-700 dark:text-amber-400">{{ $infoKelompokLayanan }}</p>
+                    @endif
+                    @if (!$isFormLocked && filled($formRujukan['kodeDiagnosa'] ?? ''))
+                        <x-secondary-button type="button" wire:click="muatUlangSaranKelompokLayanan" wire:loading.attr="disabled"
+                            wire:target="muatUlangSaranKelompokLayanan" class="mt-1">
+                            <x-ikon nama="muat-ulang" /> Muat Ulang Saran dari BPJS
+                        </x-secondary-button>
+                    @endif
+                </div>
+                @endif
+
                 {{-- Kriteria DARI SATUSEHAT (Pra Permintaan): linkId & teks per diagnosa.
                      Tidak ada daftar tetap — sebelum diambil, pilihan kriteria belum tampil. --}}
                 <div class="space-y-2">
@@ -1572,34 +1600,6 @@ new class extends Component {
                     @endif
                 </div>
 
-                {{-- Kelompok Layanan — WAJIB sejak info checkpoint 30/11/26. Menyaring kandidat
-                     ke faskes yang melayani kelompok ini. Saran dari API Referensi BPJS per
-                     diagnosa; pilihan tetap 24 kelompok Lampiran 4. Rujukan Gawat Darurat
-                     tidak memakainya (keputusan user 30/11/26) → disembunyikan. --}}
-                @if (($formRujukan['jalur'] ?? '') !== 'igd')
-                <div>
-                    <x-input-label value="Kelompok Layanan" :required="true" class="mb-1" />
-                    <x-select-input wire:model.live="formRujukan.kelompokLayananKode" :disabled="$isFormLocked" class="w-full">
-                        <option value="">— pilih kelompok layanan —</option>
-                        @foreach ($this->kelompokLayananOptions() as $kodeKelompok => $namaKelompok)
-                            <option value="{{ $kodeKelompok }}">{{ $namaKelompok }}{{ in_array($kodeKelompok, $formRujukan['kelompokLayananSaran'] ?? [], true) ? ' — sesuai diagnosa' : '' }}</option>
-                        @endforeach
-                    </x-select-input>
-                    @if (!empty($formRujukan['kelompokLayananSaran']))
-                        <p class="mt-1 text-sm text-body dark:text-gray-300">"Sesuai diagnosa" = pemetaan BPJS untuk {{ $formRujukan['kodeDiagnosa'] }}.</p>
-                    @endif
-                    @if ($infoKelompokLayanan !== '')
-                        <p class="mt-1 text-sm text-amber-700 dark:text-amber-400">{{ $infoKelompokLayanan }}</p>
-                    @endif
-                    @if (!$isFormLocked && filled($formRujukan['kodeDiagnosa'] ?? ''))
-                        <x-secondary-button type="button" wire:click="muatUlangSaranKelompokLayanan" wire:loading.attr="disabled"
-                            wire:target="muatUlangSaranKelompokLayanan" class="mt-1">
-                            <x-ikon nama="muat-ulang" /> Muat Ulang Saran dari BPJS
-                        </x-secondary-button>
-                    @endif
-                </div>
-                @endif
-
                 {{-- Wilayah dipilih sekali lewat LOV kabupaten — propinsinya ikut
                      terisi, jadi pasangan kode tak bisa lagi tidak sinkron. --}}
                 <div>
@@ -1621,19 +1621,16 @@ new class extends Component {
             {{-- LANGKAH 2 — KANDIDAT FASKES (kolom tengah) --}}
             <div class="p-3 space-y-3 bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
                 <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="2" /><span>Kandidat Faskes Tujuan</span></p>
+                {{-- SATU tombol: pencarian kandidat SATUSEHAT berjalan asinkron — sesudah Task dikirim tapi kandidat
+                     belum keluar, tombol yang sama berubah jadi "Cek Hasil Kandidat" (GET Task). Begitu ada hasil,
+                     kembali jadi "Cari Kandidat Faskes" (Task baru) untuk pencarian ulang. --}}
+                @php $menungguHasilKandidat = filled($formRujukan['taskKandidatId'] ?? '') && empty($formRujukan['kandidatList']); @endphp
                 <div class="flex flex-col items-start gap-2">
-                    <x-secondary-button type="button" wire:click="cariKandidat" wire:loading.attr="disabled"
-                        wire:target="cariKandidat" :disabled="$isFormLocked">
-                        <span wire:loading.remove wire:target="cariKandidat" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" />Cari Kandidat Faskes</span>
-                        <span wire:loading wire:target="cariKandidat" class="inline-flex items-center gap-1"><x-loading /> Mengirim permintaan...</span>
+                    <x-secondary-button type="button" wire:click="{{ $menungguHasilKandidat ? 'cekKandidat' : 'cariKandidat' }}"
+                        wire:loading.attr="disabled" wire:target="cariKandidat,cekKandidat" :disabled="$isFormLocked && !$menungguHasilKandidat">
+                        <span wire:loading.remove wire:target="cariKandidat,cekKandidat" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" />{{ $menungguHasilKandidat ? 'Cek Hasil Kandidat' : 'Cari Kandidat Faskes' }}</span>
+                        <span wire:loading wire:target="cariKandidat,cekKandidat" class="inline-flex items-center gap-1"><x-loading /> Mencari...</span>
                     </x-secondary-button>
-                    @if (!empty($formRujukan['taskKandidatId']))
-                        <x-secondary-button type="button" wire:click="cekKandidat" wire:loading.attr="disabled"
-                            wire:target="cekKandidat">
-                            <span wire:loading.remove wire:target="cekKandidat" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" />Cek Hasil Kandidat</span>
-                            <span wire:loading wire:target="cekKandidat" class="inline-flex items-center gap-1"><x-loading /> Mengecek...</span>
-                        </x-secondary-button>
-                    @endif
                 </div>
                 @if ($infoKandidat !== '')
                     <p class="text-sm {{ str_starts_with($infoKandidat, '✓') ? 'text-green-700 dark:text-green-300' : 'text-body' }}">{{ $infoKandidat }}</p>
@@ -1645,7 +1642,7 @@ new class extends Component {
 
             {{-- LANGKAH 2 & 3 — TUGAS RUJUKAN + SERVICEREQUEST --}}
             <div class="p-3 space-y-3 bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
-                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="3" /><span>Kirim Tugas Rujukan</span><span class="text-body dark:text-gray-300">→</span><x-step-number :n="4" /><span>Persetujuan Faskes</span><span class="text-body dark:text-gray-300">→</span><x-step-number :n="5" /><span>Kirim Rujukan</span></p>
+                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="3" /><span class="whitespace-nowrap">Tugas Rujukan</span><span class="text-body dark:text-gray-300">→</span><x-step-number :n="4" /><span class="whitespace-nowrap">Persetujuan</span><span class="text-body dark:text-gray-300">→</span><x-step-number :n="5" /><span class="whitespace-nowrap">Kirim Rujukan</span></p>
                 <x-rujukan-kompetensi.identitas-kiriman :encounterId="$this->encounterUuid()" />
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1713,10 +1710,10 @@ new class extends Component {
                         </p>
                     </div>
                     <div>
-                        <x-input-label value="Tgl. Rencana Kunjungan di RS Tujuan" class="mb-1" />
+                        <x-input-label value="Tgl Rencana Kunjungan" class="mb-1" />
                         <x-text-input wire:model.blur="formRujukan.tglRencanaKunjungan" placeholder="dd/mm/yyyy"
                             :disabled="$isFormLocked" class="w-full" />
-                        <p class="mt-1 text-sm text-body dark:text-gray-300">Kapan pasien direncanakan dilayani.</p>
+                        <p class="mt-1 text-sm text-body dark:text-gray-300">Boleh hari ini.</p>
                     </div>
                     <div class="sm:col-span-2">
                         <x-input-label value="Deskripsi Rencana Rujukan" class="mb-1" />
