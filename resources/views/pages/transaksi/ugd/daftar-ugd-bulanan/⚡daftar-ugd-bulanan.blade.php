@@ -912,10 +912,11 @@ new class extends Component {
             {{-- Sibling action components — listen event dispatch dari main --}}
             <livewire:pages::transaksi.ugd.daftar-ugd.idrg-ugd-actions wire:key="idrg-ugd-actions" />
             <livewire:pages::transaksi.ugd.emr-ugd.log-aktivitas.log-aktivitas-ugd wire:key="log-aktivitas-ugd" />
-            <livewire:pages::transaksi.ugd.administrasi-ugd.administrasi-ugd wire:key="administrasi-ugd-readonly" />
             {{-- Rekam Medis: modal EMR + Coding SATUSEHAT UGD sama dengan Pelayanan UGD (listen 'emr-ugd.rekam-medis.open');
                  Modul Dokumen ikut dipasang karena tombolnya ada di footer EMR. --}}
             <livewire:pages::transaksi.ugd.emr-coding-ugd.emr-coding-ugd wire:key="emr-coding-ugd" />
+            {{-- Sesudah emr-coding: tombol Administrasi di dalam Rekam Medis membuka modal ini — keduanya z-50, yang belakangan di DOM tampil di atas. --}}
+            <livewire:pages::transaksi.ugd.administrasi-ugd.administrasi-ugd wire:key="administrasi-ugd-readonly" />
             <livewire:pages::transaksi.ugd.emr-ugd.modul-dokumen.modul-dokumen-ugd wire:key="modul-dokumen-ugd" />
             <livewire:pages::transaksi.ugd.daftar-ugd-bulanan.berkas-bpjs-ugd-actions
                 wire:key="berkas-bpjs-ugd-actions" />
