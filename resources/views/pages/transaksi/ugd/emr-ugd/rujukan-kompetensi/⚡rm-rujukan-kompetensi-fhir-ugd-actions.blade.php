@@ -1544,9 +1544,11 @@ new class extends Component {
                                 :falseValue="false" :disabled="$isFormLocked" onColor="bg-rose-600" label="{{ $teks }}" />
                         @endforeach
                     @else
-                        <div class="grid grid-cols-1 gap-2 md:grid-cols-3">
+                        {{-- Lebar mengikuti teks (bukan 3 kolom sama lebar) supaya Terapi / Tindakan Medis / Upaya Diagnosis
+                             sebaris, sama dengan panel BPJS. Isian ICD-9-CM muncul sendiri di bawah saat Tindakan Medis dipilih. --}}
+                        <div class="flex flex-wrap gap-2">
                             @foreach ($formRujukan['kriteriaServer'] ?? [] as $kunciKriteria => $kriteriaServer)
-                                <x-radio-button :label="$kriteriaServer['text'] . ($kunciKriteria === 'tindakan' ? ' (ICD-9-CM)' : '')"
+                                <x-radio-button :label="$kriteriaServer['text']"
                                     :value="$kunciKriteria" name="kriteriaRanapUgd-{{ $rjNo }}"
                                     wire:model.live="formRujukan.kriteriaPilih" :disabled="$isFormLocked" />
                             @endforeach
@@ -1839,7 +1841,8 @@ new class extends Component {
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                             </svg>
 
-                            <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700" wire:click="kirimRujukan"
+                            {{-- Disamakan dengan Kirim Rujukan jalur BPJS (biru) atas keputusan user 2026-12-20 — kedua jalur sama-sama menerbitkan rujukan resmi. --}}
+                            <x-info-button type="button" wire:click="kirimRujukan"
                                 wire:loading.attr="disabled" wire:target="kirimRujukan"
                                 title="Langkah 5 — menerbitkan rujukan resmi & nomor rujukan nasional">
                                 <span wire:loading.remove wire:target="kirimRujukan" class="inline-flex items-center gap-2">
@@ -1847,7 +1850,7 @@ new class extends Component {
                                     Kirim Rujukan
                                 </span>
                                 <span wire:loading wire:target="kirimRujukan" class="inline-flex items-center gap-1"><x-loading /> Mengirim rujukan...</span>
-                            </x-primary-button>
+                            </x-info-button>
                         @endif
 
                         <x-secondary-button type="button" wire:click="closeModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
