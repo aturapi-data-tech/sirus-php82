@@ -318,12 +318,11 @@ new class extends Component {
                 <table class="w-full min-w-[1200px] text-sm -mt-2 border-separate border-spacing-y-2 table-fixed">
                     <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
                         <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                            <th class="px-4 py-3 w-[19%]">Pasien</th>
-                            <th class="px-4 py-3 w-[15%]">Layanan</th>
-                            <th class="px-6 py-3 w-[11%]">Langkah</th>
-                            <th class="px-6 py-3 w-[31%]">Status / Pesan</th>
-                            <th class="px-6 py-3 w-[14%]">Kirim Terakhir</th>
-                            <th class="px-6 py-3 w-[10%] text-center">Aksi</th>
+                            <th class="px-4 py-3 w-[22%]">Pasien</th>
+                            <th class="px-4 py-3 w-[18%]">Layanan</th>
+                            <th class="px-4 py-3 w-[38%]">Langkah / Status</th>
+                            <th class="px-4 py-3 w-[13%]">Kirim Terakhir</th>
+                            <th class="px-4 py-3 w-[9%] text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -352,8 +351,10 @@ new class extends Component {
                                     @endif
                                     <div class="font-mono text-xs leading-tight text-muted dark:text-gray-500">{{ $row->jalur }} {{ $row->no_kunjungan }} · {{ $row->tgl_kunjungan_str ?? '-' }}</div>
                                 </td>
-                                <td class="px-6 py-4 font-mono text-sm align-top text-ink dark:text-gray-100">{{ $row->langkah }}</td>
-                                <td class="px-6 py-4 align-top">
+                                {{-- LANGKAH + STATUS — satu kolom: nama langkah & badge sebaris, pesan di bawahnya --}}
+                                <td class="px-4 py-3 align-top">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-mono text-sm font-semibold text-ink dark:text-gray-100">{{ $row->langkah }}</span>
                                     @if ($row->status_kirim === 'BERHASIL')
                                         <x-badge variant="success">Berhasil</x-badge>
                                     @elseif ($row->status_kirim === 'MENUNGGU')
@@ -365,16 +366,17 @@ new class extends Component {
                                     @else
                                         <x-badge variant="danger">Gagal data</x-badge>
                                     @endif
+                                    </div>
                                     <div class="mt-1 text-sm break-words text-body dark:text-gray-300">{{ $row->pesan }}</div>
                                 </td>
-                                <td class="px-6 py-4 align-top">
+                                <td class="px-4 py-3 align-top">
                                     <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->waktu_terakhir_str }}</div>
                                     <div class="text-sm text-muted dark:text-gray-400">
                                         {{ $row->sumber === 'MANUAL' ? 'Manual' . (filled($row->user_name) ? ' · ' . $row->user_name : '') : 'Otomatis' }}
                                     </div>
                                     <div class="text-sm text-muted dark:text-gray-400">{{ (int) $row->percobaan }}× tercatat</div>
                                 </td>
-                                <td class="px-6 py-4 text-center align-top">
+                                <td class="px-4 py-3 text-center align-top">
                                     @if ($row->status_kirim !== 'BERHASIL' && $row->jalur === 'RJ')
                                         @can('rj.satusehat.kirim')
                                             <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700"
@@ -405,7 +407,7 @@ new class extends Component {
                                 </td>
                             </tr>
                         @empty
-                            <x-baris-kosong :kolom="6" pesan="Tidak ada catatan kirim pada filter ini." />
+                            <x-baris-kosong :kolom="5" pesan="Tidak ada catatan kirim pada filter ini." />
                         @endforelse
                     </tbody>
                 </table>
