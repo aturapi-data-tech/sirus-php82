@@ -114,15 +114,31 @@ final class SumberDataUgd implements SumberDataKunjungan
     }
 
     /**
-     * Jam pasien tiba di IGD. Pasien pindahan RJ punya rj_date UGD yang DISALIN dari RJ (kasir tak menyimpan jam
-     * transfer), jadi Jam Datang Pengkajian Perawat lebih tepat; kosong → rj_date.
+     * Patokan "pasien datang di UGD" = rj_date (jam pendaftaran UGD) — SATU jam untuk Encounter arrived, Observation
+     * kedatangan (transportasi & surat pengantar), dan tautan RJ → UGD. Dulu memakai pengkajianPerawatan.jamDatang,
+     * padahal isinya jam perawat menekan TTD (now()), sehingga SATUSEHAT menerima dua "jam datang" berbeda
+     * (keputusan user 2026-12-20).
      */
     public function waktuMasukUgd(array $dataDaftarUgd): Carbon
     {
-        $jamDatang = trim((string) ($dataDaftarUgd['anamnesa']['pengkajianPerawatan']['jamDatang'] ?? ''));
+        return $this->tanggal((string) ($dataDaftarUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)');
+    }
 
-        return $jamDatang !== ''
-            ? $this->tanggal($jamDatang, 'Jam datang (Pengkajian Perawat)')
-            : $this->tanggal((string) ($dataDaftarUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)');
+    /**
+     * Jam triase = TTD Screening (instrumen triase); cadangan Waktu Datang Pengkajian Perawat. Dijepit tidak lebih awal
+     * dari jam datang (rj_date) — triase tidak mungkin mendahului kedatangan. '' = belum ada jam triase sama sekali.
+     * Dipakai Encounter triaged dan Observation triase supaya keduanya sama.
+     */
+    public function waktuTriaseUgd(array $dataDaftarUgd): string
+    {
+        $teksJamTriase = trim((string) ($dataDaftarUgd['screening']['tanggalPelayanan'] ?? ''))
+            ?: trim((string) ($dataDaftarUgd['anamnesa']['pengkajianPerawatan']['jamDatang'] ?? ''));
+        if ($teksJamTriase === '') {
+            return '';
+        }
+        $waktuDatang = $this->waktuMasukUgd($dataDaftarUgd);
+        $waktuTriase = $this->tanggal($teksJamTriase, 'Jam triase');
+
+        return ($waktuTriase->lessThan($waktuDatang) ? $waktuDatang : $waktuTriase)->toIso8601String();
     }
 }

@@ -252,7 +252,8 @@ class EncounterUgd extends LangkahKirim
         if ($tingkatTriase === '' || $jamTriase === '') {
             return ['', ' — TANPA status triaged: tingkat/jam triase belum diisi (Screening / Pengkajian Perawat)'];
         }
-        $waktuTriaseIso = $this->waktuTerakhir($waktuDatangIso, $this->sumberDataUgd->tanggal($jamTriase, 'Jam triase')->toIso8601String());
+        // Sumber sama dengan Observation triase di langkah Kedatangan; tetap dijepit tak mendahului arrived.
+        $waktuTriaseIso = $this->waktuTerakhir($waktuDatangIso, $this->sumberDataUgd->waktuTriaseUgd($dataKunjunganUgd));
         $this->tambahStatusEncounter($encounterId, 'triaged', $waktuTriaseIso);
         // Simpan segera: bila in-progress gagal, kirim ulang tak menambah triaged dobel.
         $konteks->simpan(['encounterTriaged' => true]);

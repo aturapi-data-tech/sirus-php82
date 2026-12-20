@@ -376,8 +376,11 @@ new class extends Component {
         $this->anamnesa['pengkajianPerawatan']['perawatPenerima'] = auth()->user()->myuser_name;
         $this->anamnesa['pengkajianPerawatan']['perawatPenerimaCode'] = auth()->user()->myuser_code;
 
+        // Waktu Datang = jam pasien datang (rj_date pendaftaran UGD), BUKAN jam perawat menekan TTD — patokan yang
+        // sama dengan Encounter arrived & Observation kedatangan SATUSEHAT (keputusan user 2026-12-20).
         if (empty($this->anamnesa['pengkajianPerawatan']['jamDatang'])) {
-            $this->anamnesa['pengkajianPerawatan']['jamDatang'] = now()->format('d/m/Y H:i:s');
+            $this->anamnesa['pengkajianPerawatan']['jamDatang'] = (string) ($this->findDataUGD($this->rjNo)['rjDate'] ?? '')
+                ?: now()->format('d/m/Y H:i:s');
         }
 
         $this->incrementVersion('modal-anamnesa-ugd');

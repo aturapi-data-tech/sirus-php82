@@ -7,7 +7,8 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │ Jalur       : UGD
 // │ Arah data   : datadaftarugd_json.anamnesa.pengkajianPerawatan — saranaTransportasiId/Desc/Ket (3a),
 // │               caraMasukIgd ('Rujuk' = membawa surat pengantar, 3b), tingkatKegawatan P1–P3 (kosong → saran
-// │               Screening screening.triaseSaran, 3c) → C06ObservationKedatanganIgd; waktu = jamDatang, cadangan rj_date
+// │               Screening screening.triaseSaran, 3c) → C06ObservationKedatanganIgd; waktu datang = rj_date (transportasi,
+// │               surat pengantar); triase = SumberDataUgd::waktuTriaseUgd (TTD Screening → jam datang perawat, ≥ rj_date)
 // │ Menunjuk ke : Patient · Encounter · Practitioner (performer = Perawat Penerima (cadangan dokter UGD))
 // │ Urutan kirim: sesudah Encounter (kedua)
 // │ Simpan key  : satusehat.kedatanganIds = [transportasi|suratRujukan|triase => id] · kedatanganSidik = [jenis => sidik]
@@ -77,10 +78,10 @@ class KedatanganUgd extends LangkahKirim
 
         $ihsPasien = $this->sumberDataUgd->ihsPasien($dataKunjunganUgd) ?: throw new \DomainException('Patient IHS Number kosong.');
         $ihsPerawatPenerima = $this->sumberDataUgd->ihsPerawatPenerimaAtauDokter($dataKunjunganUgd);
-        $jamDatang = trim((string) ($dataKunjunganUgd['anamnesa']['pengkajianPerawatan']['jamDatang'] ?? ''));
-        $waktuDatang = ($jamDatang !== ''
-            ? $this->sumberDataUgd->tanggal($jamDatang, 'Jam datang (Pengkajian Perawat)')
-            : $this->sumberDataUgd->tanggal((string) ($dataKunjunganUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)'))->toIso8601String();
+        // Transportasi & surat pengantar = saat pasien datang (rj_date, sama dengan Encounter arrived);
+        // triase = jam triase (sama dengan Encounter triaged), dijepit tidak mendahului jam datang.
+        $waktuDatang = $this->sumberDataUgd->waktuMasukUgd($dataKunjunganUgd)->toIso8601String();
+        $waktuTriase = $this->sumberDataUgd->waktuTriaseUgd($dataKunjunganUgd) ?: $waktuDatang;
 
         $jumlahBaru = 0;
         $jumlahDiperbarui = 0;
@@ -90,8 +91,8 @@ class KedatanganUgd extends LangkahKirim
                 'patientId'     => $ihsPasien,
                 'encounterId'   => $encounterId,
                 'performerId'   => $ihsPerawatPenerima,
-                'effectiveDate' => $waktuDatang,
-                'issued'        => $waktuDatang,
+                'effectiveDate' => $jenisKedatangan === 'triase' ? $waktuTriase : $waktuDatang,
+                'issued'        => $jenisKedatangan === 'triase' ? $waktuTriase : $waktuDatang,
                 'category'      => C03ObservationNyeriKesadaran::surveyCategory(),
                 'code'          => $rencanaKedatangan['code'],
                 ...array_intersect_key($rencanaKedatangan, array_flip(['valueCodeableConcept', 'valueBoolean', 'note'])),
