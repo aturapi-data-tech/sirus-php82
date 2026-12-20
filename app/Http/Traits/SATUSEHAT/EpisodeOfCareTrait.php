@@ -5,12 +5,12 @@ namespace App\Http\Traits\SATUSEHAT;
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
 // │ Peta        : 2. Encounter (sisi Episode) → EpisodeOfCare (1 rawat inap = 1 episode)
 // │ Jalur       : RI
-// │ Arah data   : rihdr_no + IHS pasien + IHS DPJP dari kartu kirim-episode
+// │ Arah data   : rihdr_no + IHS pasien + IHS DPJP dari langkah Kirim\Ri\EpisodeRi
 // │               → createEpisodeOfCare() POST · updateEpisodeOfCare() PUT
 // │ Menunjuk ke : Patient (patient) · Organization (managingOrganization)
 // │               · Practitioner (careManager)
 // │ Urutan kirim: sebelum/bersama Encounter RI (Encounter.episodeOfCare menunjuk ke sini)
-// │ Dipakai oleh: ri/satu-sehat/⚡kirim-episode
+// │ Dipakai oleh: Kirim\Ri\EpisodeRi / EpisodeSelesaiRi
 // │ Catatan     : type bawaan `hacc` masih keputusan terbuka (lihat memori backlog PDF Petirs)
 // └─────────────────────────────────────────────────────────────────────────
 

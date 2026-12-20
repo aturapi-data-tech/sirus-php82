@@ -8,7 +8,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Arah data   : berkas radiologi + RADNUM_NO (AccessionNumber) → upload DICOM ke Orthanc
 // │               → StudyInstanceUID disimpan di tabel radiologi → dipakai ImagingStudyTrait
 // │ Menunjuk ke : — (bukan ke SATUSEHAT; HTTP ke server Orthanc, config services.orthanc)
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-radiologi
+// │ Dipakai oleh: langkah radiologi RJ/UGD/RI (Kirim/*)
 // └─────────────────────────────────────────────────────────────────────────
 
 use Illuminate\Support\Facades\DB;

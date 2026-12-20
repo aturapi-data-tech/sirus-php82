@@ -30,7 +30,7 @@ Setiap file di `app/Http/Traits/SATUSEHAT` dan `app/Support/Terminologi` diawali
 Urutan kirim · Dipakai oleh · Catatan. Isinya dari kode (reference yang dirakit, grep pemakai), bukan tebakan.
 Nama file terminologi: huruf kelompok peta + nomor + Resource (lihat `app/Support/Terminologi/README.md`).
 
-## 1b. Model langkah (app/Services/SatuSehat/Kirim) — SELURUH RJ (26 langkah, 2026-12-19); UGD/RI masih kartu lama
+## 1b. Model langkah (app/Services/SatuSehat/Kirim) — SELURUH RJ (26 langkah, 2026-12-19), UGD, RI (33 langkah, 2026-12-20)
 
 Semua kartu kirim RJ (`rj/satu-sehat/⚡kirim-*`) DIHAPUS, diganti satu kartu umum
 `pages::transaksi.satu-sehat.kartu-kirim` (jalur, langkah, noKunjungan, nomorUrut, hanyaPratinjau) — dipakai modal
@@ -115,6 +115,13 @@ Daftar langkah per pemicu = `AntreanSatuSehat::PEMICU_RJ` (satu-satunya tempat).
 pengaman didahulukan bila `encounterId` kosong, langkah lain +30 dtk; procedure/clinical-impression/resep hanya
 bila datanya ada. Pemicu TIDAK memeriksa "sudah terkirim" — worker yang memeriksa. Finish & Resume TIDAK di sini.
 
+**UGD** (2026-12-20): `PEMICU_UGD` + `jadwalkanPemicuUgd()` / `jadwalkanKirimUgd()`, job `KirimSatuSehatUgd`. Titik:
+`rm-screening-ugd-actions` TTD (`ttd-screening` → kedatangan; encounter pengaman — UGD tak punya TaskId4),
+`rm-perencanaan-ugd-actions` `stempelDrPemeriksa` (`ttd-dokter`, termasuk condition & pemberian-obat karena UGD tak punya
+TaskId5 dan Obat & Cairan tak punya momen final), `rm-diagnosa-ugd-actions` (condition +180), `coding-anamnesa-ugd`,
+lab/rad penunjang cabang `UGD` eksplisit (juga pembatalan), `antrian-apotek-ugd` telaah, `task-id-apotek` UGD TaskId7,
+modul-dokumen laporan-operasi-ugd / permintaan-rawat-inap-ugd. Finish & Resume UGD manual / Kirim Semua modal.
+
 **Hasil "tidak mengirim apa-apa" WAJIB dibedakan** (Monitoring membacanya): `HasilKirim::sudahTerkirim()` = semua isi
 sudah terkirim sebelumnya (baris BERHASIL tidak ditimpa); `HasilKirim::dilewati()` = data opsional kosong / belum di-coding
 → status DILEWATI (abu-abu, bukan hijau). `HasilKirim::info()` hanya untuk yang memang terkirim sebagian (mis. Encounter
@@ -146,6 +153,8 @@ Logika KFA yang disalin ke dua tempat itulah yang dulu bikin RJ/UGD berbeda diam
 - **`Encounter.diagnosis` wajib saat finish** (10457) → dari `conditionIds`, `use` = `DD`;
   keluhan utama (`chiefComplaintId`) ikut sebagai `use` = `CC` (Playbook bab 3/27).
   Tolak lebih dulu bila diagnosa belum dikirim, jangan kirim lalu gagal.
+- **`valueQuantity.code` UCUM peka huruf** (10012): `MG/DL` ditolak, `mg/dL` diterima; validator juga menolak
+  `1`, `mL/L`, `/mm3`, `10*3/mm3` → pakai `App\Support\Terminologi\D02ObservationSatuanLab::kodeUcum()` (diuji staging 2026-12-20).
 - **`Observation.issued` WAJIB** (10296, mulai ditegakkan 2026-10-29). `createObservation()` mengisinya
   dari `issued` bila dikirim (lab/radiologi), selain itu = `effectiveDateTime`.
 - **Racikan**: campurannya tak punya KFA → `Medication.code` cukup `code.text`,
@@ -199,11 +208,68 @@ Tautan IGD→RI: `RujukanRawatInapTrait::rujukanRawatInapDariUgd()` — cek `rst
 (`ugd_no_rsri` = RI); ada → cari/buat ServiceRequest `3457005`/`737481003` di Encounter UGD (id disimpan di
 JSON UGD `satusehat.rujukanRawatInapId`, dipakai ulang) → Encounter RI `basedOn`. Tak ada baris = Encounter
 biasa. Encounter RI lama ditautkan saat finish. Host wajib `EmrUGDTrait`.
+SR rawat inap internal dari sisi UGD/RJ (RTL MRS, tautan transfer kasir, pencabutan `revoked`) sempat dibuat
+2026-12-20 (commit 9922af56a/29186ec15) lalu DICABUT atas keputusan user — dikerjakan ulang nanti dengan pencabutan
+hanya di Finish Encounter (Batal Transfer kasir = administratif, tidak boleh memicu SATUSEHAT). Staging menerima
+PUT status `revoked` (200). Kode lama bisa diambil dari 29186ec15 (`Kirim\RawatInapInternalTrait`).
 Tautan RJ→UGD (pola sama — TUJUAN mengecek asal): kartu Encounter UGD `RujukanIgdTrait::rujukanIgdDariRj()` cek
 `rstxn_ugdbiayaselamadirjs` (`rj_no_rsugd` = UGD) → SR `3457005`/`306104004` di Encounter RJ (`satusehat.rujukanIgdId`
 di JSON RJ) → Encounter UGD `basedOn`; host wajib `EmrRJTrait`. Penutupan RJ: kartu Encounter RJ `transferKeUgd()` cek `rstxn_ugdbiayaselamadirjs` → cara keluar
 `B02EncounterDischargeDisposition::pindahKeIgd()` (`oth`, mengalahkan Tindak Lanjut) dan jam selesai cadangan = `jamDatang`
 Pengkajian Perawat UGD tujuan (sesudah task 7 → task 5).
+
+## 6a-bis. Batal kunjungan = Task 99 (RJ & UGD)
+
+Task 99 (`TaskIdAntrean::waktuTask99`) → `MesinKirim` menahan semua langkah kecuali `encounter`; langkah Encounter
+membatalkan Encounter terkirim lewat `EncounterTrait::batalkanEncounterTerkirim` (GET → tutup statusHistory → PUT
+cancelled), tercatat `satusehat.encounterDibatalkan`. Status F kasir (bisa F → A) BUKAN patokan.
+
+## 6a-ter. Asuhan keperawatan & rencana rawat (RJ & UGD, 2026-12-20)
+
+SDKI/SIKI/SLKI tak punya kode SATUSEHAT → dikirim TEKS (staging menerima). `asuhan-keperawatan` (kelas dasar
+`Kirim\LangkahAsuhanKeperawatan`): per entri askep Goal (luaran SLKI, kategori goal-category `nursing`) + CarePlan
+(SDKI + SIKI + implementasi, merujuk Goal); pemicu = `afterSave()` modul askep (tambah/hapus entri & implementasi).
+`rencana-rawat` (`Kirim\LangkahRencanaRawat`): CarePlan dari `perencanaan.terapi.terapi`, pemicu TTD dokter.
+Kategori CarePlan: UGD `http://terminology.kemkes.go.id` TK000068 (wajib), RJ SNOMED 736271009. Diagnosa SDKI
+TIDAK dikirim sebagai Condition. CPPT tidak ada di playbook (kiriman CPPT RI = rancangan SIRUS sendiri).
+
+## 6a-quater. Persalinan INC (UGD, 2026-12-20)
+
+Langkah `persalinan` (`Ugd\PersalinanUgd`): DATA IBU saja (G-P-A, usia kehamilan dari HPHT `d/m/Y` — JANGAN
+Carbon::parse, terbaca bulan/hari —, jam persalinan, cara persalinan, penolong OC000013, kala I/III/IV) dari Laporan
+Persalinan BER-TTD + Pengkajian Awal Obstetri; pemicu TTD Laporan Persalinan. Data bayi butuh Patient bayi (belum).
+
+Langkah `bayi-baru-lahir` (`Ugd\BayiBaruLahirUgd`): di kunjungan UGD BAYI sendiri (bayi = pasien sendiri, IHS via
+nik-ibu `IhsPasienSatuSehat`), sumber Pengkajian Awal Bayi ber-TTD: APGAR 1/5/10 (jumlah 5 komponen, semua harus terisi),
+BB 8339-4 + interpretation SNOMED Lampiran 3 (clinical-term DITOLAK 10398), PB 89269-5, LK 9843-4, LD 8279-2.
+
+Langkah `smpk` (`Ugd\SmpkUgd`, 2026-12-20): Surat Kematian UGD dikembangkan jadi format SMPK (pilihan di
+`App\Support\Options\SmpkOptions`; key lama `sebabKematian` = baris a). Hanya `isFinal`; Observation per variabel
++ Composition 64297-5 (contained Location LT000002, attester official = Org, identifier = nomorSurat); pemicu TTD dokter.
+Staging: playbook Tabel 8 `condition-category` DITOLAK (10009) untuk Observation → pakai observation-category `exam`.
+Observation isi identik ditolak duplikat (20002) walau yang lama entered-in-error.
+
+**RI (2026-12-20):** SELURUH RI model langkah (33 langkah `DaftarLangkahKirim::RI`, `Ri\SumberDataRi`, job
+`KirimSatuSehatRi`, `AntreanSatuSehat::jadwalkanKirimRi`); folder `ri/satu-sehat/` DIHAPUS, modal RI & Coding RI
+pakai `kartu-kirim` jalur RI. Encounter: `Ri\EncounterRi` dkk (
+pindah kamar = kartu Encounter "Kirim Pindah Kamar", kamar tercatat di `encounterRooms`, dipulihkan dari location
+saat Encounter ditemukan lewat identifier `RI-{riHdrNo}`); key `satusehat` sama dengan kartu lama
+(data terkirim lama tetap dikenali, tak dikirim ulang). Resume Medis RI membaca key daftar LAMA (`conditionIds`,
+`procedureIds`, `observationIds`, `tandaVitalLanjutanIds` …) — langkah lain wajib tetap menulisnya. Pemicu antrean RI = `PEMICU_RI` +
+`jadwalkanPemicuRi()` (TTD Pengkajian Awal/Dokter, Coding, lab H, bacaan rad, TaskId7 per lembar, Kasir Pulang = sapuan; pengaman
+Encounter + Episode) dan `jadwalkanKirimRi()` langsung (CPPT, observasi, penilaian, edukasi, ICD-10/9 — hanya bila Encounter RI ada);
+Finish Encounter/Episode & Resume RI manual. Jam TaskId6/7 RI dibaca `EresepJson::lembar()` dari `apotekHdr[slsNo]`. Lab RI belum UCUM/validator, rad RI belum saring TTD-E. Logika bersama di kelas dasar `Kirim\LangkahPersalinan|LangkahBayiBaruLahir|LangkahSmpk`;
+subkelas per jalur hanya akhiran key JSON (`UGD`/`RI`) + IHS dokter (RI = DPJP). Surat Kematian RI: nomor &
+TANGGAL milik Perencanaan (`tindakLanjut.noSuratMeninggal/tglMeninggal`, hanya tanggal) → jam di `suratKematianRI.jamMeninggal`
+(wajib). Isian SMPK UGD+RI = komponen `x-modul-dokumen.isian-smpk` + `SmpkOptions::aturanValidasi/isianKosong/...`.
+`kartu-kirim` mengirim refresh RI dengan parameter `riHdrNo`, RJ/UGD `rjNo`.
+
+## 6b. PPA sisi perawat = Perawat Penerima (RJ & UGD)
+
+Resource sisi perawat (kedatangan, keluhan utama, alergi, nyeri/kesadaran, penilaian, status psikologis, riwayat
+penyakit/pengobatan, TTV awal) memakai IHS **Perawat Penerima** (`anamnesa.pengkajianPerawatan.perawatPenerimaCode`
+via `IhsPetugas`), cadangan dokter — `SumberDataRj::ihsPerawatAtauDokter` / `SumberDataUgd::ihsPerawatPenerimaAtauDokter`.
+Observasi Lanjutan UGD per entri: `pemeriksaCode` entri → dokter. Entri terkirim yang dihapus → entered-in-error.
 
 ## 6a. Zona waktu: UTC dikonversi terpusat
 

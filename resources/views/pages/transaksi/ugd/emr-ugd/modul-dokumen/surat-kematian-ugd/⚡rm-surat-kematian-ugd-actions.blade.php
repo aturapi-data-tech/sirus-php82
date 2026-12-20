@@ -10,6 +10,8 @@ use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Support\Clause\SuratKematianClause;
 use App\Support\NomorSuratKematian;
+use App\Support\Options\SmpkOptions;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrUGDTrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -27,6 +29,10 @@ new class extends Component {
 
     /** Data screening — read-only, dipakai prefill pasien yang sudah meninggal saat datang. */
     public array $screening = [];
+
+    /** Bagian SMPK bersyarat: Kematian Perempuan (P, 10–54 th) & Kematian Janin/Bayi (< 1 th saat meninggal). */
+    public bool $tampilKematianPerempuan = false;
+    public bool $tampilKematianBayi = false;
 
     public array $renderVersions = [];
     protected array $renderAreas = ['modal-surat-kematian-ugd'];
@@ -55,6 +61,7 @@ new class extends Component {
         }
 
         $this->screening = $data['screening'] ?? [];
+        [$this->tampilKematianPerempuan, $this->tampilKematianBayi] = SmpkOptions::bagianBersyarat((string) ($data['regNo'] ?? ''), (string) ($data['rjDate'] ?? ''));
 
         $tersimpan = $data['suratKematianUGD'] ?? [];
         $this->sudahAda = !empty($tersimpan);
@@ -70,6 +77,8 @@ new class extends Component {
         // menimpa koreksi manual dokter pada surat yang sudah dibuat.
         if (!$this->sudahAda) {
             $this->newForm['tanggalMeninggal'] = $this->screening['waktuMeninggal'] ?? '';
+            // Screening P0 = meninggal sebelum tiba (DoA).
+            $this->newForm['deadOnArrival'] = ($this->screening['triaseSaran'] ?? '') === 'P0' ? 'ya' : '';
             $this->newForm['nomorSurat'] = NomorSuratKematian::generate();
         }
     }
@@ -101,7 +110,7 @@ new class extends Component {
             'newForm.tanggalMeninggal' => 'required|date_format:d/m/Y H:i:s',
             'newForm.tempatMeninggal' => 'required|string|max:120',
             'newForm.sebabKematian' => 'required|string|max:500',
-        ];
+        ] + SmpkOptions::aturanValidasi();
     }
 
     protected function messages(): array
@@ -115,7 +124,7 @@ new class extends Component {
             'newForm.tempatMeninggal.max' => ':attribute maksimal :max karakter.',
             'newForm.sebabKematian.required' => ':attribute wajib diisi.',
             'newForm.sebabKematian.max' => ':attribute maksimal :max karakter.',
-        ];
+        ] + SmpkOptions::pesanValidasi();
     }
 
     protected function validationAttributes(): array
@@ -124,8 +133,7 @@ new class extends Component {
             'newForm.nomorSurat' => 'Nomor Surat',
             'newForm.tanggalMeninggal' => 'Tanggal / Jam Meninggal',
             'newForm.tempatMeninggal' => 'Tempat Meninggal',
-            'newForm.sebabKematian' => 'Sebab Kematian',
-        ];
+        ] + SmpkOptions::namaAtributValidasi();
     }
 
     /* ===============================
@@ -174,6 +182,13 @@ new class extends Component {
         $this->newForm['dokterPenerangDate'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
 
         $this->persist(true, 'Kunci (TTD Dokter)');
+
+        // SATUSEHAT: SMPK ke antrean sesudah TTD — hanya bila surat benar tersimpan final & Encounter UGD sudah terkirim.
+        $dataKunjunganUgd = $this->findDataUGD($this->rjNo) ?? [];
+        if (!empty($dataKunjunganUgd['suratKematianUGD']['isFinal']) && !empty($dataKunjunganUgd['satusehat']['encounterId'])
+            && !AntreanSatuSehat::jadwalkanKirimUgd((string) $this->rjNo, 'smpk', 60)) {
+            $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tidak terjangkau — kirim SMPK lewat menu Kirim Satu Sehat UGD.');
+        }
     }
 
     public function cetak(): void
@@ -325,6 +340,7 @@ new class extends Component {
             'nomorSurat' => '',
             'tanggalMeninggal' => '',
             'tempatMeninggal' => 'Instalasi Gawat Darurat',
+            // SMPK (Lampiran 1). sebabKematian = baris a "penyebab langsung" (key lama dipertahankan).
             'sebabKematian' => '',
             'keterangan' => '',
             'dokterPenerang' => '',
@@ -333,7 +349,7 @@ new class extends Component {
             'isFinal' => false,
             'createdAt' => '',
             'clauseVersion' => SuratKematianClause::CURRENT,
-        ];
+        ] + SmpkOptions::isianKosong();
     }
 };
 ?>
@@ -357,8 +373,9 @@ new class extends Component {
             @endif
         </x-slot:tombolLain>
         <p class="text-base text-muted dark:text-gray-400">
-            Surat keterangan kematian yang diterbitkan rumah sakit untuk pasien meninggal di IGD. Nomor surat,
-            sebab kematian, dan tanda tangan dokter diisi di formulir. Sekali ditandatangani, surat terkunci.
+            Surat keterangan kematian pasien meninggal di IGD, berformat Sertifikat Medis Penyebab Kematian (SMPK)
+            Kemenkes: penyebab a–d beserta selang waktunya, cara kematian, dan data medis lain. Sekali ditandatangani
+            dokter, surat terkunci dan dikirim ke SATUSEHAT.
         </p>
 
         @if ($sudahAda && !empty($newForm['nomorSurat']))
@@ -466,13 +483,8 @@ new class extends Component {
                     <x-input-error :messages="$errors->get('newForm.tempatMeninggal')" class="mt-1" />
                 </div>
 
-                <div>
-                    <x-input-label value="Sebab Kematian" :required="true" />
-                    <x-textarea wire:model.blur="newForm.sebabKematian" rows="3"
-                        placeholder="Sebab kematian menurut pemeriksaan dokter..." :disabled="$isFormLocked"
-                        :error="$errors->has('newForm.sebabKematian')" class="w-full mt-1" />
-                    <x-input-error :messages="$errors->get('newForm.sebabKematian')" class="mt-1" />
-                </div>
+                <x-modul-dokumen.isian-smpk :newForm="$newForm" :isFormLocked="$isFormLocked" :idUnik="$rjNo"
+                    :tampilKematianPerempuan="$tampilKematianPerempuan" :tampilKematianBayi="$tampilKematianBayi" />
 
                 <div>
                     <x-input-label value="Keterangan Tambahan" />

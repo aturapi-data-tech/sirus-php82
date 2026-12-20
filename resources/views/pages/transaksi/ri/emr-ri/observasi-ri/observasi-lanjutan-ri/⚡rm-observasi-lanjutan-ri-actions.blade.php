@@ -3,6 +3,7 @@
 
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Support\Ews\EwsDefault;
@@ -561,10 +562,24 @@ new class extends Component {
             }
             $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'ttv', jumlah: count($this->daftarObservasiLanjutan));
             $this->dispatch('toast', type: ($hasilEws['adaMerah'] ?? false) || (($hasilEws['total'] ?? 0) >= 5) ? 'warning' : 'success', message: $pesan);
+            $this->jadwalkanObservasiSatuSehat();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): entri tanda vital baru → langkah Observation RI. Jeda 120 dtk: perubahan beruntun
+     * terkumpul jadi satu kiriman (langkah hanya mengirim yang belum terkirim / berubah). Hanya bila Encounter RI
+     * sudah terkirim — sebelum itu ikut sapuan pemicu Kasir Pulang RI (jadwalkanPemicuRi 'pasien-pulang').
+     */
+    private function jadwalkanObservasiSatuSehat(): void
+    {
+        $encounterSatuSehatRiAda = !empty($this->findDataRI($this->riHdrNo)['satusehat']['encounterId'] ?? null);
+        if ($encounterSatuSehatRiAda && !AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, 'observation', 120)) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
         }
     }
 
@@ -575,8 +590,9 @@ new class extends Component {
             return;
         }
 
+        $entriPernahTerkirimSatuSehat = false;
         try {
-            DB::transaction(function () use ($waktuPemeriksaan) {
+            DB::transaction(function () use ($waktuPemeriksaan, &$entriPernahTerkirimSatuSehat) {
                 $this->lockRIRow($this->riHdrNo);
                 $data = $this->findDataRI($this->riHdrNo);
                 if (empty($data)) {
@@ -587,6 +603,8 @@ new class extends Component {
                     ->reject(fn($r) => trim($r['waktuPemeriksaan'] ?? '') === trim($waktuPemeriksaan))
                     ->values()
                     ->all();
+                // Entri yang sudah terkirim (kunci entri = jam pemeriksaan) → Observation-nya perlu dibatalkan di SATUSEHAT.
+                $entriPernahTerkirimSatuSehat = array_key_exists(trim($waktuPemeriksaan), (array) ($data['satusehat']['tandaVitalLanjutanIds'] ?? []));
 
                 $this->updateJsonRI($this->riHdrNo, $data);
                 $this->muatDariDokumen($data);
@@ -599,6 +617,10 @@ new class extends Component {
             $this->dispatch('refresh-after-ri.saved', tab: 'observasi', subTab: 'ttv');
             $this->dispatch('observasi-ri.jumlah-berubah', subTab: 'ttv', jumlah: count($this->daftarObservasiLanjutan));
             $this->dispatch('toast', type: 'success', message: 'Observasi berhasil dihapus.');
+            // Langkah observation membatalkan (entered-in-error) Observation milik entri yang dihapus.
+            if ($entriPernahTerkirimSatuSehat && !AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, 'observation', 60)) {
+                $this->dispatch('toast', type: 'warning', message: 'Entri ini sudah terkirim ke SATUSEHAT, tapi antrean tidak terjangkau — batalkan lewat tombol SATUSEHAT di modal (kartu Observation).', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

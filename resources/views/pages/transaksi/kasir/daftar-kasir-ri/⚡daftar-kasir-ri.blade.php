@@ -90,7 +90,8 @@ new class extends Component {
         }
 
         try {
-            DB::transaction(function () use ($riHdrNo) {
+            $sudahTask99 = false;
+            DB::transaction(function () use ($riHdrNo, &$sudahTask99) {
                 $this->lockRIRow((int) $riHdrNo);
 
                 $hdr = DB::table('rstxn_rihdrs')->select('reg_no', 'ri_status')->where('rihdr_no', $riHdrNo)->first();
@@ -140,10 +141,16 @@ new class extends Component {
                 DB::table('rstxn_rihdrs')->where('rihdr_no', $riHdrNo)->update(['ri_status' => 'I']);
                 DB::table('rsmst_pasiens')->where('reg_no', $hdr->reg_no)->update(['lockstatus' => 'RI']);
 
-                $this->appendAdminLogRI((int) $riHdrNo, 'Kembalikan ke Dirawat (Batal F -> Dirawat I)' . ($kamar ? ", kamar {$kamar->room_id}/{$kamar->bed_no} dibuka lagi (hari " . ($kamar->day ?? '-') . ' -> berjalan)' : ''));
+                // Task 99 RI (batal kunjungan SATUSEHAT) tak ikut dikembalikan — sama dengan kasir UGD.
+                $sudahTask99 = !empty($this->findDataRI((int) $riHdrNo)['taskIdPelayanan']['taskId99'] ?? null);
+
+                $this->appendAdminLogRI((int) $riHdrNo, 'Kembalikan ke Dirawat (Batal F -> Dirawat I)' . ($kamar ? ", kamar {$kamar->room_id}/{$kamar->bed_no} dibuka lagi (hari " . ($kamar->day ?? '-') . ' -> berjalan)' : '') . ($sudahTask99 ? ' - Task 99 sudah tercatat, kunjungan tetap batal di SATUSEHAT' : ''));
             });
 
             $this->dispatch('toast', type: 'success', message: 'Inap dikembalikan ke status Dirawat.');
+            if ($sudahTask99) {
+                $this->dispatch('toast', type: 'warning', message: 'Task 99 (batal kunjungan) sudah tercatat — kunjungan tetap batal di SATUSEHAT, tidak dikirim lagi.');
+            }
             $this->refreshAfterSaved();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());

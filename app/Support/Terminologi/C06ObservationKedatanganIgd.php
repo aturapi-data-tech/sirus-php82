@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : UGD
 // │ Arah data   : anamnesa.pengkajianPerawatan (transportasi, cara masuk, tingkatKegawatan)
 // │               · screening.triaseSaran → Observation kedatangan + Encounter `triaged`
-// │ Dipakai oleh: ugd/satu-sehat/⚡kirim-kedatangan, ugd/⚡kirim-encounter, coding-anamnesa-ugd
+// │ Dipakai oleh: Kirim/Ugd (langkah kedatangan), Kirim/Ugd (langkah encounter), coding-anamnesa-ugd
 // │ Catatan     : P0/DOA belum dikirim (tak ada padanan CTAS)
 // └─────────────────────────────────────────────────────────────────────────
 

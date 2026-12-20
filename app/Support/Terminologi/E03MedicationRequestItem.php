@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : satusehat.medicationRequestItems (dicatat saat resep dikirim)
 // │               → pasangan obat ↔ id MedicationRequest untuk penyerahan
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-medication-dispense
+// │ Dipakai oleh: langkah medication-dispense RJ/UGD/RI (Kirim/*)
 // │ Catatan     : bangunUlang() untuk kunjungan lama; jumlah tak cocok = ditolak
 // └─────────────────────────────────────────────────────────────────────────
 
@@ -77,5 +77,68 @@ class E03MedicationRequestItem
         }
 
         return $urutan;
+    }
+
+    /**
+     * Isi `nomor` tiap item tersimpan = akhiran prescription-item `{noKunjungan}-{nomor}` yang dipakai saat
+     * MedicationRequest-nya dikirim. Item yang sudah membawa `nomor` (dicatat sejak 2026-12-20) dibiarkan.
+     *
+     * Item lama tanpa `nomor` disusun ulang menurut cara penomoran lama (nomor = POSISI saat dikirim):
+     *  - non-racikan = posisinya di daftar non-racikan e-resep sekarang (kemunculan ke-n productId yang sama);
+     *    obat yang sudah dihapus dari e-resep → jumlah non-racikan tersimpan sampai item itu.
+     *  - racikan = nomor non-racikan terbesar sebelum item itu + urutan racikan tersimpan.
+     * Pada kiriman pertama yang lengkap hasilnya sama dengan urutan simpan (1, 2, 3, …); pada data yang sempat
+     * bertabrakan (obat ditambahkan sesudah racikan terkirim) hasilnya ikut bertabrakan seperti yang dikirim dulu.
+     *
+     * @param  array<int, array>  $itemList  satusehat.medicationRequestItems, urutan simpan
+     * @return array<int, array>  item yang sama, masing-masing dengan `nomor`
+     */
+    public static function lengkapiNomor(array $itemList, array $data): array
+    {
+        $posisiNonRacikanPerKunci = [];
+        $jumlahKemunculanSekarang = [];
+        foreach (array_values(E01MedicationKfa::nonRacikanList($data)) as $urutanObat => $obat) {
+            $kemunculan = $jumlahKemunculanSekarang[$obat['productId']] = ($jumlahKemunculanSekarang[$obat['productId']] ?? 0) + 1;
+            $posisiNonRacikanPerKunci["{$obat['productId']}#{$kemunculan}"] = $urutanObat + 1;
+        }
+
+        $jumlahNonRacikan = 0;
+        $jumlahRacikan = 0;
+        $nomorNonRacikanTerbesar = 0;
+        $jumlahKemunculanTersimpan = [];
+        foreach ($itemList as $indeks => $itemResep) {
+            if (($itemResep['jenis'] ?? '') === 'racikan') {
+                $jumlahRacikan++;
+                $nomorDulu = max($nomorNonRacikanTerbesar, $jumlahNonRacikan) + $jumlahRacikan;
+            } else {
+                $jumlahNonRacikan++;
+                $kunciObat = (string) ($itemResep['kunci'] ?? '');
+                $kemunculan = $jumlahKemunculanTersimpan[$kunciObat] = ($jumlahKemunculanTersimpan[$kunciObat] ?? 0) + 1;
+                $nomorDulu = $posisiNonRacikanPerKunci["{$kunciObat}#{$kemunculan}"] ?? $jumlahNonRacikan;
+            }
+            $nomorItem = (int) ($itemResep['nomor'] ?? 0) ?: $nomorDulu;
+            if (($itemResep['jenis'] ?? '') !== 'racikan') {
+                $nomorNonRacikanTerbesar = max($nomorNonRacikanTerbesar, $nomorItem);
+            }
+            $itemList[$indeks]['nomor'] = $nomorItem;
+        }
+
+        return $itemList;
+    }
+
+    /**
+     * Nomor untuk item resep BARU: di atas semua nomor yang pernah terpakai (dan di atas jumlah item tersimpan,
+     * jaga-jaga bila penomoran lama sempat bertabrakan) — nomor yang sudah dipakai tak pernah dibagikan lagi.
+     *
+     * @param  array<int, array>  $itemBernomorList  hasil lengkapiNomor()
+     */
+    public static function nomorBerikutnya(array $itemBernomorList): int
+    {
+        $nomorTerbesar = count($itemBernomorList);
+        foreach ($itemBernomorList as $itemResep) {
+            $nomorTerbesar = max($nomorTerbesar, (int) ($itemResep['nomor'] ?? 0));
+        }
+
+        return $nomorTerbesar + 1;
     }
 }

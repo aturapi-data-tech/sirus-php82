@@ -10,7 +10,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Menunjuk ke : Patient (subject) · Encounter (context) · Location (destination)
 // │               · MedicationRequest (authorizingPrescription) · performer · Organization
 // │ Urutan kirim: sesudah MedicationRequest
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-medication-dispense
+// │ Dipakai oleh: langkah medication-dispense RJ/UGD/RI (Kirim/*)
 // │ Terminologi : E01MedicationKfa, E02MedicationCompoundKfa, E03MedicationRequestItem
 // │ Catatan     : obat kronis BPJS belum dipecah 7 hari INA-CBG + 23 hari apotek online
 // └─────────────────────────────────────────────────────────────────────────

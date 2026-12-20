@@ -18,6 +18,7 @@ use Illuminate\Support\Str;
 use Carbon\Carbon;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Support\TtdUser;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrUGDTrait, MasterPasienTrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -393,10 +394,25 @@ new class extends Component {
             $this->persistEntry($key, true, 'Kunci (TTD)');
             $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Laporan operasi ditandatangani & terkunci.');
+            $this->jadwalkanKirimLaporanOperasiSatuSehat();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal mengunci: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Laporan dikunci / dihapus → kirim SATUSEHAT lewat antrean (Composition baru, PUT bila dikoreksi, entered-in-error
+     * bila dihapus). Hanya bila Encounter UGD sudah ada; selain itu laporan ikut saat langkahnya dijalankan dari modal.
+     */
+    private function jadwalkanKirimLaporanOperasiSatuSehat(): void
+    {
+        if (empty($this->findDataUGD($this->rjNo)['satusehat']['encounterId'] ?? '')) {
+            return;
+        }
+        if (!AntreanSatuSehat::jadwalkanKirimUgd((string) $this->rjNo, 'laporan-operasi')) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis Laporan Operasi ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
         }
     }
 
@@ -579,6 +595,7 @@ new class extends Component {
 
             $this->incrementVersion('modal-laporan-operasi-ugd');
             $this->dispatch('toast', type: 'success', message: 'Laporan operasi berhasil dihapus.');
+            $this->jadwalkanKirimLaporanOperasiSatuSehat();   // yang sudah terkirim ditandai entered-in-error
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {

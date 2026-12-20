@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Support\TtdUser;
+use App\Services\SatuSehat\AntreanSatuSehat;
+
 
 new class extends Component {
     use EmrRITrait, MasterPasienTrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -292,6 +294,12 @@ new class extends Component {
             $this->persistEntry($key, true, 'Kunci (TTD)');
             $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Pengkajian ditandatangani & terkunci.');
+
+            // SATUSEHAT: data bayi baru lahir ke antrean sesudah TTD — hanya bila Encounter RI sudah terkirim (kartu Encounter RI lama).
+            $encounterSatuSehatRiAda = !empty(($this->findDataRI($this->riHdrNo) ?? [])['satusehat']['encounterId'] ?? null);
+            if ($encounterSatuSehatRiAda && !AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, 'bayi-baru-lahir', 60)) {
+                $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tidak terjangkau — kirim Bayi Baru Lahir lewat menu Kirim Satu Sehat RI.');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {

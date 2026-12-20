@@ -12,6 +12,8 @@ use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Support\Clause\SuratKematianClause;
 use App\Support\TtdUser;
+use App\Support\Options\SmpkOptions;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrRITrait, MasterPasienTrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -29,6 +31,10 @@ new class extends Component {
 
     /** Slice tindakLanjut Perencanaan — sumber nomor surat & tanggal meninggal. */
     public array $tindakLanjut = [];
+
+    /** Bagian SMPK bersyarat: Kematian Perempuan (P, 10–54 th) & Kematian Janin/Bayi (< 1 th saat masuk). */
+    public bool $tampilKematianPerempuan = false;
+    public bool $tampilKematianBayi = false;
 
     public array $renderVersions = [];
     protected array $renderAreas = ['modal-surat-kematian-ri'];
@@ -57,6 +63,7 @@ new class extends Component {
         }
 
         $this->tindakLanjut = $data['perencanaan']['tindakLanjut'] ?? [];
+        [$this->tampilKematianPerempuan, $this->tampilKematianBayi] = SmpkOptions::bagianBersyarat((string) ($data['regNo'] ?? ''), (string) ($data['entryDate'] ?? ''));
 
         $tersimpan = $data['suratKematianRI'] ?? [];
         $this->sudahAda = !empty($tersimpan);
@@ -116,9 +123,10 @@ new class extends Component {
     protected function rules(): array
     {
         return [
+            'newForm.jamMeninggal' => 'required|date_format:H:i',
             'newForm.tempatMeninggal' => 'required|string|max:120',
             'newForm.sebabKematian' => 'required|string|max:500',
-        ];
+        ] + SmpkOptions::aturanValidasi();
     }
 
     protected function messages(): array
@@ -128,15 +136,16 @@ new class extends Component {
             'newForm.tempatMeninggal.max' => ':attribute maksimal :max karakter.',
             'newForm.sebabKematian.required' => ':attribute wajib diisi.',
             'newForm.sebabKematian.max' => ':attribute maksimal :max karakter.',
-        ];
+            'newForm.jamMeninggal.date_format' => ':attribute harus format jj:mm (24 jam).',
+        ] + SmpkOptions::pesanValidasi();
     }
 
     protected function validationAttributes(): array
     {
         return [
+            'newForm.jamMeninggal' => 'Jam Meninggal',
             'newForm.tempatMeninggal' => 'Tempat Meninggal',
-            'newForm.sebabKematian' => 'Sebab Kematian',
-        ];
+        ] + SmpkOptions::namaAtributValidasi();
     }
 
     /* ===============================
@@ -180,6 +189,13 @@ new class extends Component {
         $this->newForm['dokterPenerangDate'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
 
         $this->persist(true, 'Kunci (TTD Dokter)');
+
+        // SATUSEHAT: SMPK ke antrean sesudah TTD — hanya bila surat benar tersimpan final & Encounter RI sudah terkirim.
+        $dataKunjunganRi = $this->findDataRI($this->riHdrNo) ?? [];
+        if (!empty($dataKunjunganRi['suratKematianRI']['isFinal']) && !empty($dataKunjunganRi['satusehat']['encounterId'])
+            && !AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, 'smpk', 60)) {
+            $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tidak terjangkau — kirim SMPK lewat menu Kirim Satu Sehat RI.');
+        }
     }
 
     /**
@@ -369,7 +385,7 @@ new class extends Component {
 
         // Nomor & tanggal ikut Perencanaan (sumber BPJS), bukan salinan di record surat.
         $form['nomorSurat'] = $tindak['noSuratMeninggal'] ?? '';
-        $form['tanggalMeninggal'] = $tindak['tglMeninggal'] ?? '';
+        $form['tanggalMeninggal'] = trim(($tindak['tglMeninggal'] ?? '') . ' ' . ($form['jamMeninggal'] ?? ''));
 
         $ttdDokterPath = null;
         if (!empty($form['dokterPenerangCode'])) {
@@ -400,7 +416,10 @@ new class extends Component {
     private function defaultForm(): array
     {
         return [
+            // Tanggal meninggal milik Perencanaan (hanya tanggal) — jamnya dicatat di sini, wajib untuk SMPK.
+            'jamMeninggal' => '',
             'tempatMeninggal' => 'Ruang Rawat Inap',
+            // SMPK (Lampiran 1). sebabKematian = baris a "penyebab langsung" (key lama dipertahankan).
             'sebabKematian' => '',
             'keterangan' => '',
             'dokterPenerang' => '',
@@ -409,7 +428,7 @@ new class extends Component {
             'isFinal' => false,
             'createdAt' => '',
             'clauseVersion' => SuratKematianClause::CURRENT,
-        ];
+        ] + SmpkOptions::isianKosong();
     }
 };
 ?>
@@ -435,7 +454,8 @@ new class extends Component {
         <p class="text-base text-muted dark:text-gray-400">
             Surat keterangan kematian yang diterbitkan rumah sakit untuk pasien meninggal saat rawat inap.
             Nomor surat &amp; tanggal meninggal mengikuti <strong>Perencanaan</strong> (nomor yang sama dikirim
-            ke BPJS). Sekali ditandatangani, surat terkunci.
+            ke BPJS). Berformat Sertifikat Medis Penyebab Kematian (SMPK) Kemenkes: penyebab a–d beserta selang
+            waktunya, cara kematian, dan data medis lain. Sekali ditandatangani dokter, surat terkunci dan dikirim ke SATUSEHAT.
         </p>
 
         @if (!$this->perencanaanLengkap())
@@ -470,7 +490,7 @@ new class extends Component {
                     <tbody>
                         <tr class="border-t border-hairline dark:border-gray-700">
                             <td class="px-3 py-2 text-body dark:text-gray-300">{{ $this->nomorSurat() ?: '-' }}</td>
-                            <td class="px-3 py-2 text-body dark:text-gray-300">{{ $this->tanggalMeninggal() ?: '-' }}</td>
+                            <td class="px-3 py-2 text-body dark:text-gray-300">{{ trim($this->tanggalMeninggal() . ' ' . ($newForm['jamMeninggal'] ?? '')) ?: '-' }}</td>
                             <td class="px-3 py-2 text-body dark:text-gray-300">{{ $newForm['dokterPenerang'] ?: '-' }}</td>
                             <td class="px-3 py-2">
                                 @if ($isFinal)
@@ -516,7 +536,7 @@ new class extends Component {
                         class="p-6 space-y-4 border shadow-sm bg-canvas border-hairline sm:p-8 rounded-2xl dark:bg-gray-900 dark:border-gray-700">
 
                 {{-- Nomor & tanggal: milik Perencanaan, read-only di sini --}}
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <div>
                         <x-input-label value="Nomor Surat" />
                         <x-text-input :value="$this->nomorSurat() ?: '—'" disabled class="w-full mt-1" />
@@ -524,6 +544,12 @@ new class extends Component {
                     <div>
                         <x-input-label value="Tanggal Meninggal" />
                         <x-text-input :value="$this->tanggalMeninggal() ?: '—'" disabled class="w-full mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Jam Meninggal" :required="true" />
+                        <x-text-input wire:model.blur="newForm.jamMeninggal" placeholder="jj:mm" :disabled="$isFormLocked"
+                            :error="$errors->has('newForm.jamMeninggal')" class="w-full mt-1" />
+                        <x-input-error :messages="$errors->get('newForm.jamMeninggal')" class="mt-1" />
                     </div>
                 </div>
                 <p class="text-sm text-muted dark:text-gray-400">
@@ -538,13 +564,8 @@ new class extends Component {
                     <x-input-error :messages="$errors->get('newForm.tempatMeninggal')" class="mt-1" />
                 </div>
 
-                <div>
-                    <x-input-label value="Sebab Kematian" :required="true" />
-                    <x-textarea wire:model.blur="newForm.sebabKematian" rows="3"
-                        placeholder="Sebab kematian menurut pemeriksaan dokter..." :disabled="$isFormLocked"
-                        :error="$errors->has('newForm.sebabKematian')" class="w-full mt-1" />
-                    <x-input-error :messages="$errors->get('newForm.sebabKematian')" class="mt-1" />
-                </div>
+                <x-modul-dokumen.isian-smpk :newForm="$newForm" :isFormLocked="$isFormLocked" :idUnik="$riHdrNo"
+                    :tampilKematianPerempuan="$tampilKematianPerempuan" :tampilKematianBayi="$tampilKematianBayi" />
 
                 <div>
                     <x-input-label value="Keterangan Tambahan" />

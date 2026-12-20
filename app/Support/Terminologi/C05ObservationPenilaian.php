@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : penilaian.resikoJatuh[] · penilaian.gizi[]
 // │               → Observation skor risiko jatuh dan status gizi
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-penilaian
+// │ Dipakai oleh: langkah penilaian RJ/UGD/RI (Kirim/*)
 // │ Catatan     : interpretasi OI0000xx risiko jatuh belum ada (ceklis B3)
 // └─────────────────────────────────────────────────────────────────────────
 

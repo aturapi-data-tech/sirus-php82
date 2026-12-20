@@ -332,7 +332,7 @@ new class extends Component {
             $row->is_json_valid = $row->rj_no == $row->rj_no_json;
 
             /* Status text berdasarkan role */
-            // BATAL HANYA DARI rj_status='F'. taskId99 = laporan batal antrean BPJS,
+            // BATAL HANYA DARI rj_status='F'. taskId99 = batal kunjungan untuk SATUSEHAT (UGD tanpa antrean BPJS),
             // tidak menyentuh status transaksi (tetap ditampilkan sebagai info sendiri).
             if ($row->rj_status === 'F') {
                 $row->status_text = 'Batal';
@@ -732,10 +732,10 @@ new class extends Component {
                                             </div>
                                         @endif
 
-                                        {{-- taskId99 = pembatalan ANTREAN BPJS saja; status transaksi tetap
-                                             dari rj_status, jadi badge ini bukan penanda kunjungan batal. --}}
+                                        {{-- taskId99 = batal kunjungan (patokan SATUSEHAT, UGD tanpa antrean BPJS); status transaksi
+                                             tetap dari rj_status (kasir). --}}
                                         @if ($row->task_id99)
-                                            <x-badge variant="warning">Antrean BPJS Batal {{ $row->task_id99 }}</x-badge>
+                                            <x-badge variant="warning">Batal Task 99 {{ $row->task_id99 }}</x-badge>
                                         @endif
 
                                         {{-- Waktu UGD (datang/periksa/selesai) — selalu visible, kritis untuk emergency timing --}}
@@ -939,6 +939,31 @@ new class extends Component {
                                                 {{-- Cetak Etiket --}}
                                                 <x-cetak-button wire:click="cetakEtiket('{{ $row->reg_no }}')" label="Etiket" />
 
+                                                {{-- Batal (Task ID 99) — padanan RJ. Manager Medis/Umum (Admin otomatis). Logika di host task-id-99 UGD
+                                                     (mount 1×). Konfirmasi dulu: Encounter SATUSEHAT terkirim ikut cancelled, TIDAK bisa dikembalikan.
+                                                     Batal Transaksi kasir tetap terpisah (administrasi). Redup dari $row->task_id99. --}}
+                                                @can('ugd.daftar.batalTaskId99')
+                                                    @php
+                                                        $pesanKonfirmasiTask99Ugd = $row->task_id99
+                                                            ? "Task 99 untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi?"
+                                                            : "Batalkan kunjungan UGD {$row->reg_name} (UGD {$row->rj_no})? Encounter SATUSEHAT yang sudah terkirim ikut dibatalkan — TIDAK bisa dikembalikan.";
+                                                    @endphp
+                                                    <x-confirm-button variant="danger"
+                                                        action="$dispatch('task-id-batal-proses-ugd', { rjNo: {{ $row->rj_no }} })"
+                                                        wireTarget="proses"
+                                                        title="Batal Kunjungan (Task 99)"
+                                                        :message="$pesanKonfirmasiTask99Ugd"
+                                                        confirmText="Ya, batalkan"
+                                                        class="!px-4 !py-2 text-sm {{ $row->task_id99 ? '!opacity-60' : '' }}"
+                                                        wire:key="batal-task99-ugd-{{ $row->rj_no }}">
+                                                        <x-ikon nama="batalkan" />
+                                                        <span class="flex flex-col items-center leading-tight">
+                                                            <span>Batal</span>
+                                                            <span class="text-[11px] font-normal opacity-90">Task 99</span>
+                                                        </span>
+                                                    </x-confirm-button>
+                                                @endcan
+
                                                 </div>
 
                                                 {{-- SATU SEHAT — status kirim PER-RESOURCE, di kanan tombol Etiket/titik-3.
@@ -1001,6 +1026,10 @@ new class extends Component {
 
             {{-- Child components — pendaftaran-only (EMR/Administrasi/iDRG pindah ke pelayanan-ugd / bulanan;
                  Modul Dokumen ikut dimuat di sini supaya admisi bisa mengisi General Consent) --}}
+            {{-- Host aksi Batal kunjungan (task-id-99 UGD) — mount 1×. --}}
+            @can('ugd.daftar.batalTaskId99')
+                <livewire:pages::transaksi.ugd.task-id-pelayanan.task-id-99 wire:key="task-id-99-ugd-host" />
+            @endcan
             <livewire:pages::transaksi.ugd.daftar-ugd.daftar-ugd-actions wire:key="daftar-ugd-actions" />
             <livewire:pages::components.rekam-medis.etiket.cetak-etiket wire:key="cetak-etiket-ugd" />
             <livewire:pages::transaksi.ugd.daftar-ugd-bulanan.berkas-bpjs-ugd-actions wire:key="berkas-bpjs-ugd-actions" />

@@ -10,8 +10,8 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (performer)
 // │               · ServiceRequest (basedOn, penunjang) · Specimen (specimen, lab)
 // │ Urutan kirim: sesudah Encounter; hasil lab sesudah Specimen, hasil rad sesudah ServiceRequest
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-observation · kirim-head-to-toe · kirim-penilaian
-// │               · kirim-status-psikologis · kirim-lab · kirim-radiologi; rj|ugd kirim-nyeri-kesadaran;
+// │ Dipakai oleh: langkah observation RJ/UGD/RI (Kirim/*) · langkah head-to-toe · langkah penilaian
+// │               · langkah status-psikologis · langkah lab · langkah radiologi; rj|ugd kirim-nyeri-kesadaran;
 // │               ugd kirim-kedatangan; ri kirim-observasi-lanjutan; KirimRawatJalanTrait (lama)
 // │ Catatan     : issued WAJIB (10296): diisi dari issued, selain itu = effectiveDateTime
 // └─────────────────────────────────────────────────────────────────────────

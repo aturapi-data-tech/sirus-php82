@@ -9,6 +9,7 @@ use Carbon\Carbon;
 use App\Support\OracleLob;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Support\TaskIdAntrean;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 /**
  * KOMPONEN AKSI Task ID apotek UGD (TaskId6 Masuk Apotek, TaskId7 Keluar Apotek)
@@ -174,8 +175,9 @@ new class extends Component {
         try {
             $waktuSekarang = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
             $message = '';
+            $taskId7Baru = false;   // true hanya bila TaskId7 BARU tercatat di transaksi ini (bukan sudah ada)
 
-            DB::transaction(function () use ($waktuSekarang, &$message) {
+            DB::transaction(function () use ($waktuSekarang, &$message, &$taskId7Baru) {
                 // 1. Lock row dulu
                 $this->lockUGDRow($this->rjNo);
 
@@ -216,12 +218,19 @@ new class extends Component {
                 );
 
                 $message = "Berhasil keluar apotek pada {$waktuSekarang}.";
+                $taskId7Baru = true;
             });
 
             // 7. Notify + dispatch — di luar transaksi
             $this->dispatch('toast', type: 'success', message: $message);
             $this->dispatch('refresh-after-ugd.saved');
             $this->dispatch('refresh-after-apotek.saved'); // refresh list apotek ini → nomor antrian langsung tampil
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): obat diserahkan → resep (pengaman) + Obat Diserahkan.
+            // Hanya saat TaskId7 BARU tercatat — sama dengan RJ.
+            if ($taskId7Baru && !AntreanSatuSehat::jadwalkanPemicuUgd((string) $this->rjNo, 'obat-diserahkan')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim Obat Diserahkan lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

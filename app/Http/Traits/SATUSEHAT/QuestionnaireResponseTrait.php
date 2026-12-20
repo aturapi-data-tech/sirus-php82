@@ -9,7 +9,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               → createQuestionnaireResponse() → POST QuestionnaireResponse
 // │ Menunjuk ke : Patient (subject, source) · Encounter (encounter) · Practitioner (author)
 // │ Urutan kirim: sesudah Encounter (dan resep / MedicationRequest)
-// │ Dipakai oleh: rj|ugd/satu-sehat/⚡kirim-telaah-resep
+// │ Dipakai oleh: Kirim/Rj|Ugd (langkah telaah-resep)
 // └─────────────────────────────────────────────────────────────────────────
 
 /**

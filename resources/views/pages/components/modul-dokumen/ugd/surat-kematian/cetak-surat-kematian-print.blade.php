@@ -112,11 +112,47 @@
                         <td class="py-0.5">:</td>
                         <td class="py-0.5">{{ ($form['tempatMeninggal'] ?? '') ?: '-' }}, {{ $rsName }}</td>
                     </tr>
-                    <tr>
-                        <td class="py-0.5 align-top">Sebab Kematian</td>
-                        <td class="py-0.5 align-top">:</td>
-                        <td class="py-0.5">{{ ($form['sebabKematian'] ?? '') ?: '-' }}</td>
-                    </tr>
+                    @php
+                        // Tampilan SMPK (Lampiran 1). Surat lama tanpa isian SMPK tetap tercetak seperti dulu.
+                        $barisPenyebabCetak = \App\Support\Options\SmpkOptions::barisPenyebabCetak($form);
+                        $isianTambahanCetak = \App\Support\Options\SmpkOptions::isianTambahanCetak($form);
+                    @endphp
+                    @if (\App\Support\Options\SmpkOptions::pakaiTabelPenyebab($form))
+                        <tr>
+                            <td colspan="3" class="pt-1 pb-0.5 font-bold">Penyebab Kematian</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="py-0.5">
+                                <table class="w-full text-[10px] border border-black" cellpadding="2" cellspacing="0">
+                                    <tr>
+                                        <td class="border border-black font-bold w-48">Baris</td>
+                                        <td class="border border-black font-bold">Penyakit / kondisi</td>
+                                        <td class="border border-black font-bold w-32">Selang waktu</td>
+                                    </tr>
+                                    @foreach ($barisPenyebabCetak as $barisCetak)
+                                        <tr>
+                                            <td class="border border-black align-top">{{ $barisCetak['label'] }}</td>
+                                            <td class="border border-black align-top">{{ $barisCetak['penyebab'] }}</td>
+                                            <td class="border border-black align-top">{{ $barisCetak['interval'] ?: '-' }}</td>
+                                        </tr>
+                                    @endforeach
+                                </table>
+                            </td>
+                        </tr>
+                    @else
+                        <tr>
+                            <td class="py-0.5 align-top">Sebab Kematian</td>
+                            <td class="py-0.5 align-top">:</td>
+                            <td class="py-0.5">{{ ($form['sebabKematian'] ?? '') ?: '-' }}</td>
+                        </tr>
+                    @endif
+                    @foreach ($isianTambahanCetak as $labelIsian => $nilaiIsian)
+                        <tr>
+                            <td class="py-0.5 align-top">{{ $labelIsian }}</td>
+                            <td class="py-0.5 align-top">:</td>
+                            <td class="py-0.5">{{ $nilaiIsian }}</td>
+                        </tr>
+                    @endforeach
                     @if (!empty($form['keterangan']))
                         <tr>
                             <td class="py-0.5 align-top">Keterangan</td>

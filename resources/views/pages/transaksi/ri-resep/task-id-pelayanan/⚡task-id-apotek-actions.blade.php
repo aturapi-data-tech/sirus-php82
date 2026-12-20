@@ -9,6 +9,7 @@ use Carbon\Carbon;
 use App\Support\OracleLob;
 use App\Support\LogText;
 use App\Support\TaskIdAntrean;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 /**
  * KOMPONEN AKSI Task ID apotek RI-Resep (TaskId6 Masuk Apotek, TaskId7 Keluar
@@ -157,8 +158,9 @@ new class extends Component {
         try {
             $waktuSekarang = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
             $message = '';
+            $riHdrNoTaskId7Baru = '';
 
-            DB::transaction(function () use ($waktuSekarang, &$message) {
+            DB::transaction(function () use ($waktuSekarang, &$message, &$riHdrNoTaskId7Baru) {
                 $sls = DB::table('imtxn_slshdrs')->where('sls_no', $this->slsNo)->lockForUpdate()->first();
                 if (!$sls) {
                     throw new \RuntimeException('Resep tidak ditemukan.');
@@ -182,10 +184,17 @@ new class extends Component {
                 $this->mirrorTaskId7((int) $sls->rihdr_no, $this->slsNo, $waktuSekarang);
 
                 $message = "Berhasil keluar apotek pada {$waktuSekarang}.";
+                $riHdrNoTaskId7Baru = (string) $sls->rihdr_no;
             });
 
             $this->dispatch('toast', type: 'success', message: $message);
             $this->dispatch('ri-resep-refresh-after-antrian.saved');
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): obat satu lembar diserahkan → resep (pengaman) + Obat
+            // Diserahkan RI. Hanya saat TaskId7 BARU tercatat — sama dengan RJ/UGD.
+            if ($riHdrNoTaskId7Baru !== '' && !AntreanSatuSehat::jadwalkanPemicuRi($riHdrNoTaskId7Baru, 'obat-diserahkan')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim Obat Diserahkan lewat tombol SATUSEHAT di modal RI.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

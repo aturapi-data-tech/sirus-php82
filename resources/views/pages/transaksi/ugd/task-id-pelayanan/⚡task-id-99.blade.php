@@ -1,0 +1,118 @@
+<?php
+
+use Livewire\Attributes\Authorize;
+use Livewire\Component;
+use Livewire\Attributes\On;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
+use App\Support\TaskIdAntrean;
+use App\Services\SatuSehat\AntreanSatuSehat;
+
+/**
+ * KOMPONEN AKSI Batal kunjungan UGD (TaskId99) — padanan task-id-99 RJ.
+ *
+ * Konsep sama dengan RJ (keputusan user 2026-12-20): Task 99 = patokan batal kunjungan untuk SATUSEHAT;
+ * Batal Transaksi di kasir UGD hanya administrasi (bisa dikembalikan F → A). Bedanya: UGD tidak lapor
+ * ke Antrean BPJS, jadi Task 99 UGD hanya stempel waktu — tanpa panggilan BPJS.
+ *
+ * Di-mount SEKALI sebagai sibling di daftar-ugd; tombol Batal tiap baris memicu via
+ * $dispatch('task-id-batal-proses-ugd', { rjNo }).
+ */
+new class extends Component {
+    use EmrUGDTrait;
+
+    public ?int $rjNo = null;
+
+    #[On('task-id-batal-proses-ugd')]
+    #[Authorize('ugd.daftar.batalTaskId99')]
+    public function proses(int $rjNo): void
+    {
+        $this->rjNo = $rjNo;
+        $this->prosesTaskId99Ugd();
+    }
+
+    /* ===============================
+     | PROSES TASK ID 99 UGD (Batal Kunjungan)
+     |
+     | 1. Guard rjNo + data kosong
+     | 2. Guard: dokter sudah memeriksa (padanan TaskId4/5 RJ = pasien sudah dilayani)
+     | 3. Set taskId99 bila belum ada (stempel tak pernah ditimpa)
+     | 4. lockUGDRow + patch hanya key taskIdPelayanan + log — ATOMIK
+     | 5. Encounter SATUSEHAT terkirim → antrean (dibatalkan / cancelled)
+    =============================== */
+    #[Authorize('ugd.daftar.batalTaskId99')]
+    public function prosesTaskId99Ugd(): void
+    {
+        if (empty($this->rjNo)) {
+            $this->dispatch('toast', type: 'warning', message: 'Nomor UGD tidak boleh kosong', title: 'Peringatan');
+            return;
+        }
+
+        try {
+            $dataUgd = $this->findDataUGD($this->rjNo);
+            if (empty($dataUgd)) {
+                $this->dispatch('toast', type: 'error', message: 'Data UGD tidak ditemukan', title: 'Error');
+                return;
+            }
+
+            $waktuPemeriksaanDokter = trim((string) ($dataUgd['perencanaan']['pengkajianMedis']['waktuPemeriksaan'] ?? ''));
+            if ($waktuPemeriksaanDokter !== '') {
+                $this->dispatch('toast', type: 'error', message: "Tidak dapat membatalkan kunjungan karena dokter sudah memeriksa ({$waktuPemeriksaanDokter})", title: 'Gagal');
+                return;
+            }
+
+            $sudahTercatat = TaskIdAntrean::waktuTask99($dataUgd) !== '';
+            if ($sudahTercatat) {
+                $this->dispatch('toast', type: 'warning', message: "TaskId99 sudah tercatat: {$dataUgd['taskIdPelayanan']['taskId99']}", title: 'Info');
+            }
+
+            $encounterSatuSehatAda = false;
+            DB::transaction(function () use (&$encounterSatuSehatAda) {
+                $this->lockUGDRow($this->rjNo);
+
+                // Baca ulang sesudah lock — patch hanya key taskIdPelayanan.
+                $dataUgdTerkini = $this->findDataUGD($this->rjNo) ?? [];
+                if (empty($dataUgdTerkini)) {
+                    throw new \RuntimeException('Data UGD tidak ditemukan saat akan disimpan.');
+                }
+                $dataUgdTerkini['taskIdPelayanan'] ??= [];
+                if (TaskIdAntrean::waktuTask99($dataUgdTerkini) === '') {
+                    $dataUgdTerkini['taskIdPelayanan']['taskId99'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+                }
+                $this->updateJsonUGD($this->rjNo, $dataUgdTerkini);
+
+                // Log WAJIB sesudah lockUGDRow — appendAdminLogUGD membaca lalu menulis ulang JSON yang sama.
+                $this->appendAdminLogUGD($this->rjNo, TaskIdAntrean::keterangan(99, $dataUgdTerkini['taskIdPelayanan']['taskId99'], null, 'Batal kunjungan UGD'));
+                $encounterSatuSehatAda = !empty($dataUgdTerkini['satusehat']['encounterId']);
+            });
+
+            if (!$sudahTercatat) {
+                $this->dispatch('toast', type: 'success', message: 'Kunjungan UGD dibatalkan (Task 99).', title: 'Berhasil');
+            }
+
+            // SATUSEHAT: Encounter yang sudah terkirim ikut dibatalkan (cancelled) lewat antrean; belum terkirim =
+            // tidak ada yang dikirim. Antrean mati → kartu Encounter tampil kuning "Perlu dibatalkan".
+            if ($encounterSatuSehatAda && !AntreanSatuSehat::jadwalkanKirimUgd((string) $this->rjNo, 'encounter')) {
+                $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tak terjangkau — batalkan Encounter lewat kartu SATUSEHAT UGD.', title: 'SATUSEHAT');
+            }
+
+            $this->dispatch('refresh-after-ugd.saved');
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage(), title: 'Error');
+        } catch (\Exception $e) {
+            $this->dispatch('toast', type: 'error', message: 'Terjadi kesalahan: ' . $e->getMessage(), title: 'Error');
+        }
+    }
+};
+?>
+
+{{-- Indikator proses global (tombol Batal ada di baris daftar-ugd). --}}
+<div wire:key="task-id-99-ugd-host">
+    <div wire:loading wire:target="proses, prosesTaskId99Ugd"
+        class="fixed bottom-4 right-4 z-50 flex items-center gap-2 px-4 py-2.5 text-sm font-medium
+               text-white bg-rose-600 rounded-xl shadow-lg dark:bg-rose-500">
+        <x-loading />
+        Membatalkan kunjungan…
+    </div>
+</div>

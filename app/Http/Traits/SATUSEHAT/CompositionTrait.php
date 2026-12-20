@@ -10,7 +10,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Menunjuk ke : Patient (subject) · Practitioner (author, attester) · Organization
 // │               (custodian) · Encounter (encounter) · resource kunjungan (section.entry)
 // │ Urutan kirim: PALING AKHIR, sesudah Encounter `finished`
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-resume-medis
+// │ Dipakai oleh: langkah resume-medis RJ/UGD/RI (Kirim/*)
 // │ Terminologi : G01CompositionResumeMedis (susunan section per jalur)
 // └─────────────────────────────────────────────────────────────────────────
 

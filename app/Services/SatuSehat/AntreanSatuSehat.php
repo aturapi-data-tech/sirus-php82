@@ -6,13 +6,20 @@ namespace App\Services\SatuSehat;
 // │ Peta        : — (pintu pemicu → antrean)
 // │ Arah data   : titik alur pelayanan (mis. TaskId4 RJ) → jadwalkanKirimRj() → job KirimSatuSehatRj (Redis)
 // │               titik alur bertahap (TTD Dokter, Simpan Coding, hasil lab, …) → jadwalkanPemicuRj() → PEMICU_RJ
+// │               UGD: jadwalkanKirimUgd() / jadwalkanPemicuUgd() → PEMICU_UGD → job KirimSatuSehatUgd
+// │               RI : jadwalkanKirimRi() (CPPT, observasi, penilaian, edukasi, diagnosa — hanya bila Encounter RI ada)
+// │                    / jadwalkanPemicuRi() → PEMICU_RI (TTD Pengkajian Awal/Dokter, Coding, lab, radiologi,
+// │                    TaskId7 per lembar, Kasir Pulang) → job KirimSatuSehatRi
 // │ Catatan     : TIDAK PERNAH melempar. SATUSEHAT_QUEUE_REDIS=false = tidak menaruh apa pun (tak konek Redis).
 // │               Redis tak terjangkau = dicatat di log + RSTXN_SATUSEHAT_KIRIMS (GAGAL, muncul di tab Status
 // │               Kirim) dan mengembalikan false → pemanggil menampilkan toast. Simpan petugas tetap berhasil.
 // └─────────────────────────────────────────────────────────────────────────
 
 use App\Jobs\SatuSehat\KirimSatuSehatRj;
+use App\Jobs\SatuSehat\KirimSatuSehatUgd;
+use App\Jobs\SatuSehat\KirimSatuSehatRi;
 use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
+use App\Support\AnamnesaRi;
 use App\Support\EresepJson;
 use App\Support\Terminologi\C10AllergyIntoleranceSnomed;
 use Illuminate\Support\Facades\Log;
@@ -30,9 +37,31 @@ final class AntreanSatuSehat
      */
     public static function jadwalkanKirimRj(string $rjNo, string $langkahKirim, int $tundaDetik = 0): bool
     {
+        return self::jadwalkanKirim('RJ', $rjNo, $langkahKirim, $tundaDetik);
+    }
+
+    /**
+     * Padanan jadwalkanKirimRj() untuk kunjungan UGD (job KirimSatuSehatUgd, langkah DaftarLangkahKirim::UGD).
+     *
+     * @return bool false = gagal ditaruh ke Redis (sudah dicatat ke tabel status); true = ditaruh / sengaja tak dipakai.
+     */
+    public static function jadwalkanKirimUgd(string $rjNo, string $langkahKirim, int $tundaDetik = 0): bool
+    {
+        return self::jadwalkanKirim('UGD', $rjNo, $langkahKirim, $tundaDetik);
+    }
+
+    /** Padanan untuk kunjungan RI (job KirimSatuSehatRi, langkah DaftarLangkahKirim::RI). $riHdrNo = rihdr_no. */
+    public static function jadwalkanKirimRi(string $riHdrNo, string $langkahKirim, int $tundaDetik = 0): bool
+    {
+        return self::jadwalkanKirim('RI', $riHdrNo, $langkahKirim, $tundaDetik);
+    }
+
+    /** Inti jadwalkanKirimRj/Ugd/Ri — satu jalur, satu job per jalur. */
+    private static function jadwalkanKirim(string $jalur, string $rjNo, string $langkahKirim, int $tundaDetik): bool
+    {
         try {
-            if (!DaftarLangkahKirim::ada('RJ', $langkahKirim)) {
-                Log::warning("SATUSEHAT antrean: langkah RJ tidak dikenal '{$langkahKirim}' (RJ {$rjNo}) — tidak ditaruh.");
+            if (!DaftarLangkahKirim::ada($jalur, $langkahKirim)) {
+                Log::warning("SATUSEHAT antrean: langkah {$jalur} tidak dikenal '{$langkahKirim}' ({$jalur} {$rjNo}) — tidak ditaruh.");
 
                 return true;
             }
@@ -42,14 +71,25 @@ final class AntreanSatuSehat
 
             // Satu pernyataan, tanpa variabel: PendingDispatch baru menaruh ke Redis saat objeknya
             // dihancurkan — harus terjadi DI DALAM try ini supaya Redis mati tetap tertangkap.
-            KirimSatuSehatRj::dispatch($rjNo, $langkahKirim)
-                ->delay($tundaDetik > 0 ? now()->addSeconds($tundaDetik) : null);
+            // Cabang per jalur ditulis eksplisit (bukan nama kelas dirakit) — jalur lain tak punya job.
+            if ($jalur === 'RJ') {
+                KirimSatuSehatRj::dispatch($rjNo, $langkahKirim)
+                    ->delay($tundaDetik > 0 ? now()->addSeconds($tundaDetik) : null);
+            }
+            if ($jalur === 'UGD') {
+                KirimSatuSehatUgd::dispatch($rjNo, $langkahKirim)
+                    ->delay($tundaDetik > 0 ? now()->addSeconds($tundaDetik) : null);
+            }
+            if ($jalur === 'RI') {
+                KirimSatuSehatRi::dispatch($rjNo, $langkahKirim)
+                    ->delay($tundaDetik > 0 ? now()->addSeconds($tundaDetik) : null);
+            }
 
             return true;
         } catch (\Throwable $exception) {
             // Redis/Horizon mati atau bermasalah: jangan gagalkan pekerjaan petugas — catat supaya tampil di Status Kirim.
-            Log::warning("SATUSEHAT antrean: RJ:{$rjNo}:{$langkahKirim} GAGAL ditaruh — " . rtrim($exception->getMessage(), ".") . ". Kirim lewat tombol modal.");
-            StatusKirimSatuSehat::tandaiGagalAkhir('RJ', $rjNo, $langkahKirim, 'Antrean (Redis) tidak terjangkau - kirim manual.');
+            Log::warning("SATUSEHAT antrean: {$jalur}:{$rjNo}:{$langkahKirim} GAGAL ditaruh — " . rtrim($exception->getMessage(), ".") . ". Kirim lewat tombol modal.");
+            StatusKirimSatuSehat::tandaiGagalAkhir($jalur, $rjNo, $langkahKirim, 'Antrean (Redis) tidak terjangkau - kirim manual.');
 
             return false;
         }
@@ -66,7 +106,7 @@ final class AntreanSatuSehat
         // Dokter mengesahkan rekam medis (TTD biasa & TTD atas nama dokter).
         'ttd-dokter' => [
             'observation', 'head-to-toe', 'nyeri-kesadaran', 'penilaian', 'status-psikologis', 'riwayat-perjalanan',
-            'procedure', 'clinical-impression', 'prognosis', 'rencana-tindak-lanjut', 'kondisi-pulang', 'medication-request',
+            'procedure', 'clinical-impression', 'prognosis', 'rencana-rawat', 'rencana-tindak-lanjut', 'kondisi-pulang', 'medication-request',
             // "Tidak ada alergi" (716186003) tidak butuh Coding — jangan menunggu Simpan Coding yang belum tentu terjadi.
             'allergy',
         ],
@@ -79,6 +119,70 @@ final class AntreanSatuSehat
         'telaah-resep' => ['telaah-resep'],
         // Resep ikut ditaruh sebagai pengaman: dispense menunjuk MedicationRequest-nya.
         'obat-diserahkan' => ['medication-request', 'medication-dispense'],
+    ];
+
+    /**
+     * PEMICU UGD → langkah yang ditaruh. Prinsip sama dengan PEMICU_RJ, hanya nama langkah UGD
+     * (UGD tak punya prognosis/keluhan-penyerta; punya kedatangan, perencanaan-pulang, pemberian-obat).
+     * UGD tak punya TaskId4/TaskId5: Encounter ditaruh lewat pengaman (encounterId kosong) di pemicu mana pun
+     * — paling awal saat TTD Screening (triase); Condition ikut TTD Dokter bila diagnosa sudah ada, dan
+     * tambah ICD-10 di EMR Diagnosa memakai jadwalkanKirimUgd('condition', 180) langsung.
+     * Lab/radiologi/laporan-operasi/permintaan-rawat-inap: langkah yang belum terdaftar di DaftarLangkahKirim::UGD
+     * dilewati diam-diam (log) sampai didaftarkan.
+     * Finish Encounter & Resume Medis SENGAJA tidak ada di sini (sama dengan RJ: manual).
+     */
+    public const PEMICU_UGD = [
+        // Perawat/dokter menandatangani Screening (instrumen triase) — pasien datang & ditriase.
+        'ttd-screening' => ['kedatangan'],
+        // Dokter mengesahkan rekam medis UGD (TTD biasa & TTD atas nama dokter).
+        'ttd-dokter' => [
+            'kedatangan', 'condition', 'observation', 'head-to-toe', 'nyeri-kesadaran', 'penilaian', 'status-psikologis',
+            'riwayat-perjalanan', 'procedure', 'clinical-impression', 'rencana-rawat', 'rencana-tindak-lanjut', 'perencanaan-pulang',
+            'kondisi-pulang', 'medication-request', 'pemberian-obat',
+            // "Tidak ada alergi" (716186003) tidak butuh Coding — jangan menunggu Simpan Coding yang belum tentu terjadi.
+            'allergy',
+        ],
+        // Kode SNOMED/KFA baru terpasang lewat layar Coding UGD — keluhan/riwayat/alergi menunggu ini.
+        'simpan-coding' => [
+            'chief-complaint', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'allergy',
+        ],
+        'hasil-lab' => ['lab'],
+        'bacaan-radiologi' => ['radiologi'],
+        'telaah-resep' => ['telaah-resep'],
+        // Resep ikut ditaruh sebagai pengaman: dispense menunjuk MedicationRequest-nya.
+        'obat-diserahkan' => ['medication-request', 'medication-dispense'],
+    ];
+
+    /**
+     * PEMICU RI → langkah yang ditaruh. Prinsip sama dengan PEMICU_RJ/UGD (kejadian saat bagian EMR-nya SAH), tapi
+     * rawat inap tak punya satu momen "TTD Dokter": pengesahannya per bagian — TTD Pengkajian Awal (perawat), TTD
+     * Pengkajian Dokter (DPJP), Simpan Coding, hasil lab H, bacaan radiologi TTD-E, TaskId7 per lembar resep, dan
+     * Kasir Pulang (exitDate tercatat = rawat inap selesai → isian penutup + sapuan semua isian berjalan).
+     * Isian berjalan selama dirawat (CPPT, observasi, penilaian, edukasi, tambah ICD-10/ICD-9) memakai
+     * jadwalkanKirimRi() langsung dari layarnya, hanya bila Encounter RI sudah ada.
+     * Encounter pengaman (encounterId kosong) didahulukan + EpisodeOfCare (episodeOfCareId kosong) menyusul.
+     * Finish Encounter / Finish Episode & Resume Medis SENGAJA tidak ada di sini (sama dengan RJ/UGD: manual).
+     */
+    public const PEMICU_RI = [
+        // Perawat menandatangani Pengkajian Awal RI — tanda vital awal + status emosional.
+        'ttd-pengkajian-awal' => ['observation', 'status-psikologis'],
+        // DPJP menandatangani Pengkajian Dokter RI — pemeriksaan fisik, riwayat perjalanan penyakit, rencana diet,
+        // diagnosa yang sudah ada, dan alergi bila tak butuh Coding ("Tidak ada alergi" = 716186003).
+        'ttd-pengkajian-dokter' => ['condition', 'head-to-toe', 'riwayat-perjalanan', 'diet', 'allergy'],
+        // Kode SNOMED/KFA baru terpasang lewat layar Coding SATUSEHAT RI — keluhan/riwayat/alergi menunggu ini.
+        'simpan-coding' => [
+            'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'allergy',
+        ],
+        'hasil-lab' => ['lab'],
+        'bacaan-radiologi' => ['radiologi'],
+        // TaskId7 satu lembar resep. Resep ikut ditaruh sebagai pengaman: dispense menunjuk MedicationRequest-nya.
+        'obat-diserahkan' => ['medication-request', 'medication-dispense'],
+        // Kasir memproses pulang (exitDate tercatat): penutup rawat inap + sapuan isian berjalan yang belum terkirim
+        // (mis. Encounter baru dibuat sesudah entri ditulis). Worker hanya mengirim yang belum terkirim / berubah.
+        'pasien-pulang' => [
+            'condition', 'procedure', 'observation', 'observasi-lanjutan', 'cppt', 'penilaian', 'edukasi', 'medication-request',
+            'prognosis', 'perencanaan-pulang', 'rencana-tindak-lanjut', 'kondisi-pulang',
+        ],
     ];
 
     /** Jeda sesudah Encounter pengaman — Encounter harus sudah jadi sebelum resource lain menunjuknya. */
@@ -100,8 +204,40 @@ final class AntreanSatuSehat
      */
     public static function jadwalkanPemicuRj(string $rjNo, string $pemicu): bool
     {
-        if (!isset(self::PEMICU_RJ[$pemicu])) {
-            Log::warning("SATUSEHAT antrean: pemicu RJ tidak dikenal '{$pemicu}' (RJ {$rjNo}) — tidak ditaruh.");
+        return self::jadwalkanPemicu('RJ', self::PEMICU_RJ, $rjNo, $pemicu);
+    }
+
+    /**
+     * Padanan jadwalkanPemicuRj() untuk UGD (PEMICU_UGD). Aturan sama: Encounter pengaman didahulukan bila
+     * encounterId kosong, langkah opsional hanya bila datanya ada, tidak memeriksa "sudah terkirim".
+     *
+     * @return bool false = Redis tak terjangkau (langkah pertama sudah dicatat ke tabel status) → pemanggil toast.
+     */
+    public static function jadwalkanPemicuUgd(string $rjNo, string $pemicu): bool
+    {
+        return self::jadwalkanPemicu('UGD', self::PEMICU_UGD, $rjNo, $pemicu);
+    }
+
+    /**
+     * Padanan jadwalkanPemicuRj() untuk RI (PEMICU_RI). Aturan sama; tambahan RI: EpisodeOfCare ikut ditaruh
+     * sesudah Encounter pengaman bila episodeOfCareId masih kosong.
+     *
+     * @return bool false = Redis tak terjangkau (langkah pertama sudah dicatat ke tabel status) → pemanggil toast.
+     */
+    public static function jadwalkanPemicuRi(string $riHdrNo, string $pemicu): bool
+    {
+        return self::jadwalkanPemicu('RI', self::PEMICU_RI, $riHdrNo, $pemicu);
+    }
+
+    /**
+     * Inti jadwalkanPemicuRj/Ugd/Ri.
+     *
+     * @param  array<string, list<string>> $daftarPemicu PEMICU_RJ / PEMICU_UGD / PEMICU_RI
+     */
+    private static function jadwalkanPemicu(string $jalur, array $daftarPemicu, string $rjNo, string $pemicu): bool
+    {
+        if (!isset($daftarPemicu[$pemicu])) {
+            Log::warning("SATUSEHAT antrean: pemicu {$jalur} tidak dikenal '{$pemicu}' ({$jalur} {$rjNo}) — tidak ditaruh.");
 
             return true;
         }
@@ -110,17 +246,21 @@ final class AntreanSatuSehat
         }
 
         try {
-            $dataKunjungan = DaftarLangkahKirim::sumberData('RJ')->baca($rjNo);
+            $dataKunjungan = DaftarLangkahKirim::sumberData($jalur)->baca($rjNo);
         } catch (\Throwable $exception) {
             // Data tak terbaca: taruh semua, worker yang akan menolak dengan pesan yang jelas.
             $dataKunjungan = null;
         }
 
         $langkahList = array_values(array_filter(
-            self::PEMICU_RJ[$pemicu],
-            fn(string $langkahKirim) => $dataKunjungan === null || self::adaDataLangkah($langkahKirim, $dataKunjungan, $pemicu),
+            $daftarPemicu[$pemicu],
+            fn(string $langkahKirim) => $dataKunjungan === null || self::adaDataLangkah($jalur, $langkahKirim, $dataKunjungan, $pemicu),
         ));
         $jedaDetik = 0;
+        // RI: EpisodeOfCare menunjuk Encounter RI → ditaruh sesudah jeda bersama langkah lain (prasyarat ditunggu worker).
+        if ($jalur === 'RI' && ($dataKunjungan === null || blank($dataKunjungan['satusehat']['episodeOfCareId'] ?? ''))) {
+            array_unshift($langkahList, 'episode');
+        }
         if ($dataKunjungan === null || blank($dataKunjungan['satusehat']['encounterId'] ?? '')) {
             array_unshift($langkahList, 'encounter');
             $jedaDetik = self::JEDA_SESUDAH_ENCOUNTER;
@@ -128,7 +268,7 @@ final class AntreanSatuSehat
 
         foreach ($langkahList as $langkahKirim) {
             $tundaDetik = $langkahKirim === 'encounter' ? 0 : $jedaDetik + (self::JEDA_TAMBAHAN[$langkahKirim] ?? 0);
-            if (!self::jadwalkanKirimRj($rjNo, $langkahKirim, $tundaDetik)) {
+            if (!self::jadwalkanKirim($jalur, $rjNo, $langkahKirim, $tundaDetik)) {
                 // Redis mati: berhenti — mencoba langkah berikutnya hanya menambah tunggu koneksi.
                 return false;
             }
@@ -138,8 +278,12 @@ final class AntreanSatuSehat
     }
 
     /** Data opsional: tak ada isinya = langkah memang tak perlu dikirim (bukan kekurangan EMR). */
-    private static function adaDataLangkah(string $langkahKirim, array $dataKunjungan, string $pemicu): bool
+    private static function adaDataLangkah(string $jalur, string $langkahKirim, array $dataKunjungan, string $pemicu): bool
     {
+        if ($jalur === 'RI') {
+            return self::adaDataLangkahRi($langkahKirim, $dataKunjungan, $pemicu);
+        }
+
         return match ($langkahKirim) {
             // Di TTD Dokter alergi hanya ditaruh bila sudah bisa dikirim tanpa Coding. "Ya" tanpa alergen tetap
             // ditaruh saat Simpan Coding — di sana penolakannya (alergen belum diisi) memang perlu terlihat.
@@ -147,8 +291,53 @@ final class AntreanSatuSehat
             'procedure' => !empty($dataKunjungan['procedure']),
             'clinical-impression' => !empty($dataKunjungan['diagnosis']),
             'medication-request', 'medication-dispense' => EresepJson::adaObat($dataKunjungan),
+            // Hanya dipakai PEMICU_UGD (RJ menaruh condition lewat jadwalkanKirimRj langsung). Tanpa ICD-10 → langkah
+            // Condition UGD gagal data; tak ada diagnosa sama sekali = belum waktunya, bukan kekurangan.
+            'condition' => !empty($dataKunjungan['diagnosis']),
+            'pemberian-obat' => !empty($dataKunjungan['observasi']['obatDanCairan']['pemberianObatDanCairan']),
+            'rencana-rawat' => trim((string) ($dataKunjungan['perencanaan']['terapi']['terapi'] ?? '')) !== '',
+            'persalinan' => !empty($dataKunjungan['laporanPersalinanUGD']),
+            'bayi-baru-lahir' => !empty($dataKunjungan['pengkajianAwalBayiUGD']),
+            'smpk' => !empty($dataKunjungan['suratKematianUGD']['isFinal']),
             default => true,
         };
+    }
+
+    /**
+     * Padanan adaDataLangkah() untuk JSON RI (datadaftarri_json). Langkah yang tanpa datanya melempar gagal DATA
+     * (CPPT, penilaian, diet, diagnosa, tindakan, resep) hanya ditaruh bila isinya ada; langkah yang sudah
+     * mengembalikan DILEWATI sendiri (observasi lanjutan, prognosis, edukasi kosong, …) dibiarkan.
+     */
+    private static function adaDataLangkahRi(string $langkahKirim, array $dataKunjunganRi, string $pemicu): bool
+    {
+        return match ($langkahKirim) {
+            'allergy' => $pemicu !== 'ttd-pengkajian-dokter' || self::alergiSiapTanpaCodingRi($dataKunjunganRi),
+            // ConditionRi membaca rstxn_ridtls; node diagnosis JSON = cerminannya (syncDiagnosaJson EMR Diagnosa RI).
+            'condition' => !empty($dataKunjunganRi['diagnosis']),
+            'procedure' => !empty($dataKunjunganRi['procedure']),
+            'medication-request', 'medication-dispense' => EresepJson::adaObat($dataKunjunganRi),
+            'cppt' => !empty($dataKunjunganRi['cppt']),
+            'penilaian' => !empty($dataKunjunganRi['penilaian']['resikoJatuh']) || !empty($dataKunjunganRi['penilaian']['gizi']),
+            'edukasi' => !empty($dataKunjunganRi['edukasiPasienTerintegrasi']),
+            'diet' => trim((string) ($dataKunjunganRi['pengkajianDokter']['rencana']['diet'] ?? '')) !== '',
+            default => true,
+        };
+    }
+
+    /**
+     * Alergi RI (Pengkajian Dokter) siap dikirim tanpa Coding: "Tidak ada alergi", atau "Ya" yang alergennya
+     * sudah terisi (kode tunggal / daftar Coding). Belum diisi sama sekali → tidak ditaruh (langkahnya DILEWATI).
+     */
+    private static function alergiSiapTanpaCodingRi(array $dataKunjunganRi): bool
+    {
+        $alergiPasien = AnamnesaRi::alergi($dataKunjunganRi);
+        if ($alergiPasien === null) {
+            return false;
+        }
+
+        return $alergiPasien['adaAlergi'] !== 'Ya'
+            || trim($alergiPasien['snomedCode']) !== ''
+            || !empty(AnamnesaRi::koding($dataKunjunganRi, 'alergi')['alergenList'] ?? []);
     }
 
     /** "Tidak ada alergi" (kode dipaksa 716186003 oleh normalisasi) atau "Ya" yang alergennya sudah terisi. */

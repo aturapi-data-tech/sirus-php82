@@ -9,7 +9,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               → createCarePlanPemulangan() → POST CarePlan
 // │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (author)
 // │ Urutan kirim: sesudah Encounter
-// │ Dipakai oleh: ugd|ri/satu-sehat/⚡kirim-perencanaan-pulang
+// │ Dipakai oleh: langkah perencanaan-pulang UGD/RI (Kirim/*)
 // │ Catatan     : RJ belum memakai (ceklis C6); activity selalu `detail`, bukan `reference`
 // └─────────────────────────────────────────────────────────────────────────
 

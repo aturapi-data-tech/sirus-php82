@@ -9,7 +9,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               → createFamilyMemberHistory() → POST FamilyMemberHistory
 // │ Menunjuk ke : Patient (patient)
 // │ Urutan kirim: bebas (tidak menunjuk Encounter)
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-riwayat-keluarga
+// │ Dipakai oleh: langkah riwayat-keluarga RJ/UGD/RI (Kirim/*)
 // └─────────────────────────────────────────────────────────────────────────
 
 use App\Support\RiwayatPenyakitKeluarga;

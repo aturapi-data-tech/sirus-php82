@@ -12,8 +12,8 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (recorder)
 // │               · ClinicalImpression (stage.assessment, diagnosis akhir)
 // │ Urutan kirim: sesudah Encounter; diagnosis WAJIB ada sebelum Encounter finished (10457)
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-condition, ⚡kirim-chief-complaint,
-// │               ⚡kirim-riwayat-penyakit, ⚡kirim-kondisi-pulang, rj|ri/⚡kirim-keluhan-penyerta
+// │ Dipakai oleh: langkah condition RJ/UGD/RI (Kirim/*), langkah chief-complaint,
+// │               langkah riwayat-penyakit, langkah kondisi-pulang, rj|langkah keluhan-penyerta RI (Kirim/Ri)
 // │ Terminologi : C08ConditionIcd10Im (kode IM dicegah), C09ConditionKondisiPulang
 // │ Catatan     : duplikat (20002) dicari ulang lewat findExistingConditionId()
 // └─────────────────────────────────────────────────────────────────────────

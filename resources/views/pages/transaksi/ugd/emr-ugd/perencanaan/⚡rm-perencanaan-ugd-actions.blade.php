@@ -11,6 +11,7 @@ use App\Support\Options\DischargePlanningOptions;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use Illuminate\Validation\ValidationException;
 
 new class extends Component {
@@ -372,6 +373,12 @@ new class extends Component {
             $this->afterSave($diwakilkanOleh
                 ? 'TTD-E atas nama ' . $drDesc . ' berhasil (perwakilan tercatat di log).'
                 : 'TTD-E berhasil.');
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): rekam medis UGD sudah SAH → isi EMR + diagnosa + resep
+            // + pemberian obat. TTD ulang sesudah Buka Kunci aman: worker hanya mengirim yang belum terkirim / berubah.
+            if (!AntreanSatuSehat::jadwalkanPemicuUgd((string) $this->rjNo, 'ttd-dokter')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

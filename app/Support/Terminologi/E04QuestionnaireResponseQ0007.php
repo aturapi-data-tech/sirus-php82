@@ -6,7 +6,7 @@ namespace App\Support\Terminologi;
 // │ Peta        : 5. Obat → QuestionnaireResponse (Questionnaire Q0007 telaah resep)
 // │ Jalur       : RJ · UGD
 // │ Arah data   : telaahResep (15 butir, diisi apoteker) → item[] QuestionnaireResponse
-// │ Dipakai oleh: rj|ugd/satu-sehat/⚡kirim-telaah-resep, QuestionnaireResponseTrait
+// │ Dipakai oleh: Kirim/Rj|Ugd (langkah telaah-resep), QuestionnaireResponseTrait
 // │ Catatan     : RI belum punya kartu telaah resep (ceklis RI-17)
 // └─────────────────────────────────────────────────────────────────────────
 

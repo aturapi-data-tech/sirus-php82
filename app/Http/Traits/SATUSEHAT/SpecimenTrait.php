@@ -8,7 +8,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Arah data   : order lab dari pemanggil → postSpecimen() POST · getSpecimen() / searchSpecimen() GET
 // │ Menunjuk ke : Patient (subject) · ServiceRequest (request) · Organization (identifier.assigner)
 // │ Urutan kirim: sesudah ServiceRequest lab; sebelum Observation hasil & DiagnosticReport
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-lab
+// │ Dipakai oleh: langkah lab RJ/UGD/RI (Kirim/*)
 // │ Catatan     : jenis sampel dari pemanggil (Lab RJ: App\Support\Terminologi\D01SpecimenJenisLab); collection.method opsional
 // └─────────────────────────────────────────────────────────────────────────
 

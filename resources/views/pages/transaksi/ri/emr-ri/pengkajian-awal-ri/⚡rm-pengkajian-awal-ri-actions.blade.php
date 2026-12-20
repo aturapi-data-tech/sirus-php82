@@ -3,6 +3,7 @@
 
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
@@ -249,17 +250,17 @@ new class extends Component {
     }
 
     #[On('save-rm-pengkajian-awal-ri')]
-    public function save(?string $logKeterangan = null): void
+    public function save(?string $logKeterangan = null): bool
     {
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang, form terkunci.');
-            return;
+            return false;
         }
 
         // Guard role: Dokter tidak boleh simpan Pengkajian Awal Perawat
         if ($this->isReadOnlyByRole) {
             $this->dispatch('toast', type: 'warning', message: 'Hanya Perawat/Admin yang dapat menyimpan Pengkajian Awal Perawat.');
-            return;
+            return false;
         }
 
         try {
@@ -276,11 +277,15 @@ new class extends Component {
                 $this->appendAdminLogRI((int) $this->riHdrNo, $logKeterangan ?? ($isBaru ? 'Buat' : 'Update') . ' Pengkajian Awal RI', 'MR');
             });
             $this->afterSave('Pengkajian Awal berhasil disimpan.');
+
+            return true;
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal: ' . $e->getMessage());
         }
+
+        return false;
     }
 
     public function setPetugasPengkaji(): void
@@ -297,7 +302,13 @@ new class extends Component {
         $this->pengkajianAwal['bagian5CatatanDanTandaTangan']['petugasPengkaji'] = auth()->user()->myuser_name;
         $this->pengkajianAwal['bagian5CatatanDanTandaTangan']['petugasPengkajiCode'] = auth()->user()->myuser_code;
         $this->pengkajianAwal['bagian5CatatanDanTandaTangan']['jamPengkaji'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
-        $this->save();
+        $tersimpan = $this->save();
+
+        // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): Pengkajian Awal SAH → tanda vital awal + status emosional
+        // (Encounter & Episode RI pengaman bila belum ada). TTD ulang sesudah Buka Kunci aman: worker hanya mengirim yang berubah.
+        if ($tersimpan && !AntreanSatuSehat::jadwalkanPemicuRi((string) $this->riHdrNo, 'ttd-pengkajian-awal')) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+        }
     }
 
     /* ===============================

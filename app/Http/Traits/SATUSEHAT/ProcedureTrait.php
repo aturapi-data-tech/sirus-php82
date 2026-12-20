@@ -9,7 +9,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               → createProcedure() POST · updateProcedure() PUT · searchProcedureByPatient() GET
 // │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (performer.actor)
 // │ Urutan kirim: sesudah Encounter
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-procedure; ri kirim-edukasi; KirimRawatJalanTrait (lama)
+// │ Dipakai oleh: langkah procedure RJ/UGD/RI (Kirim/*); langkah edukasi RI; KirimRawatJalanTrait (lama)
 // └─────────────────────────────────────────────────────────────────────────
 
 use Carbon\Carbon;

@@ -30,11 +30,25 @@ new class extends Component {
      * Mengubah urutan di sini berarti mengubah perilaku kirim, bukan tata letak.
      */
     private const URUTAN_KIRIM = [
-        'encounter', 'kedatangan', 'condition', 'observation', 'head-to-toe', 'procedure', 'medication-request',
+        'encounter', 'kedatangan', 'condition', 'observation', 'head-to-toe', 'persalinan', 'bayi-baru-lahir', 'procedure', 'medication-request',
         'chief-complaint', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan',
-        'riwayat-perjalanan', 'allergy', 'medication-dispense', 'pemberian-obat', 'lab', 'radiologi',
+        'riwayat-perjalanan', 'allergy', 'medication-dispense', 'pemberian-obat', 'lab', 'radiologi', 'laporan-operasi',
         'clinical-impression', 'penilaian', 'nyeri-kesadaran', 'status-psikologis', 'telaah-resep',
-        'rencana-tindak-lanjut', 'perencanaan-pulang', 'kondisi-pulang', 'encounter-selesai', 'resume-medis',
+        'rencana-rawat', 'asuhan-keperawatan', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'perencanaan-pulang', 'kondisi-pulang', 'smpk', 'encounter-selesai', 'resume-medis',
+    ];
+
+    /**
+     * Kartu di grid modal (urutan tampil) → nomor bulat di kartu. Semua langkah memakai model langkah
+     * (DaftarLangkahKirim::UGD) lewat kartu umum pages::transaksi.satu-sehat.kartu-kirim; kartu Volt lama
+     * ugd/satu-sehat/⚡kirim-* dihapus 2026-12-20. Kartu penutup (Finish, Resume) di bawah grid.
+     */
+    public const KARTU_GRID = [
+        'encounter' => '1', 'kedatangan' => '2', 'condition' => '3', 'observation' => '4', 'head-to-toe' => '4b', 'persalinan' => '4c', 'bayi-baru-lahir' => '4d',
+        'procedure' => '5', 'medication-request' => '6', 'chief-complaint' => '7', 'riwayat-penyakit' => '8',
+        'riwayat-keluarga' => '9', 'riwayat-pengobatan' => '10', 'riwayat-perjalanan' => '11', 'allergy' => '12',
+        'medication-dispense' => '13', 'pemberian-obat' => '14', 'lab' => '15', 'radiologi' => '16', 'laporan-operasi' => '16b',
+        'clinical-impression' => '17', 'penilaian' => '18', 'nyeri-kesadaran' => '19', 'status-psikologis' => '20',
+        'telaah-resep' => '21', 'rencana-rawat' => '21b', 'asuhan-keperawatan' => '21c', 'rencana-tindak-lanjut' => '22', 'permintaan-rawat-inap' => '22b', 'perencanaan-pulang' => '23', 'kondisi-pulang' => '24', 'smpk' => '24b',
     ];
 
     /** Sisa langkah yang belum dijalankan; kosong = tidak ada rantai berjalan. */
@@ -92,12 +106,8 @@ new class extends Component {
 
         $this->langkahAktif = $langkah;
 
-        if ($langkah === 'encounter-selesai') {
-            $this->dispatch('ss-encounter-ugd.finish', rjNo: $this->rjNo);
-            return;
-        }
-
-        $this->dispatch('ss-' . $langkah . '-ugd.kirim', rjNo: $this->rjNo);
+        // Semua kartu = kartu umum → satu event bersama; hanya kartu langkah ini yang mengirim.
+        $this->dispatch('satusehat.kirim-langkah', jalur: 'UGD', langkah: $langkah, noKunjungan: (string) $this->rjNo);
     }
 
     /**
@@ -108,13 +118,23 @@ new class extends Component {
      * petugas di tengah rantai berjalan.
      */
     #[On('ugd-satu-sehat.langkah-selesai')]
-    public function langkahSelesai(string $langkah): void
+    public function langkahSelesai(string $langkah, bool $berhasil = true): void
     {
         if ($this->langkahAktif === '' || $langkah !== $this->langkahAktif) {
             return;
         }
 
         $this->langkahAktif = '';
+
+        // Encounter gagal → semua langkah lain pasti gagal "Kirim Encounter terlebih dahulu" (pola RJ).
+        // Kartu lama tidak mengirim `berhasil` → dianggap berhasil, perilaku lama tetap.
+        if ($langkah === 'encounter' && !$berhasil) {
+            $this->antrianKirim = [];
+            $this->dispatch('toast', type: 'error', message: 'Kirim Semua dihentikan: Encounter gagal, langkah lain tidak dijalankan. Betulkan penyebabnya lalu Kirim Semua lagi.');
+
+            return;
+        }
+
         $this->jalankanLangkahBerikutnya();
     }
 
@@ -254,61 +274,18 @@ new class extends Component {
                      yang pratinjaunya dibuka memanjang sendiri, tidak ikut menarik tinggi
                      tetangga sebarisnya. --}}
                 <div class="grid items-start max-w-7xl gap-3 mx-auto grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-encounter :rjNo="$rjNo"
-                        wire:key="ss-encounter-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-kedatangan :rjNo="$rjNo"
-                        wire:key="ss-kedatangan-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-condition :rjNo="$rjNo"
-                        wire:key="ss-condition-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-observation :rjNo="$rjNo"
-                        wire:key="ss-observation-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-head-to-toe :rjNo="$rjNo"
-                        wire:key="ss-head-to-toe-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-procedure :rjNo="$rjNo"
-                        wire:key="ss-procedure-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-medication-request :rjNo="$rjNo"
-                        wire:key="ss-medication-request-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-chief-complaint :rjNo="$rjNo"
-                        wire:key="ss-chief-complaint-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-riwayat-penyakit :rjNo="$rjNo"
-                        wire:key="ss-riwayat-penyakit-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-riwayat-keluarga :rjNo="$rjNo"
-                        wire:key="ss-riwayat-keluarga-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-riwayat-pengobatan :rjNo="$rjNo"
-                        wire:key="ss-riwayat-pengobatan-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-riwayat-perjalanan :rjNo="$rjNo"
-                        wire:key="ss-riwayat-perjalanan-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-allergy :rjNo="$rjNo"
-                        wire:key="ss-allergy-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-medication-dispense :rjNo="$rjNo"
-                        wire:key="ss-medication-dispense-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-pemberian-obat :rjNo="$rjNo"
-                        wire:key="ss-pemberian-obat-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-lab :rjNo="$rjNo"
-                        wire:key="ss-lab-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-radiologi :rjNo="$rjNo"
-                        wire:key="ss-radiologi-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-clinical-impression :rjNo="$rjNo"
-                        wire:key="ss-clinical-impression-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-penilaian :rjNo="$rjNo"
-                        wire:key="ss-penilaian-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-nyeri-kesadaran :rjNo="$rjNo"
-                        wire:key="ss-nyeri-kesadaran-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-status-psikologis :rjNo="$rjNo"
-                        wire:key="ss-status-psikologis-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-telaah-resep :rjNo="$rjNo"
-                        wire:key="ss-telaah-resep-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-rencana-tindak-lanjut :rjNo="$rjNo"
-                        wire:key="ss-rencana-tindak-lanjut-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-perencanaan-pulang :rjNo="$rjNo"
-                        wire:key="ss-perencanaan-pulang-ugd-{{ $rjNo ?? 'none' }}" />
-                    <livewire:pages::transaksi.ugd.satu-sehat.kirim-kondisi-pulang :rjNo="$rjNo"
-                        wire:key="ss-kondisi-pulang-ugd-{{ $rjNo ?? 'none' }}" />
+                    @foreach ($this::KARTU_GRID as $langkah => $nomorUrut)
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="UGD" :langkah="$langkah" :nomorUrut="$nomorUrut" :noKunjungan="$rjNo"
+                            wire:key="ss-{{ $langkah }}-ugd-{{ $rjNo ?? 'none' }}" />
+                    @endforeach
 
                     {{-- Resume medis dikirim SESUDAH encounter finished (playbook IGD),
                          jadi kartunya paling bawah. Susunan section IGD beda dari RJ. --}}
-                    <div class="md:col-span-2 xl:col-span-3">
-                        <livewire:pages::transaksi.ugd.satu-sehat.kirim-resume-medis :rjNo="$rjNo"
+                    <div class="md:col-span-2 xl:col-span-3 space-y-3">
+                        {{-- Penutup: status encounter jadi finished. Di UGD tetap ikut Kirim Semua (perilaku lama UGD). --}}
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="UGD" langkah="encounter-selesai" :noKunjungan="$rjNo"
+                            wire:key="ss-encounter-selesai-ugd-{{ $rjNo ?? 'none' }}" />
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="UGD" langkah="resume-medis" nomorUrut="25" :noKunjungan="$rjNo"
                             wire:key="ss-resume-medis-ugd-{{ $rjNo ?? 'none' }}" />
                     </div>
                 </div>

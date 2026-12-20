@@ -17,6 +17,7 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Support\IhsPasienSatuSehat;
+use App\Support\TaskIdAntrean;
 use App\Support\Terminologi\B01EncounterNovelty;
 use Carbon\Carbon;
 
@@ -61,7 +62,7 @@ class EncounterRj extends LangkahKirim
     {
         // Antrean dibatalkan (Task 99) — patokan batal kunjungan untuk SATUSEHAT (status F kasir bisa
         // dikembalikan, Task 99 tidak). Belum terkirim → tak dikirim; sudah terkirim → PUT cancelled.
-        if (self::waktuTask99($konteks->dataKunjungan) !== '') {
+        if (TaskIdAntrean::waktuTask99($konteks->dataKunjungan) !== '') {
             return $this->batalkanLewatTask99($konteks);
         }
 
@@ -151,7 +152,7 @@ class EncounterRj extends LangkahKirim
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '');
-        $waktuTask99 = self::waktuTask99($konteks->dataKunjungan);
+        $waktuTask99 = TaskIdAntrean::waktuTask99($konteks->dataKunjungan);
         if ($waktuTask99 !== '') {
             if ($encounterId === '') {
                 return new KeadaanKartu(bisaDikirim: false, labelTombol: 'Tidak dikirim',
@@ -185,12 +186,6 @@ class EncounterRj extends LangkahKirim
         );
     }
 
-    /** Stempel Task 99 (antrean dibatalkan) kunjungan RJ, '' bila belum. Dipakai juga MesinKirim (pengaman). */
-    public static function waktuTask99(array $dataKunjungan): string
-    {
-        return trim((string) ($dataKunjungan['taskIdPelayanan']['taskId99'] ?? ''));
-    }
-
     /** Task 99: Encounter yang sudah terkirim → GET, tutup riwayat status, status cancelled, PUT (diuji staging 2026-12-19). */
     private function batalkanLewatTask99(KonteksKirim $konteks): HasilKirim
     {
@@ -202,29 +197,7 @@ class EncounterRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Encounter sudah dibatalkan di SATUSEHAT (Task 99).');
         }
 
-        $encounterRjTersimpan = $this->makeRequest('get', "/Encounter/{$encounterId}");
-        if (($encounterRjTersimpan['resourceType'] ?? '') !== 'Encounter') {
-            throw new \RuntimeException("Encounter/{$encounterId} tidak terbaca dari SATUSEHAT — pembatalan ditunda.");
-        }
-        if (($encounterRjTersimpan['status'] ?? '') !== 'cancelled') {
-            // Jam batal = stempel Task 99, dijepit agar tak mendahului riwayat status sebelumnya.
-            $jamBatal = $this->sumberDataRj->tanggal(self::waktuTask99($konteks->dataKunjungan), 'Waktu Task 99');
-            foreach ((array) ($encounterRjTersimpan['statusHistory'] ?? []) as $riwayatStatusEncounter) {
-                $mulaiStatusEncounter = (string) ($riwayatStatusEncounter['period']['start'] ?? '');
-                if ($mulaiStatusEncounter !== '' && Carbon::parse($mulaiStatusEncounter)->greaterThan($jamBatal)) {
-                    $jamBatal = Carbon::parse($mulaiStatusEncounter);
-                }
-            }
-            $waktuBatal = $jamBatal->toIso8601String();
-            unset($encounterRjTersimpan['meta']);
-            foreach ($encounterRjTersimpan['statusHistory'] ?? [] as $urutanRiwayatStatus => $riwayatStatusEncounter) {
-                $encounterRjTersimpan['statusHistory'][$urutanRiwayatStatus]['period']['end'] ??= $waktuBatal;
-            }
-            $encounterRjTersimpan['statusHistory'][] = ['status' => 'cancelled', 'period' => ['start' => $waktuBatal, 'end' => $waktuBatal]];
-            $encounterRjTersimpan['status'] = 'cancelled';
-            $encounterRjTersimpan['period']['end'] = $waktuBatal;
-            $this->makeRequest('put', "/Encounter/{$encounterId}", $encounterRjTersimpan);
-        }
+        $this->batalkanEncounterTerkirim($encounterId, $this->sumberDataRj->tanggal(TaskIdAntrean::waktuTask99($konteks->dataKunjungan), 'Waktu Task 99'));
         $konteks->simpan(['encounterDibatalkan' => now()->format('d/m/Y H:i:s')]);
 
         return HasilKirim::sukses("Encounter {$encounterId} dibatalkan di SATUSEHAT (Task 99).");

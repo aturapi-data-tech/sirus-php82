@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithTtdTelaahPerwakilanTrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrUGDTrait, WithRenderVersioningTrait, WithTtdTelaahPerwakilanTrait;
@@ -201,6 +202,11 @@ new class extends Component {
             $this->incrementVersion('modal-telaah-apotek-ugd');
             $this->dispatch('toast', type: 'success', message: $this->pesanTtdBerhasil('Telaah Resep', $penanggungJawab, $diwakilkanOleh));
             $this->afterSave();
+
+            // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): apoteker mengesahkan telaah → kirim Telaah Resep UGD.
+            if (!AntreanSatuSehat::jadwalkanPemicuUgd((string) $this->rjNo, 'telaah-resep')) {
+                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

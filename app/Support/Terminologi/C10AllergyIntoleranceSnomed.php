@@ -7,7 +7,7 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : anamnesa.alergi (RJ/UGD) · alergi Pengkajian Dokter (RI)
 // │               → "tidak ada alergi" 716186003 atau kategori FHIR alergen
-// │ Dipakai oleh: rj|ugd|ri/satu-sehat/⚡kirim-allergy, coding-anamnesa-rj|ugd|ri,
+// │ Dipakai oleh: langkah allergy RJ/UGD/RI (Kirim/*), coding-anamnesa-rj|ugd|ri,
 // │               rm-anamnesa-ugd, rm-pengkajian-dokter-ri, gizi-ri, cetak rekam medis RJ/UGD
 // │ Catatan     : default "tidak ada alergi" = keputusan user 2026-07-15 (lihat docblock)
 // └─────────────────────────────────────────────────────────────────────────

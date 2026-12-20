@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Carbon\Carbon;
 use Livewire\Attributes\On;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrRJTrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -418,6 +419,14 @@ new class extends Component {
         $this->incrementVersion('modal-asuhan-keperawatan-rj');
         $this->dispatch('refresh-after-rj.saved', tab: 'asuhan');
         $this->dispatch('toast', type: 'success', message: $msg);
+
+        // SATUSEHAT: tiap simpan/hapus entri atau implementasi oleh perawat → langkah asuhan-keperawatan ke antrean
+        // (Goal + CarePlan; entri baru dikirim, berubah di-PUT, dihapus dibatalkan). Jeda 120 dtk: isian beruntun
+        // terkumpul jadi satu kiriman. Hanya bila Encounter sudah terkirim.
+        $encounterSatuSehatAda = !empty(($this->findDataRJ($this->rjNo) ?? [])['satusehat']['encounterId'] ?? null);
+        if ($encounterSatuSehatAda && !AntreanSatuSehat::jadwalkanKirimRj((string) $this->rjNo, 'asuhan-keperawatan', 120)) {
+            $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tidak terjangkau — kirim Asuhan Keperawatan lewat menu Kirim Satu Sehat.');
+        }
     }
 
     private function withRjLock(callable $fn): void

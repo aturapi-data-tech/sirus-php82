@@ -16,6 +16,8 @@ use Carbon\Carbon;
  * CAPAIAN BULANAN — tab di Monitoring Pengiriman SATUSEHAT.
  * Skor kelengkapan/konsistensi (alur Kemenkes, selalu per bulan) + daftar kunjungan harian/bulanan dengan centang per resource.
  * Sumber: node `satusehat` JSON kunjungan (App\Support\SatuSehatMonitor). Tata letak baku Pelayanan RJ.
+ * RJ & UGD: kolom = kelompok langkah model kirim (DaftarLangkahKirim), keadaan dibaca per halaman aktif.
+ * RI: masih 10 resource Kemenkes (belum model langkah).
  */
 new class extends Component {
     use WithPagination;
@@ -105,8 +107,12 @@ new class extends Component {
             'h.reg_no',
             'p.reg_name',
         ];
-        foreach (array_keys(SatuSehatMonitor::RESOURCE) as $resource) {
-            $pilih[] = DB::raw(SatuSehatMonitor::ekspresiTerkirim($this->filterModul, $resource) . " as {$resource}");
+        // UGD memakai kolom kelompok langkah (keadaanLangkah, CLOB dibaca per halaman) — kolom resource Kemenkes
+        // (ekspresi INSTR atas CLOB) tidak dipilih. RJ tetap seperti semula.
+        if ($this->filterModul !== 'UGD') {
+            foreach (array_keys(SatuSehatMonitor::RESOURCE) as $resource) {
+                $pilih[] = DB::raw(SatuSehatMonitor::ekspresiTerkirim($this->filterModul, $resource) . " as {$resource}");
+            }
         }
 
         $query = DB::table($modul['tabel'] . ' as h')
@@ -143,20 +149,25 @@ new class extends Component {
     }
 
     /**
-     * No kunjungan RJ pada tanggal terpilih yang Encounter-nya sudah ada tapi BELUM finished.
-     * Batal (rj_status F) tidak ikut.
+     * No kunjungan RJ / UGD pada tanggal terpilih yang Encounter-nya sudah ada tapi BELUM finished.
+     * Batal (rj_status F) tidak ikut. Satu hari saja (Finish Harian) — INSTR atas CLOB tak dipakai untuk rentang besar.
      *
      * @return list<string>
      */
     private function kunjunganBelumFinish(): array
     {
         [$awalHari, $akhirHari] = $this->rentangTanggal();
+        $tabelKunjungan = ['RJ' => 'rstxn_rjhdrs', 'UGD' => 'rstxn_ugdhdrs'][$this->filterModul] ?? null;
+        $kolomJson = ['RJ' => 'datadaftarpolirj_json', 'UGD' => 'datadaftarugd_json'][$this->filterModul] ?? null;
+        if ($tabelKunjungan === null) {
+            return [];
+        }
 
-        return DB::table('rstxn_rjhdrs')
+        return DB::table($tabelKunjungan)
             ->whereRaw("rj_date >= TO_DATE(?, 'YYYY-MM-DD') AND rj_date < TO_DATE(?, 'YYYY-MM-DD')", [$awalHari->format('Y-m-d'), $akhirHari->format('Y-m-d')])
             ->whereRaw("NVL(rj_status, 'A') <> 'F'")
-            ->whereRaw("INSTR(datadaftarpolirj_json, '\"encounterId\":\"') > 0")
-            ->whereRaw("INSTR(datadaftarpolirj_json, '\"encounterFinished\":true') = 0")
+            ->whereRaw("INSTR({$kolomJson}, '\"encounterId\":\"') > 0")
+            ->whereRaw("INSTR({$kolomJson}, '\"encounterFinished\":true') = 0")
             ->orderBy('rj_no')
             ->pluck('rj_no')
             ->map(fn ($rjNo) => (string) $rjNo)
@@ -164,7 +175,7 @@ new class extends Component {
     }
 
     /**
-     * Kolom tabel RJ = alur kirim RJ kita (26 langkah DaftarLangkahKirim::RJ), dikelompokkan supaya muat
+     * Kolom tabel RJ = alur kirim RJ kita (28 langkah DaftarLangkahKirim::RJ), dikelompokkan supaya muat
      * selebar layar. Urutan = urutan pelayanan. UGD/RI tetap 10 resource Kemenkes (belum model langkah).
      */
     public const KELOMPOK_LANGKAH_RJ = [
@@ -172,10 +183,11 @@ new class extends Component {
         'anamnesa' => ['label' => 'Anamnesa', 'langkah' => ['chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy']],
         'pemeriksaan' => ['label' => 'Pemeriksaan', 'langkah' => ['observation', 'head-to-toe', 'nyeri-kesadaran', 'penilaian', 'status-psikologis']],
         'diagnosa' => ['label' => 'Diagnosa', 'langkah' => ['condition']],
-        'tindakan' => ['label' => 'Tindakan', 'langkah' => ['procedure']],
+        'tindakan' => ['label' => 'Tindakan', 'langkah' => ['procedure', 'laporan-operasi']],
         'laborat' => ['label' => 'Laborat', 'langkah' => ['lab']],
         'radiologi' => ['label' => 'Radiologi', 'langkah' => ['radiologi']],
-        'asesmen' => ['label' => 'Asesmen & Rencana', 'langkah' => ['clinical-impression', 'prognosis', 'rencana-tindak-lanjut', 'kondisi-pulang']],
+        'asesmen' => ['label' => 'Asesmen & Rencana', 'langkah' => ['clinical-impression', 'prognosis', 'rencana-rawat', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'kondisi-pulang']],
+        'keperawatan' => ['label' => 'Asuhan Keperawatan', 'langkah' => ['asuhan-keperawatan']],
         'resep' => ['label' => 'Resep', 'langkah' => ['medication-request']],
         'telaah' => ['label' => 'Telaah Resep', 'langkah' => ['telaah-resep']],
         'obat' => ['label' => 'Obat Diserahkan', 'langkah' => ['medication-dispense']],
@@ -184,7 +196,61 @@ new class extends Component {
     ];
 
     /**
-     * Keadaan tiap langkah RJ untuk kunjungan di HALAMAN AKTIF saja (CLOB dibaca per halaman, bukan sebulan):
+     * Kolom tabel UGD = alur kirim UGD (DaftarLangkahKirim::UGD), urutan pelayanan IGD. Langkah yang belum
+     * terdaftar di DaftarLangkahKirim::UGD tidak dihitung (kelompok kosong disembunyikan) — lihat kelompokLangkahAktif().
+     */
+    public const KELOMPOK_LANGKAH_UGD = [
+        'kunjungan' => ['label' => 'Kunjungan & Triase', 'langkah' => ['encounter', 'kedatangan']],
+        'anamnesa' => ['label' => 'Anamnesa', 'langkah' => ['chief-complaint', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy']],
+        'pemeriksaan' => ['label' => 'Pemeriksaan', 'langkah' => ['observation', 'head-to-toe', 'nyeri-kesadaran', 'penilaian', 'status-psikologis']],
+        'kebidanan' => ['label' => 'Persalinan & Bayi', 'langkah' => ['persalinan', 'bayi-baru-lahir']],
+        'diagnosa' => ['label' => 'Diagnosa', 'langkah' => ['condition']],
+        'tindakan' => ['label' => 'Tindakan', 'langkah' => ['procedure', 'laporan-operasi']],
+        'laborat' => ['label' => 'Laborat', 'langkah' => ['lab']],
+        'radiologi' => ['label' => 'Radiologi', 'langkah' => ['radiologi']],
+        'asesmen' => ['label' => 'Asesmen & Rencana', 'langkah' => ['clinical-impression', 'rencana-rawat', 'rencana-tindak-lanjut', 'perencanaan-pulang', 'permintaan-rawat-inap', 'kondisi-pulang']],
+        'keperawatan' => ['label' => 'Asuhan Keperawatan', 'langkah' => ['asuhan-keperawatan']],
+        'resep' => ['label' => 'Resep', 'langkah' => ['medication-request']],
+        'telaah' => ['label' => 'Telaah Resep', 'langkah' => ['telaah-resep']],
+        'obat' => ['label' => 'Obat Diserahkan', 'langkah' => ['medication-dispense']],
+        'pemberianObat' => ['label' => 'Pemberian Obat', 'langkah' => ['pemberian-obat']],
+        'kematian' => ['label' => 'SMPK', 'langkah' => ['smpk']],
+        'finish' => ['label' => 'Finish', 'langkah' => ['encounter-selesai']],
+        'resume' => ['label' => 'Resume', 'langkah' => ['resume-medis']],
+    ];
+
+    /** Jalur yang kolomnya kelompok langkah (model kirim). RI belum. */
+    public function pakaiKelompokLangkah(): bool
+    {
+        return in_array($this->filterModul, ['RJ', 'UGD'], true);
+    }
+
+    /**
+     * Kelompok langkah jalur terpilih, hanya langkah yang terdaftar di DaftarLangkahKirim (RJ: semua terdaftar →
+     * sama persis dengan KELOMPOK_LANGKAH_RJ). Kelompok tanpa langkah terdaftar tidak ditampilkan.
+     *
+     * @return array<string, array{label: string, langkah: list<string>}>
+     */
+    public function kelompokLangkahAktif(): array
+    {
+        $kelompokList = match ($this->filterModul) {
+            'RJ' => self::KELOMPOK_LANGKAH_RJ,
+            'UGD' => self::KELOMPOK_LANGKAH_UGD,
+            default => [],
+        };
+        $kelompokAktif = [];
+        foreach ($kelompokList as $kodeKelompok => $kelompok) {
+            $langkahTerdaftar = array_values(array_filter($kelompok['langkah'], fn (string $namaLangkah) => DaftarLangkahKirim::ada($this->filterModul, $namaLangkah)));
+            if ($langkahTerdaftar !== []) {
+                $kelompokAktif[$kodeKelompok] = ['label' => $kelompok['label'], 'langkah' => $langkahTerdaftar];
+            }
+        }
+
+        return $kelompokAktif;
+    }
+
+    /**
+     * Keadaan tiap langkah RJ / UGD untuk kunjungan di HALAMAN AKTIF saja (CLOB dibaca per halaman, bukan sebulan):
      * terkirim = keadaan() langkah (sumber yang sama dengan kartu modal); terkirim tapi isi EMR berubah sesudahnya
      * (LangkahKirim::periksaPerubahan, tanpa mengirim) = perluUpdate; selain itu status terakhir di
      * rstxn_satusehat_kirims (gagal/menunggu/dilewati), sisanya belum.
@@ -192,9 +258,10 @@ new class extends Component {
      * @return array<string, array<string, array{status: string, judul: string, pesan: string}>>
      */
     #[Computed]
-    public function keadaanLangkahRj(): array
+    public function keadaanLangkah(): array
     {
-        if ($this->filterModul !== 'RJ') {
+        $jalur = $this->filterModul;
+        if (!$this->pakaiKelompokLangkah()) {
             return [];
         }
         $rjNoList = collect($this->daftarKunjungan->items())->map(fn ($row) => (string) $row->no_kunjungan)->all();
@@ -203,15 +270,16 @@ new class extends Component {
         }
 
         $statusTercatat = [];
-        foreach (DB::table(StatusKirimSatuSehat::TABEL)->where('jalur', 'RJ')->whereIn('no_kunjungan', array_map('intval', $rjNoList))
+        foreach (DB::table(StatusKirimSatuSehat::TABEL)->where('jalur', $jalur)->whereIn('no_kunjungan', array_map('intval', $rjNoList))
             ->get(['no_kunjungan', 'langkah', 'status_kirim', 'pesan']) as $row) {
             $statusTercatat[(string) $row->no_kunjungan][$row->langkah] = $row;
         }
 
-        $sumberData = DaftarLangkahKirim::sumberData('RJ');
+        $sumberData = DaftarLangkahKirim::sumberData($jalur);
+        $namaLangkahList = $jalur === 'UGD' ? array_keys(DaftarLangkahKirim::UGD) : array_keys(DaftarLangkahKirim::RJ);
         $langkahPerNama = [];
-        foreach (array_keys(DaftarLangkahKirim::RJ) as $namaLangkah) {
-            $langkahPerNama[$namaLangkah] = DaftarLangkahKirim::buat('RJ', $namaLangkah);
+        foreach ($namaLangkahList as $namaLangkah) {
+            $langkahPerNama[$namaLangkah] = DaftarLangkahKirim::buat($jalur, $namaLangkah);
         }
 
         $keadaanPerKunjungan = [];
@@ -264,7 +332,7 @@ new class extends Component {
      */
     public function ringkasKelompok(string $rjNo, array $daftarLangkah): array
     {
-        $keadaanKunjungan = $this->keadaanLangkahRj[$rjNo] ?? [];
+        $keadaanKunjungan = $this->keadaanLangkah[$rjNo] ?? [];
         $hitungPerStatus = ['terkirim' => 0, 'perluUpdate' => 0, 'dilewati' => 0, 'gagal' => 0, 'menunggu' => 0, 'belum' => 0];
         $rincianList = [];
         foreach ($daftarLangkah as $namaLangkah) {
@@ -295,7 +363,7 @@ new class extends Component {
     #[Computed]
     public function jumlahBelumFinish(): int
     {
-        if ($this->filterModul !== 'RJ' || $this->filterMode !== 'harian') {
+        if (!$this->pakaiKelompokLangkah() || $this->filterMode !== 'harian') {
             return 0;
         }
 
@@ -305,12 +373,13 @@ new class extends Component {
     /**
      * FINISH HARIAN (keputusan user 2026-12-19: Finish manual per hari, bukan otomatis — ada/tidaknya obat sulit
      * dipastikan saat layanan). Tiap kunjungan ditaruh ke antrean sebagai langkah encounter-selesai; jam selesai
-     * = task 7 bila ada e-resep, task 5 bila tidak (EncounterSelesaiRj). Hasil per pasien di tab Status Kirim.
+     * = task 7 bila ada e-resep, task 5 bila tidak (EncounterSelesaiRj); UGD = task 7 / Selesai Pemeriksaan
+     * (EncounterSelesaiUgd). Hasil per pasien di tab Status Kirim.
      */
     public function finishHarian(): void
     {
-        if ($this->filterModul !== 'RJ' || $this->filterMode !== 'harian') {
-            $this->dispatch('toast', type: 'warning', message: 'Finish harian hanya untuk Rawat Jalan, mode Harian.');
+        if (!$this->pakaiKelompokLangkah() || $this->filterMode !== 'harian') {
+            $this->dispatch('toast', type: 'warning', message: 'Finish harian hanya untuk Rawat Jalan / UGD, mode Harian.');
 
             return;
         }
@@ -329,7 +398,10 @@ new class extends Component {
 
         $jumlahDitaruh = 0;
         foreach ($rjNoList as $rjNo) {
-            if (!AntreanSatuSehat::jadwalkanKirimRj($rjNo, 'encounter-selesai')) {
+            $tertaruh = $this->filterModul === 'UGD'
+                ? AntreanSatuSehat::jadwalkanKirimUgd($rjNo, 'encounter-selesai')
+                : AntreanSatuSehat::jadwalkanKirimRj($rjNo, 'encounter-selesai');
+            if (!$tertaruh) {
                 $this->dispatch('toast', type: 'error', message: "Antrean tidak terjangkau setelah {$jumlahDitaruh} kunjungan — sisanya belum ditaruh. Coba lagi nanti.");
 
                 return;
@@ -338,7 +410,9 @@ new class extends Component {
         }
 
         unset($this->jumlahBelumFinish);
-        $this->dispatch('toast', type: 'success', message: "{$jumlahDitaruh} kunjungan ditaruh ke antrean Finish. Hasilnya di tab Status Kirim (yang belum ada task 5/7 atau diagnosa akan tercatat gagal data).");
+        $this->dispatch('toast', type: 'success', message: $this->filterModul === 'UGD'
+            ? "{$jumlahDitaruh} kunjungan UGD ditaruh ke antrean Finish. Hasilnya di tab Status Kirim (yang belum ada jam selesai atau diagnosa akan tercatat gagal data)."
+            : "{$jumlahDitaruh} kunjungan ditaruh ke antrean Finish. Hasilnya di tab Status Kirim (yang belum ada task 5/7 atau diagnosa akan tercatat gagal data).");
     }
 };
 ?>
@@ -348,6 +422,7 @@ new class extends Component {
         $capaian = $this->capaian;
         $konsistensi = $capaian['rincianKonsistensi'];
         $rekap = $this->rekap;
+        $kelompokLangkahAktif = $this->kelompokLangkahAktif();
     @endphp
 
     {{-- TOOLBAR — pola Pelayanan RJ: cari (sisa ruang) · filter · aksi kanan --}}
@@ -419,6 +494,18 @@ new class extends Component {
                         message="{{ $this->jumlahBelumFinish }} kunjungan yang Encounter-nya sudah terkirim tapi belum finished ditaruh ke antrean. Jam selesai = task 7 bila ada e-resep, task 5 bila tidak. Kunjungan yang belum lengkap (task 5/7 atau diagnosa belum ada) akan tercatat gagal data di tab Status Kirim. Finish yang sudah berangkat TIDAK bisa dibatalkan."
                         confirmText="Ya, Finish"
                         wire:key="finish-harian-{{ $filterTanggal }}">
+                        <span class="inline-flex items-center gap-1.5">
+                            <x-satu-sehat.ikon-tombol jenis="finish" />
+                            Finish Harian ({{ $this->jumlahBelumFinish }})
+                        </span>
+                    </x-confirm-button>
+                @endif
+                @if ($filterModul === 'UGD' && $filterMode === 'harian')
+                    <x-confirm-button variant="primary" action="finishHarian()"
+                        title="Finish Encounter semua kunjungan UGD tanggal {{ $filterTanggal }}?"
+                        message="{{ $this->jumlahBelumFinish }} kunjungan UGD yang Encounter-nya sudah terkirim tapi belum finished ditaruh ke antrean. Jam selesai = task 7 / Selesai Pemeriksaan. Kunjungan yang belum lengkap (jam selesai atau diagnosa belum ada) akan tercatat gagal data di tab Status Kirim. Finish yang sudah berangkat TIDAK bisa dibatalkan."
+                        confirmText="Ya, Finish"
+                        wire:key="finish-harian-ugd-{{ $filterTanggal }}">
                         <span class="inline-flex items-center gap-1.5">
                             <x-satu-sehat.ikon-tombol jenis="finish" />
                             Finish Harian ({{ $this->jumlahBelumFinish }})
@@ -504,9 +591,13 @@ new class extends Component {
         </div>
     </div>
 
-    @if ($filterModul === 'RJ')
+    @if ($this->pakaiKelompokLangkah())
         <div class="flex flex-wrap items-center gap-3 px-4 mt-3 text-xs text-muted dark:text-gray-400">
-            <span>Kolom = alur kirim RJ (26 langkah, dikelompokkan); angka = langkah selesai / jumlah langkah; arahkan kursor untuk rincian per langkah.</span>
+            @if ($filterModul === 'RJ')
+                <span>Kolom = alur kirim RJ (26 langkah, dikelompokkan); angka = langkah selesai / jumlah langkah; arahkan kursor untuk rincian per langkah.</span>
+            @else
+                <span>Kolom = alur kirim UGD ({{ collect($kelompokLangkahAktif)->sum(fn ($kelompok) => count($kelompok['langkah'])) }} langkah, dikelompokkan); angka = langkah selesai / jumlah langkah; arahkan kursor untuk rincian per langkah.</span>
+            @endif
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Terkirim semua</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Sebagian</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Perlu update (EMR berubah sesudah terkirim)</span>
@@ -524,9 +615,9 @@ new class extends Component {
                     <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
                         <th class="px-6 py-3 whitespace-nowrap">Kunjungan</th>
                         <th class="px-6 py-3 whitespace-nowrap">Pasien</th>
-                        @if ($filterModul === 'RJ')
-                            {{-- RJ: kolom = alur kirim kita (kelompok langkah), angka = selesai/total langkah --}}
-                            @foreach ($this::KELOMPOK_LANGKAH_RJ as $kelompok)
+                        @if ($this->pakaiKelompokLangkah())
+                            {{-- RJ / UGD: kolom = alur kirim kita (kelompok langkah), angka = selesai/total langkah --}}
+                            @foreach ($kelompokLangkahAktif as $kelompok)
                                 <th class="px-2 py-3 text-xs text-center normal-case" title="{{ count($kelompok['langkah']) }} langkah">{{ $kelompok['label'] }}</th>
                             @endforeach
                         @else
@@ -548,8 +639,8 @@ new class extends Component {
                                 <div class="font-semibold text-brand-green dark:text-brand-lime">{{ $row->reg_name }}</div>
                                 <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->reg_no }}</div>
                             </td>
-                            @if ($filterModul === 'RJ')
-                                @foreach ($this::KELOMPOK_LANGKAH_RJ as $kelompok)
+                            @if ($this->pakaiKelompokLangkah())
+                                @foreach ($kelompokLangkahAktif as $kelompok)
                                     @php $sel = $this->ringkasKelompok((string) $row->no_kunjungan, $kelompok['langkah']); @endphp
                                     <td class="px-2 py-4 text-center align-middle">
                                         @if ($sel['nada'] === 'belum')
@@ -590,7 +681,7 @@ new class extends Component {
                             @endif
                         </tr>
                     @empty
-                        <x-baris-kosong :kolom="$filterModul === 'RJ' ? 2 + count($this::KELOMPOK_LANGKAH_RJ) : 12" pesan="Tidak ada kunjungan pada periode &amp; modul ini." />
+                        <x-baris-kosong :kolom="$this->pakaiKelompokLangkah() ? 2 + count($kelompokLangkahAktif) : 12" pesan="Tidak ada kunjungan pada periode &amp; modul ini." />
                     @endforelse
                 </tbody>
             </table>

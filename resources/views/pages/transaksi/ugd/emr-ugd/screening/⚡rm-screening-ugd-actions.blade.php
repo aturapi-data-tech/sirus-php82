@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use EmrUGDTrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -286,8 +287,9 @@ new class extends Component {
 
     /* ===============================
      | PERSIST (bersama Draft & TTD) — termasuk sinkronisasi P0 ke Anamnesa & log.
+     | Mengembalikan true bila tersimpan (gagal = toast sudah dikirim).
      =============================== */
-    private function persistScreening(string $verb): void
+    private function persistScreening(string $verb): bool
     {
         try {
             DB::transaction(function () use ($verb) {
@@ -351,11 +353,15 @@ new class extends Component {
             $this->dispatch('toast', type: 'success', message: $verb === 'TTD Petugas'
                 ? 'Screening ditandatangani & disimpan.'
                 : 'Draft screening disimpan.');
+
+            return true;
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan: ' . $e->getMessage());
         }
+
+        return false;
     }
 
     /* ===============================
@@ -384,10 +390,16 @@ new class extends Component {
         $this->screening['petugasPelayananCode'] = auth()->user()->myuser_code;
         $this->screening['tanggalPelayanan'] = now()->format('d/m/Y H:i:s');
 
-        $this->persistScreening('TTD Petugas');
+        $tersimpan = $this->persistScreening('TTD Petugas');
 
         // TTD = mengunci (pola baku modul-dokumen). Buka Kunci hanya lewat bukaKunci().
         $this->isFormLocked = true;
+
+        // SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): pasien sudah ditriase → Encounter (pengaman, bila
+        // belum ada) + Kedatangan & Triase. TTD ulang sesudah Buka Kunci aman: worker hanya mengirim yang berubah.
+        if ($tersimpan && !AntreanSatuSehat::jadwalkanPemicuUgd((string) $this->rjNo, 'ttd-screening')) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+        }
     }
 
     /* ===============================

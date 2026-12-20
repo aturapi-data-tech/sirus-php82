@@ -10,7 +10,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Menunjuk ke : Patient · Encounter RJ · Practitioner RJ (requester) · dokter UGD (performer)
 // │               — Encounter UGD lalu menunjuk SR ini lewat basedOn
 // │ Urutan kirim: sesudah Encounter RJ; sebelum Encounter UGD dibuat
-// │ Dipakai oleh: ugd/satu-sehat/⚡kirim-encounter (host wajib EmrRJTrait)
+// │ Dipakai oleh: Kirim/Ugd (langkah encounter) (host wajib EmrRJTrait)
 // └─────────────────────────────────────────────────────────────────────────
 
 use Illuminate\Support\Facades\DB;

@@ -59,7 +59,7 @@ new class extends Component {
         // di record surat — konsisten dengan rm-surat-kematian-ri-actions.
         $tindak = $dataRI['perencanaan']['tindakLanjut'] ?? [];
         $form['nomorSurat'] = $tindak['noSuratMeninggal'] ?? '';
-        $form['tanggalMeninggal'] = $tindak['tglMeninggal'] ?? '';
+        $form['tanggalMeninggal'] = trim(($tindak['tglMeninggal'] ?? '') . ' ' . ($form['jamMeninggal'] ?? ''));
 
         $pasien = $this->pasienDokumen($dataRI['regNo'] ?? '');
         return array_merge($pasien, [

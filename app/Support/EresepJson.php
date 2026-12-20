@@ -51,6 +51,13 @@ class EresepJson
     {
         // RI: berlembar
         if (!empty($data['eresepHdr']) && is_array($data['eresepHdr'])) {
+            // Jam TaskId6/7 RI dicatat Apotek di apotekHdr[] (per slsNo, task-id-apotek RI-Resep), bukan di lembar dokter.
+            $taskIdApotekPerSls = [];
+            foreach ((array) ($data['apotekHdr'] ?? []) as $apotekHdr) {
+                if (is_array($apotekHdr) && !empty($apotekHdr['slsNo']) && is_array($apotekHdr['taskIdPelayanan'] ?? null)) {
+                    $taskIdApotekPerSls[(int) $apotekHdr['slsNo']] = $apotekHdr['taskIdPelayanan'];
+                }
+            }
             $out = [];
             foreach ($data['eresepHdr'] as $hdr) {
                 if (!is_array($hdr)) {
@@ -59,7 +66,9 @@ class EresepJson
                 $out[] = [
                     'resepNo'    => isset($hdr['resepNo']) ? (int) $hdr['resepNo'] : null,
                     'resepDate'  => $hdr['resepDate'] ?? null,
-                    'taskIdPelayanan' => is_array($hdr['taskIdPelayanan'] ?? null) ? $hdr['taskIdPelayanan'] : [],
+                    'taskIdPelayanan' => !empty($hdr['taskIdPelayanan']) && is_array($hdr['taskIdPelayanan'])
+                        ? $hdr['taskIdPelayanan']
+                        : ($taskIdApotekPerSls[(int) ($hdr['slsNo'] ?? 0)] ?? []),
                     'nonRacikan' => array_values(array_filter($hdr['eresep'] ?? [], 'is_array')),
                     'racikan'    => self::kelompokkanRacikan($hdr['eresepRacikan'] ?? []),
                 ];

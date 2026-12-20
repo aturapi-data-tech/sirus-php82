@@ -66,7 +66,8 @@ new class extends Component {
             $berhasil = $hasilKirim->berhasil;
             $this->dispatch('toast', type: $hasilKirim->tipe, message: $hasilKirim->pesan);
             if ($hasilKirim->berhasil) {
-                $this->dispatch(strtolower($this->jalur) . '-satu-sehat.refresh', rjNo: (string) $this->noKunjungan);
+                // Nama parameter ikut pendengar jalurnya: kartu RI lama menerima `riHdrNo`, RJ/UGD `rjNo`.
+                $this->dispatch(strtolower($this->jalur) . '-satu-sehat.refresh', ...[$this->jalur === 'RI' ? 'riHdrNo' : 'rjNo' => (string) $this->noKunjungan]);
             }
         }
         // Rantai "Kirim Semua" menunggu kabar ini — tanpa itu rantai menggantung pada langkah yang gagal.

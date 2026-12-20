@@ -3,6 +3,7 @@
 
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
@@ -247,6 +248,7 @@ new class extends Component {
             if ($inserted) {
                 $this->reset(['formEntryCPPT']);
                 $this->afterSave('CPPT berhasil ditambahkan.');
+                $this->jadwalkanCpptSatuSehat();
             }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -368,6 +370,7 @@ new class extends Component {
                 $this->reset(['formEntryCPPT']);
                 $this->dispatch('cppt-edit-mode', editing: false);
                 $this->afterSave('CPPT berhasil diperbarui.');
+                $this->jadwalkanCpptSatuSehat();
             }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -641,6 +644,19 @@ new class extends Component {
             return count($mpp['formA'] ?? []) + count($mpp['formB'] ?? []);
         }
         return collect($list)->where('profession', $profession)->count();
+    }
+
+    /**
+     * SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): entri CPPT baru / diedit → langkah CPPT RI (entri terkirim yang diedit = PUT). Jeda 120 dtk: perubahan beruntun
+     * terkumpul jadi satu kiriman (langkah hanya mengirim yang belum terkirim / berubah). Hanya bila Encounter RI
+     * sudah terkirim — sebelum itu ikut sapuan pemicu Kasir Pulang RI (jadwalkanPemicuRi 'pasien-pulang').
+     */
+    private function jadwalkanCpptSatuSehat(): void
+    {
+        $encounterSatuSehatRiAda = !empty($this->findDataRI($this->riHdrNo)['satusehat']['encounterId'] ?? null);
+        if ($encounterSatuSehatRiAda && !AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, 'cppt', 120)) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+        }
     }
 
     private function afterSave(string $msg): void

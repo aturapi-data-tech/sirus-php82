@@ -4,6 +4,7 @@
 use Livewire\Component;
 use Livewire\Attributes\Locked;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
@@ -191,6 +192,7 @@ new class extends Component {
             });
 
             $this->afterSave('Diagnosis berhasil ditambahkan.');
+            $this->jadwalkanDiagnosaSatuSehat('condition');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
@@ -350,6 +352,7 @@ new class extends Component {
             });
 
             $this->afterSave('Prosedur berhasil ditambahkan.');
+            $this->jadwalkanDiagnosaSatuSehat('procedure');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
@@ -399,6 +402,22 @@ new class extends Component {
         $this->resetValidation();
         $this->resetForm();
         $this->dispatch('close-modal', name: 'rm-diagnosis-ri-actions');
+    }
+
+    /**
+     * SATUSEHAT otomatis (saklar SATUSEHAT_QUEUE_REDIS): ICD-10 / ICD-9-CM baru → Condition / Procedure RI dikirim.
+     * Ditunda 3 menit supaya beberapa kode yang ditambahkan beruntun terkirim sekali (job membaca data terakhir).
+     * Hanya bila Encounter RI sudah terkirim — sebelum itu ikut pemicu TTD Pengkajian Dokter / Kasir Pulang RI.
+     */
+    private function jadwalkanDiagnosaSatuSehat(string $langkahKirim): void
+    {
+        $encounterId = (string) ($this->findDataRI($this->riHdrNo)['satusehat']['encounterId'] ?? '');
+        if ($encounterId === '') {
+            return;
+        }
+        if (!AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, $langkahKirim, 180)) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis diagnosa SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim Diagnosa lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+        }
     }
 
     private function afterSave(string $message): void

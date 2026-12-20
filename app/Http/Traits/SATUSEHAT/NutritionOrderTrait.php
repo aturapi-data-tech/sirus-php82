@@ -9,7 +9,7 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               → createNutritionOrder() → POST NutritionOrder
 // │ Menunjuk ke : Patient (patient) · Encounter (encounter) · Practitioner (orderer)
 // │ Urutan kirim: sesudah Encounter
-// │ Dipakai oleh: ri/satu-sehat/⚡kirim-diet
+// │ Dipakai oleh: langkah diet RI (Kirim/*)
 // └─────────────────────────────────────────────────────────────────────────
 
 trait NutritionOrderTrait
