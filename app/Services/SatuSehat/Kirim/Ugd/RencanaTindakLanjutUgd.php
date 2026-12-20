@@ -65,7 +65,8 @@ class RencanaTindakLanjutUgd extends LangkahKirim
             return HasilKirim::dilewati('Belum ada tanggal kontrol (SKDP) — rencana tindak lanjut dilewati (opsional).');
         }
         try {
-            $tglKontrolIso = Carbon::createFromFormat('d/m/Y', $tglKontrol)->format('Y-m-d');
+            // Tanggal + jam wajib (RuleNumber 10360): tanggal kontrol pukul 00:00 WIB; '!' = tanpa jam sekarang.
+            $tglKontrolIso = Carbon::createFromFormat('!d/m/Y', $tglKontrol)->toIso8601String();
         } catch (\Throwable) {
             throw new \DomainException('Format tanggal kontrol tidak dikenali: ' . $tglKontrol);
         }

@@ -89,6 +89,12 @@ trait ObservationTrait
             $payload['note'] = [['text' => (string) $data['note']]];
         }
 
+        // Opsional (aditif): interpretasi hasil, daftar CodeableConcept siap pakai — mis. kategori risiko jatuh
+        // clinical-term OI000026–28 (C05ObservationPenilaian). Hanya disertakan bila ada.
+        if (!empty($data['interpretation']) && is_array($data['interpretation'])) {
+            $payload['interpretation'] = array_values($data['interpretation']);
+        }
+
         // Opsional (aditif): lokasi tubuh — Head to Toe, mis. Tonsil 91636008. Hanya disertakan bila ada.
         if (!empty($data['bodySite'])) {
             $payload['bodySite'] = ['coding' => [$data['bodySite']], 'text' => $data['bodySite']['display']];

@@ -15,7 +15,7 @@ use Carbon\Carbon;
  * Membaca RSTXN_SATUSEHAT_KIRIMS (DDL docs/ddl-satusehat-kirim.sql): hasil terakhir tiap langkah tiap
  * kunjungan, ditulis oleh layanan kirim (tombol modal + worker antrean). Daftar kerja kirim MANUAL
  * (keputusan user 2026-12-19: gagal data & surat hilang ditutup lewat tombol, tanpa penyapu terjadwal).
- * Tombol Kirim memanggil layanan yang SAMA dengan tombol di modal SATUSEHAT RJ / UGD.
+ * Tombol Kirim memanggil layanan yang SAMA dengan tombol di modal SATUSEHAT RJ / UGD / RI.
  */
 new class extends Component {
     use WithPagination;
@@ -99,7 +99,9 @@ new class extends Component {
     }
 
     /** Hak kirim per jalur yang sudah memakai model langkah. */
-    private const HAK_KIRIM_PER_JALUR = ['RJ' => 'rj.satusehat.kirim', 'UGD' => 'ugd.satusehat.kirim'];
+    private const HAK_KIRIM_PER_JALUR = ['RJ' => 'rj.satusehat.kirim', 'UGD' => 'ugd.satusehat.kirim', 'RI' => 'ri.satusehat.kirim'];
+
+    private const LABEL_JALUR = ['RJ' => 'Rawat Jalan', 'UGD' => 'UGD', 'RI' => 'Rawat Inap'];
 
     /** Kirim ulang satu langkah — jalur sama dengan tombol modal (layanan + kunci + status). */
     public function kirimUlang(string $jalur, int $noKunjungan, string $langkahKirim): void
@@ -109,7 +111,7 @@ new class extends Component {
             return;
         }
         if (!Gate::allows(self::HAK_KIRIM_PER_JALUR[$jalur])) {
-            $this->dispatch('toast', type: 'error', message: $jalur === 'UGD' ? 'Anda tidak punya hak Kirim SATUSEHAT UGD.' : 'Anda tidak punya hak Kirim SATUSEHAT Rawat Jalan.');
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak punya hak Kirim SATUSEHAT ' . self::LABEL_JALUR[$jalur] . '.');
             return;
         }
         if (!DaftarLangkahKirim::ada($jalur, $langkahKirim)) {
@@ -152,15 +154,18 @@ new class extends Component {
             ->leftJoin('rstxn_ugdhdrs as uh', function ($join) {
                 $join->on('uh.rj_no', '=', 'sk.no_kunjungan')->on('sk.jalur', '=', DB::raw("'UGD'"));
             })
-            ->leftJoin('rsmst_pasiens as ps', 'ps.reg_no', '=', DB::raw('NVL(rh.reg_no, uh.reg_no)'))
+            ->leftJoin('rstxn_rihdrs as rih', function ($join) {
+                $join->on('rih.rihdr_no', '=', 'sk.no_kunjungan')->on('sk.jalur', '=', DB::raw("'RI'"));
+            })
+            ->leftJoin('rsmst_pasiens as ps', 'ps.reg_no', '=', DB::raw('COALESCE(rh.reg_no, uh.reg_no, rih.reg_no)'))
             ->leftJoin('rsmst_polis as pl', 'pl.poli_id', '=', 'rh.poli_id')
             ->select(
                 'sk.jalur', 'sk.no_kunjungan', 'sk.langkah', 'sk.status_kirim', 'sk.jenis_gagal', 'sk.pesan',
                 'sk.percobaan', 'sk.sumber', 'sk.user_name',
                 DB::raw("to_char(sk.waktu_terakhir, 'DD/MM/YYYY HH24:MI') as waktu_terakhir_str"),
                 DB::raw("to_char(sk.ulang_berikut, 'DD/MM HH24:MI') as ulang_berikut_str"),
-                DB::raw("to_char(NVL(rh.rj_date, uh.rj_date), 'DD/MM/YYYY HH24:MI') as tgl_kunjungan_str"),
-                DB::raw('NVL(rh.reg_no, uh.reg_no) as reg_no'), 'ps.reg_name', 'ps.patient_uuid', 'pl.poli_desc',
+                DB::raw("to_char(COALESCE(rh.rj_date, uh.rj_date, rih.entry_date), 'DD/MM/YYYY HH24:MI') as tgl_kunjungan_str"),
+                DB::raw('COALESCE(rh.reg_no, uh.reg_no, rih.reg_no) as reg_no'), 'ps.reg_name', 'ps.patient_uuid', 'pl.poli_desc',
             );
 
         $filterStatus = in_array($this->filterStatus, self::FILTER_STATUS, true) ? $this->filterStatus : 'perlu';
@@ -175,7 +180,7 @@ new class extends Component {
             $keyword = '%' . mb_strtoupper(trim($this->searchKeyword)) . '%';
             $query->where(function ($subQuery) use ($keyword) {
                 $subQuery->whereRaw('UPPER(ps.reg_name) LIKE ?', [$keyword])
-                    ->orWhereRaw('UPPER(NVL(rh.reg_no, uh.reg_no)) LIKE ?', [$keyword])
+                    ->orWhereRaw('UPPER(COALESCE(rh.reg_no, uh.reg_no, rih.reg_no)) LIKE ?', [$keyword])
                     ->orWhereRaw('TO_CHAR(sk.no_kunjungan) LIKE ?', [$keyword])
                     ->orWhereRaw('UPPER(sk.pesan) LIKE ?', [$keyword]);
             });
@@ -364,6 +369,15 @@ new class extends Component {
                                     @endif
                                     @if ($row->status_kirim !== 'BERHASIL' && $row->jalur === 'UGD')
                                         @can('ugd.satusehat.kirim')
+                                            <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700"
+                                                wire:click="kirimUlang('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, '{{ $row->langkah }}')"
+                                                wire:loading.attr="disabled" wire:target="kirimUlang">
+                                                <x-ikon nama="kirim" /> Kirim
+                                            </x-primary-button>
+                                        @endcan
+                                    @endif
+                                    @if ($row->status_kirim !== 'BERHASIL' && $row->jalur === 'RI')
+                                        @can('ri.satusehat.kirim')
                                             <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700"
                                                 wire:click="kirimUlang('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, '{{ $row->langkah }}')"
                                                 wire:loading.attr="disabled" wire:target="kirimUlang">

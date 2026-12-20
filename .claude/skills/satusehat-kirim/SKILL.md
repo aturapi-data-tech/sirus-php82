@@ -158,6 +158,10 @@ Logika KFA yang disalin ke dua tempat itulah yang dulu bikin RJ/UGD berbeda diam
   `1`, `mL/L`, `/mm3`, `10*3/mm3` → pakai `App\Support\Terminologi\D02ObservationSatuanLab::kodeUcum()` (diuji staging 2026-12-20).
 - **`Observation.issued` WAJIB** (10296, mulai ditegakkan 2026-10-29). `createObservation()` mengisinya
   dari `issued` bila dikirim (lab/radiologi), selain itu = `effectiveDateTime`.
+- **Ditolak PROD 2026-12-20** (sudah dibetulkan): EpisodeOfCare identifier wajib `episode-of-care/{org}`
+  (bukan `episodeofcare`, 10458) · contained Medication di MedicationAdministration wajib `identifier`
+  `medication/{org}` (10380) · `ServiceRequest.occurrenceDateTime` wajib tanggal+jam, `Y-m-d` saja ditolak (10360) ·
+  jawaban LOINC Morse `LA13038-7/39-5/40-3` tak dikenal (10297) → kategori lewat `interpretation` clinical-term OI000026–28.
 - **Racikan**: campurannya tak punya KFA → `Medication.code` cukup `code.text`,
   `medicationType` = `SD`/Compound, kode KFA ada di `ingredient[]`.
 

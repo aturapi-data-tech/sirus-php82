@@ -56,7 +56,7 @@ trait EpisodeOfCareTrait
         return [
             'resourceType' => 'EpisodeOfCare',
             'identifier'   => [[
-                'system' => 'http://sys-ids.kemkes.go.id/episodeofcare/' . $this->organizationId,
+                'system' => 'http://sys-ids.kemkes.go.id/episode-of-care/' . $this->organizationId,
                 'value'  => (string) $data['episodeNo'],
             ]],
             'status' => $data['status'] ?? 'active',

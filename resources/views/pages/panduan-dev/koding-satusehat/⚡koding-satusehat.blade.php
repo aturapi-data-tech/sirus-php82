@@ -470,7 +470,7 @@ public function createEpisodeOfCare(array $data): array
     $payload = [
         'resourceType' => 'EpisodeOfCare',
         'identifier'   => [[
-            'system' => 'http://sys-ids.kemkes.go.id/episodeofcare/' . $this->organizationId,
+            'system' => 'http://sys-ids.kemkes.go.id/episode-of-care/' . $this->organizationId,
             'value'  => $data['episodeNo'],               // mis. rihdr_no
         ]],
         'status' => $data['status'] ?? 'active',          // active | finished | cancelled

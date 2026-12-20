@@ -83,6 +83,13 @@ trait MedicationAdministrationTrait
 
         if (!empty($data['orgId'])) {
             $med['manufacturer'] = ['reference' => 'Organization/' . $data['orgId']];
+            // Medication.identifier WAJIB di contained MedicationAdministration (RuleNumber 10380, PROD 2026-12-20).
+            // Pola sama dengan MedicationDispenseTrait: system medication/{org}, nilai = identifier MA / id contained.
+            $med['identifier'] = [[
+                'system' => 'http://sys-ids.kemkes.go.id/medication/' . $data['orgId'],
+                'use'    => 'official',
+                'value'  => (string) (filled($data['identifierValue'] ?? null) ? $data['identifierValue'] : $data['medContainedId']),
+            ]];
         }
 
         $payload = [
