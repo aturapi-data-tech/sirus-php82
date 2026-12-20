@@ -117,6 +117,12 @@ new class extends Component {
         if (($this->perencanaan['tindakLanjut']['tindakLanjut'] ?? '') === 'PRB') {
             $tindakLanjutOptions[] = ['tindakLanjut' => 'PRB'];
         }
+        // "Kontrol" dicabut dari UGD (keputusan user 2026-12-20: UGD tidak menerbitkan kontrol).
+        // Rekam lama yang nilainya sudah "Kontrol" tetap ditawarkan supaya tidak terhapus diam-diam.
+        // "APS" memakai nilai lama yang sudah dipetakan B02EncounterDischargeDisposition::GAWAT_DARURAT.
+        if (($this->perencanaan['tindakLanjut']['tindakLanjut'] ?? '') === 'Kontrol') {
+            $tindakLanjutOptions[] = ['tindakLanjut' => 'Kontrol'];
+        }
 
         $this->perencanaan['tindakLanjut']['tindakLanjutOptions'] = $tindakLanjutOptions;
     }
@@ -548,7 +554,7 @@ new class extends Component {
                 // lagi di SOAP, dan RL 3.3 (Mati IGD & DOA) kehilangan sumbernya —
                 // kolom rstxn_ugdhdrs.death_on_igd_status tak pernah ditulis 'Y' oleh
                 // siapa pun. RL33Trait sekarang membaca kematian dari nilai ini.
-                'tindakLanjutOptions' => [['tindakLanjut' => 'MRS'], ['tindakLanjut' => 'Kontrol'], ['tindakLanjut' => 'Rujuk'], ['tindakLanjut' => 'Perawatan Selesai'], ['tindakLanjut' => 'Meninggal'], ['tindakLanjut' => 'Lain-lain']],
+                'tindakLanjutOptions' => [['tindakLanjut' => 'MRS'], ['tindakLanjut' => 'Rujuk'], ['tindakLanjut' => 'Perawatan Selesai'], ['tindakLanjut' => 'APS', 'label' => 'Pulang APS (Atas Permintaan Sendiri)'], ['tindakLanjut' => 'Meninggal'], ['tindakLanjut' => 'Lain-lain']],
             ],
 
             // Kondisi Saat Meninggalkan Rumah Sakit (Playbook IGD bab 25) — label pilihan; kode

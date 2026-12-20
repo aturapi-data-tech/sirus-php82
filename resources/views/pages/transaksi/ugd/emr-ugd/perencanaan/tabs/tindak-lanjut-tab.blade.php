@@ -9,7 +9,7 @@
                 <option value="">Pilih Tindak Lanjut</option>
                 @foreach ($perencanaan['tindakLanjut']['tindakLanjutOptions'] ?? [] as $option)
                     <option value="{{ $option['tindakLanjut'] }}">
-                        {{ __($option['tindakLanjut']) }}
+                        {{ __($option['label'] ?? $option['tindakLanjut']) }}
                     </option>
                 @endforeach
             </x-select-input>
@@ -50,6 +50,38 @@
             <div class="pt-2 border-t border-hairline-soft dark:border-gray-700">
                 <livewire:pages::transaksi.ugd.emr-ugd.rujukan-kompetensi.rm-rujukan-kompetensi-fhir-ugd-actions
                     :rjNo="$rjNo" wire:key="rm-rujukan-kompetensi-fhir-ugd-{{ $rjNo }}" />
+            </div>
+        @endif
+
+        {{-- Pintasan ke dokumen yang sudah ada (x-tindak-lanjut.pintasan-dokumen) — membuka Modul Dokumen
+             langsung di tab dokumennya, tidak memasang ulang komponennya. --}}
+        @php $tindakLanjutUgd = $perencanaan['tindakLanjut']['tindakLanjut'] ?? ''; @endphp
+        @if ($tindakLanjutUgd === 'MRS')
+            <div class="pt-2 space-y-3 border-t border-hairline-soft dark:border-gray-700">
+                <x-tindak-lanjut.pintasan-dokumen judul="Permintaan Rawat Inap"
+                    deskripsi="Surat permintaan rawat inap (RM-08.03) di Modul Dokumen."
+                    event="emr-ugd.modul-dokumen.open" :parameter="['rjNo' => $rjNo, 'tab' => 'permintaan-rawat-inap']"
+                    :nonaktif="!$rjNo" />
+                <x-tindak-lanjut.pintasan-dokumen judul="Form Transfer UGD → RI"
+                    deskripsi="Serah terima pasien dari UGD ke ruang rawat inap."
+                    event="emr-ugd.modul-dokumen.open" :parameter="['rjNo' => $rjNo, 'tab' => 'trf-ri']"
+                    :nonaktif="!$rjNo" />
+            </div>
+        @endif
+        @if ($tindakLanjutUgd === 'Meninggal')
+            <div class="pt-2 border-t border-hairline-soft dark:border-gray-700">
+                <x-tindak-lanjut.pintasan-dokumen judul="Surat Keterangan Kematian"
+                    deskripsi="Surat kematian pasien di Modul Dokumen."
+                    event="emr-ugd.modul-dokumen.open" :parameter="['rjNo' => $rjNo, 'tab' => 'surat-kematian']"
+                    :nonaktif="!$rjNo" />
+            </div>
+        @endif
+        @if ($tindakLanjutUgd === 'APS')
+            <div class="pt-2 border-t border-hairline-soft dark:border-gray-700">
+                <x-tindak-lanjut.pintasan-dokumen judul="Pulang APS"
+                    deskripsi="Pernyataan pulang atas permintaan sendiri di Modul Dokumen."
+                    event="emr-ugd.modul-dokumen.open" :parameter="['rjNo' => $rjNo, 'tab' => 'pulangAps']"
+                    :nonaktif="!$rjNo" />
             </div>
         @endif
 

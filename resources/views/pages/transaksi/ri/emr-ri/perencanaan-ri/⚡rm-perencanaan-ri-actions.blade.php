@@ -548,6 +548,35 @@ new class extends Component {
                 </div>
             @endif
 
+            {{-- Pintasan ke dokumen yang sudah ada (x-tindak-lanjut.pintasan-dokumen): Meninggal → Surat Kematian,
+                 APS → Pulang APS (Modul Dokumen, langsung di tabnya); pulang biasa → SKDP RI (kontrol pasca rawat). --}}
+            @php $kodeTindakLanjutRi = (string) ($perencanaan['tindakLanjut']['tindakLanjut'] ?? ''); @endphp
+            @if ($kodeTindakLanjutRi === '419099009')
+                <div class="pt-2 border-t border-hairline-soft dark:border-gray-700">
+                    <x-tindak-lanjut.pintasan-dokumen judul="Surat Keterangan Kematian"
+                        deskripsi="Surat kematian pasien di Modul Dokumen."
+                        event="emr-ri.modul-dokumen.open" :parameter="['riHdrNo' => $riHdrNo, 'tab' => 'suratKematian']"
+                        :nonaktif="!$riHdrNo" />
+                </div>
+            @endif
+            @if ($kodeTindakLanjutRi === '266707007')
+                <div class="pt-2 border-t border-hairline-soft dark:border-gray-700">
+                    <x-tindak-lanjut.pintasan-dokumen judul="Pulang APS"
+                        deskripsi="Pernyataan pulang atas permintaan sendiri di Modul Dokumen."
+                        event="emr-ri.modul-dokumen.open" :parameter="['riHdrNo' => $riHdrNo, 'tab' => 'pulangAps']"
+                        :nonaktif="!$riHdrNo" />
+                </div>
+            @endif
+            {{-- Tab SKDP hanya ada untuk pasien BPJS (emr-ri-isi: @if ($isBPJSRi)). --}}
+            @if ($isBPJS && in_array($kodeTindakLanjutRi, ['371827001', '371828006'], true))
+                <div class="pt-2 border-t border-hairline-soft dark:border-gray-700">
+                    <x-tindak-lanjut.pintasan-dokumen judul="Surat Kontrol (SKDP)"
+                        deskripsi="Jadwal kontrol pasca rawat inap (tab Surat Kontrol)."
+                        klikAlpine="requestSwitchTab('skdp')" tombol="Buka Tab Surat Kontrol"
+                        :nonaktif="!$riHdrNo" />
+                </div>
+            @endif
+
             <div class="grid grid-cols-2 gap-3">
                 {{-- Tanggal Pulang --}}
                 <div>

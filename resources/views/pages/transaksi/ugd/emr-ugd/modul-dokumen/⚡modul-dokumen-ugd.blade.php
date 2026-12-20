@@ -108,7 +108,7 @@ new class extends Component {
     public string $tabAwal = 'general-consent';
 
     /** Tab yang boleh diminta pemanggil lewat event open. */
-    private const TAB_BOLEH = ['suket', 'permintaan-rawat-inap', 'trf-ri', 'general-consent', 'inform-consent', 'form-penjaminan', 'penundaan-pelayanan', 'akhir-hayat', 'surat-kematian', 'pelayanan-bedah', 'vk-kebidanan', 'berkas-luar'];
+    private const TAB_BOLEH = ['suket', 'permintaan-rawat-inap', 'trf-ri', 'general-consent', 'inform-consent', 'form-penjaminan', 'penundaan-pelayanan', 'akhir-hayat', 'surat-kematian', 'pulangAps', 'pelayanan-bedah', 'vk-kebidanan', 'berkas-luar'];
 
     #[On('emr-ugd.modul-dokumen.open')]
     #[Authorize('pintu.emr-ugd.modul-dokumen.open')]

@@ -117,7 +117,7 @@ new class extends Component {
     protected array $renderAreas = ['modal-modul-dokumen-ri'];
 
     /** Tab yang boleh diminta pemanggil lewat event open(). */
-    private const TAB_BOLEH = ['generalConsent', 'informConsent', 'pelayananBedah', 'vkKebidanan', 'surveilansHais', 'berkasLuar'];
+    private const TAB_BOLEH = ['generalConsent', 'informConsent', 'pelayananBedah', 'vkKebidanan', 'surveilansHais', 'berkasLuar', 'suratKematian', 'pulangAps'];
 
     public function mount(): void
     {

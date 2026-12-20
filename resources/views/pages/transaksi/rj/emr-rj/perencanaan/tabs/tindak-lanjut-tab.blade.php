@@ -78,7 +78,23 @@
             </div>
         @endif
 
+        {{-- Pintasan ke dokumen yang sudah ada (x-tindak-lanjut.pintasan-dokumen) — membuka Modul Dokumen
+             langsung di tab dokumennya, tidak memasang ulang komponennya. --}}
+        @if (($perencanaan['tindakLanjut']['tindakLanjut'] ?? '') === 'MRS')
+            <div class="pt-2 border-t border-hairline-soft dark:border-gray-700">
+                <x-tindak-lanjut.pintasan-dokumen judul="Permintaan Rawat Inap"
+                    deskripsi="Surat permintaan rawat inap (RM-08.03) di Modul Dokumen."
+                    event="emr-rj.modul-dokumen.open" :parameter="['rjNo' => $rjNo, 'tab' => 'permintaan-rawat-inap']"
+                    :nonaktif="!$rjNo" />
+            </div>
+        @endif
+
         {{-- PRB (daftar SRB ke BPJS) ada di Administrasi RJ → tombol "PRB BPJS" (administrasi-rj/prb-rj-actions) --}}
+        @if (($perencanaan['tindakLanjut']['tindakLanjut'] ?? '') === 'PRB')
+            <p class="pt-2 text-sm border-t text-body border-hairline-soft dark:border-gray-700 dark:text-gray-300">
+                Pendaftaran PRB ke BPJS dilanjutkan di <span class="font-semibold text-ink dark:text-gray-100">Administrasi → PRB BPJS</span>.
+            </p>
+        @endif
 
     </div>
 </x-border-form>
