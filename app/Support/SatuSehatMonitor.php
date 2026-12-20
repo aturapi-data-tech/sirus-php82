@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * deteksinya memakai INSTR pada CLOB — bukan JSON_VALUE, yang tak didukung Oracle di sini.
  * Penanda sengaja memakai `"kunci":["` sehingga array KOSONG (`[]`) tidak ikut terhitung.
  *
- * Ukuran: satu bulan RJ (2.938 baris) = ±0,24 detik.
+ * Ukuran: satu bulan RJ (±9.000 baris) ≈ 1,5 detik — karena itu di-cache (rekapBulan).
  */
 class SatuSehatMonitor
 {
@@ -78,17 +78,15 @@ class SatuSehatMonitor
             return $memo[$kunciMemo];
         }
 
-        // Bulan yang sudah lewat tak berubah lagi kecuali ada kiriman susulan — cache
-        // pendek supaya halaman tetap ringan tapi angka tak basi berjam-jam.
-        $bulanIni = date('Y-m');
-        if ($bulan < $bulanIni) {
-            return $memo[$kunciMemo] = \Illuminate\Support\Facades\Cache::remember(
-                "satusehat-monitor:$kunciMemo", now()->addMinutes(10),
-                fn() => self::hitungRekapBulan($modul, $bulan)
-            );
-        }
+        // Tiap rekap = satu pemindaian CLOB sebulan penuh (RJ ±9.000 baris ≈ 1,5 detik). Bulan lewat jarang
+        // berubah (kiriman susulan) → 60 menit; bulan berjalan tetap di-cache 5 menit supaya ketik/pindah
+        // halaman tidak memindai ulang tiap permintaan.
+        $menitCache = $bulan < date('Y-m') ? 60 : 5;
 
-        return $memo[$kunciMemo] = self::hitungRekapBulan($modul, $bulan);
+        return $memo[$kunciMemo] = \Illuminate\Support\Facades\Cache::remember(
+            "satusehat-monitor:$kunciMemo", now()->addMinutes($menitCache),
+            fn() => self::hitungRekapBulan($modul, $bulan)
+        );
     }
 
     /** Query sesungguhnya — dipisah supaya bisa di-memo & di-cache di atas. */
@@ -102,7 +100,8 @@ class SatuSehatMonitor
 
         $baris = DB::table($cfg['tabel'])
             ->selectRaw(implode(', ', $pilih))
-            ->whereRaw("to_char({$cfg['tanggal']},'yyyy-mm') = ?", [$bulan])
+            // Rentang, bukan to_char(): indeks tanggal kunjungan terpakai.
+            ->whereRaw("{$cfg['tanggal']} >= TO_DATE(?, 'YYYY-MM') AND {$cfg['tanggal']} < ADD_MONTHS(TO_DATE(?, 'YYYY-MM'), 1)", [$bulan, $bulan])
             ->first();
 
         $terkirim = [];

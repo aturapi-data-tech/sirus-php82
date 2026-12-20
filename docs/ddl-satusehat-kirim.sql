@@ -59,3 +59,7 @@ CREATE INDEX IX_SATUSEHAT_KIRIMS_STATUS ON RSTXN_SATUSEHAT_KIRIMS (STATUS_KIRIM,
 -- jalankan database/sql/2026_12_19_alter_rstxn_satusehat_kirims_rename_status.sql
 -- BERSAMAAN dengan deploy kode (urutan & cek ada di skrip itu).
 -- =============================================================
+
+-- 2026-12-20 — tab Status Kirim menyaring rentang WAKTU_TERAKHIR (filter "semua" & rekap per status) tanpa
+-- STATUS_KIRIM di depan; indeks lama (STATUS_KIRIM, WAKTU_TERAKHIR) tak bisa dipakai untuk itu.
+CREATE INDEX IX_SATUSEHAT_KIRIMS_WAKTU ON RSTXN_SATUSEHAT_KIRIMS (WAKTU_TERAKHIR, STATUS_KIRIM, JENIS_GAGAL);

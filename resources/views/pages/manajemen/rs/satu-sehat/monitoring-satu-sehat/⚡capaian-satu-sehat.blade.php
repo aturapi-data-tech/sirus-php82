@@ -16,8 +16,11 @@ use Carbon\Carbon;
  * CAPAIAN BULANAN — tab di Monitoring Pengiriman SATUSEHAT.
  * Skor kelengkapan/konsistensi (alur Kemenkes, selalu per bulan) + daftar kunjungan harian/bulanan dengan centang per resource.
  * Sumber: node `satusehat` JSON kunjungan (App\Support\SatuSehatMonitor). Tata letak baku Pelayanan RJ.
- * RJ & UGD: kolom = kelompok langkah model kirim (DaftarLangkahKirim), keadaan dibaca per halaman aktif.
- * RI: masih 10 resource Kemenkes (belum model langkah).
+ * RJ, UGD & RI: kolom = kelompok langkah model kirim (DaftarLangkahKirim), keadaan dibaca per halaman aktif.
+ *
+ * KECEPATAN (2026-12-20): query daftar TIDAK menyentuh CLOB (dulu 10 ekspresi INSTR per baris = ±1,4 detik
+ * sebulan RJ, padahal kolomnya tak dipakai sejak model langkah). Rekap per resource (pemindaian CLOB sebulan
+ * × 3 modul) baru dihitung saat panel Rincian dibuka; skor capaian & jumlah belum-finish di-cache.
  */
 new class extends Component {
     use WithPagination;
@@ -37,6 +40,9 @@ new class extends Component {
 
     public string $searchKeyword = '';
     public bool $filterBelumSaja = false;
+
+    /** Panel rincian capaian & per resource — rekap bulanan (pemindaian CLOB) hanya dihitung saat terbuka. */
+    public bool $tampilRincian = false;
     public int $itemsPerPage = 25;
 
     public function mount(): void
@@ -83,10 +89,11 @@ new class extends Component {
         return $this->rentangTanggal()[0]->format('Y-m');
     }
 
+    /** Rekap per resource bulan terpilih — hanya saat panel Rincian dibuka (3 pemindaian CLOB sebulan). */
     #[Computed]
-    public function rekap(): array
+    public function rekap(): ?array
     {
-        return SatuSehatMonitor::rekapBulanSemua($this->bulanIso());
+        return $this->tampilRincian ? SatuSehatMonitor::rekapBulanSemua($this->bulanIso()) : null;
     }
 
     #[Computed]
@@ -96,6 +103,10 @@ new class extends Component {
         return SatuSehatMonitor::capaian(Carbon::now()->format('Y-m'));
     }
 
+    /**
+     * Daftar kunjungan — kolom identitas ala Pelayanan RJ/UGD/RI (identitas pasien, poli/bangsal, dokter, klaim).
+     * TANPA CLOB: keadaan kirim dibaca per halaman aktif di keadaanLangkah().
+     */
     #[Computed]
     public function daftarKunjungan()
     {
@@ -104,20 +115,29 @@ new class extends Component {
         $pilih = [
             "h.{$modul['pk']} as no_kunjungan",
             DB::raw("to_char(h.{$modul['tanggal']},'dd/mm/yyyy hh24:mi') as tgl_display"),
-            'h.reg_no',
-            'p.reg_name',
+            'h.reg_no', 'p.reg_name', 'p.sex', 'p.address', DB::raw("to_char(p.birth_date,'dd/mm/yyyy') as birth_date"),
+            'd.dr_name', 'h.klaim_id', 'k.klaim_desc', 'k.klaim_status',
         ];
-        // UGD memakai kolom kelompok langkah (keadaanLangkah, CLOB dibaca per halaman) — kolom resource Kemenkes
-        // (ekspresi INSTR atas CLOB) tidak dipilih. RJ tetap seperti semula.
-        if ($this->filterModul !== 'UGD') {
-            foreach (array_keys(SatuSehatMonitor::RESOURCE) as $resource) {
-                $pilih[] = DB::raw(SatuSehatMonitor::ekspresiTerkirim($this->filterModul, $resource) . " as {$resource}");
-            }
-        }
 
         $query = DB::table($modul['tabel'] . ' as h')
             ->join('rsmst_pasiens as p', 'p.reg_no', '=', 'h.reg_no')
-            ->select($pilih)
+            ->leftJoin('rsmst_doctors as d', 'd.dr_id', '=', 'h.dr_id')
+            ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id');
+        if ($this->filterModul === 'RJ') {
+            $query->leftJoin('rsmst_polis as po', 'po.poli_id', '=', 'h.poli_id');
+            array_push($pilih, 'po.poli_desc', DB::raw("NVL(h.rj_status, 'A') as status_kunjungan"));
+        }
+        if ($this->filterModul === 'UGD') {
+            $pilih[] = DB::raw("NVL(h.rj_status, 'A') as status_kunjungan");
+        }
+        if ($this->filterModul === 'RI') {
+            $query->leftJoin('rsmst_rooms as rm', 'rm.room_id', '=', 'h.room_id')
+                ->leftJoin('rsmst_bangsals as bg', 'bg.bangsal_id', '=', 'rm.bangsal_id');
+            array_push($pilih, 'bg.bangsal_name', 'rm.room_name', DB::raw("NVL(h.ri_status, 'I') as status_kunjungan"),
+                DB::raw("to_char(h.exit_date,'dd/mm/yyyy hh24:mi') as tgl_pulang_display"));
+        }
+
+        $query->select($pilih)
             // Rentang (bukan to_char) supaya indeks tanggal kunjungan terpakai.
             ->whereRaw("h.{$modul['tanggal']} >= TO_DATE(?, 'YYYY-MM-DD') AND h.{$modul['tanggal']} < TO_DATE(?, 'YYYY-MM-DD')",
                 [$this->rentangTanggal()[0]->format('Y-m-d'), $this->rentangTanggal()[1]->format('Y-m-d')]);
@@ -132,6 +152,7 @@ new class extends Component {
         }
 
         if ($this->filterBelumSaja) {
+            // Satu-satunya filter yang membaca CLOB — hanya saat toggle dinyalakan.
             $query->whereRaw(SatuSehatMonitor::ekspresiTerkirim($this->filterModul, 'encounter') . ' = 0');
         }
 
@@ -140,7 +161,7 @@ new class extends Component {
 
     public function resetFilters(): void
     {
-        $this->reset(['searchKeyword', 'filterBelumSaja']);
+        $this->reset(['searchKeyword', 'filterBelumSaja', 'tampilRincian']);
         $this->filterModul = 'RJ';
         $this->filterMode = 'harian';
         $this->filterTanggal = Carbon::now()->format('d/m/Y');
@@ -219,10 +240,44 @@ new class extends Component {
         'resume' => ['label' => 'Resume', 'langkah' => ['resume-medis']],
     ];
 
-    /** Jalur yang kolomnya kelompok langkah (model kirim). RI belum. */
+    /**
+     * Kolom tabel RI = alur kirim RI (DaftarLangkahKirim::RI, 34 langkah), urutan perawatan: masuk → anamnesa →
+     * pemeriksaan → observasi harian → diagnosa/tindakan → penunjang → rencana pulang → obat → penutup.
+     */
+    public const KELOMPOK_LANGKAH_RI = [
+        'kunjungan' => ['label' => 'Kunjungan & Episode', 'langkah' => ['encounter', 'episode']],
+        'anamnesa' => ['label' => 'Anamnesa', 'langkah' => ['chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy']],
+        'pemeriksaan' => ['label' => 'Pemeriksaan', 'langkah' => ['observation', 'head-to-toe', 'penilaian', 'status-psikologis']],
+        'observasi' => ['label' => 'Observasi & CPPT', 'langkah' => ['observasi-lanjutan', 'cppt']],
+        'kebidanan' => ['label' => 'Persalinan & Bayi', 'langkah' => ['persalinan', 'bayi-baru-lahir']],
+        'diagnosa' => ['label' => 'Diagnosa', 'langkah' => ['condition']],
+        'tindakan' => ['label' => 'Tindakan', 'langkah' => ['procedure']],
+        'laborat' => ['label' => 'Laborat', 'langkah' => ['lab']],
+        'radiologi' => ['label' => 'Radiologi', 'langkah' => ['radiologi']],
+        'gizi' => ['label' => 'Diet & Edukasi', 'langkah' => ['diet', 'edukasi']],
+        'asesmen' => ['label' => 'Rencana & Pulang', 'langkah' => ['prognosis', 'perencanaan-pulang', 'rencana-tindak-lanjut', 'kondisi-pulang']],
+        'resep' => ['label' => 'Resep', 'langkah' => ['medication-request']],
+        'obat' => ['label' => 'Obat Diserahkan', 'langkah' => ['medication-dispense']],
+        'kematian' => ['label' => 'SMPK', 'langkah' => ['smpk']],
+        'finish' => ['label' => 'Finish', 'langkah' => ['encounter-selesai', 'episode-selesai']],
+        'resume' => ['label' => 'Resume', 'langkah' => ['resume-medis']],
+    ];
+
+    /** Jalur yang kolomnya kelompok langkah (model kirim) — RJ, UGD, RI (RI sejak 2026-12-20). */
     public function pakaiKelompokLangkah(): bool
     {
-        return in_array($this->filterModul, ['RJ', 'UGD'], true);
+        return in_array($this->filterModul, ['RJ', 'UGD', 'RI'], true);
+    }
+
+    /** Finish Harian hanya RJ & UGD (RI: Finish manual per pasien sesudah Kasir Pulang). */
+    private function punyaFinishHarian(): bool
+    {
+        return in_array($this->filterModul, ['RJ', 'UGD'], true) && $this->filterMode === 'harian';
+    }
+
+    private function kunciCacheBelumFinish(): string
+    {
+        return 'satusehat-capaian:belum-finish:' . $this->filterModul . ':' . $this->rentangTanggal()[0]->format('Y-m-d');
     }
 
     /**
@@ -236,6 +291,7 @@ new class extends Component {
         $kelompokList = match ($this->filterModul) {
             'RJ' => self::KELOMPOK_LANGKAH_RJ,
             'UGD' => self::KELOMPOK_LANGKAH_UGD,
+            'RI' => self::KELOMPOK_LANGKAH_RI,
             default => [],
         };
         $kelompokAktif = [];
@@ -276,7 +332,11 @@ new class extends Component {
         }
 
         $sumberData = DaftarLangkahKirim::sumberData($jalur);
-        $namaLangkahList = $jalur === 'UGD' ? array_keys(DaftarLangkahKirim::UGD) : array_keys(DaftarLangkahKirim::RJ);
+        $namaLangkahList = array_keys(match ($jalur) {
+            'UGD' => DaftarLangkahKirim::UGD,
+            'RI' => DaftarLangkahKirim::RI,
+            default => DaftarLangkahKirim::RJ,
+        });
         $langkahPerNama = [];
         foreach ($namaLangkahList as $namaLangkah) {
             $langkahPerNama[$namaLangkah] = DaftarLangkahKirim::buat($jalur, $namaLangkah);
@@ -363,11 +423,14 @@ new class extends Component {
     #[Computed]
     public function jumlahBelumFinish(): int
     {
-        if (!$this->pakaiKelompokLangkah() || $this->filterMode !== 'harian') {
+        if (!$this->punyaFinishHarian()) {
             return 0;
         }
 
-        return count($this->kunjunganBelumFinish());
+        // Label tombol saja — INSTR atas CLOB sehari (±0,5 detik) tak perlu diulang tiap ketik/pindah halaman.
+        // Daftar sebenarnya dihitung ulang saat Finish Harian dijalankan.
+        return \Illuminate\Support\Facades\Cache::remember($this->kunciCacheBelumFinish(), now()->addMinutes(2),
+            fn () => count($this->kunjunganBelumFinish()));
     }
 
     /**
@@ -378,7 +441,7 @@ new class extends Component {
      */
     public function finishHarian(): void
     {
-        if (!$this->pakaiKelompokLangkah() || $this->filterMode !== 'harian') {
+        if (!$this->punyaFinishHarian()) {
             $this->dispatch('toast', type: 'warning', message: 'Finish harian hanya untuk Rawat Jalan / UGD, mode Harian.');
 
             return;
@@ -409,6 +472,7 @@ new class extends Component {
             $jumlahDitaruh++;
         }
 
+        \Illuminate\Support\Facades\Cache::forget($this->kunciCacheBelumFinish());
         unset($this->jumlahBelumFinish);
         $this->dispatch('toast', type: 'success', message: $this->filterModul === 'UGD'
             ? "{$jumlahDitaruh} kunjungan UGD ditaruh ke antrean Finish. Hasilnya di tab Status Kirim (yang belum ada jam selesai atau diagnosa akan tercatat gagal data)."
@@ -426,7 +490,7 @@ new class extends Component {
     @endphp
 
     {{-- TOOLBAR — pola Pelayanan RJ: cari (sisa ruang) · filter · aksi kanan --}}
-    <div class="px-4 pt-2 pb-2 border-b bg-surface-soft border-hairline dark:bg-gray-900 dark:border-gray-700" x-data="{ rincian: false }">
+    <div class="px-4 pt-2 pb-2 border-b bg-surface-soft border-hairline dark:bg-gray-900 dark:border-gray-700">
         <div class="flex flex-wrap items-end gap-3">
             <div class="w-full sm:flex-1 sm:min-w-[12rem]">
                 <x-input-label value="Pencarian" class="sr-only" />
@@ -534,11 +598,16 @@ new class extends Component {
             @endforeach
             <x-badge variant="gray">{{ number_format($this->daftarKunjungan->total()) }} kunjungan</x-badge>
             <span class="text-xs text-muted dark:text-gray-400">menilai kiriman {{ $capaian['bulanNilai'] }}</span>
+            {{-- Rekap per resource = pemindaian CLOB sebulan × 3 modul → baru dihitung saat panel dibuka --}}
             <button type="button" class="ml-auto text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
-                x-on:click="rincian = !rincian" x-text="rincian ? 'Tutup rincian' : 'Rincian capaian & per resource'">Rincian capaian &amp; per resource</button>
+                wire:click="$toggle('tampilRincian')" wire:loading.attr="disabled" wire:target="tampilRincian">
+                <span wire:loading.remove wire:target="tampilRincian">{{ $tampilRincian ? 'Tutup rincian' : 'Rincian capaian & per resource' }}</span>
+                <span wire:loading wire:target="tampilRincian">Menghitung rekap…</span>
+            </button>
         </div>
 
-        <div x-show="rincian" x-cloak class="mt-3 space-y-3 overflow-y-auto shrink-0 max-h-[45vh]">
+        @if ($tampilRincian && $rekap !== null)
+        <div class="mt-3 space-y-3 overflow-y-auto shrink-0 max-h-[45vh]">
             <p class="text-xs text-muted dark:text-gray-400">
                 Kelengkapan (bobot 40%) = resource wajib yang sudah pernah terkirim per modul · Konsistensi (bobot 60%) =
                 rata-rata growth 6 resource wajib · Capaian = kelengkapan × 40% + konsistensi × 60%. Penilaian bulan berjalan
@@ -589,15 +658,14 @@ new class extends Component {
                 </div>
             </div>
         </div>
+        @endif
     </div>
 
     @if ($this->pakaiKelompokLangkah())
         <div class="flex flex-wrap items-center gap-3 px-4 mt-3 text-xs text-muted dark:text-gray-400">
-            @if ($filterModul === 'RJ')
-                <span>Kolom = alur kirim RJ (26 langkah, dikelompokkan); angka = langkah selesai / jumlah langkah; arahkan kursor untuk rincian per langkah.</span>
-            @else
-                <span>Kolom = alur kirim UGD ({{ collect($kelompokLangkahAktif)->sum(fn ($kelompok) => count($kelompok['langkah'])) }} langkah, dikelompokkan); angka = langkah selesai / jumlah langkah; arahkan kursor untuk rincian per langkah.</span>
-            @endif
+            <span>Kolom = alur kirim {{ \App\Support\SatuSehatMonitor::MODUL[$filterModul]['label'] ?? $filterModul }}
+                ({{ collect($kelompokLangkahAktif)->sum(fn ($kelompok) => count($kelompok['langkah'])) }} langkah, dikelompokkan);
+                angka = langkah selesai / jumlah langkah; arahkan kursor untuk rincian per langkah.</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Terkirim semua</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Sebagian</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Perlu update (EMR berubah sesudah terkirim)</span>
@@ -607,81 +675,83 @@ new class extends Component {
         </div>
     @endif
 
-    {{-- TABLE WRAPPER — pola Pelayanan RJ: kartu tinggi penuh, thead menempel, baris kartu --}}
+    {{-- TABLE WRAPPER — pola Pelayanan RJ/UGD/RI: kartu tinggi penuh, thead menempel, baris kartu,
+         kolom Pasien = x-list.identitas-pasien, kolom Layanan = poli/bangsal · dokter · klaim · tanggal --}}
     <div class="flex flex-col flex-1 min-h-0 mt-4 border shadow-sm bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900">
         <div class="flex-1 min-h-0 overflow-x-auto overflow-y-auto rounded-t-2xl">
-            <table class="w-full min-w-[1200px] text-base -mt-3 border-separate border-spacing-y-3">
+            <table class="w-full min-w-[1400px] -mt-2 text-sm border-separate border-spacing-y-2">
                 <thead class="sticky top-0 z-10 [&_th]:bg-surface-card dark:[&_th]:bg-gray-800">
-                    <tr class="text-sm font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
-                        <th class="px-6 py-3 whitespace-nowrap">Kunjungan</th>
-                        <th class="px-6 py-3 whitespace-nowrap">Pasien</th>
-                        @if ($this->pakaiKelompokLangkah())
-                            {{-- RJ / UGD: kolom = alur kirim kita (kelompok langkah), angka = selesai/total langkah --}}
-                            @foreach ($kelompokLangkahAktif as $kelompok)
-                                <th class="px-2 py-3 text-xs text-center normal-case" title="{{ count($kelompok['langkah']) }} langkah">{{ $kelompok['label'] }}</th>
-                            @endforeach
-                        @else
-                            @foreach (\App\Support\SatuSehatMonitor::RESOURCE as $meta)
-                                <th class="px-2 py-3 text-xs text-center normal-case" title="{{ $meta['fhir'] }}">{{ $meta['label'] }}</th>
-                            @endforeach
-                        @endif
+                    <tr class="text-xs font-semibold tracking-wide text-left uppercase text-muted dark:text-gray-300">
+                        <th class="px-4 py-3 w-[260px] min-w-[260px]">Pasien</th>
+                        <th class="px-4 py-3 w-[220px] min-w-[220px]">{{ $filterModul === 'RI' ? 'Kamar / Dokter' : ($filterModul === 'UGD' ? 'Dokter / Klaim' : 'Poli / Dokter') }}</th>
+                        @foreach ($kelompokLangkahAktif as $kelompok)
+                            <th class="px-1 py-3 text-xs text-center normal-case" title="{{ count($kelompok['langkah']) }} langkah">{{ $kelompok['label'] }}</th>
+                        @endforeach
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($this->daftarKunjungan as $row)
+                        @php $kunjunganBatal = ($row->status_kunjungan ?? '') === 'F'; @endphp
                         <tr wire:key="capaian-{{ $filterModul }}-{{ $row->no_kunjungan }}"
-                            class="transition shadow-sm rounded-2xl ring-1 ring-hairline bg-canvas hover:shadow-lg hover:bg-surface-soft dark:ring-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800">
-                            <td class="px-6 py-4 align-middle whitespace-nowrap">
-                                <div class="font-mono text-sm text-ink dark:text-gray-100">{{ $filterModul }} {{ $row->no_kunjungan }}</div>
-                                <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->tgl_display }}</div>
+                            class="transition shadow-sm rounded-2xl ring-1 ring-hairline dark:ring-gray-700
+                            {{ $kunjunganBatal
+                                ? 'bg-error/5 dark:bg-red-900/10 hover:bg-error/10 dark:hover:bg-red-900/20 border-l-4 border-error'
+                                : 'bg-canvas dark:bg-gray-900 hover:shadow-lg hover:bg-surface-soft dark:hover:bg-gray-800' }}">
+                            {{-- PASIEN --}}
+                            <td class="px-4 py-2 align-middle">
+                                <x-list.identitas-pasien :regNo="$row->reg_no" :nama="$row->reg_name" :sex="$row->sex"
+                                    :tglLahir="$row->birth_date" :alamat="$row->address" />
                             </td>
-                            <td class="px-6 py-4 align-middle whitespace-nowrap">
-                                <div class="font-semibold text-brand-green dark:text-brand-lime">{{ $row->reg_name }}</div>
-                                <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->reg_no }}</div>
+                            {{-- LAYANAN --}}
+                            <td class="px-4 py-2 space-y-0.5 align-middle">
+                                @if ($filterModul === 'RJ')
+                                    <div class="font-semibold leading-tight text-brand dark:text-emerald-400">{{ $row->poli_desc ?? '-' }}</div>
+                                @elseif ($filterModul === 'RI')
+                                    <div class="font-semibold leading-tight text-blue-600 dark:text-blue-400">{{ $row->bangsal_name ?? '-' }}</div>
+                                    <div class="leading-tight text-ink dark:text-gray-200">{{ $row->room_name ?? '-' }}</div>
+                                @endif
+                                <div class="leading-tight {{ $filterModul === 'UGD' ? 'font-semibold text-brand dark:text-emerald-400' : 'text-muted dark:text-gray-400' }}">{{ $row->dr_name ?? '-' }}</div>
+                                <div class="flex flex-wrap items-center gap-1 leading-tight">
+                                    <x-list.klaim-badge :status="$row->klaim_status" :desc="$row->klaim_desc" :id="$row->klaim_id" />
+                                    @if ($kunjunganBatal)
+                                        <x-badge variant="danger">Batal</x-badge>
+                                    @endif
+                                </div>
+                                <div class="font-mono text-xs leading-tight text-muted dark:text-gray-500">
+                                    {{ $filterModul }} {{ $row->no_kunjungan }} · {{ $row->tgl_display }}
+                                    @if ($filterModul === 'RI' && filled($row->tgl_pulang_display ?? null))
+                                        <br>Pulang {{ $row->tgl_pulang_display }}
+                                    @endif
+                                </div>
                             </td>
-                            @if ($this->pakaiKelompokLangkah())
-                                @foreach ($kelompokLangkahAktif as $kelompok)
-                                    @php $sel = $this->ringkasKelompok((string) $row->no_kunjungan, $kelompok['langkah']); @endphp
-                                    <td class="px-2 py-4 text-center align-middle">
-                                        @if ($sel['nada'] === 'belum')
-                                            <span class="text-muted-soft dark:text-gray-600" title="{{ $sel['rincian'] }}">–</span>
-                                        @elseif ($sel['total'] === 1 && $sel['nada'] === 'terkirim')
-                                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" title="{{ $sel['rincian'] }}">
-                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
-                                            </span>
-                                        @else
-                                            <span title="{{ $sel['rincian'] }}"
-                                                class="inline-flex items-center justify-center min-w-8 px-1.5 py-0.5 text-xs font-semibold rounded-full tabular-nums
-                                                {{ match ($sel['nada']) {
-                                                    'terkirim' => 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
-                                                    'gagal' => 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
-                                                    'menunggu' => 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
-                                                    'perluUpdate' => 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
-                                                    'sebagian' => 'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300',
-                                                    default => 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-                                                } }}">
-                                                {{ $sel['total'] === 1 ? match ($sel['nada']) { 'gagal' => 'Gagal', 'menunggu' => 'Antre', 'perluUpdate' => 'Update', default => 'Lewat' } : $sel['selesai'] . '/' . $sel['total'] }}
-                                            </span>
-                                        @endif
-                                    </td>
-                                @endforeach
-                            @else
-                            @foreach (array_keys(\App\Support\SatuSehatMonitor::RESOURCE) as $kunci)
-                                @php $terkirim = (int) ($row->{strtolower($kunci)} ?? $row->{$kunci} ?? 0); @endphp
-                                <td class="px-2 py-4 text-center align-middle">
-                                    @if ($terkirim === 1)
-                                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" title="Terkirim">
+                            @foreach ($kelompokLangkahAktif as $kelompok)
+                                @php $sel = $this->ringkasKelompok((string) $row->no_kunjungan, $kelompok['langkah']); @endphp
+                                <td class="px-1 py-2 text-center align-middle">
+                                    @if ($sel['nada'] === 'belum')
+                                        <span class="text-muted-soft dark:text-gray-600" title="{{ $sel['rincian'] }}">–</span>
+                                    @elseif ($sel['total'] === 1 && $sel['nada'] === 'terkirim')
+                                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" title="{{ $sel['rincian'] }}">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
                                         </span>
                                     @else
-                                        <span class="text-muted-soft dark:text-gray-600">–</span>
+                                        <span title="{{ $sel['rincian'] }}"
+                                            class="inline-flex items-center justify-center min-w-8 px-1.5 py-0.5 text-xs font-semibold rounded-full tabular-nums
+                                            {{ match ($sel['nada']) {
+                                                'terkirim' => 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
+                                                'gagal' => 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+                                                'menunggu' => 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
+                                                'perluUpdate' => 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
+                                                'sebagian' => 'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300',
+                                                default => 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+                                            } }}">
+                                            {{ $sel['total'] === 1 ? match ($sel['nada']) { 'gagal' => 'Gagal', 'menunggu' => 'Antre', 'perluUpdate' => 'Update', default => 'Lewat' } : $sel['selesai'] . '/' . $sel['total'] }}
+                                        </span>
                                     @endif
                                 </td>
                             @endforeach
-                            @endif
                         </tr>
                     @empty
-                        <x-baris-kosong :kolom="$this->pakaiKelompokLangkah() ? 2 + count($kelompokLangkahAktif) : 12" pesan="Tidak ada kunjungan pada periode &amp; modul ini." />
+                        <x-baris-kosong :kolom="2 + count($kelompokLangkahAktif)" pesan="Tidak ada kunjungan pada periode &amp; modul ini." />
                     @endforelse
                 </tbody>
             </table>
