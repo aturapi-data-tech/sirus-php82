@@ -304,6 +304,41 @@ new class extends Component {
         $this->laporAksi($berhasil, "Location {$location['nama']} {$pesan}.", "Gagal ubah status Location {$location['nama']}: {$pesan}");
     }
 
+    /**
+     * Simpan kelas SATUSEHAT pilihan langsung dari tabel ('' = otomatis: kamar dari kelas RS, poli reguler).
+     * Hanya menulis kolom satusehat_kelas di master — BUKAN class_id (tarif). Belum mengirim ke SATUSEHAT:
+     * baris yang sudah punya Location jadi "Isi beda" sampai disamakan.
+     */
+    public function simpanKelasSatuSehat(string $kode, string $kodeKelas): void
+    {
+        if ($this->tolakTanpaIzin()) {
+            return;
+        }
+        if (!LayananLocationSatuSehat::kolomKelasAda()) {
+            $this->dispatch('toast', type: 'error', message: 'Kolom kelas SATUSEHAT belum ada — jalankan docs/ddl-satusehat-kelas-location.sql dulu.');
+            return;
+        }
+        $kodeKelas = trim($kodeKelas);
+        if ($kodeKelas !== '' && !array_key_exists($kodeKelas, $this->daftarKelas())) {
+            $this->dispatch('toast', type: 'error', message: "Kelas {$kodeKelas} tidak dikenal SATUSEHAT.");
+            return;
+        }
+        if (!($row = $this->barisMaster($kode))) {
+            return;
+        }
+        if ($this->jenis === 'kamar') {
+            DB::table('rsmst_rooms')->where('room_id', $kode)->update(['satusehat_kelas' => $kodeKelas !== '' ? $kodeKelas : null]);
+        }
+        if ($this->jenis === 'poli') {
+            DB::table('rsmst_polis')->where('poli_id', $kode)->update(['satusehat_kelas' => $kodeKelas !== '' ? $kodeKelas : null]);
+        }
+        unset($this->barisPemetaan, $this->rows, $this->rekap);
+        $kelasBerlaku = $kodeKelas !== '' ? $kodeKelas : $row['master']['kelasOtomatis'];
+        $this->dispatch('toast', type: 'success', message: "Kelas SATUSEHAT {$row['master']['nama']} → "
+            . ($kelasBerlaku !== '' ? ($this->daftarKelas()[$kelasBerlaku] ?? $kelasBerlaku) : 'belum dipetakan')
+            . ($kodeKelas === '' ? ' (otomatis)' : '') . ($row['location'] !== null ? '. Klik Samakan untuk mengirim ke SATUSEHAT.' : '.'));
+    }
+
     /** UUID di master tak ada lagi di SATUSEHAT — lepas supaya bisa didaftarkan ulang. Hanya menulis master. */
     public function kosongkanUuid(string $kode): void
     {
@@ -403,6 +438,7 @@ new class extends Component {
             'lain' => ['chip' => 'text-muted dark:text-gray-400', 'aktif' => 'bg-gray-700 text-white', 'titik' => 'bg-gray-400', 'baris' => 'bg-surface-soft dark:bg-gray-800/40'],
         ];
         $jumlahKolom = $bolehUbah ? 7 : 6;
+        $kolomKelasAda = \App\Services\SatuSehat\Location\LayananLocationSatuSehat::kolomKelasAda();
     @endphp
 
     {{-- ══ TOOLBAR (pola tab SIRS: cari · filter · aksi · refresh/reset) ══ --}}
@@ -517,7 +553,7 @@ new class extends Component {
             <colgroup>
                 <col>
                 <col class="w-32">
-                <col class="w-32">
+                <col class="w-44">
                 <col>
                 <col class="w-32">
                 <col class="w-24">
@@ -574,7 +610,19 @@ new class extends Component {
                             </td>
                             <td class="text-sm">{{ $jenis === 'kamar' ? ($master['kelasRs'] !== '' ? $master['kelasRs'] : '-') : $master['kode'] }}</td>
                             <td class="text-sm">
-                                @if ($master['isi']['kelasKode'] !== '')
+                                @if ($bolehUbah && $kolomKelasAda)
+                                    @php $labelOtomatis = $master['kelasOtomatis'] !== '' ? ($daftarKelas[$master['kelasOtomatis']] ?? $master['kelasOtomatis']) : 'belum dipetakan'; @endphp
+                                    <div class="w-full">
+                                        <x-select-input wire:key="kelas-satusehat-{{ $jenis }}-{{ $row['kunci'] }}-{{ $master['kelasPilihan'] }}"
+                                            wire:change="simpanKelasSatuSehat('{{ $master['kode'] }}', $event.target.value)"
+                                            :error="$master['isi']['kelasKode'] === ''">
+                                            <option value="" @selected($master['kelasPilihan'] === '')>Otomatis ({{ $labelOtomatis }})</option>
+                                            @foreach ($daftarKelas as $kodeKelas => $namaKelas)
+                                                <option value="{{ $kodeKelas }}" @selected($master['kelasPilihan'] === (string) $kodeKelas)>{{ $namaKelas }}</option>
+                                            @endforeach
+                                        </x-select-input>
+                                    </div>
+                                @elseif ($master['isi']['kelasKode'] !== '')
                                     {{ $daftarKelas[$master['isi']['kelasKode']] ?? $master['isi']['kelasKode'] }}
                                 @else
                                     <span class="text-xs italic text-red-700 dark:text-red-400">Belum dipetakan</span>
@@ -717,9 +765,9 @@ new class extends Component {
         <div class="px-4 py-2 text-xs border-t bg-canvas border-hairline text-muted dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400 shrink-0">
             Menampilkan {{ count($rows) }} dari {{ count($this->barisPemetaan) }} baris ·
             @if ($jenis === 'kamar')
-                Kelas dari master kelas RS (KRIS belum ada di terminologi SATUSEHAT — kamar KRIS dikirim sesuai kelas RS-nya) ·
+                Kelas SATUSEHAT tersimpan di master begitu dipilih (belum dikirim — klik Samakan); Otomatis = ikut kelas RS · KRIS belum ada di terminologi SATUSEHAT ·
             @else
-                Semua poli dikirim kelas Reguler ·
+                Kelas SATUSEHAT tersimpan di master begitu dipilih (belum dikirim — klik Samakan); Otomatis = Reguler ·
             @endif
             Location tak bisa dihapus, hanya dinonaktifkan.
         </div>

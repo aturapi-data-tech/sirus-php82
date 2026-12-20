@@ -3,6 +3,8 @@
 namespace App\Services\SatuSehat\Location;
 
 use App\Http\Traits\SATUSEHAT\LocationTrait;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Location SATUSEHAT untuk master kamar (rawat inap) & master poli (rawat jalan) — SATU tempat untuk
@@ -15,6 +17,8 @@ use App\Http\Traits\SATUSEHAT\LocationTrait;
  *       poli  → locationServiceClass-Outpatient reguler · eksekutif
  *     Kode lain ditolak RuleNumber 10163 — termasuk SEMUA bentuk KRIS (kris, kris-a, KRIS-A, standar, …).
  *     KRIS belum ada di terminologi SATUSEHAT; kamar KRIS dikirim sesuai kelas RS-nya.
+ *     Kelas bisa DIPILIH per kamar/poli di kolom `satusehat_kelas` (rsmst_rooms / rsmst_polis,
+ *     docs/ddl-satusehat-kelas-location.sql); kosong = otomatis (kamar dari class_id, poli reguler).
  *   - physicalType `ro` (Room) — kamar dan poli. (Dulu kamar didaftarkan `bd`/Bed; Samakan membetulkannya.)
  *   - identifier `http://sys-ids.kemkes.go.id/location/{org}`:
  *       kamar → `kamar-{room_id}` · poli → `{poli_id}` (bentuk lama, 19 poli sudah terdaftar begitu).
@@ -79,31 +83,73 @@ class LayananLocationSatuSehat
         return self::KELAS_DARI_CLASS_ID[trim($classId)] ?? '';
     }
 
+    /** Kelas pilihan kamar bila sah (ada di KELAS_RAWAT_INAP), selain itu otomatis dari class_id. */
+    public static function kelasKamar(string $classId, string $kelasPilihan = ''): string
+    {
+        $kelasPilihan = trim($kelasPilihan);
+
+        return isset(self::KELAS_RAWAT_INAP[$kelasPilihan]) ? $kelasPilihan : self::kodeKelasKamar($classId);
+    }
+
+    /** Kelas pilihan poli bila sah (ada di KELAS_RAWAT_JALAN), selain itu reguler. */
+    public static function kelasPoli(string $kelasPilihan = ''): string
+    {
+        $kelasPilihan = trim($kelasPilihan);
+
+        return isset(self::KELAS_RAWAT_JALAN[$kelasPilihan]) ? $kelasPilihan : self::KELAS_POLI;
+    }
+
+    private static ?bool $kolomKelasAda = null;
+
+    /**
+     * Kolom satusehat_kelas sudah ada? Dicek sekali per proses — server yang belum menjalankan
+     * docs/ddl-satusehat-kelas-location.sql tetap jalan (kelas otomatis), bukan ORA-00904.
+     */
+    public static function kolomKelasAda(): bool
+    {
+        return self::$kolomKelasAda ??= Schema::hasColumn('rsmst_rooms', 'satusehat_kelas') && Schema::hasColumn('rsmst_polis', 'satusehat_kelas');
+    }
+
+    /** Kelas pilihan tersimpan satu kamar/poli ('' = otomatis / kolom belum ada). */
+    public static function kelasTersimpan(string $jenis, string $kode): string
+    {
+        if (!self::kolomKelasAda()) {
+            return '';
+        }
+        $nilai = match ($jenis) {
+            'kamar' => DB::table('rsmst_rooms')->where('room_id', $kode)->value('satusehat_kelas'),
+            'poli' => DB::table('rsmst_polis')->where('poli_id', $kode)->value('satusehat_kelas'),
+            default => '',
+        };
+
+        return trim((string) $nilai);
+    }
+
     /**
      * Isi Location yang SEHARUSNYA untuk satu kamar. Kelas kosong = kamar belum bisa didaftarkan.
      *
      * @return array{identifier: string, nama: string, deskripsi: string, kelasSistem: string, kelasKode: string}
      */
-    public static function isiKamar(string $roomId, string $namaKamar, string $classId): array
+    public static function isiKamar(string $roomId, string $namaKamar, string $classId, string $kelasPilihan = ''): array
     {
         return [
             'identifier' => self::identifierKamar($roomId),
             'nama' => trim($namaKamar),
             'deskripsi' => 'Kamar Rawat Inap ' . trim($namaKamar),
             'kelasSistem' => self::SISTEM_KELAS_RAWAT_INAP,
-            'kelasKode' => self::kodeKelasKamar($classId),
+            'kelasKode' => self::kelasKamar($classId, $kelasPilihan),
         ];
     }
 
     /** @return array{identifier: string, nama: string, deskripsi: string, kelasSistem: string, kelasKode: string} */
-    public static function isiPoli(string $poliId, string $namaPoli): array
+    public static function isiPoli(string $poliId, string $namaPoli, string $kelasPilihan = ''): array
     {
         return [
             'identifier' => trim($poliId),
             'nama' => trim($namaPoli),
             'deskripsi' => 'Poli ' . trim($namaPoli),
             'kelasSistem' => self::SISTEM_KELAS_RAWAT_JALAN,
-            'kelasKode' => self::KELAS_POLI,
+            'kelasKode' => self::kelasPoli($kelasPilihan),
         ];
     }
 

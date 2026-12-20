@@ -150,7 +150,7 @@ class PemetaanLocationSatuSehat
         return match (true) {
             !$master['aktif'] => 'Non aktif di RS',
             $master['isi']['nama'] === '' => 'Nama kosong',
-            $master['isi']['kelasKode'] === '' => 'Kelas ' . ($master['kelasRs'] !== '' ? $master['kelasRs'] : 'kosong') . ' belum dipetakan',
+            $master['isi']['kelasKode'] === '' => 'Pilih kelas SATUSEHAT dulu',
             default => '',
         };
     }
@@ -160,9 +160,14 @@ class PemetaanLocationSatuSehat
     {
         $uuidPerKamar = DB::table('rsmst_rooms')->whereNotNull('room_uuid')->pluck('room_uuid', 'room_id')
             ->mapWithKeys(fn ($uuid, $roomId) => [trim((string) $roomId) => trim((string) $uuid)])->all();
+        $kelasPilihanPerKamar = LayananLocationSatuSehat::kolomKelasAda()
+            ? DB::table('rsmst_rooms')->whereNotNull('satusehat_kelas')->pluck('satusehat_kelas', 'room_id')
+                ->mapWithKeys(fn ($kelas, $roomId) => [trim((string) $roomId) => trim((string) $kelas)])->all()
+            : [];
 
         $kamarList = [];
         foreach (TempatTidurKamar::semuaKamar() as $roomId => $kamar) {
+            $kelasPilihan = $kelasPilihanPerKamar[(string) $roomId] ?? '';
             $kamarList[] = [
                 'kode' => (string) $roomId,
                 'nama' => $kamar['namaKamar'],
@@ -171,7 +176,9 @@ class PemetaanLocationSatuSehat
                 'aktif' => $kamar['aktif'],
                 'uuid' => $uuidPerKamar[(string) $roomId] ?? '',
                 'kapasitas' => $kamar['kapasitas'],
-                'isi' => LayananLocationSatuSehat::isiKamar((string) $roomId, $kamar['namaKamar'], $kamar['classId']),
+                'kelasPilihan' => $kelasPilihan,
+                'kelasOtomatis' => LayananLocationSatuSehat::kodeKelasKamar($kamar['classId']),
+                'isi' => LayananLocationSatuSehat::isiKamar((string) $roomId, $kamar['namaKamar'], $kamar['classId'], $kelasPilihan),
             ];
         }
 
@@ -181,7 +188,9 @@ class PemetaanLocationSatuSehat
     /** Poli master (tak punya status aktif → semua aktif). */
     public static function masterPoli(): array
     {
-        return DB::table('rsmst_polis')->select('poli_id', 'poli_desc', 'poli_uuid')->orderBy('poli_desc')->get()
+        $kolom = LayananLocationSatuSehat::kolomKelasAda() ? ['poli_id', 'poli_desc', 'poli_uuid', 'satusehat_kelas'] : ['poli_id', 'poli_desc', 'poli_uuid'];
+
+        return DB::table('rsmst_polis')->select($kolom)->orderBy('poli_desc')->get()
             ->map(fn ($row) => [
                 'kode' => trim((string) $row->poli_id),
                 'nama' => trim((string) $row->poli_desc),
@@ -190,7 +199,9 @@ class PemetaanLocationSatuSehat
                 'aktif' => true,
                 'uuid' => trim((string) ($row->poli_uuid ?? '')),
                 'kapasitas' => null,
-                'isi' => LayananLocationSatuSehat::isiPoli((string) $row->poli_id, (string) $row->poli_desc),
+                'kelasPilihan' => trim((string) ($row->satusehat_kelas ?? '')),
+                'kelasOtomatis' => LayananLocationSatuSehat::KELAS_POLI,
+                'isi' => LayananLocationSatuSehat::isiPoli((string) $row->poli_id, (string) $row->poli_desc, (string) ($row->satusehat_kelas ?? '')),
             ])->all();
     }
 }

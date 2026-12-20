@@ -203,7 +203,7 @@ new class extends Component {
         try {
             // Lewat LayananLocationSatuSehat (sama dengan tab SATUSEHAT Poli di Master Kamar): kelas Reguler,
             // physicalType Room, idempoten — Location ber-identifier poli_id yang sudah ada dipakai ulang.
-            $hasil = $layanan->daftarkan(LayananLocationSatuSehat::isiPoli($poliId, $poliName));
+            $hasil = $layanan->daftarkan(LayananLocationSatuSehat::isiPoli($poliId, $poliName, LayananLocationSatuSehat::kelasTersimpan('poli', $poliId)));
             $uuid = $hasil['id'];
 
             // Set ke form; kalau poli sudah tersimpan (edit) langsung persist ke DB.

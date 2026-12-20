@@ -276,7 +276,8 @@ new class extends Component {
 
         $layanan = new LayananLocationSatuSehat();
         try {
-            $isi = LayananLocationSatuSehat::isiKamar((string) $this->roomId, (string) $kamar->room_name, (string) ($kamar->class_id ?? ''));
+            $isi = LayananLocationSatuSehat::isiKamar((string) $this->roomId, (string) $kamar->room_name, (string) ($kamar->class_id ?? ''),
+                LayananLocationSatuSehat::kelasTersimpan('kamar', (string) $this->roomId));
             $identifierLama = DB::table('rsmst_polis')->where('poli_id', $this->roomId)->exists() ? '' : (string) $this->roomId;
             $hasil = $layanan->daftarkan($isi, $identifierLama);
 
