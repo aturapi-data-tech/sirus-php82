@@ -1363,59 +1363,39 @@ new class extends Component {
     @php $sudahTerkirim = !empty($formRujukan['hasil']['noRujukanSatuSehat']); @endphp
 
     @if ($rujukanLainSudahAda && !$rujukanIniSudahAda)
-        {{-- Satu jalur per kunjungan: rujukan poli RS lain (BPJS) sudah ada di SATUSEHAT. --}}
-        <p class="px-4 py-3 text-sm border text-body border-hairline rounded-xl bg-canvas dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400">
-            Rujukan ke <b>IGD/Rawat Inap RS lain lewat SATUSEHAT</b> tidak ditampilkan: rujukan ke poli RS lain lewat BPJS
-            sudah terbit di SATUSEHAT untuk kunjungan ini. Batalkan dulu di panel itu bila ingin merujuk ke IGD/Rawat Inap.
-        </p>
+        {{-- Satu jalur per kunjungan: rujukan poli RS lain (BPJS) sudah ada di SATUSEHAT → kartu FHIR
+             disembunyikan tanpa keterangan (keputusan user 2026-12-20). --}}
     @else
 
-    <div class="p-5 bg-canvas border border-hairline shadow-sm rounded-2xl dark:bg-gray-900 dark:border-gray-700">
-        <div class="flex flex-col gap-3">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-2 min-w-0">
-                    <svg class="w-5 h-5 text-rose-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" />
-                    </svg>
-                    <h3 class="text-base font-semibold text-ink dark:text-gray-200">
-                        Rujukan Berbasis Kompetensi — IGD/Ranap RS Lain (SATUSEHAT FHIR)
-                    </h3>
-                    @if ($sudahTerkirim)
-                        <x-badge variant="success">Terkirim</x-badge>
-                    @else
-                        <x-badge variant="warning">Belum dikirim</x-badge>
-                    @endif
-                </div>
-
-                <div class="flex shrink-0">
-                    <x-primary-button type="button" wire:click="openModal" wire:loading.attr="disabled"
-                        wire:target="openModal" :disabled="!$rjNo" class="gap-2">
-                        <span wire:loading.remove wire:target="openModal" class="flex items-center gap-1.5">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                            </svg>
-                            {{ $sudahTerkirim ? 'Lihat Rujukan' : 'Buat Rujukan' }}
-                        </span>
-                        <span wire:loading wire:target="openModal" class="flex items-center gap-1.5">
-                            <x-loading class="w-4 h-4" /> Memuat...
-                        </span>
-                    </x-primary-button>
-                </div>
-            </div>
-
-            <p class="text-base text-body dark:text-gray-400">
-                Rujukan pasien UGD ke IGD atau ruang rawat inap RS lain, dikirim langsung ke SATUSEHAT (FHIR).
-                Alurnya: cari kandidat faskes, kirim tugas rujukan, lalu kirim rujukan (ServiceRequest).
-            </p>
-
+    {{-- Bingkai x-border-form (judul hijau kapital) — sama dengan bingkai lain di Tindak Lanjut
+         (mis. Kondisi Saat Keluar). Kolomnya sempit, jadi isi bertumpuk, bukan kartu lebar. --}}
+    <x-border-form :title="__('Rujukan IGD/Ranap RS Lain (SATUSEHAT)')" padding="p-3">
+        <div class="space-y-2">
+            <p class="text-sm text-body dark:text-gray-300">Rujukan ke IGD / rawat inap RS lain, langsung ke SATUSEHAT.</p>
             @if ($sudahTerkirim)
-                <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-body dark:text-gray-400">
-                    <span>No. Rujukan SATUSEHAT: <strong class="text-ink dark:text-gray-200">{{ $formRujukan['hasil']['noRujukanSatuSehat'] }}</strong></span>
-                    <span>ServiceRequest: <strong class="text-ink dark:text-gray-200">{{ $formRujukan['hasil']['serviceRequestId'] ?? '-' }}</strong></span>
-                </div>
-            @endif
+        <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-body dark:text-gray-300">
+            <span>No. Rujukan SATUSEHAT: <strong class="text-ink dark:text-gray-200">{{ $formRujukan['hasil']['noRujukanSatuSehat'] }}</strong></span>
+            <span>ServiceRequest: <strong class="text-ink dark:text-gray-200">{{ $formRujukan['hasil']['serviceRequestId'] ?? '-' }}</strong></span>
         </div>
-    </div>
+            @endif
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                @if ($sudahTerkirim)
+                    <x-badge variant="success">Terkirim</x-badge>
+                @else
+                    <x-badge variant="warning">Belum dikirim</x-badge>
+                @endif
+                <x-primary-button type="button" wire:click="openModal" wire:loading.attr="disabled"
+                    wire:target="openModal" :disabled="!$rjNo" class="gap-2">
+                    <span wire:loading.remove wire:target="openModal" class="flex items-center gap-1.5">
+                        <x-ikon nama="dokumen" /> {{ $sudahTerkirim ? 'Lihat Rujukan' : 'Buat Rujukan' }}
+                    </span>
+                    <span wire:loading wire:target="openModal" class="flex items-center gap-1.5">
+                        <x-loading class="w-4 h-4" /> Memuat...
+                    </span>
+                </x-primary-button>
+            </div>
+        </div>
+    </x-border-form>
     @endif
 
     {{-- ══ MODAL FORMULIR ══ --}}
