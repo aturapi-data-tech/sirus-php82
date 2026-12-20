@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
  * Penautan per baris master (berurutan):
  *   1. UUID di master (room_uuid / poli_uuid) ada di tarikan → tertaut.
  *   2. Belum tertaut, ada Location ber-identifier milik baris ini → status `tautan` (cukup simpan UUID-nya).
+ *      Beberapa Location berkode sama → yang AKTIF diutamakan.
  *      Kamar: `kamar-{room_id}`, juga room_id polos (bentuk lama) bila room_id tak sama dengan poli_id mana pun.
  *      Poli : poli_id polos.
  *   3. UUID ada tapi tak ditemukan → `putus`.   4. Tak ada apa-apa → `belum` (hanya baris aktif).
@@ -47,11 +48,17 @@ class PemetaanLocationSatuSehat
         $poliList = self::masterPoli();
         $poliIdList = array_flip(array_column($poliList, 'kode'));
 
+        // Satu kode bisa dipakai beberapa Location (mis. POLI ANAK lama nonaktif + baru aktif, keduanya kode 11):
+        // simpan SEMUA id per kode, yang aktif di depan — penautan lewat kode mengambil yang aktif dulu.
         $perIdentifier = [];
         foreach ($locationList as $idLocation => $location) {
             if ($location['identifier'] !== '') {
-                $perIdentifier[$location['identifier']] ??= $idLocation;
+                $perIdentifier[$location['identifier']][] = $idLocation;
             }
+        }
+        foreach ($perIdentifier as $identifier => $idList) {
+            usort($idList, fn ($idKiri, $idKanan) => (int) $locationList[$idKanan]['aktif'] <=> (int) $locationList[$idKiri]['aktif']);
+            $perIdentifier[$identifier] = $idList;
         }
 
         $diklaim = [];
@@ -83,11 +90,12 @@ class PemetaanLocationSatuSehat
                 $location = $locationList[$master['uuid']];
             } else {
                 foreach ($identifierMilik($master) as $identifier) {
-                    $idLocation = $perIdentifier[$identifier] ?? null;
-                    if ($idLocation !== null && !isset($diklaim[$idLocation])) {
-                        $location = $locationList[$idLocation];
-                        $status = 'tautan';
-                        break;
+                    foreach ($perIdentifier[$identifier] ?? [] as $idLocation) {
+                        if (!isset($diklaim[$idLocation])) {
+                            $location = $locationList[$idLocation];
+                            $status = 'tautan';
+                            break 2;
+                        }
                     }
                 }
                 if ($location === null) {

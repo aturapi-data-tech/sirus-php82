@@ -282,7 +282,11 @@ class LayananLocationSatuSehat
         }
         $pencarian = $this->searchLocation(['identifier' => $this->sistemIdentifier() . '|' . trim($nilai)]);
 
-        return (string) (collect($pencarian['entry'] ?? [])->pluck('resource.id')->filter()->first() ?? '');
+        // Kode bisa dipakai beberapa Location (yang lama sudah dinonaktifkan) → utamakan yang aktif.
+        $locationList = collect($pencarian['entry'] ?? [])->pluck('resource')->filter(fn ($location) => !empty($location['id']));
+        $location = $locationList->first(fn ($location) => ($location['status'] ?? 'active') === 'active') ?? $locationList->first();
+
+        return (string) ($location['id'] ?? '');
     }
 
     /** Samakan isi Location yang sudah ada (nama, deskripsi, identifier, physicalType, kelas). UUID tetap. */
