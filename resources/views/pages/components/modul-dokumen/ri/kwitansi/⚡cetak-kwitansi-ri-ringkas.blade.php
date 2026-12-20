@@ -142,7 +142,7 @@ new class extends Component {
 
         $drName = DB::table('rsmst_doctors')->where('dr_id', $hdr->dr_id ?? '')->value('dr_name') ?? ($hdr->dr_id ?? '-');
 
-        $klaimRow  = DB::table('rsmst_klaimtypes')->where('klaim_id', $hdr->klaim_id ?? '')->select('klaim_desc')->first();
+        $klaimRow  = DB::table('rsmst_klaimtypes')->where('klaim_id', $hdr->klaim_id ?? '')->select('klaim_desc', 'klaim_status')->first();
         $klaimName = $klaimRow->klaim_desc ?? ($hdr->klaim_id ?? '-');
 
         // Umur dihitung ulang dari birth_date (kolom thn/bln/hari snapshot, jangan dipakai)
@@ -172,6 +172,7 @@ new class extends Component {
             'vnoSep'     => $hdr->vno_sep,
             'drName'     => $drName,
             'klaimName'  => $klaimName,
+            'klaimStatus' => $klaimRow->klaim_status ?? '',
 
             // SECTION A
             'trfrooms'   => $trfrooms,

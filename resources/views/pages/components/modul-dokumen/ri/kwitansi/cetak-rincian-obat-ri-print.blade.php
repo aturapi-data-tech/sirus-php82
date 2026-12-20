@@ -41,7 +41,7 @@
                         <tr>
                             <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">Jenis Klaim</td>
                             <td class="py-0.5 text-[10px] px-1">:</td>
-                            <td class="py-0.5 text-[10px] whitespace-nowrap">{{ $data['klaimName'] }}</td>
+                            <td class="py-0.5 text-[10px] whitespace-nowrap font-bold {{ \App\Support\WarnaKlaimCetak::kelasTeks($data['klaimStatus'] ?? '') }}">{{ $data['klaimName'] }}</td>
                         </tr>
                     </table>
                 </td>

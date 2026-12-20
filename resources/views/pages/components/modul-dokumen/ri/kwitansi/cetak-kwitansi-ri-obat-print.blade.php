@@ -54,7 +54,7 @@
                         <td class="py-0 text-[8px]">
                             {{ $data['accName'] ?? '-' }}
                             <span class="text-gray-400">·</span>
-                            {{ $data['klaimName'] ?? '-' }}
+                            <span class="font-bold {{ \App\Support\WarnaKlaimCetak::kelasTeks($data['klaimStatus'] ?? '') }}">{{ $data['klaimName'] ?? '-' }}</span>
                         </td>
                     </tr>
                 </table>
