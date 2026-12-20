@@ -587,33 +587,49 @@ new class extends Component {
             </div>
         </div>
 
-        {{-- RINGKASAN — satu baris: skor · jumlah · legenda warna sel · rincian. Penjelasan panjang ada di tooltip. --}}
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-muted dark:text-gray-400">
-            <x-badge variant="brand" title="Kelengkapan {{ $capaian['kelengkapan'] === null ? '—' : number_format($capaian['kelengkapan'], 1) . '%' }} · Konsistensi {{ $capaian['konsistensi'] === null ? '—' : number_format($capaian['konsistensi'], 1) . '%' }} · menilai kiriman {{ $capaian['bulanNilai'] }}">
-                Capaian <span class="ml-1 font-bold">{{ $capaian['capaian'] === null ? '—' : number_format($capaian['capaian'], 1) . '%' }}</span>
-            </x-badge>
-            <span class="font-semibold text-ink dark:text-gray-200">{{ number_format($this->daftarKunjungan->total()) }} kunjungan</span>
-            <span class="text-hairline dark:text-gray-700">|</span>
-            @foreach ([
-                ['bg-emerald-500', 'Terkirim', 'Semua langkah di kelompok terkirim'],
-                ['bg-sky-500', 'Sebagian', 'Sebagian langkah selesai'],
-                ['bg-orange-500', 'Perlu update', 'EMR berubah sesudah terkirim'],
-                ['bg-amber-500', 'Antre', 'Menunggu dicoba ulang antrean'],
-                ['bg-red-500', 'Gagal', 'Ada langkah yang gagal'],
-                ['bg-gray-400', 'Dilewati', 'Data opsional kosong'],
-            ] as [$warna, $label, $keterangan])
-                <span class="inline-flex items-center gap-1" title="{{ $keterangan }}"><span class="w-2 h-2 rounded-full {{ $warna }}"></span>{{ $label }}</span>
-            @endforeach
-            {{-- Rekap per resource = pemindaian CLOB sebulan × 3 modul → baru dihitung saat panel dibuka --}}
-            <button type="button" class="ml-auto font-medium text-blue-700 hover:underline dark:text-blue-400"
-                wire:click="$toggle('tampilRincian')" wire:loading.attr="disabled" wire:target="tampilRincian">
-                <span wire:loading.remove wire:target="tampilRincian">{{ $tampilRincian ? 'Tutup rincian' : 'Rincian' }}</span>
+    </div>
+
+    {{-- RINGKASAN CAPAIAN — pola buka-tutup laporan (laporan-kunjungan-rj): bar ringkas + detail di bawahnya.
+         Status buka di server (tampilRincian) karena rekap per resource = pemindaian CLOB, hanya dihitung saat dibuka. --}}
+    <div class="mx-4 mt-3 border bg-canvas border-hairline rounded-2xl dark:border-gray-700 dark:bg-gray-900 shrink-0">
+        <button type="button" wire:click="$toggle('tampilRincian')" wire:loading.attr="disabled" wire:target="tampilRincian"
+            class="flex items-center w-full gap-3 px-4 py-2 text-left transition-colors rounded-2xl
+                   hover:bg-surface-soft dark:hover:bg-gray-800 focus:outline-none focus:ring-1 focus:ring-gray-300">
+            <div class="flex-1 min-w-0">
+                <div class="text-sm font-semibold text-body dark:text-gray-200">
+                    Capaian <span class="text-brand dark:text-brand-lime">{{ $capaian['capaian'] === null ? '—' : number_format($capaian['capaian'], 1) . '%' }}</span>
+                    <span class="font-normal text-muted dark:text-gray-400">· {{ number_format($this->daftarKunjungan->total()) }} kunjungan</span>
+                </div>
+                <div class="text-xs text-muted dark:text-gray-400">
+                    Kelengkapan <span class="font-medium text-body dark:text-gray-300">{{ $capaian['kelengkapan'] === null ? '—' : number_format($capaian['kelengkapan'], 1) . '%' }}</span>
+                    · Konsistensi <span class="font-medium text-body dark:text-gray-300">{{ $capaian['konsistensi'] === null ? '—' : number_format($capaian['konsistensi'], 1) . '%' }}</span>
+                    · menilai kiriman {{ $capaian['bulanNilai'] }}
+                </div>
+            </div>
+            <div class="hidden lg:flex items-center gap-x-3 text-xs text-muted dark:text-gray-400">
+                @foreach ([
+                    ['bg-emerald-500', 'Terkirim', 'Semua langkah di kelompok terkirim'],
+                    ['bg-sky-500', 'Sebagian', 'Sebagian langkah selesai'],
+                    ['bg-orange-500', 'Perlu update', 'EMR berubah sesudah terkirim'],
+                    ['bg-amber-500', 'Antre', 'Menunggu dicoba ulang antrean'],
+                    ['bg-red-500', 'Gagal', 'Ada langkah yang gagal'],
+                    ['bg-gray-400', 'Dilewati', 'Data opsional kosong'],
+                ] as [$warna, $label, $keterangan])
+                    <span class="inline-flex items-center gap-1" title="{{ $keterangan }}"><span class="w-2 h-2 rounded-full {{ $warna }}"></span>{{ $label }}</span>
+                @endforeach
+            </div>
+            <span class="hidden text-xs sm:inline text-muted dark:text-gray-400">
+                <span wire:loading.remove wire:target="tampilRincian">{{ $tampilRincian ? 'Sembunyikan' : 'Lihat detail' }}</span>
                 <span wire:loading wire:target="tampilRincian">Menghitung…</span>
-            </button>
-        </div>
+            </span>
+            <svg class="w-4 h-4 transition-transform duration-200 text-muted-soft shrink-0 {{ $tampilRincian ? 'rotate-180' : '' }}"
+                fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+        </button>
 
         @if ($tampilRincian && $rekap !== null)
-        <div class="mt-3 space-y-3 overflow-y-auto shrink-0 max-h-[45vh]">
+            <div class="px-4 pt-3 pb-4 space-y-3 border-t border-hairline dark:border-gray-700 overflow-y-auto max-h-[40vh]">
             <p class="text-xs text-muted dark:text-gray-400">
                 Kelengkapan (bobot 40%) = resource wajib yang sudah pernah terkirim per modul · Konsistensi (bobot 60%) =
                 rata-rata growth 6 resource wajib · Capaian = kelengkapan × 40% + konsistensi × 60%. Penilaian bulan berjalan
@@ -663,7 +679,7 @@ new class extends Component {
                     @endforeach
                 </div>
             </div>
-        </div>
+            </div>
         @endif
     </div>
 
