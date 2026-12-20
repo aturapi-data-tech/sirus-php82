@@ -6,7 +6,6 @@ namespace App\Http\Traits\BPJS;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use App\Support\Bpjs\BpjsHttp;
 use Illuminate\Support\Facades\Validator;
 
 
@@ -190,7 +189,7 @@ trait AntrianTrait
 
             $url = config('bpjs.antrian.url') . "dashboard/waktutunggu/bulan/{$bulan}/tahun/{$tahun}/waktu/{$rs}";
             $signature = self::signature();
-            $response = BpjsHttp::mulai()
+            $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -238,7 +237,7 @@ trait AntrianTrait
             $url = config('bpjs.antrian.url') . "antrean/getlisttask";
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()
+            $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
                 ->post(
                     $url,
@@ -306,7 +305,7 @@ trait AntrianTrait
             $url = config('bpjs.antrian.url') . "antrean/updatewaktu";
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()
+            $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
                 ->post(
                     $url,
@@ -375,7 +374,7 @@ trait AntrianTrait
             $url = config('bpjs.antrian.url') . "antrean/farmasi/add";
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()
+            $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
                 ->post(
                     $url,
@@ -485,7 +484,7 @@ trait AntrianTrait
             $url = config('bpjs.antrian.url') . "antrean/add";
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()
+            $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
                 ->post(
                     $url,
@@ -567,7 +566,7 @@ trait AntrianTrait
             $url = config('bpjs.antrian.url') . "jadwaldokter/kodepoli/" . $kodePoli . "/tanggal/" . $tgl;
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()
+            $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -595,7 +594,7 @@ trait AntrianTrait
             $url       = config('bpjs.antrian.url') . 'ref/poli';
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()->withHeaders($signature)->get($url);
+            $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
             return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
         } catch (Exception $e) {
@@ -612,7 +611,7 @@ trait AntrianTrait
             $url       = config('bpjs.antrian.url') . 'ref/dokter';
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()->withHeaders($signature)->get($url);
+            $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
             return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
         } catch (Exception $e) {
@@ -629,7 +628,7 @@ trait AntrianTrait
             $url       = config('bpjs.antrian.url') . 'ref/poli/fp';
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()->withHeaders($signature)->get($url);
+            $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
             return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
         } catch (Exception $e) {
@@ -666,7 +665,7 @@ trait AntrianTrait
             $url       = config('bpjs.antrian.url') . "ref/pasien/fp/identitas/{$jenisIdentitas}/noidentitas/{$noIdentitas}";
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()->withHeaders($signature)->get($url);
+            $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
             return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
         } catch (Exception $e) {
@@ -712,7 +711,7 @@ trait AntrianTrait
             $url       = config('bpjs.antrian.url') . 'jadwaldokter/updatejadwaldokter';
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()
+            $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
                 ->post($url, [
                     'kodepoli'         => $kodePoli,
@@ -761,7 +760,7 @@ trait AntrianTrait
             $url       = config('bpjs.antrian.url') . 'antrean/batal';
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()
+            $response = Http::timeout(8)->connectTimeout(3)
                 ->withHeaders($signature)
                 ->post($url, [
                     'kodebooking' => $kodebooking,
@@ -798,7 +797,7 @@ trait AntrianTrait
             $url       = config('bpjs.antrian.url') . "dashboard/waktutunggu/tanggal/{$tgl}/waktu/{$rs}";
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()->withHeaders($signature)->get($url);
+            $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
             return self::response_no_decrypt($response, $url, $response->transferStats->getTransferTime());
         } catch (Exception $e) {
@@ -826,7 +825,7 @@ trait AntrianTrait
             $url       = config('bpjs.antrian.url') . "antrean/pendaftaran/tanggal/{$tanggal}";
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()->withHeaders($signature)->get($url);
+            $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
             return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
         } catch (Exception $e) {
@@ -854,7 +853,7 @@ trait AntrianTrait
             $url       = config('bpjs.antrian.url') . "antrean/pendaftaran/kodebooking/{$kodebooking}";
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()->withHeaders($signature)->get($url);
+            $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
             return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
         } catch (Exception $e) {
@@ -872,7 +871,7 @@ trait AntrianTrait
             $url       = config('bpjs.antrian.url') . 'antrean/pendaftaran/aktif';
             $signature = self::signature();
 
-            $response = BpjsHttp::mulai()->withHeaders($signature)->get($url);
+            $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
             return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
         } catch (Exception $e) {
@@ -919,7 +918,7 @@ trait AntrianTrait
             $url        = config('bpjs.antrian.url') . "antrean/pendaftaran/kodepoli/{$kodePoli}/kodedokter/{$kodeDokter}/hari/{$hari}/jampraktek/{$jamEncoded}";
             $signature  = self::signature();
 
-            $response = BpjsHttp::mulai()->withHeaders($signature)->get($url);
+            $response = Http::timeout(8)->connectTimeout(3)->withHeaders($signature)->get($url);
 
             return self::response_decrypt($response, $signature, $url, $response->transferStats->getTransferTime());
         } catch (Exception $e) {

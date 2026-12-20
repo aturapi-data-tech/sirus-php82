@@ -49,7 +49,6 @@ class AksesHalaman
     public const INDUK = [
         'keuangan.tutup-buku-supplier' => ['keuangan.tutup-buku'],
         'panduan-dev.koding-formulir-rm' => ['panduan-dev'],
-        'panduan-dev.bpjs-proxy' => ['panduan-dev'],
         'casemix.kronis-rj.unduh-gabung' => ['casemix.kronis-rj'],
         'casemix.berkas-bpjs.unduh-gabung' => ['casemix', 'rj.daftar-bulanan', 'ugd.daftar-bulanan', 'ri.daftar-bulanan'],
         'master.media-display.berkas' => ['master.media-display'],
