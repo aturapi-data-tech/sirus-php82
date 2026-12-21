@@ -6,6 +6,7 @@ use Livewire\Attributes\On;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Carbon\Carbon;
 
 new class extends Component {
@@ -503,7 +504,11 @@ new class extends Component {
                     'regNo' => $resepHdrSumber['regNo'],
                     'riHdrNo' => $this->riHdrNo,
                     'eresep' => $resepHdrSumber['eresep'] ?? [],
-                    'eresepRacikan' => $resepHdrSumber['eresepRacikan'] ?? [],
+                    // Nomor bahan baru: penanda "sudah diambil" di Administrasi Resep berkunci riObatDtl.
+                    'eresepRacikan' => array_map(
+                        fn(array $bahan) => ['riObatDtl' => (string) Str::uuid()] + $bahan,
+                        $resepHdrSumber['eresepRacikan'] ?? [],
+                    ),
                 ];
 
                 $this->updateJsonRI($this->riHdrNo, $data);

@@ -203,7 +203,7 @@ new class extends Component {
                             'catatan' => $item['catatan'],
                             'catatan_khusus' => $item['catatanKhusus'],
                             'no_racikan' => $item['noRacikan'],
-                            'rj_takar' => 'Tablet',
+                            'rj_takar' => ($item['takar'] ?? '') ?: null,
                             'exp_date' => DB::raw("to_date('{$to['rjDate']}','dd/mm/yyyy hh24:mi:ss')+30"),
                             'etiket_status' => 1,
                         ]);

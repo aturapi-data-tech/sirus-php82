@@ -233,6 +233,7 @@ new class extends Component {
                         'catatan' => $entri['catatan'] ?? '',
                         'signaX' => $entri['signaX'] ?? '',
                         'signaHari' => $entri['signaHari'] ?? '',
+                        'catatanKhusus' => $entri['catatanKhusus'] ?? '',
                         'sudahDiambil' => in_array((string) $entri['riObatDtl'], $sudahDiambil, true),
                     ],
                 )

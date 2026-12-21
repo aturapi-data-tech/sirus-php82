@@ -20,9 +20,6 @@
             @foreach (collect($racikanList)->groupBy('noRacikan') as $noRacikan => $bahanList)
                 @php
                     $bahanPertama = $bahanList->first();
-                    $signaRacikan = $bahanPertama['signaX'] !== ''
-                        ? trim($bahanPertama['signaX'] . ' X SEHARI ' . $bahanPertama['signaHari'] . ' ' . $bahanPertama['satuanRacikan'])
-                        : '';
                 @endphp
                 <div wire:key="{{ $kunciWire }}-grup-{{ $noRacikan }}">
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1 text-xs">
@@ -30,8 +27,8 @@
                         <span class="text-body dark:text-gray-300">
                             {{ $bahanPertama['jumlahRacikan'] ? $bahanPertama['jumlahRacikan'] . ' ' . ($bahanPertama['satuanRacikan'] ?: 'racikan') : 'jumlah racikan belum diisi' }}
                         </span>
-                        @if ($signaRacikan !== '')
-                            <span class="text-muted dark:text-gray-400">&middot;&nbsp;{{ $signaRacikan }}</span>
+                        @if ($bahanPertama['signaRacikan'] !== '')
+                            <span class="text-muted dark:text-gray-400">&middot;&nbsp;Signa {{ $bahanPertama['signaRacikan'] }}</span>
                         @endif
                     </div>
 

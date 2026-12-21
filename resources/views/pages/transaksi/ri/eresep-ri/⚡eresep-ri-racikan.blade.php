@@ -6,6 +6,7 @@ use Livewire\Attributes\On;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use Illuminate\Support\Facades\DB;
+use App\Support\Options\RacikanOptions;
 use Illuminate\Support\Str;
 
 new class extends Component {
@@ -15,13 +16,15 @@ new class extends Component {
     public ?int $riHdrNo = null;
     public int $resepIndex = 0;
     /**
-     * IRISAN dokumen: hanya cabang `eresepHdr` (daftar lembar resep RI) — sekaligus model
-     * form. Indeks lembar (`$resepIndex`) tetap seperti semula, jadi jalur wire:model hanya
-     * kehilangan awalan dokumennya.
+     * IRISAN dokumen: hanya cabang `eresepHdr` (daftar lembar resep RI).
+     * Isian sel tabel lembar `$resepIndex` ada di `$isianRacikan`.
      */
     public array $eresepHdr = [];
     public array $formEresepRacikan = [];
     public string $noRacikan = 'R1';
+
+    /** Isian sel tabel per baris — terpisah dari dokumen supaya ketikan yang belum di-Enter tidak ikut tersimpan saat obat lain disimpan. */
+    public array $isianRacikan = [];
 
     public array $renderVersions = [];
 
@@ -29,6 +32,12 @@ new class extends Component {
     private function muatDariDokumen(array $data): void
     {
         $this->eresepHdr = $data['eresepHdr'] ?? [];
+        $this->muatIsianRacikan();
+    }
+
+    private function muatIsianRacikan(): void
+    {
+        $this->isianRacikan = RacikanOptions::isianList($this->eresepHdr[$this->resepIndex]['eresepRacikan'] ?? []);
     }
     protected array $renderAreas = ['eresep-racikan-ri'];
 
@@ -88,20 +97,17 @@ new class extends Component {
     #[On('lov.selected.eresepRiObatRacikan')]
     public function onLovSelected(string $target, array $payload): void
     {
-        // Auto-fill Satuan (takar) dari master dimatikan dulu — user input manual.
-        // $takar = DB::table('immst_products')->where('product_id', $payload['product_id'])->value('takar') ?? 'Tablet';
-
         $this->formEresepRacikan = [
             'productId' => $payload['product_id'],
             'productName' => $payload['product_name'],
             'jenisKeterangan' => 'Racikan',
             'noRacikan' => $this->noRacikan,
             'sedia' => 1,
-            'dosis' => '',
-            'takar' => '',
-            'qty' => '',
-            'catatan' => '',
-            'catatanKhusus' => '',
+            'dosis' => '', // angka dosis, mis. 5 atau 1/2
+            'takar' => '', // satuan dosis: mg / g / ml / tablet / kapsul
+            'qty' => '', // Jml racikan jadi, mis. 60
+            'catatan' => '', // bentuk: Kapsul / Puyer / Salep / Sirup
+            'catatanKhusus' => '', // signa
             'signaX' => 1,
             'signaHari' => 1,
             'productPrice' => (float) ($payload['sales_price'] ?? 0),
@@ -112,37 +118,17 @@ new class extends Component {
 
     protected function rules(): array
     {
-        return [
-            'formEresepRacikan.productName' => 'required',
-            'formEresepRacikan.dosis' => 'required|max:150',
-            'formEresepRacikan.qty' => 'nullable|integer|digits_between:1,3',
-            'formEresepRacikan.catatan' => 'nullable|max:150',
-            'formEresepRacikan.catatanKhusus' => 'nullable|max:150',
-        ];
+        return ['formEresepRacikan.productName' => 'required'] + RacikanOptions::aturanBahan('formEresepRacikan.') + RacikanOptions::aturanRacikan('formEresepRacikan.');
     }
 
     protected function messages(): array
     {
-        return [
-            'formEresepRacikan.productName.required' => ':attribute wajib diisi.',
-            'formEresepRacikan.dosis.required' => ':attribute wajib diisi.',
-            'formEresepRacikan.dosis.max' => ':attribute maksimal :max karakter.',
-            'formEresepRacikan.catatan.max' => ':attribute maksimal :max karakter.',
-            'formEresepRacikan.catatanKhusus.max' => ':attribute maksimal :max karakter.',
-            'formEresepRacikan.qty.integer' => ':attribute harus angka bulat.',
-            'formEresepRacikan.qty.digits_between' => ':attribute harus :min sampai :max angka.',
-        ];
+        return RacikanOptions::pesan();
     }
 
     protected function validationAttributes(): array
     {
-        return [
-            'formEresepRacikan.dosis' => 'Dosis',
-            'formEresepRacikan.qty' => 'Qty',
-            'formEresepRacikan.catatan' => 'Catatan',
-            'formEresepRacikan.catatanKhusus' => 'Signa',
-            'formEresepRacikan.productName' => 'Nama obat',
-        ];
+        return ['formEresepRacikan.productName' => 'Nama obat'] + RacikanOptions::namaIsian('formEresepRacikan.');
     }
 
     /* ===============================
@@ -156,10 +142,22 @@ new class extends Component {
             return;
         }
 
+        $this->formEresepRacikan = RacikanOptions::rapikanIsian($this->formEresepRacikan);
         $this->validate();
 
+        $noRacikan = (string) $this->formEresepRacikan['noRacikan'];
+        $pembagianDosis = RacikanOptions::pembagianRacikan($this->eresepHdr[$this->resepIndex]['eresepRacikan'] ?? [], $noRacikan) ?? 'perUnit';
+        $teksDosis = RacikanOptions::teksDosis($this->formEresepRacikan['dosis'], $this->formEresepRacikan['takar'], $pembagianDosis);
+
+        // Jml, bentuk & signa milik racikannya, bukan bahan ini: disimpan di bahan terakhir nomor racikan itu.
+        $nilaiDiisi = array_filter([
+            'qty' => trim((string) ($this->formEresepRacikan['qty'] ?? '')),
+            'catatan' => trim((string) ($this->formEresepRacikan['catatan'] ?? '')),
+            'catatanKhusus' => trim((string) ($this->formEresepRacikan['catatanKhusus'] ?? '')),
+        ], fn($nilai) => $nilai !== '');
+
         try {
-            DB::transaction(function () {
+            DB::transaction(function () use ($noRacikan, $pembagianDosis, $teksDosis, $nilaiDiisi) {
                 $this->lockRIRow($this->riHdrNo);
 
                 $this->eresepHdr[$this->resepIndex]['eresepRacikan'][] = [
@@ -168,11 +166,12 @@ new class extends Component {
                     'productName' => $this->formEresepRacikan['productName'],
                     'jenisKeterangan' => 'Racikan',
                     'sedia' => $this->formEresepRacikan['sedia'],
-                    'dosis' => $this->formEresepRacikan['dosis'],
-                    'takar' => $this->formEresepRacikan['takar'] ?? '',
-                    'qty' => $this->formEresepRacikan['qty'] ?? '',
-                    'catatan' => $this->formEresepRacikan['catatan'] ?? '',
-                    'catatanKhusus' => $this->formEresepRacikan['catatanKhusus'] ?? '',
+                    'dosis' => $teksDosis, // angka + satuan, mis. "5 mg" / "3 tablet dibagi rata"
+                    'pembagianDosis' => $pembagianDosis, // Dosis untuk: perUnit / dibagiRata (tidak ada di racikan lama)
+                    'takar' => '', // dikosongkan: cetakan membacanya sebagai satuan hasil ("Jml Racikan 60 …")
+                    'qty' => '', // Jml racikan; diisi susunNilaiRacikan() di bahan terakhir
+                    'catatan' => '', // bentuk; idem
+                    'catatanKhusus' => '', // signa; idem
                     'signaX' => $this->formEresepRacikan['signaX'],
                     'signaHari' => $this->formEresepRacikan['signaHari'],
                     'productPrice' => $this->formEresepRacikan['productPrice'] ?? 0,
@@ -180,6 +179,8 @@ new class extends Component {
                     'riHdrNo' => $this->riHdrNo,
                     'resepIndex' => $this->resepIndex,
                 ];
+
+                $this->eresepHdr[$this->resepIndex]['eresepRacikan'] = RacikanOptions::susunNilaiRacikan($this->eresepHdr[$this->resepIndex]['eresepRacikan'], $noRacikan, $nilaiDiisi);
 
                 $this->syncJson();
             });
@@ -198,51 +199,46 @@ new class extends Component {
     /* ===============================
      | UPDATE PRODUCT (inline edit)
      =============================== */
-    public function updateProduct(string $riObatDtl, mixed $qty, string $dosis, ?string $takar, ?string $catatan, ?string $catatanKhusus): void
+    #[Authorize('ri.emr.tulisEresep')]
+    public function updateProduct(string $riObatDtl, ?string $dosis, ?string $takar): void
     {
         if ($this->isFormLocked) {
             $this->dispatch('toast', type: 'error', message: 'Form terkunci.');
             return;
         }
 
-        $validator = validator(compact('qty', 'dosis', 'takar', 'catatan', 'catatanKhusus'), [
-            'dosis' => 'required|max:150',
-            'qty' => 'nullable|integer|digits_between:1,3',
-            'takar' => 'nullable|max:50',
-            'catatan' => 'nullable|max:150',
-            'catatanKhusus' => 'nullable|max:150',
-        ], [
-            'dosis.required' => ':attribute wajib diisi.',
-            'dosis.max' => ':attribute maksimal :max karakter.',
-            'takar.max' => ':attribute maksimal :max karakter.',
-            'catatan.max' => ':attribute maksimal :max karakter.',
-            'catatanKhusus.max' => ':attribute maksimal :max karakter.',
-            'qty.integer' => ':attribute harus angka bulat.',
-            'qty.digits_between' => ':attribute harus :min sampai :max angka.',
-        ], [
-            'dosis' => 'Dosis',
-            'qty' => 'Qty',
-            'takar' => 'Takar',
-            'catatan' => 'Catatan',
-            'catatanKhusus' => 'Signa',
-        ]);
+        $bahan = collect($this->eresepHdr[$this->resepIndex]['eresepRacikan'] ?? [])->first(fn($bahan) => (string) ($bahan['riObatDtl'] ?? '') === (string) $riObatDtl);
+        if (!$bahan) {
+            $this->dispatch('toast', type: 'error', message: 'Obat racikan tidak ditemukan.');
+            return;
+        }
+
+        $noRacikan = (string) ($bahan['noRacikan'] ?? '');
+        $pembagianDosis = RacikanOptions::pembagianRacikan($this->eresepHdr[$this->resepIndex]['eresepRacikan'], $noRacikan);
+        if ($pembagianDosis === null) {
+            $this->dispatch('toast', type: 'error', message: "Pilih dulu \"Dosis untuk\" pada racikan {$noRacikan}.");
+            return;
+        }
+
+        $isian = RacikanOptions::rapikanIsian(compact('dosis', 'takar'));
+        $validator = validator($isian, RacikanOptions::aturanBahan(), RacikanOptions::pesan(), RacikanOptions::namaIsian());
 
         if ($validator->fails()) {
             $this->dispatch('toast', type: 'error', message: $validator->errors()->first());
             return;
         }
 
+        $teksDosis = RacikanOptions::teksDosis($isian['dosis'], $isian['takar'], $pembagianDosis);
+
         try {
-            DB::transaction(function () use ($riObatDtl, $qty, $dosis, $takar, $catatan, $catatanKhusus) {
+            DB::transaction(function () use ($riObatDtl, $teksDosis, $pembagianDosis) {
                 $this->lockRIRow($this->riHdrNo);
 
                 foreach ($this->eresepHdr[$this->resepIndex]['eresepRacikan'] as &$item) {
-                    if (($item['riObatDtl'] ?? null) === $riObatDtl) {
-                        $item['qty'] = $qty;
-                        $item['dosis'] = $dosis;
-                        $item['takar'] = $takar ?? '';
-                        $item['catatan'] = $catatan ?? '';
-                        $item['catatanKhusus'] = $catatanKhusus ?? '';
+                    if ((string) ($item['riObatDtl'] ?? '') === (string) $riObatDtl) {
+                        $item['dosis'] = $teksDosis;
+                        $item['pembagianDosis'] = $pembagianDosis;
+                        $item['takar'] = '';
                         break;
                     }
                 }
@@ -253,6 +249,87 @@ new class extends Component {
 
             $this->incrementVersion('eresep-racikan-ri');
             $this->dispatch('toast', type: 'success', message: 'Obat racikan diperbarui.');
+            $this->dispatch('eresep-ri.data-updated');
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Exception $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal memperbarui: ' . $e->getMessage());
+        }
+    }
+
+    /* ===============================
+     | DOSIS UNTUK — berlaku satu nomor racikan
+     =============================== */
+    #[Authorize('ri.emr.tulisEresep')]
+    public function ubahPembagianDosis(int $urutanBahan, string $pembagianDosis): void
+    {
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form terkunci.');
+            return;
+        }
+
+        $noRacikan = (string) ($this->eresepHdr[$this->resepIndex]['eresepRacikan'][$urutanBahan]['noRacikan'] ?? '');
+        if ($noRacikan === '' || !isset(RacikanOptions::PEMBAGIAN_DOSIS[$pembagianDosis])) {
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($noRacikan, $pembagianDosis) {
+                $this->lockRIRow($this->riHdrNo);
+
+                $this->eresepHdr[$this->resepIndex]['eresepRacikan'] = RacikanOptions::pasangPembagian($this->eresepHdr[$this->resepIndex]['eresepRacikan'], $noRacikan, $pembagianDosis);
+
+                $this->syncJson();
+            });
+
+            $this->incrementVersion('eresep-racikan-ri');
+            $this->dispatch('toast', type: 'success', message: "Dosis racikan {$noRacikan} diperbarui.");
+            $this->dispatch('eresep-ri.data-updated');
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Exception $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal memperbarui: ' . $e->getMessage());
+        }
+    }
+
+    /* ===============================
+     | JML / BENTUK / SIGNA — satu isian per nomor racikan
+     =============================== */
+    #[Authorize('ri.emr.tulisEresep')]
+    public function ubahNilaiRacikan(int $urutanBahan): void
+    {
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form terkunci.');
+            return;
+        }
+
+        $noRacikan = (string) ($this->eresepHdr[$this->resepIndex]['eresepRacikan'][$urutanBahan]['noRacikan'] ?? '');
+        if ($noRacikan === '') {
+            return;
+        }
+
+        $isian = array_intersect_key($this->isianRacikan[$urutanBahan] ?? [], array_flip(['qty', 'catatan', 'catatanKhusus']));
+        $bentukLama = RacikanOptions::nilaiRacikan($this->eresepHdr[$this->resepIndex]['eresepRacikan'], $noRacikan)['catatan'];
+        $validator = validator($isian, RacikanOptions::aturanRacikan('', $bentukLama), RacikanOptions::pesan(), RacikanOptions::namaIsian());
+
+        if ($validator->fails()) {
+            $this->dispatch('toast', type: 'error', message: $validator->errors()->first());
+            return;
+        }
+
+        $nilaiRacikan = ['qty' => $isian['qty'], 'catatan' => $isian['catatan'], 'catatanKhusus' => $isian['catatanKhusus']];
+
+        try {
+            DB::transaction(function () use ($noRacikan, $nilaiRacikan) {
+                $this->lockRIRow($this->riHdrNo);
+
+                $this->eresepHdr[$this->resepIndex]['eresepRacikan'] = RacikanOptions::pasangNilaiRacikan($this->eresepHdr[$this->resepIndex]['eresepRacikan'], $noRacikan, $nilaiRacikan);
+
+                $this->syncJson();
+            });
+
+            $this->incrementVersion('eresep-racikan-ri');
+            $this->dispatch('toast', type: 'success', message: "Racikan {$noRacikan} diperbarui.");
             $this->dispatch('eresep-ri.data-updated');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
@@ -282,10 +359,8 @@ new class extends Component {
                     throw new \RuntimeException('Obat racikan tidak ditemukan.');
                 }
 
-                $this->eresepHdr[$this->resepIndex]['eresepRacikan'] = collect($this->eresepHdr[$this->resepIndex]['eresepRacikan'] ?? [])
-                    ->where('riObatDtl', '!=', $riObatDtl)
-                    ->values()
-                    ->toArray();
+                $urutanBahan = collect($this->eresepHdr[$this->resepIndex]['eresepRacikan'])->search(fn($bahan) => (string) ($bahan['riObatDtl'] ?? '') === (string) $riObatDtl);
+                $this->eresepHdr[$this->resepIndex]['eresepRacikan'] = RacikanOptions::buangBahan($this->eresepHdr[$this->resepIndex]['eresepRacikan'], $urutanBahan);
 
                 $this->syncJson();
             });
@@ -319,6 +394,7 @@ new class extends Component {
         $this->eresepHdr = [];
         $this->formEresepRacikan = [];
         $this->noRacikan = 'R1';
+        $this->isianRacikan = [];
     }
 };
 ?>
@@ -356,68 +432,74 @@ new class extends Component {
 
                             {{-- Form Input --}}
                             @if ($formEresepRacikan)
-                                <div class="flex items-end w-full gap-1 mt-2">
-
-                                    {{-- No Racikan --}}
-                                    <div class="flex-[1]">
-                                        <x-input-label :value="__('Racikan')" />
-                                        <x-text-input class="w-full mt-1" wire:model="formEresepRacikan.noRacikan" />
+                                {{-- Jml, Bentuk & Signa satu per racikan: hanya diminta selama racikan ini belum punya (diubah di tabel).
+                                     Semua sebaris, Nama Obat mengambil sisa lebar; turun baris sendiri hanya bila layar sempit. --}}
+                                @php
+                                    $nilaiRacikan = \App\Support\Options\RacikanOptions::nilaiRacikan($eresepHdr[$resepIndex]['eresepRacikan'] ?? [], (string) ($formEresepRacikan['noRacikan'] ?? ''));
+                                    $isiNilaiRacikan = implode('', $nilaiRacikan) === '';
+                                @endphp
+                                <div class="flex flex-wrap items-start gap-1 mt-2 mb-3">
+                                    <div class="w-14 shrink-0">
+                                        <x-input-label value="Racikan" />
+                                        <x-text-input class="w-full mt-1" wire:model.live.blur="formEresepRacikan.noRacikan" />
                                     </div>
-
-                                    {{-- Nama obat (readonly) --}}
-                                    <div class="flex-[3]">
-                                        <x-input-label :value="__('Nama Obat')" :required="true" />
-                                        <x-text-input class="w-full mt-1" :disabled="true"
-                                            wire:model="formEresepRacikan.productName" />
+                                    <div class="flex-1 min-w-[10rem]">
+                                        <x-input-label value="Nama Obat" :required="true" />
+                                        <x-text-input class="w-full mt-1" :disabled="true" wire:model="formEresepRacikan.productName" title="{{ $formEresepRacikan['productName'] ?? '' }}" />
+                                        <x-input-error :messages="$errors->get('formEresepRacikan.productName')" class="mt-1" />
                                     </div>
-
-                                    {{-- Dosis --}}
-                                    <div class="flex-[1]">
-                                        <x-input-label :value="__('Dosis')" :required="true" />
-                                        <x-text-input placeholder="Dosis" class="w-full mt-1" :disabled="$isFormLocked"
+                                    <div class="w-16 shrink-0">
+                                        <x-input-label value="Dosis" :required="true" />
+                                        <x-text-input class="w-full mt-1" :disabled="$isFormLocked" :error="$errors->has('formEresepRacikan.dosis')"
                                             wire:model="formEresepRacikan.dosis" x-ref="dosis" x-init="$nextTick(() => $el.focus())"
-                                            x-on:keydown.enter.prevent="$refs.takar.focus()" />
+                                            x-on:keydown.enter.prevent="$refs.satuan.focus()" />
+                                        <x-input-error :messages="$errors->get('formEresepRacikan.dosis')" class="mt-1" />
                                     </div>
-
-                                    {{-- Satuan --}}
-                                    <div class="flex-[1]">
-                                        <x-input-label :value="__('Satuan')" />
-                                        <x-text-input placeholder="Satuan" class="w-full mt-1" :disabled="$isFormLocked"
-                                            wire:model="formEresepRacikan.takar" x-ref="takar"
-                                            x-on:keydown.enter.prevent="$refs.qty.focus()" />
+                                    <div class="w-28 shrink-0">
+                                        <x-input-label value="Satuan" :required="true" />
+                                        <x-select-input class="mt-1" :disabled="$isFormLocked" :error="$errors->has('formEresepRacikan.takar')"
+                                            wire:model="formEresepRacikan.takar" x-ref="satuan"
+                                            x-on:keydown.enter.prevent="{{ $isiNilaiRacikan ? '$refs.qty.focus()' : '$wire.insertProduct()' }}">
+                                            <option value="">-</option>
+                                            @foreach (\App\Support\Options\RacikanOptions::SATUAN_DOSIS as $opsi)
+                                                <option value="{{ $opsi }}">{{ $opsi }}</option>
+                                            @endforeach
+                                        </x-select-input>
+                                        <x-input-error :messages="$errors->get('formEresepRacikan.takar')" class="mt-1" />
                                     </div>
-
-                                    {{-- Qty --}}
-                                    <div class="flex-[1]">
-                                        <x-input-label :value="__('Jml')" />
-                                        <x-text-input placeholder="Jml" class="w-full mt-1" :disabled="$isFormLocked"
-                                            wire:model="formEresepRacikan.qty" x-ref="qty"
-                                            x-on:keydown.enter.prevent="$refs.catatan.focus()" />
-                                    </div>
-
-                                    {{-- Catatan --}}
-                                    <div class="flex-[2]">
-                                        <x-input-label :value="__('Catatan')" />
-                                        <x-text-input placeholder="Catatan" class="w-full mt-1" :disabled="$isFormLocked"
-                                            wire:model="formEresepRacikan.catatan" x-ref="catatan"
-                                            x-on:keydown.enter.prevent="$refs.signa.focus()" />
-                                    </div>
-
-                                    {{-- Signa --}}
-                                    <div class="flex-[2]">
-                                        <x-input-label :value="__('Signa')" />
-                                        <x-text-input placeholder="Signa" class="w-full mt-1" :disabled="$isFormLocked"
-                                            wire:model="formEresepRacikan.catatanKhusus" x-ref="signa"
-                                            x-on:keydown.enter.prevent="$wire.insertProduct()" />
-                                    </div>
-
-                                    {{-- Hapus draft --}}
-                                    <div class="ml-auto shrink-0">
-                                        <x-input-label value="" />
+                                    @if ($isiNilaiRacikan)
+                                        <div class="w-16 shrink-0">
+                                            <x-input-label value="Jml" />
+                                            <x-text-input placeholder="Jml" class="w-full mt-1" :disabled="$isFormLocked" :error="$errors->has('formEresepRacikan.qty')"
+                                                wire:model="formEresepRacikan.qty" x-ref="qty"
+                                                x-on:keydown.enter.prevent="$refs.bentuk.focus()" />
+                                            <x-input-error :messages="$errors->get('formEresepRacikan.qty')" class="mt-1" />
+                                        </div>
+                                        <div class="w-28 shrink-0">
+                                            <x-input-label value="Bentuk" />
+                                            <x-select-input class="mt-1" :disabled="$isFormLocked" :error="$errors->has('formEresepRacikan.catatan')"
+                                                wire:model="formEresepRacikan.catatan" x-ref="bentuk"
+                                                x-on:keydown.enter.prevent="$refs.signa.focus()">
+                                                <option value="">-</option>
+                                                @foreach (\App\Support\Options\RacikanOptions::BENTUK as $opsi)
+                                                    <option value="{{ $opsi }}">{{ $opsi }}</option>
+                                                @endforeach
+                                            </x-select-input>
+                                            <x-input-error :messages="$errors->get('formEresepRacikan.catatan')" class="mt-1" />
+                                        </div>
+                                        <div class="w-32 shrink-0">
+                                            <x-input-label value="Signa" />
+                                            <x-text-input placeholder="Signa" class="w-full mt-1" :disabled="$isFormLocked" :error="$errors->has('formEresepRacikan.catatanKhusus')"
+                                                wire:model="formEresepRacikan.catatanKhusus" x-ref="signa"
+                                                x-on:keydown.enter.prevent="$wire.insertProduct()" />
+                                            <x-input-error :messages="$errors->get('formEresepRacikan.catatanKhusus')" class="mt-1" />
+                                        </div>
+                                    @endif
+                                    <div class="pt-6 shrink-0">
                                         <x-outline-button type="button"
                                             wire:click.prevent="resetFormEresepRacikan"
                                             wire:loading.attr="disabled"
-                                            class="mt-1 !text-red-600 !bg-red-50 !border-red-200 hover:!bg-red-100 hover:!text-red-700 hover:!border-red-300 dark:!text-red-400 dark:!bg-red-900/20 dark:!border-red-800/30 dark:hover:!bg-red-900/30 dark:hover:!text-red-300"
+                                            class="!px-3 !text-red-600 !bg-red-50 !border-red-200 hover:!bg-red-100 hover:!text-red-700 hover:!border-red-300 dark:!text-red-400 dark:!bg-red-900/20 dark:!border-red-800/30 dark:hover:!bg-red-900/30 dark:hover:!text-red-300"
                                             title="Hapus draft">
                                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -426,138 +508,14 @@ new class extends Component {
                                         </x-outline-button>
                                     </div>
                                 </div>
-
-                                {{-- Errors --}}
-                                <div class="flex w-full gap-1 text-xs">
-                                    <div class="flex-[1]"></div>
-                                    <div class="flex-[3]">
-                                        <x-input-error :messages="$errors->get('formEresepRacikan.productName')" />
-                                    </div>
-                                    <div class="flex-[1]">
-                                        <x-input-error :messages="$errors->get('formEresepRacikan.dosis')" />
-                                    </div>
-                                    <div class="flex-[1]"></div>
-                                    <div class="flex-[1]">
-                                        <x-input-error :messages="$errors->get('formEresepRacikan.qty')" />
-                                    </div>
-                                    <div class="flex-[2]">
-                                        <x-input-error :messages="$errors->get('formEresepRacikan.catatan')" />
-                                    </div>
-                                    <div class="flex-[2]">
-                                        <x-input-error :messages="$errors->get('formEresepRacikan.catatanKhusus')" />
-                                    </div>
-                                    <div class="ml-auto shrink-0"></div>
-                                </div>
                             @endif
 
                         </div>
                     @endif
                 @endcan
 
-                {{-- Tabel Obat Racikan --}}
-                <div class="flex flex-col my-2">
-                    <div class="overflow-x-auto rounded-lg">
-                        <div class="inline-block min-w-full align-middle">
-                            <div class="overflow-hidden shadow sm:rounded-lg">
-                                <table class="w-full text-sm text-left text-body table-auto dark:text-gray-300">
-                                    <thead class="text-xs font-bold text-ink uppercase border-b border-gray-300 bg-gray-200 dark:bg-gray-700 dark:text-gray-100 dark:border-gray-600">
-                                        <tr>
-                                            <th class="hidden">Racikan</th>
-                                            <th class="px-4 py-3 min-w-[18rem] text-center">Nama Obat</th>
-                                            <th class="px-4 py-3 text-center">Dosis / Satuan / Jml / Catatan / Signa</th>
-                                            <th class="w-8 px-4 py-3 text-center">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="bg-canvas dark:bg-gray-900">
-                                        @isset($eresepHdr[$resepIndex]['eresepRacikan'])
-                                            @php $prevRacikan = null; @endphp
-                                            @foreach ($eresepHdr[$resepIndex]['eresepRacikan'] as $key => $eresep)
-                                                @php
-                                                    $borderClass =
-                                                        $prevRacikan !== ($eresep['noRacikan'] ?? '')
-                                                            ? 'border-t-2 border-red-400'
-                                                            : 'border-t border-hairline';
-                                                @endphp
-                                                <tr wire:key="eresep-ri-racikan-{{ $resepIndex }}-{{ $key }}"
-                                                    class="{{ $borderClass }} hover:bg-surface-soft dark:hover:bg-gray-800/40 group" x-data>
-                                                    {{-- Racikan label (hidden) --}}
-                                                    <td class="hidden">
-                                                        {{ ($eresep['jenisKeterangan'] ?? 'Racikan') . ' (' . ($eresep['noRacikan'] ?? '') . ')' }}
-                                                    </td>
-                                                    {{-- Nama Obat (Racikan label di atas) --}}
-                                                    <td class="px-4 py-3">
-                                                        <div class="text-xs text-muted">
-                                                            Racikan ({{ $eresep['noRacikan'] ?? '' }})
-                                                        </div>
-                                                        <div class="mt-0.5 font-semibold text-ink dark:text-gray-100">
-                                                            {{ $eresep['productName'] }}
-                                                        </div>
-                                                    </td>
-                                                    {{-- Detail (Dosis / Satuan / Jml / Catatan / Signa) --}}
-                                                    <td class="px-4 py-3">
-                                                        <div class="flex items-center gap-1">
-                                                            <div class="w-20 shrink-0">
-                                                                <x-text-input placeholder="Dosis" :disabled="!$isResepEditable"
-                                                                    wire:model="eresepHdr.{{ $resepIndex }}.eresepRacikan.{{ $key }}.dosis"
-                                                                    x-ref="dosis{{ $key }}"
-                                                                    x-on:keydown.enter.prevent="$refs.takar{{ $key }}.focus()" />
-                                                            </div>
-                                                            <div class="w-20 shrink-0">
-                                                                <x-text-input placeholder="Satuan" :disabled="!$isResepEditable"
-                                                                    wire:model="eresepHdr.{{ $resepIndex }}.eresepRacikan.{{ $key }}.takar"
-                                                                    x-ref="takar{{ $key }}"
-                                                                    x-on:keydown.enter.prevent="$refs.qty{{ $key }}.focus()" />
-                                                            </div>
-                                                            <div class="w-16 shrink-0">
-                                                                <x-text-input placeholder="Jml" :disabled="!$isResepEditable"
-                                                                    wire:model="eresepHdr.{{ $resepIndex }}.eresepRacikan.{{ $key }}.qty"
-                                                                    x-ref="qty{{ $key }}"
-                                                                    x-on:keydown.enter.prevent="$refs.catatan{{ $key }}.focus()" />
-                                                            </div>
-                                                            <div class="flex-1">
-                                                                <x-text-input placeholder="Catatan" :disabled="!$isResepEditable"
-                                                                    wire:model="eresepHdr.{{ $resepIndex }}.eresepRacikan.{{ $key }}.catatan"
-                                                                    x-ref="catatan{{ $key }}"
-                                                                    x-on:keydown.enter.prevent="$refs.signa{{ $key }}.focus()" />
-                                                            </div>
-                                                            <div class="flex-1">
-                                                                <x-text-input placeholder="Signa" :disabled="!$isResepEditable"
-                                                                    wire:model="eresepHdr.{{ $resepIndex }}.eresepRacikan.{{ $key }}.catatanKhusus"
-                                                                    x-ref="signa{{ $key }}"
-                                                                    x-on:keydown.enter.prevent="
-                                                                        $wire.updateProduct(
-                                                                            '{{ $eresep['riObatDtl'] }}',
-                                                                            $wire.eresepHdr[{{ $resepIndex }}].eresepRacikan[{{ $key }}].qty,
-                                                                            $wire.eresepHdr[{{ $resepIndex }}].eresepRacikan[{{ $key }}].dosis,
-                                                                            $wire.eresepHdr[{{ $resepIndex }}].eresepRacikan[{{ $key }}].takar,
-                                                                            $wire.eresepHdr[{{ $resepIndex }}].eresepRacikan[{{ $key }}].catatan,
-                                                                            $wire.eresepHdr[{{ $resepIndex }}].eresepRacikan[{{ $key }}].catatanKhusus
-                                                                        );
-                                                                        $nextTick(() => $refs.dosis{{ $key }}.focus())
-                                                                    " />
-                                                            </div>
-                                                        </div>
-                                                        @error("eresepHdr.{$resepIndex}.eresepRacikan.{$key}.dosis")
-                                                            <x-input-error :messages="$message" class="mt-1" />
-                                                        @enderror
-                                                    </td>
-                                                    <td class="px-4 py-3 text-center">
-                                                        @can('ri.emr.tulisEresep')
-                                                            @if ($isResepEditable)
-                                                                <x-hapus-button wire:click.prevent="removeProduct('{{ $eresep['riObatDtl'] }}')" confirm="Hapus obat racikan ini?" title="Hapus obat" />
-                                                            @endif
-                                                        @endcan
-                                                    </td>
-                                                </tr>
-                                                @php $prevRacikan = $eresep['noRacikan'] ?? ''; @endphp
-                                            @endforeach
-                                        @endisset
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <x-racikan-eresep.tabel-dokter :bahan-list="$eresepHdr[$resepIndex]['eresepRacikan'] ?? []" :isian-racikan="$isianRacikan"
+                    kunci-bahan="riObatDtl" :terkunci="!$isResepEditable" izin="ri.emr.tulisEresep" />
 
             </div>{{-- end wire:key --}}
         </div>
