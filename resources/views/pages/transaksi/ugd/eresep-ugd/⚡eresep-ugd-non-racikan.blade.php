@@ -485,7 +485,7 @@ new class extends Component {
                 @endcan
 
                 <div class="mt-4 overflow-x-auto border bg-canvas rounded-2xl border-hairline dark:border-gray-700">
-                    <table class="ds-table ds-table-entri">
+                    <table class="ds-table ds-table-entri [&_th+th]:border-l [&_td+td]:border-l [&_th+th]:border-hairline [&_td+td]:border-hairline">
                         {{-- Judul kolom disamakan dengan daftar pasien (Pelayanan RJ), lebih besar dari bawaan ds-table --}}
                         <thead class="[&_th]:!text-sm [&_th]:!font-bold [&_th]:!tracking-wide">
                             <tr>

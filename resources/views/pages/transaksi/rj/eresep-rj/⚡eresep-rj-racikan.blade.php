@@ -310,6 +310,10 @@ new class extends Component {
         }
 
         $isian = RacikanOptions::rapikanIsian(compact('dosis', 'takar'));
+        // Dosis diketik lebih dulu, Satuan belum dipilih: ditunggu, keterangannya tampil di bawah nama obat.
+        if (filled($isian['dosis']) && blank($isian['takar']) && blank(RacikanOptions::isianBahan($bahan)['takar'])) {
+            return;
+        }
         $validator = validator($isian, RacikanOptions::aturanBahan(), RacikanOptions::pesan(), RacikanOptions::namaIsian());
 
         if ($validator->fails()) {
@@ -318,6 +322,13 @@ new class extends Component {
         }
 
         $teksDosis = RacikanOptions::teksDosis($isian['dosis'], $isian['takar'], $pembagianDosis);
+        if ($teksDosis === ($bahan['dosis'] ?? '') && blank($bahan['takar'] ?? '') && ($bahan['pembagianDosis'] ?? null) === $pembagianDosis) {
+            return;
+        }
+        // Tabel tidak dimuat ulang (dokter sedang mengetik di kotak berikutnya); hanya baris ini yang dirapikan.
+        $urutanBahan = collect($this->eresepRacikan)->search(fn($baris) => (string) ($baris['rjObatDtl'] ?? '') === (string) $rjobatDtl);
+        $isianLayar = $this->isianRacikan;
+        $isianLayar[$urutanBahan] = array_merge($isianLayar[$urutanBahan] ?? [], $isian);
 
         try {
             DB::transaction(function () use ($rjobatDtl, $teksDosis, $pembagianDosis) {
@@ -344,7 +355,8 @@ new class extends Component {
                 $this->syncEresepRacikanJson();
             });
 
-            $this->afterSave('Obat racikan diperbarui.');
+            $this->isianRacikan = $isianLayar;
+            $this->dispatch('toast', type: 'success', message: 'Obat racikan diperbarui.');
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -387,7 +399,8 @@ new class extends Component {
     }
 
     /* ===============================
-     | JML / BENTUK / SIGNA — satu isian per nomor racikan
+     | JML / BENTUK / SIGNA — satu isian per nomor racikan. Tersimpan sendiri saat isiannya berubah,
+     | jadi TANPA incrementVersion & tanpa memuat ulang isian: dokter sedang mengetik di kotak berikutnya.
      =============================== */
     #[Authorize('rj.emr.tulisEresep')]
     public function ubahNilaiRacikan(int $urutanBahan): void
@@ -403,6 +416,15 @@ new class extends Component {
         }
 
         $isian = array_intersect_key($this->isianRacikan[$urutanBahan] ?? [], array_flip(['qty', 'catatan', 'catatanKhusus']));
+        $isianTersimpan = array_intersect_key(RacikanOptions::isianList($this->eresepRacikan)[$urutanBahan], $isian);
+        if (count($isian) < 3 || array_map(fn($nilai) => trim((string) $nilai), $isian) === $isianTersimpan) {
+            return;
+        }
+        // Jml diketik lebih dulu, Bentuk belum dipilih: ditunggu, keterangannya tampil di bawah isian.
+        if (filled($isian['qty']) && blank($isian['catatan']) && blank($isianTersimpan['catatan'])) {
+            return;
+        }
+
         $bentukLama = RacikanOptions::nilaiRacikan($this->eresepRacikan, $noRacikan)['catatan'];
         $validator = validator($isian, RacikanOptions::aturanRacikan('', $bentukLama), RacikanOptions::pesan(), RacikanOptions::namaIsian());
 
@@ -412,6 +434,8 @@ new class extends Component {
         }
 
         $nilaiRacikan = ['qty' => $isian['qty'], 'catatan' => $isian['catatan'], 'catatanKhusus' => $isian['catatanKhusus']];
+
+        $isianLayar = $this->isianRacikan; // ketikan lain yang belum disimpan jangan tertimpa muat ulang dokumen
 
         try {
             DB::transaction(function () use ($noRacikan, $nilaiRacikan) {
@@ -423,7 +447,8 @@ new class extends Component {
                 $this->syncEresepRacikanJson();
             });
 
-            $this->afterSave("Racikan {$noRacikan} diperbarui.");
+            $this->isianRacikan = $isianLayar;
+            $this->dispatch('toast', type: 'success', message: "Racikan {$noRacikan} diperbarui.");
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {

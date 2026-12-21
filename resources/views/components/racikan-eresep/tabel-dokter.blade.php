@@ -3,7 +3,7 @@
     di bawahnya bahan-bahannya (Dosis, Satuan). Pilihan & aturan: App\Support\Options\RacikanOptions.
 
     Komponen Livewire pemakai wajib punya: $isianRacikan, ubahPembagianDosis(), ubahNilaiRacikan(),
-    updateProduct(), removeProduct().
+    updateProduct(), removeProduct(). Semua isian tersimpan sendiri saat berubah (pindah kotak / Enter).
 --}}
 @props([
     'bahanList' => [],
@@ -22,7 +22,7 @@
 @endphp
 
 <div class="mt-4 overflow-x-auto border bg-canvas rounded-2xl border-hairline dark:border-gray-700">
-    <table class="ds-table ds-table-entri">
+    <table class="ds-table ds-table-entri [&_th+th]:border-l [&_td+td]:border-l [&_th+th]:border-hairline [&_td+td]:border-hairline">
         {{-- Judul kolom disamakan dengan daftar pasien (Pelayanan RJ), lebih besar dari bawaan ds-table --}}
         <thead class="[&_th]:!text-sm [&_th]:!font-bold [&_th]:!tracking-wide">
             <tr>
@@ -41,52 +41,58 @@
                 @endphp
 
                 <tr wire:key="racikan-{{ $urutanPertama }}" class="bg-surface-soft dark:bg-gray-800/40" x-data>
-                    <td colspan="4">
-                        <div class="mb-1 font-semibold text-ink dark:text-gray-100">Racikan {{ $noRacikan }}</div>
-                        <div class="flex flex-wrap items-end gap-2">
-                            <div class="w-52 shrink-0">
-                                <x-input-label value="Dosis untuk" />
-                                <x-select-input class="mt-1" :disabled="$terkunci" title="Dosis untuk"
-                                    wire:change="ubahPembagianDosis({{ $urutanPertama }}, $event.target.value)">
-                                    @if ($pembagianDosis === null)
-                                        <option value="" selected>Belum dipilih</option>
-                                    @endif
-                                    @foreach (RacikanOptions::PEMBAGIAN_DOSIS as $nilaiPembagian => $namaPembagian)
-                                        <option value="{{ $nilaiPembagian }}" @selected($pembagianDosis === $nilaiPembagian)>{{ $namaPembagian }}</option>
-                                    @endforeach
-                                </x-select-input>
+                    <td colspan="4" class="!p-0">
+                        <div class="px-2.5 py-2 font-semibold border-b border-hairline text-ink dark:text-gray-100">Racikan {{ $noRacikan }}</div>
+                        <div class="flex flex-wrap divide-x divide-hairline">
+                            <div class="px-2.5 py-2 shrink-0">
+                                <div class="w-52">
+                                    <x-input-label value="Dosis untuk" />
+                                    <x-select-input class="mt-1" :disabled="$terkunci" title="Dosis untuk"
+                                        wire:change="ubahPembagianDosis({{ $urutanPertama }}, $event.target.value)">
+                                        @if ($pembagianDosis === null)
+                                            <option value="" selected>Belum dipilih</option>
+                                        @endif
+                                        @foreach (RacikanOptions::PEMBAGIAN_DOSIS as $nilaiPembagian => $namaPembagian)
+                                            <option value="{{ $nilaiPembagian }}" @selected($pembagianDosis === $nilaiPembagian)>{{ $namaPembagian }}</option>
+                                        @endforeach
+                                    </x-select-input>
+                                </div>
                             </div>
-                            <div class="w-20 shrink-0">
-                                <x-input-label value="Jml" />
-                                <x-text-input placeholder="Jml" class="w-full mt-1" :disabled="$terkunci"
-                                    wire:model="isianRacikan.{{ $urutanPertama }}.qty"
-                                    x-on:keydown.enter.prevent="$refs.bentukRacikan.focus()" />
+                            <div class="px-2.5 py-2 shrink-0">
+                                <div class="w-16">
+                                    <x-input-label value="Jml" />
+                                    <x-text-input placeholder="Jml" class="w-full mt-1" :disabled="$terkunci"
+                                        wire:model="isianRacikan.{{ $urutanPertama }}.qty"
+                                        x-on:change="$nextTick(() => $wire.ubahNilaiRacikan({{ $urutanPertama }}))"
+                                        x-on:keydown.enter.prevent="$refs.bentukRacikan.focus()" />
+                                </div>
                             </div>
-                            <div class="w-32 shrink-0">
-                                <x-input-label value="Bentuk" />
-                                <x-select-input class="mt-1" :disabled="$terkunci" title="Bentuk racikan"
-                                    wire:model="isianRacikan.{{ $urutanPertama }}.catatan" x-ref="bentukRacikan"
-                                    x-on:keydown.enter.prevent="$refs.signaRacikan.focus()">
-                                    <option value="">-</option>
-                                    @foreach (RacikanOptions::opsiBentuk($isianRacikan[$urutanPertama]['catatan'] ?? '') as $opsi)
-                                        <option value="{{ $opsi }}">{{ $opsi }}</option>
-                                    @endforeach
-                                </x-select-input>
+                            <div class="px-2.5 py-2 shrink-0">
+                                <div class="w-28">
+                                    <x-input-label value="Bentuk" />
+                                    <x-select-input class="mt-1" :disabled="$terkunci" title="Bentuk racikan"
+                                        wire:model="isianRacikan.{{ $urutanPertama }}.catatan" x-ref="bentukRacikan"
+                                        x-on:change="$nextTick(() => $wire.ubahNilaiRacikan({{ $urutanPertama }}))"
+                                        x-on:keydown.enter.prevent="$refs.signaRacikan.focus()">
+                                        <option value="">-</option>
+                                        @foreach (RacikanOptions::opsiBentuk($isianRacikan[$urutanPertama]['catatan'] ?? '') as $opsi)
+                                            <option value="{{ $opsi }}">{{ $opsi }}</option>
+                                        @endforeach
+                                    </x-select-input>
+                                </div>
                             </div>
-                            <div class="flex-1 min-w-[12rem]">
-                                <x-input-label value="Signa" />
-                                <x-text-input placeholder="Signa" class="w-full mt-1" :disabled="$terkunci"
-                                    wire:model="isianRacikan.{{ $urutanPertama }}.catatanKhusus" x-ref="signaRacikan"
-                                    x-on:keydown.enter.prevent="$wire.ubahNilaiRacikan({{ $urutanPertama }})" />
+                            <div class="px-2.5 py-2 flex-1 min-w-[10rem]">
+                                <div>
+                                    <x-input-label value="Signa" />
+                                    <x-text-input placeholder="Signa" class="w-full mt-1" :disabled="$terkunci"
+                                        wire:model="isianRacikan.{{ $urutanPertama }}.catatanKhusus" x-ref="signaRacikan"
+                                        x-on:change="$nextTick(() => $wire.ubahNilaiRacikan({{ $urutanPertama }}))"
+                                        x-on:keydown.enter.prevent="$el.blur()" />
+                                </div>
                             </div>
-                            @unless ($terkunci)
-                                <x-primary-button type="button" class="shrink-0" title="Simpan Jml, Bentuk & Signa"
-                                    wire:click="ubahNilaiRacikan({{ $urutanPertama }})">
-                                    <x-ikon nama="simpan" />
-                                    Simpan
-                                </x-primary-button>
-                            @endunless
                         </div>
+                        <div x-cloak x-show="$wire.isianRacikan[{{ $urutanPertama }}]?.qty && !$wire.isianRacikan[{{ $urutanPertama }}]?.catatan"
+                            class="px-2.5 pb-2 text-sm text-error dark:text-red-400">Pilih Bentuk dulu, Jml belum tersimpan.</div>
                     </td>
                 </tr>
 
@@ -105,11 +111,15 @@
                             @if ($tertulis !== '')
                                 <div class="mt-0.5 text-xs text-muted">Tertulis: {{ $tertulis }}</div>
                             @endif
+                            <div x-cloak class="mt-0.5 text-sm text-error dark:text-red-400"
+                                x-show="$wire.isianRacikan[{{ $urutan }}]?.dosis && !$wire.isianRacikan[{{ $urutan }}]?.takar && $wire.isianRacikan[{{ $urutan }}].dosis !== @js(RacikanOptions::isianBahan($bahan)['dosis'])">
+                                Pilih Satuan dulu, Dosis belum tersimpan.</div>
                         </td>
                         <td>
                             <x-text-input placeholder="Dosis" class="w-full" :disabled="$terkunci"
                                 wire:model="isianRacikan.{{ $urutan }}.dosis"
-                                x-on:keydown.enter.prevent="$wire.updateProduct('{{ $bahan[$kunciBahan] ?? '' }}', $event.target.value, $refs.satuanBahan.value)" />
+                                x-on:change="$nextTick(() => $wire.updateProduct('{{ $bahan[$kunciBahan] ?? '' }}', $el.value, $refs.satuanBahan.value))"
+                                x-on:keydown.enter.prevent="$el.blur()" />
                         </td>
                         <td>
                             <x-select-input :disabled="$terkunci" title="Satuan dosis"
