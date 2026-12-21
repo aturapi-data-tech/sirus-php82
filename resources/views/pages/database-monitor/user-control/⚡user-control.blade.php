@@ -4,10 +4,12 @@ use Livewire\Component;
 use Livewire\WithPagination;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use App\Http\Traits\SATUSEHAT\PractitionerTrait;
 
 new class extends Component {
-    use WithPagination;
+    use WithPagination, PractitionerTrait;
 
     public string $searchKeyword = '';
     public string $filterRole = '';
@@ -144,6 +146,187 @@ new class extends Component {
         }
 
         $this->dispatch('refresh-after-user-control.saved');
+    }
+
+    /* -------------------------
+     | Ambil IHS massal: user aktif ber-NIK 16 digit yang IHS-nya kosong. Pola Master Pasien:
+     | antrean & laporan di Cache, tiap putaran dipicu wire:poll dan dibatasi waktunya.
+     | Hanya mencari (nakes tidak bisa didaftarkan lewat API) dan hanya mengisi IHS yang kosong.
+     * ------------------------- */
+    private const IHS_DETIK_PER_PUTARAN = 15;
+    public const IHS_BATAS_STAGING = 5;
+    /** Galat beruntun sebanyak ini = SATUSEHAT sedang bermasalah, proses dihentikan. */
+    private const IHS_BATAS_GALAT_BERUNTUN = 3;
+    public const IHS_LABEL = [
+        'terisi' => 'IHS terisi',
+        'tidak_ditemukan' => 'Tidak terdaftar',
+        'ganda' => 'Lebih dari satu IHS',
+        'dilewati' => 'Dilewati',
+        'gagal' => 'Gagal',
+    ];
+
+    public bool $ihsBerjalan = false;
+    public int $ihsTotal = 0;
+    public int $ihsSelesai = 0;
+    public array $ihsRekap = [];
+
+    public function ihsDiStaging(): bool
+    {
+        return str_contains((string) config('satusehat.base_url'), '-stg');
+    }
+
+    private function kunciIhs(string $bagian): string
+    {
+        return 'ihs-user-massal.' . auth()->id() . '.' . $bagian;
+    }
+
+    private function queryUserBelumIhs()
+    {
+        return DB::table('users')
+            ->where('active_status', '1')
+            ->whereRaw('TRIM(myuser_ihs) IS NULL')
+            ->whereRaw("REGEXP_LIKE(TRIM(myuser_nik), '^[0-9]{16}$')");
+    }
+
+    #[Computed]
+    public function jumlahUserBelumIhs(): int
+    {
+        return $this->queryUserBelumIhs()->count();
+    }
+
+    public function mulaiAmbilIhs(): void
+    {
+        if ($this->ihsBerjalan) {
+            return;
+        }
+
+        // Apoteker dulu: IHS mereka wajib untuk kirim Telaah Resep.
+        $antrean = $this->queryUserBelumIhs()
+            ->orderByRaw("CASE WHEN myuser_profesi = 'Apoteker' THEN 0 ELSE 1 END")
+            ->orderBy('myuser_name')
+            ->pluck('id')
+            ->all();
+
+        if ($antrean === []) {
+            $this->dispatch('toast', type: 'info', message: 'Tidak ada user aktif ber-NIK yang IHS-nya kosong.');
+            return;
+        }
+
+        if ($this->ihsDiStaging()) {
+            $antrean = array_slice($antrean, 0, self::IHS_BATAS_STAGING);
+        }
+
+        Cache::put($this->kunciIhs('antrean'), $antrean, now()->addHours(6));
+        Cache::put($this->kunciIhs('laporan'), [], now()->addHours(6));
+        Cache::forget($this->kunciIhs('galat'));
+        $this->ihsTotal = count($antrean);
+        $this->ihsSelesai = 0;
+        $this->ihsRekap = [];
+        $this->ihsBerjalan = true;
+    }
+
+    public function hentikanAmbilIhs(): void
+    {
+        $this->ihsBerjalan = false;
+        Cache::forget($this->kunciIhs('antrean'));
+    }
+
+    public function putaranAmbilIhs(): void
+    {
+        if (!$this->ihsBerjalan) {
+            return;
+        }
+
+        // Poll berikutnya bisa datang saat putaran ini belum selesai: yang kedua langsung pulang.
+        $kunci = Cache::lock($this->kunciIhs('kunci'), self::IHS_DETIK_PER_PUTARAN + 45);
+        if (!$kunci->get()) {
+            return;
+        }
+
+        try {
+            $antrean = Cache::get($this->kunciIhs('antrean'), []);
+            $laporan = Cache::get($this->kunciIhs('laporan'), []);
+            $galatBeruntun = (int) Cache::get($this->kunciIhs('galat'), 0);
+            $mulai = microtime(true);
+
+            while ($antrean !== [] && microtime(true) - $mulai < self::IHS_DETIK_PER_PUTARAN) {
+                $entriLaporan = $this->ambilIhsSatuUser((int) array_shift($antrean));
+                $status = $entriLaporan['status'];
+                $laporan[] = $entriLaporan;
+                $this->ihsSelesai++;
+                $this->ihsRekap[$status] = ($this->ihsRekap[$status] ?? 0) + 1;
+
+                $galatBeruntun = $status === 'gagal' ? $galatBeruntun + 1 : 0;
+                if ($galatBeruntun >= self::IHS_BATAS_GALAT_BERUNTUN) {
+                    $antrean = [];
+                    $this->dispatch('toast', type: 'error', message: 'SATUSEHAT sedang bermasalah, Ambil IHS dihentikan. Yang sudah terisi tetap tersimpan; coba lagi nanti.');
+                }
+            }
+
+            Cache::put($this->kunciIhs('antrean'), $antrean, now()->addHours(6));
+            Cache::put($this->kunciIhs('laporan'), $laporan, now()->addHours(6));
+            Cache::put($this->kunciIhs('galat'), $galatBeruntun, now()->addHours(6));
+            $this->ihsBerjalan = $antrean !== [];
+        } finally {
+            $kunci->release();
+        }
+    }
+
+    /** @return array{userId: int, nama: string, status: string, pesan: string} */
+    private function ambilIhsSatuUser(int $userId): array
+    {
+        $user = $this->queryUserBelumIhs()->where('id', $userId)->first(['id', 'myuser_name', 'myuser_nik']);
+        if (!$user) {
+            return ['userId' => $userId, 'nama' => '#' . $userId, 'status' => 'dilewati', 'pesan' => 'Data user sudah berubah.'];
+        }
+
+        $laporkan = fn(string $status, string $pesan): array => [
+            'userId' => $userId,
+            'nama' => (string) $user->myuser_name,
+            'status' => $status,
+            'pesan' => $pesan,
+        ];
+
+        try {
+            $this->initializeSatuSehat();
+            $nakesList = collect($this->searchPractitioner(['nik' => trim((string) $user->myuser_nik)])['entry'] ?? [])
+                ->pluck('resource')
+                ->filter(fn($nakes) => !empty($nakes['id']))
+                ->unique('id')
+                ->values();
+
+            if ($nakesList->isEmpty()) {
+                return $laporkan('tidak_ditemukan', 'Tidak ada nakes dengan NIK ini. Periksa NIK-nya, atau daftarkan di SISDMK/SATUSEHAT.');
+            }
+            if ($nakesList->count() > 1) {
+                return $laporkan('ganda', 'SATUSEHAT mengembalikan ' . $nakesList->count() . ' IHS. Isi lewat Edit user.');
+            }
+
+            $nakes = $nakesList->first();
+            $namaNakes = trim((string) ($nakes['name'][0]['text'] ?? '')) ?: '(nama tidak dikirim)';
+
+            // Syarat diulang saat menulis: isian petugas lain di tengah proses tidak ditimpa.
+            $jumlahTersimpan = $this->queryUserBelumIhs()
+                ->where('id', $userId)
+                ->where('myuser_nik', $user->myuser_nik)
+                ->update(['myuser_ihs' => (string) $nakes['id'], 'updated_at' => DB::raw('SYSDATE')]);
+
+            return $jumlahTersimpan === 1
+                ? $laporkan('terisi', "Nama di SATUSEHAT: {$namaNakes}")
+                : $laporkan('dilewati', 'Data user sudah berubah.');
+        } catch (\Throwable $exception) {
+            return $laporkan('gagal', mb_substr($exception->getMessage(), 0, 200));
+        }
+    }
+
+    /** Hasil proses terakhir per user, yang perlu dibereskan lebih dulu. */
+    #[Computed]
+    public function ihsLaporan(): array
+    {
+        return collect(Cache::get($this->kunciIhs('laporan'), []))
+            ->sortBy(fn(array $entriLaporan) => $entriLaporan['status'] === 'terisi' ? 1 : 0)
+            ->values()
+            ->all();
     }
 
     protected function rolePalette(string $role): string
@@ -304,6 +487,15 @@ new class extends Component {
                                 <option value="100">100</option>
                             </x-select-input>
                         </div>
+                        @if ($ihsBerjalan)
+                            <x-danger-button type="button" wire:click="hentikanAmbilIhs"><x-ikon nama="hentikan" /> Hentikan Ambil IHS</x-danger-button>
+                        @else
+                            <x-confirm-button variant="secondary" action="mulaiAmbilIhs()" title="Ambil IHS Massal"
+                                message="Cari IHS di SATUSEHAT untuk {{ $this->jumlahUserBelumIhs }} user aktif yang NIK-nya terisi dan IHS-nya kosong? IHS yang ditemukan langsung tersimpan."
+                                confirmText="Ya, lanjutkan" cancelText="Batal">
+                                <x-ikon nama="muat-ulang" /> Ambil IHS Massal ({{ $this->jumlahUserBelumIhs }})
+                            </x-confirm-button>
+                        @endif
                         {{-- ✅ Tambah: x-primary-button --}}
                         <x-primary-button type="button" wire:click="openCreate">
                             <x-ikon nama="tambah" />
@@ -324,6 +516,38 @@ new class extends Component {
                     </div>
                 @endif
             </div>
+
+            {{-- Hasil Ambil IHS massal --}}
+            @if ($ihsTotal > 0)
+                <div class="px-4 py-3 mt-3 border rounded-xl bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700"
+                    @if ($ihsBerjalan) wire:poll.1s="putaranAmbilIhs" @endif>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-body dark:text-gray-300">
+                        <span class="font-semibold text-ink dark:text-gray-100">Ambil IHS massal: {{ $ihsSelesai }} dari {{ $ihsTotal }} user</span>
+                        @if ($ihsBerjalan) <x-loading /> @endif
+                        @foreach ($ihsRekap as $status => $jumlah)
+                            <span class="text-muted">{{ $this::IHS_LABEL[$status] ?? $status }}: {{ $jumlah }}</span>
+                        @endforeach
+                        @if ($this->ihsDiStaging())
+                            <span class="font-semibold text-amber-700">Mode staging: dibatasi {{ $this::IHS_BATAS_STAGING }} user.</span>
+                        @endif
+                    </div>
+
+                    @if (!$ihsBerjalan && $this->ihsLaporan !== [])
+                        <details class="mt-2 text-sm">
+                            <summary class="cursor-pointer text-brand">Lihat hasil per user (cocokkan namanya dengan nama di SATUSEHAT)</summary>
+                            <ul class="mt-2 space-y-1 overflow-y-auto max-h-48">
+                                @foreach ($this->ihsLaporan as $entriLaporan)
+                                    <li wire:key="ihs-laporan-{{ $entriLaporan['userId'] }}">
+                                        {{ $entriLaporan['nama'] }}:
+                                        <span class="font-semibold">{{ $this::IHS_LABEL[$entriLaporan['status']] ?? $entriLaporan['status'] }}</span>.
+                                        <span class="text-muted">{{ $entriLaporan['pesan'] }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </details>
+                    @endif
+                </div>
+            @endif
 
             {{-- TABLE --}}
             <div
