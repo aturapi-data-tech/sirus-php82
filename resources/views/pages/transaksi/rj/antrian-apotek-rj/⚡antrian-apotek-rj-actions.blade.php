@@ -541,15 +541,15 @@ new class extends Component {
                                                             &mdash; {{ $racikan['dosis'] }}
                                                         @endif
                                                     </span>
-                                                    @if (!empty($racikan['qty']))
+                                                    @if (!empty($racikan['qty']) || !empty($racikan['catatan']) || !empty($racikan['catatanKhusus']))
                                                         <span class="text-amber-600 dark:text-amber-400 shrink-0">
-                                                            Jml Racikan {{ $racikan['qty'] }}{{ !empty($racikan['takar']) ? ' ' . $racikan['takar'] : '' }}
+                                                            @if (!empty($racikan['qty']))
+                                                                Jml Racikan {{ $racikan['qty'] }}{{ !empty($racikan['takar']) ? ' ' . $racikan['takar'] : '' }}
+                                                            @endif
                                                             @if (!empty($racikan['catatan']))
                                                                 ({{ $racikan['catatan'] }})
                                                             @endif
-                                                            @if (!empty($racikan['catatanKhusus']))
-                                                                S{{ $racikan['catatanKhusus'] }}
-                                                            @endif
+                                                            {{ \App\Support\Options\RacikanOptions::teksSigna($racikan['catatanKhusus'] ?? '') }}
                                                         </span>
                                                     @endif
                                                 </div>
@@ -696,15 +696,15 @@ new class extends Component {
                                                             &mdash; {{ $racikan['dosis'] }}
                                                         @endif
                                                     </span>
-                                                    @if (!empty($racikan['qty']))
+                                                    @if (!empty($racikan['qty']) || !empty($racikan['catatan']) || !empty($racikan['catatanKhusus']))
                                                         <span class="text-amber-600 dark:text-amber-400 shrink-0">
-                                                            Jml Racikan {{ $racikan['qty'] }}{{ !empty($racikan['takar']) ? ' ' . $racikan['takar'] : '' }}
+                                                            @if (!empty($racikan['qty']))
+                                                                Jml Racikan {{ $racikan['qty'] }}{{ !empty($racikan['takar']) ? ' ' . $racikan['takar'] : '' }}
+                                                            @endif
                                                             @if (!empty($racikan['catatan']))
                                                                 ({{ $racikan['catatan'] }})
                                                             @endif
-                                                            @if (!empty($racikan['catatanKhusus']))
-                                                                S{{ $racikan['catatanKhusus'] }}
-                                                            @endif
+                                                            {{ \App\Support\Options\RacikanOptions::teksSigna($racikan['catatanKhusus'] ?? '') }}
                                                         </span>
                                                     @endif
                                                 </div>

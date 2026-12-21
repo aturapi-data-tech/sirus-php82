@@ -140,6 +140,14 @@ final class RacikanOptions
         ];
     }
 
+    /** Signa untuk cetakan & telaah: "S 3 dd 1". '' bila kosong / hanya awalan "s" (kebiasaan UGD di baris awal racikan lama). */
+    public static function teksSigna(?string $signa): string
+    {
+        $teks = trim((string) $signa);
+
+        return in_array(strtolower($teks), ['', 's', 's.'], true) ? '' : "S {$teks}";
+    }
+
     /** Simpan Jml, bentuk & signa di bahan terakhir nomor racikan itu; bahan lainnya dikosongkan. */
     public static function pasangNilaiRacikan(array $bahanList, string $noRacikan, array $nilaiRacikan): array
     {

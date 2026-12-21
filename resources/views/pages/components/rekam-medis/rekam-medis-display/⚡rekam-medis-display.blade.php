@@ -224,7 +224,13 @@ new class extends Component {
                 $eresepRacikanText = collect($to['eresepRacikan'] ?? [])
                     ->filter(fn($item) => isset($item['jenisKeterangan']))
                     ->map(function ($item) {
-                        $jmlRacikan = $item['qty'] ? "Jml Racikan {$item['qty']} | {$item['catatan']} | S {$item['catatanKhusus']}" . PHP_EOL : '';
+                        // Tidak bergantung Jml: bentuk & signa tetap ikut ke Terapi walau Jml kosong
+                        $jmlRacikan = implode(' | ', array_filter([
+                            !empty($item['qty']) ? "Jml Racikan {$item['qty']}" : '',
+                            trim((string) ($item['catatan'] ?? '')),
+                            \App\Support\Options\RacikanOptions::teksSigna($item['catatanKhusus'] ?? ''),
+                        ]));
+                        $jmlRacikan = $jmlRacikan !== '' ? $jmlRacikan . PHP_EOL : '';
                         return "{$item['noRacikan']}/ {$item['productName']} - " . ($item['dosis'] ?? '') . PHP_EOL . $jmlRacikan;
                     })
                     ->implode('');
