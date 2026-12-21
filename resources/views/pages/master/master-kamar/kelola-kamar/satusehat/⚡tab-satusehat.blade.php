@@ -766,7 +766,7 @@ new class extends Component {
         <div class="px-4 py-2 text-xs border-t bg-canvas border-hairline text-muted dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400 shrink-0">
             Menampilkan {{ count($rows) }} dari {{ count($this->barisPemetaan) }} baris ·
             @if ($jenis === 'kamar')
-                Kelas SATUSEHAT tersimpan di master begitu dipilih (belum dikirim — klik Samakan); Otomatis = ikut kelas RS · KRIS belum ada di terminologi SATUSEHAT ·
+                Kelas SATUSEHAT tersimpan di master begitu dipilih (belum dikirim — klik Samakan); Otomatis = ikut kelas RS · KRIS A/B/C dipilih manual, hanya untuk RS piloting KRIS ·
             @else
                 Kelas SATUSEHAT tersimpan di master begitu dipilih (belum dikirim — klik Samakan); Otomatis = Reguler ·
             @endif
