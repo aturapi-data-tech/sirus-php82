@@ -20,13 +20,13 @@ namespace App\Support\Terminologi;
  *
  * (observasi.observasiLanjutan.tandaVital[] sudah ditangani sender Observation kartu 5.)
  *
- * Kode LOINC & SNOMED di bawah diverifikasi via terminology server tx.fhir.org —
+ * Kode LOINC di bawah diverifikasi via terminology server tx.fhir.org —
  * jangan mengganti dari hafalan, pakai App\Http\Traits\SATUSEHAT\LoincTrait untuk cek ulang.
  */
 class C07ObservationLanjutanRi
 {
-    /** LOINC: alat/metode pemberian oksigen (jawaban berupa teks pilihan). */
-    private const LOINC_ALAT_OKSIGEN = ['code' => '107117-4', 'display' => 'Method of oxygen delivery'];
+    /** Sistem kode rute pemberian obat (ATC, WHO). */
+    public const RUTE_SISTEM = 'http://www.whocc.no/atc';
 
     /** LOINC: laju aliran oksigen. Nilainya rentang → dikirim sebagai valueRange. */
     private const LOINC_FLOW_OKSIGEN = ['code' => '3151-8', 'display' => 'Inhaled oxygen flow rate'];
@@ -35,32 +35,34 @@ class C07ObservationLanjutanRi
     private const LOINC_URINE_OUTPUT = ['code' => '9187-6', 'display' => 'Urine output'];
 
     /**
-     * Rute pemberian → SNOMED (valueset route-codes).
+     * Rute pemberian → kode ATC (system RUTE_SISTEM), sama dengan lampiran resmi SATUSEHAT untuk
+     * MedicationRequest / MedicationDispense / Immunization .route. SNOMED DITOLAK di sini (10767, PROD 2026-12-21).
+     * ATC tak membedakan IV/IM/SC (semua Parenteral) → rute asli ikut di dosage.text lewat teksDosis().
      *
      * Data lapangan berisi 63 varian teks bebas termasuk salah ketik ('inheler'),
      * jadi pencocokan dilakukan atas teks yang sudah dinormalkan (huruf kecil, tanpa spasi).
      * Yang tidak dikenal SENGAJA tidak dipetakan — lebih baik tanpa route daripada salah kode.
      */
-    private const RUTE_SNOMED = [
-        'iv'          => ['47625008', 'Intravenous route'],
-        'intravena'   => ['47625008', 'Intravenous route'],
-        'intravenous' => ['47625008', 'Intravenous route'],
-        'ivline'      => ['47625008', 'Intravenous route'],
-        'drip'        => ['47625008', 'Intravenous route'],
-        'sc'          => ['34206005', 'Subcutaneous route'],
-        'subcutan'    => ['34206005', 'Subcutaneous route'],
-        'subkutan'    => ['34206005', 'Subcutaneous route'],
-        'im'          => ['78421000', 'Intramuscular route'],
-        'intramuskular' => ['78421000', 'Intramuscular route'],
-        'po'          => ['26643006', 'Oral route'],
-        'oral'        => ['26643006', 'Oral route'],
-        'peroral'     => ['26643006', 'Oral route'],
-        'inhalasi'    => ['447694001', 'Respiratory tract route'],
-        'inhaler'     => ['447694001', 'Respiratory tract route'],
-        'inheler'     => ['447694001', 'Respiratory tract route'], // salah ketik yang lazim di data
-        'nebul'       => ['447694001', 'Respiratory tract route'],
-        'nebulizer'   => ['447694001', 'Respiratory tract route'],
-        'nasal'       => ['46713006', 'Nasal route'],
+    private const RUTE_ATC = [
+        'iv'          => ['P', 'Parenteral'],
+        'intravena'   => ['P', 'Parenteral'],
+        'intravenous' => ['P', 'Parenteral'],
+        'ivline'      => ['P', 'Parenteral'],
+        'drip'        => ['P', 'Parenteral'],
+        'sc'          => ['P', 'Parenteral'],
+        'subcutan'    => ['P', 'Parenteral'],
+        'subkutan'    => ['P', 'Parenteral'],
+        'im'          => ['P', 'Parenteral'],
+        'intramuskular' => ['P', 'Parenteral'],
+        'po'          => ['O', 'Oral'],
+        'oral'        => ['O', 'Oral'],
+        'peroral'     => ['O', 'Oral'],
+        'inhalasi'    => ['Inhal', 'Inhalation'],
+        'inhaler'     => ['Inhal', 'Inhalation'],
+        'inheler'     => ['Inhal', 'Inhalation'], // salah ketik yang lazim di data
+        'nebul'       => ['Inhal', 'Inhalation'],
+        'nebulizer'   => ['Inhal', 'Inhalation'],
+        'nasal'       => ['N', 'Nasal'],
     ];
 
     /**
@@ -99,17 +101,31 @@ class C07ObservationLanjutanRi
     }
 
     /**
-     * Rute teks bebas → ['code','display'] SNOMED, atau null bila tak dikenal.
+     * Rute teks bebas → ['code','display'] ATC, atau null bila tak dikenal.
      */
     public static function rute(?string $teks): ?array
     {
         $k = self::norm((string) $teks);
-        if ($k === '' || !isset(self::RUTE_SNOMED[$k])) {
+        if ($k === '' || !isset(self::RUTE_ATC[$k])) {
             return null;
         }
-        [$code, $display] = self::RUTE_SNOMED[$k];
+        [$code, $display] = self::RUTE_ATC[$k];
 
         return ['code' => $code, 'display' => $display];
+    }
+
+    /**
+     * dosage.text: teks dosis EMR + rute aslinya ("1 GR, IV"). Rute hanya ikut bila dikenal rute() — baris yang rutenya
+     * tak dikenal sudah terkirim dengan teks dosis saja, jangan sampai teksnya berubah lalu di-PUT ulang.
+     */
+    public static function teksDosis(?string $dosis, ?string $rute): ?string
+    {
+        $teksDosis = trim((string) $dosis);
+        if ($teksDosis === '') {
+            return null;
+        }
+
+        return self::rute($rute) === null ? $teksDosis : $teksDosis . ', ' . trim((string) $rute);
     }
 
     /**
@@ -146,25 +162,15 @@ class C07ObservationLanjutanRi
     }
 
     /**
-     * Entri pemakaian oksigen → 0..2 potongan payload Observation.
-     * Alat (teks pilihan) + laju aliran (rentang, mis. "3-4 L/menit").
+     * Entri pemakaian oksigen → 0..1 potongan payload Observation: laju aliran (rentang, mis. "3-4 L/menit").
+     * Alat oksigen (jenisAlatOksigen) TIDAK dikirim: LOINC 107117-4 ditolak SATUSEHAT PROD 2026-12-21 (10010) —
+     * kode ini belum ada di LOINC 2.77, jadi kemungkinan edisi mereka lebih lama. Padanannya belum ketemu.
      *
      * @return array<int, array>
      */
     public static function oksigen(array $entry): array
     {
         $out = [];
-
-        $alat = trim((string) ($entry['jenisAlatOksigen'] ?? ''));
-        if ($alat !== '') {
-            if (strcasecmp($alat, 'Lainnya') === 0 && trim((string) ($entry['jenisAlatOksigenDetail'] ?? '')) !== '') {
-                $alat = trim((string) $entry['jenisAlatOksigenDetail']);
-            }
-            $out[] = [
-                'code' => ['system' => 'http://loinc.org'] + self::LOINC_ALAT_OKSIGEN,
-                'valueString' => $alat,
-            ];
-        }
 
         $flow = self::rentangFlow((string) ($entry['dosisOksigen'] ?? ''));
         if ($flow !== null) {

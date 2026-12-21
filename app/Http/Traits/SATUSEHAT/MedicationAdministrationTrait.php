@@ -14,6 +14,8 @@ namespace App\Http\Traits\SATUSEHAT;
 // │ Terminologi : C07ObservationLanjutanRi
 // └─────────────────────────────────────────────────────────────────────────
 
+use App\Support\Terminologi\C07ObservationLanjutanRi;
+
 /**
  * FHIR MedicationAdministration (SATUSEHAT) — obat/cairan yang BENAR-BENAR DIBERIKAN
  * ke pasien (beda dari MedicationRequest = diresepkan, MedicationDispense = diserahkan).
@@ -44,7 +46,7 @@ trait MedicationAdministrationTrait
      *   - performerId       (string)  optional — Practitioner IHS
      *   - status            (string)  optional — default 'completed'
      *   - dose              (array)   optional — ['value'=>float,'unit'=>string,'code'=>string(UCUM)]
-     *   - routeCode         (string)  optional — SNOMED route (butuh dose juga, lihat mad-1)
+     *   - routeCode         (string)  optional — kode ATC dari C07ObservationLanjutanRi::rute() (butuh dose juga, lihat mad-1)
      *   - routeDisplay      (string)  optional
      *   - dosageText        (string)  optional — teks dosis asli dari EMR
      *   - note             (string)  optional
@@ -154,7 +156,7 @@ trait MedicationAdministrationTrait
             if (!empty($data['routeCode'])) {
                 $dosage['route'] = [
                     'coding' => [[
-                        'system'  => 'http://snomed.info/sct',
+                        'system'  => C07ObservationLanjutanRi::RUTE_SISTEM,
                         'code'    => $data['routeCode'],
                         'display' => $data['routeDisplay'] ?? '',
                     ]],

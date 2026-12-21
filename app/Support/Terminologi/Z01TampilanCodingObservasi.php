@@ -101,7 +101,7 @@ final class Z01TampilanCodingObservasi
                 $kodeKfa === '' => 'tidak dikirim — obat belum punya kode KFA (lengkapi di Master Obat)',
                 default => 'KFA ' . $kodeKfa
                     . ($dosis !== null ? ' · dosis ' . $dosis['value'] . ($dosis['code'] ? ' ' . $dosis['code'] . ' (UCUM)' : '') : ' · dosis tak terurai (tidak dikirim)')
-                    . ($dosis !== null && $rute !== null ? ' · rute SNOMED ' . $rute['code'] : ''),
+                    . ($dosis !== null && $rute !== null ? ' · rute ATC ' . $rute['code'] . ' (' . $rute['display'] . ')' : ''),
             };
             $baris[] = [
                 'waktu' => trim((string) ($entri['waktuPemberian'] ?? '')) ?: '-',
@@ -131,7 +131,7 @@ final class Z01TampilanCodingObservasi
             $baris[] = [
                 'waktu' => trim((string) ($entri['tanggalWaktuMulai'] ?? '')) ?: '-',
                 'isi' => 'Oksigen · ' . trim(trim((string) ($entri['jenisAlatOksigen'] ?? '')) . ' ' . trim((string) ($entri['dosisOksigen'] ?? ''))),
-                'kode' => $observasi === [] ? 'tidak dikirim — alat & laju tak terbaca' : 'LOINC ' . collect($observasi)->pluck('code.code')->implode(', '),
+                'kode' => $observasi === [] ? 'tidak dikirim — laju aliran tak terbaca' : 'LOINC ' . collect($observasi)->pluck('code.code')->implode(', '),
                 'status' => $observasi === [] ? '' : ($terkirim ? 'terkirim' : 'akan dikirim'),
             ];
         }

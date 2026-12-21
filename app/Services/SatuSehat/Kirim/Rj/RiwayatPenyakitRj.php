@@ -94,7 +94,8 @@ class RiwayatPenyakitRj extends LangkahKirim
             $tglMulaiIso = null;
             if ($jenisRiwayatPenyakit === RiwayatPenyakitPribadi::JENIS_SEKARANG) {
                 try {
-                    $tglMulaiIso = Carbon::createFromFormat('d/m/Y', (string) ($snomedRiwayatPenyakit['tglMulai'] ?? ''))->format('Y-m-d');
+                    // Tanggal + jam (awal hari): tanggal saja ditolak SATUSEHAT (10841, PROD 2026-12-21).
+                    $tglMulaiIso = Carbon::createFromFormat('d/m/Y', (string) ($snomedRiwayatPenyakit['tglMulai'] ?? ''))->startOfDay()->toIso8601String();
                 } catch (\Throwable) {
                     $gagalDataList[] = $namaPenyakit . " (tanggal mulai '" . ($snomedRiwayatPenyakit['tglMulai'] ?? '') . "' tidak terbaca)";
                     continue;
