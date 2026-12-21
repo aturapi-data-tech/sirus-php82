@@ -197,7 +197,7 @@ class MedicationRequestRj extends LangkahKirim
             $kunciItem = $this->kunciUnik('racikan:' . $grupRacikan['noRacikan'], $jumlahPerKunci);
             $nomorItem = $nomorPerKunciItem[$kunciItem] ?? $nomorBerikutnya++;
             $itemId = "{$noKunjungan}-{$nomorItem}";
-            $namaRacikan = 'Racikan ' . $grupRacikan['noRacikan'] . ' (' . $grupRacikan['jumlahBahan'] . ' bahan)';
+            $namaRacikan = $grupRacikan['display'];
             $itemPerKunci[$kunciItem] = [
                 'payload' => [
                     'registrationId' => "RACIKAN-{$itemId}", 'medContainedId' => "med-{$itemId}",
@@ -205,9 +205,10 @@ class MedicationRequestRj extends LangkahKirim
                     'ingredient' => E02MedicationCompoundKfa::fhirIngredient($grupRacikan['bahanList']),
                     'medicationTypeCode' => 'SD', 'medicationTypeDisplay' => 'Compound',
                     'prescriptionItemId' => $itemId,
-                    'dosageInstruction' => [], 'dispenseRequest' => [], 'reasonReference' => [],
+                    'dosageInstruction' => $grupRacikan['signa'] !== '' ? [['text' => $grupRacikan['signa']]] : [],
+                    'dispenseRequest' => [], 'reasonReference' => [],
                 ],
-                'ringkas' => ['jenis' => 'racikan', 'kunci' => $grupRacikan['noRacikan'], 'kode' => '', 'display' => $namaRacikan, 'qty' => 1, 'nomor' => $nomorItem],
+                'ringkas' => ['jenis' => 'racikan', 'kunci' => $grupRacikan['noRacikan'], 'kode' => '', 'display' => $namaRacikan, 'qty' => $grupRacikan['qty'] ?? 1, 'nomor' => $nomorItem],
             ];
         }
 
@@ -242,7 +243,7 @@ class MedicationRequestRj extends LangkahKirim
             ];
         }
 
-        return $pratinjauResepList;
+        return [...$pratinjauResepList, ...E02MedicationCompoundKfa::pratinjauList($konteks->dataKunjungan)];
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu

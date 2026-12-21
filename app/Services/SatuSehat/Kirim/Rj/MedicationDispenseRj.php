@@ -123,7 +123,7 @@ class MedicationDispenseRj extends LangkahKirim
                 $adalahRacikan = $itemPenyerahanObat['adalahRacikan'];
                 // Nomor item SAMA dengan identifier prescription-item MedicationRequest pasangannya (bukan posisi daftar).
                 $itemId = "{$konteks->noKunjungan}-" . ((int) ($itemResep['nomor'] ?? 0) ?: $itemPenyerahanObat['indeks'] + 1);
-                $jumlahObat = (int) ($itemResep['qty'] ?? 1) ?: 1;
+                $jumlahObat = $adalahRacikan ? ($itemResep['qty'] ?? 1) : ((int) ($itemResep['qty'] ?? 1) ?: 1);
                 $responsMedicationDispense = $this->createMedicationDispense([
                     'orgId' => $organizationId,
                     'registrationId' => $adalahRacikan ? "RACIKAN-{$itemId}" : $itemResep['kode'],
@@ -207,9 +207,11 @@ class MedicationDispenseRj extends LangkahKirim
     private function itemResep(KonteksKirim $konteks): array
     {
         // + nomor item resep (tersimpan, atau disusun ulang untuk data lama) → prescription-item dispense.
-        return E03MedicationRequestItem::lengkapiNomor(E03MedicationRequestItem::ambil([
+        $itemResepList = E03MedicationRequestItem::lengkapiNomor(E03MedicationRequestItem::ambil([
             'medicationRequestItems' => $konteks->satuSehat('medicationRequestItems', []),
             'medicationRequestIds' => $konteks->satuSehat('medicationRequestIds', []),
         ], $konteks->dataKunjungan), $konteks->dataKunjungan);
+
+        return E03MedicationRequestItem::perbaruiQtyRacikan($itemResepList, $konteks->dataKunjungan);
     }
 }

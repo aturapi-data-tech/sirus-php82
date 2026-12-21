@@ -38,7 +38,10 @@ class E02MedicationCompoundKfa
     /**
      * Grup racikan siap-kirim beserta alasan untuk yang gagal.
      *
-     * @return array<int, array{noRacikan:string, jumlahBahan:int, siap:bool, alasan:string,
+     * `qty` = jumlah racikan yang dibuat (null bila tak tertulis / tak bisa dipastikan); `signa` = aturan pakai.
+     *
+     * @return array<int, array{noRacikan:string, display:string, jumlahBahan:int, qty:int|float|null, signa:string,
+     *                          siap:bool, alasan:string,
      *                          bahanList:array<int, array{code:string, display:string}>,
      *                          resepDate:?string, taskIdPelayanan:array}>
      */
@@ -80,7 +83,10 @@ class E02MedicationCompoundKfa
 
             $hasil[] = [
                 'noRacikan' => $grup['noRacikan'],
+                'display' => 'Racikan ' . $grup['noRacikan'] . ' (' . count($grup['bahanList']) . ' bahan)',
                 'jumlahBahan' => count($grup['bahanList']),
+                'qty' => self::qtyGrup($grup['bahanList']),
+                'signa' => self::signaGrup($grup['bahanList']),
                 'siap' => $gagal === [] && $bahanSiap !== [],
                 'alasan' => $gagal === [] ? '' : 'bahan tanpa padanan KFA: ' . implode(', ', $gagal),
                 'bahanList' => $bahanSiap,
@@ -90,6 +96,62 @@ class E02MedicationCompoundKfa
         }
 
         return $hasil;
+    }
+
+    /**
+     * Jumlah racikan satu grup. Dokter menulisnya di SATU baris bahan saja (baris lain kosong), jadi dibaca dari
+     * seluruh grup. Kosong, bukan angka, atau berbeda antar-baris → null: tidak ditebak.
+     */
+    private static function qtyGrup(array $bahanList): int|float|null
+    {
+        $qtyList = [];
+        foreach ($bahanList as $bahan) {
+            $qtyTeks = trim((string) ($bahan['qty'] ?? ''));
+            if ($qtyTeks === '') {
+                continue;
+            }
+            if (!is_numeric($qtyTeks) || $qtyTeks <= 0) {
+                return null;
+            }
+            $qtyList[] = $qtyTeks + 0;
+        }
+        $qtyUnikList = array_values(array_unique($qtyList));
+
+        return count($qtyUnikList) === 1 ? $qtyUnikList[0] : null;
+    }
+
+    /**
+     * Aturan pakai satu grup = kolom Signa racikan (`catatanKhusus`), biasanya ditulis di satu baris bahan.
+     * signaX / signaHari SENGAJA tidak dibaca: form racikan tak menampilkannya, isinya selalu bawaan 1 x 1.
+     */
+    private static function signaGrup(array $bahanList): string
+    {
+        $signaList = array_map(fn($bahan) => trim((string) ($bahan['catatanKhusus'] ?? '')), $bahanList);
+
+        // Isian "s" / "S." saja = awalan signa yang belum diisi (kebiasaan UGD di baris awal), bukan aturan pakai.
+        return implode('; ', array_unique(array_filter($signaList, fn($signa) => !in_array(strtolower($signa), ['', 's', 's.'], true))));
+    }
+
+    /**
+     * Baris pratinjau kartu Resep: satu baris per grup racikan, termasuk yang TIDAK dikirim beserta sebabnya.
+     *
+     * @return list<array{label: string, nilai: string, ket: string}>
+     */
+    public static function pratinjauList(array $data): array
+    {
+        $pratinjauRacikanList = [];
+        foreach (self::grupList($data) as $grupRacikan) {
+            $pratinjauRacikanList[] = $grupRacikan['siap']
+                ? [
+                    'label' => 'Racikan ' . $grupRacikan['noRacikan'],
+                    'nilai' => implode(', ', array_column($grupRacikan['bahanList'], 'display')),
+                    'ket' => ($grupRacikan['qty'] !== null ? 'qty ' . $grupRacikan['qty'] : 'jumlah tidak tertulis, dikirim 1')
+                        . ' · ' . ($grupRacikan['signa'] !== '' ? $grupRacikan['signa'] : 'tanpa signa'),
+                ]
+                : ['label' => 'TIDAK dikirim', 'nilai' => $grupRacikan['display'], 'ket' => $grupRacikan['alasan']];
+        }
+
+        return $pratinjauRacikanList;
     }
 
     /** Ringkasan untuk kartu: berapa grup siap kirim, berapa yang tidak. */
