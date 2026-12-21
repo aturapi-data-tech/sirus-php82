@@ -84,8 +84,8 @@ class C07ObservationLanjutanRi
         'ml'    => ['mL', 'mL'],
         'cc'    => ['mL', 'mL'],
         'l'     => ['L', 'L'],
-        'iu'    => ['iU', '[iU]'],
-        'ui'    => ['iU', '[iU]'],
+        'iu'    => ['IU', '[IU]'],   // '[iU]' sah di UCUM tapi DITOLAK SATUSEHAT (10852, PROD 2026-12-21)
+        'ui'    => ['IU', '[IU]'],
         'tab'   => ['Tablet', 'TAB', 'http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm'],
     ];
 
@@ -179,24 +179,58 @@ class C07ObservationLanjutanRi
 
     /**
      * Entri pemakaian oksigen → 0..1 potongan payload Observation: laju aliran (rentang, mis. "3-4 L/menit").
-     * Alat oksigen (jenisAlatOksigen) TIDAK dikirim: LOINC 107117-4 ditolak SATUSEHAT PROD 2026-12-21 (10010) —
-     * kode ini belum ada di LOINC 2.77, jadi kemungkinan edisi mereka lebih lama. Padanannya belum ketemu.
+     * Laju "Lainnya" dibaca dari dosisOksigenDetail ("10-15 lpm" → rentang, "15 L/menit" → angka tunggal).
+     * Alat oksigen ikut sebagai note, bukan Observation sendiri: LOINC 107117-4 ditolak SATUSEHAT PROD 2026-12-21
+     * (10010) — belum ada di LOINC 2.77, jadi kemungkinan edisi mereka lebih lama. Padanannya belum ketemu.
      *
      * @return array<int, array>
      */
     public static function oksigen(array $entry): array
     {
-        $out = [];
-
-        $flow = self::rentangFlow((string) ($entry['dosisOksigen'] ?? ''));
-        if ($flow !== null) {
-            $out[] = [
-                'code' => ['system' => 'http://loinc.org'] + self::LOINC_FLOW_OKSIGEN,
-                'valueRange' => $flow,
-            ];
+        $laju = trim((string) ($entry['dosisOksigen'] ?? ''));
+        if (strcasecmp($laju, 'Lainnya') === 0) {
+            $nilaiLaju = self::lajuDetail((string) ($entry['dosisOksigenDetail'] ?? ''));
+        } else {
+            $rentang = self::rentangFlow($laju);
+            $nilaiLaju = $rentang !== null ? ['valueRange' => $rentang] : null;
+        }
+        if ($nilaiLaju === null) {
+            return [];
         }
 
-        return $out;
+        $observation = ['code' => ['system' => 'http://loinc.org'] + self::LOINC_FLOW_OKSIGEN] + $nilaiLaju;
+        $alat = trim((string) ($entry['jenisAlatOksigen'] ?? ''));
+        if (strcasecmp($alat, 'Lainnya') === 0) {
+            $alat = trim((string) ($entry['jenisAlatOksigenDetail'] ?? ''));
+        }
+        if ($alat !== '') {
+            $observation['note'] = 'Alat oksigen: ' . $alat;
+        }
+
+        return [$observation];
+    }
+
+    /**
+     * Laju ketikan bebas ("Lainnya") → valueRange / valueQuantity L/min. Satuan (lpm, L/menit) WAJIB tertulis;
+     * "15" saja, "nrbm", "lepas oksigen" → null (jangan mengarang).
+     *
+     * @return array{valueRange: array}|array{valueQuantity: array}|null
+     */
+    private static function lajuDetail(string $teks): ?array
+    {
+        if (!preg_match('/^\s*([0-9]+(?:[.,][0-9]+)?)(\s*-\s*[0-9]+(?:[.,][0-9]+)?)?\s*(?:lpm|l\s*\/\s*(?:menit|mnt|min))\b/i', $teks, $bagianLaju)) {
+            return null;
+        }
+        if (($bagianLaju[2] ?? '') !== '') {
+            $rentang = self::rentangFlow($teks);
+
+            return $rentang !== null ? ['valueRange' => $rentang] : null;
+        }
+        $laju = (float) str_replace(',', '.', $bagianLaju[1]);
+
+        return $laju > 0
+            ? ['valueQuantity' => ['value' => $laju, 'unit' => 'L/min', 'system' => 'http://unitsofmeasure.org', 'code' => 'L/min']]
+            : null;
     }
 
     /**

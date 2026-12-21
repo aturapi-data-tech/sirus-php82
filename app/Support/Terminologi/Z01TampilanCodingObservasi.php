@@ -131,7 +131,12 @@ final class Z01TampilanCodingObservasi
             $observasi = C07ObservationLanjutanRi::oksigen((array) $entri);
             $baris[] = [
                 'waktu' => trim((string) ($entri['tanggalWaktuMulai'] ?? '')) ?: '-',
-                'isi' => 'Oksigen · ' . trim(trim((string) ($entri['jenisAlatOksigen'] ?? '')) . ' ' . trim((string) ($entri['dosisOksigen'] ?? ''))),
+                'isi' => 'Oksigen · ' . implode(' ', array_filter(array_map('trim', [
+                    (string) ($entri['jenisAlatOksigen'] ?? ''),
+                    (string) ($entri['jenisAlatOksigenDetail'] ?? ''),
+                    (string) ($entri['dosisOksigen'] ?? ''),
+                    (string) ($entri['dosisOksigenDetail'] ?? ''),
+                ]), fn (string $isian) => $isian !== '')),
                 'kode' => $observasi === [] ? 'tidak dikirim — laju aliran tak terbaca' : 'LOINC ' . collect($observasi)->pluck('code.code')->implode(', '),
                 'status' => $observasi === [] ? '' : ($terkirim ? 'terkirim' : 'akan dikirim'),
             ];

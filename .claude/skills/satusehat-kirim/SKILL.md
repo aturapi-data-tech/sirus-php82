@@ -163,7 +163,7 @@ Logika KFA yang disalin ke dua tempat itulah yang dulu bikin RJ/UGD berbeda diam
   `medication/{org}` (10380) · `ServiceRequest.occurrenceDateTime` wajib tanggal+jam, `Y-m-d` saja ditolak (10360) ·
   jawaban LOINC Morse `LA13038-7/39-5/40-3` tak dikenal (10297) → kategori lewat `interpretation` clinical-term OI000026–28.
 - **Ditolak PROD 2026-12-21**: rute obat MedicationAdministration ber-SNOMED (10767) → ATC `http://www.whocc.no/atc`
-  (`C07ObservationLanjutanRi::rute()`) · `dosage.dose` ber-`{ampul}` / tanpa system (10852) → dosage dibuang, teks jadi `note`; tablet = v3-orderableDrugForm `TAB` · `onsetPeriod.start` tanpa jam (10841) → tanggal+jam ·
+  (`C07ObservationLanjutanRi::rute()`, diterima PROD: RI 64602) · `dosage.dose` ber-`{ampul}` / tanpa system (10852) → dosage dibuang, teks jadi `note`; tablet = v3-orderableDrugForm `TAB`; IU = `[IU]`, bukan `[iU]` · `onsetPeriod.start` tanpa jam (10841) → tanggal+jam ·
   LOINC lebih baru dari edisi SATUSEHAT / tak ada (10010, mis. 107117-4, 37854-8) → cek dulu di LOINC 2.77.
 - **Racikan**: campurannya tak punya KFA → `Medication.code` cukup `code.text`,
   `medicationType` = `SD`/Compound, kode KFA ada di `ingredient[]`.

@@ -10,7 +10,7 @@ namespace App\Services\SatuSehat\Kirim\Ri;
 // │               obatDanCairan.pemberianObatDanCairan[] (jenisPemberian DARAH bukan obat → tidak dikirim & tidak dihitung)
 // │                 · productId → immst_products.product_id_satusehat (KFA) · dosis & rute → C07ObservationLanjutanRi
 // │                 · waktu = waktuPemberian → MedicationAdministration
-// │               pemakaianOksigen.pemakaianOksigenData[] → C07ObservationLanjutanRi::oksigen (laju 3151-8; alat tidak dikirim),
+// │               pemakaianOksigen.pemakaianOksigenData[] → C07ObservationLanjutanRi::oksigen (laju 3151-8; alat = note),
 // │                 waktu = tanggalWaktuMulai
 // │               pengeluaranCairan.pengeluaranCairan[] → C07ObservationLanjutanRi::pengeluaran (urine 9187-6),
 // │                 waktu = waktuPengeluaran
