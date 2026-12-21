@@ -484,80 +484,75 @@ new class extends Component {
                     </div>
                 @endcan
 
-                <div class="flex flex-col my-2">
-                    <div class="overflow-x-auto rounded-lg">
-                        <div class="inline-block min-w-full align-middle">
-                            <div class="overflow-hidden shadow sm:rounded-lg">
-                                <table class="w-full text-sm text-left text-body table-auto dark:text-gray-300">
-                                    <thead class="text-xs font-bold text-ink uppercase border-b border-gray-300 bg-gray-200 dark:bg-gray-700 dark:text-gray-100 dark:border-gray-600">
-                                        <tr>
-                                            <th class="hidden">NonRacikan</th>
-                                            <th class="px-4 py-3 text-center">Obat</th>
-                                            <th class="w-20 px-4 py-3 text-center">Jumlah</th>
-                                            <th class="px-4 py-3 text-center">Signa</th>
-                                            <th class="w-8 px-4 py-3 text-center">Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="bg-canvas dark:bg-gray-900">
-                                        @foreach ($eresep ?? [] as $key => $eresep)
-                                            <tr wire:key="eresep-ugd-non-racikan-{{ $key }}"
-                                                class="border-b border-hairline dark:border-gray-700 hover:bg-surface-soft dark:hover:bg-gray-800/40 group" x-data>
-                                                <td class="hidden">
-                                                    {{ $eresep['jenisKeterangan'] }}</td>
-                                                <td class="px-4 py-3 font-semibold text-ink dark:text-gray-100">{{ $eresep['productName'] }}</td>
-                                                <td class="w-20 px-4 py-3">
-                                                    <x-text-input placeholder="Jml" :disabled="$isFormLocked"
-                                                        id="eresep-ugd-qty-{{ $key }}"
-                                                        wire:model="eresep.{{ $key }}.qty"
-                                                        x-ref="qty{{ $key }}"
-                                                        x-on:keydown.enter.prevent="$refs.signaX{{ $key }}.focus()" />
-                                                </td>
-                                                <td class="px-4 py-3">
-                                                    <div class="flex items-center gap-1">
-                                                        <div class="w-16 shrink-0">
-                                                            <x-text-input placeholder="Signa1" :disabled="$isFormLocked"
-                                                                wire:model="eresep.{{ $key }}.signaX"
-                                                                x-ref="signaX{{ $key }}"
-                                                                x-on:keydown.enter.prevent="$refs.signaHari{{ $key }}.focus()" />
-                                                        </div>
-                                                        <span class="text-sm text-muted shrink-0">dd</span>
-                                                        <div class="w-16 shrink-0">
-                                                            <x-text-input placeholder="Signa2" :disabled="$isFormLocked"
-                                                                wire:model="eresep.{{ $key }}.signaHari"
-                                                                x-ref="signaHari{{ $key }}"
-                                                                x-on:keydown.enter.prevent="document.getElementById('eresep-ugd-catatan-{{ $key }}')?.focus()" />
-                                                        </div>
-                                                        <div class="flex-1">
-                                                            <x-catatan-signa-combobox
-                                                                wireModel="eresep.{{ $key }}.catatanKhusus"
-                                                                :options="$signaCatatanOptions"
-                                                                :disabled="$isFormLocked"
-                                                                inputId="eresep-ugd-catatan-{{ $key }}"
-                                                                placeholder="Catatan Khusus"
-                                                                :maxlength="100"
-                                                                enterAction="$wire.updateProduct(
-                                                                    '{{ $eresep['rjObatDtl'] }}',
-                                                                    $wire.eresep[{{ $key }}].qty,
-                                                                    $wire.eresep[{{ $key }}].signaX,
-                                                                    $wire.eresep[{{ $key }}].signaHari,
-                                                                    $wire.eresep[{{ $key }}].catatanKhusus
-                                                                );
-                                                                $nextTick(() => document.getElementById('eresep-ugd-qty-{{ $key }}')?.focus())" />
-                                                        </div>
-                                                    </div>
-                                                </td>
-                                                <td class="px-4 py-3 text-center">
-                                                    @can('ugd.emr.tulisEresep')
-                                                        <x-hapus-button wire:click.prevent="removeProduct('{{ $eresep['rjObatDtl'] }}')" :disabled="$isFormLocked" confirm="Hapus obat ini?" title="Hapus obat" />
-                                                    @endcan
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
+                <div class="mt-4 overflow-x-auto border bg-canvas rounded-2xl border-hairline dark:border-gray-700">
+                    <table class="ds-table ds-table-entri">
+                        {{-- Judul kolom disamakan dengan daftar pasien (Pelayanan RJ), lebih besar dari bawaan ds-table --}}
+                        <thead class="[&_th]:!text-sm [&_th]:!font-bold [&_th]:!tracking-wide">
+                            <tr>
+                                <th class="ds-c">Obat</th>
+                                <th class="w-24 ds-c">Jumlah</th>
+                                <th class="ds-c">Signa</th>
+                                <th class="w-16 ds-c">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($eresep ?? [] as $key => $eresep)
+                                <tr wire:key="eresep-ugd-non-racikan-{{ $key }}" x-data>
+                                    <td class="ds-td-strong">{{ $eresep['productName'] }}</td>
+                                    <td>
+                                        <x-text-input placeholder="Jml" :disabled="$isFormLocked"
+                                            id="eresep-ugd-qty-{{ $key }}"
+                                            wire:model="eresep.{{ $key }}.qty"
+                                            x-ref="qty{{ $key }}"
+                                            x-on:keydown.enter.prevent="$refs.signaX{{ $key }}.focus()" />
+                                    </td>
+                                    <td>
+                                        <div class="flex items-center gap-1">
+                                            <div class="w-16 shrink-0">
+                                                <x-text-input placeholder="Signa1" :disabled="$isFormLocked"
+                                                    wire:model="eresep.{{ $key }}.signaX"
+                                                    x-ref="signaX{{ $key }}"
+                                                    x-on:keydown.enter.prevent="$refs.signaHari{{ $key }}.focus()" />
+                                            </div>
+                                            <span class="text-sm text-muted shrink-0">dd</span>
+                                            <div class="w-16 shrink-0">
+                                                <x-text-input placeholder="Signa2" :disabled="$isFormLocked"
+                                                    wire:model="eresep.{{ $key }}.signaHari"
+                                                    x-ref="signaHari{{ $key }}"
+                                                    x-on:keydown.enter.prevent="document.getElementById('eresep-ugd-catatan-{{ $key }}')?.focus()" />
+                                            </div>
+                                            <div class="flex-1 text-base">
+                                                <x-catatan-signa-combobox
+                                                    wireModel="eresep.{{ $key }}.catatanKhusus"
+                                                    :options="$signaCatatanOptions"
+                                                    :disabled="$isFormLocked"
+                                                    inputId="eresep-ugd-catatan-{{ $key }}"
+                                                    placeholder="Catatan Khusus"
+                                                    :maxlength="100"
+                                                    enterAction="$wire.updateProduct(
+                                                        '{{ $eresep['rjObatDtl'] }}',
+                                                        $wire.eresep[{{ $key }}].qty,
+                                                        $wire.eresep[{{ $key }}].signaX,
+                                                        $wire.eresep[{{ $key }}].signaHari,
+                                                        $wire.eresep[{{ $key }}].catatanKhusus
+                                                    );
+                                                    $nextTick(() => document.getElementById('eresep-ugd-qty-{{ $key }}')?.focus())" />
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="ds-c">
+                                        @can('ugd.emr.tulisEresep')
+                                            <x-hapus-button wire:click.prevent="removeProduct('{{ $eresep['rjObatDtl'] }}')" :disabled="$isFormLocked" confirm="Hapus obat ini?" title="Hapus obat" />
+                                        @endcan
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="4" class="ds-c text-muted">Belum ada obat.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>

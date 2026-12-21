@@ -23,11 +23,12 @@
 
 <div class="mt-4 overflow-x-auto border bg-canvas rounded-2xl border-hairline dark:border-gray-700">
     <table class="ds-table ds-table-entri">
-        <thead>
+        {{-- Judul kolom disamakan dengan daftar pasien (Pelayanan RJ), lebih besar dari bawaan ds-table --}}
+        <thead class="[&_th]:!text-sm [&_th]:!font-bold [&_th]:!tracking-wide">
             <tr>
-                <th>Obat</th>
-                <th class="w-32">Dosis</th>
-                <th class="w-36">Satuan</th>
+                <th class="ds-c">Obat</th>
+                <th class="w-32 ds-c">Dosis</th>
+                <th class="w-36 ds-c">Satuan</th>
                 <th class="w-16 ds-c">Aksi</th>
             </tr>
         </thead>
