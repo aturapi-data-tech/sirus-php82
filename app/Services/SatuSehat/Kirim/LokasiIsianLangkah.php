@@ -12,6 +12,7 @@ final class LokasiIsianLangkah
 {
     private const RJ = [
         'encounter' => 'Pendaftaran RJ · Task ID poli (masuk ruang)',
+        'kepesertaan' => 'SEP RJ (nomor kartu) · Master Pasien (No. Kartu BPJS, NIK)',
         'condition' => 'EMR RJ → Diagnosis (ICD-10)',
         'observation' => 'EMR RJ → Pemeriksaan → Umum',
         'head-to-toe' => 'EMR RJ → Pemeriksaan → Anatomi',

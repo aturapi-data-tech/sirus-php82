@@ -40,6 +40,9 @@ new class extends Component {
         'rencana-tindak-lanjut' => '23', 'permintaan-rawat-inap' => '23b', 'kondisi-pulang' => '24',
     ];
 
+    /** Kartu klaim BPJS (di bawah kartu penutup); hanya tampil di staging selama modulnya khusus Sandbox. */
+    public const KARTU_KLAIM = ['kepesertaan' => 'K1'];
+
     private const URUTAN_KIRIM = [
         'encounter', 'condition', 'observation', 'head-to-toe', 'procedure', 'medication-request',
         'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy', 'medication-dispense', 'lab', 'radiologi', 'pemeriksaan-alat', 'laporan-operasi',
@@ -290,6 +293,13 @@ new class extends Component {
                              jadi kartunya di bawah kartu penutup di atas. --}}
                         <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="resume-medis" nomorUrut="25" :noKunjungan="$rjNo"
                             wire:key="ss-resume-medis-rj-{{ $rjNo ?? 'none' }}" />
+
+                        {{-- Klaim BPJS: tidak ikut Kirim Semua. Kartu menyembunyikan dirinya sendiri untuk pasien
+                             non-BPJS dan di luar staging. --}}
+                        @foreach ($this::KARTU_KLAIM as $langkah => $nomorUrut)
+                            <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" :langkah="$langkah" :nomorUrut="$nomorUrut" :noKunjungan="$rjNo"
+                                wire:key="ss-{{ $langkah }}-rj-{{ $rjNo ?? 'none' }}" />
+                        @endforeach
                     </div>
                 </div>
             </div>

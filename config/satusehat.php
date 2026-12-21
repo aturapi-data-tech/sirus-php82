@@ -26,4 +26,17 @@ return [
     // kirim jalan di dalam klik petugas dan membekukan layar).
     'antrean_redis' => (bool) env('SATUSEHAT_QUEUE_REDIS', false),
 
+    // Organization BPJS Kesehatan di SATUSEHAT (payor Coverage). Bawaan = id di staging; id production belum dipastikan.
+    'organisasi_bpjs' => env('SATUSEHAT_ORGANISASI_BPJS', '100071505'),
+
+    // Modul Playbook yang masih "hanya tersedia di Environment Sandbox": langkahnya ditutup di luar staging
+    // (App\Services\SatuSehat\Kirim\ModulSandbox). Kemenkes membukanya di production → HAPUS entrinya.
+    'modul_sandbox' => [
+        'klaim' => [
+            'label' => 'Klaim BPJS Kesehatan',
+            'dicek' => '21/12/2026',
+            'langkah' => ['kepesertaan'],
+        ],
+    ],
+
 ];

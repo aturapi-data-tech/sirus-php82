@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Cache;
  *  3. Penggolongan galat: \DomainException = gagal DATA (betulkan data, tidak diulang);
  *     PrasyaratBelumTerkirim (turunan DomainException) = gagal data juga, tapi job antrean menunda lalu
  *     mencoba lagi (langkah syarat mungkin masih antre); galat lain (HTTP / SATUSEHAT) = gagal SEMENTARA.
- *  4. Hasil dicatat ke RSTXN_SATUSEHAT_KIRIMS (tab Status Kirim).
+ *  4. Langkah milik modul khusus Sandbox ditolak di luar staging (ModulSandbox).
+ *  5. Hasil dicatat ke RSTXN_SATUSEHAT_KIRIMS (tab Status Kirim).
  */
 final class MesinKirim
 {
@@ -26,6 +27,12 @@ final class MesinKirim
 
     public function jalankan(string $jalur, string $namaLangkah, string $noKunjungan, bool $kirimManual = false): HasilKirim
     {
+        // Ditolak sebelum menyentuh SATUSEHAT, dan tidak dicatat ke tabel status (bukan hasil kirim).
+        $alasanDitutup = ModulSandbox::alasanDitutup($namaLangkah);
+        if ($alasanDitutup !== '') {
+            return HasilKirim::gagal($alasanDitutup);
+        }
+
         $langkah = DaftarLangkahKirim::buat($jalur, $namaLangkah);
         $kunciKirim = Cache::store('database')->lock("satusehat:{$jalur}:{$noKunjungan}:{$langkah->namaKunci()}", self::DURASI_KUNCI);
         if (!$kunciKirim->get()) {
@@ -60,6 +67,9 @@ final class MesinKirim
     public function bacaKartu(string $jalur, string $namaLangkah, string $noKunjungan, bool $denganPratinjau): array
     {
         $langkah = DaftarLangkahKirim::buat($jalur, $namaLangkah);
+        if (ModulSandbox::alasanDitutup($namaLangkah) !== '') {
+            return [$langkah, new KeadaanKartu(tampil: false, bisaDikirim: false), []];
+        }
         try {
             $konteks = $this->konteks($jalur, $langkah, $noKunjungan);
         } catch (\DomainException $exception) {
