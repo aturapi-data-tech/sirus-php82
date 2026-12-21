@@ -35,7 +35,7 @@ class E01MedicationKfa
      * @param  int|null  $obatTanpaKfa  diisi jumlah item yang dilewati (productId kosong
      *                                  atau master belum punya KFA) — WAJIB dilaporkan
      *                                  pemanggil, jangan dibuang diam-diam.
-     * @return array<int, array{code:string, display:string, productId:string, qty:int, signa:string, resepDate:?string, taskIdPelayanan:array}>
+     * @return array<int, array{code:string, display:string, productId:string, qty:int, takar:string, signa:string, resepDate:?string, taskIdPelayanan:array}>
      */
     public static function nonRacikanList(array $data, ?int &$obatTanpaKfa = null): array
     {
@@ -66,7 +66,7 @@ class E01MedicationKfa
 
         $kfaMap = DB::table('immst_products')
             ->whereIn('product_id', array_values(array_unique(array_column($itemList, 'productId'))))
-            ->get(['product_id', 'product_id_satusehat', 'product_name_satusehat'])
+            ->get(['product_id', 'product_id_satusehat', 'product_name_satusehat', 'takar'])
             ->keyBy('product_id');
 
         $obatKfaList = [];
@@ -82,6 +82,8 @@ class E01MedicationKfa
                 'display' => trim((string) ($master->product_name_satusehat ?? '')) ?: $obat['productName'],
                 'productId' => $obat['productId'],
                 'qty' => $obat['qty'],
+                // Bentuk obat & satuan jumlah: E05MedicationFormTakar.
+                'takar' => trim((string) ($master->takar ?? '')),
                 'signa' => $obat['signa'],
                 // RI: waktu per lembar resep (tulis/telaah/serah); RJ/UGD null/[] — pemanggil pakai waktu kunjungan
                 'resepDate' => $obat['resepDate'],

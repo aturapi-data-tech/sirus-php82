@@ -52,6 +52,7 @@ nomor berikutnya, tambahkan barisnya di bawah, dan pasang blok keterangan `┌�
 | `E02MedicationCompoundKfa` | Medication | Racikan e-resep → `ingredient[]` KFA per bahan |
 | `E03MedicationRequestItem` | MedicationRequest | Pasangan obat → MedicationRequest, untuk `authorizingPrescription` penyerahan |
 | `E04QuestionnaireResponseQ0007` | QuestionnaireResponse | Telaah resep (kuesioner Q0007) |
+| `E05MedicationFormTakar` | Medication, MedicationDispense | Takar Master Obat / Catatan racikan → bentuk obat & satuan jumlah |
 | **F. Rencana** | | *(belum ada; kandidat: kode rencana tindak lanjut / SPRI)* |
 | **G. Dokumen** | | |
 | `G01CompositionResumeMedis` | Composition | Susunan section resume medis per jalur |

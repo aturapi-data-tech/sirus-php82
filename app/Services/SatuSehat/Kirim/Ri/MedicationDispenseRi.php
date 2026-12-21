@@ -32,6 +32,7 @@ use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Support\Terminologi\E02MedicationCompoundKfa;
 use App\Support\Terminologi\E03MedicationRequestItem;
+use App\Support\Terminologi\E05MedicationFormTakar;
 
 /**
  * Obat diserahkan RI. Tiap penyerahan ditautkan ke MedicationRequest-nya lewat peta yang dicatat saat resep dikirim;
@@ -120,12 +121,11 @@ class MedicationDispenseRi extends LangkahKirim
                 // Nomor item SAMA dengan identifier prescription-item MedicationRequest pasangannya.
                 $itemId = "{$konteks->noKunjungan}-{$itemPenyerahanObat['nomor']}";
                 $adalahRacikan = isset($obat['bahanList']);
-                $responsMedicationDispense = $this->createMedicationDispense([
+                $responsMedicationDispense = $this->createMedicationDispense(E05MedicationFormTakar::bentuk($obat['takar']) + [
                     'orgId' => $organizationId, 'registrationId' => $adalahRacikan ? "RACIKAN-{$itemId}" : $obat['code'], 'prescriptionItemId' => $itemId,
                     'medContainedId' => "meddisp-{$itemId}",
                     'medicationCode' => $obat['code'], 'medicationDisplay' => $obat['display'],
                     'ingredient' => $adalahRacikan ? E02MedicationCompoundKfa::fhirIngredient($obat['bahanList']) : [],
-                    'medicationFormCode' => 'BS066', 'medicationFormDisplay' => 'Tablet',
                     'medicationTypeCode' => $adalahRacikan ? 'SD' : 'NC',
                     'medicationTypeDisplay' => $adalahRacikan ? 'Compound' : 'Non-compound',
                     'patientId' => $ihsPasien, 'patientName' => $namaPasien, 'encounterId' => $encounterId,
@@ -135,7 +135,7 @@ class MedicationDispenseRi extends LangkahKirim
                     'dosageInstruction' => [],
                     'authorizingPrescription' => ['reference' => "MedicationRequest/{$idMedicationRequest}"],
                     // Satuan v3-orderableDrugForm — CodeSystem kfa-satuan DITOLAK SATUSEHAT (RuleNumber 10050).
-                    'quantity' => ['value' => $adalahRacikan ? ($obat['qty'] ?? 1) : max(1, $obat['qty']), 'unit' => 'Tablet', 'system' => 'http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm', 'code' => 'TAB'],
+                    'quantity' => E05MedicationFormTakar::jumlah($adalahRacikan ? ($obat['qty'] ?? 1) : max(1, $obat['qty']), $obat['takar']),
                     // daysSupply TIDAK dikirim — dulu di-hardcode 1 hari (angka karangan).
                     'receiver' => ['reference' => "Patient/{$ihsPasien}", 'display' => $namaPasien],
                 ]);

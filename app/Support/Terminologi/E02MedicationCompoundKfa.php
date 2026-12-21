@@ -40,7 +40,7 @@ class E02MedicationCompoundKfa
      *
      * `qty` = jumlah racikan yang dibuat (null bila tak tertulis / tak bisa dipastikan); `signa` = aturan pakai.
      *
-     * @return array<int, array{noRacikan:string, display:string, jumlahBahan:int, qty:int|float|null, signa:string,
+     * @return array<int, array{noRacikan:string, display:string, jumlahBahan:int, qty:int|float|null, takar:string, signa:string,
      *                          siap:bool, alasan:string,
      *                          bahanList:array<int, array{code:string, display:string}>,
      *                          resepDate:?string, taskIdPelayanan:array}>
@@ -86,6 +86,7 @@ class E02MedicationCompoundKfa
                 'display' => 'Racikan ' . $grup['noRacikan'] . ' (' . count($grup['bahanList']) . ' bahan)',
                 'jumlahBahan' => count($grup['bahanList']),
                 'qty' => self::qtyGrup($grup['bahanList']),
+                'takar' => E05MedicationFormTakar::takarRacikan($grup['bahanList']),
                 'signa' => self::signaGrup($grup['bahanList']),
                 'siap' => $gagal === [] && $bahanSiap !== [],
                 'alasan' => $gagal === [] ? '' : 'bahan tanpa padanan KFA: ' . implode(', ', $gagal),

@@ -28,6 +28,7 @@ use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Support\Terminologi\E01MedicationKfa;
 use App\Support\Terminologi\E02MedicationCompoundKfa;
 use App\Support\Terminologi\E03MedicationRequestItem;
+use App\Support\Terminologi\E05MedicationFormTakar;
 
 /**
  * Resep obat UGD. Non-racikan = satu MedicationRequest per obat ber-KFA; racikan = compound bila SEMUA
@@ -115,7 +116,6 @@ class MedicationRequestUgd extends LangkahKirim
             'authoredOn' => $tanggalResepUgd, 'category' => 'outpatient',
             // Playbook IGD 18b (pola RJ): resep aktif (default trait 'completed' keliru untuk resep baru).
             'status' => 'active',
-            'medicationFormCode' => 'BS066', 'medicationFormDisplay' => 'Tablet',
         ];
 
         $jumlahRacikanTerkirim = 0;
@@ -188,7 +188,7 @@ class MedicationRequestUgd extends LangkahKirim
             $nomorItem = $nomorPerKunciItem[$kunciItem] ?? $nomorBerikutnya++;
             $itemId = "{$noKunjungan}-{$nomorItem}";
             $itemPerKunci[$kunciItem] = [
-                'payload' => [
+                'payload' => E05MedicationFormTakar::bentuk($obat['takar']) + [
                     'registrationId' => $obat['code'], 'medContainedId' => "med-{$itemId}",
                     'medicationCode' => $obat['code'], 'medicationDisplay' => $obat['display'],
                     'medicationTypeCode' => 'NC', 'medicationTypeDisplay' => 'Non-compound',
@@ -212,7 +212,7 @@ class MedicationRequestUgd extends LangkahKirim
             $itemId = "{$noKunjungan}-{$nomorItem}";
             $namaRacikan = $grupRacikan['display'];
             $itemPerKunci[$kunciItem] = [
-                'payload' => [
+                'payload' => E05MedicationFormTakar::bentuk($grupRacikan['takar']) + [
                     'registrationId' => "RACIKAN-{$itemId}", 'medContainedId' => "med-{$itemId}",
                     'medicationCode' => '', 'medicationDisplay' => $namaRacikan,
                     'ingredient' => E02MedicationCompoundKfa::fhirIngredient($grupRacikan['bahanList']),

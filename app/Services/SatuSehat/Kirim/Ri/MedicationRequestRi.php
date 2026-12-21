@@ -32,6 +32,7 @@ use App\Support\EresepJson;
 use App\Support\Terminologi\E01MedicationKfa;
 use App\Support\Terminologi\E02MedicationCompoundKfa;
 use App\Support\Terminologi\E03MedicationRequestItem;
+use App\Support\Terminologi\E05MedicationFormTakar;
 
 /**
  * Resep obat RI (semua lembar e-resep). Non-racikan = satu MedicationRequest per obat ber-KFA; racikan = compound
@@ -117,7 +118,6 @@ class MedicationRequestRi extends LangkahKirim
             'category' => 'inpatient',
             // Playbook RI 16b (pola RJ/UGD): resep aktif.
             'status' => 'active',
-            'medicationFormCode' => 'BS066', 'medicationFormDisplay' => 'Tablet',
         ];
 
         $jumlahRacikanTerkirim = 0;
@@ -231,7 +231,7 @@ class MedicationRequestRi extends LangkahKirim
             $nomorItem = $nomorPerKunciItem[$kunciItem] ?? $nomorBerikutnya++;
             $itemId = "{$noKunjungan}-{$nomorItem}";
             $itemPerKunci[$kunciItem] = [
-                'payload' => [
+                'payload' => E05MedicationFormTakar::bentuk($obat['takar']) + [
                     'registrationId' => $obat['code'], 'medContainedId' => "med-{$itemId}",
                     'medicationCode' => $obat['code'], 'medicationDisplay' => $obat['display'],
                     'medicationTypeCode' => 'NC', 'medicationTypeDisplay' => 'Non-compound',
@@ -256,7 +256,7 @@ class MedicationRequestRi extends LangkahKirim
             $itemId = "{$noKunjungan}-{$nomorItem}";
             $namaRacikan = $grupRacikan['display'];
             $itemPerKunci[$kunciItem] = [
-                'payload' => [
+                'payload' => E05MedicationFormTakar::bentuk($grupRacikan['takar']) + [
                     'registrationId' => "RACIKAN-{$itemId}", 'medContainedId' => "med-{$itemId}",
                     'medicationCode' => '', 'medicationDisplay' => $namaRacikan,
                     'ingredient' => E02MedicationCompoundKfa::fhirIngredient($grupRacikan['bahanList']),
