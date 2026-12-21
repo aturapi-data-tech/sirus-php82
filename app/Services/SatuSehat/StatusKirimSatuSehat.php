@@ -24,6 +24,32 @@ use Illuminate\Support\Facades\Log;
  */
 final class StatusKirimSatuSehat
 {
+    /** Penyebab baris GAGAL / MENUNGGU, untuk saringan di tab Status Kirim. Kunci = hasil sqlPenyebab(). */
+    public const LABEL_PENYEBAB = [
+        'data-pasien' => 'Encounter: data pasien belum cocok / lengkap',
+        'ihs-petugas' => 'IHS dokter / petugas / poli kosong',
+        'isian' => 'Isian EMR / apotek belum lengkap',
+        'ditolak' => 'Ditolak SATUSEHAT (kode / format)',
+        'tertahan' => 'Tertahan langkah lain (Encounter / Resep)',
+        'gangguan' => 'Gangguan jaringan / lainnya',
+    ];
+
+    /**
+     * Penyebab dibaca dari pesan: tabel tidak menyimpannya terpisah. Tanpa binding, supaya bisa dipakai di
+     * SELECT, GROUP BY, dan WHERE yang sama. Urutan WHEN menentukan: satu baris masuk satu penyebab.
+     */
+    public static function sqlPenyebab(string $alias): string
+    {
+        return "CASE
+            WHEN {$alias}.pesan LIKE 'Kirim Encounter%' OR {$alias}.pesan LIKE 'Encounter belum terkirim%'
+              OR {$alias}.pesan LIKE 'Selesaikan Encounter%' OR {$alias}.pesan LIKE 'Kirim Resep%' THEN 'tertahan'
+            WHEN {$alias}.pesan LIKE '%Patient IHS%' THEN 'data-pasien'
+            WHEN {$alias}.pesan LIKE '%RuleNumber%' THEN 'ditolak'
+            WHEN {$alias}.pesan LIKE '%IHS%' THEN 'ihs-petugas'
+            WHEN {$alias}.jenis_gagal = 'DATA' THEN 'isian'
+            ELSE 'gangguan' END";
+    }
+
     public const TABEL = 'rstxn_satusehat_kirims';
 
     public const BERHASIL = 'BERHASIL';

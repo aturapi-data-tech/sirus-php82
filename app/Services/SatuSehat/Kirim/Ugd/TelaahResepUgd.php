@@ -92,7 +92,7 @@ class TelaahResepUgd extends LangkahKirim
             throw new \DomainException('Telaah resep belum di-TTD apoteker.');
         }
         $ihsApoteker = IhsPetugas::dariKodeUser((string) $telaahResep['penanggungJawab']['userLogCode'])
-            ?: throw new \DomainException("IHS SATUSEHAT apoteker {$namaApoteker} belum diisi — isi NIK lalu Ambil IHS di User Control (Sistem › User Control), lalu kirim ulang.");
+            ?: throw new \DomainException("IHS SATUSEHAT apoteker {$namaApoteker} belum diisi — isi NIK lalu Ambil IHS di User Control (menu Sistem), lalu kirim ulang.");
 
         // Butir 4 menunjuk resep yang dikaji; hanya disertakan bila MedicationRequest memang sudah terbit.
         $medicationRequestId = (string) (collect($konteks->satuSehat('medicationRequestIds', []))->first() ?? '');
