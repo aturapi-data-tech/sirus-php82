@@ -37,7 +37,7 @@ class EpisodeRi extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Episode of Care';
+        return 'Episode Perawatan (Episode of Care)';
     }
 
     public function keterangan(): string

@@ -46,7 +46,7 @@ class MedicationDispenseUgd extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Medication Dispense';
+        return 'Obat Diserahkan (Medication Dispense)';
     }
 
     public function keterangan(): string

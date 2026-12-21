@@ -44,7 +44,8 @@ final class MesinKirim
         } catch (\DomainException $exception) {
             $hasilKirim = HasilKirim::gagal($exception->getMessage());
         } catch (\Throwable $exception) {
-            $hasilKirim = HasilKirim::gagalSementara("{$langkah->judul()} gagal: " . $langkah->ringkasGalat($exception));
+            $namaItemDitolak = $langkah->namaItemDitolak();
+            $hasilKirim = HasilKirim::gagalSementara($langkah->judul() . ($namaItemDitolak !== '' ? " gagal pada {$namaItemDitolak}: " : ' gagal: ') . $langkah->ringkasGalat($exception));
         } finally {
             $kunciKirim->release();
         }

@@ -47,7 +47,7 @@ class EncounterRi extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Encounter (IMP)';
+        return 'Kunjungan Rawat Inap (Encounter)';
     }
 
     public function keterangan(): string

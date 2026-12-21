@@ -52,6 +52,8 @@ galat di tengah → peta disimpan dulu baru dilempar (kirim ulang melanjutkan si
 jangan kirim ulang. JANGAN lagi penjaga semua-atau-tidak `if (!empty(ids)) return info(...)` untuk langkah banyak item.
 
 Aturan wajib:
+- Langkah baru WAJIB punya lokasi isian di `LokasiIsianLangkah` (tampil di Monitoring → Status Kirim bersama `judul()` & `keterangan()`).
+  Pesan gagal menyebut item yang ditolak otomatis (`SatuSehatTrait::$payloadGagalSatuSehat` → `NamaItemPayload`).
 - **Kunci** `satusehat:{jalur}:{no}:{namaKunci()}` di `Cache::store('database')` — BUKAN Redis, supaya tombol
   tetap jalan saat antrean mati. encounter & encounter-selesai berbagi kunci `encounter`.
 - Data tak lengkap → lempar `\DomainException` (gagal DATA, tak diulang); galat HTTP dibiarkan terlempar (SEMENTARA).

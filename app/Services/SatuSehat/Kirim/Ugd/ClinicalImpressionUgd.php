@@ -37,7 +37,7 @@ class ClinicalImpressionUgd extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Clinical Impression';
+        return 'Kesan Klinis (Clinical Impression)';
     }
 
     public function keterangan(): string

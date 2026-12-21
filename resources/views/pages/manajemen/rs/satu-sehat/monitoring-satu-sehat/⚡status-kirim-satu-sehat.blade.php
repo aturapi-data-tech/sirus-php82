@@ -6,6 +6,7 @@ use Livewire\Attributes\Url;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
+use App\Services\SatuSehat\Kirim\LokasiIsianLangkah;
 use App\Services\SatuSehat\Kirim\MesinKirim;
 use App\Services\SatuSehat\StatusKirimSatuSehat;
 use Carbon\Carbon;
@@ -120,7 +121,8 @@ new class extends Component {
         }
 
         $hasilKirim = app(MesinKirim::class)->jalankan($jalur, $langkahKirim, (string) $noKunjungan);
-        $this->dispatch('toast', type: $hasilKirim->tipe, message: "{$jalur} {$noKunjungan} · {$langkahKirim}: {$hasilKirim->pesan}");
+        $judulLangkah = DaftarLangkahKirim::buat($jalur, $langkahKirim)->judul();
+        $this->dispatch('toast', type: $hasilKirim->tipe, message: "{$jalur} {$noKunjungan} · {$judulLangkah}: {$hasilKirim->pesan}");
     }
 
     public function with(): array
@@ -193,11 +195,39 @@ new class extends Component {
             });
         }
 
+        $rows = $query->orderByDesc('sk.waktu_terakhir')->paginate($this->itemsPerPage);
+
         return [
             'tabelAda' => true,
-            'rows' => $query->orderByDesc('sk.waktu_terakhir')->paginate($this->itemsPerPage),
+            'rows' => $rows,
             'rekap' => $rekap,
+            'infoPerLangkah' => $this->infoPerLangkah($rows->items()),
         ];
+    }
+
+    /**
+     * Judul, isi, dan tempat mengisi tiap langkah yang tampil di halaman aktif. Langkah yang sudah tak terdaftar
+     * (catatan lama) tidak ikut → tabel menampilkan nama mentahnya.
+     *
+     * @return array<string, array{judul: string, keterangan: string, lokasi: string}>
+     */
+    private function infoPerLangkah(array $barisStatusList): array
+    {
+        $infoPerLangkah = [];
+        foreach ($barisStatusList as $barisStatus) {
+            $kunciLangkah = "{$barisStatus->jalur}|{$barisStatus->langkah}";
+            if (isset($infoPerLangkah[$kunciLangkah]) || !DaftarLangkahKirim::ada($barisStatus->jalur, $barisStatus->langkah)) {
+                continue;
+            }
+            $langkah = DaftarLangkahKirim::buat($barisStatus->jalur, $barisStatus->langkah);
+            $infoPerLangkah[$kunciLangkah] = [
+                'judul' => $langkah->judul(),
+                'keterangan' => $langkah->keterangan(),
+                'lokasi' => LokasiIsianLangkah::cari($barisStatus->jalur, $barisStatus->langkah),
+            ];
+        }
+
+        return $infoPerLangkah;
     }
 };
 ?>
@@ -354,7 +384,8 @@ new class extends Component {
                                 {{-- LANGKAH + STATUS — satu kolom: nama langkah & badge sebaris, pesan di bawahnya --}}
                                 <td class="px-4 py-3 align-top">
                                     <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-mono text-sm font-semibold text-ink dark:text-gray-100">{{ $row->langkah }}</span>
+                                    @php $infoLangkah = $infoPerLangkah["{$row->jalur}|{$row->langkah}"] ?? null; @endphp
+                                    <span class="text-sm font-semibold text-ink dark:text-gray-100">{{ $infoLangkah['judul'] ?? $row->langkah }}</span>
                                     @if ($row->status_kirim === 'BERHASIL')
                                         <x-badge variant="success">Berhasil</x-badge>
                                     @elseif ($row->status_kirim === 'MENUNGGU')
@@ -367,6 +398,13 @@ new class extends Component {
                                         <x-badge variant="danger">Gagal data</x-badge>
                                     @endif
                                     </div>
+                                    {{-- Isi langkah & tempat mengisinya — supaya jelas baris mana di EMR yang harus dibetulkan --}}
+                                    @if ($infoLangkah !== null)
+                                        <div class="mt-0.5 text-xs text-muted dark:text-gray-400">{{ $infoLangkah['keterangan'] }}</div>
+                                        @if ($infoLangkah['lokasi'] !== '')
+                                            <div class="mt-0.5 text-xs text-muted dark:text-gray-400"><span class="font-semibold">Diisi di:</span> {{ $infoLangkah['lokasi'] }}</div>
+                                        @endif
+                                    @endif
                                     <div class="mt-1 text-sm break-words text-body dark:text-gray-300">{{ $row->pesan }}</div>
                                 </td>
                                 <td class="px-4 py-3 align-top">

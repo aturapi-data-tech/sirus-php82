@@ -41,7 +41,7 @@ class PenilaianRj extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Penilaian';
+        return 'Penilaian Risiko Jatuh & Gizi';
     }
 
     public function keterangan(): string

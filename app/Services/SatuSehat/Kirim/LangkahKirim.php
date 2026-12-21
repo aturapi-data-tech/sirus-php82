@@ -269,6 +269,12 @@ abstract class LangkahKirim
         return $jumlahPerKunci[$kunciDasar] === 1 ? $kunciDasar : "{$kunciDasar}#{$jumlahPerKunci[$kunciDasar]}";
     }
 
+    /** Nama item yang ditolak SATUSEHAT pada galat terakhir ("Ceftriaxone (20/12 08:00)"), '' bila galatnya bukan dari kiriman. */
+    public function namaItemDitolak(): string
+    {
+        return $this->payloadGagalSatuSehat !== null ? NamaItemPayload::dari($this->payloadGagalSatuSehat) : '';
+    }
+
     public function ringkasGalat(\Throwable $exception): string
     {
         return $this->ringkasErrorSatuSehat($exception);

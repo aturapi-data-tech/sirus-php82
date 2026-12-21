@@ -55,12 +55,12 @@ class ObservasiLanjutanRi extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Observasi Lanjutan';
+        return 'Obat, Oksigen & Cairan';
     }
 
     public function keterangan(): string
     {
-        return 'Pemberian obat & cairan, oksigen, pengeluaran cairan.';
+        return 'Pemberian obat & cairan, laju oksigen + alatnya, pengeluaran urine.';
     }
 
     /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */

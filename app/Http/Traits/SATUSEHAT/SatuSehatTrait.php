@@ -38,6 +38,9 @@ trait SatuSehatTrait
      */
     protected ?string $idPerbaruiSatuSehat = null;
 
+    /** Payload kiriman (bukan GET) terakhir bila GAGAL; null bila panggilan terakhir berhasil. Untuk menyebut item yang ditolak. */
+    protected ?array $payloadGagalSatuSehat = null;
+
 
     public function initializeSatuSehat()
     {
@@ -98,6 +101,7 @@ trait SatuSehatTrait
             $payloadRequest = ['resourceType' => $resource, 'id' => $idPerbarui] + $payloadRequest;
         }
 
+        $this->payloadGagalSatuSehat = null;
         $token = $this->getAccessToken();
         $urlRequest = $this->baseUrl . $endpoint;
 
@@ -105,6 +109,7 @@ trait SatuSehatTrait
         // dengan offset lokal (+07:00) — dikonversi di SATU tempat ini, bukan per sender.
         if (strtolower($method) !== 'get') {
             $payloadRequest = $this->waktuKeUtc($payloadRequest);
+            $this->payloadGagalSatuSehat = is_array($payloadRequest) ? $payloadRequest : null; // dikosongkan lagi bila berhasil
         }
 
         // Base client: timeout, bearer token, common headers
@@ -141,6 +146,8 @@ trait SatuSehatTrait
         );
 
         if ($responseSatuSehat->successful()) {
+            $this->payloadGagalSatuSehat = null;
+
             return $responseSatuSehat->json();
         }
         throw new \Exception('API request failed: ' . $responseSatuSehat->body());

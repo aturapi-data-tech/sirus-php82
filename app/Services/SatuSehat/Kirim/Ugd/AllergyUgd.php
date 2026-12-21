@@ -46,7 +46,7 @@ class AllergyUgd extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Allergy Intolerance';
+        return 'Alergi (Allergy Intolerance)';
     }
 
     public function keterangan(): string

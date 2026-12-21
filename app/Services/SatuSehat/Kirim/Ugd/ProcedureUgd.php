@@ -40,7 +40,7 @@ class ProcedureUgd extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Procedure';
+        return 'Tindakan (Procedure)';
     }
 
     public function keterangan(): string

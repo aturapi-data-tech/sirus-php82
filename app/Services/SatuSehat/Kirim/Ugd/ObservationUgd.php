@@ -61,12 +61,12 @@ class ObservationUgd extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Observation';
+        return 'Tanda Vital (Observation)';
     }
 
     public function keterangan(): string
     {
-        return 'Tanda vital pemeriksaan awal, BB/TB, dan tiap entri Observasi Lanjutan.';
+        return 'Tekanan darah, nadi, suhu, napas, SpO2, BB/TB — pemeriksaan awal & tiap entri Observasi Lanjutan.';
     }
 
     /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */

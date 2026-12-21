@@ -43,12 +43,12 @@ class PenilaianRi extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Penilaian';
+        return 'Penilaian Risiko Jatuh & Gizi';
     }
 
     public function keterangan(): string
     {
-        return 'Risiko jatuh (skor & kategori) dan gizi (BB, TB, IMT).';
+        return 'Risiko jatuh (skor & kategori) dan gizi (BB, TB, IMT). Nyeri, dekubitus & risiko bunuh diri belum dikirim.';
     }
 
     /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */

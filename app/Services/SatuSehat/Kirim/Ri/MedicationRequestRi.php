@@ -50,7 +50,7 @@ class MedicationRequestRi extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Medication Request';
+        return 'Resep Obat (Medication Request)';
     }
 
     public function keterangan(): string

@@ -37,7 +37,7 @@ class DietRi extends LangkahKirim
 
     public function judul(): string
     {
-        return 'NutritionOrder (Diet)';
+        return 'Diet (Nutrition Order)';
     }
 
     public function keterangan(): string
