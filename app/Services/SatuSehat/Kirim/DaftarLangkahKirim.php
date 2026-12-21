@@ -14,6 +14,7 @@ use App\Services\SatuSehat\Kirim\Rj\EncounterRj;
 use App\Services\SatuSehat\Kirim\Rj\EncounterSelesaiRj;
 use App\Services\SatuSehat\Kirim\Rj\HeadToToeRj;
 use App\Services\SatuSehat\Kirim\Rj\KeluhanPenyertaRj;
+use App\Services\SatuSehat\Kirim\Rj\KepesertaanRj;
 use App\Services\SatuSehat\Kirim\Rj\KondisiPulangRj;
 use App\Services\SatuSehat\Kirim\Rj\LabRj;
 use App\Services\SatuSehat\Kirim\Rj\LaporanOperasiRj;
@@ -152,6 +153,14 @@ final class DaftarLangkahKirim
     ];
 
     /**
+     * Langkah klaim BPJS RJ — sengaja terpisah dari RJ: tidak ikut Kirim Semua, antrean otomatis, maupun
+     * hitungan Capaian. Selama modulnya khusus Sandbox, ModulSandbox menutupnya di production.
+     */
+    public const KLAIM_RJ = [
+        'kepesertaan' => KepesertaanRj::class,
+    ];
+
+    /**
      * Langkah UGD yang sudah memakai model langkah (Tahap 1: EMR). Langkah UGD lain masih kartu Volt lama di
      * pages/transaksi/ugd/satu-sehat sampai tahapnya dipindah.
      */
@@ -272,7 +281,7 @@ final class DaftarLangkahKirim
             return self::RI + self::DI_LUAR_KARTU;
         }
         if ($jalur === 'RJ') {
-            return self::RJ + self::DI_LUAR_KARTU;
+            return self::RJ + self::KLAIM_RJ + self::DI_LUAR_KARTU;
         }
         if ($jalur === 'UGD') {
             return self::UGD + self::DI_LUAR_KARTU;
