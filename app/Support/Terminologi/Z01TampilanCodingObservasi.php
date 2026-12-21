@@ -100,7 +100,8 @@ final class Z01TampilanCodingObservasi
                 $productId === '' => 'tidak dikirim — obat/cairan diketik bebas, bukan dari Master Obat',
                 $kodeKfa === '' => 'tidak dikirim — obat belum punya kode KFA (lengkapi di Master Obat)',
                 default => 'KFA ' . $kodeKfa
-                    . ($dosis !== null ? ' · dosis ' . $dosis['value'] . ($dosis['code'] ? ' ' . $dosis['code'] . ' (UCUM)' : '') : ' · dosis tak terurai (tidak dikirim)')
+                    . ($dosis !== null ? ' · dosis ' . $dosis['value'] . ' ' . $dosis['code'] : (C07ObservationLanjutanRi::catatanDosis($entri['dosis'] ?? null, $entri['rute'] ?? null) !== null
+                        ? ' · dosis dikirim sebagai catatan (satuan tak berkode)' : ' · dosis tak terurai (tidak dikirim)'))
                     . ($dosis !== null && $rute !== null ? ' · rute ATC ' . $rute['code'] . ' (' . $rute['display'] . ')' : ''),
             };
             $baris[] = [

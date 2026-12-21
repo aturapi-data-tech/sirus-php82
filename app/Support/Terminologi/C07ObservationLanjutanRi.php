@@ -66,12 +66,12 @@ class C07ObservationLanjutanRi
     ];
 
     /**
-     * Satuan dosis EMR → UCUM.
+     * Satuan dosis EMR → [unit, kode, system?]; tanpa system = UCUM.
      *
      * ⚠️ JEBAKAN: di data, "gr"/"GR" berarti **gram** (mis. "BACTRAZ INJ 1 GR"), sedangkan
      * di UCUM `gr` berarti **grain** (≈0,065 g). Mengirim apa adanya = salah dosis ~15×.
-     * Karena itu gr/gram/g DIPAKSA ke UCUM 'g'. Satuan non-UCUM (amp, tab, flash) memakai
-     * anotasi kurung kurawal — sah di UCUM & jujur (dimensionless, bukan mengaku massa).
+     * Karena itu gr/gram/g DIPAKSA ke UCUM 'g'. Anotasi kurung kurawal ('{ampul}') sah di UCUM
+     * tapi DITOLAK SATUSEHAT (10852, PROD 2026-12-21) → lihat SATUAN_TANPA_KODE. Tablet punya kode v3-orderableDrugForm.
      * Satuan tak dikenal → null → dosage DIBUANG (mad-1), bukan ditebak.
      */
     private const SATUAN_UCUM = [
@@ -84,15 +84,16 @@ class C07ObservationLanjutanRi
         'ml'    => ['mL', 'mL'],
         'cc'    => ['mL', 'mL'],
         'l'     => ['L', 'L'],
-        'unit'  => ['unit', '{unit}'],
         'iu'    => ['iU', '[iU]'],
         'ui'    => ['iU', '[iU]'],
-        'amp'   => ['ampul', '{ampul}'],
-        'ampul' => ['ampul', '{ampul}'],
-        'tab'   => ['tablet', '{tablet}'],
-        'flash' => ['flash', '{flash}'],
-        'fls'   => ['flash', '{flash}'],
+        'tab'   => ['Tablet', 'TAB', 'http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm'],
     ];
+
+    /**
+     * Satuan yang dikenal tapi tak punya kode di lampiran SATUSEHAT (bab 7.6): dosage tidak dikirim, tulisannya ikut
+     * sebagai note (catatanDosis()). '' = angka tanpa satuan — Quantity tanpa system juga ditolak (10852).
+     */
+    private const SATUAN_TANPA_KODE = ['', 'amp', 'ampul', 'flash', 'fls', 'unit'];
 
     /** Normalkan teks bebas: huruf kecil, buang spasi & titik. */
     private static function norm(string $s): string
@@ -129,12 +130,12 @@ class C07ObservationLanjutanRi
     }
 
     /**
-     * Dosis teks ("1 GR", "50mg", "10 unit", "1") → Quantity UCUM, atau null bila tak terurai.
+     * Dosis teks ("1 GR", "50mg", "2 tab") → Quantity berkode, atau null bila tak terurai / satuannya tak berkode.
      *
      * Pecahan seperti "1/3 AMP" (±1,8% data) TIDAK diurai — nilai pecahan ampul tak bisa
      * dipastikan tanpa tahu isi ampulnya, jadi lebih baik dosage dibuang.
      *
-     * @return array{value: float, unit: string|null, code: string|null}|null
+     * @return array{value: float, unit: string, code: string, system?: string}|null
      */
     public static function dosis(?string $teks): ?array
     {
@@ -150,15 +151,30 @@ class C07ObservationLanjutanRi
         $value = (float) str_replace(',', '.', $m[1]);
         $satuan = self::norm($m[2] ?? '');
 
-        if ($satuan === '') {
-            return ['value' => $value, 'unit' => null, 'code' => null]; // angka telanjang, tetap sah
-        }
         if (!isset(self::SATUAN_UCUM[$satuan])) {
-            return null; // satuan tak dikenal → dosage dibuang, jangan salah kode
+            return null; // tanpa satuan / tak berkode / tak dikenal → dosage dibuang, jangan salah kode
         }
-        [$unit, $ucum] = self::SATUAN_UCUM[$satuan];
+        [$unit, $kodeSatuan] = self::SATUAN_UCUM[$satuan];
+        $sistemSatuan = self::SATUAN_UCUM[$satuan][2] ?? null;
 
-        return ['value' => $value, 'unit' => $unit, 'code' => $ucum];
+        return ['value' => $value, 'unit' => $unit, 'code' => $kodeSatuan] + ($sistemSatuan !== null ? ['system' => $sistemSatuan] : []);
+    }
+
+    /**
+     * Dosis yang satuannya tak berkode ("1 amp", "10 unit", "2") → teks note ("Dosis: 1 amp, IV"), supaya tidak hilang
+     * bersama dosage. Null bila dosisnya berkode, nol, atau tak terurai (baris tak terurai sudah pernah terkirim tanpa
+     * note — jangan sampai isinya berubah lalu di-PUT ulang).
+     */
+    public static function catatanDosis(?string $dosis, ?string $rute): ?string
+    {
+        if (!preg_match('/^\s*([0-9]+(?:[.,][0-9]+)?)\s*([a-zA-Z]*)\s*$/', (string) $dosis, $bagianDosis)) {
+            return null;
+        }
+        if ((float) str_replace(',', '.', $bagianDosis[1]) <= 0 || !in_array(self::norm($bagianDosis[2]), self::SATUAN_TANPA_KODE, true)) {
+            return null;
+        }
+
+        return 'Dosis: ' . self::teksDosis($dosis, $rute);
     }
 
     /**

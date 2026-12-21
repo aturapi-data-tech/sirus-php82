@@ -45,7 +45,7 @@ trait MedicationAdministrationTrait
      *   - effectiveDate     (string)  required — ISO8601
      *   - performerId       (string)  optional — Practitioner IHS
      *   - status            (string)  optional — default 'completed'
-     *   - dose              (array)   optional — ['value'=>float,'unit'=>string,'code'=>string(UCUM)]
+     *   - dose              (array)   optional — ['value'=>float,'unit'=>string,'code'=>string, 'system'=>bawaan UCUM]
      *   - routeCode         (string)  optional — kode ATC dari C07ObservationLanjutanRi::rute() (butuh dose juga, lihat mad-1)
      *   - routeDisplay      (string)  optional
      *   - dosageText        (string)  optional — teks dosis asli dari EMR
@@ -144,7 +144,7 @@ trait MedicationAdministrationTrait
                 'dose' => array_filter([
                     'value'  => $data['dose']['value'],
                     'unit'   => $data['dose']['unit'] ?? null,
-                    'system' => !empty($data['dose']['code']) ? 'http://unitsofmeasure.org' : null,
+                    'system' => !empty($data['dose']['code']) ? ($data['dose']['system'] ?? 'http://unitsofmeasure.org') : null,
                     'code'   => $data['dose']['code'] ?? null,
                 ], fn ($v) => $v !== null),
             ];

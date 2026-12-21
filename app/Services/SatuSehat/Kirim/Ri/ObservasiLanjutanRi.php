@@ -144,6 +144,8 @@ class ObservasiLanjutanRi extends LangkahKirim
                         $isianPemberianObat['routeCode'] = $rute['code'];
                         $isianPemberianObat['routeDisplay'] = $rute['display'];
                     }
+                } elseif (($catatanDosis = C07ObservationLanjutanRi::catatanDosis($entriObat['dosis'] ?? null, $entriObat['rute'] ?? null)) !== null) {
+                    $isianPemberianObat['note'] = $catatanDosis;
                 }
                 $isianPerKunci[$kunciItem] = ['jenis' => 'obat', 'isian' => $isianPemberianObat];
                 continue;
