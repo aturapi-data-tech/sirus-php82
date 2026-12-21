@@ -4,9 +4,11 @@ use Livewire\Component;
 use Livewire\WithPagination;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Url;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\SATUSEHAT\PractitionerTrait;
+use App\Support\CakupanIhsPetugas;
 
 new class extends Component {
     use WithPagination, PractitionerTrait;
@@ -14,6 +16,15 @@ new class extends Component {
     public string $searchKeyword = '';
     public string $filterRole = '';
     public int $itemsPerPage = 10;
+
+    /** 'sudah' / 'belum' = petugas non-dokter aktif dengan / tanpa IHS ('belum' = tautan Lengkapi di Mapping SATUSEHAT). */
+    #[Url(as: 'ihs')]
+    public string $filterIhs = '';
+
+    public function updatedFilterIhs(): void
+    {
+        $this->resetPage();
+    }
 
     public function updatedSearchKeyword(): void
     {
@@ -69,6 +80,8 @@ new class extends Component {
             'updated_at' => DB::raw('SYSDATE'),
         ]);
 
+        CakupanIhsPetugas::lupakan();
+
         $this->dispatch('toast', type: 'success', message: 'User ' . ($user->myuser_name ?? '') . ' → ' . ($new === '1' ? 'Aktif' : 'Nonaktif') . '.');
     }
 
@@ -85,13 +98,20 @@ new class extends Component {
 
         $query = DB::table('users as u')
             ->leftJoin('immst_employers as e', 'u.emp_id', '=', 'e.emp_id')
-            ->select('u.id', 'u.myuser_code', 'u.myuser_name', 'u.email', 'u.myuser_sip', 'u.myuser_ihs', 'u.myuser_profesi', 'u.myuser_ttd_image', 'u.emp_id', 'e.emp_name', 'u.active_status', DB::raw("TO_CHAR(u.created_at, 'dd/mm/yyyy HH24:MI:SS') as created_at"))
+            ->select('u.id', 'u.myuser_code', 'u.myuser_name', 'u.email', 'u.myuser_sip', 'u.myuser_nik', 'u.myuser_ihs', 'u.myuser_profesi', 'u.myuser_ttd_image', 'u.emp_id', 'e.emp_name', 'u.active_status', DB::raw("TO_CHAR(u.created_at, 'dd/mm/yyyy HH24:MI:SS') as created_at"))
             ->orderBy('u.myuser_name', 'asc');
 
         if ($this->filterRole !== '') {
             $query->whereIn('u.id', function ($sub) {
                 $sub->select('model_id')->from('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')->where('roles.name', $this->filterRole);
             });
+        }
+
+        if (in_array($this->filterIhs, ['sudah', 'belum'], true)) {
+            $query
+                ->where('u.active_status', '1')
+                ->whereIn('u.myuser_profesi', CakupanIhsPetugas::PROFESI)
+                ->whereRaw($this->filterIhs === 'sudah' ? 'TRIM(u.myuser_ihs) IS NOT NULL' : 'TRIM(u.myuser_ihs) IS NULL');
         }
 
         if ($searchKeyword !== '') {
@@ -107,6 +127,18 @@ new class extends Component {
         }
 
         return $query;
+    }
+
+    /** Teks jumlah di pilihan saringan IHS; kosong bila ringkasannya gagal dihitung. */
+    #[Computed]
+    public function jumlahPetugasIhs(): array
+    {
+        $ringkasan = CakupanIhsPetugas::ringkasan();
+
+        return [
+            'sudah' => $ringkasan ? " ({$ringkasan['berkode']})" : '',
+            'belum' => $ringkasan ? ' (' . ($ringkasan['total'] - $ringkasan['berkode']) . ')' : '',
+        ];
     }
 
     #[Computed]
@@ -267,6 +299,7 @@ new class extends Component {
             Cache::put($this->kunciIhs('laporan'), $laporan, now()->addHours(6));
             Cache::put($this->kunciIhs('galat'), $galatBeruntun, now()->addHours(6));
             $this->ihsBerjalan = $antrean !== [];
+            CakupanIhsPetugas::lupakan();
         } finally {
             $kunci->release();
         }
@@ -443,7 +476,7 @@ new class extends Component {
                 class="sticky z-30 px-4 py-3 bg-surface-soft border-b border-hairline top-20 dark:bg-gray-900 dark:border-gray-700">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
 
-                    {{-- Kiri: search + filter role --}}
+                    {{-- Kiri: search --}}
                     <div class="flex flex-wrap items-end gap-2">
                         <div class="w-full lg:w-72">
                             <x-input-label for="searchKeyword" value="Cari User" class="sr-only" />
@@ -451,32 +484,17 @@ new class extends Component {
                                 wire:model.live.debounce.300ms="searchKeyword" placeholder="Cari kode / nama / email..."
                                 class="block w-full" />
                         </div>
-
-                        {{-- Filter role pill --}}
-                        <div class="flex flex-wrap gap-1.5">
-                            <button type="button" wire:click="$set('filterRole', '')"
-                                class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium transition border
-                                    {{ $filterRole === ''
-                                        ? 'bg-gray-800 text-white border-gray-800 dark:bg-gray-200 dark:text-gray-900 dark:border-gray-200'
-                                        : 'bg-canvas text-muted border-hairline hover:border-gray-400 dark:bg-gray-900 dark:text-gray-400 dark:border-gray-700 dark:hover:border-gray-500' }}">
-                                Semua
-                            </button>
-                            @foreach ($this->allRoles as $role)
-                                <button type="button" wire:click="$set('filterRole', '{{ $role }}')"
-                                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition border
-                                        {{ $filterRole === $role
-                                            ? $this->roleBadgeClass($role) . ' border-transparent ring-2 ring-offset-1 ring-current'
-                                            : 'bg-canvas text-muted border-hairline hover:border-gray-400 dark:bg-gray-900 dark:text-gray-400 dark:border-gray-700 dark:hover:border-gray-500' }}">
-                                    <span
-                                        class="w-1.5 h-1.5 rounded-full shrink-0 {{ $this->roleFilterDotClass($role) }}"></span>
-                                    {{ $role }}
-                                </button>
-                            @endforeach
-                        </div>
                     </div>
 
-                    {{-- Kanan: per halaman + tambah --}}
-                    <div class="flex items-center justify-end gap-2 shrink-0">
+                    {{-- Kanan: filter IHS + per halaman + aksi --}}
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <div class="w-60">
+                            <x-select-input wire:model.live="filterIhs" aria-label="Filter IHS">
+                                <option value="">Semua user</option>
+                                <option value="sudah">Petugas sudah IHS{{ $this->jumlahPetugasIhs['sudah'] }}</option>
+                                <option value="belum">Petugas belum IHS{{ $this->jumlahPetugasIhs['belum'] }}</option>
+                            </x-select-input>
+                        </div>
                         <div class="w-28">
                             <x-input-label for="itemsPerPage" value="Per halaman" class="sr-only" />
                             <x-select-input id="itemsPerPage" wire:model.live="itemsPerPage">
@@ -502,6 +520,28 @@ new class extends Component {
                             Tambah User
                         </x-primary-button>
                     </div>
+                </div>
+
+                {{-- Filter role pill --}}
+                <div class="flex flex-wrap gap-1.5 mt-3">
+                    <button type="button" wire:click="$set('filterRole', '')"
+                        class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium transition border
+                            {{ $filterRole === ''
+                                ? 'bg-gray-800 text-white border-gray-800 dark:bg-gray-200 dark:text-gray-900 dark:border-gray-200'
+                                : 'bg-canvas text-muted border-hairline hover:border-gray-400 dark:bg-gray-900 dark:text-gray-400 dark:border-gray-700 dark:hover:border-gray-500' }}">
+                        Semua
+                    </button>
+                    @foreach ($this->allRoles as $role)
+                        <button type="button" wire:click="$set('filterRole', '{{ $role }}')"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition border
+                                {{ $filterRole === $role
+                                    ? $this->roleBadgeClass($role) . ' border-transparent ring-2 ring-offset-1 ring-current'
+                                    : 'bg-canvas text-muted border-hairline hover:border-gray-400 dark:bg-gray-900 dark:text-gray-400 dark:border-gray-700 dark:hover:border-gray-500' }}">
+                            <span
+                                class="w-1.5 h-1.5 rounded-full shrink-0 {{ $this->roleFilterDotClass($role) }}"></span>
+                            {{ $role }}
+                        </button>
+                    @endforeach
                 </div>
 
                 {{-- Indikator filter aktif --}}
@@ -612,7 +652,12 @@ new class extends Component {
                                             </div>
                                             <div class="flex gap-2">
                                                 <dt class="w-20 pt-0.5 shrink-0 ds-caption-up text-muted-soft">IHS</dt>
-                                                <dd class="font-mono ds-caption text-body dark:text-gray-300">{{ $row->myuser_ihs ?: '—' }}</dd>
+                                                <dd class="font-mono ds-caption text-body dark:text-gray-300">
+                                                    {{ $row->myuser_ihs ?: '—' }}
+                                                    @if ($filterIhs === 'belum' && trim((string) $row->myuser_nik) === '')
+                                                        <span class="ml-1 font-sans text-red-600 dark:text-red-400">NIK belum diisi</span>
+                                                    @endif
+                                                </dd>
                                             </div>
                                             <div class="flex gap-2">
                                                 <dt class="w-20 pt-0.5 shrink-0 ds-caption-up text-muted-soft">Profesi</dt>
