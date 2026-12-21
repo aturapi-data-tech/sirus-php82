@@ -415,30 +415,15 @@ new class extends Component {
                                     <div class="text-sm text-muted dark:text-gray-400">{{ (int) $row->percobaan }}× tercatat</div>
                                 </td>
                                 <td class="px-4 py-3 text-center align-top">
-                                    @if ($row->status_kirim !== 'BERHASIL' && $row->jalur === 'RJ')
-                                        @can('rj.satusehat.kirim')
+                                    @if ($row->status_kirim !== 'BERHASIL')
+                                        {{-- Hak per jalur: rj/ugd/ri.satusehat.kirim. Target loading memuat parameter baris: hanya tombol yang diklik yang berputar --}}
+                                        @can(strtolower($row->jalur) . '.satusehat.kirim')
+                                            @php $aksiKirim = "kirimUlang('{$row->jalur}', " . (int) $row->no_kunjungan . ", '{$row->langkah}')"; @endphp
                                             <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700"
-                                                wire:click="kirimUlang('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, '{{ $row->langkah }}')"
-                                                wire:loading.attr="disabled" wire:target="kirimUlang">
-                                                <x-ikon nama="kirim" /> Kirim
-                                            </x-primary-button>
-                                        @endcan
-                                    @endif
-                                    @if ($row->status_kirim !== 'BERHASIL' && $row->jalur === 'UGD')
-                                        @can('ugd.satusehat.kirim')
-                                            <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700"
-                                                wire:click="kirimUlang('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, '{{ $row->langkah }}')"
-                                                wire:loading.attr="disabled" wire:target="kirimUlang">
-                                                <x-ikon nama="kirim" /> Kirim
-                                            </x-primary-button>
-                                        @endcan
-                                    @endif
-                                    @if ($row->status_kirim !== 'BERHASIL' && $row->jalur === 'RI')
-                                        @can('ri.satusehat.kirim')
-                                            <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700"
-                                                wire:click="kirimUlang('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, '{{ $row->langkah }}')"
-                                                wire:loading.attr="disabled" wire:target="kirimUlang">
-                                                <x-ikon nama="kirim" /> Kirim
+                                                wire:click="{!! $aksiKirim !!}" wire:loading.attr="disabled" wire:target="{!! $aksiKirim !!}">
+                                                <span wire:loading.remove wire:target="{!! $aksiKirim !!}"><x-ikon nama="kirim" /></span>
+                                                <span wire:loading wire:target="{!! $aksiKirim !!}"><x-loading /></span>
+                                                Kirim
                                             </x-primary-button>
                                         @endcan
                                     @endif
