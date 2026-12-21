@@ -143,9 +143,7 @@
                     </tr>
                 @endforeach
             @empty
-                <tr>
-                    <td colspan="4" class="ds-c text-muted">Belum ada obat racikan.</td>
-                </tr>
+                <x-baris-kosong :kolom="4" :rapat="true" pesan="Belum ada obat racikan" />
             @endforelse
         </tbody>
     </table>

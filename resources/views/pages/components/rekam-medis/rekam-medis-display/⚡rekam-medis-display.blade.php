@@ -213,29 +213,8 @@ new class extends Component {
                     }
                 }
 
-                // ── BUILD TEKS TERAPI ─────────────────────────────────────────────
-                $eresepText = collect($to['eresep'] ?? [])
-                    ->map(function ($item) {
-                        $catatan = $item['catatanKhusus'] ? " ({$item['catatanKhusus']})" : '';
-                        return "R/ {$item['productName']} | No. {$item['qty']} | S {$item['signaX']}dd{$item['signaHari']}{$catatan}";
-                    })
-                    ->implode(PHP_EOL);
-
-                $eresepRacikanText = collect($to['eresepRacikan'] ?? [])
-                    ->filter(fn($item) => isset($item['jenisKeterangan']))
-                    ->map(function ($item) {
-                        // Tidak bergantung Jml: bentuk & signa tetap ikut ke Terapi walau Jml kosong
-                        $jmlRacikan = implode(' | ', array_filter([
-                            !empty($item['qty']) ? "Jml Racikan {$item['qty']}" : '',
-                            trim((string) ($item['catatan'] ?? '')),
-                            \App\Support\Options\RacikanOptions::teksSigna($item['catatanKhusus'] ?? ''),
-                        ]));
-                        $jmlRacikan = $jmlRacikan !== '' ? $jmlRacikan . PHP_EOL : '';
-                        return "{$item['noRacikan']}/ {$item['productName']} - " . ($item['dosis'] ?? '') . PHP_EOL . $jmlRacikan;
-                    })
-                    ->implode('');
-
-                $to['perencanaan']['terapi']['terapi'] = $eresepText . PHP_EOL . $eresepRacikanText;
+                // Terapi: hanya baris resep yang diganti; ketikan dokter dipertahankan
+                $to['perencanaan']['terapi']['terapi'] = \App\Support\EresepTerapi::gabung($to['perencanaan']['terapi']['terapi'] ?? '', $to);
 
                 $this->updateJsonRJ($this->rjNoRefCopyTo, $to);
             });

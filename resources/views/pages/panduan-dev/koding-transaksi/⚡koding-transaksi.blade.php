@@ -352,10 +352,12 @@ public function saveAllEreseptoTerapi(): void
 {
     // guard: pasien sudah pulang = terkunci (checkRJStatus)
     // format per baris: "R/ {nama} | No. {qty} | S {X}dd{hari} ({catatan})"
-    $data['perencanaan']['terapi']['terapi'] = $eresepText . PHP_EOL . $eresepRacikanText;
+    // hanya baris resep yang diganti; ketikan dokter di Terapi dipertahankan
+    $data['perencanaan']['terapi']['terapi'] = EresepTerapi::gabung($data['perencanaan']['terapi']['terapi'] ?? '', $data);
     $this->updateJsonRJ($this->rjNo, $data);
     $this->dispatch('emr-rj.rekam-medis.open', $this->rjNo);   // reopen EMR, tanpa toast
 }
+// Tutup / X / Esc juga memperbarui Terapi bila resep berubah (perbaruiTerapiBilaResepBerubah).
 // Setelah tersimpan, resep tampil di antrian-apotek-rj utk dilayani apoteker.
 
 // Padanan jalur: eresep-ugd → dual-write ke rstxn_ugdobats;
