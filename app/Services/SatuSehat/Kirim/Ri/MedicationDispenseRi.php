@@ -121,13 +121,12 @@ class MedicationDispenseRi extends LangkahKirim
                 // Nomor item SAMA dengan identifier prescription-item MedicationRequest pasangannya.
                 $itemId = "{$konteks->noKunjungan}-{$itemPenyerahanObat['nomor']}";
                 $adalahRacikan = isset($obat['bahanList']);
-                $responsMedicationDispense = $this->createMedicationDispense(E05MedicationFormTakar::bentuk($obat['takar']) + [
+                $responsMedicationDispense = $this->createMedicationDispense(E05MedicationFormTakar::bentuk($obat['takar'])
+                    + ($adalahRacikan ? E02MedicationCompoundKfa::jenis($obat) : ['medicationTypeCode' => 'NC', 'medicationTypeDisplay' => 'Non-compound']) + [
                     'orgId' => $organizationId, 'registrationId' => $adalahRacikan ? "RACIKAN-{$itemId}" : $obat['code'], 'prescriptionItemId' => $itemId,
                     'medContainedId' => "meddisp-{$itemId}",
                     'medicationCode' => $obat['code'], 'medicationDisplay' => $obat['display'],
-                    'ingredient' => $adalahRacikan ? E02MedicationCompoundKfa::fhirIngredient($obat['bahanList']) : [],
-                    'medicationTypeCode' => $adalahRacikan ? 'SD' : 'NC',
-                    'medicationTypeDisplay' => $adalahRacikan ? 'Compound' : 'Non-compound',
+                    'ingredient' => $adalahRacikan ? E02MedicationCompoundKfa::fhirIngredient($obat, diserahkan: true) : [],
                     'patientId' => $ihsPasien, 'patientName' => $namaPasien, 'encounterId' => $encounterId,
                     'status' => 'completed', 'category' => 'inpatient',
                     'whenPrepared' => $itemPenyerahanObat['jamSiap'], 'whenHandedOver' => $itemPenyerahanObat['jamSerah'],

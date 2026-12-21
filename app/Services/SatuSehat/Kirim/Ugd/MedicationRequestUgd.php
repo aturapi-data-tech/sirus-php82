@@ -212,14 +212,13 @@ class MedicationRequestUgd extends LangkahKirim
             $itemId = "{$noKunjungan}-{$nomorItem}";
             $namaRacikan = $grupRacikan['display'];
             $itemPerKunci[$kunciItem] = [
-                'payload' => E05MedicationFormTakar::bentuk($grupRacikan['takar']) + [
+                'payload' => E05MedicationFormTakar::bentuk($grupRacikan['takar']) + E02MedicationCompoundKfa::jenis($grupRacikan) + [
                     'registrationId' => "RACIKAN-{$itemId}", 'medContainedId' => "med-{$itemId}",
                     'medicationCode' => '', 'medicationDisplay' => $namaRacikan,
-                    'ingredient' => E02MedicationCompoundKfa::fhirIngredient($grupRacikan['bahanList']),
-                    'medicationTypeCode' => 'SD', 'medicationTypeDisplay' => 'Compound',
+                    'ingredient' => E02MedicationCompoundKfa::fhirIngredient($grupRacikan),
                     'prescriptionItemId' => $itemId,
                     'dosageInstruction' => $grupRacikan['signa'] !== '' ? [['text' => $grupRacikan['signa']]] : [],
-                    'dispenseRequest' => [], 'reasonReference' => [],
+                    'dispenseRequest' => E02MedicationCompoundKfa::dispenseRequest($grupRacikan), 'reasonReference' => [],
                 ],
                 'ringkas' => ['jenis' => 'racikan', 'kunci' => $grupRacikan['noRacikan'], 'kode' => '', 'display' => $namaRacikan, 'qty' => $grupRacikan['qty'] ?? 1, 'nomor' => $nomorItem],
             ];

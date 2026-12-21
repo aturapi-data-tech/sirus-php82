@@ -40,12 +40,15 @@
                     $pembagianDosis = RacikanOptions::pembagianRacikan($bahanList, (string) $noRacikan);
                 @endphp
 
+                <tr wire:key="racikan-judul-{{ $urutanPertama }}" class="bg-surface-soft dark:bg-gray-800/40">
+                    <td colspan="4" class="font-semibold text-ink dark:text-gray-100">Racikan {{ $noRacikan }}</td>
+                </tr>
+                {{-- Signa menempati kolom Dosis–Aksi supaya garisnya segaris dengan baris obat di bawahnya --}}
                 <tr wire:key="racikan-{{ $urutanPertama }}" class="bg-surface-soft dark:bg-gray-800/40" x-data>
-                    <td colspan="4" class="!p-0">
-                        <div class="px-2.5 py-2 font-semibold border-b border-hairline text-ink dark:text-gray-100">Racikan {{ $noRacikan }}</div>
+                    <td class="!p-0 align-top">
                         <div class="flex flex-wrap divide-x divide-hairline">
-                            <div class="px-2.5 py-2 shrink-0">
-                                <div class="w-52">
+                            <div class="px-2.5 py-2 flex-1 min-w-[12rem]">
+                                <div>
                                     <x-input-label value="Dosis untuk" />
                                     <x-select-input class="mt-1" :disabled="$terkunci" title="Dosis untuk"
                                         wire:change="ubahPembagianDosis({{ $urutanPertama }}, $event.target.value)">
@@ -81,18 +84,16 @@
                                     </x-select-input>
                                 </div>
                             </div>
-                            <div class="px-2.5 py-2 flex-1 min-w-[10rem]">
-                                <div>
-                                    <x-input-label value="Signa" />
-                                    <x-text-input placeholder="Signa" class="w-full mt-1" :disabled="$terkunci"
-                                        wire:model="isianRacikan.{{ $urutanPertama }}.catatanKhusus" x-ref="signaRacikan"
-                                        x-on:change="$nextTick(() => $wire.ubahNilaiRacikan({{ $urutanPertama }}))"
-                                        x-on:keydown.enter.prevent="$el.blur()" />
-                                </div>
-                            </div>
                         </div>
                         <div x-cloak x-show="$wire.isianRacikan[{{ $urutanPertama }}]?.qty && !$wire.isianRacikan[{{ $urutanPertama }}]?.catatan"
                             class="px-2.5 pb-2 text-sm text-error dark:text-red-400">Pilih Bentuk dulu, Jml belum tersimpan.</div>
+                    </td>
+                    <td colspan="3" class="!px-2.5 !py-2 align-top">
+                        <x-input-label value="Signa" />
+                        <x-text-input placeholder="Signa" class="w-full mt-1" :disabled="$terkunci"
+                            wire:model="isianRacikan.{{ $urutanPertama }}.catatanKhusus" x-ref="signaRacikan"
+                            x-on:change="$nextTick(() => $wire.ubahNilaiRacikan({{ $urutanPertama }}))"
+                            x-on:keydown.enter.prevent="$el.blur()" />
                     </td>
                 </tr>
 

@@ -130,15 +130,14 @@ class MedicationDispenseRj extends LangkahKirim
                 $itemId = "{$konteks->noKunjungan}-" . ((int) ($itemResep['nomor'] ?? 0) ?: $itemPenyerahanObat['indeks'] + 1);
                 $jumlahObat = $adalahRacikan ? ($itemResep['qty'] ?? 1) : ((int) ($itemResep['qty'] ?? 1) ?: 1);
                 $takar = $adalahRacikan ? $racikanPerNomor[$itemResep['kunci']]['takar'] : ($takarPerProductId[$itemResep['kunci']] ?? '');
-                $responsMedicationDispense = $this->createMedicationDispense(E05MedicationFormTakar::bentuk($takar) + [
+                $responsMedicationDispense = $this->createMedicationDispense(E05MedicationFormTakar::bentuk($takar)
+                    + ($adalahRacikan ? E02MedicationCompoundKfa::jenis($racikanPerNomor[$itemResep['kunci']]) : ['medicationTypeCode' => 'NC', 'medicationTypeDisplay' => 'Non-compound']) + [
                     'orgId' => $organizationId,
                     'registrationId' => $adalahRacikan ? "RACIKAN-{$itemId}" : $itemResep['kode'],
                     'prescriptionItemId' => $itemId,
                     'medContainedId' => "meddisp-{$itemId}",
                     'medicationCode' => $itemResep['kode'], 'medicationDisplay' => $itemResep['display'],
-                    'ingredient' => $adalahRacikan ? E02MedicationCompoundKfa::fhirIngredient($racikanPerNomor[$itemResep['kunci']]['bahanList']) : [],
-                    'medicationTypeCode' => $adalahRacikan ? 'SD' : 'NC',
-                    'medicationTypeDisplay' => $adalahRacikan ? 'Compound' : 'Non-compound',
+                    'ingredient' => $adalahRacikan ? E02MedicationCompoundKfa::fhirIngredient($racikanPerNomor[$itemResep['kunci']], diserahkan: true) : [],
                     'patientId' => $ihsPasien, 'patientName' => $namaPasien, 'encounterId' => $encounterId,
                     'status' => 'completed', 'category' => 'outpatient',
                     'whenPrepared' => $jamSiapIso, 'whenHandedOver' => $jamSerahIso,
