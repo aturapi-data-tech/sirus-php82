@@ -41,6 +41,9 @@ return [
         'secret_key' => env('SISRUTE_SECRET_KEY'),
         'user_key' => env('SISRUTE_USER_KEY'),
         'kdppk' => env('SISRUTE_KDPPK'),
+        // Lewat proxy VPS yang IP-nya terdaftar di BPJS. Sementara hanya SISRUTE yang membaca setelan ini.
+        'proxy_aktif' => filter_var(env('BPJS_PROXY_AKTIF', false), FILTER_VALIDATE_BOOL),
+        'proxy_url' => env('BPJS_PROXY_URL'),
     ],
 
     // i-Care JKN (riwayat pelayanan peserta).
