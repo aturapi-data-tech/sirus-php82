@@ -513,7 +513,7 @@ Aturan di panel kita:
 ## 8. Cetak Surat Pengantar Rujukan + Resume Klinis (format Kepmenkes)
 
 Satu komponen headless untuk KEENAM panel: `pages/components/rekam-medis/rujukan-kompetensi/⚡cetak-surat-rujukan`
-(+ blade `cetak-surat-rujukan-print`, dua halaman A4 lewat `page-break-before`). Dipicu tombol
+(+ blade `cetak-surat-rujukan-bpjs-print` untuk rujukan bernomor BPJS / `cetak-surat-rujukan-kemenkes-print` untuk jalur FHIR, dua halaman A4 lewat `page-break-before`). Dipicu tombol
 `x-cetak-button` "Cetak Surat Rujukan" di panel → `dispatch('cetak-surat-rujukan.open', jalur, noKunjungan, node)`.
 Hanya boleh dicetak bila `hasil.noRujukanSatuSehat` terisi (penanda sukses sejati, aturan payload no. 8).
 

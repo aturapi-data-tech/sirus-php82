@@ -1072,6 +1072,16 @@ new class extends Component {
             noKunjungan: (string) $this->rjNo,
             node: 'rujukanKompetensi');
     }
+
+    /** Rujukan yang sama, dicetak dengan format Kemenkes (daftar isian + tabel I–IX). */
+    public function cetakSuratRujukanKemenkes(): void
+    {
+        $this->dispatch('cetak-surat-rujukan.open',
+            jalur: 'rj',
+            noKunjungan: (string) $this->rjNo,
+            node: 'rujukanKompetensi',
+            format: 'kemenkes');
+    }
 };
 ?>
 
@@ -1152,7 +1162,8 @@ new class extends Component {
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <p class="flex items-center gap-2 ds-form-title"><x-badge variant="success">Terkirim</x-badge>Rujukan sudah terkirim</p>
                 <div class="flex flex-wrap items-center gap-2">
-                    <x-cetak-button wire:click="cetakSuratRujukan" label="Cetak Surat Rujukan" />
+                    <x-cetak-button wire:click="cetakSuratRujukan" label="Cetak Versi BPJS" />
+                    <x-cetak-button wire:click="cetakSuratRujukanKemenkes" label="Cetak Versi Kemenkes" />
                     @if (!$isFormLocked && auth()->user()?->can('rj.emr.batalkanRujukanKompetensi'))
                         <x-confirm-button variant="danger" action="hapusRujukan()" title="Batalkan Rujukan"
                             message="Rujukan ini dibatalkan/dihapus di BPJS & SATUSEHAT. Lanjutkan?" confirmText="Ya, Batalkan">
