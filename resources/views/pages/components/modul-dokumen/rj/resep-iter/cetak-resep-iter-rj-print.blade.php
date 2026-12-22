@@ -113,16 +113,25 @@
     </p>
 
     {{-- ══════════════════════════════════════
-         TANDA TANGAN
+         TANDA TANGAN — apoteker, dari TTD-E Telaah Resep; belum ditelaah = garis kosong (TTD basah)
     ══════════════════════════════════════ --}}
     <table class="w-full mt-2 text-[8px]" cellpadding="0" cellspacing="0">
         <tr>
-            <td class="w-2/3"></td>
             <td class="text-center">
-                <p class="text-gray-700">Dokter,</p>
-                <p class="mb-6 text-gray-700">{{ $data['tglCetak'] }}</p>
-                <p class="font-bold text-gray-900">{{ $data['drName'] }}</p>
+                <p class="text-gray-700">Tulungagung, {{ $data['tglTelaahResep'] ?: $data['tglCetak'] }}</p>
+                <p class="text-gray-700">Apoteker,</p>
+                @if ($data['ttdApotekerPath'])
+                    <img src="{{ $data['ttdApotekerPath'] }}" class="h-10" alt="">
+                @else
+                    <div class="h-10">&nbsp;</div>
+                @endif
+                @if ($data['apotekerName'])
+                    <p class="font-bold text-gray-900">{{ $data['apotekerName'] }}</p>
+                @else
+                    <p class="text-gray-900">( ................................ )</p>
+                @endif
             </td>
+            <td class="w-2/3"></td>
         </tr>
     </table>
 
