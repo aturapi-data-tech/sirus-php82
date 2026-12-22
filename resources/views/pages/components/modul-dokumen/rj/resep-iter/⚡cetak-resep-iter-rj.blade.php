@@ -5,9 +5,13 @@ use Livewire\Attributes\On;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Support\ResepIter;
+use App\Support\TtdUser;
 
 new class extends Component {
+    use EmrRJTrait;
+
     #[On('cetak-resep-iter-rj.open')]
     public function open(int $rjNo): mixed
     {
@@ -87,7 +91,14 @@ new class extends Component {
             }
         }
 
+        // TTD apoteker = TTD-E Telaah Resep kunjungan INI. Kunjungan ulangan sengaja tidak memakai
+        // telaah resep asal (penyerahnya bisa orang lain) → kosong, ditandatangani basah.
+        $ttdTelaahResep = $this->findDataRJ($rjNo)['telaahResep']['penanggungJawab'] ?? [];
+
         $data = [
+            'apotekerName'    => $ttdTelaahResep['userLog'] ?? null,
+            'tglTelaahResep'  => substr($ttdTelaahResep['userLogDate'] ?? '', 0, 10),
+            'ttdApotekerPath' => TtdUser::pathBerkasDariKode($ttdTelaahResep['userLogCode'] ?? null),
             'regNo'      => $hdr->reg_no,
             'regName'    => $hdr->reg_name,
             'address'    => $hdr->address,
