@@ -76,7 +76,7 @@ class LabRi extends LangkahKirim
 
     public function keterangan(): string
     {
-        return 'ServiceRequest · Specimen · Observation · DiagnosticReport.';
+        return 'Permintaan, spesimen, hasil per item, dan laporan lab.';
     }
 
     public function keyMilik(): array

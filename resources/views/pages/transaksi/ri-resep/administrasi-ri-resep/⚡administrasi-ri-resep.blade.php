@@ -233,6 +233,7 @@ new class extends Component {
                         'catatan' => $entri['catatan'] ?? '',
                         'signaX' => $entri['signaX'] ?? '',
                         'signaHari' => $entri['signaHari'] ?? '',
+                        'catatanKhusus' => $entri['catatanKhusus'] ?? '',
                         'sudahDiambil' => in_array((string) $entri['riObatDtl'], $sudahDiambil, true),
                     ],
                 )
@@ -1114,7 +1115,7 @@ new class extends Component {
                                             <x-select-input wire:model="formEntryObat.takar" :error="$errors->has('formEntryObat.takar')" x-ref="inputTakarRi"
                                                 x-on:keyup.enter="$nextTick(() => document.getElementById('ket-obat-ri')?.focus())"
                                                 class="block w-full text-sm rounded-lg shadow-sm dark:bg-gray-700 dark:text-white">
-                                                @foreach (\App\Support\Options\TakarObatOptions::DAFTAR as $opsiTakar)
+                                                @foreach (\App\Support\Options\TakarObatOptions::daftar() as $opsiTakar)
                                                     <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
                                                 @endforeach
                                             </x-select-input>

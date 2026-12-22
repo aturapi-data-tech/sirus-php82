@@ -39,7 +39,7 @@ class CpptRi extends LangkahKirim
 
     public function judul(): string
     {
-        return 'ClinicalImpression (CPPT)';
+        return 'CPPT (Clinical Impression)';
     }
 
     public function keterangan(): string

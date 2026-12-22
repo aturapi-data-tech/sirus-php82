@@ -47,7 +47,7 @@ class ConditionRi extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Condition';
+        return 'Diagnosa (Condition)';
     }
 
     public function keterangan(): string

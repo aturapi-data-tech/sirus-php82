@@ -12,6 +12,7 @@ namespace App\Support\Terminologi;
 // └─────────────────────────────────────────────────────────────────────────
 
 use App\Support\EresepJson;
+use App\Support\Options\RacikanOptions;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -38,8 +39,12 @@ class E02MedicationCompoundKfa
     /**
      * Grup racikan siap-kirim beserta alasan untuk yang gagal.
      *
-     * @return array<int, array{noRacikan:string, jumlahBahan:int, siap:bool, alasan:string,
-     *                          bahanList:array<int, array{code:string, display:string}>,
+     * `qty` = jumlah racikan yang dibuat (null bila tak tertulis / tak bisa dipastikan); `signa` = aturan pakai.
+     * `pembagianDosis` = "Dosis untuk" di e-resep ('' = racikan lama / belum dipilih); `dosis` = teks dosis dokter.
+     *
+     * @return array<int, array{noRacikan:string, display:string, jumlahBahan:int, qty:int|float|null, takar:string, signa:string, pembagianDosis:string,
+     *                          siap:bool, alasan:string,
+     *                          bahanList:array<int, array{code:string, display:string, dosis:string}>,
      *                          resepDate:?string, taskIdPelayanan:array}>
      */
     public static function grupList(array $data): array
@@ -75,12 +80,17 @@ class E02MedicationCompoundKfa
                     continue;
                 }
 
-                $bahanSiap[] = ['code' => $master['code'], 'display' => $master['display'] ?: $productName];
+                $bahanSiap[] = ['code' => $master['code'], 'display' => $master['display'] ?: $productName, 'dosis' => trim((string) ($bahan['dosis'] ?? ''))];
             }
 
             $hasil[] = [
                 'noRacikan' => $grup['noRacikan'],
+                'display' => 'Racikan ' . $grup['noRacikan'] . ' (' . count($grup['bahanList']) . ' bahan)',
                 'jumlahBahan' => count($grup['bahanList']),
+                'qty' => self::qtyGrup($grup['bahanList']),
+                'takar' => E05MedicationFormTakar::takarRacikan($grup['bahanList']),
+                'signa' => self::signaGrup($grup['bahanList']),
+                'pembagianDosis' => (string) RacikanOptions::pembagianRacikan($grup['bahanList'], (string) ($grup['bahanList'][0]['noRacikan'] ?? '')),
                 'siap' => $gagal === [] && $bahanSiap !== [],
                 'alasan' => $gagal === [] ? '' : 'bahan tanpa padanan KFA: ' . implode(', ', $gagal),
                 'bahanList' => $bahanSiap,
@@ -90,6 +100,63 @@ class E02MedicationCompoundKfa
         }
 
         return $hasil;
+    }
+
+    /**
+     * Jumlah racikan satu grup. Dokter menulisnya di SATU baris bahan saja (baris lain kosong), jadi dibaca dari
+     * seluruh grup. Kosong, bukan angka, atau berbeda antar-baris → null: tidak ditebak.
+     */
+    private static function qtyGrup(array $bahanList): int|float|null
+    {
+        $qtyList = [];
+        foreach ($bahanList as $bahan) {
+            $qtyTeks = trim((string) ($bahan['qty'] ?? ''));
+            if ($qtyTeks === '') {
+                continue;
+            }
+            if (!is_numeric($qtyTeks) || $qtyTeks <= 0) {
+                return null;
+            }
+            $qtyList[] = $qtyTeks + 0;
+        }
+        $qtyUnikList = array_values(array_unique($qtyList));
+
+        return count($qtyUnikList) === 1 ? $qtyUnikList[0] : null;
+    }
+
+    /**
+     * Aturan pakai satu grup = kolom Signa racikan (`catatanKhusus`), biasanya ditulis di satu baris bahan.
+     * signaX / signaHari SENGAJA tidak dibaca: form racikan tak menampilkannya, isinya selalu bawaan 1 x 1.
+     */
+    private static function signaGrup(array $bahanList): string
+    {
+        $signaList = array_map(fn($bahan) => trim((string) ($bahan['catatanKhusus'] ?? '')), $bahanList);
+
+        // Isian "s" / "S." saja = awalan signa yang belum diisi (kebiasaan UGD di baris awal), bukan aturan pakai.
+        return implode('; ', array_unique(array_filter($signaList, fn($signa) => !in_array(strtolower($signa), ['', 's', 's.'], true))));
+    }
+
+    /**
+     * Baris pratinjau kartu Resep: satu baris per grup racikan, termasuk yang TIDAK dikirim beserta sebabnya.
+     *
+     * @return list<array{label: string, nilai: string, ket: string}>
+     */
+    public static function pratinjauList(array $data): array
+    {
+        $pratinjauRacikanList = [];
+        foreach (self::grupList($data) as $grupRacikan) {
+            $pratinjauRacikanList[] = $grupRacikan['siap']
+                ? [
+                    'label' => 'Racikan ' . $grupRacikan['noRacikan'],
+                    'nilai' => implode(', ', array_map(fn($bahan) => $bahan['display'] . ($bahan['dosis'] !== '' ? " [{$bahan['dosis']}]" : '')
+                        . (self::strength($bahan, $grupRacikan) === [] ? ' (dosis tidak dikirim)' : ''), $grupRacikan['bahanList'])),
+                    'ket' => ($grupRacikan['qty'] !== null ? 'qty ' . $grupRacikan['qty'] : 'jumlah tidak tertulis, dikirim 1')
+                        . ' · ' . ($grupRacikan['signa'] !== '' ? $grupRacikan['signa'] : 'tanpa signa'),
+                ]
+                : ['label' => 'TIDAK dikirim', 'nilai' => $grupRacikan['display'], 'ket' => $grupRacikan['alasan']];
+        }
+
+        return $pratinjauRacikanList;
     }
 
     /** Ringkasan untuk kartu: berapa grup siap kirim, berapa yang tidak. */
@@ -166,12 +233,11 @@ class E02MedicationCompoundKfa
     }
 
     /**
-     * Bentuk FHIR Medication.ingredient[] untuk satu grup.
+     * Bentuk FHIR Medication.ingredient[] untuk satu grup (hasil grupList).
      *
-     * Kekuatan (strength) sengaja tidak diisi: JSON hanya menyimpan dosis sebagai teks
-     * bebas ("1/2", "500mg", "sesuai bb"), menebak angkanya berisiko salah takar.
+     * @param  bool  $diserahkan  true = MedicationDispense (obat asal yang terpakai untuk seluruh racikan)
      */
-    public static function fhirIngredient(array $bahanList): array
+    public static function fhirIngredient(array $grupRacikan, bool $diserahkan = false): array
     {
         return array_map(fn($bahan) => [
             'itemCodeableConcept' => [
@@ -182,6 +248,73 @@ class E02MedicationCompoundKfa
                 ]],
             ],
             'isActive' => true,
-        ], $bahanList);
+        ] + array_filter(['strength' => self::strength($bahan, $grupRacikan, $diserahkan)]), $grupRacikan['bahanList']);
+    }
+
+    /**
+     * Jenis racikan: "Semua, dibagi rata" = EP (non-d.t.d), selain itu SD (d.t.d; racikan lama selalu dikirim SD).
+     *
+     * @return array{medicationTypeCode: string, medicationTypeDisplay: string}
+     */
+    public static function jenis(array $grupRacikan): array
+    {
+        return ($grupRacikan['pembagianDosis'] ?? '') === 'dibagiRata'
+            ? ['medicationTypeCode' => 'EP', 'medicationTypeDisplay' => 'Divide into equal parts']
+            : ['medicationTypeCode' => 'SD', 'medicationTypeDisplay' => 'Give of such doses'];
+    }
+
+    /** MedicationRequest.dispenseRequest: jumlah racikan jadi yang diminta. [] bila jumlahnya tak tertulis. */
+    public static function dispenseRequest(array $grupRacikan): array
+    {
+        return $grupRacikan['qty'] === null ? [] : ['quantity' => E05MedicationFormTakar::jumlah($grupRacikan['qty'], $grupRacikan['takar'])];
+    }
+
+    /**
+     * Medication.ingredient[].strength (Playbook Kefarmasian 1.4), dari dosis yang ditulis dokter:
+     *   tiap kapsul / bungkus : 5 mg per 1 kapsul; penyerahan bersatuan tablet = 1/2 x 60 → 30 tablet per 60 kapsul
+     *   semua, dibagi rata    : 10 tablet per 30 kapsul
+     *
+     * [] (tidak dikirim, tidak ditebak) bila "Dosis untuk" belum dipilih, dosis tak terbaca ("sesuai bb"),
+     * bentuk racikan tak diketahui, atau dibagi rata tanpa jumlah.
+     */
+    private static function strength(array $bahan, array $grupRacikan, bool $diserahkan = false): array
+    {
+        $hasilUrai = RacikanOptions::uraiDosis($bahan['dosis'] ?? '');
+        $nilaiDosis = self::angkaDosis($hasilUrai['nilai']);
+        $dibagiRata = ($grupRacikan['pembagianDosis'] ?? '') === 'dibagiRata';
+        $jumlahRacikan = $grupRacikan['qty'];
+
+        if (($grupRacikan['pembagianDosis'] ?? '') === '' || $nilaiDosis === null || $hasilUrai['satuan'] === ''
+            || $grupRacikan['takar'] === '' || ($dibagiRata && $jumlahRacikan === null)) {
+            return [];
+        }
+
+        $pembagi = $dibagiRata ? $jumlahRacikan : 1;
+        $satuanTakar = ['tablet' => 'Tablet', 'kapsul' => 'Kapsul'][$hasilUrai['satuan']] ?? null;
+        if ($diserahkan && !$dibagiRata && $satuanTakar !== null && $jumlahRacikan !== null) {
+            $nilaiDosis *= $jumlahRacikan;
+            $pembagi = $jumlahRacikan;
+        }
+        $nilaiDosis = round($nilaiDosis, 4);
+        $kodeUcum = $hasilUrai['satuan'] === 'ml' ? 'mL' : $hasilUrai['satuan'];
+
+        return [
+            'numerator' => $satuanTakar !== null
+                ? E05MedicationFormTakar::jumlah($nilaiDosis, $satuanTakar)
+                : ['value' => $nilaiDosis, 'unit' => $kodeUcum, 'system' => 'http://unitsofmeasure.org', 'code' => $kodeUcum],
+            'denominator' => E05MedicationFormTakar::jumlah($pembagi, $grupRacikan['takar']),
+        ];
+    }
+
+    /** "5" / "0,5" / "1/2" → angka; null bila bukan angka. */
+    private static function angkaDosis(string $nilai): ?float
+    {
+        if (preg_match('/^(\d+(?:[.,]\d+)?)(?:\/(\d+))?$/', $nilai, $cocok) !== 1) {
+            return null;
+        }
+        $angka = (float) str_replace(',', '.', $cocok[1]);
+        $penyebut = (int) ($cocok[2] ?? 1);
+
+        return $angka > 0 && $penyebut > 0 ? $angka / $penyebut : null;
     }
 }

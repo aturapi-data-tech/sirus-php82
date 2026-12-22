@@ -39,7 +39,7 @@ class EncounterRj extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Encounter';
+        return 'Kunjungan (Encounter)';
     }
 
     public function keterangan(): string

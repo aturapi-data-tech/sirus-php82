@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\SATUSEHAT\PractitionerTrait;
+use App\Support\CakupanIhsPetugas;
 
 new class extends Component {
     use WithFileUploads, WithRenderVersioningTrait, PractitionerTrait;
@@ -275,6 +276,7 @@ new class extends Component {
                 $this->dispatch('toast', type: 'success', message: $message);
             });
 
+            CakupanIhsPetugas::lupakan();
             $this->closeModal();
             $this->dispatch('refresh-after-user-control.saved');
         } catch (\RuntimeException $e) {
@@ -302,6 +304,7 @@ new class extends Component {
                 DB::table('users')->where('id', $this->userId)->delete();
             });
 
+            CakupanIhsPetugas::lupakan();
             $this->dispatch('toast', type: 'success', message: 'User berhasil dihapus.');
             $this->closeModal();
             $this->dispatch('refresh-after-user-control.saved');

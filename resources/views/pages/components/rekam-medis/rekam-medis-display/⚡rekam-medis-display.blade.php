@@ -203,7 +203,7 @@ new class extends Component {
                             'catatan' => $item['catatan'],
                             'catatan_khusus' => $item['catatanKhusus'],
                             'no_racikan' => $item['noRacikan'],
-                            'rj_takar' => 'Tablet',
+                            'rj_takar' => ($item['takar'] ?? '') ?: null,
                             'exp_date' => DB::raw("to_date('{$to['rjDate']}','dd/mm/yyyy hh24:mi:ss')+30"),
                             'etiket_status' => 1,
                         ]);
@@ -213,23 +213,8 @@ new class extends Component {
                     }
                 }
 
-                // ── BUILD TEKS TERAPI ─────────────────────────────────────────────
-                $eresepText = collect($to['eresep'] ?? [])
-                    ->map(function ($item) {
-                        $catatan = $item['catatanKhusus'] ? " ({$item['catatanKhusus']})" : '';
-                        return "R/ {$item['productName']} | No. {$item['qty']} | S {$item['signaX']}dd{$item['signaHari']}{$catatan}";
-                    })
-                    ->implode(PHP_EOL);
-
-                $eresepRacikanText = collect($to['eresepRacikan'] ?? [])
-                    ->filter(fn($item) => isset($item['jenisKeterangan']))
-                    ->map(function ($item) {
-                        $jmlRacikan = $item['qty'] ? "Jml Racikan {$item['qty']} | {$item['catatan']} | S {$item['catatanKhusus']}" . PHP_EOL : '';
-                        return "{$item['noRacikan']}/ {$item['productName']} - " . ($item['dosis'] ?? '') . PHP_EOL . $jmlRacikan;
-                    })
-                    ->implode('');
-
-                $to['perencanaan']['terapi']['terapi'] = $eresepText . PHP_EOL . $eresepRacikanText;
+                // Terapi: hanya baris resep yang diganti; ketikan dokter dipertahankan
+                $to['perencanaan']['terapi']['terapi'] = \App\Support\EresepTerapi::gabung($to['perencanaan']['terapi']['terapi'] ?? '', $to);
 
                 $this->updateJsonRJ($this->rjNoRefCopyTo, $to);
             });

@@ -6,6 +6,8 @@ use Livewire\Attributes\Authorize;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Support\EresepTerapi;
+use Livewire\Attributes\Locked;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
@@ -30,6 +32,10 @@ new class extends Component {
         $this->regNoPasien = (string) ($data['regNo'] ?? '');
     }
     public string $activeTab = 'NonRacikan';
+
+    /** Isi resep saat modal dibuka — pembanding waktu ditutup. */
+    #[Locked]
+    public string $sidikResepSaatBuka = '';
 
     public array $renderVersions = [];
     protected array $renderAreas = ['modal'];
@@ -60,6 +66,7 @@ new class extends Component {
         }
 
         $this->muatDariDokumen($data);
+        $this->sidikResepSaatBuka = EresepTerapi::sidik($data);
 
         if ($this->checkUGDStatus($rjNo)) {
             $this->isFormLocked = true;
@@ -74,9 +81,54 @@ new class extends Component {
      =============================== */
     public function closeModal(): void
     {
+        $this->perbaruiTerapiBilaResepBerubah();
+        $this->tutupModal();
+    }
+
+    private function tutupModal(): void
+    {
         $this->resetValidation();
         $this->resetForm();
         $this->dispatch('close-modal', name: 'emr-ugd.eresep-ugd');
+    }
+
+    /* ===============================
+     | TERAPI IKUT RESEP SAAT MODAL DITUTUP (Tutup / X / Esc / klik luar)
+     | Hanya bila resep berubah selama modal terbuka; membuka-menutup saja tidak menyentuh EMR.
+     =============================== */
+    private function perbaruiTerapiBilaResepBerubah(): void
+    {
+        if (empty($this->rjNo) || $this->sidikResepSaatBuka === '') {
+            return;
+        }
+
+        $rjNo = $this->rjNo;
+        if (EresepTerapi::sidik($this->findDataUGD($rjNo) ?? []) === $this->sidikResepSaatBuka) {
+            return;
+        }
+
+        if ($this->checkEmrUGDStatus($rjNo)) {
+            $this->dispatch('toast', type: 'warning', message: 'Resep berubah, tetapi Terapi tidak diperbarui karena EMR sudah terkunci.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($rjNo) {
+                $this->lockUGDRow($rjNo);
+
+                $data = $this->findDataUGD($rjNo) ?? [];
+                if (empty($data)) {
+                    throw new \RuntimeException('Data UGD tidak ditemukan.');
+                }
+
+                $data['perencanaan']['terapi']['terapi'] = EresepTerapi::gabung($data['perencanaan']['terapi']['terapi'] ?? '', $data);
+                $this->updateJsonUGD($rjNo, $data);
+            });
+
+            $this->dispatch('open-rm-perencanaan-ugd', $rjNo);
+        } catch (\Exception $e) {
+            $this->dispatch('toast', type: 'error', message: 'Resep tersimpan, tetapi Terapi gagal diperbarui: ' . $e->getMessage());
+        }
     }
 
     /* ===============================
@@ -108,36 +160,8 @@ new class extends Component {
                     throw new \RuntimeException('Data UGD tidak ditemukan, simpan dibatalkan.');
                 }
 
-                // 3. Bangun teks terapi dari eresep
-                $eresepText = collect($data['eresep'] ?? [])
-                    ->map(function ($item) {
-                        $catatan = $item['catatanKhusus'] ? " ({$item['catatanKhusus']})" : '';
-                        return "R/ {$item['productName']} | No. {$item['qty']} | S {$item['signaX']}dd{$item['signaHari']}{$catatan}";
-                    })
-                    ->implode(PHP_EOL);
-
-                $eresepRacikanText = collect($data['eresepRacikan'] ?? [])
-                    ->filter(fn($item) => isset($item['jenisKeterangan']))
-                    ->map(function ($item) {
-                        // Catatan & signa (catatanKhusus) tetap tampil walau qty kosong.
-                        $parts = [];
-                        if (!empty($item['qty'])) {
-                            $parts[] = "Jml Racikan {$item['qty']}";
-                        }
-                        if (!empty($item['catatan'])) {
-                            $parts[] = $item['catatan'];
-                        }
-                        if (!empty($item['catatanKhusus'])) {
-                            $parts[] = "S {$item['catatanKhusus']}";
-                        }
-                        $jmlRacikan = $parts ? implode(' | ', $parts) . PHP_EOL : '';
-                        // Satuan (takar) ikut di baris produk, setelah dosis.
-                        $satuan = !empty($item['takar']) ? ' ' . $item['takar'] : '';
-                        return "{$item['noRacikan']}/ {$item['productName']} - " . ($item['dosis'] ?? '') . $satuan . PHP_EOL . $jmlRacikan;
-                    })
-                    ->implode('');
-
-                $data['perencanaan']['terapi']['terapi'] = $eresepText . PHP_EOL . $eresepRacikanText;
+                // 3. Hanya baris resep yang diganti; ketikan dokter di Terapi dipertahankan
+                $data['perencanaan']['terapi']['terapi'] = EresepTerapi::gabung($data['perencanaan']['terapi']['terapi'] ?? '', $data);
 
                 if (empty($data['perencanaan']['pengkajianMedis']['waktuPemeriksaan'])) {
                     $data['perencanaan']['pengkajianMedis']['waktuPemeriksaan'] = Carbon::now()->format('d/m/Y H:i:s');
@@ -155,7 +179,7 @@ new class extends Component {
             // Perencanaan tidak di-mount ulang dari prop. Muat ulang seksi itu saja agar tab Terapi
             // menampilkan hasil salinan (handler #[On] di seksi masih ada).
             $this->dispatch('open-rm-perencanaan-ugd', $this->rjNo);
-            $this->closeModal();
+            $this->tutupModal();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Exception $e) {
@@ -204,7 +228,7 @@ new class extends Component {
      =============================== */
     protected function resetForm(): void
     {
-        $this->reset(['rjNo', 'eresepCito', 'regNoPasien', 'activeTab']);
+        $this->reset(['rjNo', 'eresepCito', 'regNoPasien', 'activeTab', 'sidikResepSaatBuka']);
         $this->resetVersion();
         $this->isFormLocked = false;
     }
@@ -216,12 +240,36 @@ new class extends Component {
         {{-- Anak hanya di-mount saat ada pasien: tertutup = nol komponen, buka = mount sekali (anak
              non-racikan/racikan memuat dari prop rjNo di mount), tutup = dihapus. --}}
         @if ($rjNo)
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]" wire:key="{{ $this->renderKey('modal', [$rjNo ?? 'new']) }}">
+        {{-- Terapi disusun dari resep yang TERSIMPAN: Tutup / X / Simpan menunggu isian tabel anak selesai disimpan dulu
+             (Jml diubah lalu langsung klik Tutup). Esc hanya menyembunyikan modal di browser, closeModal() tetap dipanggil. --}}
+        <div class="flex flex-col min-h-[calc(100vh-8rem)]"
+            x-data="{
+                simpanBerjalan: 0,
+                menutup: false,
+                lepasPemantau: null,
+                init() {
+                    this.lepasPemantau = Livewire.interceptMessage(({ message, onFinish }) => {
+                        if (message.component.el === $wire.$el || !this.$root.contains(message.component.el)) return;
+                        this.simpanBerjalan++;
+                        onFinish(() => this.simpanBerjalan--);
+                    });
+                    this.$watch('show', terbuka => { if (!terbuka && $wire.rjNo) this.sesudahTersimpan('closeModal') });
+                },
+                destroy() { this.lepasPemantau?.() },
+                async sesudahTersimpan(aksi) {
+                    if (this.menutup) return;
+                    this.menutup = true;
+                    const batas = Date.now() + 10000;
+                    do { await new Promise(selesai => setTimeout(selesai, 50)) } while (this.simpanBerjalan > 0 && Date.now() < batas);
+                    try { await $wire[aksi]() } finally { this.menutup = false }
+                },
+            }"
+            wire:key="{{ $this->renderKey('modal', [$rjNo ?? 'new']) }}">
 
             {{-- HEADER --}}
             <x-modul-dokumen.header judul="E-Resep UGD"
                 ikon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                jalur="UGD" :readOnly="$isFormLocked">
+                jalur="UGD" :readOnly="$isFormLocked" tutupAlpine="sesudahTersimpan('closeModal')">
                 Penulisan resep obat racikan dan non racikan
                 <x-slot:badge>
                     @if ($eresepCito === '1')
@@ -295,9 +343,9 @@ new class extends Component {
             <div
                 class="sticky bottom-0 z-10 px-6 py-4 bg-canvas border-t border-hairline dark:bg-gray-900 dark:border-gray-700">
                 <div class="flex justify-end gap-3">
-                    <x-secondary-button wire:click="closeModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
+                    <x-secondary-button type="button" x-on:click="sesudahTersimpan('closeModal')"><x-ikon nama="batal" /> Tutup</x-secondary-button>
                     {{-- Selalu tampil: kunci dicek di saveAllEreseptoTerapi() via checkEmrUGDStatus(). --}}
-                        <x-primary-button wire:click="saveAllEreseptoTerapi" class="min-w-[120px]"
+                        <x-primary-button type="button" x-on:click="sesudahTersimpan('saveAllEreseptoTerapi')" class="min-w-[120px]"
                             wire:loading.attr="disabled">
                             <span wire:loading.remove>
                                 <x-ikon nama="simpan" class="inline mr-1 -ml-1" />

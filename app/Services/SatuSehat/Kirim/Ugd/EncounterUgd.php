@@ -53,7 +53,7 @@ class EncounterUgd extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Encounter (EMER)';
+        return 'Kunjungan UGD (Encounter)';
     }
 
     public function keterangan(): string

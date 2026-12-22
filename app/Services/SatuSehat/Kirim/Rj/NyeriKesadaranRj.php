@@ -48,7 +48,7 @@ class NyeriKesadaranRj extends LangkahKirim
 
     public function keterangan(): string
     {
-        return 'Skala nyeri per penilaian dan tingkat kesadaran dari skrining awal.';
+        return 'Skala nyeri per penilaian dan tingkat kesadaran (Pemeriksaan, cadangan skrining awal).';
     }
 
     /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */

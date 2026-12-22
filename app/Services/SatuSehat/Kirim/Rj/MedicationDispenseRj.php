@@ -21,8 +21,10 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
+use App\Support\Terminologi\E01MedicationKfa;
 use App\Support\Terminologi\E02MedicationCompoundKfa;
 use App\Support\Terminologi\E03MedicationRequestItem;
+use App\Support\Terminologi\E05MedicationFormTakar;
 
 /**
  * Obat dibawa pulang RJ. Tiap penyerahan ditautkan ke MedicationRequest-nya lewat peta yang dicatat
@@ -42,7 +44,7 @@ class MedicationDispenseRj extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Medication Dispense';
+        return 'Obat Diserahkan (Medication Dispense)';
     }
 
     public function keterangan(): string
@@ -102,6 +104,9 @@ class MedicationDispenseRj extends LangkahKirim
             $racikanPerNomor[$grupRacikan['noRacikan']] = $grupRacikan;
         }
 
+        // Takar terkini Master Obat (peta item resep tak menyimpannya) → bentuk obat & satuan jumlah.
+        $takarPerProductId = array_column(E01MedicationKfa::nonRacikanList($dataKunjunganRj), 'takar', 'productId');
+
         // Kunci item = id MedicationRequest pasangannya: satu resep diserahkan satu kali.
         $itemPerKunci = [];
         $dilewatiList = [];
@@ -118,22 +123,21 @@ class MedicationDispenseRj extends LangkahKirim
         }
 
         $hasilPerItem = $this->kirimPerItem($petaIdDispensePerResep, $itemPerKunci,
-            function (array $itemPenyerahanObat) use ($konteks, $racikanPerNomor, $organizationId, $ihsPasien, $namaPasien, $encounterId, $jamSiapIso, $jamSerahIso, $ihsDokter): string {
+            function (array $itemPenyerahanObat) use ($konteks, $racikanPerNomor, $takarPerProductId, $organizationId, $ihsPasien, $namaPasien, $encounterId, $jamSiapIso, $jamSerahIso, $ihsDokter): string {
                 $itemResep = $itemPenyerahanObat['itemResep'];
                 $adalahRacikan = $itemPenyerahanObat['adalahRacikan'];
                 // Nomor item SAMA dengan identifier prescription-item MedicationRequest pasangannya (bukan posisi daftar).
                 $itemId = "{$konteks->noKunjungan}-" . ((int) ($itemResep['nomor'] ?? 0) ?: $itemPenyerahanObat['indeks'] + 1);
-                $jumlahObat = (int) ($itemResep['qty'] ?? 1) ?: 1;
-                $responsMedicationDispense = $this->createMedicationDispense([
+                $jumlahObat = $adalahRacikan ? ($itemResep['qty'] ?? 1) : ((int) ($itemResep['qty'] ?? 1) ?: 1);
+                $takar = $adalahRacikan ? $racikanPerNomor[$itemResep['kunci']]['takar'] : ($takarPerProductId[$itemResep['kunci']] ?? '');
+                $responsMedicationDispense = $this->createMedicationDispense(E05MedicationFormTakar::bentuk($takar)
+                    + ($adalahRacikan ? E02MedicationCompoundKfa::jenis($racikanPerNomor[$itemResep['kunci']]) : ['medicationTypeCode' => 'NC', 'medicationTypeDisplay' => 'Non-compound']) + [
                     'orgId' => $organizationId,
                     'registrationId' => $adalahRacikan ? "RACIKAN-{$itemId}" : $itemResep['kode'],
                     'prescriptionItemId' => $itemId,
                     'medContainedId' => "meddisp-{$itemId}",
                     'medicationCode' => $itemResep['kode'], 'medicationDisplay' => $itemResep['display'],
-                    'ingredient' => $adalahRacikan ? E02MedicationCompoundKfa::fhirIngredient($racikanPerNomor[$itemResep['kunci']]['bahanList']) : [],
-                    'medicationFormCode' => 'BS066', 'medicationFormDisplay' => 'Tablet',
-                    'medicationTypeCode' => $adalahRacikan ? 'SD' : 'NC',
-                    'medicationTypeDisplay' => $adalahRacikan ? 'Compound' : 'Non-compound',
+                    'ingredient' => $adalahRacikan ? E02MedicationCompoundKfa::fhirIngredient($racikanPerNomor[$itemResep['kunci']], diserahkan: true) : [],
                     'patientId' => $ihsPasien, 'patientName' => $namaPasien, 'encounterId' => $encounterId,
                     'status' => 'completed', 'category' => 'outpatient',
                     'whenPrepared' => $jamSiapIso, 'whenHandedOver' => $jamSerahIso,
@@ -141,7 +145,7 @@ class MedicationDispenseRj extends LangkahKirim
                     'dosageInstruction' => [],
                     'authorizingPrescription' => ['reference' => "MedicationRequest/{$itemResep['id']}"],
                     // Satuan v3-orderableDrugForm — CodeSystem kfa-satuan DITOLAK SATUSEHAT (RuleNumber 10050).
-                    'quantity' => ['value' => $jumlahObat, 'unit' => 'Tablet', 'system' => 'http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm', 'code' => 'TAB'],
+                    'quantity' => E05MedicationFormTakar::jumlah($jumlahObat, $takar),
                     // daysSupply TIDAK dikirim — dulu di-hardcode 1 hari (angka karangan).
                     'receiver' => ['reference' => "Patient/{$ihsPasien}", 'display' => $namaPasien],
                 ]);
@@ -207,9 +211,11 @@ class MedicationDispenseRj extends LangkahKirim
     private function itemResep(KonteksKirim $konteks): array
     {
         // + nomor item resep (tersimpan, atau disusun ulang untuk data lama) → prescription-item dispense.
-        return E03MedicationRequestItem::lengkapiNomor(E03MedicationRequestItem::ambil([
+        $itemResepList = E03MedicationRequestItem::lengkapiNomor(E03MedicationRequestItem::ambil([
             'medicationRequestItems' => $konteks->satuSehat('medicationRequestItems', []),
             'medicationRequestIds' => $konteks->satuSehat('medicationRequestIds', []),
         ], $konteks->dataKunjungan), $konteks->dataKunjungan);
+
+        return E03MedicationRequestItem::perbaruiQtyRacikan($itemResepList, $konteks->dataKunjungan);
     }
 }

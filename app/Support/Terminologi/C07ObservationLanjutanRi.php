@@ -20,13 +20,13 @@ namespace App\Support\Terminologi;
  *
  * (observasi.observasiLanjutan.tandaVital[] sudah ditangani sender Observation kartu 5.)
  *
- * Kode LOINC & SNOMED di bawah diverifikasi via terminology server tx.fhir.org —
+ * Kode LOINC di bawah diverifikasi via terminology server tx.fhir.org —
  * jangan mengganti dari hafalan, pakai App\Http\Traits\SATUSEHAT\LoincTrait untuk cek ulang.
  */
 class C07ObservationLanjutanRi
 {
-    /** LOINC: alat/metode pemberian oksigen (jawaban berupa teks pilihan). */
-    private const LOINC_ALAT_OKSIGEN = ['code' => '107117-4', 'display' => 'Method of oxygen delivery'];
+    /** Sistem kode rute pemberian obat (ATC, WHO). */
+    public const RUTE_SISTEM = 'http://www.whocc.no/atc';
 
     /** LOINC: laju aliran oksigen. Nilainya rentang → dikirim sebagai valueRange. */
     private const LOINC_FLOW_OKSIGEN = ['code' => '3151-8', 'display' => 'Inhaled oxygen flow rate'];
@@ -35,41 +35,43 @@ class C07ObservationLanjutanRi
     private const LOINC_URINE_OUTPUT = ['code' => '9187-6', 'display' => 'Urine output'];
 
     /**
-     * Rute pemberian → SNOMED (valueset route-codes).
+     * Rute pemberian → kode ATC (system RUTE_SISTEM), sama dengan lampiran resmi SATUSEHAT untuk
+     * MedicationRequest / MedicationDispense / Immunization .route. SNOMED DITOLAK di sini (10767, PROD 2026-12-21).
+     * ATC tak membedakan IV/IM/SC (semua Parenteral) → rute asli ikut di dosage.text lewat teksDosis().
      *
      * Data lapangan berisi 63 varian teks bebas termasuk salah ketik ('inheler'),
      * jadi pencocokan dilakukan atas teks yang sudah dinormalkan (huruf kecil, tanpa spasi).
      * Yang tidak dikenal SENGAJA tidak dipetakan — lebih baik tanpa route daripada salah kode.
      */
-    private const RUTE_SNOMED = [
-        'iv'          => ['47625008', 'Intravenous route'],
-        'intravena'   => ['47625008', 'Intravenous route'],
-        'intravenous' => ['47625008', 'Intravenous route'],
-        'ivline'      => ['47625008', 'Intravenous route'],
-        'drip'        => ['47625008', 'Intravenous route'],
-        'sc'          => ['34206005', 'Subcutaneous route'],
-        'subcutan'    => ['34206005', 'Subcutaneous route'],
-        'subkutan'    => ['34206005', 'Subcutaneous route'],
-        'im'          => ['78421000', 'Intramuscular route'],
-        'intramuskular' => ['78421000', 'Intramuscular route'],
-        'po'          => ['26643006', 'Oral route'],
-        'oral'        => ['26643006', 'Oral route'],
-        'peroral'     => ['26643006', 'Oral route'],
-        'inhalasi'    => ['447694001', 'Respiratory tract route'],
-        'inhaler'     => ['447694001', 'Respiratory tract route'],
-        'inheler'     => ['447694001', 'Respiratory tract route'], // salah ketik yang lazim di data
-        'nebul'       => ['447694001', 'Respiratory tract route'],
-        'nebulizer'   => ['447694001', 'Respiratory tract route'],
-        'nasal'       => ['46713006', 'Nasal route'],
+    private const RUTE_ATC = [
+        'iv'          => ['P', 'Parenteral'],
+        'intravena'   => ['P', 'Parenteral'],
+        'intravenous' => ['P', 'Parenteral'],
+        'ivline'      => ['P', 'Parenteral'],
+        'drip'        => ['P', 'Parenteral'],
+        'sc'          => ['P', 'Parenteral'],
+        'subcutan'    => ['P', 'Parenteral'],
+        'subkutan'    => ['P', 'Parenteral'],
+        'im'          => ['P', 'Parenteral'],
+        'intramuskular' => ['P', 'Parenteral'],
+        'po'          => ['O', 'Oral'],
+        'oral'        => ['O', 'Oral'],
+        'peroral'     => ['O', 'Oral'],
+        'inhalasi'    => ['Inhal', 'Inhalation'],
+        'inhaler'     => ['Inhal', 'Inhalation'],
+        'inheler'     => ['Inhal', 'Inhalation'], // salah ketik yang lazim di data
+        'nebul'       => ['Inhal', 'Inhalation'],
+        'nebulizer'   => ['Inhal', 'Inhalation'],
+        'nasal'       => ['N', 'Nasal'],
     ];
 
     /**
-     * Satuan dosis EMR → UCUM.
+     * Satuan dosis EMR → [unit, kode, system?]; tanpa system = UCUM.
      *
      * ⚠️ JEBAKAN: di data, "gr"/"GR" berarti **gram** (mis. "BACTRAZ INJ 1 GR"), sedangkan
      * di UCUM `gr` berarti **grain** (≈0,065 g). Mengirim apa adanya = salah dosis ~15×.
-     * Karena itu gr/gram/g DIPAKSA ke UCUM 'g'. Satuan non-UCUM (amp, tab, flash) memakai
-     * anotasi kurung kurawal — sah di UCUM & jujur (dimensionless, bukan mengaku massa).
+     * Karena itu gr/gram/g DIPAKSA ke UCUM 'g'. Anotasi kurung kurawal ('{ampul}') sah di UCUM
+     * tapi DITOLAK SATUSEHAT (10852, PROD 2026-12-21) → lihat SATUAN_TANPA_KODE. Tablet punya kode v3-orderableDrugForm.
      * Satuan tak dikenal → null → dosage DIBUANG (mad-1), bukan ditebak.
      */
     private const SATUAN_UCUM = [
@@ -82,15 +84,16 @@ class C07ObservationLanjutanRi
         'ml'    => ['mL', 'mL'],
         'cc'    => ['mL', 'mL'],
         'l'     => ['L', 'L'],
-        'unit'  => ['unit', '{unit}'],
-        'iu'    => ['iU', '[iU]'],
-        'ui'    => ['iU', '[iU]'],
-        'amp'   => ['ampul', '{ampul}'],
-        'ampul' => ['ampul', '{ampul}'],
-        'tab'   => ['tablet', '{tablet}'],
-        'flash' => ['flash', '{flash}'],
-        'fls'   => ['flash', '{flash}'],
+        'iu'    => ['IU', '[IU]'],   // '[iU]' sah di UCUM tapi DITOLAK SATUSEHAT (10852, PROD 2026-12-21)
+        'ui'    => ['IU', '[IU]'],
+        'tab'   => ['Tablet', 'TAB', 'http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm'],
     ];
+
+    /**
+     * Satuan yang dikenal tapi tak punya kode di lampiran SATUSEHAT (bab 7.6): dosage tidak dikirim, tulisannya ikut
+     * sebagai note (catatanDosis()). '' = angka tanpa satuan — Quantity tanpa system juga ditolak (10852).
+     */
+    private const SATUAN_TANPA_KODE = ['', 'amp', 'ampul', 'flash', 'fls', 'unit'];
 
     /** Normalkan teks bebas: huruf kecil, buang spasi & titik. */
     private static function norm(string $s): string
@@ -99,26 +102,40 @@ class C07ObservationLanjutanRi
     }
 
     /**
-     * Rute teks bebas → ['code','display'] SNOMED, atau null bila tak dikenal.
+     * Rute teks bebas → ['code','display'] ATC, atau null bila tak dikenal.
      */
     public static function rute(?string $teks): ?array
     {
         $k = self::norm((string) $teks);
-        if ($k === '' || !isset(self::RUTE_SNOMED[$k])) {
+        if ($k === '' || !isset(self::RUTE_ATC[$k])) {
             return null;
         }
-        [$code, $display] = self::RUTE_SNOMED[$k];
+        [$code, $display] = self::RUTE_ATC[$k];
 
         return ['code' => $code, 'display' => $display];
     }
 
     /**
-     * Dosis teks ("1 GR", "50mg", "10 unit", "1") → Quantity UCUM, atau null bila tak terurai.
+     * dosage.text: teks dosis EMR + rute aslinya ("1 GR, IV"). Rute hanya ikut bila dikenal rute() — baris yang rutenya
+     * tak dikenal sudah terkirim dengan teks dosis saja, jangan sampai teksnya berubah lalu di-PUT ulang.
+     */
+    public static function teksDosis(?string $dosis, ?string $rute): ?string
+    {
+        $teksDosis = trim((string) $dosis);
+        if ($teksDosis === '') {
+            return null;
+        }
+
+        return self::rute($rute) === null ? $teksDosis : $teksDosis . ', ' . trim((string) $rute);
+    }
+
+    /**
+     * Dosis teks ("1 GR", "50mg", "2 tab") → Quantity berkode, atau null bila tak terurai / satuannya tak berkode.
      *
      * Pecahan seperti "1/3 AMP" (±1,8% data) TIDAK diurai — nilai pecahan ampul tak bisa
      * dipastikan tanpa tahu isi ampulnya, jadi lebih baik dosage dibuang.
      *
-     * @return array{value: float, unit: string|null, code: string|null}|null
+     * @return array{value: float, unit: string, code: string, system?: string}|null
      */
     public static function dosis(?string $teks): ?array
     {
@@ -134,47 +151,86 @@ class C07ObservationLanjutanRi
         $value = (float) str_replace(',', '.', $m[1]);
         $satuan = self::norm($m[2] ?? '');
 
-        if ($satuan === '') {
-            return ['value' => $value, 'unit' => null, 'code' => null]; // angka telanjang, tetap sah
-        }
         if (!isset(self::SATUAN_UCUM[$satuan])) {
-            return null; // satuan tak dikenal → dosage dibuang, jangan salah kode
+            return null; // tanpa satuan / tak berkode / tak dikenal → dosage dibuang, jangan salah kode
         }
-        [$unit, $ucum] = self::SATUAN_UCUM[$satuan];
+        [$unit, $kodeSatuan] = self::SATUAN_UCUM[$satuan];
+        $sistemSatuan = self::SATUAN_UCUM[$satuan][2] ?? null;
 
-        return ['value' => $value, 'unit' => $unit, 'code' => $ucum];
+        return ['value' => $value, 'unit' => $unit, 'code' => $kodeSatuan] + ($sistemSatuan !== null ? ['system' => $sistemSatuan] : []);
     }
 
     /**
-     * Entri pemakaian oksigen → 0..2 potongan payload Observation.
-     * Alat (teks pilihan) + laju aliran (rentang, mis. "3-4 L/menit").
+     * Dosis yang satuannya tak berkode ("1 amp", "10 unit", "2") → teks note ("Dosis: 1 amp, IV"), supaya tidak hilang
+     * bersama dosage. Null bila dosisnya berkode, nol, atau tak terurai (baris tak terurai sudah pernah terkirim tanpa
+     * note — jangan sampai isinya berubah lalu di-PUT ulang).
+     */
+    public static function catatanDosis(?string $dosis, ?string $rute): ?string
+    {
+        if (!preg_match('/^\s*([0-9]+(?:[.,][0-9]+)?)\s*([a-zA-Z]*)\s*$/', (string) $dosis, $bagianDosis)) {
+            return null;
+        }
+        if ((float) str_replace(',', '.', $bagianDosis[1]) <= 0 || !in_array(self::norm($bagianDosis[2]), self::SATUAN_TANPA_KODE, true)) {
+            return null;
+        }
+
+        return 'Dosis: ' . self::teksDosis($dosis, $rute);
+    }
+
+    /**
+     * Entri pemakaian oksigen → 0..1 potongan payload Observation: laju aliran (rentang, mis. "3-4 L/menit").
+     * Laju "Lainnya" dibaca dari dosisOksigenDetail ("10-15 lpm" → rentang, "15 L/menit" → angka tunggal).
+     * Alat oksigen ikut sebagai note, bukan Observation sendiri: LOINC 107117-4 ditolak SATUSEHAT PROD 2026-12-21
+     * (10010) — belum ada di LOINC 2.77, jadi kemungkinan edisi mereka lebih lama. Padanannya belum ketemu.
      *
      * @return array<int, array>
      */
     public static function oksigen(array $entry): array
     {
-        $out = [];
+        $laju = trim((string) ($entry['dosisOksigen'] ?? ''));
+        if (strcasecmp($laju, 'Lainnya') === 0) {
+            $nilaiLaju = self::lajuDetail((string) ($entry['dosisOksigenDetail'] ?? ''));
+        } else {
+            $rentang = self::rentangFlow($laju);
+            $nilaiLaju = $rentang !== null ? ['valueRange' => $rentang] : null;
+        }
+        if ($nilaiLaju === null) {
+            return [];
+        }
 
+        $observation = ['code' => ['system' => 'http://loinc.org'] + self::LOINC_FLOW_OKSIGEN] + $nilaiLaju;
         $alat = trim((string) ($entry['jenisAlatOksigen'] ?? ''));
+        if (strcasecmp($alat, 'Lainnya') === 0) {
+            $alat = trim((string) ($entry['jenisAlatOksigenDetail'] ?? ''));
+        }
         if ($alat !== '') {
-            if (strcasecmp($alat, 'Lainnya') === 0 && trim((string) ($entry['jenisAlatOksigenDetail'] ?? '')) !== '') {
-                $alat = trim((string) $entry['jenisAlatOksigenDetail']);
-            }
-            $out[] = [
-                'code' => ['system' => 'http://loinc.org'] + self::LOINC_ALAT_OKSIGEN,
-                'valueString' => $alat,
-            ];
+            $observation['note'] = 'Alat oksigen: ' . $alat;
         }
 
-        $flow = self::rentangFlow((string) ($entry['dosisOksigen'] ?? ''));
-        if ($flow !== null) {
-            $out[] = [
-                'code' => ['system' => 'http://loinc.org'] + self::LOINC_FLOW_OKSIGEN,
-                'valueRange' => $flow,
-            ];
-        }
+        return [$observation];
+    }
 
-        return $out;
+    /**
+     * Laju ketikan bebas ("Lainnya") → valueRange / valueQuantity L/min. Satuan (lpm, L/menit) WAJIB tertulis;
+     * "15" saja, "nrbm", "lepas oksigen" → null (jangan mengarang).
+     *
+     * @return array{valueRange: array}|array{valueQuantity: array}|null
+     */
+    private static function lajuDetail(string $teks): ?array
+    {
+        if (!preg_match('/^\s*([0-9]+(?:[.,][0-9]+)?)(\s*-\s*[0-9]+(?:[.,][0-9]+)?)?\s*(?:lpm|l\s*\/\s*(?:menit|mnt|min))\b/i', $teks, $bagianLaju)) {
+            return null;
+        }
+        if (($bagianLaju[2] ?? '') !== '') {
+            $rentang = self::rentangFlow($teks);
+
+            return $rentang !== null ? ['valueRange' => $rentang] : null;
+        }
+        $laju = (float) str_replace(',', '.', $bagianLaju[1]);
+
+        return $laju > 0
+            ? ['valueQuantity' => ['value' => $laju, 'unit' => 'L/min', 'system' => 'http://unitsofmeasure.org', 'code' => 'L/min']]
+            : null;
     }
 
     /**

@@ -62,8 +62,8 @@ class E03MedicationRequestItem
                 'jenis' => 'racikan',
                 'kunci' => $grup['noRacikan'],
                 'kode' => '',
-                'display' => 'Racikan ' . $grup['noRacikan'] . ' (' . $grup['jumlahBahan'] . ' bahan)',
-                'qty' => 1,
+                'display' => $grup['display'],
+                'qty' => $grup['qty'] ?? 1,
             ];
         }
 
@@ -77,6 +77,24 @@ class E03MedicationRequestItem
         }
 
         return $urutan;
+    }
+
+    /**
+     * RJ/UGD (satu lembar): jumlah racikan dibaca ulang dari e-resep. Resep yang dikirim sebelum 2026-12-21
+     * mencatat qty racikan selalu 1. RI tidak memakai ini — nomor racikannya berulang antar-lembar.
+     *
+     * @param  array<int, array>  $itemList  satusehat.medicationRequestItems
+     */
+    public static function perbaruiQtyRacikan(array $itemList, array $data): array
+    {
+        $qtyPerNoRacikan = array_column(E02MedicationCompoundKfa::grupList($data), 'qty', 'noRacikan');
+        foreach ($itemList as $indeks => $itemResep) {
+            if (($itemResep['jenis'] ?? '') === 'racikan') {
+                $itemList[$indeks]['qty'] = $qtyPerNoRacikan[$itemResep['kunci'] ?? ''] ?? 1;
+            }
+        }
+
+        return $itemList;
     }
 
     /**

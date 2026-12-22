@@ -10,7 +10,7 @@ namespace App\Services\SatuSehat\Kirim\Ri;
 // │               obatDanCairan.pemberianObatDanCairan[] (jenisPemberian DARAH bukan obat → tidak dikirim & tidak dihitung)
 // │                 · productId → immst_products.product_id_satusehat (KFA) · dosis & rute → C07ObservationLanjutanRi
 // │                 · waktu = waktuPemberian → MedicationAdministration
-// │               pemakaianOksigen.pemakaianOksigenData[] → C07ObservationLanjutanRi::oksigen (alat 107117-4 + laju 3151-8),
+// │               pemakaianOksigen.pemakaianOksigenData[] → C07ObservationLanjutanRi::oksigen (laju 3151-8; alat = note),
 // │                 waktu = tanggalWaktuMulai
 // │               pengeluaranCairan.pengeluaranCairan[] → C07ObservationLanjutanRi::pengeluaran (urine 9187-6),
 // │                 waktu = waktuPengeluaran
@@ -55,12 +55,12 @@ class ObservasiLanjutanRi extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Observasi Lanjutan';
+        return 'Obat, Oksigen & Cairan';
     }
 
     public function keterangan(): string
     {
-        return 'Pemberian obat & cairan, oksigen, pengeluaran cairan.';
+        return 'Pemberian obat & cairan, laju oksigen + alatnya, pengeluaran urine.';
     }
 
     /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */
@@ -139,11 +139,13 @@ class ObservasiLanjutanRi extends LangkahKirim
                 // mad-1: route hanya ikut bila dose ada (dosage wajib punya dose/rate).
                 if ($dosis !== null) {
                     $isianPemberianObat['dose'] = $dosis;
-                    $isianPemberianObat['dosageText'] = trim((string) ($entriObat['dosis'] ?? '')) ?: null;
+                    $isianPemberianObat['dosageText'] = C07ObservationLanjutanRi::teksDosis($entriObat['dosis'] ?? null, $entriObat['rute'] ?? null);
                     if ($rute !== null) {
                         $isianPemberianObat['routeCode'] = $rute['code'];
                         $isianPemberianObat['routeDisplay'] = $rute['display'];
                     }
+                } elseif (($catatanDosis = C07ObservationLanjutanRi::catatanDosis($entriObat['dosis'] ?? null, $entriObat['rute'] ?? null)) !== null) {
+                    $isianPemberianObat['note'] = $catatanDosis;
                 }
                 $isianPerKunci[$kunciItem] = ['jenis' => 'obat', 'isian' => $isianPemberianObat];
                 continue;

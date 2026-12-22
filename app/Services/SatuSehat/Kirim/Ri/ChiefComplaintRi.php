@@ -38,7 +38,7 @@ class ChiefComplaintRi extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Chief Complaint';
+        return 'Keluhan Utama (Chief Complaint)';
     }
 
     public function keterangan(): string

@@ -130,11 +130,13 @@ class PemberianObatUgd extends LangkahKirim
             // mad-1: route hanya ikut bila dose ada (dosage wajib punya dose/rate).
             if ($dosis !== null) {
                 $isianPemberianObat['dose'] = $dosis;
-                $isianPemberianObat['dosageText'] = trim((string) ($entriObat['dosis'] ?? '')) ?: null;
+                $isianPemberianObat['dosageText'] = C07ObservationLanjutanRi::teksDosis($entriObat['dosis'] ?? null, $entriObat['rute'] ?? null);
                 if ($rute !== null) {
                     $isianPemberianObat['routeCode'] = $rute['code'];
                     $isianPemberianObat['routeDisplay'] = $rute['display'];
                 }
+            } elseif (($catatanDosis = C07ObservationLanjutanRi::catatanDosis($entriObat['dosis'] ?? null, $entriObat['rute'] ?? null)) !== null) {
+                $isianPemberianObat['note'] = $catatanDosis;
             }
             $isianPemberianObatPerKunci[$kunciEntri] = $isianPemberianObat;
         }

@@ -6,6 +6,7 @@ use Livewire\Attributes\Url;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
+use App\Services\SatuSehat\Kirim\LokasiIsianLangkah;
 use App\Services\SatuSehat\Kirim\MesinKirim;
 use App\Services\SatuSehat\StatusKirimSatuSehat;
 use Carbon\Carbon;
@@ -23,6 +24,10 @@ new class extends Component {
     /** perlu (GAGAL + MENUNGGU) | GAGAL | MENUNGGU | DILEWATI | BERHASIL | semua */
     #[Url(as: 'status', history: true)]
     public string $filterStatus = 'perlu';
+
+    /** '' = semua | kunci StatusKirimSatuSehat::LABEL_PENYEBAB. Hanya berlaku untuk status gagal / menunggu. */
+    #[Url(as: 'sebab', history: true)]
+    public string $filterPenyebab = '';
 
     #[Url(as: 'q', history: true)]
     public string $searchKeyword = '';
@@ -49,14 +54,31 @@ new class extends Component {
 
     public function updating($name): void
     {
-        if (in_array($name, ['filterStatus', 'searchKeyword', 'filterMode', 'filterTanggal', 'filterBulan', 'itemsPerPage'], true)) {
+        if (in_array($name, ['filterStatus', 'filterPenyebab', 'searchKeyword', 'filterMode', 'filterTanggal', 'filterBulan', 'itemsPerPage'], true)) {
             $this->resetPage();
+        }
+    }
+
+    private const STATUS_BERPENYEBAB = ['perlu', 'GAGAL', 'MENUNGGU'];
+
+    /** Penyebab hanya ada pada baris gagal / menunggu: pilihan status yang tak cocok disesuaikan, bukan menghasilkan daftar kosong. */
+    public function updatedFilterPenyebab(): void
+    {
+        if ($this->filterPenyebab !== '' && !in_array($this->filterStatus, self::STATUS_BERPENYEBAB, true)) {
+            $this->filterStatus = 'perlu';
+        }
+    }
+
+    public function updatedFilterStatus(): void
+    {
+        if (!in_array($this->filterStatus, self::STATUS_BERPENYEBAB, true)) {
+            $this->filterPenyebab = '';
         }
     }
 
     public function resetFilters(): void
     {
-        $this->reset(['searchKeyword']);
+        $this->reset(['searchKeyword', 'filterPenyebab']);
         $this->filterStatus = 'perlu';
         $this->filterMode = 'harian';
         $this->filterTanggal = now()->format('d/m/Y');
@@ -120,13 +142,14 @@ new class extends Component {
         }
 
         $hasilKirim = app(MesinKirim::class)->jalankan($jalur, $langkahKirim, (string) $noKunjungan);
-        $this->dispatch('toast', type: $hasilKirim->tipe, message: "{$jalur} {$noKunjungan} · {$langkahKirim}: {$hasilKirim->pesan}");
+        $judulLangkah = DaftarLangkahKirim::buat($jalur, $langkahKirim)->judul();
+        $this->dispatch('toast', type: $hasilKirim->tipe, message: "{$jalur} {$noKunjungan} · {$judulLangkah}: {$hasilKirim->pesan}");
     }
 
     public function with(): array
     {
         if (!$this->tabelTerpasang()) {
-            return ['tabelAda' => false, 'rows' => collect(), 'rekap' => []];
+            return ['tabelAda' => false, 'rows' => collect(), 'rekap' => [], 'jumlahPerPenyebab' => []];
         }
 
         [$dari, $sampai] = $this->rentangTanggal();
@@ -135,16 +158,27 @@ new class extends Component {
             ->where('sk.waktu_terakhir', '>=', $dari)
             ->where('sk.waktu_terakhir', '<', $sampai);
 
-        // Rekap per status (mengabaikan filter status & pencarian) untuk pil ringkasan.
-        $rekap = (clone $dasar)
-            ->selectRaw('sk.status_kirim, sk.jenis_gagal, COUNT(*) AS jumlah')
-            ->groupBy('sk.status_kirim', 'sk.jenis_gagal')
-            ->get()
-            ->reduce(function (array $hitung, $row) {
-                $kunci = $row->status_kirim === StatusKirimSatuSehat::GAGAL ? 'GAGAL_' . ($row->jenis_gagal ?: 'DATA') : $row->status_kirim;
-                $hitung[$kunci] = ($hitung[$kunci] ?? 0) + (int) $row->jumlah;
-                return $hitung;
-            }, []);
+        // Rekap per status & penyebab (mengabaikan filter status, penyebab & pencarian) untuk pil ringkasan dan pilihan penyebab.
+        $sqlPenyebab = StatusKirimSatuSehat::sqlPenyebab('sk');
+        $rekapPenyebabList = (clone $dasar)
+            ->selectRaw("sk.status_kirim, sk.jenis_gagal, {$sqlPenyebab} AS penyebab, COUNT(*) AS jumlah")
+            ->groupByRaw("sk.status_kirim, sk.jenis_gagal, {$sqlPenyebab}")
+            ->get();
+
+        $rekap = [];
+        $jumlahPerPenyebab = [];
+        foreach ($rekapPenyebabList as $row) {
+            $gagal = $row->status_kirim === StatusKirimSatuSehat::GAGAL;
+            $kunci = match (true) {
+                $gagal && $row->penyebab === 'tertahan' => 'TERTAHAN',
+                $gagal => 'GAGAL_' . ($row->jenis_gagal ?: 'DATA'),
+                default => $row->status_kirim,
+            };
+            $rekap[$kunci] = ($rekap[$kunci] ?? 0) + (int) $row->jumlah;
+            if ($gagal || $row->status_kirim === StatusKirimSatuSehat::MENUNGGU) {
+                $jumlahPerPenyebab[$row->penyebab] = ($jumlahPerPenyebab[$row->penyebab] ?? 0) + (int) $row->jumlah;
+            }
+        }
 
         $query = (clone $dasar)
             ->leftJoin('rstxn_rjhdrs as rh', function ($join) {
@@ -172,7 +206,7 @@ new class extends Component {
                 DB::raw('COALESCE(rh.reg_no, uh.reg_no, rih.reg_no) as reg_no'), 'ps.reg_name', 'ps.patient_uuid', 'pl.poli_desc',
                 'ps.sex', 'ps.address', DB::raw("to_char(ps.birth_date,'dd/mm/yyyy') as birth_date"),
                 'dr.dr_name', DB::raw('COALESCE(rh.klaim_id, uh.klaim_id, rih.klaim_id) as klaim_id'), 'kl.klaim_desc', 'kl.klaim_status',
-                'bg.bangsal_name', 'rm.room_name',
+                'bg.bangsal_name', 'rm.room_name', DB::raw("{$sqlPenyebab} AS penyebab"),
             );
 
         $filterStatus = in_array($this->filterStatus, self::FILTER_STATUS, true) ? $this->filterStatus : 'perlu';
@@ -181,6 +215,10 @@ new class extends Component {
         }
         if (in_array($filterStatus, [StatusKirimSatuSehat::GAGAL, StatusKirimSatuSehat::MENUNGGU, StatusKirimSatuSehat::DILEWATI, StatusKirimSatuSehat::BERHASIL], true)) {
             $query->where('sk.status_kirim', $filterStatus);
+        }
+
+        if (isset(StatusKirimSatuSehat::LABEL_PENYEBAB[$this->filterPenyebab]) && in_array($filterStatus, self::STATUS_BERPENYEBAB, true)) {
+            $query->whereRaw("{$sqlPenyebab} = '{$this->filterPenyebab}'"); // kunci dari daftar tetap, bukan ketikan
         }
 
         if (filled(trim($this->searchKeyword))) {
@@ -193,11 +231,78 @@ new class extends Component {
             });
         }
 
+        $rows = $query->orderByDesc('sk.waktu_terakhir')->paginate($this->itemsPerPage);
+
         return [
             'tabelAda' => true,
-            'rows' => $query->orderByDesc('sk.waktu_terakhir')->paginate($this->itemsPerPage),
+            'rows' => $rows,
             'rekap' => $rekap,
+            'jumlahPerPenyebab' => $jumlahPerPenyebab,
+            'infoPerLangkah' => $this->infoPerLangkah($rows->items()),
+            'encounterPerKunjungan' => $this->encounterPerKunjungan($rows->items()),
         ];
+    }
+
+    /** "Selesaikan Encounter dulu" (Resume Medis) tidak termasuk: di sana Encounter-nya sudah ada, hanya belum ditutup. */
+    public function tertahanEncounter(object $row): bool
+    {
+        return in_array($row->status_kirim, [StatusKirimSatuSehat::GAGAL, StatusKirimSatuSehat::MENUNGGU], true)
+            && $row->penyebab === 'tertahan'
+            && !str_starts_with($row->pesan, 'Kirim Resep')
+            && !str_starts_with($row->pesan, 'Selesaikan');
+    }
+
+    /**
+     * Hasil langkah Encounter untuk baris halaman aktif yang tertahan menunggunya, supaya sebab aslinya
+     * terbaca tanpa mencari baris Encounter-nya.
+     *
+     * @return array<string, object{status_kirim: string, pesan: ?string}>
+     */
+    private function encounterPerKunjungan(array $barisStatusList): array
+    {
+        $noKunjunganPerJalur = collect($barisStatusList)
+            ->filter(fn($row) => $this->tertahanEncounter($row))
+            ->groupBy('jalur')
+            ->map(fn($rowsJalur) => $rowsJalur->pluck('no_kunjungan')->unique()->values()->all());
+
+        $encounterPerKunjungan = [];
+        foreach ($noKunjunganPerJalur as $jalur => $noKunjunganList) {
+            $encounterList = DB::table(StatusKirimSatuSehat::TABEL)
+                ->where('jalur', $jalur)
+                ->where('langkah', 'encounter')
+                ->whereIn('no_kunjungan', $noKunjunganList)
+                ->get(['no_kunjungan', 'status_kirim', 'pesan']);
+            foreach ($encounterList as $encounter) {
+                $encounterPerKunjungan["{$jalur}|{$encounter->no_kunjungan}"] = $encounter;
+            }
+        }
+
+        return $encounterPerKunjungan;
+    }
+
+    /**
+     * Judul, isi, dan tempat mengisi tiap langkah yang tampil di halaman aktif. Langkah yang sudah tak terdaftar
+     * (catatan lama) tidak ikut → tabel menampilkan nama mentahnya.
+     *
+     * @return array<string, array{judul: string, keterangan: string, lokasi: string}>
+     */
+    private function infoPerLangkah(array $barisStatusList): array
+    {
+        $infoPerLangkah = [];
+        foreach ($barisStatusList as $barisStatus) {
+            $kunciLangkah = "{$barisStatus->jalur}|{$barisStatus->langkah}";
+            if (isset($infoPerLangkah[$kunciLangkah]) || !DaftarLangkahKirim::ada($barisStatus->jalur, $barisStatus->langkah)) {
+                continue;
+            }
+            $langkah = DaftarLangkahKirim::buat($barisStatus->jalur, $barisStatus->langkah);
+            $infoPerLangkah[$kunciLangkah] = [
+                'judul' => $langkah->judul(),
+                'keterangan' => $langkah->keterangan(),
+                'lokasi' => LokasiIsianLangkah::cari($barisStatus->jalur, $barisStatus->langkah),
+            ];
+        }
+
+        return $infoPerLangkah;
     }
 };
 ?>
@@ -234,6 +339,16 @@ new class extends Component {
                         <option value="DILEWATI">Dilewati</option>
                         <option value="BERHASIL">Berhasil</option>
                         <option value="semua">Semua</option>
+                    </x-select-input>
+                </div>
+
+                <div class="w-full sm:w-auto">
+                    <x-input-label value="Penyebab" />
+                    <x-select-input wire:model.live="filterPenyebab" class="w-full mt-1 sm:w-72">
+                        <option value="">Semua penyebab</option>
+                        @foreach (StatusKirimSatuSehat::LABEL_PENYEBAB as $kunciPenyebab => $labelPenyebab)
+                            <option value="{{ $kunciPenyebab }}">{{ $labelPenyebab }} ({{ number_format($jumlahPerPenyebab[$kunciPenyebab] ?? 0) }})</option>
+                        @endforeach
                     </x-select-input>
                 </div>
 
@@ -298,6 +413,7 @@ new class extends Component {
                 @foreach ([
                     ['GAGAL_DATA', 'Gagal data', 'danger'],
                     ['GAGAL_SEMENTARA', 'Gagal sementara', 'warning'],
+                    ['TERTAHAN', 'Tertahan', 'info'],
                     ['MENUNGGU', 'Menunggu ulang', 'info'],
                     ['DILEWATI', 'Dilewati', 'gray'],
                     ['BERHASIL', 'Berhasil', 'success'],
@@ -306,6 +422,7 @@ new class extends Component {
                 @endforeach
                 <span class="text-xs text-muted dark:text-gray-400">
                     Gagal data tidak dicoba ulang otomatis: betulkan datanya (IHS pasien/dokter/poli di master) lalu klik Kirim.
+                    Tertahan = menunggu Encounter / Resep berhasil dulu, sesudah itu klik Kirim.
                     Menunggu = antrean mencoba lagi sendiri.
                     Dilewati = tidak ada yang dikirim karena data opsionalnya kosong / belum di-coding — bukan terkirim.
                 </span>
@@ -354,20 +471,40 @@ new class extends Component {
                                 {{-- LANGKAH + STATUS — satu kolom: nama langkah & badge sebaris, pesan di bawahnya --}}
                                 <td class="px-4 py-3 align-top">
                                     <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-mono text-sm font-semibold text-ink dark:text-gray-100">{{ $row->langkah }}</span>
+                                    @php $infoLangkah = $infoPerLangkah["{$row->jalur}|{$row->langkah}"] ?? null; @endphp
+                                    <span class="text-sm font-semibold text-ink dark:text-gray-100">{{ $infoLangkah['judul'] ?? $row->langkah }}</span>
                                     @if ($row->status_kirim === 'BERHASIL')
                                         <x-badge variant="success">Berhasil</x-badge>
                                     @elseif ($row->status_kirim === 'MENUNGGU')
                                         <x-badge variant="info">Menunggu ulang {{ $row->ulang_berikut_str }}</x-badge>
                                     @elseif ($row->status_kirim === 'DILEWATI')
                                         <x-badge variant="gray">Dilewati</x-badge>
+                                    @elseif ($row->penyebab === 'tertahan')
+                                        <x-badge variant="info">Tertahan</x-badge>
                                     @elseif ($row->jenis_gagal === 'SEMENTARA')
                                         <x-badge variant="warning">Gagal sementara</x-badge>
                                     @else
                                         <x-badge variant="danger">Gagal data</x-badge>
                                     @endif
                                     </div>
+                                    {{-- Isi langkah & tempat mengisinya — supaya jelas baris mana di EMR yang harus dibetulkan --}}
+                                    @if ($infoLangkah !== null)
+                                        <div class="mt-0.5 text-xs text-muted dark:text-gray-400">{{ $infoLangkah['keterangan'] }}</div>
+                                        @if ($infoLangkah['lokasi'] !== '')
+                                            <div class="mt-0.5 text-xs text-muted dark:text-gray-400"><span class="font-semibold">Diisi di:</span> {{ $infoLangkah['lokasi'] }}</div>
+                                        @endif
+                                    @endif
                                     <div class="mt-1 text-sm break-words text-body dark:text-gray-300">{{ $row->pesan }}</div>
+                                    @php $encounterPenahan = $this->tertahanEncounter($row) ? ($encounterPerKunjungan["{$row->jalur}|{$row->no_kunjungan}"] ?? null) : null; @endphp
+                                    @if ($encounterPenahan !== null)
+                                        <div class="mt-0.5 text-xs break-words text-muted dark:text-gray-400">
+                                            @if ($encounterPenahan->status_kirim === 'BERHASIL')
+                                                <span class="font-semibold">Encounter sudah terkirim</span>, langkah ini tinggal dikirim.
+                                            @else
+                                                <span class="font-semibold">Encounter belum terkirim:</span> {{ $encounterPenahan->pesan }}
+                                            @endif
+                                        </div>
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3 align-top">
                                     <div class="font-mono text-sm text-muted dark:text-gray-400">{{ $row->waktu_terakhir_str }}</div>
@@ -377,30 +514,15 @@ new class extends Component {
                                     <div class="text-sm text-muted dark:text-gray-400">{{ (int) $row->percobaan }}× tercatat</div>
                                 </td>
                                 <td class="px-4 py-3 text-center align-top">
-                                    @if ($row->status_kirim !== 'BERHASIL' && $row->jalur === 'RJ')
-                                        @can('rj.satusehat.kirim')
+                                    @if ($row->status_kirim !== 'BERHASIL')
+                                        {{-- Hak per jalur: rj/ugd/ri.satusehat.kirim. Target loading memuat parameter baris: hanya tombol yang diklik yang berputar --}}
+                                        @can(strtolower($row->jalur) . '.satusehat.kirim')
+                                            @php $aksiKirim = "kirimUlang('{$row->jalur}', " . (int) $row->no_kunjungan . ", '{$row->langkah}')"; @endphp
                                             <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700"
-                                                wire:click="kirimUlang('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, '{{ $row->langkah }}')"
-                                                wire:loading.attr="disabled" wire:target="kirimUlang">
-                                                <x-ikon nama="kirim" /> Kirim
-                                            </x-primary-button>
-                                        @endcan
-                                    @endif
-                                    @if ($row->status_kirim !== 'BERHASIL' && $row->jalur === 'UGD')
-                                        @can('ugd.satusehat.kirim')
-                                            <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700"
-                                                wire:click="kirimUlang('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, '{{ $row->langkah }}')"
-                                                wire:loading.attr="disabled" wire:target="kirimUlang">
-                                                <x-ikon nama="kirim" /> Kirim
-                                            </x-primary-button>
-                                        @endcan
-                                    @endif
-                                    @if ($row->status_kirim !== 'BERHASIL' && $row->jalur === 'RI')
-                                        @can('ri.satusehat.kirim')
-                                            <x-primary-button type="button" class="!bg-teal-600 hover:!bg-teal-700"
-                                                wire:click="kirimUlang('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, '{{ $row->langkah }}')"
-                                                wire:loading.attr="disabled" wire:target="kirimUlang">
-                                                <x-ikon nama="kirim" /> Kirim
+                                                wire:click="{!! $aksiKirim !!}" wire:loading.attr="disabled" wire:target="{!! $aksiKirim !!}">
+                                                <span wire:loading.remove wire:target="{!! $aksiKirim !!}"><x-ikon nama="kirim" /></span>
+                                                <span wire:loading wire:target="{!! $aksiKirim !!}"><x-loading /></span>
+                                                Kirim
                                             </x-primary-button>
                                         @endcan
                                     @endif

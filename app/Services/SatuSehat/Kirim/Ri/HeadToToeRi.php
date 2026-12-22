@@ -40,7 +40,7 @@ class HeadToToeRi extends LangkahKirim
 
     public function judul(): string
     {
-        return 'Head to Toe';
+        return 'Pemeriksaan Fisik (Head to Toe)';
     }
 
     public function keterangan(): string

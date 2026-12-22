@@ -10,6 +10,7 @@ use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Support\Options\RujukanKompetensiOptions;
+use App\Support\Options\SpesialisBpjsOptions;
 use App\Http\Traits\SATUSEHAT\SatuSehatRujukanTrait;
 
 /**
@@ -22,12 +23,14 @@ use App\Http\Traits\SATUSEHAT\SatuSehatRujukanTrait;
  *
  * Dipanggil: $this->dispatch('cetak-surat-rujukan.open',
  *              jalur: 'rj'|'ugd'|'ri', noKunjungan: $rjNo, node: 'rujukanKompetensi');
+ * format (opsional): 'kemenkes' = versi Kemenkes walau rujukannya punya nomor BPJS.
+ * Tiap versi punya berkas cetak sendiri: cetak-surat-rujukan-{bpjs|kemenkes}-print.
  */
 new class extends Component {
     use EmrRJTrait, EmrUGDTrait, EmrRITrait, MasterPasienTrait, SatuSehatRujukanTrait;
 
     #[On('cetak-surat-rujukan.open')]
-    public function open(string $jalur, string $noKunjungan, string $node = 'rujukanKompetensi'): mixed
+    public function open(string $jalur, string $noKunjungan, string $node = 'rujukanKompetensi', string $format = ''): mixed
     {
         $dataKunjungan = match ($jalur) {
             'rj' => $this->findDataRJ($noKunjungan),
@@ -57,13 +60,19 @@ new class extends Component {
             return null;
         }
 
-        $data = $this->normalkan($dataKunjungan, $pasien, $rujukan, $hasil);
+        $tandaVital = $jalur === 'ri'
+            ? $this->tandaVitalRawatInap($dataKunjungan, $hasil)
+            : ($dataKunjungan['pemeriksaan']['tandaVital'] ?? []);
+        $data = $this->normalkan($dataKunjungan, $pasien, $rujukan, $hasil, $tandaVital);
+        if ($format === 'kemenkes') {
+            $data['format'] = 'kemenkes';
+        }
 
-        $pdf = Pdf::loadView('pages.components.rekam-medis.rujukan-kompetensi.cetak-surat-rujukan-print', [
+        $pdf = Pdf::loadView("pages.components.rekam-medis.rujukan-kompetensi.cetak-surat-rujukan-{$data['format']}-print", [
             'data' => $data,
         ])->setPaper('A4');
 
-        $namaBerkas = 'surat-rujukan-' . ($dataKunjungan['regNo'] ?? '') . '-' . $hasil['noRujukanSatuSehat'] . '.pdf';
+        $namaBerkas = 'surat-rujukan-' . ($dataKunjungan['regNo'] ?? '') . '-' . $hasil['noRujukanSatuSehat'] . '-' . $data['format'] . '.pdf';
 
         return response()->streamDownload(fn() => print $pdf->output(), $namaBerkas);
     }
@@ -71,10 +80,34 @@ new class extends Component {
     /* ═══════════════════════════════════════
      | Normalisasi — sumber beda, bentuk sama
     ═══════════════════════════════════════ */
-    private function normalkan(array $kunjungan, array $pasien, array $rujukan, array $hasil): array
+    /**
+     * Rawat Inap mencatat TTV berulang di Observasi Lanjutan, bukan di Pemeriksaan. Dipakai observasi TERAKHIR
+     * sebelum rujukan dikirim, supaya cetak ulang tidak memuat TTV sesudahnya. Nilai 0 = tidak diukur.
+     */
+    private function tandaVitalRawatInap(array $kunjungan, array $hasil): array
+    {
+        $waktu = function (mixed $isian): ?Carbon {
+            try {
+                return Carbon::createFromFormat('d/m/Y H:i:s', trim((string) $isian));
+            } catch (\Throwable) {
+                return null;
+            }
+        };
+        $dikirimPada = $waktu($hasil['dikirimPada'] ?? '');
+
+        $observasiTerakhir = collect($kunjungan['observasi']['observasiLanjutan']['tandaVital'] ?? [])
+            ->filter(fn($observasi) => is_array($observasi))
+            ->map(fn($observasi) => ['waktu' => $waktu($observasi['waktuPemeriksaan'] ?? ''), 'observasi' => $observasi])
+            ->filter(fn($entri) => $entri['waktu'] !== null && ($dikirimPada === null || $entri['waktu']->lte($dikirimPada)))
+            ->sortBy(fn($entri) => $entri['waktu']->getTimestamp())
+            ->last()['observasi'] ?? [];
+
+        return array_filter($observasiTerakhir, fn($nilai) => is_scalar($nilai) && !in_array(trim((string) $nilai), ['', '0'], true));
+    }
+
+    private function normalkan(array $kunjungan, array $pasien, array $rujukan, array $hasil, array $tandaVital): array
     {
         $identitas = $pasien['pasien']['identitas'] ?? [];
-        $tandaVital = $kunjungan['pemeriksaan']['tandaVital'] ?? [];
 
         $klaim = DB::table('rsmst_klaimtypes')
             ->where('klaim_id', $kunjungan['klaimId'] ?? '')
@@ -88,8 +121,8 @@ new class extends Component {
 
         return [
             // Rujukan Rawat Jalan BPJS (SISRUTE, punya nomor BPJS) → halaman 1 memakai tata letak
-            // contoh BPJS 16/11/26 (rujukan-vclaim-*.pdf) dengan logo RS; jalur FHIR tetap Kepmenkes.
-            'format' => $noRujukanBpjs !== '' ? 'bpjs' : 'kepmenkes',
+            // contoh BPJS 16/11/26 (rujukan-vclaim-*.pdf) dengan logo RS; jalur FHIR memakai versi Kemenkes.
+            'format' => $noRujukanBpjs !== '' ? 'bpjs' : 'kemenkes',
             'qrNoRujukan' => $noRujukanBpjs !== '' ? $this->qrPng($noRujukanBpjs) : '',
             'tglRencana' => $this->tanggalPanjang((string) ($rujukan['tglRencanaKunjungan'] ?? ''), 'd/m/Y'),
             'tglRujukanPanjang' => $this->tanggalPanjang((string) ($hasil['tglRujukan'] ?? ''), 'Y-m-d'),
@@ -141,9 +174,10 @@ new class extends Component {
             'resume' => [
                 'keluhanUtama' => (string) ($kunjungan['anamnesa']['keluhanUtama']['keluhanUtama'] ?? ''),
                 'keadaanUmum' => (string) ($tandaVital['keadaanUmum'] ?? ''),
-                // RJ/UGD mencatat tingkat kesadaran AVPU, bukan angka GCS — dicetak
-                // apa adanya supaya tidak ada nilai karangan di kolom GCS.
-                'gcs' => (string) ($tandaVital['gcs'] ?? ($tandaVital['tingkatKesadaran'] ?? '')),
+                // Contoh Kemkes 10/11/26 memisah kesadaran kualitatif (AVPU) dan kuantitatif (GCS) —
+                // masing-masing apa adanya, yang tak dicatat dibiarkan kosong.
+                'kesadaran' => trim((string) ($tandaVital['tingkatKesadaran'] ?? '')),
+                'gcs' => trim((string) ($tandaVital['gcs'] ?? '')),
                 'ttv' => [
                     'tensi' => $sistolik !== '' || $distolik !== '' ? trim($sistolik . '/' . $distolik) . ' mmHg' : '',
                     'nadi' => $this->satuan($tandaVital['frekuensiNadi'] ?? '', 'x/mnt'),
@@ -192,14 +226,14 @@ new class extends Component {
         }
     }
 
-    /** Kode poli BPJS 3 huruf → nama poli lokal (rsmst_polis.kd_poli_bpjs); tak ketemu → kodenya. */
+    /** Kode BPJS → nama poli lokal (rsmst_polis.kd_poli_bpjs); RS tak punya polinya → nama di daftar BPJS → kodenya. */
     private function namaPoliBpjs(string $kode): string
     {
         $kode = trim($kode);
         if ($kode === '') {
             return '';
         }
-        $nama = DB::table('rsmst_polis')->where('kd_poli_bpjs', $kode)->value('poli_desc');
+        $nama = DB::table('rsmst_polis')->where('kd_poli_bpjs', $kode)->value('poli_desc') ?: SpesialisBpjsOptions::nama($kode);
 
         return $nama ? trim((string) $nama) . " ({$kode})" : $kode;
     }

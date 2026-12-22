@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Support\Options\RacikanOptions;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -49,10 +50,10 @@ class RacikanEresep
      * Masukan per bahan (urut seperti di resep):
      *   kunci (int|string id bahan), noRacikan, productId (?), productName, dosis, qty (jumlah
      *   racikan, biasanya hanya di salah satu bahan), catatan (satuan racikan: "kapsul"/"puyer"),
-     *   signaX, signaHari, sudahDiambil (bool)
+     *   catatanKhusus (signa racikan yang ditulis dokter), signaX, signaHari, sudahDiambil (bool)
      *
      * Keluaran menambah: productId (terverifikasi di master, null = tak dikenali), productName
-     * (nama master), price, takar, jumlahRacikan, satuanRacikan, qtyUsulan.
+     * (nama master), price, takar, jumlahRacikan, satuanRacikan, signaRacikan, qtyUsulan.
      */
     public static function susun(array $bahanList): array
     {
@@ -117,6 +118,7 @@ class RacikanEresep
                     'dosis' => (string) ($bahan['dosis'] ?? ''),
                     'jumlahRacikan' => $jumlahRacikan,
                     'satuanRacikan' => $satuanRacikan,
+                    'signaRacikan' => RacikanOptions::nilaiRacikan($grup->all(), (string) ($bahan['noRacikan'] ?? ''))['catatanKhusus'],
                     'signaX' => trim((string) ($bahan['signaX'] ?? '')),
                     'signaHari' => trim((string) ($bahan['signaHari'] ?? '')),
                     'price' => (int) ($produk->sales_price ?? 0),
@@ -133,6 +135,7 @@ class RacikanEresep
      * Qty tablet usulan = dosis per racikan × jumlah racikan, dibulatkan ke atas.
      * Hanya bila dosis terbaca pasti; selain itu null (apoteker isi sendiri):
      *   "1/3 tab", "1/2", "0.5 tab"  → pecahan tablet
+     *   "3 tablet dibagi rata"       → total, tidak dikali jumlah racikan
      *   "5", "5 mg", "0,5"           → mg, dibagi kekuatan tablet dari nama obat ("CLOBAZAM TAB 10MG")
      */
     public static function hitungQtyUsulan(string $dosis, string $namaObat, ?int $jumlahRacikan): ?int
@@ -141,12 +144,16 @@ class RacikanEresep
             return null;
         }
 
-        $teks = str_replace(',', '.', mb_strtolower(trim($dosis)));
+        // "3 tablet dibagi rata" = total untuk seluruh racikan, tidak dikali jumlahnya.
+        $hasilUrai = RacikanOptions::uraiDosis($dosis);
+        $pengali = $hasilUrai['dibagiRata'] ? 1 : $jumlahRacikan;
+
+        $teks = str_replace(',', '.', mb_strtolower(trim($hasilUrai['nilai'] . ' ' . $hasilUrai['satuan'])));
         $tabletPerRacikan = null;
 
-        if (preg_match('/^(\d+)\s*\/\s*(\d+)\s*(tab|tablet|tabl)?$/', $teks, $cocok) && (int) $cocok[2] > 0) {
+        if (preg_match('/^(\d+)\s*\/\s*(\d+)\s*(tab|tablet|tabl|kapsul)?$/', $teks, $cocok) && (int) $cocok[2] > 0) {
             $tabletPerRacikan = (int) $cocok[1] / (int) $cocok[2];
-        } elseif (preg_match('/^(\d+(?:\.\d+)?)\s*(tab|tablet|tabl)$/', $teks, $cocok)) {
+        } elseif (preg_match('/^(\d+(?:\.\d+)?)\s*(tab|tablet|tabl|kapsul)$/', $teks, $cocok)) {
             $tabletPerRacikan = (float) $cocok[1];
         } elseif (preg_match('/^(\d+(?:\.\d+)?)\s*(mg)?$/', $teks, $cocok)) {
             // Kekuatan tablet: angka pertama yang diikuti "MG" di nama obat.
@@ -164,7 +171,7 @@ class RacikanEresep
             return null;
         }
 
-        $qty = (int) ceil($tabletPerRacikan * $jumlahRacikan - 1e-9);
+        $qty = (int) ceil($tabletPerRacikan * $pengali - 1e-9);
 
         return $qty > 0 && $qty <= 999 ? $qty : null;
     }

@@ -14,7 +14,7 @@ new class extends Component {
     public string $search = '';
 
     #[Url(as: 'svc', history: true)]
-    public string $service = 'all'; // all | vclaim | antrian | aplicares | icare | sirs | idrg | other
+    public string $service = 'all'; // all | vclaim | sisrute | antrian | aplicares | icare | sirs | idrg | other
 
     #[Url(as: 'st', history: true)]
     public string $statusFilter = 'all'; // all | 2xx | 4xx | 5xx | spesifik (200, 201, 404, ...)
@@ -134,6 +134,7 @@ new class extends Component {
         if ($this->service !== 'all') {
             $patterns = match ($this->service) {
                 'vclaim' => ['vclaim-rest'],
+                'sisrute' => ['sisrute-rest'], // vclaim-sisrute-rest — tidak ikut pola 'vclaim-rest'
                 'antrian' => ['antreanrs', '/antrean/'],
                 'aplicares' => ['aplicares'],
                 'icare' => ['icare'],
@@ -151,7 +152,7 @@ new class extends Component {
                 });
             } elseif ($this->service === 'other') {
                 $query->where(function ($subQuery) {
-                    foreach (['vclaim-rest', 'antreanrs', '/antrean/', 'aplicares', 'icare', 'sirsonline', 'sirs-online', 'inacbg', 'e-klaim', 'eklaim', 'satusehat', 'satu-sehat', 'dto.kemkes'] as $pattern) {
+                    foreach (['vclaim-rest', 'sisrute-rest', 'antreanrs', '/antrean/', 'aplicares', 'icare', 'sirsonline', 'sirs-online', 'inacbg', 'e-klaim', 'eklaim', 'satusehat', 'satu-sehat', 'dto.kemkes'] as $pattern) {
                         $subQuery->whereRaw('LOWER(http_req) NOT LIKE ?', ['%' . strtolower($pattern) . '%']);
                     }
                 });
@@ -183,12 +184,13 @@ new class extends Component {
             $query->whereRaw("date_ref >= to_date(?, 'YYYY-MM-DD HH24:MI:SS')", [$rentang['mulai']->format('Y-m-d H:i:s')])
                 ->whereRaw("date_ref < to_date(?, 'YYYY-MM-DD HH24:MI:SS')", [$rentang['akhir']->format('Y-m-d H:i:s')]);
         }
-        // Free-text search di URL & response
+        // Free-text search di URL, response & isi request (no. SEP / no. kartu sering hanya ada di request)
         elseif (!empty($this->search)) {
             $keyword = strtolower(trim($this->search));
             $query->where(function ($subQuery) use ($keyword) {
                 $subQuery->whereRaw('LOWER(http_req) LIKE ?', ['%' . $keyword . '%'])
-                    ->orWhereRaw('LOWER(response) LIKE ?', ['%' . $keyword . '%']);
+                    ->orWhereRaw('LOWER(response) LIKE ?', ['%' . $keyword . '%'])
+                    ->orWhereRaw('LOWER(http_payload) LIKE ?', ['%' . $keyword . '%']);
             });
         }
 
@@ -227,6 +229,7 @@ new class extends Component {
         $u = strtolower($url);
         return match (true) {
             str_contains($u, 'vclaim-rest') => 'vclaim',
+            str_contains($u, 'sisrute-rest') => 'sisrute',
             str_contains($u, 'antreanrs') || str_contains($u, '/antrean/') => 'antrian',
             str_contains($u, 'aplicares') => 'aplicares',
             str_contains($u, 'icare') => 'icare',
@@ -294,6 +297,7 @@ new class extends Component {
             'serviceOptions' => [
                 'all' => 'Semua Service',
                 'vclaim' => 'V-Claim BPJS',
+                'sisrute' => 'Rujukan SISRUTE (BPJS)',
                 'antrian' => 'Antrean BPJS',
                 'aplicares' => 'Aplicares',
                 'icare' => 'I-Care',
@@ -344,7 +348,7 @@ new class extends Component {
                             </div>
                             <x-text-input wire:model.live.debounce.400ms="search" type="search"
                                 class="block w-full pl-10"
-                                placeholder="Cari URL / response, atau waktu dd/mm/yyyy hh24:mi:ss" />
+                                placeholder="Cari URL / request / response, atau waktu dd/mm/yyyy hh24:mi:ss" />
                         </div>
                     </div>
 
@@ -470,6 +474,7 @@ new class extends Component {
                                 $svcLabel = $serviceOptions[$svc] ?? ucfirst($svc);
                                 $svcShort = match ($svc) {
                                     'vclaim' => 'V-CLAIM',
+                                    'sisrute' => 'SISRUTE',
                                     'antrian' => 'ANTREAN',
                                     'aplicares' => 'APLICARES',
                                     'icare' => 'I-CARE',
@@ -481,7 +486,8 @@ new class extends Component {
                                 $variant = $this::statusVariant((int) $r->code);
                                 $svcStyle = match ($svc) {
                                     'vclaim' => 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
-                                    'antrian' => 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
+                                    'sisrute' => 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
+                                    'antrian' => 'bg-purple-100text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
                                     'aplicares' => 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300',
                                     'icare' => 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300',
                                     'sirs' => 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300',

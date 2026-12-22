@@ -2,6 +2,7 @@
 
 use App\Support\CakupanIhsDokter;
 use App\Support\CakupanIhsPasien;
+use App\Support\CakupanIhsPetugas;
 use App\Support\CakupanKfa;
 use App\Support\CakupanLocationKamar;
 use App\Support\CakupanLocationPoli;
@@ -15,12 +16,14 @@ new class extends Component {
      * Satu baris = satu jenis mapping master ke SATUSEHAT. Rumus angkanya ada di App\Support\Cakupan*,
      * halaman ini hanya menampilkan. 'hak' = tombol khusus halaman ini di Role Control
      * (master.mapping-satusehat.<hak>) = siapa yang boleh melihat baris itu.
+     * 'satuanPakai' null = pemakaian tidak dihitung untuk mapping itu.
      */
     private const DAFTAR_MAPPING = [
         ['kelas' => CakupanKfa::class, 'nama' => 'Obat', 'kode' => 'KFA', 'satuanMaster' => 'obat aktif', 'satuanPakai' => 'baris resep', 'route' => 'master.obat', 'filter' => ['kfa' => 'belum'], 'hak' => 'lihatObat'],
         ['kelas' => CakupanLoincLab::class, 'nama' => 'Item Laboratorium', 'kode' => 'LOINC', 'satuanMaster' => 'item lab', 'satuanPakai' => 'hasil lab', 'route' => 'master.laborat', 'filter' => ['loinc' => 'belum'], 'hak' => 'lihatLaborat'],
         ['kelas' => CakupanLoincRadiologi::class, 'nama' => 'Tindakan Radiologi', 'kode' => 'LOINC', 'satuanMaster' => 'tindakan', 'satuanPakai' => 'permintaan', 'route' => 'master.radiologis', 'filter' => ['loinc' => 'belum'], 'hak' => 'lihatRadiologi'],
         ['kelas' => CakupanIhsDokter::class, 'nama' => 'Dokter', 'kode' => 'IHS', 'satuanMaster' => 'dokter aktif', 'satuanPakai' => 'kunjungan', 'route' => 'master.dokter', 'filter' => ['ihs' => 'belum'], 'hak' => 'lihatDokter'],
+        ['kelas' => CakupanIhsPetugas::class, 'nama' => 'Petugas (non-dokter)', 'kode' => 'IHS', 'satuanMaster' => 'apoteker, perawat, gizi aktif', 'satuanPakai' => null, 'route' => 'database-monitor.user-control', 'filter' => ['ihs' => 'belum'], 'hak' => 'lihatPetugas'],
         ['kelas' => CakupanLocationPoli::class, 'nama' => 'Poli', 'kode' => 'Location', 'satuanMaster' => 'poli', 'satuanPakai' => 'kunjungan RJ', 'route' => 'master.poli', 'filter' => ['location' => 'belum'], 'hak' => 'lihatPoli'],
         ['kelas' => CakupanLocationKamar::class, 'nama' => 'Kamar Rawat Inap', 'kode' => 'Location', 'satuanMaster' => 'kamar aktif', 'satuanPakai' => 'masuk rawat', 'route' => 'master.kamar', 'filter' => ['location' => 'belum'], 'hak' => 'lihatKamar'],
         ['kelas' => CakupanIhsPasien::class, 'nama' => 'Pasien Berkunjung', 'kode' => 'IHS', 'satuanMaster' => 'pasien', 'satuanPakai' => 'kunjungan', 'route' => 'master.pasien', 'filter' => ['ihs' => 'belum'], 'hak' => 'lihatPasien'],
@@ -43,7 +46,7 @@ new class extends Component {
             $rows[] = [
                 ...$mapping,
                 'ringkasan' => $ringkasan,
-                'hariPemakaian' => $mapping['kelas']::HARI_PEMAKAIAN,
+                'hariPemakaian' => $mapping['satuanPakai'] === null ? null : $mapping['kelas']::HARI_PEMAKAIAN,
                 'warnaMaster' => $this->warnaBatang($ringkasan['persen'] ?? 0),
                 'warnaPakai' => $this->warnaBatang($ringkasan['persenPakai'] ?? 0),
                 'jumlahBelum' => $ringkasan ? $ringkasan['total'] - $ringkasan['berkode'] : 0,
@@ -105,7 +108,9 @@ new class extends Component {
                                         </td>
 
                                         <td class="min-w-56">
-                                            @if ($row['ringkasan']['pakaiTotal'] > 0)
+                                            @if ($row['satuanPakai'] === null)
+                                                <span class="text-xs text-muted dark:text-gray-400">Tidak dihitung</span>
+                                            @elseif ($row['ringkasan']['pakaiTotal'] > 0)
                                                 <div class="text-sm font-semibold text-ink dark:text-gray-100">{{ $row['ringkasan']['persenPakai'] }}%</div>
                                                 <div class="w-full h-1.5 mt-1 bg-gray-200 rounded-full dark:bg-gray-700">
                                                     <div class="h-1.5 rounded-full {{ $row['warnaPakai'] }}" style="width: {{ $row['ringkasan']['persenPakai'] }}%"></div>

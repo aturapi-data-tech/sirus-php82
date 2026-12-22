@@ -11,12 +11,13 @@ use Illuminate\Support\Facades\Schema;
  * menarik, mendaftarkan, dan memperbarui Location. Dipakai tab SATUSEHAT Kamar / Poli di Master Kamar,
  * detail kamar (Master Bangsal), dan form Master Poli, supaya isi Location selalu sama dari mana pun didaftarkan.
  *
- * Isi Location yang dikirim (uji staging 2026-12-20):
+ * Isi Location yang dikirim (uji staging 2026-12-20 & 21):
  *   - extension LocationServiceClass (WAJIB menurut halaman Location SATUSEHAT), valueCodeableConcept:
  *       kamar → locationServiceClass-Inpatient  1 · 2 · 3 · vip · vvip
  *       poli  → locationServiceClass-Outpatient reguler · eksekutif
- *     Kode lain ditolak RuleNumber 10163 — termasuk SEMUA bentuk KRIS (kris, kris-a, KRIS-A, standar, …).
- *     KRIS belum ada di terminologi SATUSEHAT; kamar KRIS dikirim sesuai kelas RS-nya.
+ *       kamar KRIS → system SISTEM_KELAS_KRIS (tanpa /CodeSystem/…)  kris-a · kris-b · kris-c. HANYA untuk RS piloting
+ *                    KRIS (draf sosialisasi Kemenkes Nov 2026) — karena itu tak pernah otomatis, selalu dipilih manual.
+ *     Kode lain, atau kode KRIS dengan system locationServiceClass-Inpatient, ditolak RuleNumber 10163.
  *     Kelas bisa DIPILIH per kamar/poli di kolom `satusehat_kelas` (rsmst_rooms / rsmst_polis,
  *     docs/ddl-satusehat-kelas-location.sql); kosong = otomatis (kamar dari class_id, poli reguler).
  *   - physicalType `ro` (Room) — kamar dan poli. (Dulu kamar didaftarkan `bd`/Bed; Samakan membetulkannya.)
@@ -35,8 +36,14 @@ class LayananLocationSatuSehat
     public const SISTEM_KELAS_RAWAT_INAP = 'http://terminology.kemkes.go.id/CodeSystem/locationServiceClass-Inpatient';
     public const SISTEM_KELAS_RAWAT_JALAN = 'http://terminology.kemkes.go.id/CodeSystem/locationServiceClass-Outpatient';
 
-    /** Kode kelas rawat inap yang diterima SATUSEHAT → display. */
-    public const KELAS_RAWAT_INAP = ['1' => 'Kelas 1', '2' => 'Kelas 2', '3' => 'Kelas 3', 'vip' => 'Kelas VIP', 'vvip' => 'Kelas VVIP'];
+    /** System kode KRIS — sengaja BEDA dari SISTEM_KELAS_RAWAT_INAP. */
+    public const SISTEM_KELAS_KRIS = 'http://terminology.kemkes.go.id';
+
+    /** Kode kelas KRIS → display (hanya RS piloting KRIS). */
+    public const KELAS_KRIS = ['kris-a' => 'KRIS A', 'kris-b' => 'KRIS B', 'kris-c' => 'KRIS C'];
+
+    /** Semua kode kelas kamar yang bisa dipilih → display. System per kode: sistemKelasKamar(). */
+    public const KELAS_RAWAT_INAP = ['1' => 'Kelas 1', '2' => 'Kelas 2', '3' => 'Kelas 3', 'vip' => 'Kelas VIP', 'vvip' => 'Kelas VVIP'] + self::KELAS_KRIS;
 
     /** Kode kelas rawat jalan yang diterima SATUSEHAT → display. */
     public const KELAS_RAWAT_JALAN = ['reguler' => 'Reguler', 'eksekutif' => 'Eksekutif'];
@@ -107,6 +114,12 @@ class LayananLocationSatuSehat
         return isset(self::KELAS_RAWAT_INAP[$kelasPilihan]) ? $kelasPilihan : self::kodeKelasKamar($classId);
     }
 
+    /** System kode kelas kamar: KRIS punya system sendiri. */
+    public static function sistemKelasKamar(string $kodeKelas): string
+    {
+        return isset(self::KELAS_KRIS[$kodeKelas]) ? self::SISTEM_KELAS_KRIS : self::SISTEM_KELAS_RAWAT_INAP;
+    }
+
     /** Kelas pilihan poli bila sah (ada di KELAS_RAWAT_JALAN), selain itu reguler. */
     public static function kelasPoli(string $kelasPilihan = ''): string
     {
@@ -149,12 +162,14 @@ class LayananLocationSatuSehat
      */
     public static function isiKamar(string $roomId, string $namaKamar, string $classId, string $kelasPilihan = ''): array
     {
+        $kodeKelas = self::kelasKamar($classId, $kelasPilihan);
+
         return [
             'identifier' => self::identifierKamar($roomId),
             'nama' => trim($namaKamar),
             'deskripsi' => 'Kamar Rawat Inap ' . trim($namaKamar),
-            'kelasSistem' => self::SISTEM_KELAS_RAWAT_INAP,
-            'kelasKode' => self::kelasKamar($classId, $kelasPilihan),
+            'kelasSistem' => self::sistemKelasKamar($kodeKelas),
+            'kelasKode' => $kodeKelas,
         ];
     }
 
@@ -174,6 +189,7 @@ class LayananLocationSatuSehat
     {
         return match ($sistem) {
             self::SISTEM_KELAS_RAWAT_INAP => self::KELAS_RAWAT_INAP[$kode] ?? $kode,
+            self::SISTEM_KELAS_KRIS => self::KELAS_KRIS[$kode] ?? $kode,
             self::SISTEM_KELAS_RAWAT_JALAN => self::KELAS_RAWAT_JALAN[$kode] ?? $kode,
             default => $kode,
         };

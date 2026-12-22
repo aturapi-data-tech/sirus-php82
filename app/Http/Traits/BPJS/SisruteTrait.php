@@ -3,7 +3,7 @@
 namespace App\Http\Traits\BPJS;
 
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\PendingRequest;
 use App\Support\Bpjs\BpjsHttp;
 use Illuminate\Support\Facades\Validator;
 
@@ -74,6 +74,15 @@ trait SisruteTrait
     }
 
     // API SISRUTE
+    /**
+     * Pembuka semua panggilan SISRUTE. Di branch ini SEMUA layanan BPJS lewat BpjsHttp (saklar bpjs.proxy_aktif),
+     * jadi SISRUTE tidak punya setelan proxy sendiri seperti di main.
+     */
+    private static function permintaanSisrute(): PendingRequest
+    {
+        return BpjsHttp::mulai();
+    }
+
     public static function signature()
     {
         $cons_id =  config('bpjs.sisrute.cons_id');
@@ -81,8 +90,9 @@ trait SisruteTrait
         $userkey = config('bpjs.sisrute.user_key');
 
 
-        date_default_timezone_set('UTC');
-        $tStamp = strval(time() - strtotime('1970-01-01 00:00:00'));
+        // time() sudah detik UTC sejak epoch. JANGAN date_default_timezone_set('UTC'):
+        // itu menggeser zona waktu sisa request, Carbon::now() di log jadi UTC (mundur 7 jam).
+        $tStamp = strval(time());
         $signature = hash_hmac('sha256', $cons_id . "&" . $tStamp, $secretKey, true);
         $encodedSignature = base64_encode($signature);
 
@@ -186,7 +196,7 @@ trait SisruteTrait
             }
 
             $signature = self::signature();
-            $response = BpjsHttp::mulai()
+            $response = self::permintaanSisrute()
                 ->withHeaders($signature)
                 ->post($url, $body);
 
@@ -243,7 +253,7 @@ trait SisruteTrait
             $url = config('bpjs.sisrute.url') . "/Rujukan/GetFaskesRujukan";
 
             $signature = self::signature();
-            $response = BpjsHttp::mulai()
+            $response = self::permintaanSisrute()
                 ->withHeaders($signature)
                 ->post($url, $payload);
 
@@ -308,7 +318,7 @@ trait SisruteTrait
             $url = config('bpjs.sisrute.url') . "/Rujukan/Insert";
 
             $signature = self::signature();
-            $response = BpjsHttp::mulai()
+            $response = self::permintaanSisrute()
                 ->withHeaders($signature)
                 ->post($url, [
                     'request' => [
@@ -370,7 +380,7 @@ trait SisruteTrait
             $url = config('bpjs.sisrute.url') . "/Rujukan/Delete";
 
             $signature = self::signature();
-            $response = BpjsHttp::mulai()
+            $response = self::permintaanSisrute()
                 ->withHeaders($signature)
                 ->delete($url, [
                     'request' => [
@@ -405,7 +415,7 @@ trait SisruteTrait
             $url = config('bpjs.sisrute.url') . '/Referensi/kelompoklayanan/diagnosa/' . rawurlencode((string) $kodeDiagnosa);
 
             $signature = self::signature();
-            $response = BpjsHttp::mulai()
+            $response = self::permintaanSisrute()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -424,7 +434,7 @@ trait SisruteTrait
             $url = config('bpjs.sisrute.url') . '/Referensi/kelompoklayanan';
 
             $signature = self::signature();
-            $response = BpjsHttp::mulai()
+            $response = self::permintaanSisrute()
                 ->withHeaders($signature)
                 ->get($url);
 
@@ -443,7 +453,7 @@ trait SisruteTrait
             $url = config('bpjs.sisrute.url') . "/Rujukan/GetSpesialistik";
 
             $signature = self::signature();
-            $response = BpjsHttp::mulai()
+            $response = self::permintaanSisrute()
                 ->withHeaders($signature)
                 ->get($url);
 

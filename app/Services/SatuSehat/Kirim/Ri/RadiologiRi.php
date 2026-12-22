@@ -71,7 +71,7 @@ class RadiologiRi extends LangkahKirim
 
     public function keterangan(): string
     {
-        return 'ServiceRequest + DiagnosticReport + ImagingStudy (kalau ada foto).';
+        return 'Permintaan, hasil bacaan, dan foto (kalau ada).';
     }
 
     public function keyMilik(): array

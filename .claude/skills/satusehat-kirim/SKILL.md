@@ -52,6 +52,8 @@ galat di tengah → peta disimpan dulu baru dilempar (kirim ulang melanjutkan si
 jangan kirim ulang. JANGAN lagi penjaga semua-atau-tidak `if (!empty(ids)) return info(...)` untuk langkah banyak item.
 
 Aturan wajib:
+- Langkah baru WAJIB punya lokasi isian di `LokasiIsianLangkah` (tampil di Monitoring → Status Kirim bersama `judul()` & `keterangan()`).
+  Pesan gagal menyebut item yang ditolak otomatis (`SatuSehatTrait::$payloadGagalSatuSehat` → `NamaItemPayload`).
 - **Kunci** `satusehat:{jalur}:{no}:{namaKunci()}` di `Cache::store('database')` — BUKAN Redis, supaya tombol
   tetap jalan saat antrean mati. encounter & encounter-selesai berbagi kunci `encounter`.
 - Data tak lengkap → lempar `\DomainException` (gagal DATA, tak diulang); galat HTTP dibiarkan terlempar (SEMENTARA).
@@ -162,6 +164,9 @@ Logika KFA yang disalin ke dua tempat itulah yang dulu bikin RJ/UGD berbeda diam
   (bukan `episodeofcare`, 10458) · contained Medication di MedicationAdministration wajib `identifier`
   `medication/{org}` (10380) · `ServiceRequest.occurrenceDateTime` wajib tanggal+jam, `Y-m-d` saja ditolak (10360) ·
   jawaban LOINC Morse `LA13038-7/39-5/40-3` tak dikenal (10297) → kategori lewat `interpretation` clinical-term OI000026–28.
+- **Ditolak PROD 2026-12-21**: rute obat MedicationAdministration ber-SNOMED (10767) → ATC `http://www.whocc.no/atc`
+  (`C07ObservationLanjutanRi::rute()`, diterima PROD: RI 64602) · `dosage.dose` ber-`{ampul}` / tanpa system (10852) → dosage dibuang, teks jadi `note`; tablet = v3-orderableDrugForm `TAB`; IU = `[IU]`, bukan `[iU]` · `onsetPeriod.start` tanpa jam (10841) → tanggal+jam ·
+  LOINC lebih baru dari edisi SATUSEHAT / tak ada (10010, mis. 107117-4, 37854-8) → cek dulu di LOINC 2.77.
 - **Racikan**: campurannya tak punya KFA → `Medication.code` cukup `code.text`,
   `medicationType` = `SD`/Compound, kode KFA ada di `ingredient[]`.
 

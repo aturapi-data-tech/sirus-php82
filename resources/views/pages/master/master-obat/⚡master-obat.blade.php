@@ -8,6 +8,7 @@ use Livewire\Attributes\Authorize;
 use Livewire\Attributes\Url;
 use Illuminate\Support\Facades\DB;
 use App\Support\CakupanKfa;
+use App\Support\Options\TakarObatOptions;
 
 new class extends Component {
     use WithPagination;
@@ -21,6 +22,10 @@ new class extends Component {
     /** 'belum' = obat aktif tanpa kode KFA, urut dari yang paling sering diresepkan. */
     #[Url(as: 'kfa')]
     public string $filterKfa = '';
+
+    /** 'kosong' = obat (bukan alkes) yang Takar-nya belum diisi; selain itu = nama Takar; '' = semua. */
+    #[Url(as: 'takar')]
+    public string $filterTakar = '';
 
     /** '1' = aktif saja (bawaan), '0' = tidak aktif saja, '' = semua status. */
     #[Url(as: 'status')]
@@ -49,6 +54,11 @@ new class extends Component {
         $this->resetPage();
     }
 
+    public function updatedFilterTakar(): void
+    {
+        $this->resetPage();
+    }
+
     public function updatedFilterStatus(): void
     {
         $this->resetPage();
@@ -60,7 +70,7 @@ new class extends Component {
      * ------------------------- */
     public function resetFilters(): void
     {
-        $this->reset(['searchKeyword', 'filterKfa', 'filterStatus']);
+        $this->reset(['searchKeyword', 'filterKfa', 'filterTakar', 'filterStatus']);
         $this->itemsPerPage = 10;
         $this->resetPage();
     }
@@ -133,6 +143,7 @@ new class extends Component {
                 'p.sales_price',
                 'p.stock',
                 'p.product_id_satusehat',
+                'p.takar',
                 'p.active_status',
 
                 // Nama dari tabel relasi (untuk display)
@@ -150,6 +161,13 @@ new class extends Component {
                 ->whereIn('p.cat_id', CakupanKfa::KATEGORI_OBAT)
                 ->whereRaw('TRIM(p.product_id_satusehat) IS NULL')
                 ->orderByRaw('NVL(pakai.jumlah_pakai, 0) DESC');
+        }
+
+        // Takar menentukan bentuk obat yang dikirim ke SATUSEHAT; kosong = terkirim sebagai Tablet.
+        if ($this->filterTakar === 'kosong') {
+            $queryBuilder->whereIn('p.cat_id', CakupanKfa::KATEGORI_OBAT)->whereRaw('TRIM(p.takar) IS NULL');
+        } elseif ($this->filterTakar !== '') {
+            $queryBuilder->where('p.takar', $this->filterTakar);
         }
 
         // active_status '1'/'0'; NULL lama dianggap tidak aktif, sama dengan pemakai lain (where = '1').
@@ -278,6 +296,18 @@ new class extends Component {
                             </x-select-input>
                         </div>
 
+                        {{-- Filter Takar --}}
+                        <div class="w-48">
+                            <x-input-label for="filterTakar" value="Filter Takar" class="sr-only" />
+                            <x-select-input id="filterTakar" wire:model.live="filterTakar">
+                                <option value="">Semua takar</option>
+                                <option value="kosong">Takar belum diisi</option>
+                                @foreach (TakarObatOptions::daftar() as $opsiTakar)
+                                    <option value="{{ $opsiTakar }}">{{ $opsiTakar }}</option>
+                                @endforeach
+                            </x-select-input>
+                        </div>
+
                         {{-- Per Page Selector --}}
                         <div class="w-28">
                             <x-input-label for="itemsPerPage" value="Per halaman" class="sr-only" />
@@ -319,6 +349,7 @@ new class extends Component {
                                 <th class="min-w-[260px]">Produk</th>
                                 <th class="min-w-[120px]">Kode KFA</th>
                                 <th class="min-w-[100px]">Satuan</th>
+                                <th class="min-w-[120px]">Takar</th>
                                 <th class="min-w-[150px]">Kategori</th>
                                 <th class="min-w-[180px]">Supplier</th>
                                 <th class="text-right min-w-[140px]">Harga</th>
@@ -363,6 +394,15 @@ new class extends Component {
                                     </td>
                                     <td class="px-6 py-4">{{ $row->uom_name ?? '-' }}</td>
                                     <td class="px-6 py-4">
+                                        @if (trim($row->takar ?? '') !== '')
+                                            {{ $row->takar }}
+                                        @elseif (in_array((string) $row->cat_id, CakupanKfa::KATEGORI_OBAT, true))
+                                            <x-badge variant="danger">Belum</x-badge>
+                                        @else
+                                            <span class="text-muted dark:text-gray-400">-</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-6 py-4">
                                         <div>{{ $row->cat_name ?? '-' }}</div>
                                         @if (!empty($row->grp_name))
                                             <div class="text-xs" style="color:var(--muted)">{{ $row->grp_name }}</div>
@@ -398,7 +438,7 @@ new class extends Component {
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="px-6 py-10 text-center" style="color:var(--muted)">
+                                    <td colspan="9" class="px-6 py-10 text-center" style="color:var(--muted)">
                                         <div class="flex flex-col items-center justify-center gap-2">
                                             <svg class="w-12 h-12 text-gray-300 dark:text-gray-600" fill="none"
                                                 stroke="currentColor" viewBox="0 0 24 24">
