@@ -13,7 +13,11 @@ use Livewire\Component;
 use Livewire\Attributes\Authorize;
 use Livewire\Attributes\Computed;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use App\Support\Integrasi\KatalogIntegrasi;
+use App\Support\Pacs\OrthancClient;
+use App\Support\Pacs\WorklistAlat;
 use App\Support\Integrasi\PengaturanIntegrasi;
 
 new class extends Component {
@@ -83,6 +87,7 @@ new class extends Component {
         }
 
         $diubah = 0;
+        $worklistTadinyaAktif = WorklistAlat::aktif();
         try {
             foreach ($definisi['kolom'] as $kunci => $def) {
                 $baru = trim((string) ($this->isian[self::kode($kunci)] ?? ''));
@@ -118,12 +123,37 @@ new class extends Component {
         unset($this->hasilTes[$grup]);
         $this->dispatch('toast', type: $diubah === 0 ? 'info' : 'success',
             message: $diubah === 0 ? 'Tidak ada yang berubah.' : "{$diubah} pengaturan {$definisi['judul']} disimpan — langsung berlaku.");
+
+        if ($grup === 'orthanc' && ($worklistTadinyaAktif || WorklistAlat::aktif())) {
+            $this->samakanWorklistAlat();
+        }
     }
 
-    /** Tes koneksi tanpa mengirim data: Mindray = SELECT 1 FROM dual. BPJS/SATUSEHAT/iDRG sengaja tanpa tes (layanan produksi). */
+    /** Saklar worklist dinyalakan → daftar langsung muncul di alat; dimatikan → daftarnya dikosongkan. */
+    private function samakanWorklistAlat(): void
+    {
+        try {
+            $hasil = app(WorklistAlat::class)->sinkron();
+            $this->dispatch('toast', type: 'success', message: WorklistAlat::aktif()
+                ? "Worklist alat menyala: {$hasil['tampil']} order tampil di layar alat."
+                : "Worklist alat dimatikan: {$hasil['dihapus']} order dihapus dari layar alat.");
+        } catch (\Throwable $e) {
+            report($e);
+            $this->dispatch('toast', type: 'error', message: $e instanceof RequestException && $e->response->status() === 404
+                ? 'Pengaturan tersimpan, tetapi plugin worklist belum aktif di Orthanc.'
+                : 'Pengaturan tersimpan, tetapi worklist belum bisa dikirim ke Orthanc.');
+        }
+    }
+
+    /** Tes koneksi tanpa mengirim data: Mindray = SELECT 1 FROM dual, Orthanc = GET /system, DICOM Router = C-ECHO dari Orthanc. BPJS/SATUSEHAT/iDRG sengaja tanpa tes (layanan produksi). */
     #[Authorize('database-monitor.integrasi.ubah')]
     public function tes(string $grup): void
     {
+        if (in_array($grup, ['orthanc', 'dicom_router'], true)) {
+            $this->tesPacs($grup);
+
+            return;
+        }
         if ($grup !== 'mindray') {
             return;
         }
@@ -140,6 +170,31 @@ new class extends Component {
             $this->hasilTes[$grup] = ['ok' => false, 'pesan' => 'Gagal: ' . mb_substr($pesan, 0, 200)];
         } finally {
             DB::purge('oracle_mindray');
+        }
+    }
+
+    /** Memakai nilai yang TERSIMPAN. C-ECHO router tidak menguji sambungan router ke SATUSEHAT. */
+    private function tesPacs(string $grup): void
+    {
+        $orthanc = app(OrthancClient::class);
+        $mulai = microtime(true);
+        try {
+            if ($grup === 'orthanc') {
+                $rincian = 'Orthanc ' . ($orthanc->sistem()['Version'] ?? '?');
+            } else {
+                $orthanc->echo((string) config('services.dicom_router.modality'));
+                $rincian = 'router menjawab';
+            }
+            $this->hasilTes[$grup] = ['ok' => true, 'pesan' => sprintf('Tersambung: %s (%.0f ms).', $rincian, (microtime(true) - $mulai) * 1000)];
+        } catch (\Throwable $e) {
+            $status = $e instanceof RequestException ? $e->response->status() : null;
+            $this->hasilTes[$grup] = ['ok' => false, 'pesan' => 'Gagal: ' . match (true) {
+                $e instanceof ConnectionException => 'Orthanc tidak bisa dihubungi. Periksa URL dan pastikan Orthanc menyala.',
+                $status === 401 => 'username atau password Orthanc ditolak.',
+                $grup === 'dicom_router' && $status === 404 => 'nama router tidak terdaftar di Orthanc.',
+                $grup === 'dicom_router' && $status !== null => 'router tidak menjawab. Pastikan DICOM Router menyala.',
+                default => mb_substr($e->getMessage(), 0, 200),
+            }];
         }
     }
 };

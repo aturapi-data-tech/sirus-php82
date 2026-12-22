@@ -52,6 +52,8 @@ class AksesHalaman
         'casemix.kronis-rj.unduh-gabung' => ['casemix.kronis-rj'],
         'casemix.berkas-bpjs.unduh-gabung' => ['casemix', 'rj.daftar-bulanan', 'ugd.daftar-bulanan', 'ri.daftar-bulanan'],
         'master.media-display.berkas' => ['master.media-display'],
+        'pacs.viewer' => ['penunjang.pacs.studi', 'penunjang.pacs.worklist'],
+        'pacs.viewer.data' => ['penunjang.pacs.studi', 'penunjang.pacs.worklist'],
     ];
 
     /**

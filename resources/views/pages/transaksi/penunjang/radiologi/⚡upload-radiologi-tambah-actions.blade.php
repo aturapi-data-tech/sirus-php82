@@ -22,6 +22,7 @@ use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Support\NomorRadiologi;
 use App\Support\OrderRadiologiGanda;
 
@@ -501,6 +502,10 @@ new class extends Component {
             $count = count($this->selectedItems);
             $this->dispatch('toast', type: 'success', message: $count . ' pemeriksaan radiologi berhasil ditambahkan' . ($this->cito === '1' ? ' dengan status CITO.' : '.'));
             $this->dispatch('radiologi-refresh');
+            // SATUSEHAT: ServiceRequest + ACSN dikirim sekarang supaya gambar bisa dicocokkan; laporan menyusul saat TTD-E.
+            if (!AntreanSatuSehat::jadwalkanOrderRadiologi($this->source, (string) $this->selectedRefNo)) {
+                $this->dispatch('toast', type: 'warning', message: 'Order tersimpan, tapi kirim otomatis ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di kunjungan.', title: 'SATUSEHAT');
+            }
             $this->closeTambahModal();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());

@@ -9,6 +9,8 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               → StudyInstanceUID disimpan di tabel radiologi → dipakai ImagingStudyTrait
 // │ Menunjuk ke : — (bukan ke SATUSEHAT; HTTP ke server Orthanc, config services.orthanc)
 // │ Dipakai oleh: langkah radiologi RJ/UGD/RI (Kirim/*)
+// │ TIDAK DIPAKAI: sejak 2026-12-22 ImagingStudy dibuat DICOM Router dari gambar asli (App\Support\Pacs). Jangan
+// │               disambungkan lagi ke pengirim — studi akan tercatat dua kali & tidak bisa dibatalkan (10151).
 // └─────────────────────────────────────────────────────────────────────────
 
 use Illuminate\Support\Facades\DB;

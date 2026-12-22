@@ -17,6 +17,7 @@ return [
     'program' => [
         'Laboratorium',
         'Radiologi',
+        'Pacs',
         'KamarOperasi',
         'HasilPenunjang',
     ],

@@ -11,6 +11,7 @@ use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Services\SatuSehat\AntreanSatuSehat;
+use App\Services\SatuSehat\Kirim\Ri\RadiologiRi;
 use App\Services\SatuSehat\Kirim\Rj\RadiologiRj;
 use App\Services\SatuSehat\Kirim\Ugd\RadiologiUgd;
 
@@ -424,7 +425,7 @@ new class extends Component {
             return;
         }
 
-        // SATUSEHAT RJ/UGD: order yang pernah terkirim → sesudah dihapus, laporannya dicabut lewat antrean.
+        // SATUSEHAT: order yang pernah terkirim → sesudah dihapus, laporannya dicabut lewat antrean.
         $pernahTerkirim = false;
 
         try {
@@ -454,6 +455,7 @@ new class extends Component {
                     $this->appendAdminLogUGD($refNo, 'Batal Order Radiologi #' . $dtlNo, 'MR');
                 } elseif ($source === 'RI') {
                     $this->lockRIRow($refNo);
+                    $pernahTerkirim = app(RadiologiRi::class)->pernahTerkirim((string) $refNo, (string) $dtlNo);
                     DB::table('rstxn_riradiologs')->where('rirad_no', $dtlNo)->where('rihdr_no', $refNo)->delete();
                     $this->appendAdminLogRI($refNo, 'Batal Order Radiologi #' . $dtlNo, 'MR');
                 }
@@ -467,6 +469,9 @@ new class extends Component {
             }
             if ($pernahTerkirim && $source === 'UGD' && !AntreanSatuSehat::jadwalkanPemicuUgd((string) $refNo, 'bacaan-radiologi')) {
                 $this->dispatch('toast', type: 'warning', message: 'Pembatalan radiologi di SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal UGD.', title: 'SATUSEHAT');
+            }
+            if ($pernahTerkirim && $source === 'RI' && !AntreanSatuSehat::jadwalkanPemicuRi((string) $refNo, 'bacaan-radiologi')) {
+                $this->dispatch('toast', type: 'warning', message: 'Pembatalan radiologi di SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal RI.', title: 'SATUSEHAT');
             }
         } catch (\RuntimeException $exception) {
             $this->dispatch('toast', type: 'error', message: $exception->getMessage());

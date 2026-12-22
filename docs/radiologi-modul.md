@@ -8,10 +8,8 @@ Lokasi utama: `resources/views/pages/transaksi/penunjang/radiologi/`. Semua Volt
 > radiologi (`upload-radiologi`) fungsinya **Upload Hasil** (foto + PDF bacaan). "Status" di radiologi =
 > **kelengkapan upload**, bukan status pemeriksaan. Tidak ada batal, tidak ada Mindray, tidak ada etiket.
 >
-> **PACS sudah berdiri** (Orthanc, PR #33): saat kirim SATUSEHAT, foto yang sudah diupload diangkat
-> ke Orthanc lebih dulu supaya `ImagingStudy` punya StudyInstanceUID asli — lihat `docs/pacs-orthanc.md`
-> (jalankan `docs/ddl-pacs-study-uid.sql` dulu di tiap environment). Sumber hasil tetap berkas unggahan,
-> bukan modality DICOM langsung.
+> **Gambar DICOM** ditangani modul PACS (`docs/pacs-orthanc.md`): alat → Orthanc → DICOM Router, dan router yang membuat
+> `ImagingStudy`. Foto/PDF yang diunggah di sini hanya untuk dilihat di SIRUS, tidak dikirim sebagai `ImagingStudy`.
 >
 > **Tanggal di layar Upload.** Kolom "Order" = `waktu_entry`, yaitu **waktu ordernya dicatat**
 > (dari EMR RJ/UGD/RI atau tombol Tambah Pemeriksaan) — **bukan** waktu upload hasil; waktu upload

@@ -40,6 +40,18 @@ return [
         'url' => env('ORTHANC_URL', 'http://localhost:8042'),
         'user' => env('ORTHANC_USER', 'sirus'),
         'password' => env('ORTHANC_PASSWORD', ''),
+        // Worklist di layar alat (App\Support\Pacs\WorklistAlat). Butuh plugin worklist aktif di Orthanc.
+        'worklist_aktif' => (bool) env('ORTHANC_WORKLIST_AKTIF', false),
+        'modalitas_rontgen' => env('ORTHANC_MODALITAS_RONTGEN', 'DX'),
+        'aet_rontgen' => env('ORTHANC_AET_RONTGEN', ''),
+        'aet_usg' => env('ORTHANC_AET_USG', ''),
+        'aet_usg_poli' => env('ORTHANC_AET_USG_POLI', ''),
+    ],
+
+    // DICOM Router SATUSEHAT: nama node-nya di DicomModalities Orthanc. Orthanc yang mengirim, bukan SIRUS.
+    'dicom_router' => [
+        'modality' => env('DICOM_ROUTER_MODALITY', 'satusehat-router'),
+        'timeout' => (int) env('DICOM_ROUTER_TIMEOUT', 300),
     ],
 
     // Host API Mobile JKN (tanpa http:// dan port), mis. apijkn.rsimadinah.id.

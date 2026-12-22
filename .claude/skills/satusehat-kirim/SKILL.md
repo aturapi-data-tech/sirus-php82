@@ -177,7 +177,8 @@ Aturan wajib:
 | `ttd-dokter` | `rm-perencanaan-rj-actions` `stempelDrPemeriksa()` (TTD biasa + perwakilan) | condition + EMR poli + resep + allergy bila tak butuh Coding ("Tidak" = 716186003, atau alergen sudah ada) |
 | `simpan-coding` | `coding-anamnesa-rj` `save()` (anak — induk hanya kirim event) | keluhan, riwayat, alergi |
 | `hasil-lab` | `daftar-laborat-actions` status H, hanya `status_rjri = RJ` | lab |
-| `bacaan-radiologi` | `upload-radiologi-bacaan-actions` generate/upload, hanya sumber RJ | radiologi |
+| `order-radiologi` | Kirim Order di EMR RJ/UGD/RI + Tambah Order di layar radiologi → `jadwalkanOrderRadiologi()` | radiologi (belum TTD-E = ServiceRequest + ACSN saja) |
+| `bacaan-radiologi` | `upload-radiologi-bacaan-actions` generate/upload, hanya sumber RJ | radiologi (Observation, DiagnosticReport) |
 | `telaah-resep` | `antrian-apotek-rj-actions` `ttdTelaahResep()` | telaah-resep |
 | `obat-diserahkan` | `task-id-apotek-actions` TaskId7 baru | resep (pengaman) → dispense +30 dtk |
 

@@ -86,6 +86,8 @@ final class KatalogIntegrasi
                     'satusehat.igd_location_id' => ['label' => 'Location ID IGD', 'env' => 'SATUSEHAT_IGD_LOCATION_ID', 'tipe' => 'teks',
                         'ket' => 'Kosong = UUID lokasi IGD bawaan di kode.'],
                     'satusehat.ssrme_url' => ['label' => 'URL Rekam Medis Nasional (SSRME)', 'env' => 'SATUSEHAT_SSRME_URL', 'tipe' => 'url'],
+                    'satusehat.antrean_redis' => ['label' => 'Kirim otomatis', 'env' => 'SATUSEHAT_QUEUE_REDIS', 'tipe' => 'bool',
+                        'ket' => 'Satu saklar untuk semua kiriman otomatis SATUSEHAT; butuh Redis dan Horizon menyala. Mati = kirim lewat tombol, dan yang terlewat selama mati tidak menyusul sendiri.'],
                 ],
             ],
             'idrg' => [
@@ -124,10 +126,27 @@ final class KatalogIntegrasi
             'orthanc' => [
                 'judul' => 'PACS Orthanc',
                 'ket' => 'Server gambar radiologi (ImagingStudy SATUSEHAT).',
+                'tes' => 'orthanc',
                 'kolom' => [
                     'services.orthanc.url' => ['label' => 'URL', 'env' => 'ORTHANC_URL', 'tipe' => 'url'],
                     'services.orthanc.user' => ['label' => 'Username', 'env' => 'ORTHANC_USER', 'tipe' => 'teks'],
                     'services.orthanc.password' => ['label' => 'Password', 'env' => 'ORTHANC_PASSWORD', 'tipe' => 'rahasia'],
+                    'services.orthanc.worklist_aktif' => ['label' => 'Tampilkan order di layar alat (worklist)', 'env' => 'ORTHANC_WORKLIST_AKTIF', 'tipe' => 'bool',
+                        'ket' => 'Order yang belum difoto dikirim ke Orthanc tiap menit, supaya petugas tinggal memilih pasien di alat. Plugin worklist Orthanc harus aktif.'],
+                    'services.orthanc.modalitas_rontgen' => ['label' => 'Kode alat rontgen', 'env' => 'ORTHANC_MODALITAS_RONTGEN', 'tipe' => 'teks',
+                        'ket' => 'DX atau CR, tanyakan ke vendor alat. Salah kode = daftar di alat kosong.'],
+                    'services.orthanc.aet_rontgen' => ['label' => 'AE Title alat rontgen', 'env' => 'ORTHANC_AET_RONTGEN', 'tipe' => 'teks', 'ket' => 'Dari vendor alat. Bila kosong, alat yang menyaring dengan AE Title akan mendapat daftar kosong.'],
+                    'services.orthanc.aet_usg' => ['label' => 'AE Title alat USG', 'env' => 'ORTHANC_AET_USG', 'tipe' => 'teks', 'ket' => 'Dari vendor alat. Bila kosong, alat yang menyaring dengan AE Title akan mendapat daftar kosong.'],
+                    'services.orthanc.aet_usg_poli' => ['label' => 'AE Title alat USG poli kandungan', 'env' => 'ORTHANC_AET_USG_POLI', 'tipe' => 'teks', 'ket' => 'Dari vendor alat. Harus berbeda dengan USG radiologi, supaya pasien poli hanya muncul di alat poli.'],
+                ],
+            ],
+            'dicom_router' => [
+                'judul' => 'DICOM Router SATUSEHAT',
+                'ket' => 'Penerus gambar radiologi ke SATUSEHAT. Alamat router dan kredensial SATUSEHAT-nya diatur di server (Orthanc dan router.conf), bukan di sini.',
+                'tes' => 'dicom_router',
+                'kolom' => [
+                    'services.dicom_router.modality' => ['label' => 'Nama router di Orthanc', 'env' => 'DICOM_ROUTER_MODALITY', 'tipe' => 'teks', 'ket' => 'Harus sama dengan nama di DicomModalities Orthanc.'],
+                    'services.dicom_router.timeout' => ['label' => 'Batas waktu kirim (detik)', 'env' => 'DICOM_ROUTER_TIMEOUT', 'tipe' => 'angka'],
                 ],
             ],
             'mindray' => [
