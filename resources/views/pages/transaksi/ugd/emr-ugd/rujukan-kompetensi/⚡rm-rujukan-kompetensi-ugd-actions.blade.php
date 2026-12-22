@@ -406,7 +406,12 @@ new class extends Component {
         if ($this->isFormLocked) {
             return;
         }
-        $this->formRujukan['kodeSpesialis'] = $this->kodeBpjsDariPayloadPoli($payload);
+        $this->formRujukan['kodeSpesialis'] = (string) ($payload['kode_spesialis'] ?? '');
+        // Spesialis ganti = kandidat lama milik spesialis lama; petugas harus mencari ulang.
+        $this->formRujukan['kandidatList'] = [];
+        $this->formRujukan['kandidatIdx'] = null;
+        $this->formRujukan['idFaskesRujukan'] = '';
+        $this->infoKandidat = '';
     }
 
     #[On('lov.selected.rujukanRajalPoliUGD')]
@@ -415,59 +420,7 @@ new class extends Component {
         if ($this->isFormLocked) {
             return;
         }
-        $this->formRujukan['poliRujukan'] = $this->kodeBpjsDariPayloadPoli($payload);
-    }
-
-    /**
-     * Tolak poli yang belum dipetakan ke BPJS — kalau dibiarkan lolos, kolomnya
-     * terisi string kosong dan rujukan ditolak jauh di belakang tanpa petunjuk.
-     */
-    private function kodeBpjsDariPayloadPoli(?array $payload): string
-    {
-        if ($payload === null) {
-            return '';
-        }
-
-        $kodeBpjs = strtoupper(trim((string) ($payload['kd_poli_bpjs'] ?? '')));
-        if ($kodeBpjs === '') {
-            $this->dispatch('toast', type: 'error',
-                message: 'Poli "' . ($payload['poli_desc'] ?? '-') . '" belum punya Kode BPJS di Master Poli, jadi belum bisa dipakai untuk rujukan.');
-            return '';
-        }
-
-        return $kodeBpjs;
-    }
-
-    /**
-     * Kebalikannya: form menyimpan kode BPJS, sedangkan lov-poli minta poli_id.
-     * Mengembalikan null bila kodenya tak ada di master (mis. data lama) —
-     * LOV tampil kosong, tapi kodenya tetap ditampilkan di bawah kolom.
-     */
-    private function poliIdDariKodeBpjs(string $kodeBpjs): ?string
-    {
-        $kodeBpjs = strtoupper(trim($kodeBpjs));
-        if ($kodeBpjs === '') {
-            return null;
-        }
-
-        $poliId = DB::table('rsmst_polis')
-            ->whereRaw('UPPER(TRIM(kd_poli_bpjs)) = ?', [$kodeBpjs])
-            ->value('poli_id');
-
-        return $poliId === null ? null : (string) $poliId;
-    }
-
-    // Dibaca dari blade sebagai $this->poliIdSpesialis / $this->poliIdPoliRujukan.
-    // Sengaja BUKAN #[Computed]: nilainya harus ikut berubah begitu handler LOV
-    // menulis ulang formRujukan di request yang sama.
-    public function getPoliIdSpesialisProperty(): ?string
-    {
-        return $this->poliIdDariKodeBpjs((string) ($this->formRujukan['kodeSpesialis'] ?? ''));
-    }
-
-    public function getPoliIdPoliRujukanProperty(): ?string
-    {
-        return $this->poliIdDariKodeBpjs((string) ($this->formRujukan['poliRujukan'] ?? ''));
+        $this->formRujukan['poliRujukan'] = (string) ($payload['kode_spesialis'] ?? '');
     }
 
     private function setDiagnosaRujukan(string $kodeDiagnosa, string $diagnosaDesc): void
@@ -1299,10 +1252,10 @@ new class extends Component {
                 </div>
 
                 <div>
-                    <livewire:lov.poli.lov-poli label="Kode Spesialis (poli BPJS)"
+                    <livewire:lov.spesialis-bpjs.lov-spesialis-bpjs label="Kode Spesialis (daftar BPJS)"
                         target="rujukanRajalSpesialisUGD"
-                        :initialPoliId="$this->poliIdSpesialis" :disabled="$isFormLocked"
-                        wire:key="lov-poli-spesialis-rajal-ugd-{{ $rjNo }}" />
+                        :initialKodeSpesialis="$formRujukan['kodeSpesialis']" :disabled="$isFormLocked"
+                        wire:key="lov-spesialis-bpjs-rajal-ugd-{{ $rjNo }}" />
                     <p class="mt-1 text-sm text-body dark:text-gray-300">
                         Spesialis yang dicari di RS tujuan.
                         @if (filled($formRujukan['kodeSpesialis']))
@@ -1424,11 +1377,11 @@ new class extends Component {
             <x-rujukan-kompetensi.identitas-kiriman :noSep="$this->nomorSep()" :encounterId="$this->encounterUuid()" />
             <div class="grid grid-cols-1 gap-3">
                 <div>
-                    <livewire:lov.poli.lov-poli label="Poli Rujukan (opsional)"
+                    <livewire:lov.spesialis-bpjs.lov-spesialis-bpjs label="Poli Rujukan (opsional)"
                         placeholder="kosongkan = sama dengan Kode Spesialis"
                         target="rujukanRajalPoliUGD"
-                        :initialPoliId="$this->poliIdPoliRujukan" :disabled="$isFormLocked"
-                        wire:key="lov-poli-poli-rujukan-kompetensi-ugd-{{ $rjNo }}" />
+                        :initialKodeSpesialis="$formRujukan['poliRujukan']" :disabled="$isFormLocked"
+                        wire:key="lov-spesialis-bpjs-poli-rujukan-ugd-{{ $rjNo }}" />
                     <p class="mt-1 text-sm text-body dark:text-gray-300">
                         Kosongkan bila sama dengan Kode Spesialis.
                         @if (filled($formRujukan['poliRujukan']))

@@ -10,6 +10,7 @@ use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Support\Options\RujukanKompetensiOptions;
+use App\Support\Options\SpesialisBpjsOptions;
 use App\Http\Traits\SATUSEHAT\SatuSehatRujukanTrait;
 
 /**
@@ -192,14 +193,14 @@ new class extends Component {
         }
     }
 
-    /** Kode poli BPJS 3 huruf → nama poli lokal (rsmst_polis.kd_poli_bpjs); tak ketemu → kodenya. */
+    /** Kode BPJS → nama poli lokal (rsmst_polis.kd_poli_bpjs); RS tak punya polinya → nama di daftar BPJS → kodenya. */
     private function namaPoliBpjs(string $kode): string
     {
         $kode = trim($kode);
         if ($kode === '') {
             return '';
         }
-        $nama = DB::table('rsmst_polis')->where('kd_poli_bpjs', $kode)->value('poli_desc');
+        $nama = DB::table('rsmst_polis')->where('kd_poli_bpjs', $kode)->value('poli_desc') ?: SpesialisBpjsOptions::nama($kode);
 
         return $nama ? trim((string) $nama) . " ({$kode})" : $kode;
     }
