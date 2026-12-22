@@ -156,7 +156,7 @@ new class extends Component {
                 'pages.components.sistem.pemantauan-suhu-ruang-server.cetak-pemantauan-suhu-ruang-server-print',
                 ['data' => [
                     'periode' => $this->periode,
-                    'periodeLabel' => Carbon::createFromFormat('m/Y', $this->periode)->translatedFormat('F Y'),
+                    'periodeLabel' => Carbon::createFromFormat('!m/Y', $this->periode)->translatedFormat('F Y'),
                     'catatanList' => $catatanList,
                     'rekap' => $this->rekapSuhu($catatanList),
                     'tglCetak' => Carbon::now(config('app.timezone'))->translatedFormat('d F Y'),

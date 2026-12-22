@@ -220,7 +220,7 @@ new class extends Component {
         }
 
         try {
-            $d = Carbon::createFromFormat('m/Y', trim($this->filterBulan))->startOfMonth();
+            $d = Carbon::createFromFormat('!m/Y', trim($this->filterBulan))->startOfMonth();
         } catch (\Exception $e) {
             $d = Carbon::now()->startOfMonth();
         }
@@ -447,35 +447,7 @@ new class extends Component {
                     </div>
 
                     {{-- MODE FILTER: Bulanan / Harian --}}
-                    <div class="w-full sm:w-auto">
-                        <x-input-label value="Mode" />
-                        <div class="inline-flex mt-1 rounded-lg overflow-hidden border border-gray-300 dark:border-gray-600">
-                            <button type="button" wire:click="$set('filterMode', 'bulanan')"
-                                class="px-3 py-1.5 text-xs font-medium transition-colors
-                                    {{ $filterMode === 'bulanan' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
-                                Bulanan
-                            </button>
-                            <button type="button" wire:click="$set('filterMode', 'harian')"
-                                class="px-3 py-1.5 text-xs font-medium transition-colors border-l border-gray-300 dark:border-gray-600
-                                    {{ $filterMode === 'harian' ? 'bg-brand text-white dark:bg-brand-lime dark:text-gray-900' : 'bg-canvas text-muted hover:bg-surface-soft dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700' }}">
-                                Harian
-                            </button>
-                        </div>
-                    </div>
-
-                    @if ($filterMode === 'bulanan')
-                        <div class="w-full sm:w-auto">
-                            <x-input-label value="Bulan Pulang" />
-                            <x-text-input type="text" wire:model.live.debounce.500ms="filterBulan"
-                                class="block w-full mt-1 sm:w-36" placeholder="mm/yyyy" maxlength="7" />
-                        </div>
-                    @else
-                        <div class="w-full sm:w-auto">
-                            <x-input-label value="Tanggal Pulang" />
-                            <x-text-input type="text" wire:model.live.debounce.500ms="filterTanggal"
-                                class="block w-full mt-1 sm:w-44" placeholder="dd/mm/yyyy" maxlength="10" />
-                        </div>
-                    @endif
+                    <x-filter-periode :mode="$filterMode" labelBulan="Bulan Pulang" labelTanggal="Tanggal Pulang" />
 
                     <div class="w-full sm:w-auto">
                         <x-input-label value="Status" />

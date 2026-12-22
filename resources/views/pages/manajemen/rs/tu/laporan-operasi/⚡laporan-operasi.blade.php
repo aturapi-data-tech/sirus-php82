@@ -77,7 +77,7 @@ new class extends Component
         }
 
         try {
-            $awal = Carbon::createFromFormat('m/Y', $teks)->startOfMonth();
+            $awal = Carbon::createFromFormat('!m/Y', $teks)->startOfMonth();
         } catch (\Throwable) {
             return null;
         }

@@ -25,7 +25,7 @@ new class extends Component {
     private function dateRange(): array
     {
         try {
-            $d = Carbon::createFromFormat('m/Y', trim($this->filterBulan))->startOfMonth();
+            $d = Carbon::createFromFormat('!m/Y', trim($this->filterBulan))->startOfMonth();
         } catch (\Exception $e) {
             $d = Carbon::now()->startOfMonth();
         }
