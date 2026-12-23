@@ -61,12 +61,16 @@ final class RujukanKelompokLayanan
             return ['kodeList' => [], 'pesan' => 'Saran kelompok dari BPJS gagal dimuat ' . self::ringkasPesan($respon) . ' — pilih manual.'];
         }
 
-        $kodeList = collect(self::bacaDaftar($respon))
-            ->map(fn($kelompok) => RujukanKompetensiOptions::KODE_SATUSEHAT_DARI_ID_BPJS[(int) $kelompok['id']] ?? null)
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        $kelompokList = self::bacaDaftar($respon);
+        $kodePerKelompok = array_map(fn($kelompok) => RujukanKompetensiOptions::kodeSatuSehatDariKelompokBpjs($kelompok['id'], $kelompok['nama']), $kelompokList);
+
+        // Satu saja tak cocok = tabel sudah tertinggal, jadi tidak ada yang disarankan (saran tunggal terisi otomatis di panel).
+        if (in_array(null, $kodePerKelompok, true)) {
+            $kelompokBpjs = implode(', ', array_map(fn($kelompok) => "{$kelompok['id']} = {$kelompok['nama']}", $kelompokList));
+
+            return ['kodeList' => [], 'pesan' => "Nomor kelompok BPJS berubah ({$kelompokBpjs}) — pilih manual dan laporkan ke Tim IT."];
+        }
+        $kodeList = array_values(array_unique($kodePerKelompok));
 
         return [
             'kodeList' => $kodeList,
