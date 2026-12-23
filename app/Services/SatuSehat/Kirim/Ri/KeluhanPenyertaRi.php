@@ -48,9 +48,15 @@ class KeluhanPenyertaRi extends LangkahKirim
         return 'Keluhan lain yang menyertai (SNOMED CT), opsional.';
     }
 
+    /** Ber-sidik per item (kirimPerItem): isi berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['keluhanPenyertaIds'];
+        return ['keluhanPenyertaIds', 'keluhanPenyertaSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -65,46 +71,31 @@ class KeluhanPenyertaRi extends LangkahKirim
         }
 
         $keluhanPenyertaIds = (array) $konteks->satuSehat('keluhanPenyertaIds', []);
-        $belumTerkirimList = array_filter($snomedList, fn($snomedKeluhanPenyerta) => !isset($keluhanPenyertaIds[$snomedKeluhanPenyerta['snomedCode'] ?? '']));
-        if ($belumTerkirimList === []) {
-            return HasilKirim::sudahTerkirim('Semua kode keluhan penyerta sudah pernah dikirim.');
-        }
 
         $ihsPasien = $this->sumberDataRi->ihsPasien($dataKunjunganRi) ?: throw new \DomainException('Patient IHS Number kosong.');
         // DPJP boleh kosong (sama dengan kartu lama): builder yang memutuskan.
         $ihsDpjp = $this->sumberDataRi->ihsDokter($dataKunjunganRi);
         $waktuIso = $this->sumberDataRi->tanggal((string) ($dataKunjunganRi['entryDate'] ?? ''), 'Tanggal masuk rawat inap (entry_date)')->toIso8601String();
 
-        $gagalList = [];
-        foreach ($belumTerkirimList as $snomedKeluhanPenyerta) {
-            $namaKeluhan = KeluhanPenyerta::namaBaris($snomedKeluhanPenyerta);
-            try {
-                $responsKeluhanPenyerta = $this->createAdditionalComplaint([
-                    'patientId'      => $ihsPasien,
-                    'encounterId'    => $encounterId,
-                    'snomedCode'     => $snomedKeluhanPenyerta['snomedCode'],
-                    'snomedDisplay'  => $snomedKeluhanPenyerta['snomedDisplayEn'] ?? '',
-                    'teks'           => $snomedKeluhanPenyerta['snomedDisplayId'] ?? '',
-                    'waktuIso'       => $waktuIso,
-                    'practitionerId' => $ihsDpjp,
-                ]);
-                if (empty($responsKeluhanPenyerta['id'])) {
-                    $gagalList[] = $namaKeluhan . ' (respons tanpa id)';
-                    continue;
-                }
-                $keluhanPenyertaIds[$snomedKeluhanPenyerta['snomedCode']] = $responsKeluhanPenyerta['id'];
-            } catch (\Throwable $exception) {
-                // Per kode: satu yang gagal tidak menghanguskan yang sudah berhasil.
-                $gagalList[] = $namaKeluhan . ' (' . $this->ringkasGalat($exception) . ')';
-            }
+        // Per item, ber-sidik (kirimPerItem): item baru → POST, isi berubah → PUT ke id yang sama, sama → dilewati.
+        $payloadKeluhanPenyertaPerKunci = [];
+        foreach ($snomedList as $snomedKeluhanPenyerta) {
+            $payloadKeluhanPenyertaPerKunci[(string) $snomedKeluhanPenyerta['snomedCode']] = [
+                'patientId'      => $ihsPasien,
+                'encounterId'    => $encounterId,
+                'snomedCode'     => $snomedKeluhanPenyerta['snomedCode'],
+                'snomedDisplay'  => $snomedKeluhanPenyerta['snomedDisplayEn'] ?? '',
+                'teks'           => $snomedKeluhanPenyerta['snomedDisplayId'] ?? '',
+                'waktuIso'       => $waktuIso,
+                'practitionerId' => $ihsDpjp,
+            ];
         }
+        $hasilKirimKeluhanPenyerta = $this->kirimPerItem($keluhanPenyertaIds, $payloadKeluhanPenyertaPerKunci,
+            fn(array $payloadKeluhanPenyerta) => (string) ($this->createAdditionalComplaint($payloadKeluhanPenyerta)['id'] ?? ''),
+            fn(array $idKeluhanPenyertaPerKunci, array $sidikKeluhanPenyertaPerKunci) => $konteks->simpan(['keluhanPenyertaIds' => $idKeluhanPenyertaPerKunci, 'keluhanPenyertaSidik' => $sidikKeluhanPenyertaPerKunci]),
+            (array) $konteks->satuSehat('keluhanPenyertaSidik', []));
 
-        // Yang berhasil tetap disimpan walau sebagian gagal — kirim ulang tak menggandakan.
-        $konteks->simpan(['keluhanPenyertaIds' => $keluhanPenyertaIds]);
-
-        return $gagalList === []
-            ? HasilKirim::sukses('Keluhan penyerta berhasil dikirim (' . count($keluhanPenyertaIds) . ' kode).')
-            : HasilKirim::gagalSementara('Sebagian keluhan penyerta gagal: ' . implode('; ', $gagalList));
+        return $this->hasilKirimBanyakItem($hasilKirimKeluhanPenyerta, 'Keluhan penyerta', 'kode');
     }
 
     public function teksPratinjauKosong(): string

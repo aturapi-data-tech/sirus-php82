@@ -52,17 +52,20 @@ class TelaahResepUgd extends LangkahKirim
         return 'Pengkajian resep apoteker — kuesioner baku SATUSEHAT Q0007.';
     }
 
+    /** Ber-sidik (kirimSatuResourceBerSidik): isi EMR berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['telaahResepQuestionnaireId'];
+        return ['telaahResepQuestionnaireId', 'telaahResepSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        if (!empty($konteks->satuSehat('telaahResepQuestionnaireId'))) {
-            return HasilKirim::sudahTerkirim('Telaah resep sudah pernah dikirim.');
-        }
 
         $dataKunjunganUgd = $konteks->dataKunjungan;
         $telaahResep = $dataKunjunganUgd['telaahResep'] ?? [];
@@ -97,7 +100,7 @@ class TelaahResepUgd extends LangkahKirim
         // Butir 4 menunjuk resep yang dikaji; hanya disertakan bila MedicationRequest memang sudah terbit.
         $medicationRequestId = (string) (collect($konteks->satuSehat('medicationRequestIds', []))->first() ?? '');
 
-        $responsQuestionnaireResponse = $this->createQuestionnaireResponse([
+        $statusKirimTelaahResep = $this->kirimSatuResourceBerSidik((string) $konteks->satuSehat('telaahResepQuestionnaireId', ''), $konteks->satuSehat('telaahResepSidik'), [
             'questionnaire' => E04QuestionnaireResponseQ0007::CANONICAL,
             'patientId'     => $ihsPasien,
             'patientName'   => (string) ($dataKunjunganUgd['regName'] ?? ''),
@@ -106,15 +109,18 @@ class TelaahResepUgd extends LangkahKirim
             'authorName'    => $namaApoteker,
             'authored'      => $this->waktuTelaah($telaahResep, $dataKunjunganUgd)->toIso8601String(),
             'item'          => E04QuestionnaireResponseQ0007::item($telaahResep, $medicationRequestId ?: null),
-        ]);
-        $questionnaireResponseId = (string) ($responsQuestionnaireResponse['id'] ?? '')
-            ?: throw new \RuntimeException('SATUSEHAT tidak mengembalikan id QuestionnaireResponse.');
-
-        $konteks->simpan(['telaahResepQuestionnaireId' => $questionnaireResponseId]);
+        ],
+            fn(array $payloadTelaahResep) => $this->createQuestionnaireResponse($payloadTelaahResep),
+            fn(string $idTelaahResep, string $sidikTelaahResep) => $konteks->simpan(['telaahResepQuestionnaireId' => $idTelaahResep, 'telaahResepSidik' => $sidikTelaahResep]));
+        if ($statusKirimTelaahResep === 'sama') {
+            return HasilKirim::sudahTerkirim('Telaah resep sudah terkirim, tidak ada perubahan.');
+        }
+        // Resep yang terbit belakangan mengubah butir "resep yang dikaji" → sidik berubah → telaah di-PUT dengan rujukannya.
+        $pesanHasilKirimTelaahResep = $statusKirimTelaahResep === 'diperbarui' ? 'Telaah resep diperbarui di SATUSEHAT (data EMR berubah).' : 'Telaah resep terkirim.';
 
         return $medicationRequestId === ''
-            ? HasilKirim::peringatan('Telaah resep terkirim. Resep belum terkirim, jadi butir "resep yang dikaji" dilewati.')
-            : HasilKirim::sukses('Telaah resep terkirim.');
+            ? HasilKirim::peringatan($pesanHasilKirimTelaahResep . ' Resep belum terkirim, jadi butir "resep yang dikaji" dilewati.')
+            : HasilKirim::sukses($pesanHasilKirimTelaahResep);
     }
 
     public function teksPratinjauKosong(): string

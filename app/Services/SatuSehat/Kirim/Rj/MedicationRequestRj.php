@@ -58,7 +58,7 @@ class MedicationRequestRj extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['medicationRequestIds', 'medicationRequestItems', 'medicationRequestIdPerItem'];
+        return ['medicationRequestIds', 'medicationRequestItems', 'medicationRequestIdPerItem', 'medicationRequestSidikPerItem'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -113,23 +113,34 @@ class MedicationRequestRj extends LangkahKirim
 
         $hasilPerItem = $this->kirimPerItem($petaIdMedicationRequestPerItem, $itemPerKunci,
             function (array $itemResep, string $kunciItem) use ($payloadBersama, &$itemTersimpanList): string {
+                // Dipanggil lewat perbaruiLewat() = update (PUT) item yang sudah terkirim.
+                $sedangPerbaruiResep = $this->idPerbaruiSatuSehat !== null;
                 $responsMedicationRequest = $this->createMedicationRequest($payloadBersama + $itemResep['payload']);
                 $idSatuSehat = (string) ($responsMedicationRequest['id'] ?? '');
                 if ($idSatuSehat !== '') {
                     // Peta eksplisit untuk MedicationDispense: tanpa ini dispense harus menebak pasangan
                     // resepnya lewat urutan daftar.
-                    $itemTersimpanList[] = ['id' => $idSatuSehat] + $itemResep['ringkas'];
+                    $itemResepTersimpanBaru = ['id' => $idSatuSehat] + $itemResep['ringkas'];
+                    if ($sedangPerbaruiResep) {
+                        // Update: ganti ringkasan item yang sama — jangan menambah baris kembar untuk dispense.
+                        $itemTersimpanList = array_map(fn($itemResepTersimpanLama) => ($itemResepTersimpanLama['id'] ?? '') === $idSatuSehat ? $itemResepTersimpanBaru : $itemResepTersimpanLama, $itemTersimpanList);
+                    } else {
+                        $itemTersimpanList[] = $itemResepTersimpanBaru;
+                    }
                 }
 
                 return $idSatuSehat;
             },
-            function (array $petaIdMedicationRequestPerItem) use ($konteks, &$itemTersimpanList): void {
+            function (array $petaIdMedicationRequestPerItem, array $sidikResepPerItem) use ($konteks, &$itemTersimpanList): void {
                 $konteks->simpan([
+                    'medicationRequestSidikPerItem' => $sidikResepPerItem,
                     'medicationRequestIdPerItem' => $petaIdMedicationRequestPerItem,
                     'medicationRequestIds' => array_values($petaIdMedicationRequestPerItem),
                     'medicationRequestItems' => $itemTersimpanList,
                 ]);
-            });
+            },
+            // Sidik per item: jumlah/signa/aturan pakai berubah sesudah terkirim → PUT ke MedicationRequest yang sama.
+            (array) $konteks->satuSehat('medicationRequestSidikPerItem', []));
 
         // Yang tak terkirim WAJIB dilaporkan — lihat catatan App\Support\EresepJson.
         $catatanList = [];
@@ -144,7 +155,7 @@ class MedicationRequestRj extends LangkahKirim
         }
         $catatanHasilKirim = $catatanList === [] ? '' : ' ' . implode(' ', $catatanList);
 
-        if ($hasilPerItem['jumlahBaru'] === 0) {
+        if ($hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'] === 0) {
             if ($hasilPerItem['tanpaIdList'] !== []) {
                 throw new \RuntimeException('SATUSEHAT tidak mengembalikan id MedicationRequest.' . $catatanHasilKirim);
             }
@@ -152,7 +163,7 @@ class MedicationRequestRj extends LangkahKirim
             return HasilKirim::sudahTerkirim('Semua obat di resep sudah terkirim.' . $catatanHasilKirim);
         }
 
-        return HasilKirim::sukses('Resep obat berhasil dikirim (' . $hasilPerItem['jumlahBaru'] . ' item baru, '
+        return HasilKirim::sukses('Resep obat berhasil dikirim (' . $hasilPerItem['jumlahBaru'] . ' item baru, ' . $hasilPerItem['jumlahDiperbarui'] . ' diperbarui, '
             . count($hasilPerItem['petaId']) . ' total).' . $catatanHasilKirim);
     }
 

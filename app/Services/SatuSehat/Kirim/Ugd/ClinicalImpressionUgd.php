@@ -45,17 +45,20 @@ class ClinicalImpressionUgd extends LangkahKirim
         return 'Impresi klinik (ringkasan diagnosa).';
     }
 
+    /** Ber-sidik (kirimSatuResourceBerSidik): isi EMR berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['clinicalImpressionId'];
+        return ['clinicalImpressionId', 'clinicalImpressionSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        if (!empty($konteks->satuSehat('clinicalImpressionId'))) {
-            return HasilKirim::sudahTerkirim('Impresi klinik sudah pernah dikirim.');
-        }
 
         $dataKunjunganUgd = $konteks->dataKunjungan;
         $ihsPasien = $this->sumberDataUgd->ihsPasien($dataKunjunganUgd) ?: throw new \DomainException('Patient IHS Number kosong.');
@@ -67,7 +70,7 @@ class ClinicalImpressionUgd extends LangkahKirim
         }
         $waktuMasukUgdIso = $this->sumberDataUgd->tanggal((string) ($dataKunjunganUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)')->toIso8601String();
 
-        $responsClinicalImpression = $this->createClinicalImpression([
+        $statusKirimImpresiKlinik = $this->kirimSatuResourceBerSidik((string) $konteks->satuSehat('clinicalImpressionId', ''), $konteks->satuSehat('clinicalImpressionSidik'), [
             'patientId'   => $ihsPasien,
             'encounterId' => $encounterId,
             'assessorId'  => $ihsDokter,
@@ -77,13 +80,11 @@ class ClinicalImpressionUgd extends LangkahKirim
             // Playbook IGD 14 (pola RJ): tanggal = waktu kunjungan, problem = keluhan utama.
             'date'        => $waktuMasukUgdIso,
             'problemIds'  => array_filter([$konteks->satuSehat('chiefComplaintId')]),
-        ]);
-        $clinicalImpressionId = (string) ($responsClinicalImpression['id'] ?? '')
-            ?: throw new \RuntimeException('Impresi klinik gagal: respons tanpa id.');
+        ],
+            fn(array $payloadImpresiKlinik) => $this->createClinicalImpression($payloadImpresiKlinik),
+            fn(string $idImpresiKlinik, string $sidikImpresiKlinik) => $konteks->simpan(['clinicalImpressionId' => $idImpresiKlinik, 'clinicalImpressionSidik' => $sidikImpresiKlinik]));
 
-        $konteks->simpan(['clinicalImpressionId' => $clinicalImpressionId]);
-
-        return HasilKirim::sukses('Impresi klinik berhasil dikirim.');
+        return $this->hasilKirimSatuResource($statusKirimImpresiKlinik, 'Impresi klinik');
     }
 
     public function teksPratinjauKosong(): string

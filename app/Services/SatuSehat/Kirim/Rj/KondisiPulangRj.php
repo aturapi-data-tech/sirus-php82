@@ -44,17 +44,20 @@ class KondisiPulangRj extends LangkahKirim
         return 'Kondisi saat meninggalkan fasyankes (SNOMED CT), wajib.';
     }
 
+    /** Ber-sidik (kirimSatuResourceBerSidik): isi EMR berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['kondisiPulangId'];
+        return ['kondisiPulangId', 'kondisiPulangSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        if (!empty($konteks->satuSehat('kondisiPulangId'))) {
-            return HasilKirim::sudahTerkirim('Kondisi pulang sudah pernah dikirim.');
-        }
 
         $dataKunjunganRj = $konteks->dataKunjungan;
         $labelKondisi = $this->labelKondisi($dataKunjunganRj);
@@ -68,7 +71,7 @@ class KondisiPulangRj extends LangkahKirim
         $waktuSelesai = trim((string) ($taskIdPelayanan['taskId7'] ?? '')) ?: trim((string) ($taskIdPelayanan['taskId5'] ?? ''))
             ?: (string) ($dataKunjunganRj['rjDate'] ?? '');
 
-        $responsKondisiPulang = $this->createKondisiPulang([
+        $statusKirimKondisiPulang = $this->kirimSatuResourceBerSidik((string) $konteks->satuSehat('kondisiPulangId', ''), $konteks->satuSehat('kondisiPulangSidik'), [
             'patientId'      => $ihsPasien,
             'encounterId'    => $encounterId,
             'snomedCode'     => $kodeKondisi['code'],
@@ -76,12 +79,11 @@ class KondisiPulangRj extends LangkahKirim
             'teks'           => $labelKondisi,
             'waktuIso'       => $this->sumberDataRj->tanggal($waktuSelesai, 'Jam selesai layanan')->toIso8601String(),
             'practitionerId' => $this->sumberDataRj->ihsDokter($dataKunjunganRj),
-        ]);
-        $kondisiPulangId = (string) ($responsKondisiPulang['id'] ?? '') ?: throw new \RuntimeException('Kondisi pulang gagal: respons tanpa id.');
+        ],
+            fn(array $payloadKondisiPulang) => $this->createKondisiPulang($payloadKondisiPulang),
+            fn(string $idKondisiPulang, string $sidikKondisiPulang) => $konteks->simpan(['kondisiPulangId' => $idKondisiPulang, 'kondisiPulangSidik' => $sidikKondisiPulang]));
 
-        $konteks->simpan(['kondisiPulangId' => $kondisiPulangId]);
-
-        return HasilKirim::sukses('Kondisi pulang berhasil dikirim.');
+        return $this->hasilKirimSatuResource($statusKirimKondisiPulang, 'Kondisi pulang');
     }
 
     public function teksPratinjauKosong(): string

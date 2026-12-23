@@ -64,7 +64,7 @@ class MedicationDispenseUgd extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['medicationDispenseIds', 'medicationDispenseIdPerResep'];
+        return ['medicationDispenseIds', 'medicationDispenseIdPerResep', 'medicationDispenseSidikPerResep'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -123,7 +123,10 @@ class MedicationDispenseUgd extends LangkahKirim
                     continue;
                 }
             }
-            $itemPerKunci[(string) $itemResep['id']] = ['indeks' => $urutanItemResep, 'itemResep' => $itemResep, 'adalahRacikan' => $adalahRacikan];
+            // jam & takar ikut di item supaya sidik menangkap perubahannya (koreksi jam apotek / takar master obat).
+            $itemPerKunci[(string) $itemResep['id']] = ['indeks' => $urutanItemResep, 'itemResep' => $itemResep, 'adalahRacikan' => $adalahRacikan,
+                'jamSiap' => $jamSiapIso, 'jamSerah' => $jamSerahIso,
+                'takar' => $adalahRacikan ? $racikanPerNomor[$itemResep['kunci']]['takar'] : ($takarPerProductId[$itemResep['kunci']] ?? '')];
         }
 
         $hasilPerItem = $this->kirimPerItem($petaIdDispensePerResep, $itemPerKunci,
@@ -156,11 +159,14 @@ class MedicationDispenseUgd extends LangkahKirim
 
                 return (string) ($responsMedicationDispense['id'] ?? '');
             },
-            fn(array $petaIdDispensePerResep) => $konteks->simpan(['medicationDispenseIdPerResep' => $petaIdDispensePerResep, 'medicationDispenseIds' => array_values($petaIdDispensePerResep)]));
+            fn(array $petaIdDispensePerResep, array $sidikPenyerahanObatPerResep) => $konteks->simpan(['medicationDispenseIdPerResep' => $petaIdDispensePerResep,
+                'medicationDispenseIds' => array_values($petaIdDispensePerResep), 'medicationDispenseSidikPerResep' => $sidikPenyerahanObatPerResep]),
+            // Sidik per resep: jumlah/obat/jam berubah sesudah diserahkan → PUT ke MedicationDispense yang sama.
+            (array) $konteks->satuSehat('medicationDispenseSidikPerResep', []));
 
         $catatanHasilKirim = ($dilewatiList !== [] ? ' Dilewati: ' . implode(', ', $dilewatiList) . '.' : '')
             . ($hasilPerItem['tanpaIdList'] !== [] ? ' ' . count($hasilPerItem['tanpaIdList']) . ' obat dijawab SATUSEHAT tanpa id — dicoba lagi pada kiriman berikutnya.' : '');
-        if ($hasilPerItem['jumlahBaru'] === 0) {
+        if ($hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'] === 0) {
             if ($hasilPerItem['tanpaIdList'] !== []) {
                 throw new \RuntimeException('SATUSEHAT tidak mengembalikan id MedicationDispense.' . $catatanHasilKirim);
             }

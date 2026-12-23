@@ -47,9 +47,15 @@ class ResumeMedisRj extends LangkahKirim
         return 'Ringkasan kunjungan (Composition) — merangkum resource yang sudah terkirim.';
     }
 
+    /** Ber-sidik (kirimSatuResourceBerSidik): isi berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['compositionId'];
+        return ['compositionId', 'compositionSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -57,9 +63,6 @@ class ResumeMedisRj extends LangkahKirim
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
         if (empty($konteks->satuSehat('encounterFinished'))) {
             throw new \DomainException('Selesaikan Encounter dulu — resume medis dikirim setelah kunjungan selesai.');
-        }
-        if (!empty($konteks->satuSehat('compositionId'))) {
-            return HasilKirim::sudahTerkirim('Resume medis sudah pernah dikirim.');
         }
 
         $dataKunjunganRj = $konteks->dataKunjungan;
@@ -74,7 +77,8 @@ class ResumeMedisRj extends LangkahKirim
             throw new \DomainException('Belum ada resource yang bisa diringkas — kirim data kunjungan lebih dulu.');
         }
 
-        $responsComposition = $this->createComposition([
+        // Pola sidik (sama dengan resume UGD/RI): resource baru menyusul / narasi EMR berubah → PUT ke compositionId.
+        $statusKirimResumeMedis = $this->kirimSatuResourceBerSidik((string) $konteks->satuSehat('compositionId', ''), $konteks->satuSehat('compositionSidik'), [
             'identifier' => $konteks->noKunjungan,
             'patientId' => $ihsPasien,
             'patientName' => (string) ($dataKunjunganRj['regName'] ?? ''),
@@ -84,11 +88,15 @@ class ResumeMedisRj extends LangkahKirim
             'date' => $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String(),
             'entri' => $petaEntriResume,
             'narasi' => $narasi,
-        ]);
-        $konteks->simpan(['compositionId' => ($responsComposition['id'] ?? '') ?: throw new \RuntimeException('Resume medis gagal: respons tanpa id.')]);
+        ],
+            fn(array $payloadResumeMedis) => $this->createComposition($payloadResumeMedis),
+            fn(string $idResumeMedis, string $sidikResumeMedis) => $konteks->simpan(['compositionId' => $idResumeMedis, 'compositionSidik' => $sidikResumeMedis]));
+        if ($statusKirimResumeMedis === 'sama') {
+            return HasilKirim::sudahTerkirim('Resume medis sudah terkirim, tidak ada perubahan.');
+        }
 
         $jumlahTerisi = $jumlahSection - count($sectionKosongList);
-        $pesanHasilKirimResume = "Resume medis terkirim — {$jumlahTerisi} dari {$jumlahSection} bagian terisi.";
+        $pesanHasilKirimResume = ($statusKirimResumeMedis === 'diperbarui' ? 'Resume medis diperbarui' : 'Resume medis terkirim') . " — {$jumlahTerisi} dari {$jumlahSection} bagian terisi.";
         if ($sectionKosongList !== []) {
             $pesanHasilKirimResume .= ' Tidak terisi: ' . implode(', ', array_slice($sectionKosongList, 0, 4))
                 . (count($sectionKosongList) > 4 ? ', dan ' . (count($sectionKosongList) - 4) . ' lainnya.' : '.');

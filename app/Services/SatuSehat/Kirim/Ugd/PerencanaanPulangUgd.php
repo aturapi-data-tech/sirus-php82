@@ -47,17 +47,20 @@ class PerencanaanPulangUgd extends LangkahKirim
         return 'Discharge Planning (CarePlan) — pelayanan berkelanjutan & alat bantu, opsional.';
     }
 
+    /** Ber-sidik (kirimSatuResourceBerSidik): isi EMR berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['perencanaanPulangId'];
+        return ['perencanaanPulangId', 'perencanaanPulangSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        if (!empty($konteks->satuSehat('perencanaanPulangId'))) {
-            return HasilKirim::sudahTerkirim('Rencana pemulangan sudah pernah dikirim.');
-        }
 
         $dataKunjunganUgd = $konteks->dataKunjungan;
         $rencanaPulangUgd = $this->rencanaPulangUgd($dataKunjunganUgd);
@@ -70,7 +73,7 @@ class PerencanaanPulangUgd extends LangkahKirim
         // Akhir rencana = jam layanan UGD berakhir (pola finish Encounter UGD); belum ada → tanpa period.
         $waktuSelesaiUgd = $this->waktuSelesaiUgd($dataKunjunganUgd);
 
-        $responsCarePlanPemulangan = $this->createCarePlanPemulangan([
+        $statusKirimPerencanaanPulang = $this->kirimSatuResourceBerSidik((string) $konteks->satuSehat('perencanaanPulangId', ''), $konteks->satuSehat('perencanaanPulangSidik'), [
             'patientId'   => $ihsPasien,
             'encounterId' => $encounterId,
             // Kartu lama: dr_uuid dokter UGD, kosong → CarePlan tanpa author (builder).
@@ -79,13 +82,11 @@ class PerencanaanPulangUgd extends LangkahKirim
             'description' => $rencanaPulangUgd['description'],
             'periodEnd'   => $waktuSelesaiUgd !== '' ? $this->sumberDataUgd->tanggal($waktuSelesaiUgd, 'Jam selesai layanan')->toIso8601String() : null,
             'aktivitas'   => $rencanaPulangUgd['aktivitas'],
-        ]);
-        $perencanaanPulangId = (string) ($responsCarePlanPemulangan['id'] ?? '')
-            ?: throw new \RuntimeException('Rencana pemulangan gagal: respons tanpa id.');
+        ],
+            fn(array $payloadPerencanaanPulang) => $this->createCarePlanPemulangan($payloadPerencanaanPulang),
+            fn(string $idPerencanaanPulang, string $sidikPerencanaanPulang) => $konteks->simpan(['perencanaanPulangId' => $idPerencanaanPulang, 'perencanaanPulangSidik' => $sidikPerencanaanPulang]));
 
-        $konteks->simpan(['perencanaanPulangId' => $perencanaanPulangId]);
-
-        return HasilKirim::sukses('Rencana pemulangan berhasil dikirim.');
+        return $this->hasilKirimSatuResource($statusKirimPerencanaanPulang, 'Rencana pemulangan');
     }
 
     public function teksPratinjauKosong(): string

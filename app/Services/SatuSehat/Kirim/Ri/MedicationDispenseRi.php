@@ -67,7 +67,7 @@ class MedicationDispenseRi extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['medicationDispenseIds', 'medicationDispenseIdPerResep'];
+        return ['medicationDispenseIds', 'medicationDispenseIdPerResep', 'medicationDispenseSidikPerResep'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -141,13 +141,16 @@ class MedicationDispenseRi extends LangkahKirim
 
                 return (string) ($responsMedicationDispense['id'] ?? '');
             },
-            fn(array $petaIdDispensePerResep) => $konteks->simpan(['medicationDispenseIdPerResep' => $petaIdDispensePerResep, 'medicationDispenseIds' => array_values($petaIdDispensePerResep)]));
+            fn(array $petaIdDispensePerResep, array $sidikPenyerahanObatPerResep) => $konteks->simpan(['medicationDispenseIdPerResep' => $petaIdDispensePerResep,
+                'medicationDispenseIds' => array_values($petaIdDispensePerResep), 'medicationDispenseSidikPerResep' => $sidikPenyerahanObatPerResep]),
+            // Sidik per resep: jumlah/obat/jam berubah sesudah diserahkan → PUT ke MedicationDispense yang sama.
+            (array) $konteks->satuSehat('medicationDispenseSidikPerResep', []));
 
         $catatanHasilKirim = ($tanpaJamSerahList !== []
                 ? ' ' . count($tanpaJamSerahList) . ' obat dilewati — jam penyiapan/penyerahan (task 6/7 Apotek) belum tercatat: ' . implode('; ', $tanpaJamSerahList) . '.' : '')
             . ($pasanganResepList['takTerpasangList'] !== [] ? ' Resep tak bisa dipasangkan ke obatnya (dilewati): ' . implode('; ', $pasanganResepList['takTerpasangList']) . '.' : '')
             . ($hasilPerItem['tanpaIdList'] !== [] ? ' ' . count($hasilPerItem['tanpaIdList']) . ' obat dijawab SATUSEHAT tanpa id — dicoba lagi pada kiriman berikutnya.' : '');
-        if ($hasilPerItem['jumlahBaru'] === 0) {
+        if ($hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'] === 0) {
             if ($hasilPerItem['tanpaIdList'] !== []) {
                 throw new \RuntimeException('SATUSEHAT tidak mengembalikan id MedicationDispense.' . $catatanHasilKirim);
             }

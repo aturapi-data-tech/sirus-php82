@@ -45,17 +45,20 @@ class RencanaTindakLanjutRj extends LangkahKirim
         return 'Kontrol kembali (ServiceRequest), dari SKDP — opsional.';
     }
 
+    /** Ber-sidik (kirimSatuResourceBerSidik): isi EMR berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['rencanaTindakLanjutId'];
+        return ['rencanaTindakLanjutId', 'rencanaTindakLanjutSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        if (!empty($konteks->satuSehat('rencanaTindakLanjutId'))) {
-            return HasilKirim::sudahTerkirim('Rencana tindak lanjut sudah pernah dikirim.');
-        }
 
         $dataKunjunganRj = $konteks->dataKunjungan;
         $kontrol = $dataKunjunganRj['kontrol'] ?? [];
@@ -84,7 +87,7 @@ class RencanaTindakLanjutRj extends LangkahKirim
         ])));
         $waktuKunjungan = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
 
-        $responsServiceRequestRtl = $this->postServiceRequest([
+        $statusKirimRencanaTindakLanjut = $this->kirimSatuResourceBerSidik((string) $konteks->satuSehat('rencanaTindakLanjutId', ''), $konteks->satuSehat('rencanaTindakLanjutSidik'), [
             'identifier' => ['system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . config('satusehat.organization_id'), 'value' => 'RJ-' . $konteks->noKunjungan . '-KONTROL'],
             'status' => 'active', 'intent' => 'original-order', 'priority' => 'routine',
             'category' => ['system' => 'http://snomed.info/sct', 'code' => '3457005', 'display' => 'Patient referral'],
@@ -95,13 +98,11 @@ class RencanaTindakLanjutRj extends LangkahKirim
             'requester' => "Practitioner/{$ihsDokter}", 'requesterDisplay' => (string) ($dataKunjunganRj['drDesc'] ?? ''),
             'performer' => "Practitioner/{$ihsDokterKontrol}", 'performerDisplay' => (string) ($kontrol['drKontrolDesc'] ?? ''),
             'patientInstruction' => $instruksi !== '' ? $instruksi : $uraian,
-        ]);
-        $rencanaTindakLanjutId = (string) ($responsServiceRequestRtl['id'] ?? '')
-            ?: throw new \RuntimeException('Rencana tindak lanjut gagal: respons tanpa id.');
+        ],
+            fn(array $payloadRencanaTindakLanjut) => $this->postServiceRequest($payloadRencanaTindakLanjut),
+            fn(string $idRencanaTindakLanjut, string $sidikRencanaTindakLanjut) => $konteks->simpan(['rencanaTindakLanjutId' => $idRencanaTindakLanjut, 'rencanaTindakLanjutSidik' => $sidikRencanaTindakLanjut]));
 
-        $konteks->simpan(['rencanaTindakLanjutId' => $rencanaTindakLanjutId]);
-
-        return HasilKirim::sukses('Rencana tindak lanjut berhasil dikirim.');
+        return $this->hasilKirimSatuResource($statusKirimRencanaTindakLanjut, 'Rencana tindak lanjut');
     }
 
     public function teksPratinjauKosong(): string

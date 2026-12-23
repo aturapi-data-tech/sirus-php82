@@ -54,9 +54,15 @@ class RiwayatPenyakitUgd extends LangkahKirim
         return 'Riwayat penyakit pribadi sekarang & dahulu (SNOMED CT), opsional.';
     }
 
+    /** Ber-sidik per kode: isi berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return array_column(self::SUMBER, 1);
+        return [...array_column(self::SUMBER, 1), 'riwayatPenyakitSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -66,15 +72,18 @@ class RiwayatPenyakitUgd extends LangkahKirim
 
         // Hanya key yang sudah ada / bertambah yang ditulis (sama dengan kartu lama: key jenis tanpa kiriman tak dibuat).
         $idPerKeyHasil = [];
+        // Sidik per "jenis|kode SNOMED": isi berubah sesudah terkirim (tgl mulai, usia, teks) → PUT ke id yang sama.
+        $sidikRiwayatPenyakitPerKode = (array) $konteks->satuSehat('riwayatPenyakitSidik', []);
+        $jumlahRiwayatPenyakitBaru = 0;
+        $jumlahRiwayatPenyakitDiperbarui = 0;
         $antreanList = [];
         foreach (self::SUMBER as $jenisRiwayatPenyakit => [$nodeRiwayatPenyakit, $keyIdRiwayatPenyakit]) {
             if ($konteks->satuSehat($keyIdRiwayatPenyakit) !== null) {
                 $idPerKeyHasil[$keyIdRiwayatPenyakit] = (array) $konteks->satuSehat($keyIdRiwayatPenyakit);
             }
             foreach ($dataKunjunganUgd['anamnesa'][$nodeRiwayatPenyakit]['snomedList'] ?? [] as $snomedRiwayatPenyakit) {
-                if (!isset($idPerKeyHasil[$keyIdRiwayatPenyakit][$snomedRiwayatPenyakit['snomedCode'] ?? ''])) {
-                    $antreanList[] = [$jenisRiwayatPenyakit, $keyIdRiwayatPenyakit, $snomedRiwayatPenyakit];
-                }
+                // Semua kode ikut (bukan hanya yang belum terkirim): yang sudah terkirim dibandingkan sidiknya.
+                $antreanList[] = [$jenisRiwayatPenyakit, $keyIdRiwayatPenyakit, $snomedRiwayatPenyakit];
             }
         }
         if (empty($antreanList)) {
@@ -104,33 +113,62 @@ class RiwayatPenyakitUgd extends LangkahKirim
                     continue;
                 }
             }
+            $payloadRiwayatPenyakit = [
+                'patientId'      => $ihsPasien,
+                'encounterId'    => $encounterId,
+                'jenis'          => $jenisRiwayatPenyakit,
+                'snomedCode'     => $snomedRiwayatPenyakit['snomedCode'],
+                'snomedDisplay'  => $snomedRiwayatPenyakit['snomedDisplayEn'] ?? '',
+                'teks'           => $snomedRiwayatPenyakit['snomedDisplayId'] ?? '',
+                'tglMulaiIso'    => $tglMulaiIso,
+                'usiaTahun'      => $snomedRiwayatPenyakit['usiaTahun'] ?? null,
+                'waktuIso'       => $waktuIso,
+                'practitionerId' => $ihsPerawatPenerimaUgd,
+            ];
+            $kunciSidikRiwayatPenyakit = $jenisRiwayatPenyakit . '|' . $snomedRiwayatPenyakit['snomedCode'];
+            $sidikRiwayatPenyakit = $this->sidik($payloadRiwayatPenyakit);
+            $idRiwayatPenyakitTerkirim = (string) ($idPerKeyHasil[$keyIdRiwayatPenyakit][$snomedRiwayatPenyakit['snomedCode']] ?? '');
+            if ($idRiwayatPenyakitTerkirim !== '') {
+                if (($sidikRiwayatPenyakitPerKode[$kunciSidikRiwayatPenyakit] ?? '') === $sidikRiwayatPenyakit) {
+                    continue;
+                }
+                if (!isset($sidikRiwayatPenyakitPerKode[$kunciSidikRiwayatPenyakit])) {
+                    $sidikRiwayatPenyakitPerKode[$kunciSidikRiwayatPenyakit] = $sidikRiwayatPenyakit; // terkirim sebelum ada sidik: patokan awal, tanpa PUT
+                    continue;
+                }
+            }
+            if ($this->modePeriksaPerubahan) {
+                $idRiwayatPenyakitTerkirim !== '' ? $jumlahRiwayatPenyakitDiperbarui++ : $jumlahRiwayatPenyakitBaru++;   // hanya dihitung (periksaPerubahan)
+                continue;
+            }
             try {
-                $responsRiwayatPenyakit = $this->createRiwayatPenyakitPribadi([
-                    'patientId'      => $ihsPasien,
-                    'encounterId'    => $encounterId,
-                    'jenis'          => $jenisRiwayatPenyakit,
-                    'snomedCode'     => $snomedRiwayatPenyakit['snomedCode'],
-                    'snomedDisplay'  => $snomedRiwayatPenyakit['snomedDisplayEn'] ?? '',
-                    'teks'           => $snomedRiwayatPenyakit['snomedDisplayId'] ?? '',
-                    'tglMulaiIso'    => $tglMulaiIso,
-                    'usiaTahun'      => $snomedRiwayatPenyakit['usiaTahun'] ?? null,
-                    'waktuIso'       => $waktuIso,
-                    'practitionerId' => $ihsPerawatPenerimaUgd,
-                ]);
+                if ($idRiwayatPenyakitTerkirim !== '') {
+                    $this->perbaruiLewat($idRiwayatPenyakitTerkirim, fn() => $this->createRiwayatPenyakitPribadi($payloadRiwayatPenyakit));
+                    $sidikRiwayatPenyakitPerKode[$kunciSidikRiwayatPenyakit] = $sidikRiwayatPenyakit;
+                    $jumlahRiwayatPenyakitDiperbarui++;
+                    continue;
+                }
+                $responsRiwayatPenyakit = $this->createRiwayatPenyakitPribadi($payloadRiwayatPenyakit);
                 if (empty($responsRiwayatPenyakit['id'])) {
                     $gagalList[] = $namaPenyakit . ' (respons tanpa id)';
                     continue;
                 }
                 $idPerKeyHasil[$keyIdRiwayatPenyakit][$snomedRiwayatPenyakit['snomedCode']] = $responsRiwayatPenyakit['id'];
+                $sidikRiwayatPenyakitPerKode[$kunciSidikRiwayatPenyakit] = $sidikRiwayatPenyakit;
+                $jumlahRiwayatPenyakitBaru++;
             } catch (\Throwable $exception) {
                 // Per kode: satu yang gagal tidak menghanguskan yang sudah berhasil.
                 $gagalList[] = $namaPenyakit . ' (' . $this->ringkasGalat($exception) . ')';
             }
         }
 
+        if ($this->modePeriksaPerubahan) {
+            $this->laporPemeriksaan($jumlahRiwayatPenyakitBaru, $jumlahRiwayatPenyakitDiperbarui);
+        }
+
         // Yang berhasil tetap disimpan walau sebagian gagal — kirim ulang tak menggandakan.
-        if (!empty($idPerKeyHasil)) {
-            $konteks->simpan($idPerKeyHasil);
+        if ($idPerKeyHasil !== []) {
+            $konteks->simpan($idPerKeyHasil + ['riwayatPenyakitSidik' => $sidikRiwayatPenyakitPerKode]);
         }
 
         $semuaGagal = implode('; ', array_merge($gagalList, $gagalDataList));
@@ -142,7 +180,11 @@ class RiwayatPenyakitUgd extends LangkahKirim
             return HasilKirim::gagal('Sebagian riwayat penyakit tidak dikirim, betulkan datanya di EMR: ' . $semuaGagal);
         }
 
-        return HasilKirim::sukses('Riwayat penyakit berhasil dikirim (' . count($antreanList) . ' kode).');
+        if ($jumlahRiwayatPenyakitBaru + $jumlahRiwayatPenyakitDiperbarui === 0) {
+            return HasilKirim::sudahTerkirim('Riwayat penyakit sudah terkirim, tidak ada perubahan.');
+        }
+
+        return HasilKirim::sukses("Riwayat penyakit berhasil dikirim ({$jumlahRiwayatPenyakitBaru} kode baru, {$jumlahRiwayatPenyakitDiperbarui} diperbarui).");
     }
 
     public function teksPratinjauKosong(): string
