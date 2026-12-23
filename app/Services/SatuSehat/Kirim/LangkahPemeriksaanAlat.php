@@ -19,11 +19,17 @@ namespace App\Services\SatuSehat\Kirim;
 // │               ImagingStudy tidak bisa dibatalkan (RuleNumber 10151). Urutan per nomor: SR+ACSN → Observation →
 // │               DiagnosticReport → gambar Orthanc → DICOM Router (router mencocokkan lewat ACSN = nomor A…).
 // │ Koreksi     : Buka Kunci → TTD-E ulang dengan isi berubah (sidik: bacaan, tgl, dokter) = PUT Observation & DR
-// │               'corrected'. Buka kunci tanpa TTD ulang = menunggu, tidak ada yang dikirim.
+// │               'corrected'. Buka kunci tanpa TTD ulang = menunggu, tidak ada yang dikirim. Laporan tanpa sidik
+// │               (jaga-jaga) = aturan LangkahKirim::samakanItemTanpaSidik (manual PUT sekali, antrean dibiarkan).
+// │ Kartu kuning: pola standar (bisaPeriksaPerubahan) — kirim() dijalankan tanpa HTTP & berhenti di laporPemeriksaan:
+// │               baru = bacaan TTD-E belum terkirim; berubah = koreksi bacaan atau gambar tambahan belum terkirim.
+// │ Batal       : tidak ada pembatalan sesudah terkirim — nomor yang sudah punya gambar tidak bisa dibatalkan di EMR,
+// │               dan kirim mewajibkan gambar. Batal seluruh kunjungan = Task 99 (MesinKirim menahan langkah ini).
 // │ Gambar baru : foto tambahan sesudah Buka Kunci (Cek Gambar ulang) → saat TTD-E ulang, studi yang baru / fotonya
 // │               bertambah didorong lagi ke router (ACSN sama → ImagingStudy yang sama) — HANYA foto barunya; foto lama
 // │               ikut terkirim = HTTP 409 dan foto baru tidak tersimpan. Dasarnya jumlah foto yang DILIHAT dokter
-// │               (entri.gambar.jumlah), bukan sinkron PACS diam-diam. Studi tak berubah tidak dikirim.
+// │               (entri.gambar.jumlah), bukan sinkron PACS diam-diam. Studi tak berubah tidak dikirim. Jumlah yang sudah
+// │               terkirim dihitung dari id foto Orthanc (fotoTerkirim), gambarTerkirim hanya cadangan data lama.
 // │ Uji         : lokal dengan Http::fake (2026-12-22). Staging A99001 (22–23/12/2026): SR/Obs/DR/koreksi diterima;
 // │               kirim studi utuh → ImagingStudy benar tapi berkas foto baru ditolak 409; kirim foto baru saja →
 // │               berkas lengkap (4) tapi ImagingStudy hanya mencatat foto yang terakhir diterima router (2).
@@ -75,6 +81,12 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
         return [...self::KEY_ID_LIST, self::KEY_INDEKS];
     }
 
+    /** Ber-sidik per nomor (koreksi bacaan = PUT, gambar tambahan = dorong ke router) → kartu kuning pola standar. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $dataKunjungan = $konteks->dataKunjungan;
@@ -105,6 +117,9 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
         $jumlahTuntas = 0;
         $jumlahGambarTambahan = 0;
         $catatanGambarList = [];
+        // Mode periksa (kartu kuning): hanya dihitung, tanpa HTTP & tanpa simpan.
+        $jumlahBaruPeriksa = 0;
+        $jumlahBerubahPeriksa = 0;
 
         try {
             foreach ($entriSiapList as $entri) {
@@ -127,15 +142,24 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
                 $kodePemeriksaan = ['system' => 'http://loinc.org', 'code' => $jenis['loinc']['code'], 'display' => $jenis['loinc']['display']];
                 $bacaan = $this->teksBacaan((string) ($entri['bacaan']['hasil'] ?? ''));
                 $sidikSekarang = $this->sidik(['bacaan' => $bacaan, 'tgl' => $waktuBacaan, 'dokter' => (string) ($ttd['kode'] ?? '')]);
-                $sidikLama = $indeksKirimAlat[$kunciOrder]['sidik'] ?? null;
+                $sidikBacaanAlatTerkirim = $indeksKirimAlat[$kunciOrder]['sidik'] ?? null;
+                $laporanSudahTerkirim = filled($this->idKirim($indeksKirimAlat, $kunciOrder, 'dr'));
+                // Laporan terkirim tanpa sidik (jaga-jaga; langkah ini bersidik sejak awal): manual = disamakan sekali.
+                $bacaanBerubah = $laporanSudahTerkirim && ($sidikBacaanAlatTerkirim === null
+                    ? $this->samakanItemTanpaSidik()
+                    : $sidikBacaanAlatTerkirim !== $sidikSekarang);
 
                 $studiKirimList = $this->studiPerluDikirim($entri, (array) ($indeksKirimAlat[$kunciOrder] ?? []), (string) ($dataKunjungan['regNo'] ?? ''));
-                if ($this->orderTuntas($indeksKirimAlat, $kunciOrder, ['sr', 'dr']) && $sidikLama === $sidikSekarang && $studiKirimList === []) {
+                if ($this->orderTuntas($indeksKirimAlat, $kunciOrder, ['sr', 'dr']) && !$bacaanBerubah && $studiKirimList === []) {
                     $jumlahTuntas++;
                     continue;
                 }
+                if ($this->modePeriksaPerubahan) {
+                    $laporanSudahTerkirim ? $jumlahBerubahPeriksa++ : $jumlahBaruPeriksa++;
+                    continue;
+                }
 
-                $gambarPernahTerkirim = filled($indeksKirimAlat[$kunciOrder]['gambarTerkirim'] ?? null);
+                $gambarPernahTerkirim = filled($indeksKirimAlat[$kunciOrder]['fotoTerkirim'] ?? null) || filled($indeksKirimAlat[$kunciOrder]['gambarTerkirim'] ?? null);
 
                 // 1) ServiceRequest + ACSN (= nomor A… yang diketik di alat).
                 $serviceRequestId = $this->idKirim($indeksKirimAlat, $kunciOrder, 'sr');
@@ -198,7 +222,7 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
                     $this->catatKirim($indeksKirimAlat, $kunciOrder, 'dr', $diagnosticReportId);
                     $indeksKirimAlat[$kunciOrder]['sidik'] = $sidikSekarang;
                     $jumlahBaru++;
-                } elseif ($sidikLama !== $sidikSekarang) {
+                } elseif ($bacaanBerubah) {
                     // Buka Kunci → TTD-E ulang dengan isi berubah → PUT ke id yang sama, status 'corrected'.
                     $observationId = $this->idKirim($indeksKirimAlat, $kunciOrder, 'obs');
                     if (!empty($observationId)) {
@@ -239,12 +263,22 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
                 }
             }
         } catch (\Throwable $exception) {
+            if ($this->modePeriksaPerubahan) {
+                throw $exception;   // mode periksa tak pernah menyimpan
+            }
             // Simpan dulu id yang TERLANJUR terbentuk sebelum galat dilempar ke MesinKirim.
             try {
                 $konteks->simpan($idPerKey + [self::KEY_INDEKS => $indeksKirimAlat]);
             } catch (\Throwable) {
             }
             throw $exception;
+        }
+        if ($this->modePeriksaPerubahan) {
+            if ($jumlahBaruPeriksa + $jumlahBerubahPeriksa > 0) {
+                $this->laporPemeriksaan($jumlahBaruPeriksa, $jumlahBerubahPeriksa);
+            }
+
+            return HasilKirim::sudahTerkirim('Pemeriksaan dengan alat tidak berubah.');
         }
         $konteks->simpan($idPerKey + [self::KEY_INDEKS => $indeksKirimAlat]);
 
@@ -299,46 +333,24 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
         );
     }
 
-    /** Kartu kirim: bacaan TTD-E yang belum terkirim, berubah sesudah terkirim (koreksi), atau gambarnya belum terkirim. */
-    public function periksaPerubahan(KonteksKirim $konteks): ?array
-    {
-        $indeksKirimAlat = (array) $konteks->satuSehat(self::KEY_INDEKS, []);
-        $jumlahBaru = 0;
-        $jumlahKoreksi = 0;
-        $jumlahGambar = 0;
-        foreach ($this->entriTtdList($konteks->dataKunjungan) as $entri) {
-            $entriKirim = (array) ($indeksKirimAlat['alat-' . $entri['nomor']] ?? []);
-            if (blank($entriKirim['dr'] ?? null)) {
-                $jumlahBaru++;
-                continue;
-            }
-            try {
-                $waktuBacaan = $this->tanggal((string) (($entri['bacaan']['tgl'] ?? '') ?: ($entri['bacaan']['ttd']['waktu'] ?? '')), 'Tgl bacaan')->toIso8601String();
-            } catch (\Throwable) {
-                continue;
-            }
-            $sidikSekarang = $this->sidik(['bacaan' => $this->teksBacaan((string) ($entri['bacaan']['hasil'] ?? '')), 'tgl' => $waktuBacaan, 'dokter' => (string) ($entri['bacaan']['ttd']['kode'] ?? '')]);
-            if (($entriKirim['sidik'] ?? null) !== $sidikSekarang) {
-                $jumlahKoreksi++;
-            } elseif ($this->adaGambarBelumTerkirim($entri, $entriKirim)) {
-                $jumlahGambar++;
-            }
-        }
-        $bagianPesanList = array_filter([
-            $jumlahKoreksi > 0 ? "Perlu kirim koreksi: {$jumlahKoreksi} pemeriksaan" : '',
-            $jumlahBaru > 0 ? "{$jumlahBaru} bacaan TTD-E belum terkirim" : '',
-            $jumlahGambar > 0 ? "{$jumlahGambar} gambar belum terkirim" : '',
-        ]);
-
-        return $bagianPesanList === [] ? null : ['jumlah' => $jumlahBaru + $jumlahKoreksi + $jumlahGambar, 'teks' => implode(' · ', $bagianPesanList)];
-    }
-
     // ───────────────────────────────────────── bantuan ─────────────────────────────────────────
 
     /** Jumlah foto yang dilihat dokter (Cek Gambar) lebih banyak daripada yang sudah dikirim ke router. */
     private function adaGambarBelumTerkirim(array $entri, array $entriKirim): bool
     {
-        return (int) ($entri['gambar']['jumlah'] ?? 0) > array_sum((array) ($entriKirim['gambarTerkirim'] ?? []));
+        $uidList = array_unique([...array_keys((array) ($entriKirim['fotoTerkirim'] ?? [])), ...array_keys((array) ($entriKirim['gambarTerkirim'] ?? []))]);
+        $jumlahTerkirim = array_sum(array_map(fn(string $uid) => $this->jumlahFotoTerkirim($entriKirim, $uid), $uidList));
+
+        return (int) ($entri['gambar']['jumlah'] ?? 0) > $jumlahTerkirim;
+    }
+
+    /**
+     * Foto studi ini yang sudah sampai router: dihitung dari id foto Orthanc (fotoTerkirim). gambarTerkirim (angka)
+     * hanya cadangan untuk data sebelum fotoTerkirim ada, atau saat Orthanc tak punya foto baru (lihat kirim()).
+     */
+    private function jumlahFotoTerkirim(array $entriKirim, string $uid): int
+    {
+        return max(count((array) ($entriKirim['fotoTerkirim'][$uid] ?? [])), (int) ($entriKirim['gambarTerkirim'][$uid] ?? 0));
     }
 
     /**
@@ -353,7 +365,6 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
         if (!$this->adaGambarBelumTerkirim($entri, $entriKirim)) {
             return [];
         }
-        $terkirim = (array) ($entriKirim['gambarTerkirim'] ?? []);
         $studiKirimList = [];
         foreach (DB::table('rstxn_pacs_studis')->where('accession_no', (string) $entri['nomor'])->orderBy('studi_date')->get() as $studi) {
             if (trim((string) $studi->reg_no) !== trim($regNo)) {
@@ -361,7 +372,8 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
             }
             $jumlah = (int) $studi->jml_gambar;
             $uid = (string) $studi->study_uid;
-            if (!array_key_exists($uid, $terkirim) || $jumlah > (int) $terkirim[$uid]) {
+            $pernahDikirim = isset($entriKirim['fotoTerkirim'][$uid]) || isset($entriKirim['gambarTerkirim'][$uid]);
+            if (!$pernahDikirim || $jumlah > $this->jumlahFotoTerkirim($entriKirim, $uid)) {
                 $studiKirimList[] = ['studyUid' => $uid, 'jumlah' => $jumlah, 'ulang' => $studi->router_status === 'T'];
             }
         }
