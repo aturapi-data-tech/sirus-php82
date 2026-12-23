@@ -27,6 +27,7 @@ use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\SidikDiagnosaTrait;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Diagnosa UGD: satu Condition per kode ICD-10. Satu kode gagal tidak menghanguskan yang lain —
@@ -57,7 +58,7 @@ class ConditionUgd extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['conditionIds', 'conditionIdPerKode', 'conditionSidikPerKode', 'conditionUrutanKode'];
+        return ['conditionIds', 'conditionIdPerKode', 'conditionSidikPerKode', 'conditionUrutanKode', 'conditionDibatalkanPerKode'];
     }
 
     /** Ber-sidik per kode ICD-10 (SidikDiagnosaTrait): isi/urutan diagnosa berubah sesudah terkirim → kartu kuning → PUT. */
@@ -91,10 +92,10 @@ class ConditionUgd extends LangkahKirim
         $kodeIcd10UrutTerkirimList = (array) $konteks->satuSehat('conditionUrutanKode', []);
         // Data lama (dikirim kartu Volt, sebelum peta kode ada): petakan id yang sudah ada lewat GET.
         $conditionIdPerKode += $this->petakanIdLama(array_diff($conditionIdList, $conditionIdPerKode));
-        $jumlahIdAwal = count(array_unique($conditionIdList));
         $jumlahBaru = 0;
         $jumlahDiperbarui = 0;
         $jumlahDipungut = 0;
+        $jumlahDibatalkan = 0;
         $gagalList = [];
 
         $dataDiagnosaUgdPerKode = [];
@@ -112,11 +113,36 @@ class ConditionUgd extends LangkahKirim
         }
         $kodeIcd10UrutEmrList = array_map('strval', array_keys($dataDiagnosaUgdPerKode));
         $urutanDiagnosaBerubah = $this->urutanDiagnosaBerubah($kodeIcd10UrutTerkirimList, $kodeIcd10UrutEmrList);
+        $diagnosaDihapusPerKode = $this->diagnosaDihapusPerKode($conditionIdPerKode, $dataDiagnosaUgdPerKode, $this->kunjunganBatalKasir($konteks->noKunjungan));
         if ($this->modePeriksaPerubahan) {
             $this->laporPerubahanDiagnosa($dataDiagnosaUgdPerKode, $conditionIdPerKode, $conditionSidikPerKode,
-                $urutanDiagnosaBerubah && (bool) $konteks->satuSehat('encounterFinished'));
+                $urutanDiagnosaBerubah && (bool) $konteks->satuSehat('encounterFinished'), count($diagnosaDihapusPerKode));
         }
 
+        // Diagnosa yang dihapus/diganti di EMR sesudah terkirim → entered-in-error, hanya lewat kirim manual.
+        $conditionIdDibatalkanList = [];
+        $conditionDibatalkanPerKode = (array) $konteks->satuSehat('conditionDibatalkanPerKode', []);
+        if ($konteks->kirimManual) {
+            foreach ($diagnosaDihapusPerKode as $kodeIcd10Dihapus => $idDiagnosaDihapus) {
+                $kodeIcd10Dihapus = (string) $kodeIcd10Dihapus;
+                try {
+                    $this->tandaiDiagnosaSalahEntri($idDiagnosaDihapus);
+                } catch (\Throwable $exception) {
+                    $gagalList[] = "batalkan {$kodeIcd10Dihapus}: " . $this->ringkasGalat($exception);
+                    continue;
+                }
+                unset($conditionIdPerKode[$kodeIcd10Dihapus], $conditionSidikPerKode[$kodeIcd10Dihapus]);
+                $conditionIdList = array_values(array_diff($conditionIdList, [$idDiagnosaDihapus]));
+                $conditionDibatalkanPerKode[$kodeIcd10Dihapus] = $idDiagnosaDihapus;
+                $conditionIdDibatalkanList[] = $idDiagnosaDihapus;
+                $jumlahDibatalkan++;
+            }
+        }
+        $catatanDiagnosaMenungguBatal = !$konteks->kirimManual && $diagnosaDihapusPerKode !== []
+            ? ' ' . count($diagnosaDihapusPerKode) . ' diagnosa yang dihapus di EMR menunggu dibatalkan lewat tombol Kirim (manual).'
+            : '';
+
+        $conditionIdSebelumKirimList = $conditionIdList;
         foreach ($dataDiagnosaUgdPerKode as $kodeIcd10 => $dataDiagnosaUgd) {
             $kodeIcd10 = (string) $kodeIcd10;
             if (isset($conditionIdPerKode[$kodeIcd10])) {
@@ -160,7 +186,9 @@ class ConditionUgd extends LangkahKirim
 
         // SELALU disimpan, walau ada yang gagal.
         $conditionIdList = array_values(array_unique($conditionIdList));
-        if ($urutanDiagnosaBerubah) {
+        // Disusun ulang mengikuti EMR (primer dulu) bila ada diagnosa baru, yang dibatalkan, atau urutan berubah.
+        $adaDiagnosaBaru = array_diff($conditionIdList, $conditionIdSebelumKirimList) !== [];
+        if ($urutanDiagnosaBerubah || $adaDiagnosaBaru || $conditionIdDibatalkanList !== []) {
             $conditionIdList = $this->urutkanConditionIdSesuaiEmr($conditionIdList, $conditionIdPerKode, $kodeIcd10UrutEmrList);
         }
         $konteks->simpan([
@@ -168,12 +196,13 @@ class ConditionUgd extends LangkahKirim
             'conditionIdPerKode' => $conditionIdPerKode,
             'conditionSidikPerKode' => $conditionSidikPerKode,
             'conditionUrutanKode' => $kodeIcd10UrutEmrList,
+            'conditionDibatalkanPerKode' => $conditionDibatalkanPerKode,
         ]);
 
         $catatanEncounter = '';
-        if ($konteks->satuSehat('encounterFinished') && (count($conditionIdList) > $jumlahIdAwal || $urutanDiagnosaBerubah)) {
+        if ($konteks->satuSehat('encounterFinished') && ($adaDiagnosaBaru || $urutanDiagnosaBerubah || $conditionIdDibatalkanList !== [])) {
             try {
-                $catatanEncounter = $this->susunDiagnosisEncounter($encounterId, $conditionIdList) ? ' Diagnosis Encounter diperbarui.' : '';
+                $catatanEncounter = $this->susunDiagnosisEncounter($encounterId, $conditionIdList, $conditionIdDibatalkanList) ? ' Diagnosis Encounter diperbarui.' : '';
             } catch (\Throwable $exception) {
                 $gagalList[] = 'perbarui diagnosis Encounter: ' . $this->ringkasGalat($exception);
             }
@@ -186,8 +215,9 @@ class ConditionUgd extends LangkahKirim
 
             return HasilKirim::gagalSementara('Sebagian diagnosa gagal — ' . implode('; ', $gagalList));
         }
-        if ($jumlahBaru + $jumlahDipungut + $jumlahDiperbarui === 0 && $catatanEncounter === '') {
-            return HasilKirim::sudahTerkirim('Semua diagnosa sudah terkirim.');
+        $catatanEncounter .= ($jumlahDibatalkan > 0 ? " {$jumlahDibatalkan} diagnosa yang dihapus di EMR dibatalkan (entered-in-error)." : '') . $catatanDiagnosaMenungguBatal;
+        if ($jumlahBaru + $jumlahDipungut + $jumlahDiperbarui + $jumlahDibatalkan === 0) {
+            return HasilKirim::sudahTerkirim('Semua diagnosa sudah terkirim.' . $catatanEncounter);
         }
         if ($jumlahDipungut > 0) {
             return HasilKirim::sukses("Diagnosa lengkap: {$jumlahBaru} baru, {$jumlahDiperbarui} diperbarui, {$jumlahDipungut} sudah ada di SATUSEHAT dan id-nya dipulihkan.{$catatanEncounter}");
@@ -274,4 +304,9 @@ class ConditionUgd extends LangkahKirim
         return $conditionIdPerKode;
     }
 
+    /** Kunjungan batal kasir (status F) — bisa Kembalikan Batal, jadi diagnosanya tidak dibatalkan di SATUSEHAT. */
+    private function kunjunganBatalKasir(string $noKunjungan): bool
+    {
+        return DB::table('rstxn_ugdhdrs')->where('rj_no', $noKunjungan)->value('rj_status') === 'F';
+    }
 }

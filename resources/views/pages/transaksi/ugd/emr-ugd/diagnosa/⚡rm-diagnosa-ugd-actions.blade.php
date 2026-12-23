@@ -342,6 +342,8 @@ new class extends Component {
                 $this->appendAdminLogUGD((int) $this->rjNo, 'Ubah Kategori Diagnosa UGD — ' . $logCode . ' → ' . $kategori, 'MR');
             });
             $this->afterSave('Kategori diagnosa diperbarui.');
+            // Tukar primer/sekunder → urutan diagnosa di SATUSEHAT ikut disusun ulang lewat antrean (sama dengan tambah ICD-10).
+            $this->jadwalkanDiagnosaSatuSehat();
         } catch (\Exception $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal update kategori: ' . $e->getMessage());
         }

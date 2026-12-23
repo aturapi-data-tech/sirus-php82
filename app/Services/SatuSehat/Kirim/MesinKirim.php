@@ -24,7 +24,7 @@ final class MesinKirim
     /** Detik. Lebih lama dari waktu terburuk satu langkah (beberapa request × batas 10 detik). */
     private const DURASI_KUNCI = 120;
 
-    public function jalankan(string $jalur, string $namaLangkah, string $noKunjungan): HasilKirim
+    public function jalankan(string $jalur, string $namaLangkah, string $noKunjungan, bool $kirimManual = false): HasilKirim
     {
         $langkah = DaftarLangkahKirim::buat($jalur, $namaLangkah);
         $kunciKirim = Cache::store('database')->lock("satusehat:{$jalur}:{$noKunjungan}:{$langkah->namaKunci()}", self::DURASI_KUNCI);
@@ -35,7 +35,7 @@ final class MesinKirim
 
         try {
             $langkah->siapkan();
-            $konteks = $this->konteks($jalur, $langkah, $noKunjungan);
+            $konteks = $this->konteks($jalur, $langkah, $noKunjungan, $kirimManual);
             $hasilKirim = $this->ditahanTask99($jalur, $langkah, $konteks)
                 ? HasilKirim::dilewati('Kunjungan dibatalkan (Task 99) — tidak dikirim ke SATUSEHAT.')
                 : $langkah->kirim($konteks);
@@ -103,10 +103,10 @@ final class MesinKirim
         return in_array($jalur, ['RJ', 'UGD', 'RI'], true) && $langkah->nama() !== 'encounter' && TaskIdAntrean::waktuTask99($konteks->dataKunjungan) !== '';
     }
 
-    private function konteks(string $jalur, LangkahKirim $langkah, string $noKunjungan): KonteksKirim
+    private function konteks(string $jalur, LangkahKirim $langkah, string $noKunjungan, bool $kirimManual = false): KonteksKirim
     {
         $sumberData = DaftarLangkahKirim::sumberData($jalur);
 
-        return new KonteksKirim($noKunjungan, $sumberData->baca($noKunjungan), $sumberData, $langkah->keyMilik());
+        return new KonteksKirim($noKunjungan, $sumberData->baca($noKunjungan), $sumberData, $langkah->keyMilik(), $kirimManual);
     }
 }

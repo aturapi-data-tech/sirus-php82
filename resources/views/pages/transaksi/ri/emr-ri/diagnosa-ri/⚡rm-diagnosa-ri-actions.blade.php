@@ -302,6 +302,8 @@ new class extends Component {
                 $this->appendAdminLogRI((int) $this->riHdrNo, 'Ubah Kategori Diagnosa ICD-10 — ' . ($target['icdX'] ?? $target['diagId'] ?? '-') . ' menjadi ' . $kategori, 'MR');
             });
             $this->afterSave('Kategori diagnosa diperbarui.');
+            // Tukar primer/sekunder → urutan diagnosa di SATUSEHAT ikut disusun ulang lewat antrean (sama dengan tambah ICD-10).
+            $this->jadwalkanDiagnosaSatuSehat('condition');
         } catch (\Exception $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal update kategori: ' . $e->getMessage());
         }

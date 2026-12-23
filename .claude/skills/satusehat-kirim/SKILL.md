@@ -69,7 +69,11 @@ Aturan wajib:
   Sidik per kode (2026-12-23, `SidikDiagnosaTrait`, RJ/UGD/RI): isi berubah (nama, teks dokter, tanggal) → PUT ke id
   yang sama (`conditionSidikPerKode`, RJ teks-saja `conditionTeksSidik`); urutan kode EMR (primer dulu, UGD ikut diurutkan)
   berubah → `conditionIds` disusun ulang + Encounter finished di-PUT `susunDiagnosisEncounter` (`conditionUrutanKode`).
-  Kode yang dihapus/diganti TIDAK dibatalkan (Condition lama tetap aktif) — menunggu PR pembatalan.
+  Kode yang dihapus/diganti (2026-12-23): Condition lama → verificationStatus `entered-in-error` (clinicalStatus dibuang),
+  keluar dari conditionIds/peta kode/Encounter.diagnosis, jejak `conditionDibatalkanPerKode`. HANYA kirim manual
+  (`MesinKirim::jalankan(..., kirimManual: true)` dari ⚡kartu-kirim & monitoring status kirim; antrean Redis = false →
+  kartu tetap kuning + pesan "menunggu Kirim manual"), BUKAN kunjungan batal kasir (rj_status/ri_status F), dan hanya
+  bila EMR masih punya ≥1 diagnosa berkode. Task 99 sudah ditahan MesinKirim.
 - **Encounter selesai** (2026-12-23, `SidikEncounterSelesaiTrait`, RJ/UGD/RI): sidik jam selesai (task 5/7, Jam
   Datang UGD tujuan, RI exitDate) + cara keluar → `encounterSelesaiSidik`. Berubah sesudah finished → GET, 
   `EncounterTrait::koreksiSelesaiEncounter` (period.end, entri statusHistory finished + akhir status sebelumnya,
