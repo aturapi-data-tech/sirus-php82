@@ -66,6 +66,10 @@ Aturan wajib:
   SATU Condition `code.text` = `diagnosisFreeText`, `provisional` (`satusehat.conditionTeksId`); sesudah dikoding →
   PUT id yang sama dgn ICD-10 PRIMER + `confirmed` (`conditionTeksKode`), kode lain POST baru; peta kode→id di
   `conditionIdPerKode` (kirim hanya kode yang belum ada). Encounter finished + Condition baru → PUT Encounter.diagnosis.
+  Sidik per kode (2026-12-23, `SidikDiagnosaTrait`, RJ/UGD/RI): isi berubah (nama, teks dokter, tanggal) → PUT ke id
+  yang sama (`conditionSidikPerKode`, RJ teks-saja `conditionTeksSidik`); urutan kode EMR (primer dulu, UGD ikut diurutkan)
+  berubah → `conditionIds` disusun ulang + Encounter finished di-PUT `susunDiagnosisEncounter` (`conditionUrutanKode`).
+  Kode yang dihapus/diganti TIDAK dibatalkan (Condition lama tetap aktif) — menunggu PR pembatalan.
   Pemicu antrean: TTD Dokter → `condition` (dulu TaskId5, dipindah 2026-12-20 = sama dgn UGD); tambah ICD-10 di EMR
   Diagnosa → `condition` ditunda 180 dtk. TaskId5 tidak memicu SATUSEHAT apa pun.
 - **Finish Encounter & SOAP TIDAK otomatis** (keputusan user 2026-12-19): pasien tanpa obat selesai di task 5, dengan obat

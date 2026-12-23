@@ -8,7 +8,8 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Arah data   : diagnosis[] (icdX ?? diagId, diagDesc, kategoriDiagnosa) + diagnosisFreeText (teks dokter)
 // │ Menunjuk ke : Patient · Encounter
 // │ Urutan kirim: sesudah Encounter; sebelum encounter-selesai (Encounter.diagnosis, Rule 10457)
-// │ Simpan key  : satusehat.conditionIds · conditionIdPerKode · conditionTeksId · conditionTeksKode
+// │ Simpan key  : satusehat.conditionIds · conditionIdPerKode · conditionTeksId · conditionTeksKode ·
+// │               conditionSidikPerKode · conditionTeksSidik · conditionUrutanKode (sidik, 2026-12-23)
 // │ Dipakai oleh: kartu umum, antrean (TaskId5 Keluar Poli + perubahan ICD-10 di EMR Diagnosa)
 // │ Catatan     : teks saja (provisional) lalu PUT ICD-10 ke id yang sama — terbukti staging 2026-12-19,
 // │               juga sesudah Encounter finished.
@@ -20,18 +21,20 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
+use App\Services\SatuSehat\Kirim\SidikDiagnosaTrait;
 use Carbon\Carbon;
 
 /**
  * Diagnosa RJ (keputusan user 2026-12-19):
  *  1. Belum ada ICD-10 → SATU Condition teks dokter (provisional) — cukup untuk Finish Encounter.
  *  2. Sudah dikoding → Condition teks itu di-PUT dengan kode PRIMER (id tetap, confirmed); kode lain = POST baru.
- *  3. Encounter sudah finished + ada Condition baru → Encounter.diagnosis ikut dilengkapi.
+ *  3. Encounter sudah finished + ada Condition baru / urutan primer berubah → Encounter.diagnosis disusun ulang.
+ *  4. Isi diagnosa berubah sesudah terkirim (nama, teks dokter, tanggal) → PUT ke id yang sama (sidik per kode, 2026-12-23).
  * `conditionIdPerKode` (kode → id) mencegah POST ulang kode yang sudah terkirim.
  */
 class ConditionRj extends LangkahKirim
 {
-    use ConditionTrait;
+    use ConditionTrait, SidikDiagnosaTrait;
 
     private const SISTEM_ICD10 = 'http://hl7.org/fhir/sid/icd-10';
 
@@ -54,7 +57,13 @@ class ConditionRj extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['conditionIds', 'conditionIdPerKode', 'conditionTeksId', 'conditionTeksKode'];
+        return ['conditionIds', 'conditionIdPerKode', 'conditionTeksId', 'conditionTeksKode', 'conditionSidikPerKode', 'conditionTeksSidik', 'conditionUrutanKode'];
+    }
+
+    /** Ber-sidik per kode ICD-10 (SidikDiagnosaTrait): isi/urutan diagnosa berubah sesudah terkirim → kartu kuning → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -69,42 +78,96 @@ class ConditionRj extends LangkahKirim
         $conditionIdPerKode = (array) $konteks->satuSehat('conditionIdPerKode', []);
         $conditionTeksId = (string) $konteks->satuSehat('conditionTeksId', '');
         $conditionTeksKode = (string) $konteks->satuSehat('conditionTeksKode', '');
+        $conditionSidikPerKode = (array) $konteks->satuSehat('conditionSidikPerKode', []);
+        $conditionTeksSidik = (string) $konteks->satuSehat('conditionTeksSidik', '');
+        $kodeIcd10UrutTerkirimList = (array) $konteks->satuSehat('conditionUrutanKode', []);
         // Data lama (dikirim sebelum peta kode ada): petakan id yang sudah ada lewat GET.
         $conditionIdPerKode += $this->petakanIdLama(array_diff($conditionIdList, $conditionIdPerKode, [$conditionTeksId]));
         $jumlahIdAwal = count($conditionIdList);
         $catatanList = [];
         $gagalList = [];
 
-        if (empty($diagnosaBerkode)) {
-            if ($conditionTeksId !== '' || !empty($conditionIdList)) {
-                return HasilKirim::info('Diagnosa teks sudah terkirim — menunggu koding ICD-10.');
-            }
-            if ($teksDokter === '') {
-                throw new \DomainException('Diagnosa belum diisi dokter (ICD-10 maupun teks diagnosa di EMR Diagnosa).');
-            }
-            $conditionTeksId = $this->cariConditionTeks($encounterId, $teksDokter)
-                ?: (string) ($this->makeRequest('post', 'Condition', $this->payload($ihsPasien, $encounterId, $tanggalKunjungan, $teksDokter))['id'] ?? '')
-                ?: throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Condition.');
-            $conditionIdList[] = $conditionTeksId;
-            $catatanList[] = 'diagnosa teks dokter terkirim (belum ber-ICD-10)';
-        }
-
+        // Payload per kode ICD-10. Condition teks dokter dilengkapi diagnosa pertama (primer) yang belum terkirim,
+        // dan sesudahnya tetap membawa teks dokter — supaya perubahan teks dokter ikut terkirim lewat sidik kode itu.
+        $kodeIcd10ConditionTeks = $conditionTeksKode;
+        $payloadDiagnosaPerKode = [];
         foreach ($diagnosaBerkode as $diagnosa) {
             $kodeIcd10 = $diagnosa['kode'];
-            if (isset($conditionIdPerKode[$kodeIcd10])) {
-                continue;
+            if ($conditionTeksId !== '' && $kodeIcd10ConditionTeks === '' && !isset($conditionIdPerKode[$kodeIcd10])) {
+                $kodeIcd10ConditionTeks = $kodeIcd10;
             }
+            $teksDokterDiagnosa = $conditionTeksId !== '' && $kodeIcd10ConditionTeks === $kodeIcd10 ? $teksDokter : '';
+            $payloadDiagnosaPerKode[$kodeIcd10] = $this->payload($ihsPasien, $encounterId, $tanggalKunjungan, $teksDokterDiagnosa, $diagnosa);
+        }
+        $kodeIcd10UrutEmrList = array_map('strval', array_keys($payloadDiagnosaPerKode));
+        $urutanDiagnosaBerubah = $this->urutanDiagnosaBerubah($kodeIcd10UrutTerkirimList, $kodeIcd10UrutEmrList);
+        // Teks dokter saja (belum ada ICD-10 sama sekali) — hanya selama Condition teks belum dilengkapi kode.
+        $payloadConditionTeks = empty($diagnosaBerkode) && $conditionTeksKode === '' && $teksDokter !== ''
+            ? $this->payload($ihsPasien, $encounterId, $tanggalKunjungan, $teksDokter)
+            : null;
+
+        if ($this->modePeriksaPerubahan) {
+            if ($payloadConditionTeks !== null && $conditionTeksId === '' && empty($conditionIdList)) {
+                $this->laporPemeriksaan(1, 0);
+            }
+            if ($payloadConditionTeks !== null && $conditionTeksId !== '' && $conditionTeksSidik !== '' && $conditionTeksSidik !== $this->sidik($payloadConditionTeks)) {
+                $this->laporPemeriksaan(0, 1);
+            }
+            $this->laporPerubahanDiagnosa($payloadDiagnosaPerKode, $conditionIdPerKode, $conditionSidikPerKode,
+                $urutanDiagnosaBerubah && (bool) $konteks->satuSehat('encounterFinished'));
+        }
+
+        if (empty($diagnosaBerkode)) {
+            if ($conditionTeksId === '' && !empty($conditionIdList)) {
+                return HasilKirim::info('Diagnosa sudah terkirim — diagnosa EMR kini tanpa kode ICD-10.');
+            }
+            if ($conditionTeksId === '' && $teksDokter === '') {
+                throw new \DomainException('Diagnosa belum diisi dokter (ICD-10 maupun teks diagnosa di EMR Diagnosa).');
+            }
+            if ($conditionTeksId === '') {
+                $conditionTeksId = $this->cariConditionTeks($encounterId, $teksDokter)
+                    ?: (string) ($this->makeRequest('post', 'Condition', $payloadConditionTeks)['id'] ?? '')
+                    ?: throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Condition.');
+                $conditionTeksSidik = $this->sidik($payloadConditionTeks);
+                $conditionIdList[] = $conditionTeksId;
+                $catatanList[] = 'diagnosa teks dokter terkirim (belum ber-ICD-10)';
+            } elseif ($payloadConditionTeks !== null) {
+                $statusKirimConditionTeks = $this->kirimSatuResourceBerSidik($conditionTeksId, $conditionTeksSidik, $payloadConditionTeks,
+                    fn(array $payloadConditionTeksDokter) => $this->makeRequest('post', 'Condition', $payloadConditionTeksDokter),
+                    function (string $idConditionTeks, string $sidikConditionTeks) use (&$conditionTeksSidik): void {
+                        $conditionTeksSidik = $sidikConditionTeks;
+                    });
+                if ($statusKirimConditionTeks === 'diperbarui') {
+                    $catatanList[] = 'teks diagnosa dokter diperbarui (belum ber-ICD-10)';
+                }
+            }
+        }
+
+        foreach ($payloadDiagnosaPerKode as $kodeIcd10 => $payloadDiagnosa) {
+            $kodeIcd10 = (string) $kodeIcd10;
             try {
-                if ($conditionTeksId !== '' && $conditionTeksKode === '') {
+                if (isset($conditionIdPerKode[$kodeIcd10])) {
+                    $statusKirimDiagnosa = $this->kirimSatuResourceBerSidik((string) $conditionIdPerKode[$kodeIcd10], $conditionSidikPerKode[$kodeIcd10] ?? null, $payloadDiagnosa,
+                        fn(array $payloadDiagnosaBerubah) => $this->makeRequest('post', 'Condition', $payloadDiagnosaBerubah),
+                        function (string $idDiagnosa, string $sidikDiagnosa) use (&$conditionSidikPerKode, $kodeIcd10): void {
+                            $conditionSidikPerKode[$kodeIcd10] = $sidikDiagnosa;
+                        });
+                    if ($statusKirimDiagnosa === 'diperbarui') {
+                        $catatanList[] = "{$kodeIcd10} diperbarui";
+                    }
+                    continue;
+                }
+                if ($conditionTeksId !== '' && $conditionTeksKode === '' && $kodeIcd10 === $kodeIcd10ConditionTeks) {
                     // Diagnosa pertama (primer) melengkapi Condition teks — id tetap, teks dokter dipertahankan.
-                    $this->makeRequest('put', "Condition/{$conditionTeksId}",
-                        $this->payload($ihsPasien, $encounterId, $tanggalKunjungan, $teksDokter, $diagnosa) + ['id' => $conditionTeksId]);
+                    $this->perbaruiLewat($conditionTeksId, fn() => $this->makeRequest('post', 'Condition', $payloadDiagnosa));
                     $conditionIdPerKode[$kodeIcd10] = $conditionTeksId;
                     $conditionTeksKode = $kodeIcd10;
+                    $conditionSidikPerKode[$kodeIcd10] = $this->sidik($payloadDiagnosa);
                     $catatanList[] = "teks dokter dilengkapi {$kodeIcd10}";
                     continue;
                 }
-                $conditionIdPerKode[$kodeIcd10] = $conditionIdList[] = $this->postBerkode($ihsPasien, $encounterId, $tanggalKunjungan, $diagnosa, $conditionIdList);
+                $conditionIdPerKode[$kodeIcd10] = $conditionIdList[] = $this->postBerkode($payloadDiagnosa, $encounterId, $kodeIcd10, $conditionIdList, $ihsPasien);
+                $conditionSidikPerKode[$kodeIcd10] = $this->sidik($payloadDiagnosa);
                 $catatanList[] = "{$kodeIcd10} terkirim";
             } catch (\Throwable $exception) {
                 // Per diagnosa: satu yang gagal tidak menghanguskan yang sudah berhasil.
@@ -113,17 +176,24 @@ class ConditionRj extends LangkahKirim
         }
 
         $conditionIdList = array_values(array_unique($conditionIdList));
+        if ($urutanDiagnosaBerubah) {
+            $conditionIdList = $this->urutkanConditionIdSesuaiEmr($conditionIdList, $conditionIdPerKode, $kodeIcd10UrutEmrList);
+        }
         $konteks->simpan([
             'conditionIds' => $conditionIdList,
             'conditionIdPerKode' => $conditionIdPerKode,
             'conditionTeksId' => $conditionTeksId,
             'conditionTeksKode' => $conditionTeksKode,
+            'conditionSidikPerKode' => $conditionSidikPerKode,
+            'conditionTeksSidik' => $conditionTeksSidik,
+            'conditionUrutanKode' => $kodeIcd10UrutEmrList,
         ]);
 
-        if ($konteks->satuSehat('encounterFinished') && count($conditionIdList) > $jumlahIdAwal) {
+        if ($konteks->satuSehat('encounterFinished') && (count($conditionIdList) > $jumlahIdAwal || $urutanDiagnosaBerubah)) {
             try {
-                $this->lengkapiDiagnosisEncounter($encounterId, $conditionIdList);
-                $catatanList[] = 'diagnosis Encounter diperbarui';
+                if ($this->susunDiagnosisEncounter($encounterId, $conditionIdList)) {
+                    $catatanList[] = 'diagnosis Encounter diperbarui';
+                }
             } catch (\Throwable $exception) {
                 $gagalList[] = 'perbarui diagnosis Encounter: ' . $this->ringkasGalat($exception);
             }
@@ -132,6 +202,9 @@ class ConditionRj extends LangkahKirim
         if (!empty($gagalList)) {
             return HasilKirim::gagalSementara('Sebagian diagnosa gagal — ' . implode('; ', $gagalList)
                 . (empty($catatanList) ? '' : ' (berhasil: ' . implode(', ', $catatanList) . ')'));
+        }
+        if (empty($catatanList) && empty($diagnosaBerkode)) {
+            return HasilKirim::info('Diagnosa teks sudah terkirim — menunggu koding ICD-10.');
         }
 
         return empty($catatanList)
@@ -228,17 +301,17 @@ class ConditionRj extends LangkahKirim
     }
 
     /** POST Condition berkode; ditolak duplikat → id yang sudah ada dipungut. */
-    private function postBerkode(string $ihsPasien, string $encounterId, Carbon $tanggalKunjungan, array $diagnosa, array $conditionIdList): string
+    private function postBerkode(array $payloadDiagnosa, string $encounterId, string $kodeIcd10, array $conditionIdList, string $ihsPasien): string
     {
         try {
-            return (string) ($this->makeRequest('post', 'Condition', $this->payload($ihsPasien, $encounterId, $tanggalKunjungan, '', $diagnosa))['id'] ?? '')
+            return (string) ($this->makeRequest('post', 'Condition', $payloadDiagnosa)['id'] ?? '')
                 ?: throw new \RuntimeException('SATUSEHAT tidak mengembalikan id.');
         } catch (\Throwable $exception) {
             if (!$this->isDuplicateError($exception)) {
                 throw $exception;
             }
 
-            return $this->findExistingConditionId($encounterId, $diagnosa['kode'], $conditionIdList, $ihsPasien)
+            return $this->findExistingConditionId($encounterId, $kodeIcd10, $conditionIdList, $ihsPasien)
                 ?: throw new \RuntimeException('sudah ada di SATUSEHAT tapi id-nya tidak ditemukan di encounter ini');
         }
     }
@@ -284,23 +357,4 @@ class ConditionRj extends LangkahKirim
         return $conditionIdPerKode;
     }
 
-    /** Encounter finished: tambahkan Condition yang belum ada di Encounter.diagnosis (use DD). Entri lain dipertahankan. */
-    private function lengkapiDiagnosisEncounter(string $encounterId, array $conditionIdList): void
-    {
-        $encounter = $this->makeRequest('get', "Encounter/{$encounterId}");
-        $diagnosisList = array_values(array_filter($encounter['diagnosis'] ?? [], 'is_array'));
-        $referensiAda = array_map(fn($diagnosisEncounter) => (string) ($diagnosisEncounter['condition']['reference'] ?? ''), $diagnosisList);
-        foreach ($conditionIdList as $conditionId) {
-            if (!in_array("Condition/{$conditionId}", $referensiAda, true)) {
-                $diagnosisList[] = [
-                    'condition' => ['reference' => "Condition/{$conditionId}"],
-                    'use' => ['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/diagnosis-role', 'code' => 'DD', 'display' => 'Discharge diagnosis']]],
-                    'rank' => count($diagnosisList) + 1,
-                ];
-            }
-        }
-        $encounter['diagnosis'] = $diagnosisList;
-        unset($encounter['meta']);
-        $this->makeRequest('put', "Encounter/{$encounterId}", $encounter);
-    }
 }

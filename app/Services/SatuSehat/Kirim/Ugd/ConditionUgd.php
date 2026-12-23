@@ -9,6 +9,7 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │ Menunjuk ke : Patient · Encounter
 // │ Urutan kirim: sesudah kedatangan; WAJIB sebelum encounter-selesai (Encounter.diagnosis, Rule 10457)
 // │ Simpan key  : satusehat.conditionIds (daftar lama, tetap diisi) · conditionIdPerKode (baru: ICD-10 → id)
+// │               · conditionSidikPerKode · conditionUrutanKode (sidik: isi/urutan berubah → PUT, 2026-12-23)
 // │ Dipakai oleh: kartu umum (jalur UGD), encounter-selesai (Encounter.diagnosis), resume medis
 // │ Catatan     : dipindah dari kartu Volt ugd/satu-sehat/⚡kirim-condition (2026-12-20). Payload sama
 // │               (ConditionTrait::createFinalDiagnosis, text "kode - nama", onset = recorded = rj_date).
@@ -25,6 +26,7 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
+use App\Services\SatuSehat\Kirim\SidikDiagnosaTrait;
 
 /**
  * Diagnosa UGD: satu Condition per kode ICD-10. Satu kode gagal tidak menghanguskan yang lain —
@@ -32,7 +34,7 @@ use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
  */
 class ConditionUgd extends LangkahKirim
 {
-    use ConditionTrait;
+    use ConditionTrait, SidikDiagnosaTrait;
 
     private const SISTEM_ICD10 = 'http://hl7.org/fhir/sid/icd-10';
 
@@ -55,7 +57,13 @@ class ConditionUgd extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['conditionIds', 'conditionIdPerKode'];
+        return ['conditionIds', 'conditionIdPerKode', 'conditionSidikPerKode', 'conditionUrutanKode'];
+    }
+
+    /** Ber-sidik per kode ICD-10 (SidikDiagnosaTrait): isi/urutan diagnosa berubah sesudah terkirim → kartu kuning → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -79,34 +87,60 @@ class ConditionUgd extends LangkahKirim
         }
 
         $conditionIdPerKode = (array) $konteks->satuSehat('conditionIdPerKode', []);
+        $conditionSidikPerKode = (array) $konteks->satuSehat('conditionSidikPerKode', []);
+        $kodeIcd10UrutTerkirimList = (array) $konteks->satuSehat('conditionUrutanKode', []);
         // Data lama (dikirim kartu Volt, sebelum peta kode ada): petakan id yang sudah ada lewat GET.
         $conditionIdPerKode += $this->petakanIdLama(array_diff($conditionIdList, $conditionIdPerKode));
         $jumlahIdAwal = count(array_unique($conditionIdList));
         $jumlahBaru = 0;
+        $jumlahDiperbarui = 0;
         $jumlahDipungut = 0;
         $gagalList = [];
 
+        $dataDiagnosaUgdPerKode = [];
         foreach ($diagnosaBerkodeUgdList as $diagnosaUgd) {
             $kodeIcd10 = $diagnosaUgd['kode'];
+            $dataDiagnosaUgdPerKode[$kodeIcd10] = [
+                'patientId'      => $ihsPasien,
+                'encounterId'    => $encounterId,
+                'icd10_code'     => $kodeIcd10,
+                'icd10_display'  => $diagnosaUgd['nama'],
+                'diagnosis_text' => trim("{$kodeIcd10} - {$diagnosaUgd['nama']}", ' -'),
+                'recordedDate'   => $tanggalMasukUgd->toIso8601String(),
+                'onsetDateTime'  => $tanggalMasukUgd->toIso8601String(), // Playbook IGD: onset = waktu kunjungan (pola RJ)
+            ];
+        }
+        $kodeIcd10UrutEmrList = array_map('strval', array_keys($dataDiagnosaUgdPerKode));
+        $urutanDiagnosaBerubah = $this->urutanDiagnosaBerubah($kodeIcd10UrutTerkirimList, $kodeIcd10UrutEmrList);
+        if ($this->modePeriksaPerubahan) {
+            $this->laporPerubahanDiagnosa($dataDiagnosaUgdPerKode, $conditionIdPerKode, $conditionSidikPerKode,
+                $urutanDiagnosaBerubah && (bool) $konteks->satuSehat('encounterFinished'));
+        }
+
+        foreach ($dataDiagnosaUgdPerKode as $kodeIcd10 => $dataDiagnosaUgd) {
+            $kodeIcd10 = (string) $kodeIcd10;
             if (isset($conditionIdPerKode[$kodeIcd10])) {
+                try {
+                    $statusKirimDiagnosaUgd = $this->kirimSatuResourceBerSidik((string) $conditionIdPerKode[$kodeIcd10], $conditionSidikPerKode[$kodeIcd10] ?? null, $dataDiagnosaUgd,
+                        fn(array $dataDiagnosaUgdBerubah) => $this->createFinalDiagnosis($dataDiagnosaUgdBerubah),
+                        function (string $idDiagnosaUgd, string $sidikDiagnosaUgd) use (&$conditionSidikPerKode, $kodeIcd10): void {
+                            $conditionSidikPerKode[$kodeIcd10] = $sidikDiagnosaUgd;
+                        });
+                    $jumlahDiperbarui += $statusKirimDiagnosaUgd === 'diperbarui' ? 1 : 0;
+                } catch (\Throwable $exception) {
+                    $gagalList[] = "{$kodeIcd10} (perbarui): " . $this->ringkasGalat($exception);
+                }
                 continue;
             }
             try {
-                $responsCondition = $this->createFinalDiagnosis([
-                    'patientId'      => $ihsPasien,
-                    'encounterId'    => $encounterId,
-                    'icd10_code'     => $kodeIcd10,
-                    'icd10_display'  => $diagnosaUgd['nama'],
-                    'diagnosis_text' => trim("{$kodeIcd10} - {$diagnosaUgd['nama']}", ' -'),
-                    'recordedDate'   => $tanggalMasukUgd->toIso8601String(),
-                    'onsetDateTime'  => $tanggalMasukUgd->toIso8601String(), // Playbook IGD: onset = waktu kunjungan (pola RJ)
-                ]);
+                $responsCondition = $this->createFinalDiagnosis($dataDiagnosaUgd);
                 $conditionId = (string) ($responsCondition['id'] ?? '');
                 if ($conditionId === '') {
                     $gagalList[] = "{$kodeIcd10}: respons tanpa id";
                     continue;
                 }
                 $conditionIdPerKode[$kodeIcd10] = $conditionIdList[] = $conditionId;
+                $conditionSidikPerKode[$kodeIcd10] = $this->sidik($dataDiagnosaUgd);
                 $jumlahBaru++;
             } catch (\Throwable $exception) {
                 if (!$this->isDuplicateError($exception)) {
@@ -126,13 +160,20 @@ class ConditionUgd extends LangkahKirim
 
         // SELALU disimpan, walau ada yang gagal.
         $conditionIdList = array_values(array_unique($conditionIdList));
-        $konteks->simpan(['conditionIds' => $conditionIdList, 'conditionIdPerKode' => $conditionIdPerKode]);
+        if ($urutanDiagnosaBerubah) {
+            $conditionIdList = $this->urutkanConditionIdSesuaiEmr($conditionIdList, $conditionIdPerKode, $kodeIcd10UrutEmrList);
+        }
+        $konteks->simpan([
+            'conditionIds' => $conditionIdList,
+            'conditionIdPerKode' => $conditionIdPerKode,
+            'conditionSidikPerKode' => $conditionSidikPerKode,
+            'conditionUrutanKode' => $kodeIcd10UrutEmrList,
+        ]);
 
         $catatanEncounter = '';
-        if ($konteks->satuSehat('encounterFinished') && count($conditionIdList) > $jumlahIdAwal) {
+        if ($konteks->satuSehat('encounterFinished') && (count($conditionIdList) > $jumlahIdAwal || $urutanDiagnosaBerubah)) {
             try {
-                $this->lengkapiDiagnosisEncounter($encounterId, $conditionIdList);
-                $catatanEncounter = ' Diagnosis Encounter diperbarui.';
+                $catatanEncounter = $this->susunDiagnosisEncounter($encounterId, $conditionIdList) ? ' Diagnosis Encounter diperbarui.' : '';
             } catch (\Throwable $exception) {
                 $gagalList[] = 'perbarui diagnosis Encounter: ' . $this->ringkasGalat($exception);
             }
@@ -145,14 +186,14 @@ class ConditionUgd extends LangkahKirim
 
             return HasilKirim::gagalSementara('Sebagian diagnosa gagal — ' . implode('; ', $gagalList));
         }
-        if ($jumlahBaru + $jumlahDipungut === 0) {
+        if ($jumlahBaru + $jumlahDipungut + $jumlahDiperbarui === 0 && $catatanEncounter === '') {
             return HasilKirim::sudahTerkirim('Semua diagnosa sudah terkirim.');
         }
         if ($jumlahDipungut > 0) {
-            return HasilKirim::sukses("Diagnosa lengkap: {$jumlahBaru} baru, {$jumlahDipungut} sudah ada di SATUSEHAT dan id-nya dipulihkan.{$catatanEncounter}");
+            return HasilKirim::sukses("Diagnosa lengkap: {$jumlahBaru} baru, {$jumlahDiperbarui} diperbarui, {$jumlahDipungut} sudah ada di SATUSEHAT dan id-nya dipulihkan.{$catatanEncounter}");
         }
 
-        return HasilKirim::sukses("Diagnosa berhasil dikirim ({$jumlahBaru} item).{$catatanEncounter}");
+        return HasilKirim::sukses("Diagnosa berhasil dikirim ({$jumlahBaru} baru, {$jumlahDiperbarui} diperbarui).{$catatanEncounter}");
     }
 
     public function teksPratinjauKosong(): string
@@ -201,10 +242,14 @@ class ConditionUgd extends LangkahKirim
             if ($kodeIcd10 === '' || isset($diagnosaBerkodeUgdList[$kodeIcd10])) {
                 continue;
             }
-            $diagnosaBerkodeUgdList[$kodeIcd10] = ['kode' => $kodeIcd10, 'nama' => (string) ($diagnosaUgd['diagDesc'] ?? '')];
+            $diagnosaBerkodeUgdList[$kodeIcd10] = ['kode' => $kodeIcd10, 'nama' => (string) ($diagnosaUgd['diagDesc'] ?? ''),
+                                                   'primer' => ($diagnosaUgd['kategoriDiagnosa'] ?? '') === 'Primary'];
         }
+        // Primer di depan (pola RJ): urutan ini = urutan conditionIds = rank Encounter.diagnosis.
+        $diagnosaBerkodeUgdList = array_values($diagnosaBerkodeUgdList);
+        usort($diagnosaBerkodeUgdList, fn($diagnosaUgdSatu, $diagnosaUgdDua) => (int) $diagnosaUgdDua['primer'] - (int) $diagnosaUgdSatu['primer']);
 
-        return array_values($diagnosaBerkodeUgdList);
+        return $diagnosaBerkodeUgdList;
     }
 
     // ───────────────────────────────────────── bantuan ─────────────────────────────────────────
@@ -229,23 +274,4 @@ class ConditionUgd extends LangkahKirim
         return $conditionIdPerKode;
     }
 
-    /** Encounter finished: tambahkan Condition yang belum ada di Encounter.diagnosis (use DD). Entri lain dipertahankan. */
-    private function lengkapiDiagnosisEncounter(string $encounterId, array $conditionIdList): void
-    {
-        $encounter = $this->makeRequest('get', "Encounter/{$encounterId}");
-        $diagnosisList = array_values(array_filter($encounter['diagnosis'] ?? [], 'is_array'));
-        $referensiAda = array_map(fn($diagnosisEncounter) => (string) ($diagnosisEncounter['condition']['reference'] ?? ''), $diagnosisList);
-        foreach ($conditionIdList as $conditionId) {
-            if (!in_array("Condition/{$conditionId}", $referensiAda, true)) {
-                $diagnosisList[] = [
-                    'condition' => ['reference' => "Condition/{$conditionId}"],
-                    'use' => ['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/diagnosis-role', 'code' => 'DD', 'display' => 'Discharge diagnosis']]],
-                    'rank' => count($diagnosisList) + 1,
-                ];
-            }
-        }
-        $encounter['diagnosis'] = $diagnosisList;
-        unset($encounter['meta']);
-        $this->makeRequest('put', "Encounter/{$encounterId}", $encounter);
-    }
 }
