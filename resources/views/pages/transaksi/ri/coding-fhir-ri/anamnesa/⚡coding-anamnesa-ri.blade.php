@@ -59,7 +59,7 @@ new class extends Component {
     ];
 
     /** Status psikologis EMR yang dicentang + kode SNOMED tetapnya — baca saja (bab 5). */
-    public array $statusPsikologisBaris = [];
+    public array $statusPsikologisList = [];
 
     /** Isian Tambah riwayat penyakit per jenis — kode dari LOV + tanggal mulai / usia. */
     public array $formRiwayat = [];
@@ -138,8 +138,8 @@ new class extends Component {
             return $alergenList;
         }
 
-        if (($barisLama = AlergiAlergen::dariKodeLama($alergi)) !== null) {
-            return [$barisLama];
+        if (($alergenLama = AlergiAlergen::dariKodeLama($alergi)) !== null) {
+            return [$alergenLama];
         }
 
         $pasien = $this->findDataMasterPasien($this->regNoPasien)['pasien'] ?? [];
@@ -158,13 +158,13 @@ new class extends Component {
 
         $this->regNoPasien = (string) ($dataRI['regNo'] ?? '');
         [$kunciEmosional, $labelEmosional] = AnamnesaRi::statusEmosional($dataRI);
-        $barisEmosional = array_values(array_map(fn($peta) => [
+        $statusEmosionalTerkode = array_values(array_map(fn($peta) => [
             'isi' => $peta['label'],
             'kode' => 'LOINC 8693-4 Mental status · nilai SNOMED ' . $peta['code'] . ' ' . $peta['display'] . ' (otomatis dari Pengkajian Awal)',
         ], C04ObservationStatusPsikologis::aktifRi($kunciEmosional)));
-        $this->statusPsikologisBaris = match (true) {
+        $this->statusPsikologisList = match (true) {
             $kunciEmosional === '' => [],
-            $barisEmosional !== [] => $barisEmosional,
+            $statusEmosionalTerkode !== [] => $statusEmosionalTerkode,
             default => [['isi' => $labelEmosional, 'kode' => 'tak punya kode SNOMED — tidak dikirim']],
         };
         $this->koding = [
@@ -546,7 +546,7 @@ new class extends Component {
 
                 // HANYA node kodingSatuSehat yang ditulis, di atas data segar — teks klinis tak tersentuh.
                 // Tanda dariMaster dibuang: begitu disimpan, barisnya sudah dikonfirmasi di kunjungan ini.
-                $tanpaTanda = fn(array $daftar) => array_values(array_map(fn($baris) => array_diff_key((array) $baris, ['dariMaster' => true]), $daftar));
+                $tanpaTanda = fn(array $daftar) => array_values(array_map(fn($entriKoding) => array_diff_key((array) $entriKoding, ['dariMaster' => true]), $daftar));
                 $keluhanUtama = $this->koding['keluhanUtama'];
                 $kodingLama = AnamnesaRi::koding($data);
                 $kodingBaru = [
@@ -611,7 +611,7 @@ new class extends Component {
                 continue;
             }
             $koding[$kunciKoding][$kunciDaftar] = array_map(
-                fn($baris) => [...(array) $baris, 'dariMaster' => true],
+                fn($entriKoding) => [...(array) $entriKoding, 'dariMaster' => true],
                 array_values((array) ($pasienMaster[$kunciDaftarMaster] ?? [])),
             );
         }

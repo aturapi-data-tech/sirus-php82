@@ -29,29 +29,29 @@
             class="justify-center w-full"><x-ikon nama="tambah" /> Tambah</x-primary-button>
 
         <x-modul-dokumen.tabel-daftar :kolom="['Hubungan' => 'w-32', 'Kode SNOMED', 'Petugas' => 'w-44', 'Aksi' => 'text-center w-14']">
-            @forelse ($koding['keluarga']['snomedList'] ?? [] as $index => $baris)
-                <tbody wire:key="coding-keluarga-baris-{{ $riHdrNo }}-{{ RiwayatPenyakitKeluarga::kunci($baris) }}" class="border-b border-hairline dark:border-gray-700">
+            @forelse ($koding['keluarga']['snomedList'] ?? [] as $index => $riwayatKeluarga)
+                <tbody wire:key="coding-keluarga-baris-{{ $riHdrNo }}-{{ RiwayatPenyakitKeluarga::kunci($riwayatKeluarga) }}" class="border-b border-hairline dark:border-gray-700">
                     <tr class="align-top hover:bg-surface-soft dark:hover:bg-gray-800/60">
-                        <td class="px-4 py-3 ds-td-strong">{{ RiwayatPenyakitKeluarga::labelHubungan($baris['hubungan'] ?? '') }}</td>
+                        <td class="px-4 py-3 ds-td-strong">{{ RiwayatPenyakitKeluarga::labelHubungan($riwayatKeluarga['hubungan'] ?? '') }}</td>
                         <td class="px-4 py-3">
-                            <div class="ds-td-strong">{{ RiwayatPenyakitKeluarga::namaBaris($baris) }}
-                        @if (!empty($baris['dariMaster']))<x-badge variant="warning" class="ml-1">kunjungan sebelumnya</x-badge>@endif</div>
-                            <div class="text-muted dark:text-gray-400">{{ $baris['snomedDisplayEn'] ?? '' }} · <span class="font-mono">{{ $baris['snomedCode'] ?? '' }}</span></div>
-                            @if (filled($baris['keterangan'] ?? null))
-                                <div class="text-muted dark:text-gray-400">{{ $baris['keterangan'] }}</div>
+                            <div class="ds-td-strong">{{ RiwayatPenyakitKeluarga::namaBaris($riwayatKeluarga) }}
+                        @if (!empty($riwayatKeluarga['dariMaster']))<x-badge variant="warning" class="ml-1">kunjungan sebelumnya</x-badge>@endif</div>
+                            <div class="text-muted dark:text-gray-400">{{ $riwayatKeluarga['snomedDisplayEn'] ?? '' }} · <span class="font-mono">{{ $riwayatKeluarga['snomedCode'] ?? '' }}</span></div>
+                            @if (filled($riwayatKeluarga['keterangan'] ?? null))
+                                <div class="text-muted dark:text-gray-400">{{ $riwayatKeluarga['keterangan'] }}</div>
                             @endif
                         </td>
                         <td class="px-4 py-3">
-                            @if (filled($baris['petugasCatat'] ?? null))
-                                <div class="ds-td-strong">{{ $baris['petugasCatat'] }}</div>
-                                <div class="text-muted dark:text-gray-400">{{ $baris['tglCatat'] ?? '' }}</div>
+                            @if (filled($riwayatKeluarga['petugasCatat'] ?? null))
+                                <div class="ds-td-strong">{{ $riwayatKeluarga['petugasCatat'] }}</div>
+                                <div class="text-muted dark:text-gray-400">{{ $riwayatKeluarga['tglCatat'] ?? '' }}</div>
                             @else
                                 <span class="text-muted-soft">-</span>
                             @endif
                         </td>
                         <td class="px-4 py-3 text-center">
                             <x-hapus-button :action="'hapusKeluarga(' . $index . ')'" title="Hapus Kode"
-                                :message="'Hapus ' . RiwayatPenyakitKeluarga::namaBaris($baris) . ' (' . RiwayatPenyakitKeluarga::labelHubungan($baris['hubungan'] ?? '') . ') dari daftar?'" />
+                                :message="'Hapus ' . RiwayatPenyakitKeluarga::namaBaris($riwayatKeluarga) . ' (' . RiwayatPenyakitKeluarga::labelHubungan($riwayatKeluarga['hubungan'] ?? '') . ') dari daftar?'" />
                         </td>
                     </tr>
                 </tbody>

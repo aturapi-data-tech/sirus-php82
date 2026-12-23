@@ -45,29 +45,29 @@
                 class="justify-center w-full"><x-ikon nama="tambah" /> Tambah</x-primary-button>
 
             <x-modul-dokumen.tabel-daftar :kolom="['Jenis' => 'w-28', 'Alergen', 'Keparahan' => 'w-40', 'Petugas' => 'w-44', 'Aksi' => 'text-center w-14']">
-                @forelse ($koding['alergi']['alergenList'] ?? [] as $index => $baris)
-                    <tbody wire:key="coding-alergi-baris-{{ $rjNo }}-{{ AlergiAlergen::kunci($baris) }}" class="border-b border-hairline dark:border-gray-700">
+                @forelse ($koding['alergi']['alergenList'] ?? [] as $index => $alergen)
+                    <tbody wire:key="coding-alergi-baris-{{ $rjNo }}-{{ AlergiAlergen::kunci($alergen) }}" class="border-b border-hairline dark:border-gray-700">
                         <tr class="align-top hover:bg-surface-soft dark:hover:bg-gray-800/60">
-                            <td class="px-4 py-3 ds-td-strong">{{ AlergiAlergen::labelJenis($baris['jenis'] ?? '') }}</td>
+                            <td class="px-4 py-3 ds-td-strong">{{ AlergiAlergen::labelJenis($alergen['jenis'] ?? '') }}</td>
                             <td class="px-4 py-3">
-                                <div class="ds-td-strong">{{ AlergiAlergen::namaBaris($baris) }}</div>
+                                <div class="ds-td-strong">{{ AlergiAlergen::namaBaris($alergen) }}</div>
                                 <div class="text-muted dark:text-gray-400">
-                                    {{ ($baris['sistem'] ?? '') === AlergiAlergen::SISTEM_KFA ? 'KFA' : 'SNOMED' }}
-                                    <span class="font-mono">{{ $baris['kode'] ?? '' }}</span> · {{ $baris['display'] ?? '' }}
+                                    {{ ($alergen['sistem'] ?? '') === AlergiAlergen::SISTEM_KFA ? 'KFA' : 'SNOMED' }}
+                                    <span class="font-mono">{{ $alergen['kode'] ?? '' }}</span> · {{ $alergen['display'] ?? '' }}
                                 </div>
                             </td>
-                            <td class="px-4 py-3">{{ AlergiAlergen::labelKeparahan($baris['keparahan'] ?? '') }}</td>
+                            <td class="px-4 py-3">{{ AlergiAlergen::labelKeparahan($alergen['keparahan'] ?? '') }}</td>
                             <td class="px-4 py-3">
-                                @if (filled($baris['petugasCatat'] ?? null))
-                                    <div class="ds-td-strong">{{ $baris['petugasCatat'] }}</div>
-                                    <div class="text-muted dark:text-gray-400">{{ $baris['tglCatat'] ?? '' }}</div>
+                                @if (filled($alergen['petugasCatat'] ?? null))
+                                    <div class="ds-td-strong">{{ $alergen['petugasCatat'] }}</div>
+                                    <div class="text-muted dark:text-gray-400">{{ $alergen['tglCatat'] ?? '' }}</div>
                                 @else
                                     <span class="text-muted-soft">kode lama</span>
                                 @endif
                             </td>
                             <td class="px-4 py-3 text-center">
                                 <x-hapus-button :action="'hapusAlergi(' . $index . ')'" title="Hapus Alergen"
-                                    :message="'Hapus ' . AlergiAlergen::namaBaris($baris) . ' dari daftar alergi?'" />
+                                    :message="'Hapus ' . AlergiAlergen::namaBaris($alergen) . ' dari daftar alergi?'" />
                             </td>
                         </tr>
                     </tbody>
