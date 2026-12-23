@@ -10,12 +10,18 @@ final class KonteksKirim
 {
     private array $nodeSatuSehat;
 
-    /** @param list<string> $keyMilikLangkah */
+    /**
+     * @param list<string> $keyMilikLangkah
+     * @param bool $kirimManual true = dikirim petugas lewat tombol (kartu Kirim / Kirim Semua / monitoring), bukan
+     *                          antrean Redis. Aksi pembatalan (entered-in-error isian EMR yang dihapus/diganti) hanya
+     *                          boleh di kirim manual — keputusan user 2026-12-23 (kasus administrasi).
+     */
     public function __construct(
         public readonly string $noKunjungan,
         public readonly array $dataKunjungan,
         public readonly SumberDataKunjungan $sumberData,
         private readonly array $keyMilikLangkah,
+        public readonly bool $kirimManual = false,
     ) {
         $this->nodeSatuSehat = $dataKunjungan['satusehat'] ?? [];
     }

@@ -141,7 +141,7 @@ new class extends Component {
             return;
         }
 
-        $hasilKirim = app(MesinKirim::class)->jalankan($jalur, $langkahKirim, (string) $noKunjungan);
+        $hasilKirim = app(MesinKirim::class)->jalankan($jalur, $langkahKirim, (string) $noKunjungan, kirimManual: true);   // tombol petugas = kirim manual
         $judulLangkah = DaftarLangkahKirim::buat($jalur, $langkahKirim)->judul();
         $this->dispatch('toast', type: $hasilKirim->tipe, message: "{$jalur} {$noKunjungan} · {$judulLangkah}: {$hasilKirim->pesan}");
     }
