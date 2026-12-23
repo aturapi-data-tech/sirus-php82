@@ -165,11 +165,9 @@ new class extends Component {
                     DB::raw("to_char(h.rj_date, 'dd/mm/yyyy') as tgl_kunjungan"),
                     'd.dr_name',
                     'pol.poli_desc',
-                    'h.datadaftarpolirj_json',
                 ])
                 ->whereRaw("h.rj_date >= to_date(?, 'yyyy-mm-dd')", [$this->dariTanggal])
                 ->whereRaw("h.rj_date < to_date(?, 'yyyy-mm-dd') + 1", [$this->sampaiTanggal])
-                ->whereRaw("INSTR(h.datadaftarpolirj_json, '\"rujukanKompetensi\"') > 0")
                 ->orderByDesc('h.rj_date')
                 ->get();
         } catch (\Throwable $e) {
@@ -178,9 +176,19 @@ new class extends Component {
             return;
         }
 
+        // Query di atas sengaja tanpa CLOB & tanpa INSTR atasnya: membaca CLOB banyak baris dalam satu query
+        // jatuh ORA-01555 bila salah satu kunjungan sedang disimpan. Saringan INSTR lapis 2 dipindah ke
+        // OracleLob::penandaMany (per potongan; baris gagal ditandai = tetap dibaca), JSON lewat readMany.
+        $rjNoList = $rows->pluck('rj_no')->all();
+        $penandaPerRjNo = OracleLob::penandaMany('rstxn_rjhdrs', 'rj_no', $rjNoList, [
+            'ada_rujukan' => "CASE WHEN DBMS_LOB.INSTR(datadaftarpolirj_json, '\"rujukanKompetensi\"') > 0 THEN 1 ELSE 0 END",
+        ]);
+        $rjNoBertandaList = array_values(array_filter($rjNoList, fn($rjNo) => ($penandaPerRjNo[$rjNo]['ada_rujukan'] ?? 1) === 1));
+        $jsonPerRjNo = OracleLob::readMany('rstxn_rjhdrs', 'rj_no', $rjNoBertandaList, 'datadaftarpolirj_json');
+
         $baris = [];
         foreach ($rows as $row) {
-            $json = OracleLob::read($row->datadaftarpolirj_json ?? null, 'rstxn_rjhdrs', 'rj_no', $row->rj_no, 'datadaftarpolirj_json');
+            $json = $jsonPerRjNo[$row->rj_no] ?? '';
             if ($json === '') {
                 continue;
             }

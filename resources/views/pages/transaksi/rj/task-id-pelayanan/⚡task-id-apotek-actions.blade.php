@@ -128,7 +128,10 @@ new class extends Component {
 
                     if (!$noAntrianTemp) {
                         $refDate = Carbon::now(config('app.timezone'))->format('d/m/Y');
-                        $noAntrianTemp = DB::table('rstxn_rjhdrs')->select('datadaftarpolirj_json')->where('rj_status', '!=', 'F')->where('klaim_id', '!=', 'KR')->where(DB::raw("to_char(rj_date,'dd/mm/yyyy')"), '=', $refDate)->get()->filter(fn($item) => isset((json_decode($item->datadaftarpolirj_json, true) ?: [])['noAntrianApotek']))->count() + 1;
+                        // CLOB tidak ikut query daftar kunjungan hari ini (ORA-01555 saat kunjungan lain
+                        // disimpan) — ambil rj_no saja, JSON dibaca lewat OracleLob::readMany (gagal = '').
+                        $rjNoHariIniList = DB::table('rstxn_rjhdrs')->where('rj_status', '!=', 'F')->where('klaim_id', '!=', 'KR')->where(DB::raw("to_char(rj_date,'dd/mm/yyyy')"), '=', $refDate)->pluck('rj_no')->all();
+                        $noAntrianTemp = collect(OracleLob::readMany('rstxn_rjhdrs', 'rj_no', $rjNoHariIniList, 'datadaftarpolirj_json'))->filter(fn($jsonKunjungan) => isset((json_decode($jsonKunjungan, true) ?: [])['noAntrianApotek']))->count() + 1;
                     }
 
                     $this->pushAntreanApotek($data, $noBooking, $jenisResepTemp, $noAntrianTemp);
@@ -172,16 +175,24 @@ new class extends Component {
                     $jenisResep = $eresepRacikanCount > 0 ? 'racikan' : 'non racikan';
 
                     $refDate = Carbon::now(config('app.timezone'))->format('d/m/Y');
+                    // CLOB tidak ikut query yang mengunci kunjungan hari ini (ORA-01555 saat kunjungan
+                    // lain disimpan) — kunci & ambil rj_no saja, JSON dibaca lewat OracleLob::readMany.
                     $noAntrian =
                         ($existingData['klaimId'] ?? '') !== 'KR'
-                            ? DB::table('rstxn_rjhdrs')
-                                    ->select('datadaftarpolirj_json')
-                                    ->where('rj_status', '!=', 'F')
-                                    ->where('klaim_id', '!=', 'KR')
-                                    ->where(DB::raw("to_char(rj_date,'dd/mm/yyyy')"), '=', $refDate)
-                                    ->lockForUpdate() // lock tabel untuk cegah race condition
-                                    ->get()
-                                    ->filter(fn($item) => isset((json_decode(OracleLob::toString($item->datadaftarpolirj_json) ?: '{}', true) ?: [])['noAntrianApotek']))
+                            ? collect(OracleLob::readMany(
+                                    'rstxn_rjhdrs',
+                                    'rj_no',
+                                    DB::table('rstxn_rjhdrs')
+                                        ->select('rj_no')
+                                        ->where('rj_status', '!=', 'F')
+                                        ->where('klaim_id', '!=', 'KR')
+                                        ->where(DB::raw("to_char(rj_date,'dd/mm/yyyy')"), '=', $refDate)
+                                        ->lockForUpdate() // lock tabel untuk cegah race condition
+                                        ->pluck('rj_no')
+                                        ->all(),
+                                    'datadaftarpolirj_json',
+                                ))
+                                    ->filter(fn($jsonKunjungan) => isset((json_decode($jsonKunjungan ?: '{}', true) ?: [])['noAntrianApotek']))
                                     ->count() + 1
                             : 9999;
 

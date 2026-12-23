@@ -160,6 +160,53 @@ class OracleLob
         return $hasil;
     }
 
+    /**
+     * Seperti penandaMany(), tetapi hasilnya TEKS: potongan kecil CLOB (mis. DBMS_LOB.SUBSTR di sekitar
+     * satu node JSON) untuk banyak baris → [kunci => [alias => string]]. Baris yang gagal dibaca TIDAK ada
+     * di hasil (pemanggil memakai nilai bawaan).
+     *
+     * DBMS_LOB.SUBSTR/INSTR di query besar laporan tetap membaca LOB → ORA-01555 saat kunjungan lain
+     * disimpan menjatuhkan seluruh laporan. Di sini dihitung per potongan 200 kunci; potongan gagal →
+     * ulang per baris; satu baris gagal dilewati.
+     *
+     * @param  array<string, string>  $potonganSql  [alias => ekspresi SQL bernilai VARCHAR2]
+     */
+    public static function potonganMany(string $table, string $keyCol, array $keyList, array $potonganSql): array
+    {
+        $kolom = collect($potonganSql)->map(fn($sql, $alias) => "{$sql} AS {$alias}")->implode(', ');
+        $ambil = fn(array $kunci) => DB::table($table)
+            ->whereIn($keyCol, $kunci)
+            ->selectRaw("{$keyCol} AS kunci_potongan, {$kolom}")
+            ->get();
+
+        $hasil = [];
+        $simpan = function ($rows) use (&$hasil, $potonganSql) {
+            foreach ($rows as $row) {
+                foreach (array_keys($potonganSql) as $alias) {
+                    $hasil[$row->kunci_potongan][$alias] = (string) ($row->{$alias} ?? '');
+                }
+            }
+        };
+
+        foreach (array_chunk(array_values(array_unique($keyList)), 200) as $potonganKunci) {
+            try {
+                $simpan($ambil($potonganKunci));
+                continue;
+            } catch (\Throwable $e) {
+            }
+
+            foreach ($potonganKunci as $kunci) {
+                try {
+                    $simpan($ambil([$kunci]));
+                } catch (\Throwable $e) {
+                    // satu baris gagal → pakai nilai bawaan di pemanggil
+                }
+            }
+        }
+
+        return $hasil;
+    }
+
     /** Ambil ulang satu baris lewat statement segar; gagal apa pun → ''. */
     private static function readFresh(string $table, string $keyCol, $keyVal, string $lobCol): string
     {

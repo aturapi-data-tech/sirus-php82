@@ -2,6 +2,7 @@
 
 namespace App\Http\Traits\Manajemen\Sirs\Ugd;
 
+use App\Support\OracleLob;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -154,11 +155,14 @@ trait RL33Trait
                 'h.entry_id',               // → rujukan_status (Y/N)
                 'h.rj_status',              // I=Dirawat ke RI, L=Selesai, A=Antrian
                 'h.death_on_igd_status',    // Y/N — Mati di IGD
-                'h.datadaftarugd_json',     // JSON: triase, tindak lanjut, dll
                 'p.sex',                    // L=Pria, P=Wanita
                 'p.birth_date',             // → umur
             ])
             ->get();
+
+        // JSON (triase, tindak lanjut, dll) tidak ikut query besar (ORA-01555 bila kunjungan
+        // disimpan saat fetch) — dibaca terpisah per potongan lewat OracleLob::readMany.
+        $jsonPerRjNo = OracleLob::readMany('rstxn_ugdhdrs', 'rj_no', $rows->pluck('rj_no')->all(), 'datadaftarugd_json');
 
         foreach ($rows as $r) {
             // ─── KLASIFIKASI: input poli + umur → SIRS specialty ID ──────
@@ -181,7 +185,7 @@ trait RL33Trait
             //     selalu false. Begitu deteksi kematian disambungkan, DOA akan meledak
             //     kalau pola ini tak dibetulkan.
             //     Oracle tak punya JSON_VALUE (ORA-00904) → decode di PHP, bukan SQL.
-            $json = json_decode((string) ($r->datadaftarugd_json ?? ''), true) ?: [];
+            $json = json_decode($jsonPerRjNo[$r->rj_no] ?? '', true) ?: [];
 
             $tindakLanjut = (string) data_get($json, 'perencanaan.tindakLanjut.tindakLanjut', '');
             $triase       = (string) data_get($json, 'anamnesa.pengkajianPerawatan.tingkatKegawatan', '');

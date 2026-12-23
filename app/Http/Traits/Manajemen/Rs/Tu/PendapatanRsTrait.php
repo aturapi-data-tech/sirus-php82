@@ -2,6 +2,7 @@
 
 namespace App\Http\Traits\Manajemen\Rs\Tu;
 
+use App\Support\OracleLob;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -338,15 +339,19 @@ trait PendapatanRsTrait
             ->leftJoinSub($tempadmSub, 'trf', 'trf.rihdr_no', '=', 'h.rihdr_no')
             ->where('h.ri_status', 'P')
             ->whereBetween('h.exit_date', [$start, $end])
-            ->selectRaw("h.rihdr_no, h.datadaftarri_json as json,
+            ->selectRaw("h.rihdr_no,
                 k.klaim_status,
                 ({$perRiExpr}) as total")
             ->get();
 
+        // CLOB JSON tidak ikut query besar (ORA-01555 bila kunjungan disimpan saat fetch) —
+        // dibaca terpisah per potongan lewat OracleLob::readMany.
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $rows->pluck('rihdr_no')->all(), 'datadaftarri_json');
+
         // Extract DPJP Utama di PHP (Oracle JSON_VALUE tidak tersedia).
         $byDokter = [];
         foreach ($rows as $r) {
-            $json = is_string($r->json) ? (json_decode($r->json, true) ?: []) : [];
+            $json = json_decode($jsonPerRihdrNo[$r->rihdr_no] ?? '', true) ?: [];
             $drId = $this->extractDpjpUtamaPendapatan($json) ?? '__NONE__';
             $klaim = ($r->klaim_status ?? '') === 'BPJS' ? 'bpjs' : 'umum';
             $total = (int) $r->total;

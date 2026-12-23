@@ -2,6 +2,7 @@
 
 namespace App\Http\Traits\Manajemen\Sirs\Ri;
 
+use App\Support\OracleLob;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -137,13 +138,17 @@ trait RL32Trait
                 'h.room_id',
                 'h.entry_date',
                 'h.exit_date',
-                'h.datadaftarri_json',
                 'p.sex',
             ])
             ->get();
 
+        // CLOB JSON tidak ikut query besar (ORA-01555 bila kunjungan disimpan saat fetch) —
+        // dibaca terpisah per potongan lewat OracleLob::readMany.
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $rows->pluck('rihdr_no')->all(), 'datadaftarri_json');
+
         foreach ($rows as $r) {
-            $json = $this->decodeRl32Json($r->datadaftarri_json);
+            $jsonRaw = $jsonPerRihdrNo[$r->rihdr_no] ?? '';
+            $json = $this->decodeRl32Json($jsonRaw);
 
             $drId    = $this->extractDpjpUtama($json) ?? (string) ($r->fallback_dr_id ?? '');
             $drInfo  = $doctorMap[$drId] ?? ['poli_id' => '', 'poli_desc' => ''];
@@ -185,7 +190,7 @@ trait RL32Trait
 
             // Pasien Keluar (exit in [start, end]) — keluar hidup / mati per gender × LOS bracket
             if ($exitTs !== null && $exitTs >= $startTs && $exitTs <= $endTs) {
-                $isMeninggal = is_string($r->datadaftarri_json) && str_contains($r->datadaftarri_json, self::DEATH_PATTERN);
+                $isMeninggal = str_contains($jsonRaw, self::DEATH_PATTERN);
                 $losDays     = (int) max(0, ($exitTs - $entryTs) / $oneDay);
                 $buckets[$sirsId]['jumlah_lama_dirawat'] += $losDays;
 

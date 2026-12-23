@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\IDRG\iDrgTrait;
+use App\Support\OracleLob;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait, iDrgTrait;
@@ -107,7 +108,7 @@ new class extends Component {
             ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
             ->select([
                 'h.rihdr_no', 'h.nobooking', 'h.reg_no', 'p.reg_name', 'd.dr_name',
-                'h.vno_sep', 'h.datadaftarri_json',
+                'h.vno_sep', // CLOB datadaftarri_json dibaca di rows() hanya utk halaman aktif (ORA-01555)
                 DB::raw("to_char(h.entry_date,'dd/mm/yyyy') as entry_date_display"),
                 DB::raw("to_char(h.exit_date,'dd/mm/yyyy') as exit_date_display"),
             ])
@@ -154,13 +155,21 @@ new class extends Component {
             });
         }
 
-        return $query->orderByDesc('h.exit_date');
+        // rihdr_no = pengurut cadangan: baris berjam sama tetap berurutan tetap antar halaman.
+        return $query->orderByDesc('h.exit_date')->orderByDesc('h.rihdr_no');
     }
 
     #[Computed]
     public function rows()
     {
         $paginator = $this->baseQuery()->paginate($this->itemsPerPage);
+
+        // Query daftar sengaja TANPA CLOB: menarik CLOB banyak kunjungan sekaligus jatuh ORA-01555 bila salah
+        // satunya sedang disimpan. CLOB dibaca lewat OracleLob::readMany hanya untuk baris halaman aktif.
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $paginator->getCollection()->pluck('rihdr_no')->all(), 'datadaftarri_json');
+        $paginator->getCollection()->each(function ($row) use ($jsonPerRihdrNo) {
+            $row->datadaftarri_json = $jsonPerRihdrNo[$row->rihdr_no] ?? null;
+        });
 
         // Lampirkan DPJP (dari leveling) + tarif iDRG (dari JSON tersimpan, tanpa tarik E-Klaim).
         $paginator->getCollection()->transform(function ($row) {
@@ -217,11 +226,17 @@ new class extends Component {
     private function levelingCandidates()
     {
         [$start, $end] = $this->dateRange();
-        return DB::table('rstxn_rihdrs')
-            ->select('rihdr_no', 'dr_id', 'datadaftarri_json')
+        // Tanpa CLOB di query periode (ORA-01555 bila salah satu kunjungan sedang disimpan);
+        // CLOB dibaca per potongan lewat OracleLob::readMany lalu dilekatkan ke tiap baris.
+        $kandidatList = DB::table('rstxn_rihdrs')
+            ->select('rihdr_no', 'dr_id')
             ->whereBetween('exit_date', [$start, $end])
             ->whereNotNull('vno_sep')
             ->get();
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $kandidatList->pluck('rihdr_no')->all(), 'datadaftarri_json');
+        return $kandidatList->each(function ($kandidat) use ($jsonPerRihdrNo) {
+            $kandidat->datadaftarri_json = $jsonPerRihdrNo[$kandidat->rihdr_no] ?? null;
+        });
     }
 
     /**

@@ -256,7 +256,10 @@ trait SurveilansHaisTrait
     {
         // rstxn_rihdrs hanya menyimpan room_id & reg_no — nama ruang dan nama pasien
         // wajib di-join (lihat rsmst_rooms / rsmst_pasiens).
-        return DB::table('rstxn_rihdrs as h')
+        // Query ini TIDAK menyentuh CLOB (dulu INSTR di WHERE + kolom JSON di select → ORA-01555
+        // bila kunjungan disimpan saat fetch). Saringan INSTR → OracleLob::penandaMany,
+        // isi JSON → OracleLob::readMany.
+        $recordList = DB::table('rstxn_rihdrs as h')
             ->leftJoin('rsmst_rooms as r', 'r.room_id', '=', 'h.room_id')
             ->leftJoin('rsmst_bangsals as b', 'b.bangsal_id', '=', 'r.bangsal_id')
             ->leftJoin('rsmst_pasiens as p', 'p.reg_no', '=', 'h.reg_no')
@@ -266,14 +269,7 @@ trait SurveilansHaisTrait
                 'p.reg_name',
                 'r.room_name',
                 'b.bangsal_name',
-                'h.datadaftarri_json',
             ])
-            // Pembilang datang dari key surveilans*, penyebut dari alatInvasif — record
-            // yang cuma punya salah satunya tetap harus ikut terbaca.
-            ->where(function ($subQuery) {
-                $subQuery->whereRaw("INSTR(h.datadaftarri_json, 'surveilans') > 0")
-                    ->orWhereRaw("INSTR(h.datadaftarri_json, 'alatInvasif') > 0");
-            })
             ->where('h.entry_date', '<=', $akhirTahun)
             ->where(function ($subQuery) use ($awalTahun) {
                 $subQuery->whereNull('h.exit_date')->orWhere('h.exit_date', '>=', $awalTahun);
@@ -281,6 +277,32 @@ trait SurveilansHaisTrait
             ->orderBy('h.rihdr_no')
             ->get()
             ->all();
+
+        // Pembilang datang dari key surveilans*, penyebut dari alatInvasif — record
+        // yang cuma punya salah satunya tetap harus ikut terbaca.
+        $penandaPerRihdrNo = OracleLob::penandaMany('rstxn_rihdrs', 'rihdr_no', array_column($recordList, 'rihdr_no'), [
+            'ada_surveilans' => "CASE WHEN INSTR(datadaftarri_json, 'surveilans') > 0 OR INSTR(datadaftarri_json, 'alatInvasif') > 0 THEN 1 ELSE 0 END",
+        ]);
+        // Penanda gagal dihitung (baris tak ada di hasil) → tetap dibaca, disaring di PHP di bawah.
+        $recordList = array_values(array_filter(
+            $recordList,
+            fn($record) => ($penandaPerRihdrNo[$record->rihdr_no]['ada_surveilans'] ?? 1) === 1,
+        ));
+
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', array_column($recordList, 'rihdr_no'), 'datadaftarri_json');
+        $recordSurveilansList = [];
+        foreach ($recordList as $record) {
+            $json = $jsonPerRihdrNo[$record->rihdr_no] ?? '';
+            // Baris yang penandanya gagal dihitung: saring di PHP, sama dengan INSTR lama (peka huruf).
+            $penandaGagal = !isset($penandaPerRihdrNo[$record->rihdr_no]);
+            if ($penandaGagal && !str_contains($json, 'surveilans') && !str_contains($json, 'alatInvasif')) {
+                continue;
+            }
+            $record->datadaftarri_json = $json;
+            $recordSurveilansList[] = $record;
+        }
+
+        return $recordSurveilansList;
     }
 
     /* ═══════════════ PENYEBUT: HARI PEMAKAIAN ALAT ═══════════════ */

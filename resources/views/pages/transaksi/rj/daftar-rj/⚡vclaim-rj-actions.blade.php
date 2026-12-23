@@ -255,16 +255,20 @@ new class extends Component {
             return;
         }
 
-        $rows = DB::table('rstxn_rjhdrs')
+        // Query daftar sengaja tanpa CLOB (ORA-01555 bila salah satu kunjungan sedang disimpan → 500);
+        // JSON dibaca lewat OracleLob::readMany (per potongan, gagal → per baris, baris gagal = '').
+        $rjNoList = DB::table('rstxn_rjhdrs')
             ->where('reg_no', $this->regNo)
             ->whereNotNull('datadaftarpolirj_json')
             ->orderByDesc('rj_date')
             ->limit(30)
-            ->pluck('datadaftarpolirj_json');
+            ->pluck('rj_no')
+            ->all();
+        $jsonPerRjNo = OracleLob::readMany('rstxn_rjhdrs', 'rj_no', $rjNoList, 'datadaftarpolirj_json');
 
         $options = [];
-        foreach ($rows as $json) {
-            $data = json_decode(OracleLob::toString($json) ?: '{}', true) ?? [];
+        foreach ($rjNoList as $rjNo) {
+            $data = json_decode(($jsonPerRjNo[$rjNo] ?? '') ?: '{}', true) ?? [];
             $noSkdp = $data['kontrol']['noSKDPBPJS'] ?? '';
             if (empty($noSkdp)) {
                 continue;
@@ -369,15 +373,17 @@ new class extends Component {
             ->limit(20)
             ->get([
                 'rihdr_no',
-                'datadaftarri_json',
                 'vno_sep',
                 DB::raw("to_char(entry_date, 'dd/mm/yyyy') as entry_date"),
                 DB::raw("to_char(exit_date, 'dd/mm/yyyy') as exit_date"),
             ]);
 
+        // CLOB tidak ikut query di atas (ORA-01555 → 500); dibaca lewat OracleLob::readMany.
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $rows->pluck('rihdr_no')->all(), 'datadaftarri_json');
+
         $this->dataRiwayatRI = [];
         foreach ($rows as $row) {
-            $data = json_decode(OracleLob::read($row->datadaftarri_json ?? null, 'rstxn_rihdrs', 'rihdr_no', $row->rihdr_no, 'datadaftarri_json') ?: '{}', true) ?? [];
+            $data = json_decode(($jsonPerRihdrNo[$row->rihdr_no] ?? '') ?: '{}', true) ?? [];
             $noSep = $row->vno_sep ?: ($data['sep']['noSep'] ?? '');
             $kontrol = $data['kontrol'] ?? [];
             $noSKDP = $kontrol['noSKDPBPJS'] ?? '';

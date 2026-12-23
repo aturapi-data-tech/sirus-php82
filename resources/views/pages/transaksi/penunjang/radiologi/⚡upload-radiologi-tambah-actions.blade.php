@@ -171,12 +171,11 @@ new class extends Component {
 
         // RI: enrich tiap baris dgn daftar DPJP (leveling dokter) — batch 1 query JSON, decode PHP.
         if ($this->source === 'RI' && $results->isNotEmpty()) {
-            $rawMap = DB::table('rstxn_rihdrs')
-                ->whereIn('rihdr_no', $results->pluck('ref_no')->all())
-                ->get(['rihdr_no', 'datadaftarri_json'])
-                ->keyBy('rihdr_no');
+            // CLOB tidak ditarik dalam satu query banyak baris (ORA-01555 bila salah satu kunjungan sedang
+            // disimpan → 500); pola OracleLob::readMany: per potongan, gagal → per baris, baris gagal = ''.
+            $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $results->pluck('ref_no')->all(), 'datadaftarri_json');
             foreach ($results as $row) {
-                $row->leveling_dokter_list = $this->levelingListFromRaw($rawMap[$row->ref_no]->datadaftarri_json ?? null, (int) $row->ref_no);
+                $row->leveling_dokter_list = $this->levelingListFromRaw($jsonPerRihdrNo[$row->ref_no] ?? null, (int) $row->ref_no);
             }
         }
 

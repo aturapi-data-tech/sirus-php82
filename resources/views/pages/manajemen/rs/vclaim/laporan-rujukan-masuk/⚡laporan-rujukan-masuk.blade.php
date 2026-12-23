@@ -44,6 +44,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Session;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use App\Support\OracleLob;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Carbon\Carbon;
@@ -248,14 +249,15 @@ new class extends Component {
      */
     private function ambilBarisRujukan(Carbon $mulai, Carbon $akhir): array
     {
-        $kolom = 'h.datadaftarpolirj_json';
+        // Tanpa alias: jendela dihitung terpisah di tabel dasar lewat OracleLob::potonganMany.
+        $kolom = 'datadaftarpolirj_json';
         $anchorRujukan = "INSTR({$kolom}, '\"asalRujukan\"')";
         $anchorDiagnosa = "INSTR({$kolom}, '\"diagAwal\"')";
 
         $jendelaRujukan = 'DBMS_LOB.SUBSTR(' . $kolom . ', ' . self::LEBAR_JENDELA_RUJUKAN
-            . ', GREATEST(' . $anchorRujukan . ' - 150, 1)) as jendela_rujukan';
+            . ', GREATEST(' . $anchorRujukan . ' - 150, 1))';
         $jendelaDiagnosa = 'DBMS_LOB.SUBSTR(' . $kolom . ', ' . self::LEBAR_JENDELA_DIAGNOSA
-            . ', GREATEST(' . $anchorDiagnosa . ', 1)) as jendela_diagnosa';
+            . ', GREATEST(' . $anchorDiagnosa . ', 1))';
 
         $barisList = DB::table('rstxn_rjhdrs as h')
             ->leftJoin('rsmst_polis as pl', 'pl.poli_id', '=', 'h.poli_id')
@@ -279,10 +281,20 @@ new class extends Component {
                 'dr.dr_name',
                 'ps.reg_name',
                 'ps.nokartu_bpjs',
-                DB::raw($jendelaRujukan),
-                DB::raw($jendelaDiagnosa),
             ])
             ->get();
+
+        // Jendela CLOB TIDAK dihitung di query besar: DBMS_LOB.SUBSTR/INSTR atas ribuan baris jatuh
+        // ORA-01555 bila salah satu kunjungan sedang disimpan (seluruh laporan 500). Dihitung per potongan
+        // lewat OracleLob::potonganMany; baris yang gagal = jendela kosong (dibuang seperti pasien umum).
+        $jendelaPerRjNo = OracleLob::potonganMany('rstxn_rjhdrs', 'rj_no', $barisList->pluck('rj_no')->all(), [
+            'jendela_rujukan' => $jendelaRujukan,
+            'jendela_diagnosa' => $jendelaDiagnosa,
+        ]);
+        foreach ($barisList as $baris) {
+            $baris->jendela_rujukan = $jendelaPerRjNo[$baris->rj_no]['jendela_rujukan'] ?? '';
+            $baris->jendela_diagnosa = $jendelaPerRjNo[$baris->rj_no]['jendela_diagnosa'] ?? '';
+        }
 
         $hasil = [];
         foreach ($barisList as $baris) {

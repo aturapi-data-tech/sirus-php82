@@ -6,6 +6,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Illuminate\Support\Facades\DB;
 use App\Support\MediaDisplay;
+use App\Support\OracleLob;
 use Carbon\Carbon;
 
 new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep UGD')] class extends Component {
@@ -28,7 +29,7 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep UGD')] class exte
      *  SUMBER (BEDA dgn RJ: pakai view UGD)
      *  ────────────────────────────────────
      *  • View   : rsview_ugdkasir
-     *  • JSON   : datadaftarugd_json (Oracle CLOB, chunked 8x4000)
+     *  • JSON   : datadaftarugd_json (Oracle CLOB, dibaca terpisah lewat OracleLob::readMany)
      *  • Filter : rj_date = today, klaim_id != 'KR', rj_status IN ('A','L')
      *
      *  JSON FIELDS DIPAKAI (minimal, privasi-aware)
@@ -73,31 +74,25 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep UGD')] class exte
 
         // Halaman PUBLIK. datadaftarugd_json mengandung full EMR. Ekstrak field minimal
         // di server, buang JSON sebelum return ke view.
-        $rows = DB::table('rsview_ugdkasir')
+        // CLOB tidak ikut query daftar (DBMS_LOB.SUBSTR tetap membaca LOB → ORA-01555/ORA-22924
+        // saat kunjungan lain disimpan, seluruh layar 500) — JSON dibaca terpisah lewat
+        // OracleLob::readMany (gagal = '' → dianggap tanpa data JSON).
+        $kunjunganList = DB::table('rsview_ugdkasir')
             ->select([
+                'rj_no',
                 'rj_status',
                 'reg_name',
                 'dr_name',
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarugd_json, 4000,     1) AS j1'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarugd_json, 4000,  4001) AS j2'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarugd_json, 4000,  8001) AS j3'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarugd_json, 4000, 12001) AS j4'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarugd_json, 4000, 16001) AS j5'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarugd_json, 4000, 20001) AS j6'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarugd_json, 4000, 24001) AS j7'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarugd_json, 4000, 28001) AS j8'),
             ])
             ->whereIn(DB::raw("nvl(rj_status,'A')"), ['A', 'L'])
             ->where('klaim_id', '!=', 'KR')
             ->where(DB::raw("to_char(rj_date,'dd/mm/yyyy')"), '=', $refDate)
-            ->get()
-            ->map(function ($row) {
-                $raw = '';
-                foreach (['j1', 'j2', 'j3', 'j4', 'j5', 'j6', 'j7', 'j8'] as $kolom) {
-                    $part = $row->$kolom ?? '';
-                    if ($part === '' || $part === null) break;
-                    $raw .= $part;
-                }
+            ->get();
+        $jsonPerRjNo = OracleLob::readMany('rstxn_ugdhdrs', 'rj_no', $kunjunganList->pluck('rj_no')->all(), 'datadaftarugd_json');
+
+        $rows = $kunjunganList
+            ->map(function ($row) use ($jsonPerRjNo) {
+                $raw = $jsonPerRjNo[$row->rj_no] ?? '';
                 $json = json_decode($raw !== '' ? $raw : '[]', true, 512, JSON_PARTIAL_OUTPUT_ON_ERROR) ?? [];
                 $antrian = (int) ($json['noAntrianApotek']['noAntrian'] ?? 0);
 

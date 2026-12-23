@@ -2,6 +2,7 @@
 
 namespace App\Http\Traits\Manajemen\Rs\Tu;
 
+use App\Support\OracleLob;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -222,16 +223,14 @@ trait PiutangPasienTrait
         $nomorRiList = $barisRi->pluck('no_transaksi')->all();
 
         // Extract drId DPJP Utama per rihdr_no (Oracle JSON_VALUE tak tersedia → decode PHP).
+        // CLOB dibaca lewat OracleLob::readMany (tahan ORA-01555 bila kunjungan disimpan saat fetch).
         $drIdPerRi = [];
-        $recordJson = DB::table('rstxn_rihdrs')
-            ->whereIn('rihdr_no', $nomorRiList)
-            ->selectRaw('rihdr_no, datadaftarri_json as json')
-            ->get();
-        foreach ($recordJson as $record) {
-            $data = is_string($record->json) ? (json_decode($record->json, true) ?: []) : [];
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $nomorRiList, 'datadaftarri_json');
+        foreach ($jsonPerRihdrNo as $rihdrNo => $jsonRaw) {
+            $data = json_decode($jsonRaw, true) ?: [];
             $drId = $this->extractDpjpUtamaLeveling($data);
             if ($drId !== null) {
-                $drIdPerRi[(string) $record->rihdr_no] = $drId;
+                $drIdPerRi[(string) $rihdrNo] = $drId;
             }
         }
 

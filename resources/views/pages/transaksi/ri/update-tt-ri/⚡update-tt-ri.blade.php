@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use App\Services\TempatTidur\UpdateTtAplicares;
 use App\Services\TempatTidur\UpdateTtSirs;
 use App\Support\Kamar\TempatTidurKamar;
+use App\Support\OracleLob;
 
 new class extends Component {
 
@@ -100,14 +101,19 @@ new class extends Component {
 
         // Pakai rsview_rihdrs (semua field sudah di-join di view) + parse JSON utk DPJP & leveling dokter.
         // Note: dr_name kolom view = dokter entry; DPJP sebenarnya ada di levelingDokter[level=Utama] dari JSON.
-        $this->detailPasien = DB::table('rsview_rihdrs')
+        // CLOB tidak ikut query daftar (ORA-01555 bila salah satu kunjungan sedang disimpan → 500);
+        // JSON dibaca dari tabel dasar lewat OracleLob::readMany (per potongan, gagal → per baris, gagal = '').
+        $pasienKamarList = DB::table('rsview_rihdrs')
             ->where('ri_status', 'I')
             ->where('room_id', $roomId)
-            ->select(['reg_no', 'reg_name', 'birth_date', 'sex', 'bed_no', 'entry_date', 'dr_name', 'datadaftarri_json'])
+            ->select(['rihdr_no', 'reg_no', 'reg_name', 'birth_date', 'sex', 'bed_no', 'entry_date', 'dr_name'])
             ->orderBy('entry_date')
-            ->get()
-            ->map(function ($r) {
-                $json = json_decode($r->datadaftarri_json ?? '{}', true) ?? [];
+            ->get();
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $pasienKamarList->pluck('rihdr_no')->all(), 'datadaftarri_json');
+
+        $this->detailPasien = $pasienKamarList
+            ->map(function ($r) use ($jsonPerRihdrNo) {
+                $json = json_decode(($jsonPerRihdrNo[$r->rihdr_no] ?? '') ?: '{}', true) ?? [];
                 $leveling = $json['pengkajianAwalPasienRawatInap']['levelingDokter'] ?? [];
                 $dpjp = collect($leveling)->firstWhere('levelDokter', 'Utama');
                 $drList = collect($leveling)

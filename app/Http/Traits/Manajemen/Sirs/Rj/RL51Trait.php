@@ -2,6 +2,7 @@
 
 namespace App\Http\Traits\Manajemen\Sirs\Rj;
 
+use App\Support\OracleLob;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -95,11 +96,14 @@ trait RL51Trait
                 'h.rj_no',
                 'h.reg_no',
                 'h.rj_date',
-                'h.datadaftarpolirj_json',
                 'p.sex',
                 'p.birth_date',
             ])
             ->get();
+
+        // CLOB JSON tidak ikut query besar (ORA-01555 bila kunjungan disimpan saat fetch) —
+        // dibaca terpisah per potongan lewat OracleLob::readMany.
+        $jsonPerRjNo = OracleLob::readMany('rstxn_rjhdrs', 'rj_no', $rows->pluck('rj_no')->all(), 'datadaftarpolirj_json');
 
         foreach ($rows as $r) {
             $sex = (string) ($r->sex ?? '');
@@ -107,7 +111,7 @@ trait RL51Trait
                 continue;
             }
 
-            $jsonRaw = (string) ($r->datadaftarpolirj_json ?? '');
+            $jsonRaw = $jsonPerRjNo[$r->rj_no] ?? '';
             [$icd, $icdDesc] = $this->extractPrimaryIcdRl51($jsonRaw);
             if ($icd === '') {
                 $icd = '0';

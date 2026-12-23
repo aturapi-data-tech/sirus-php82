@@ -108,15 +108,18 @@ new class extends Component {
                     $jenisResep = $eresepRacikanCount > 0 ? 'racikan' : 'non racikan';
                     $refDate = Carbon::now(config('app.timezone'))->format('d/m/Y');
 
-                    // Hitung berapa pasien UGD hari ini yang sudah punya noAntrianApotek
-                    $nomerAntrian = DB::table('rstxn_ugdhdrs')
-                        ->select('datadaftarugd_json')
+                    // Hitung berapa pasien UGD hari ini yang sudah punya noAntrianApotek.
+                    // CLOB tidak ikut query daftar kunjungan (ORA-01555 saat kunjungan lain disimpan) —
+                    // ambil rj_no saja, JSON dibaca lewat OracleLob::readMany (gagal = '').
+                    $rjNoHariIniList = DB::table('rstxn_ugdhdrs')
                         ->where('rj_status', '!=', 'F')
                         ->where('klaim_id', '!=', 'KR')
                         ->where(DB::raw("to_char(rj_date,'dd/mm/yyyy')"), '=', $refDate)
-                        ->get()
-                        ->filter(function ($item) {
-                            $dataJson = json_decode(OracleLob::toString($item->datadaftarugd_json) ?: '{}', true) ?: [];
+                        ->pluck('rj_no')
+                        ->all();
+                    $nomerAntrian = collect(OracleLob::readMany('rstxn_ugdhdrs', 'rj_no', $rjNoHariIniList, 'datadaftarugd_json'))
+                        ->filter(function ($jsonKunjungan) {
+                            $dataJson = json_decode($jsonKunjungan ?: '{}', true) ?: [];
                             return isset($dataJson['noAntrianApotek']);
                         })
                         ->count();
