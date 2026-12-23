@@ -29,7 +29,7 @@ final class RujukanKelompokLayanan
     public static function dariBpjs(string $kodeDiagnosa): array
     {
         $responDiagnosa = SisruteTrait::sisrute_get_kelompok_layanan_diagnosa($kodeDiagnosa)->getOriginalContent();
-        $kelompokList = self::bacaDaftar($responDiagnosa);
+        $kelompokList = self::ambilKelompokLayananList($responDiagnosa);
         if ($kelompokList !== []) {
             return ['kelompokList' => $kelompokList, 'sumber' => 'diagnosa', 'pesan' => ''];
         }
@@ -39,7 +39,7 @@ final class RujukanKelompokLayanan
             : 'Kelompok layanan per diagnosa gagal dimuat ' . self::ringkasPesan($responDiagnosa);
 
         $responSemua = SisruteTrait::sisrute_get_kelompok_layanan()->getOriginalContent();
-        $kelompokList = self::bacaDaftar($responSemua);
+        $kelompokList = self::ambilKelompokLayananList($responSemua);
         if ($kelompokList !== []) {
             return ['kelompokList' => $kelompokList, 'sumber' => 'semua', 'pesan' => "{$pesanDiagnosa} — pilih manual dari daftar lengkap."];
         }
@@ -61,7 +61,7 @@ final class RujukanKelompokLayanan
             return ['kodeList' => [], 'pesan' => 'Saran kelompok dari BPJS gagal dimuat ' . self::ringkasPesan($respon) . ' — pilih manual.'];
         }
 
-        $kelompokList = self::bacaDaftar($respon);
+        $kelompokList = self::ambilKelompokLayananList($respon);
         $kodePerKelompok = array_map(fn($kelompok) => RujukanKompetensiOptions::kodeSatuSehatDariKelompokBpjs($kelompok['id'], $kelompok['nama']), $kelompokList);
 
         // Satu saja tak cocok = tabel sudah tertinggal, jadi tidak ada yang disarankan (saran tunggal terisi otomatis di panel).
@@ -79,17 +79,17 @@ final class RujukanKelompokLayanan
     }
 
     /** @return list<array{id: string, nama: string}> */
-    private static function bacaDaftar($respon): array
+    private static function ambilKelompokLayananList($respon): array
     {
         if (self::kodeRespon($respon) != 200) {
             return [];
         }
 
-        $data = $respon['response'] ?? [];
-        $mentah = collect([$data['list'] ?? null, $data['kelompokLayanan'] ?? null, $data['data'] ?? null, is_array($data) && array_is_list($data) ? $data : null])
-            ->first(fn($daftar) => is_array($daftar) && $daftar !== []);
+        $isiRespon = $respon['response'] ?? [];
+        $kelompokMentahList = collect([$isiRespon['list'] ?? null, $isiRespon['kelompokLayanan'] ?? null, $isiRespon['data'] ?? null, is_array($isiRespon) && array_is_list($isiRespon) ? $isiRespon : null])
+            ->first(fn($kelompokList) => is_array($kelompokList) && $kelompokList !== []);
 
-        return collect($mentah ?? [])
+        return collect($kelompokMentahList ?? [])
             ->map(fn($kelompok) => [
                 'id' => (string) ($kelompok['idKelompokLayanan'] ?? ($kelompok['IdKelompokLayanan'] ?? ($kelompok['id'] ?? ''))),
                 'nama' => (string) ($kelompok['namaKelompokLayanan'] ?? ($kelompok['nmKelompokLayanan'] ?? ($kelompok['nama'] ?? ($kelompok['display'] ?? '')))),
@@ -107,9 +107,9 @@ final class RujukanKelompokLayanan
      */
     private static function diagnosaTakDipetakan($respon): bool
     {
-        $kode = self::kodeRespon($respon);
+        $kodeRespon = self::kodeRespon($respon);
 
-        return $kode == 200 || ($kode == 400 && str_contains(strtolower((string) ($respon['metadata']['message'] ?? '')), 'tidak ditemukan'));
+        return $kodeRespon == 200 || ($kodeRespon == 400 && str_contains(strtolower((string) ($respon['metadata']['message'] ?? '')), 'tidak ditemukan'));
     }
 
     private static function kodeRespon($respon): int
