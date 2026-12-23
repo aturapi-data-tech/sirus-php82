@@ -32,7 +32,7 @@ new class extends Component {
      * kodingSatuSehat) — dulu dimatikan menunggu LOV SNOMED di Pengkajian Dokter.
      */
     public const URUTAN_KIRIM = [
-        'encounter', 'episode', 'condition', 'procedure', 'observation', 'head-to-toe', 'medication-request',
+        'encounter', 'condition', 'procedure', 'observation', 'head-to-toe', 'medication-request',
         'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga',
         'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy', 'medication-dispense',
         'observasi-lanjutan', 'lab', 'radiologi', 'cppt', 'penilaian', 'status-psikologis', 'diet',

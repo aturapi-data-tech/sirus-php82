@@ -90,6 +90,11 @@ Aturan wajib:
   DPJP menutup ATND lama di tglEntry), RawatGabung → SPRF. Belum ada Utama → perujuk sementara. Sidik
   `encounterDpjpSidik`; berubah → kartu kuning, kirim manual (kiriman pertama Encounter langsung lengkap). Dokter tanpa
   IHS dilewati. Staging: 2 ATND (satu ber-end) + SPRF DITERIMA.
+- **EpisodeOfCare RI DIHENTIKAN** (2026-12-23): playbook RI menjadikan `Encounter.episodeOfCare` opsional; EoC untuk
+  modul tematik jangka panjang (ANC/PNC/TB/HIV/registri, type Kemkes, siklus GET → PATCH). Dulu 1 rawat inap = 1 EoC
+  type `hacc` (HL7 Home and Community Care) → episode active yang lupa ditutup menolak rawat inap berikutnya (10109).
+  Kini: pemicu RI & Kirim Semua tak menaruh `episode`, `EpisodeRi::kirim` = dilewati, kartu tampil hanya bila
+  `episodeOfCareId` lama ada; `episode-selesai` tetap untuk menutup episode lama (masih PUT; PATCH bila kena 403).
 - **Encounter selesai** (2026-12-23, `SidikEncounterSelesaiTrait`, RJ/UGD/RI): sidik jam selesai (task 5/7, Jam
   Datang UGD tujuan, RI exitDate) + cara keluar → `encounterSelesaiSidik`. Berubah sesudah finished → GET, 
   `EncounterTrait::koreksiSelesaiEncounter` (period.end, entri statusHistory finished + akhir status sebelumnya,

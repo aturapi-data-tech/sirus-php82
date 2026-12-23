@@ -165,7 +165,7 @@ final class AntreanSatuSehat
      * Kasir Pulang (exitDate tercatat = rawat inap selesai → isian penutup + sapuan semua isian berjalan).
      * Isian berjalan selama dirawat (CPPT, observasi, penilaian, edukasi, tambah ICD-10/ICD-9) memakai
      * jadwalkanKirimRi() langsung dari layarnya, hanya bila Encounter RI sudah ada.
-     * Encounter pengaman (encounterId kosong) didahulukan + EpisodeOfCare (episodeOfCareId kosong) menyusul.
+     * Encounter pengaman (encounterId kosong) didahulukan. EpisodeOfCare TIDAK dikirim untuk RI biasa (2026-12-23).
      * Finish Encounter / Finish Episode & Resume Medis SENGAJA tidak ada di sini (sama dengan RJ/UGD: manual).
      */
     public const PEMICU_RI = [
@@ -225,8 +225,7 @@ final class AntreanSatuSehat
     }
 
     /**
-     * Padanan jadwalkanPemicuRj() untuk RI (PEMICU_RI). Aturan sama; tambahan RI: EpisodeOfCare ikut ditaruh
-     * sesudah Encounter pengaman bila episodeOfCareId masih kosong.
+     * Padanan jadwalkanPemicuRj() untuk RI (PEMICU_RI). Aturan sama.
      *
      * @return bool false = Redis tak terjangkau (langkah pertama sudah dicatat ke tabel status) → pemanggil toast.
      */
@@ -263,10 +262,6 @@ final class AntreanSatuSehat
             fn(string $langkahKirim) => $dataKunjungan === null || self::adaDataLangkah($jalur, $langkahKirim, $dataKunjungan, $pemicu),
         ));
         $jedaDetik = 0;
-        // RI: EpisodeOfCare menunjuk Encounter RI → ditaruh sesudah jeda bersama langkah lain (prasyarat ditunggu worker).
-        if ($jalur === 'RI' && ($dataKunjungan === null || blank($dataKunjungan['satusehat']['episodeOfCareId'] ?? ''))) {
-            array_unshift($langkahList, 'episode');
-        }
         if ($dataKunjungan === null || blank($dataKunjungan['satusehat']['encounterId'] ?? '')) {
             array_unshift($langkahList, 'encounter');
             $jedaDetik = self::JEDA_SESUDAH_ENCOUNTER;
