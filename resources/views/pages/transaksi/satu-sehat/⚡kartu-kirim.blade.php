@@ -155,7 +155,7 @@ new class extends Component {
                 @if ($pratinjauTerbuka)
                     <div class="pt-2 text-sm font-semibold uppercase tracking-wide text-muted">Data yang dikirim ke SATUSEHAT</div>
                     @forelse ($pratinjau as $satu)
-                        <x-satu-sehat.baris-baca :label="$satu['label'] ?? '-'" :isi="$satu['nilai'] ?? '-'" :kode="$satu['ket'] ?? null" lebarLabel="w-28" />
+                        <x-satu-sehat.baris-baca :label="$satu['label'] ?? '-'" :isi="$satu['nilai'] ?? '-'" :ket="$satu['ket'] ?? null" lebarLabel="w-28" />
                     @empty
                         <p class="text-sm text-muted dark:text-gray-400">{{ $langkahKirim->teksPratinjauKosong() }}</p>
                     @endforelse
