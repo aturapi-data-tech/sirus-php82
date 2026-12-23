@@ -139,29 +139,29 @@ abstract class LangkahSmpk extends LangkahKirim
             $observationPerKunci[$kunciItem] = $observation;
         }
 
-        $idPerItem = (array) $konteks->satuSehat('smpkIdPerItem', []);
-        $sidikPerItem = (array) $konteks->satuSehat('smpkSidikPerItem', []);
-        $hasilObservation = $this->kirimPerItem(array_diff_key($idPerItem, [self::KUNCI_COMPOSITION => true]), $observationPerKunci,
+        $idSmpkPerItem = (array) $konteks->satuSehat('smpkIdPerItem', []);
+        $sidikSmpkPerItem = (array) $konteks->satuSehat('smpkSidikPerItem', []);
+        $hasilObservation = $this->kirimPerItem(array_diff_key($idSmpkPerItem, [self::KUNCI_COMPOSITION => true]), $observationPerKunci,
             fn(array $itemKirim) => (string) ($this->makeRequest('post', '/Observation', $itemKirim)['id'] ?? ''),
-            function (array $idBaru, array $sidikBaru) use ($konteks, &$idPerItem, &$sidikPerItem) {
-                $idPerItem = $idBaru + $idPerItem;
-                $sidikPerItem = $sidikBaru + $sidikPerItem;
-                $konteks->simpan(['smpkIdPerItem' => $idPerItem, 'smpkSidikPerItem' => $sidikPerItem]);
+            function (array $idObservationSmpkPerKunci, array $sidikObservationSmpkPerKunci) use ($konteks, &$idSmpkPerItem, &$sidikSmpkPerItem) {
+                $idSmpkPerItem = $idObservationSmpkPerKunci + $idSmpkPerItem;
+                $sidikSmpkPerItem = $sidikObservationSmpkPerKunci + $sidikSmpkPerItem;
+                $konteks->simpan(['smpkIdPerItem' => $idSmpkPerItem, 'smpkSidikPerItem' => $sidikSmpkPerItem]);
             },
-            array_intersect_key($sidikPerItem, $observationPerKunci));
+            array_intersect_key($sidikSmpkPerItem, $observationPerKunci));
         if ($hasilObservation['tanpaIdList'] !== []) {
             throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Observation (' . implode(', ', $hasilObservation['tanpaIdList']) . ').');
         }
 
-        $composition = $this->bangunComposition($rencanaSmpk, $idPerItem, $ihsPasien, $encounterId, $ihsDokterPenerang, $waktuTtdIso);
-        $hasilComposition = $this->kirimPerItem(array_intersect_key($idPerItem, [self::KUNCI_COMPOSITION => true]), [self::KUNCI_COMPOSITION => $composition],
+        $composition = $this->bangunComposition($rencanaSmpk, $idSmpkPerItem, $ihsPasien, $encounterId, $ihsDokterPenerang, $waktuTtdIso);
+        $hasilComposition = $this->kirimPerItem(array_intersect_key($idSmpkPerItem, [self::KUNCI_COMPOSITION => true]), [self::KUNCI_COMPOSITION => $composition],
             fn(array $itemKirim) => (string) ($this->makeRequest('post', '/Composition', $itemKirim)['id'] ?? ''),
-            function (array $idBaru, array $sidikBaru) use ($konteks, &$idPerItem, &$sidikPerItem) {
-                $idPerItem = $idBaru + $idPerItem;
-                $sidikPerItem = $sidikBaru + $sidikPerItem;
-                $konteks->simpan(['smpkIdPerItem' => $idPerItem, 'smpkSidikPerItem' => $sidikPerItem]);
+            function (array $idCompositionSmpkPerKunci, array $sidikCompositionSmpkPerKunci) use ($konteks, &$idSmpkPerItem, &$sidikSmpkPerItem) {
+                $idSmpkPerItem = $idCompositionSmpkPerKunci + $idSmpkPerItem;
+                $sidikSmpkPerItem = $sidikCompositionSmpkPerKunci + $sidikSmpkPerItem;
+                $konteks->simpan(['smpkIdPerItem' => $idSmpkPerItem, 'smpkSidikPerItem' => $sidikSmpkPerItem]);
             },
-            array_intersect_key($sidikPerItem, [self::KUNCI_COMPOSITION => true]));
+            array_intersect_key($sidikSmpkPerItem, [self::KUNCI_COMPOSITION => true]));
         if ($hasilComposition['tanpaIdList'] !== []) {
             throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Composition SMPK.');
         }
@@ -190,14 +190,14 @@ abstract class LangkahSmpk extends LangkahKirim
         if ($rencanaSmpk === null) {
             return [];
         }
-        $idPerItem = (array) $konteks->satuSehat('smpkIdPerItem', []);
+        $idSmpkPerItem = (array) $konteks->satuSehat('smpkIdPerItem', []);
         $pratinjauSmpkList = [];
         foreach ($rencanaSmpk['itemList'] as $kunciItem => $itemSmpk) {
             $pratinjauSmpkList[] = ['label' => $itemSmpk['label'], 'nilai' => $itemSmpk['tampil'],
-                'ket' => $itemSmpk['kode']['code'] . (isset($idPerItem[$kunciItem]) ? ' — terkirim' : '')];
+                'ket' => $itemSmpk['kode']['code'] . (isset($idSmpkPerItem[$kunciItem]) ? ' — terkirim' : '')];
         }
         $pratinjauSmpkList[] = ['label' => 'Composition', 'nilai' => 'Sertifikat Medis Penyebab Kematian No. ' . $rencanaSmpk['nomorSurat'],
-            'ket' => '64297-5' . (isset($idPerItem[self::KUNCI_COMPOSITION]) ? ' — terkirim' : '')];
+            'ket' => '64297-5' . (isset($idSmpkPerItem[self::KUNCI_COMPOSITION]) ? ' — terkirim' : '')];
         foreach ($rencanaSmpk['takTerkirimList'] as $alasanTakTerkirim) {
             $pratinjauSmpkList[] = ['label' => 'Tidak dikirim', 'nilai' => $alasanTakTerkirim];
         }
@@ -207,11 +207,11 @@ abstract class LangkahSmpk extends LangkahKirim
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
-        $idPerItem = (array) $konteks->satuSehat('smpkIdPerItem', []);
+        $idSmpkPerItem = (array) $konteks->satuSehat('smpkIdPerItem', []);
         $rencanaSmpk = $this->rencanaSmpk($konteks->dataKunjungan);
-        $compositionTerkirim = isset($idPerItem[self::KUNCI_COMPOSITION]);
+        $compositionTerkirim = isset($idSmpkPerItem[self::KUNCI_COMPOSITION]);
         $jumlahTarget = $rencanaSmpk === null ? 0 : count($rencanaSmpk['itemList']);
-        $jumlahTerkirim = $rencanaSmpk === null ? count($idPerItem) - (int) $compositionTerkirim : count(array_intersect_key($idPerItem, $rencanaSmpk['itemList']));
+        $jumlahTerkirim = $rencanaSmpk === null ? count($idSmpkPerItem) - (int) $compositionTerkirim : count(array_intersect_key($idSmpkPerItem, $rencanaSmpk['itemList']));
         $tuntas = $compositionTerkirim && $jumlahTerkirim >= $jumlahTarget;
 
         return new KeadaanKartu(
@@ -221,7 +221,7 @@ abstract class LangkahSmpk extends LangkahKirim
             catatanList: match (true) {
                 $rencanaSmpk === null && $this->alasanTanggalMeninggalKosong($konteks->dataKunjungan) !== ''
                     => [KeadaanKartu::catatan($this->alasanTanggalMeninggalKosong($konteks->dataKunjungan), 'peringatan')],
-                $idPerItem === [] => [],
+                $idSmpkPerItem === [] => [],
                 $rencanaSmpk === null => [KeadaanKartu::catatan('SMPK pernah terkirim', 'sukses'),
                     KeadaanKartu::catatan('Surat Kematian dibuka kuncinya — TTD ulang untuk mengirim koreksi.', 'peringatan')],
                 default => [KeadaanKartu::catatan("{$jumlahTerkirim}/{$jumlahTarget} Observation" . ($compositionTerkirim ? ' + Composition' : '') . ' terkirim', 'sukses')],
@@ -231,15 +231,15 @@ abstract class LangkahSmpk extends LangkahKirim
 
     // ───────────────────────────────────────── payload ─────────────────────────────────────────
 
-    private function bangunComposition(array $rencanaSmpk, array $idPerItem, string $ihsPasien, string $encounterId, string $ihsDokterPenerang, string $waktuTtdIso): array
+    private function bangunComposition(array $rencanaSmpk, array $idSmpkPerItem, string $ihsPasien, string $encounterId, string $ihsDokterPenerang, string $waktuTtdIso): array
     {
         $organizationId = (string) config('satusehat.organization_id');
         $sectionList = [];
         foreach (self::SECTION_COMPOSITION as $kunciSection => $definisiSection) {
             $entryList = [];
             foreach ($rencanaSmpk['itemList'] as $kunciItem => $itemSmpk) {
-                if ($itemSmpk['section'] === $kunciSection && !empty($idPerItem[$kunciItem])) {
-                    $entryList[] = ['reference' => 'Observation/' . $idPerItem[$kunciItem]];
+                if ($itemSmpk['section'] === $kunciSection && !empty($idSmpkPerItem[$kunciItem])) {
+                    $entryList[] = ['reference' => 'Observation/' . $idSmpkPerItem[$kunciItem]];
                 }
             }
             if ($kunciSection === 'informasi') {

@@ -209,7 +209,7 @@ class LabUgd extends LangkahKirim
                     }
                 }
                 $sidikSekarang = array_map(fn($itemLab) => $this->sidik($this->isiSidikItem($itemLab)), $itemKirimPerKunci);
-                $sidikLama = isset($indeksKirimLab[$kunciOrder]['obsSidik']) ? (array) $indeksKirimLab[$kunciOrder]['obsSidik'] : null;
+                $sidikObservationLabTerkirim = isset($indeksKirimLab[$kunciOrder]['obsSidik']) ? (array) $indeksKirimLab[$kunciOrder]['obsSidik'] : null;
                 // Dokter PJ ikut disidik di tingkat paket: ganti PJ saat TTD-E ulang → DR dikoreksi walau nilai sama.
                 $sidikPenanggungJawab = $this->sidikPenanggungJawab($dokterPenanggungJawab);
                 $sidikPenanggungJawabLama = $indeksKirimLab[$kunciOrder]['pjSidik'] ?? null;
@@ -227,13 +227,13 @@ class LabUgd extends LangkahKirim
                     if ($sidikPenanggungJawabLama === null) {
                         $indeksKirimLab[$kunciOrder]['pjSidik'] = $sidikPenanggungJawab;   // paket lama: patokan, tanpa PUT
                     }
-                    if ($sidikLama === null) {
+                    if ($sidikObservationLabTerkirim === null) {
                         $indeksKirimLab[$kunciOrder]['obsSidik'] = array_intersect_key($sidikSekarang, $petaIdObservationLama);
                         $jumlahTuntas++;
                         continue;
                     }
                     if (!$penanggungJawabBerganti
-                        && !$this->paketBerubah($petaIdObservationLama, $sidikLama, $sidikSekarang, (array) ($indeksKirimLab[$kunciOrder]['spPerJenis'] ?? []), $itemKirimPerKunci)) {
+                        && !$this->paketBerubah($petaIdObservationLama, $sidikObservationLabTerkirim, $sidikSekarang, (array) ($indeksKirimLab[$kunciOrder]['spPerJenis'] ?? []), $itemKirimPerKunci)) {
                         $jumlahTuntas++;
                         continue;
                     }
@@ -324,7 +324,7 @@ class LabUgd extends LangkahKirim
                 //    - ada di peta tapi tak ada lagi di paket (item dihapus / hasil dikosongkan) → 'entered-in-error'.
                 //    Data lama (daftar 'obs' tanpa peta) = dianggap lengkap, tidak dikirim ulang.
                 $drSudahAda = filled($this->idKirim($indeksKirimLab, $kunciOrder, 'dr'));
-                $sidikTersimpan = (array) ($sidikLama ?? []);
+                $sidikTersimpan = (array) ($sidikObservationLabTerkirim ?? []);
                 $observationPaketList = $observationTersimpanList;
                 if (empty($observationPaketList) || $observationPerItem !== []) {
                     foreach ($itemKirimPerKunci as $kunciItem => $itemLab) {
@@ -334,7 +334,7 @@ class LabUgd extends LangkahKirim
                             $specimenPerJenis[$this->jenisSpesimenItem($itemLab)] ?? null
                         );
                         if (isset($observationPerItem[$kunciItem])) {
-                            if ($sidikLama !== null && isset($sidikTersimpan[$kunciItem]) && $sidikTersimpan[$kunciItem] !== $sidikSekarang[$kunciItem]) {
+                            if ($sidikObservationLabTerkirim !== null && isset($sidikTersimpan[$kunciItem]) && $sidikTersimpan[$kunciItem] !== $sidikSekarang[$kunciItem]) {
                                 $this->perbaruiLewat($observationPerItem[$kunciItem],
                                     fn() => $this->createObservation(['status' => 'corrected'] + $payloadObservation));
                                 $jumlahObservationDikoreksi++;
@@ -706,13 +706,13 @@ class LabUgd extends LangkahKirim
     }
 
     /** Paket yang sudah terkirim berubah? Item baru, item hilang, isi berubah, atau jenis spesimen baru. */
-    private function paketBerubah(array $petaIdObservationLama, array $sidikLama, array $sidikSekarang, array $specimenPerJenis, array $itemKirimPerKunci): bool
+    private function paketBerubah(array $petaIdObservationLama, array $sidikObservationLabTerkirim, array $sidikSekarang, array $specimenPerJenis, array $itemKirimPerKunci): bool
     {
         if (array_diff_key($sidikSekarang, $petaIdObservationLama) !== [] || array_diff_key($petaIdObservationLama, $sidikSekarang) !== []) {
             return true;
         }
         foreach ($sidikSekarang as $kunciItem => $sidikItem) {
-            if (isset($sidikLama[$kunciItem]) && $sidikLama[$kunciItem] !== $sidikItem) {
+            if (isset($sidikObservationLabTerkirim[$kunciItem]) && $sidikObservationLabTerkirim[$kunciItem] !== $sidikItem) {
                 return true;
             }
         }

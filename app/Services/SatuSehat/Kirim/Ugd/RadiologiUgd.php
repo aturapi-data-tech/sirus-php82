@@ -213,8 +213,8 @@ class RadiologiUgd extends LangkahKirim
                 // KOREKSI: sidik isi bacaan saat terakhir dikirim. Order lengkap yang sidiknya sama → dilewati;
                 // order lama tanpa sidik → sidiknya dicatat sebagai patokan, TANPA PUT.
                 $sidikSekarang = $this->sidik($this->isiSidikOrder($orderRadiologi));
-                $sidikLama = $indeksKirimRadiologi[$kunciOrder]['sidik'] ?? null;
-                if ($this->orderTuntas($indeksKirimRadiologi, $kunciOrder, $bagianWajib) && ($sidikLama === null || $sidikLama === $sidikSekarang)) {
+                $sidikOrderRadiologiTerkirim = $indeksKirimRadiologi[$kunciOrder]['sidik'] ?? null;
+                if ($this->orderTuntas($indeksKirimRadiologi, $kunciOrder, $bagianWajib) && ($sidikOrderRadiologiTerkirim === null || $sidikOrderRadiologiTerkirim === $sidikSekarang)) {
                     $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;
                     $jumlahTuntas++;
                     continue;
@@ -306,7 +306,7 @@ class RadiologiUgd extends LangkahKirim
                         $this->catatKirim($indeksKirimRadiologi, $kunciOrder, 'dr', $diagnosticReport['id']);
                         $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;
                     }
-                } elseif ($sidikLama !== null && $sidikLama !== $sidikSekarang) {
+                } elseif ($sidikOrderRadiologiTerkirim !== null && $sidikOrderRadiologiTerkirim !== $sidikSekarang) {
                     // Bacaan / LOINC / dokter radiolog berubah sesudah terkirim → PUT ke id yang sama, status 'corrected'.
                     $observationId = $this->idKirim($indeksKirimRadiologi, $kunciOrder, 'obs');
                     if (!empty($observationId)) {
@@ -317,7 +317,7 @@ class RadiologiUgd extends LangkahKirim
                     $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;
                     $indeksKirimRadiologi[$kunciOrder]['dikoreksi'] = now()->format('d/m/Y H:i:s');
                     $orderDikoreksi = true;
-                } elseif ($sidikLama === null) {
+                } elseif ($sidikOrderRadiologiTerkirim === null) {
                     $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;   // record lama: patokan, tanpa PUT
                 }
 
