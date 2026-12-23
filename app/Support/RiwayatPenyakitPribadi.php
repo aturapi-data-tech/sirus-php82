@@ -29,16 +29,16 @@ final class RiwayatPenyakitPribadi
     /** Baris BARU + stempel pencatat. $keterangan = tglMulai (sekarang) / usiaTahun (dahulu). */
     public static function barisBaru(string $jenis, string $snomedCode, string $snomedDisplayEn, string $snomedDisplayId, string $keterangan): array
     {
-        $baris = [
+        $riwayatPenyakit = [
             'snomedCode' => trim($snomedCode),
             'snomedDisplayEn' => trim($snomedDisplayEn),
             'snomedDisplayId' => trim($snomedDisplayId),
         ];
-        $baris += $jenis === self::JENIS_SEKARANG
+        $riwayatPenyakit += $jenis === self::JENIS_SEKARANG
             ? ['tglMulai' => trim($keterangan)]
             : ['usiaTahun' => (int) $keterangan];
 
-        return $baris + [
+        return $riwayatPenyakit + [
             'tglCatat' => Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s'),
             'petugasCatat' => auth()->user()?->myuser_name ?? '',
             'petugasCatatCode' => auth()->user()?->myuser_code ?? '',
@@ -47,21 +47,21 @@ final class RiwayatPenyakitPribadi
 
     public static function sudahAda(array $snomedList, string $snomedCode): bool
     {
-        return collect($snomedList)->contains(fn($baris) => ($baris['snomedCode'] ?? '') === trim($snomedCode));
+        return collect($snomedList)->contains(fn($riwayatPenyakit) => ($riwayatPenyakit['snomedCode'] ?? '') === trim($snomedCode));
     }
 
-    public static function namaBaris(array $baris): string
+    public static function namaBaris(array $riwayatPenyakit): string
     {
-        return trim((string) (($baris['snomedDisplayId'] ?? '') ?: ($baris['snomedDisplayEn'] ?? ($baris['snomedCode'] ?? ''))));
+        return trim((string) (($riwayatPenyakit['snomedDisplayId'] ?? '') ?: ($riwayatPenyakit['snomedDisplayEn'] ?? ($riwayatPenyakit['snomedCode'] ?? ''))));
     }
 
     /** Teks keterangan baris untuk tabel: "mulai 01/02/2024" / "usia 12 tahun". */
-    public static function keteranganBaris(array $baris): string
+    public static function keteranganBaris(array $riwayatPenyakit): string
     {
-        if (filled($baris['tglMulai'] ?? null)) {
-            return 'mulai ' . $baris['tglMulai'];
+        if (filled($riwayatPenyakit['tglMulai'] ?? null)) {
+            return 'mulai ' . $riwayatPenyakit['tglMulai'];
         }
 
-        return isset($baris['usiaTahun']) ? 'usia ' . $baris['usiaTahun'] . ' tahun' : '-';
+        return isset($riwayatPenyakit['usiaTahun']) ? 'usia ' . $riwayatPenyakit['usiaTahun'] . ' tahun' : '-';
     }
 }

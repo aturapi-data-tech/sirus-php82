@@ -32,12 +32,12 @@ final class KeluhanPenyerta
     /** Kode yang sama tak boleh dua kali di satu kunjungan. */
     public static function sudahAda(array $snomedList, string $snomedCode): bool
     {
-        return collect($snomedList)->contains(fn($baris) => ($baris['snomedCode'] ?? '') === trim($snomedCode));
+        return collect($snomedList)->contains(fn($keluhanPenyerta) => ($keluhanPenyerta['snomedCode'] ?? '') === trim($snomedCode));
     }
 
     /** Nama tampil satu baris: Indonesia dulu, Inggris bila kosong. */
-    public static function namaBaris(array $baris): string
+    public static function namaBaris(array $keluhanPenyerta): string
     {
-        return trim((string) (($baris['snomedDisplayId'] ?? '') ?: ($baris['snomedDisplayEn'] ?? ($baris['snomedCode'] ?? ''))));
+        return trim((string) (($keluhanPenyerta['snomedDisplayId'] ?? '') ?: ($keluhanPenyerta['snomedDisplayEn'] ?? ($keluhanPenyerta['snomedCode'] ?? ''))));
     }
 }

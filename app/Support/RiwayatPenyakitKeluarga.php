@@ -36,19 +36,19 @@ final class RiwayatPenyakitKeluarga
     }
 
     /** Satu baris unik per hubungan + penyakit (ibu & ayah boleh sama-sama DM). */
-    public static function kunci(array $baris): string
+    public static function kunci(array $riwayatKeluarga): string
     {
-        return ($baris['hubungan'] ?? '') . ':' . ($baris['snomedCode'] ?? '');
+        return ($riwayatKeluarga['hubungan'] ?? '') . ':' . ($riwayatKeluarga['snomedCode'] ?? '');
     }
 
     public static function sudahAda(array $snomedList, string $hubungan, string $snomedCode): bool
     {
-        return collect($snomedList)->contains(fn($baris) => self::kunci($baris) === $hubungan . ':' . trim($snomedCode));
+        return collect($snomedList)->contains(fn($riwayatKeluarga) => self::kunci($riwayatKeluarga) === $hubungan . ':' . trim($snomedCode));
     }
 
-    public static function namaBaris(array $baris): string
+    public static function namaBaris(array $riwayatKeluarga): string
     {
-        return trim((string) (($baris['snomedDisplayId'] ?? '') ?: ($baris['snomedDisplayEn'] ?? ($baris['snomedCode'] ?? ''))));
+        return trim((string) (($riwayatKeluarga['snomedDisplayId'] ?? '') ?: ($riwayatKeluarga['snomedDisplayEn'] ?? ($riwayatKeluarga['snomedCode'] ?? ''))));
     }
 
     public static function labelHubungan(?string $kode): string

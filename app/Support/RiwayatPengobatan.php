@@ -45,7 +45,7 @@ final class RiwayatPengobatan
 
     public static function sudahAda(array $obatList, string $productId): bool
     {
-        return collect($obatList)->contains(fn($baris) => (string) ($baris['productId'] ?? '') === $productId);
+        return collect($obatList)->contains(fn($riwayatObat) => (string) ($riwayatObat['productId'] ?? '') === $productId);
     }
 
     public static function labelStatus(?string $status): string

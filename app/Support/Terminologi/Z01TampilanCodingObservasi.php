@@ -47,7 +47,7 @@ final class Z01TampilanCodingObservasi
      */
     public static function barisTandaVital(array $daftar, array|bool $terkirim): array
     {
-        $baris = [];
+        $tampilanTandaVitalList = [];
         foreach (self::entriTandaVital($daftar) as $kunci => $entri) {
             $isi = [];
             $kode = [];
@@ -62,7 +62,7 @@ final class Z01TampilanCodingObservasi
                     $kode[] = $peta['loinc'];
                 }
             }
-            $baris[] = [
+            $tampilanTandaVitalList[] = [
                 'waktu' => trim((string) ($entri['waktuPemeriksaan'] ?? '')) ?: '-',
                 'isi' => $isi !== [] ? implode(' · ', $isi) : '(tanpa nilai tanda vital)',
                 'kode' => $kode !== [] ? 'LOINC ' . implode(', ', $kode) : 'tidak dikirim — tak ada nilai valid',
@@ -70,7 +70,7 @@ final class Z01TampilanCodingObservasi
             ];
         }
 
-        return $baris;
+        return $tampilanTandaVitalList;
     }
 
     /**
@@ -87,7 +87,7 @@ final class Z01TampilanCodingObservasi
             ->whereRaw('product_id_satusehat IS NOT NULL AND LENGTH(TRIM(product_id_satusehat)) > 0')
             ->pluck('product_id_satusehat', 'product_id');
 
-        $baris = [];
+        $tampilanPemberianObatList = [];
         foreach (array_values($daftar) as $urutan => $entri) {
             $kunci = (string) (($entri['id'] ?? '') ?: 'urutan-' . $urutan);
             $productId = trim((string) ($entri['productId'] ?? ''));
@@ -104,7 +104,7 @@ final class Z01TampilanCodingObservasi
                         ? ' · dosis dikirim sebagai catatan (satuan tak berkode)' : ' · dosis tak terurai (tidak dikirim)'))
                     . ($dosis !== null && $rute !== null ? ' · rute ATC ' . $rute['code'] . ' (' . $rute['display'] . ')' : ''),
             };
-            $baris[] = [
+            $tampilanPemberianObatList[] = [
                 'waktu' => trim((string) ($entri['waktuPemberian'] ?? '')) ?: '-',
                 'isi' => trim(implode(' · ', array_filter([
                     trim((string) ($entri['namaObatAtauJenisCairan'] ?? '')),
@@ -116,7 +116,7 @@ final class Z01TampilanCodingObservasi
             ];
         }
 
-        return $baris;
+        return $tampilanPemberianObatList;
     }
 
     /**
@@ -126,10 +126,10 @@ final class Z01TampilanCodingObservasi
      */
     public static function barisOksigenDanUrin(array $oksigen, array $pengeluaran, bool $terkirim): array
     {
-        $baris = [];
+        $tampilanOksigenUrinList = [];
         foreach ($oksigen as $entri) {
             $observasi = C07ObservationLanjutanRi::oksigen((array) $entri);
-            $baris[] = [
+            $tampilanOksigenUrinList[] = [
                 'waktu' => trim((string) ($entri['tanggalWaktuMulai'] ?? '')) ?: '-',
                 'isi' => 'Oksigen · ' . implode(' ', array_filter(array_map('trim', [
                     (string) ($entri['jenisAlatOksigen'] ?? ''),
@@ -143,7 +143,7 @@ final class Z01TampilanCodingObservasi
         }
         foreach ($pengeluaran as $entri) {
             $observasi = C07ObservationLanjutanRi::pengeluaran((array) $entri);
-            $baris[] = [
+            $tampilanOksigenUrinList[] = [
                 'waktu' => trim((string) ($entri['waktuPengeluaran'] ?? '')) ?: '-',
                 'isi' => 'Pengeluaran · ' . trim(trim((string) ($entri['jenisOutput'] ?? '')) . ' ' . trim((string) ($entri['volume'] ?? '')) . ' mL'),
                 'kode' => $observasi === [] ? 'tidak dikirim — jenis selain urin / volume kosong' : 'LOINC ' . collect($observasi)->pluck('code.code')->implode(', '),
@@ -151,6 +151,6 @@ final class Z01TampilanCodingObservasi
             ];
         }
 
-        return $baris;
+        return $tampilanOksigenUrinList;
     }
 }
