@@ -12,16 +12,16 @@
 <div>
     <p class="mb-1 text-sm font-semibold text-ink dark:text-gray-100">{{ $judul }}</p>
     <x-modul-dokumen.tabel-daftar :kolom="['Waktu' => 'w-40', 'Isi', 'Kode SATUSEHAT', 'Status' => 'w-28']">
-        @forelse ($baris as $item)
+        @forelse ($baris as $entriObservasi)
             <tbody class="border-b border-hairline dark:border-gray-700">
                 <tr class="align-top">
-                    <td class="px-4 py-2 font-mono text-xs whitespace-nowrap text-muted dark:text-gray-400">{{ $item['waktu'] }}</td>
-                    <td class="px-4 py-2 text-body dark:text-gray-300">{{ $item['isi'] }}</td>
-                    <td class="px-4 py-2 font-mono text-xs {{ $item['status'] === '' ? 'text-warning-deep dark:text-amber-200' : 'text-brand-green dark:text-brand-lime' }}">{{ $item['kode'] }}</td>
+                    <td class="px-4 py-2 font-mono text-xs whitespace-nowrap text-muted dark:text-gray-400">{{ $entriObservasi['waktu'] }}</td>
+                    <td class="px-4 py-2 text-body dark:text-gray-300">{{ $entriObservasi['isi'] }}</td>
+                    <td class="px-4 py-2 font-mono text-xs {{ $entriObservasi['status'] === '' ? 'text-warning-deep dark:text-amber-200' : 'text-brand-green dark:text-brand-lime' }}">{{ $entriObservasi['kode'] }}</td>
                     <td class="px-4 py-2">
-                        @if ($item['status'] === 'terkirim')
+                        @if ($entriObservasi['status'] === 'terkirim')
                             <x-badge variant="success">terkirim</x-badge>
-                        @elseif ($item['status'] === 'akan dikirim')
+                        @elseif ($entriObservasi['status'] === 'akan dikirim')
                             <x-badge variant="brand">akan dikirim</x-badge>
                         @else
                             <x-badge variant="warning">dilewati</x-badge>
