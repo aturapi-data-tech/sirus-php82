@@ -6,7 +6,7 @@ namespace App\Services\SatuSehat\Kirim\Ri;
 // │ Peta        : 7. Dokumen → Composition (Resume Medis RI, type 18842-5 Discharge summary) — docs §9.4
 // │ Jalur       : RI
 // │ Arah data   : id resource terkirim di node satusehat (indeks, bukan data baru) + AnamnesaRi (keluhan utama/
-// │               penyerta) · rstxn_ridtls (diagnosa) · procedure · perencanaan.tindakLanjut · exitDate untuk narasi
+// │               penyerta) · JSON diagnosis (DiagnosaKunjungan) · procedure · perencanaan.tindakLanjut · exitDate untuk narasi
 // │               "Perjalanan Kunjungan Pasien" (satu-satunya section naratif) · entryDate (Composition.date)
 // │ Menunjuk ke : Patient · Encounter · Practitioner (author = DPJP) · semua resource terkirim rawat inap ini
 // │ Urutan kirim: PALING AKHIR, sesudah encounter-selesai & episode-selesai
@@ -27,6 +27,7 @@ use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Support\AnamnesaRi;
+use App\Support\DiagnosaKunjungan;
 use App\Support\Terminologi\B02EncounterDischargeDisposition;
 use App\Support\Terminologi\G01CompositionResumeMedis;
 use Illuminate\Support\Facades\DB;
@@ -280,15 +281,8 @@ class ResumeMedisRi extends LangkahKirim
             $bagianNarasiList[] = 'Keluhan penyerta: ' . $keluhanPenyerta . '.';
         }
 
-        // Diagnosa RI tersimpan di rstxn_ridtls (bukan JSON) — sumber sama dengan kartu Condition RI.
-        $diagnosaList = DB::table('rstxn_ridtls as d')
-            ->join('rsmst_mstdiags as m', 'd.diag_id', '=', 'm.diag_id')
-            ->where('d.rihdr_no', $dataKunjunganRi['riHdrNo'] ?? '')
-            ->select('m.icdx', 'm.diag_desc')
-            ->get()
-            ->map(fn($row) => trim(trim((string) $row->icdx) . ' - ' . trim((string) $row->diag_desc), ' -'))
-            ->filter()
-            ->all();
+        // Diagnosa RI dari JSON diagnosis (DiagnosaKunjungan, sumber sama dengan Condition RI; primer di depan).
+        $diagnosaList = DiagnosaKunjungan::teksKodeNamaIcd10(DiagnosaKunjungan::daftarIcd10UrutPrimer($dataKunjunganRi));
         if ($diagnosaList !== []) {
             $bagianNarasiList[] = 'Diagnosis: ' . implode('; ', $diagnosaList) . '.';
         }

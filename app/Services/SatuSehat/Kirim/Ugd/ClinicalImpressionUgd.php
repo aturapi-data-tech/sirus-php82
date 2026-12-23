@@ -22,6 +22,7 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
+use App\Support\DiagnosaKunjungan;
 
 /** Impresi klinik UGD: satu ClinicalImpression berisi ringkasan diagnosa. */
 class ClinicalImpressionUgd extends LangkahKirim
@@ -95,12 +96,8 @@ class ClinicalImpressionUgd extends LangkahKirim
     public function pratinjau(KonteksKirim $konteks): array
     {
         $pratinjauDiagnosaUgdList = [];
-        foreach ($konteks->dataKunjungan['diagnosis'] ?? [] as $urutanDiagnosa => $diagnosaUgd) {
-            $kodeIcd10 = $diagnosaUgd['icdX'] ?? ($diagnosaUgd['diagId'] ?? '');
-            if (empty($kodeIcd10)) {
-                continue;
-            }
-            $pratinjauDiagnosaUgdList[] = ['label' => 'Diagnosa ' . ($urutanDiagnosa + 1), 'nilai' => (string) $kodeIcd10, 'ket' => (string) ($diagnosaUgd['diagDesc'] ?? '')];
+        foreach (DiagnosaKunjungan::daftarIcd10UrutPrimer($konteks->dataKunjungan) as $urutanDiagnosa => $diagnosaIcd10Ugd) {
+            $pratinjauClinicalImpressionList[] = ['label' => 'Diagnosa ' . ($urutanDiagnosa + 1) . ($diagnosaIcd10Ugd['diagnosaPrimer'] ? ' (primer)' : ''), 'nilai' => $diagnosaIcd10Ugd['kodeIcd10'], 'ket' => $diagnosaIcd10Ugd['namaDiagnosa']];
         }
 
         return $pratinjauDiagnosaUgdList;
@@ -121,14 +118,7 @@ class ClinicalImpressionUgd extends LangkahKirim
     /** "Kesimpulan klinis UGD: kode - deskripsi; …" dari diagnosis[]; '' bila belum ada diagnosa. */
     private function ringkasanDiagnosaUgd(array $dataKunjunganUgd): string
     {
-        $bagianRingkasanDiagnosaList = [];
-        foreach ($dataKunjunganUgd['diagnosis'] ?? [] as $diagnosaUgd) {
-            $kodeIcd10 = $diagnosaUgd['icdX'] ?? ($diagnosaUgd['diagId'] ?? '');
-            $deskripsi = $diagnosaUgd['diagDesc'] ?? '';
-            if ($kodeIcd10 !== '' || $deskripsi !== '') {
-                $bagianRingkasanDiagnosaList[] = trim("{$kodeIcd10} - {$deskripsi}", ' -');
-            }
-        }
+        $bagianRingkasanDiagnosaList = DiagnosaKunjungan::teksKodeNamaIcd10(DiagnosaKunjungan::daftarIcd10UrutPrimer($dataKunjunganUgd));
 
         return $bagianRingkasanDiagnosaList ? 'Kesimpulan klinis UGD: ' . implode('; ', $bagianRingkasanDiagnosaList) : '';
     }

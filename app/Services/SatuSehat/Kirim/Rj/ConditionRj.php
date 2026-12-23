@@ -22,6 +22,7 @@ use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\SidikDiagnosaTrait;
+use App\Support\DiagnosaKunjungan;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -72,7 +73,7 @@ class ConditionRj extends LangkahKirim
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw new PrasyaratBelumTerkirim('Encounter belum terkirim — kirim Encounter dulu.');
         $ihsPasien = $this->sumberDataRj->ihsPasien($konteks->dataKunjungan) ?: throw new \DomainException('Patient IHS Number kosong di Master Pasien.');
         $tanggalKunjungan = $this->sumberDataRj->tanggal((string) ($konteks->dataKunjungan['rjDate'] ?? ''), 'Tanggal kunjungan');
-        $diagnosaBerkode = $this->diagnosaBerkode($konteks->dataKunjungan);
+        $diagnosaIcd10RjList = DiagnosaKunjungan::daftarIcd10UrutPrimer($konteks->dataKunjungan);
         $teksDokter = $this->teksDokter($konteks->dataKunjungan);
 
         $conditionIdList = array_values($konteks->satuSehat('conditionIds', []));
@@ -91,19 +92,19 @@ class ConditionRj extends LangkahKirim
         // dan sesudahnya tetap membawa teks dokter — supaya perubahan teks dokter ikut terkirim lewat sidik kode itu.
         $kodeIcd10ConditionTeks = $conditionTeksKode;
         $payloadDiagnosaPerKode = [];
-        foreach ($diagnosaBerkode as $diagnosa) {
-            $kodeIcd10 = $diagnosa['kode'];
+        foreach ($diagnosaIcd10RjList as $diagnosaIcd10Rj) {
+            $kodeIcd10 = $diagnosaIcd10Rj['kodeIcd10'];
             if ($conditionTeksId !== '' && $kodeIcd10ConditionTeks === '' && !isset($conditionIdPerKode[$kodeIcd10])) {
                 $kodeIcd10ConditionTeks = $kodeIcd10;
             }
             $teksDokterDiagnosa = $conditionTeksId !== '' && $kodeIcd10ConditionTeks === $kodeIcd10 ? $teksDokter : '';
-            $payloadDiagnosaPerKode[$kodeIcd10] = $this->payload($ihsPasien, $encounterId, $tanggalKunjungan, $teksDokterDiagnosa, $diagnosa);
+            $payloadDiagnosaPerKode[$kodeIcd10] = $this->payload($ihsPasien, $encounterId, $tanggalKunjungan, $teksDokterDiagnosa, $diagnosaIcd10Rj);
         }
         $kodeIcd10UrutEmrList = array_map('strval', array_keys($payloadDiagnosaPerKode));
         $urutanDiagnosaBerubah = $this->urutanDiagnosaBerubah($kodeIcd10UrutTerkirimList, $kodeIcd10UrutEmrList);
         $diagnosaDihapusPerKode = $this->diagnosaDihapusPerKode($conditionIdPerKode, $payloadDiagnosaPerKode, $this->kunjunganBatalKasir($konteks->noKunjungan));
         // Teks dokter saja (belum ada ICD-10 sama sekali) — hanya selama Condition teks belum dilengkapi kode.
-        $payloadConditionTeks = empty($diagnosaBerkode) && $conditionTeksKode === '' && $teksDokter !== ''
+        $payloadConditionTeks = empty($diagnosaIcd10RjList) && $conditionTeksKode === '' && $teksDokter !== ''
             ? $this->payload($ihsPasien, $encounterId, $tanggalKunjungan, $teksDokter)
             : null;
 
@@ -145,7 +146,7 @@ class ConditionRj extends LangkahKirim
             ? ' ' . count($diagnosaDihapusPerKode) . ' diagnosa yang dihapus di EMR menunggu dibatalkan lewat tombol Kirim (manual).'
             : '';
 
-        if (empty($diagnosaBerkode)) {
+        if (empty($diagnosaIcd10RjList)) {
             if ($conditionTeksId === '' && !empty($conditionIdList)) {
                 return HasilKirim::info('Diagnosa sudah terkirim — diagnosa EMR kini tanpa kode ICD-10.');
             }
@@ -195,7 +196,7 @@ class ConditionRj extends LangkahKirim
                     $catatanList[] = "teks dokter dilengkapi {$kodeIcd10}";
                     continue;
                 }
-                $conditionIdPerKode[$kodeIcd10] = $conditionIdList[] = $this->postBerkode($payloadDiagnosa, $encounterId, $kodeIcd10, $conditionIdList, $ihsPasien);
+                $conditionIdPerKode[$kodeIcd10] = $conditionIdList[] = $this->postConditionIcd10($payloadDiagnosa, $encounterId, $kodeIcd10, $conditionIdList, $ihsPasien);
                 $conditionSidikPerKode[$kodeIcd10] = $this->sidik($payloadDiagnosa);
                 $catatanList[] = "{$kodeIcd10} terkirim";
             } catch (\Throwable $exception) {
@@ -235,7 +236,7 @@ class ConditionRj extends LangkahKirim
             return HasilKirim::gagalSementara('Sebagian diagnosa gagal — ' . implode('; ', $gagalList)
                 . (empty($catatanList) ? '' : ' (berhasil: ' . implode(', ', $catatanList) . ')') . $catatanDiagnosaMenungguBatal);
         }
-        if (empty($catatanList) && empty($diagnosaBerkode)) {
+        if (empty($catatanList) && empty($diagnosaIcd10RjList)) {
             return HasilKirim::info('Diagnosa teks sudah terkirim — menunggu koding ICD-10.');
         }
 
@@ -252,9 +253,9 @@ class ConditionRj extends LangkahKirim
     public function pratinjau(KonteksKirim $konteks): array
     {
         $pratinjauDiagnosaList = [];
-        foreach ($this->diagnosaBerkode($konteks->dataKunjungan) as $urutanDiagnosa => $diagnosa) {
-            $pratinjauDiagnosaList[] = ['label' => 'Diagnosa ' . ($urutanDiagnosa + 1) . ($diagnosa['primer'] ? ' (primer)' : ''),
-                            'nilai' => $diagnosa['kode'], 'ket' => $diagnosa['nama']];
+        foreach (DiagnosaKunjungan::daftarIcd10UrutPrimer($konteks->dataKunjungan) as $urutanDiagnosa => $diagnosaIcd10Rj) {
+            $pratinjauDiagnosaList[] = ['label' => 'Diagnosa ' . ($urutanDiagnosa + 1) . ($diagnosaIcd10Rj['diagnosaPrimer'] ? ' (primer)' : ''),
+                            'nilai' => $diagnosaIcd10Rj['kodeIcd10'], 'ket' => $diagnosaIcd10Rj['namaDiagnosa']];
         }
         $teksDokter = $this->teksDokter($konteks->dataKunjungan);
         if (empty($pratinjauDiagnosaList) && $teksDokter !== '') {
@@ -285,22 +286,6 @@ class ConditionRj extends LangkahKirim
 
     // ───────────────────────────────────────── data EMR ─────────────────────────────────────────
 
-    /** @return list<array{kode: string, nama: string, primer: bool}> primer lebih dulu */
-    private function diagnosaBerkode(array $dataDaftarPoliRJ): array
-    {
-        $diagnosaList = [];
-        foreach ($dataDaftarPoliRJ['diagnosis'] ?? [] as $diagnosa) {
-            $kodeIcd10 = trim((string) ($diagnosa['icdX'] ?? ($diagnosa['diagId'] ?? '')));
-            if ($kodeIcd10 !== '') {
-                $diagnosaList[] = ['kode' => $kodeIcd10, 'nama' => (string) ($diagnosa['diagDesc'] ?? ''),
-                                   'primer' => ($diagnosa['kategoriDiagnosa'] ?? '') === 'Primary'];
-            }
-        }
-        usort($diagnosaList, fn($diagnosaSatu, $diagnosaDua) => (int) $diagnosaDua['primer'] - (int) $diagnosaSatu['primer']);
-
-        return $diagnosaList;
-    }
-
     /** Kunjungan batal kasir (status F) — bisa Kembalikan Batal, jadi diagnosanya tidak dibatalkan di SATUSEHAT. */
     private function kunjunganBatalKasir(string $noKunjungan): bool
     {
@@ -315,22 +300,22 @@ class ConditionRj extends LangkahKirim
     // ───────────────────────────────────────── payload ─────────────────────────────────────────
 
     /**
-     * Condition kunjungan. Tanpa $diagnosa = teks dokter saja (provisional, code.text);
-     * dengan $diagnosa = ber-ICD-10 (confirmed); teks dokter dipertahankan bila ada, selain itu "kode - nama".
+     * Condition kunjungan. Tanpa $diagnosaIcd10Rj = teks dokter saja (provisional, code.text);
+     * dengan $diagnosaIcd10Rj = ber-ICD-10 (confirmed); teks dokter dipertahankan bila ada, selain itu "kode - nama".
      */
-    private function payload(string $ihsPasien, string $encounterId, Carbon $tanggalKunjungan, string $teksDokter, ?array $diagnosa = null): array
+    private function payload(string $ihsPasien, string $encounterId, Carbon $tanggalKunjungan, string $teksDokter, ?array $diagnosaIcd10Rj = null): array
     {
-        $statusVerifikasiDiagnosa = $diagnosa === null ? ['provisional', 'Provisional'] : ['confirmed', 'Confirmed'];
+        $statusVerifikasiDiagnosa = $diagnosaIcd10Rj === null ? ['provisional', 'Provisional'] : ['confirmed', 'Confirmed'];
 
         return [
             'resourceType' => 'Condition',
             'clinicalStatus' => ['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/condition-clinical', 'code' => 'active', 'display' => 'Active']]],
             'verificationStatus' => ['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/condition-ver-status', 'code' => $statusVerifikasiDiagnosa[0], 'display' => $statusVerifikasiDiagnosa[1]]]],
             'category' => [['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/condition-category', 'code' => 'encounter-diagnosis', 'display' => 'Encounter Diagnosis']]]],
-            'code' => $diagnosa === null
+            'code' => $diagnosaIcd10Rj === null
                 ? ['text' => $teksDokter]
-                : ['coding' => [['system' => self::SISTEM_ICD10, 'code' => $diagnosa['kode'], 'display' => $diagnosa['nama']]],
-                   'text' => $teksDokter !== '' ? $teksDokter : "{$diagnosa['kode']} - {$diagnosa['nama']}"],
+                : ['coding' => [['system' => self::SISTEM_ICD10, 'code' => $diagnosaIcd10Rj['kodeIcd10'], 'display' => $diagnosaIcd10Rj['namaDiagnosa']]],
+                   'text' => $teksDokter !== '' ? $teksDokter : "{$diagnosaIcd10Rj['kodeIcd10']} - {$diagnosaIcd10Rj['namaDiagnosa']}"],
             'subject' => ['reference' => "Patient/{$ihsPasien}"],
             'encounter' => ['reference' => "Encounter/{$encounterId}"],
             'onsetDateTime' => $tanggalKunjungan->toIso8601String(),   // Playbook RJ 13: onset = waktu kunjungan
@@ -338,8 +323,8 @@ class ConditionRj extends LangkahKirim
         ];
     }
 
-    /** POST Condition berkode; ditolak duplikat → id yang sudah ada dipungut. */
-    private function postBerkode(array $payloadDiagnosa, string $encounterId, string $kodeIcd10, array $conditionIdList, string $ihsPasien): string
+    /** POST Condition ICD-10; ditolak duplikat → id yang sudah ada dipungut. */
+    private function postConditionIcd10(array $payloadDiagnosa, string $encounterId, string $kodeIcd10, array $conditionIdList, string $ihsPasien): string
     {
         try {
             return (string) ($this->makeRequest('post', 'Condition', $payloadDiagnosa)['id'] ?? '')

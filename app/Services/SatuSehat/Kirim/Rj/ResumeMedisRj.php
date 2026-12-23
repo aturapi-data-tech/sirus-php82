@@ -20,6 +20,7 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
+use App\Support\DiagnosaKunjungan;
 use App\Support\Terminologi\G01CompositionResumeMedis;
 
 /**
@@ -222,14 +223,8 @@ class ResumeMedisRj extends LangkahKirim
             $bagianNarasiList[] = 'Keluhan penyerta: ' . $keluhanPenyerta . '.';
         }
 
-        $diagnosaList = [];
-        foreach ($dataDaftarPoliRJ['diagnosis'] ?? [] as $diagnosa) {
-            $kodeIcd10 = trim((string) ($diagnosa['icdX'] ?? ($diagnosa['diagId'] ?? '')));
-            $deskripsi = trim((string) ($diagnosa['diagDesc'] ?? ''));
-            if ($kodeIcd10 !== '' || $deskripsi !== '') {
-                $diagnosaList[] = trim("{$kodeIcd10} - {$deskripsi}", ' -');
-            }
-        }
+        // Diagnosa: DiagnosaKunjungan (ICD-10, primer di depan — sama dengan rank Encounter.diagnosis).
+        $diagnosaList = DiagnosaKunjungan::teksKodeNamaIcd10(DiagnosaKunjungan::daftarIcd10UrutPrimer($dataDaftarPoliRJ));
         if ($diagnosaList !== []) {
             $bagianNarasiList[] = 'Diagnosis: ' . implode('; ', $diagnosaList) . '.';
         }
