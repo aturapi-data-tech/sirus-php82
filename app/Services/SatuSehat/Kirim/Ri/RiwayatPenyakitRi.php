@@ -134,9 +134,8 @@ class RiwayatPenyakitRi extends LangkahKirim
                 if (($sidikRiwayatPenyakitPerKode[$kunciSidikRiwayatPenyakit] ?? '') === $sidikRiwayatPenyakit) {
                     continue;
                 }
-                if (!isset($sidikRiwayatPenyakitPerKode[$kunciSidikRiwayatPenyakit])) {
-                    $sidikRiwayatPenyakitPerKode[$kunciSidikRiwayatPenyakit] = $sidikRiwayatPenyakit; // terkirim sebelum ada sidik: patokan awal, tanpa PUT
-                    continue;
+                if (!isset($sidikRiwayatPenyakitPerKode[$kunciSidikRiwayatPenyakit]) && !$this->samakanItemTanpaSidik()) {
+                    continue;   // terkirim sebelum ada sidik: hanya kiriman manual yang menyamakannya (PUT)
                 }
             }
             if ($this->modePeriksaPerubahan) {

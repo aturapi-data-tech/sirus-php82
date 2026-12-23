@@ -97,9 +97,8 @@ class HeadToToeRj extends LangkahKirim
                 if (($sidikPerBagian[$kunciAnatomi] ?? '') === $sidikBagian) {
                     continue;
                 }
-                if (!isset($sidikPerBagian[$kunciAnatomi])) {
-                    $sidikPerBagian[$kunciAnatomi] = $sidikBagian; // terkirim sebelum ada sidik: patokan awal, tanpa PUT
-                    continue;
+                if (!isset($sidikPerBagian[$kunciAnatomi]) && !$this->samakanItemTanpaSidik()) {
+                    continue;   // terkirim sebelum ada sidik: hanya kiriman manual yang menyamakannya (PUT)
                 }
             }
             if ($this->modePeriksaPerubahan) {

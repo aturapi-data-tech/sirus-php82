@@ -285,7 +285,7 @@ new class extends Component {
 
                         {{-- Resume medis dikirim SESUDAH encounter finished (playbook Bab 28),
                              jadi kartunya di bawah kartu penutup di atas. --}}
-                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="resume-medis" nomorUrut="15" :noKunjungan="$rjNo"
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RJ" langkah="resume-medis" nomorUrut="25" :noKunjungan="$rjNo"
                             wire:key="ss-resume-medis-rj-{{ $rjNo ?? 'none' }}" />
                     </div>
                 </div>
