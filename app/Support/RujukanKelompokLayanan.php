@@ -29,9 +29,9 @@ final class RujukanKelompokLayanan
     public static function dariBpjs(string $kodeDiagnosa): array
     {
         $responDiagnosa = SisruteTrait::sisrute_get_kelompok_layanan_diagnosa($kodeDiagnosa)->getOriginalContent();
-        $kelompokList = self::ambilKelompokLayananList($responDiagnosa);
-        if ($kelompokList !== []) {
-            return ['kelompokList' => $kelompokList, 'sumber' => 'diagnosa', 'pesan' => ''];
+        $kelompokLayananList = self::ambilKelompokLayananList($responDiagnosa);
+        if ($kelompokLayananList !== []) {
+            return ['kelompokList' => $kelompokLayananList, 'sumber' => 'diagnosa', 'pesan' => ''];
         }
 
         $pesanDiagnosa = self::diagnosaTakDipetakan($responDiagnosa)
@@ -39,9 +39,9 @@ final class RujukanKelompokLayanan
             : 'Kelompok layanan per diagnosa gagal dimuat ' . self::ringkasPesan($responDiagnosa);
 
         $responSemua = SisruteTrait::sisrute_get_kelompok_layanan()->getOriginalContent();
-        $kelompokList = self::ambilKelompokLayananList($responSemua);
-        if ($kelompokList !== []) {
-            return ['kelompokList' => $kelompokList, 'sumber' => 'semua', 'pesan' => "{$pesanDiagnosa} — pilih manual dari daftar lengkap."];
+        $kelompokLayananList = self::ambilKelompokLayananList($responSemua);
+        if ($kelompokLayananList !== []) {
+            return ['kelompokList' => $kelompokLayananList, 'sumber' => 'semua', 'pesan' => "{$pesanDiagnosa} — pilih manual dari daftar lengkap."];
         }
 
         return ['kelompokList' => [], 'sumber' => '', 'pesan' => "{$pesanDiagnosa}; daftar lengkap juga gagal " . self::ringkasPesan($responSemua) . '.'];
@@ -61,20 +61,20 @@ final class RujukanKelompokLayanan
             return ['kodeList' => [], 'pesan' => 'Saran kelompok dari BPJS gagal dimuat ' . self::ringkasPesan($respon) . ' — pilih manual.'];
         }
 
-        $kelompokList = self::ambilKelompokLayananList($respon);
-        $kodePerKelompok = array_map(fn($kelompok) => RujukanKompetensiOptions::kodeSatuSehatDariKelompokBpjs($kelompok['id'], $kelompok['nama']), $kelompokList);
+        $kelompokLayananList = self::ambilKelompokLayananList($respon);
+        $kodeSatuSehatPerKelompokLayanan = array_map(fn($kelompokLayanan) => RujukanKompetensiOptions::kodeSatuSehatDariKelompokBpjs($kelompokLayanan['id'], $kelompokLayanan['nama']), $kelompokLayananList);
 
         // Satu saja tak cocok = tabel sudah tertinggal, jadi tidak ada yang disarankan (saran tunggal terisi otomatis di panel).
-        if (in_array(null, $kodePerKelompok, true)) {
-            $teksKelompokBpjs = implode(', ', array_map(fn($kelompok) => "{$kelompok['id']} = {$kelompok['nama']}", $kelompokList));
+        if (in_array(null, $kodeSatuSehatPerKelompokLayanan, true)) {
+            $teksKelompokLayananDariBpjs = implode(', ', array_map(fn($kelompokLayanan) => "{$kelompokLayanan['id']} = {$kelompokLayanan['nama']}", $kelompokLayananList));
 
-            return ['kodeList' => [], 'pesan' => "Nomor kelompok BPJS berubah ({$teksKelompokBpjs}) — pilih manual dan laporkan ke Tim IT."];
+            return ['kodeList' => [], 'pesan' => "Nomor kelompok BPJS berubah ({$teksKelompokLayananDariBpjs}) — pilih manual dan laporkan ke Tim IT."];
         }
-        $kodeList = array_values(array_unique($kodePerKelompok));
+        $kodeSatuSehatList = array_values(array_unique($kodeSatuSehatPerKelompokLayanan));
 
         return [
-            'kodeList' => $kodeList,
-            'pesan' => $kodeList === [] ? "BPJS tidak memetakan diagnosa {$kodeDiagnosa} ke kelompok layanan — pilih manual." : '',
+            'kodeList' => $kodeSatuSehatList,
+            'pesan' => $kodeSatuSehatList === [] ? "BPJS tidak memetakan diagnosa {$kodeDiagnosa} ke kelompok layanan — pilih manual." : '',
         ];
     }
 
@@ -86,15 +86,15 @@ final class RujukanKelompokLayanan
         }
 
         $isiRespon = $respon['response'] ?? [];
-        $kelompokBpjs = collect([$isiRespon['list'] ?? null, $isiRespon['kelompokLayanan'] ?? null, $isiRespon['data'] ?? null, is_array($isiRespon) && array_is_list($isiRespon) ? $isiRespon : null])
-            ->first(fn($kelompokList) => is_array($kelompokList) && $kelompokList !== []);
+        $kelompokLayananDariBpjsList = collect([$isiRespon['list'] ?? null, $isiRespon['kelompokLayanan'] ?? null, $isiRespon['data'] ?? null, is_array($isiRespon) && array_is_list($isiRespon) ? $isiRespon : null])
+            ->first(fn($kelompokLayananList) => is_array($kelompokLayananList) && $kelompokLayananList !== []);
 
-        return collect($kelompokBpjs ?? [])
-            ->map(fn($kelompok) => [
-                'id' => (string) ($kelompok['idKelompokLayanan'] ?? ($kelompok['IdKelompokLayanan'] ?? ($kelompok['id'] ?? ''))),
-                'nama' => (string) ($kelompok['namaKelompokLayanan'] ?? ($kelompok['nmKelompokLayanan'] ?? ($kelompok['nama'] ?? ($kelompok['display'] ?? '')))),
+        return collect($kelompokLayananDariBpjsList ?? [])
+            ->map(fn($kelompokLayanan) => [
+                'id' => (string) ($kelompokLayanan['idKelompokLayanan'] ?? ($kelompokLayanan['IdKelompokLayanan'] ?? ($kelompokLayanan['id'] ?? ''))),
+                'nama' => (string) ($kelompokLayanan['namaKelompokLayanan'] ?? ($kelompokLayanan['nmKelompokLayanan'] ?? ($kelompokLayanan['nama'] ?? ($kelompokLayanan['display'] ?? '')))),
             ])
-            ->filter(fn($kelompok) => $kelompok['id'] !== '' && ctype_digit($kelompok['id']))
+            ->filter(fn($kelompokLayanan) => $kelompokLayanan['id'] !== '' && ctype_digit($kelompokLayanan['id']))
             ->unique('id')
             ->values()
             ->all();
