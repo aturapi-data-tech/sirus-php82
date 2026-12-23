@@ -550,7 +550,7 @@ new class extends Component {
     }
 
     /**
-     * Cek pasien sudah punya pendaftaran aktif (bukan txn_status 'H') di dokter
+     * Cek pasien sudah punya pendaftaran aktif (rj_status bukan 'F' batal) di dokter
      * yang sama pada tanggal kunjungan yang sama. Return rj_no existing bila ada,
      * null bila aman. Dipanggil 2x saat create: cek dini (sebelum push antrean/SEP
      * BPJS) dan cek otoritatif di dalam Cache::lock sebelum insert.
@@ -572,7 +572,7 @@ new class extends Component {
         $query = DB::table('rstxn_rjhdrs')
             ->where('reg_no', $regNo)
             ->where('dr_id', $drId)
-            ->whereRaw("NVL(txn_status,'A') != 'H'")
+            ->whereRaw("NVL(rj_status,'A') != 'F'")
             ->whereRaw("to_char(rj_date,'ddmmyyyy') = ?", [$rjDateCarbon->format('dmY')]);
 
         if (($this->formDaftar['klaimId'] ?? '') === 'KR') {
