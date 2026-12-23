@@ -48,9 +48,15 @@ class RiwayatKeluargaRi extends LangkahKirim
         return 'FamilyMemberHistory (SNOMED CT) dari Coding SATUSEHAT RI, opsional.';
     }
 
+    /** Ber-sidik per item (kirimPerItem): isi berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['riwayatPenyakitKeluargaIds'];
+        return ['riwayatPenyakitKeluargaIds', 'riwayatPenyakitKeluargaSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -63,45 +69,30 @@ class RiwayatKeluargaRi extends LangkahKirim
         }
 
         $riwayatKeluargaIds = (array) $konteks->satuSehat('riwayatPenyakitKeluargaIds', []);
-        $belumTerkirimList = array_filter($snomedRiwayatKeluargaList,
-            fn($snomedRiwayatKeluarga) => !isset($riwayatKeluargaIds[RiwayatPenyakitKeluarga::kunci($snomedRiwayatKeluarga)]));
-        if ($belumTerkirimList === []) {
-            return HasilKirim::sudahTerkirim('Semua riwayat penyakit keluarga sudah pernah dikirim.');
-        }
 
         $ihsPasien = $this->sumberDataRi->ihsPasien($dataKunjunganRi) ?: throw new \DomainException('Patient IHS Number kosong.');
         $tanggalIso = $this->sumberDataRi->tanggal((string) ($dataKunjunganRi['entryDate'] ?? ''), 'Tanggal masuk rawat inap (entry_date)')->toIso8601String();
 
-        $gagalList = [];
-        foreach ($belumTerkirimList as $snomedRiwayatKeluarga) {
+        // Per item, ber-sidik (kirimPerItem): item baru → POST, isi berubah → PUT ke id yang sama, sama → dilewati.
+        $payloadRiwayatPenyakitKeluargaPerKunci = [];
+        foreach ($snomedRiwayatKeluargaList as $snomedRiwayatKeluarga) {
             $namaRiwayat = $this->namaRiwayat($snomedRiwayatKeluarga);
-            try {
-                $responsFamilyMemberHistory = $this->createFamilyMemberHistory([
-                    'patientId'     => $ihsPasien,
-                    'hubungan'      => $snomedRiwayatKeluarga['hubungan'] ?? '',
-                    'snomedCode'    => $snomedRiwayatKeluarga['snomedCode'] ?? '',
-                    'snomedDisplay' => $snomedRiwayatKeluarga['snomedDisplayEn'] ?? '',
-                    'teks'          => $snomedRiwayatKeluarga['snomedDisplayId'] ?? '',
-                    'keterangan'    => $snomedRiwayatKeluarga['keterangan'] ?? '',
-                    'tanggalIso'    => $tanggalIso,
-                ]);
-                if (empty($responsFamilyMemberHistory['id'])) {
-                    $gagalList[] = $namaRiwayat . ' (respons tanpa id)';
-                    continue;
-                }
-                $riwayatKeluargaIds[RiwayatPenyakitKeluarga::kunci($snomedRiwayatKeluarga)] = $responsFamilyMemberHistory['id'];
-            } catch (\Throwable $exception) {
-                // Per baris: satu yang gagal tidak menghanguskan yang sudah berhasil.
-                $gagalList[] = $namaRiwayat . ' (' . $this->ringkasGalat($exception) . ')';
-            }
+            $payloadRiwayatPenyakitKeluargaPerKunci[(string) RiwayatPenyakitKeluarga::kunci($snomedRiwayatKeluarga)] = [
+                'patientId'     => $ihsPasien,
+                'hubungan'      => $snomedRiwayatKeluarga['hubungan'] ?? '',
+                'snomedCode'    => $snomedRiwayatKeluarga['snomedCode'] ?? '',
+                'snomedDisplay' => $snomedRiwayatKeluarga['snomedDisplayEn'] ?? '',
+                'teks'          => $snomedRiwayatKeluarga['snomedDisplayId'] ?? '',
+                'keterangan'    => $snomedRiwayatKeluarga['keterangan'] ?? '',
+                'tanggalIso'    => $tanggalIso,
+            ];
         }
+        $hasilKirimRiwayatPenyakitKeluarga = $this->kirimPerItem($riwayatKeluargaIds, $payloadRiwayatPenyakitKeluargaPerKunci,
+            fn(array $payloadRiwayatPenyakitKeluarga) => (string) ($this->createFamilyMemberHistory($payloadRiwayatPenyakitKeluarga)['id'] ?? ''),
+            fn(array $idRiwayatPenyakitKeluargaPerKunci, array $sidikRiwayatPenyakitKeluargaPerKunci) => $konteks->simpan(['riwayatPenyakitKeluargaIds' => $idRiwayatPenyakitKeluargaPerKunci, 'riwayatPenyakitKeluargaSidik' => $sidikRiwayatPenyakitKeluargaPerKunci]),
+            (array) $konteks->satuSehat('riwayatPenyakitKeluargaSidik', []));
 
-        // Yang berhasil tetap disimpan walau sebagian gagal — kirim ulang tak menggandakan.
-        $konteks->simpan(['riwayatPenyakitKeluargaIds' => $riwayatKeluargaIds]);
-
-        return $gagalList === []
-            ? HasilKirim::sukses('Riwayat penyakit keluarga berhasil dikirim (' . count($riwayatKeluargaIds) . ').')
-            : HasilKirim::gagalSementara('Sebagian riwayat penyakit keluarga gagal: ' . implode('; ', $gagalList));
+        return $this->hasilKirimBanyakItem($hasilKirimRiwayatPenyakitKeluarga, 'Riwayat penyakit keluarga', 'kode');
     }
 
     public function teksPratinjauKosong(): string

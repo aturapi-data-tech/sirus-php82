@@ -43,17 +43,20 @@ class ChiefComplaintRj extends LangkahKirim
         return 'Keluhan utama pasien (SNOMED CT).';
     }
 
+    /** Ber-sidik (kirimSatuResourceBerSidik): isi EMR berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['chiefComplaintId'];
+        return ['chiefComplaintId', 'chiefComplaintSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        if (!empty($konteks->satuSehat('chiefComplaintId'))) {
-            return HasilKirim::sudahTerkirim('Keluhan utama sudah pernah dikirim.');
-        }
         $ihsPasien = $this->sumberDataRj->ihsPasien($konteks->dataKunjungan) ?: throw new \DomainException('Patient IHS Number kosong.');
 
         $keluhanUtama = $this->keluhanUtama($konteks->dataKunjungan);
@@ -67,7 +70,7 @@ class ChiefComplaintRj extends LangkahKirim
         }
 
         $tanggalKunjungan = $this->sumberDataRj->tanggal((string) ($konteks->dataKunjungan['rjDate'] ?? ''), 'Tanggal kunjungan');
-        $responsChiefComplaint = $this->createChiefComplaint([
+        $statusKirimKeluhanUtama = $this->kirimSatuResourceBerSidik((string) $konteks->satuSehat('chiefComplaintId', ''), $konteks->satuSehat('chiefComplaintSidik'), [
             'patientId'      => $ihsPasien,
             'encounterId'    => $encounterId,
             'snomed_code'    => $kodeSnomed,
@@ -79,12 +82,11 @@ class ChiefComplaintRj extends LangkahKirim
             'onsetDate'      => $tanggalKunjungan->toIso8601String(),
             'recorderId'     => $this->sumberDataRj->ihsPerawatAtauDokter($konteks->dataKunjungan),
             'note'           => $teksKeluhan,
-        ]);
-        $chiefComplaintId = (string) ($responsChiefComplaint['id'] ?? '') ?: throw new \RuntimeException('respons tanpa id.');
+        ],
+            fn(array $payloadKeluhanUtama) => $this->createChiefComplaint($payloadKeluhanUtama),
+            fn(string $idKeluhanUtama, string $sidikKeluhanUtama) => $konteks->simpan(['chiefComplaintId' => $idKeluhanUtama, 'chiefComplaintSidik' => $sidikKeluhanUtama]));
 
-        $konteks->simpan(['chiefComplaintId' => $chiefComplaintId]);
-
-        return HasilKirim::sukses('Keluhan utama berhasil dikirim.');
+        return $this->hasilKirimSatuResource($statusKirimKeluhanUtama, 'Keluhan utama');
     }
 
     /** Kode SNOMED ditampilkan karena kirim() MENOLAK bila kosong — petugas melihat sebabnya sebelum menekan tombol. */

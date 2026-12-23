@@ -241,6 +241,70 @@ abstract class LangkahKirim
         return sha1(json_encode($urutkan($itemKirim), JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
     }
 
+    /**
+     * Pola sidik untuk langkah SATU resource per kunjungan (keluhan utama, alergi, rencana tindak lanjut, …):
+     *   id belum ada            → POST, simpan id + sidik;
+     *   id ada, isi berubah     → PUT ke id yang sama (perbaruiLewat), simpan sidik baru;
+     *   id ada, isi sama        → tidak dikirim.
+     * Terkirim sebelum sidik ada → sidik sekarang dicatat sebagai patokan, tanpa PUT (tak bisa dipastikan beda).
+     * Mode periksa perubahan (kartu kuning): hanya melapor lewat PemeriksaanPerubahan — tanpa HTTP, tanpa simpan.
+     *
+     * @param  callable(array): array  $kirimResource  fn($payloadResource) => $this->createXxx($payloadResource)
+     * @param  callable(string, string): void  $simpanIdDanSidik  fn($idResource, $sidikResource) — tulis id & sidik ke node satusehat
+     * @return 'baru'|'diperbarui'|'sama'
+     */
+    protected function kirimSatuResourceBerSidik(string $idResourceTerkirim, mixed $sidikResourceTerkirim, array $payloadResource, callable $kirimResource, callable $simpanIdDanSidik): string
+    {
+        $sidikPayloadSekarang = $this->sidik($payloadResource);
+        if ($idResourceTerkirim !== '' && $sidikResourceTerkirim === $sidikPayloadSekarang) {
+            return 'sama';
+        }
+        if ($idResourceTerkirim !== '' && blank($sidikResourceTerkirim)) {
+            if (!$this->modePeriksaPerubahan) {
+                $simpanIdDanSidik($idResourceTerkirim, $sidikPayloadSekarang);
+            }
+
+            return 'sama';
+        }
+        if ($this->modePeriksaPerubahan) {
+            $this->laporPemeriksaan($idResourceTerkirim === '' ? 1 : 0, $idResourceTerkirim === '' ? 0 : 1);
+        }
+        if ($idResourceTerkirim !== '') {
+            $this->perbaruiLewat($idResourceTerkirim, fn() => $kirimResource($payloadResource));
+            $simpanIdDanSidik($idResourceTerkirim, $sidikPayloadSekarang);
+
+            return 'diperbarui';
+        }
+        $responsKirimResource = $kirimResource($payloadResource);
+        $idResourceBaru = (string) ($responsKirimResource['id'] ?? '') ?: throw new \RuntimeException('respons tanpa id.');
+        $simpanIdDanSidik($idResourceBaru, $sidikPayloadSekarang);
+
+        return 'baru';
+    }
+
+    /** Hasil kirimSatuResourceBerSidik() → pesan kartu yang seragam. */
+    protected function hasilKirimSatuResource(string $statusKirimResource, string $namaDataEmr): HasilKirim
+    {
+        return match ($statusKirimResource) {
+            'baru' => HasilKirim::sukses("{$namaDataEmr} berhasil dikirim."),
+            'diperbarui' => HasilKirim::sukses("{$namaDataEmr} diperbarui di SATUSEHAT (data EMR berubah)."),
+            default => HasilKirim::sudahTerkirim("{$namaDataEmr} sudah terkirim, tidak ada perubahan."),
+        };
+    }
+
+    /** Hasil kirimPerItem() → pesan kartu yang seragam ("Alergi berhasil dikirim (1 alergen baru, 1 diperbarui, 3 total)."). */
+    protected function hasilKirimBanyakItem(array $hasilKirimBanyakItem, string $namaDataEmr, string $satuanItem = 'item'): HasilKirim
+    {
+        if ($hasilKirimBanyakItem['tanpaIdList'] !== []) {
+            return HasilKirim::gagalSementara("{$namaDataEmr}: SATUSEHAT tidak mengembalikan id untuk " . implode(', ', $hasilKirimBanyakItem['tanpaIdList']) . '.');
+        }
+        if ($hasilKirimBanyakItem['jumlahBaru'] + $hasilKirimBanyakItem['jumlahDiperbarui'] === 0) {
+            return HasilKirim::sudahTerkirim("{$namaDataEmr} sudah terkirim, tidak ada perubahan.");
+        }
+
+        return HasilKirim::sukses("{$namaDataEmr} berhasil dikirim (" . $this->ringkasPerItem($hasilKirimBanyakItem, $satuanItem) . ').');
+    }
+
     /** Ringkasan hasil per item untuk pesan: "2 baru, 1 diperbarui, 5 total". */
     protected function ringkasPerItem(array $hasilPerItem, string $satuan = 'item'): string
     {

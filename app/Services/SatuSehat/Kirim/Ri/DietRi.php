@@ -45,18 +45,21 @@ class DietRi extends LangkahKirim
         return 'Instruksi gizi dari Pengkajian Dokter. Text-only (tanpa kode SNOMED).';
     }
 
+    /** Ber-sidik (kirimSatuResourceBerSidik): isi EMR berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['nutritionOrderId'];
+        return ['nutritionOrderId', 'nutritionOrderSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $dataKunjunganRi = $konteks->dataKunjungan;
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        if (!empty($konteks->satuSehat('nutritionOrderId'))) {
-            return HasilKirim::sudahTerkirim('Instruksi gizi sudah pernah dikirim.');
-        }
 
         $ihsPasien = $this->sumberDataRi->ihsPasien($dataKunjunganRi) ?: throw new \DomainException('Patient IHS Number kosong.');
         $ihsDpjp = $this->sumberDataRi->ihsDokter($dataKunjunganRi) ?: throw new \DomainException('IHS DPJP (dr_uuid) kosong — lengkapi di master dokter.');
@@ -68,19 +71,18 @@ class DietRi extends LangkahKirim
             ? $this->sumberDataRi->tanggal($jamDokterPengkaji, 'Jam TTD dokter pengkaji')
             : $this->sumberDataRi->tanggal((string) ($dataKunjunganRi['entryDate'] ?? ''), 'Tanggal masuk rawat inap (entry_date)');
 
-        $responsNutritionOrder = $this->createNutritionOrder([
+        $statusKirimDiet = $this->kirimSatuResourceBerSidik((string) $konteks->satuSehat('nutritionOrderId', ''), $konteks->satuSehat('nutritionOrderSidik'), [
             'patientId'   => $ihsPasien,
             'encounterId' => $encounterId,
             'ordererId'   => $ihsDpjp,
             'dietText'    => $teksDiet,
             'instruction' => $teksDiet,
             'dateTime'    => $waktuInstruksi->toIso8601String(),
-        ]);
-        $nutritionOrderId = (string) ($responsNutritionOrder['id'] ?? '') ?: throw new \RuntimeException('Instruksi gizi gagal: respons tanpa id.');
+        ],
+            fn(array $payloadDiet) => $this->createNutritionOrder($payloadDiet),
+            fn(string $idDiet, string $sidikDiet) => $konteks->simpan(['nutritionOrderId' => $idDiet, 'nutritionOrderSidik' => $sidikDiet]));
 
-        $konteks->simpan(['nutritionOrderId' => $nutritionOrderId]);
-
-        return HasilKirim::sukses('Instruksi gizi (diet) berhasil dikirim.');
+        return $this->hasilKirimSatuResource($statusKirimDiet, 'Instruksi gizi (diet)');
     }
 
     public function teksPratinjauKosong(): string

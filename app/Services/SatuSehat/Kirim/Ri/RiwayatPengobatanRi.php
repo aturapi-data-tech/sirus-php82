@@ -48,9 +48,15 @@ class RiwayatPengobatanRi extends LangkahKirim
         return 'MedicationStatement (KFA) dari Coding SATUSEHAT RI, opsional.';
     }
 
+    /** Ber-sidik per item (kirimPerItem): isi berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['riwayatPengobatanIds'];
+        return ['riwayatPengobatanIds', 'riwayatPengobatanSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
@@ -63,49 +69,34 @@ class RiwayatPengobatanRi extends LangkahKirim
         }
 
         $riwayatPengobatanIds = (array) $konteks->satuSehat('riwayatPengobatanIds', []);
-        $belumTerkirimList = array_filter($obatRiwayatPengobatanList,
-            fn($obatRiwayatPengobatan) => !isset($riwayatPengobatanIds[$obatRiwayatPengobatan['productId'] ?? '']));
-        if ($belumTerkirimList === []) {
-            return HasilKirim::sudahTerkirim('Semua riwayat pengobatan sudah pernah dikirim.');
-        }
 
         $ihsPasien = $this->sumberDataRi->ihsPasien($dataKunjunganRi) ?: throw new \DomainException('Patient IHS Number kosong.');
         // Kartu lama: dr_uuid DPJP, boleh kosong (builder yang memutuskan).
         $ihsDpjp = $this->sumberDataRi->ihsDokter($dataKunjunganRi);
         $waktuIso = $this->sumberDataRi->tanggal((string) ($dataKunjunganRi['entryDate'] ?? ''), 'Tanggal masuk rawat inap (entry_date)')->toIso8601String();
 
-        $gagalList = [];
-        foreach ($belumTerkirimList as $obatRiwayatPengobatan) {
+        // Per item, ber-sidik (kirimPerItem): item baru → POST, isi berubah → PUT ke id yang sama, sama → dilewati.
+        $payloadRiwayatPengobatanPerKunci = [];
+        foreach ($obatRiwayatPengobatanList as $obatRiwayatPengobatan) {
             $namaObat = (string) ($obatRiwayatPengobatan['namaObat'] ?? '-');
-            try {
-                $responsMedicationStatement = $this->createMedicationStatement([
-                    'patientId'      => $ihsPasien,
-                    'encounterId'    => $encounterId,
-                    'status'         => $obatRiwayatPengobatan['status'] ?? 'active',
-                    'kfaCode'        => $obatRiwayatPengobatan['kfaCode'] ?? '',
-                    'kfaDisplay'     => $obatRiwayatPengobatan['kfaDisplay'] ?? '',
-                    'namaObat'       => $namaObat,
-                    'aturanPakai'    => $obatRiwayatPengobatan['aturanPakai'] ?? '',
-                    'waktuIso'       => $waktuIso,
-                    'practitionerId' => $ihsDpjp,
-                ]);
-                if (empty($responsMedicationStatement['id'])) {
-                    $gagalList[] = $namaObat . ' (respons tanpa id)';
-                    continue;
-                }
-                $riwayatPengobatanIds[$obatRiwayatPengobatan['productId']] = $responsMedicationStatement['id'];
-            } catch (\Throwable $exception) {
-                // Per obat: satu yang gagal tidak menghanguskan yang sudah berhasil.
-                $gagalList[] = $namaObat . ' (' . $this->ringkasGalat($exception) . ')';
-            }
+            $payloadRiwayatPengobatanPerKunci[(string) $obatRiwayatPengobatan['productId']] = [
+                'patientId'      => $ihsPasien,
+                'encounterId'    => $encounterId,
+                'status'         => $obatRiwayatPengobatan['status'] ?? 'active',
+                'kfaCode'        => $obatRiwayatPengobatan['kfaCode'] ?? '',
+                'kfaDisplay'     => $obatRiwayatPengobatan['kfaDisplay'] ?? '',
+                'namaObat'       => $namaObat,
+                'aturanPakai'    => $obatRiwayatPengobatan['aturanPakai'] ?? '',
+                'waktuIso'       => $waktuIso,
+                'practitionerId' => $ihsDpjp,
+            ];
         }
+        $hasilKirimRiwayatPengobatan = $this->kirimPerItem($riwayatPengobatanIds, $payloadRiwayatPengobatanPerKunci,
+            fn(array $payloadRiwayatPengobatan) => (string) ($this->createMedicationStatement($payloadRiwayatPengobatan)['id'] ?? ''),
+            fn(array $idRiwayatPengobatanPerKunci, array $sidikRiwayatPengobatanPerKunci) => $konteks->simpan(['riwayatPengobatanIds' => $idRiwayatPengobatanPerKunci, 'riwayatPengobatanSidik' => $sidikRiwayatPengobatanPerKunci]),
+            (array) $konteks->satuSehat('riwayatPengobatanSidik', []));
 
-        // Yang berhasil tetap disimpan walau sebagian gagal — kirim ulang tak menggandakan.
-        $konteks->simpan(['riwayatPengobatanIds' => $riwayatPengobatanIds]);
-
-        return $gagalList === []
-            ? HasilKirim::sukses('Riwayat pengobatan berhasil dikirim (' . count($riwayatPengobatanIds) . ' obat).')
-            : HasilKirim::gagalSementara('Sebagian riwayat pengobatan gagal: ' . implode('; ', $gagalList));
+        return $this->hasilKirimBanyakItem($hasilKirimRiwayatPengobatan, 'Riwayat pengobatan', 'obat');
     }
 
     public function teksPratinjauKosong(): string

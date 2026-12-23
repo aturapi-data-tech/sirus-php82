@@ -110,6 +110,8 @@ final class AntreanSatuSehat
             'procedure', 'clinical-impression', 'prognosis', 'rencana-rawat', 'rencana-tindak-lanjut', 'kondisi-pulang', 'medication-request',
             // "Tidak ada alergi" (716186003) tidak butuh Coding — jangan menunggu Simpan Coding yang belum tentu terjadi.
             'allergy',
+            // Hanya bila SNOMED-nya sudah terpasang (Coding): buka kunci → keluhan diubah → TTD ulang = update (PUT).
+            'chief-complaint',
         ],
         // Kode SNOMED/KFA baru terpasang lewat layar Coding — keluhan/riwayat/alergi menunggu ini.
         'simpan-coding' => [
@@ -142,6 +144,8 @@ final class AntreanSatuSehat
             'kondisi-pulang', 'medication-request', 'pemberian-obat',
             // "Tidak ada alergi" (716186003) tidak butuh Coding — jangan menunggu Simpan Coding yang belum tentu terjadi.
             'allergy',
+            // Hanya bila SNOMED-nya sudah terpasang (Coding): buka kunci → keluhan diubah → TTD ulang = update (PUT).
+            'chief-complaint',
         ],
         // Kode SNOMED/KFA baru terpasang lewat layar Coding UGD — keluhan/riwayat/alergi menunggu ini.
         'simpan-coding' => [
@@ -169,7 +173,8 @@ final class AntreanSatuSehat
         'ttd-pengkajian-awal' => ['observation', 'status-psikologis'],
         // DPJP menandatangani Pengkajian Dokter RI — pemeriksaan fisik, riwayat perjalanan penyakit, rencana diet,
         // diagnosa yang sudah ada, dan alergi bila tak butuh Coding ("Tidak ada alergi" = 716186003).
-        'ttd-pengkajian-dokter' => ['condition', 'head-to-toe', 'riwayat-perjalanan', 'diet', 'allergy'],
+        // chief-complaint hanya bila SNOMED-nya sudah terpasang (Coding) → TTD ulang sesudah buka kunci = update (PUT).
+        'ttd-pengkajian-dokter' => ['condition', 'head-to-toe', 'riwayat-perjalanan', 'diet', 'allergy', 'chief-complaint'],
         // Kode SNOMED/KFA baru terpasang lewat layar Coding SATUSEHAT RI — keluhan/riwayat/alergi menunggu ini.
         'simpan-coding' => [
             'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'allergy',
@@ -289,6 +294,8 @@ final class AntreanSatuSehat
             // Di TTD Dokter alergi hanya ditaruh bila sudah bisa dikirim tanpa Coding. "Ya" tanpa alergen tetap
             // ditaruh saat Simpan Coding — di sana penolakannya (alergen belum diisi) memang perlu terlihat.
             'allergy' => $pemicu !== 'ttd-dokter' || self::alergiSiapTanpaCoding($dataKunjungan),
+            // Di TTD Dokter keluhan utama hanya ditaruh bila kode SNOMED-nya sudah diisi lewat Coding SATUSEHAT.
+            'chief-complaint' => $pemicu !== 'ttd-dokter' || trim((string) ($dataKunjungan['anamnesa']['keluhanUtama']['snomedCode'] ?? '')) !== '',
             'procedure' => !empty($dataKunjungan['procedure']),
             'clinical-impression' => !empty($dataKunjungan['diagnosis']),
             'medication-request', 'medication-dispense' => EresepJson::adaObat($dataKunjungan),
@@ -313,6 +320,7 @@ final class AntreanSatuSehat
     {
         return match ($langkahKirim) {
             'allergy' => $pemicu !== 'ttd-pengkajian-dokter' || self::alergiSiapTanpaCodingRi($dataKunjunganRi),
+            'chief-complaint' => $pemicu !== 'ttd-pengkajian-dokter' || trim((string) (AnamnesaRi::koding($dataKunjunganRi, 'keluhanUtama')['snomedCode'] ?? '')) !== '',
             // ConditionRi membaca rstxn_ridtls; node diagnosis JSON = cerminannya (syncDiagnosaJson EMR Diagnosa RI).
             'condition' => !empty($dataKunjunganRi['diagnosis']),
             'procedure' => !empty($dataKunjunganRi['procedure']),

@@ -45,17 +45,20 @@ class PrognosisRj extends LangkahKirim
         return 'Prognosis pasien (ClinicalImpression, SNOMED CT), opsional.';
     }
 
+    /** Ber-sidik (kirimSatuResourceBerSidik): isi EMR berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['prognosisId'];
+        return ['prognosisId', 'prognosisSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        if (!empty($konteks->satuSehat('prognosisId'))) {
-            return HasilKirim::sudahTerkirim('Prognosis sudah pernah dikirim.');
-        }
 
         $dataKunjunganRj = $konteks->dataKunjungan;
         $prognosis = $dataKunjunganRj['perencanaan']['prognosis'] ?? [];
@@ -70,7 +73,7 @@ class PrognosisRj extends LangkahKirim
 
         $keteranganPrognosis = trim((string) ($prognosis['keteranganPrognosis'] ?? ''));
         $waktuKunjungan = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan')->toIso8601String();
-        $responsPrognosis = $this->createClinicalImpression([
+        $statusKirimPrognosis = $this->kirimSatuResourceBerSidik((string) $konteks->satuSehat('prognosisId', ''), $konteks->satuSehat('prognosisSidik'), [
             'patientId'   => $ihsPasien,
             'encounterId' => $encounterId,
             'assessorId'  => $ihsDokter,
@@ -80,12 +83,11 @@ class PrognosisRj extends LangkahKirim
             'prognosis'   => $kodePrognosis,
             'summary'     => 'Prognosis ' . mb_strtolower($labelPrognosis) . ($keteranganPrognosis !== '' ? ' — ' . $keteranganPrognosis : ''),
             'problemIds'  => array_values(array_filter((array) $konteks->satuSehat('conditionIds', []))),
-        ]);
-        $prognosisId = (string) ($responsPrognosis['id'] ?? '') ?: throw new \RuntimeException('Prognosis gagal: respons tanpa id.');
+        ],
+            fn(array $payloadPrognosis) => $this->createClinicalImpression($payloadPrognosis),
+            fn(string $idPrognosis, string $sidikPrognosis) => $konteks->simpan(['prognosisId' => $idPrognosis, 'prognosisSidik' => $sidikPrognosis]));
 
-        $konteks->simpan(['prognosisId' => $prognosisId]);
-
-        return HasilKirim::sukses('Prognosis berhasil dikirim.');
+        return $this->hasilKirimSatuResource($statusKirimPrognosis, 'Prognosis');
     }
 
     public function teksPratinjauKosong(): string

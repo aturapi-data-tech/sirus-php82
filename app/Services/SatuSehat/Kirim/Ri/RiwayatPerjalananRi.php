@@ -46,17 +46,20 @@ class RiwayatPerjalananRi extends LangkahKirim
         return 'Narasi Riwayat Penyakit Sekarang (ClinicalImpression), opsional.';
     }
 
+    /** Ber-sidik (kirimSatuResourceBerSidik): isi EMR berubah sesudah terkirim → kartu kuning "Kirim Update" → PUT. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
-        return ['riwayatPerjalananId'];
+        return ['riwayatPerjalananId', 'riwayatPerjalananSidik'];
     }
 
     public function kirim(KonteksKirim $konteks): HasilKirim
     {
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
-        if (!empty($konteks->satuSehat('riwayatPerjalananId'))) {
-            return HasilKirim::sudahTerkirim('Riwayat perjalanan penyakit sudah pernah dikirim.');
-        }
         $dataKunjunganRi = $konteks->dataKunjungan;
         $narasiPerjalanan = AnamnesaRi::riwayatPenyakitSekarang($dataKunjunganRi);
         if ($narasiPerjalanan === '') {
@@ -66,7 +69,7 @@ class RiwayatPerjalananRi extends LangkahKirim
         $ihsDpjp = $this->sumberDataRi->ihsDokter($dataKunjunganRi) ?: throw new \DomainException('IHS dokter (dr_uuid) kosong — lengkapi di master dokter.');
 
         $tanggalMasukRiIso = $this->sumberDataRi->tanggal((string) ($dataKunjunganRi['entryDate'] ?? ''), 'Tanggal masuk rawat inap (entry_date)')->toIso8601String();
-        $responsRiwayatPerjalanan = $this->createClinicalImpression([
+        $statusKirimRiwayatPerjalanan = $this->kirimSatuResourceBerSidik((string) $konteks->satuSehat('riwayatPerjalananId', ''), $konteks->satuSehat('riwayatPerjalananSidik'), [
             'patientId'   => $ihsPasien,
             'encounterId' => $encounterId,
             'assessorId'  => $ihsDpjp,
@@ -74,13 +77,11 @@ class RiwayatPerjalananRi extends LangkahKirim
             'date'        => $tanggalMasukRiIso,
             'code'        => ['system' => 'http://snomed.info/sct', 'code' => '312850006', 'display' => 'H/O: Disorder'],
             'summary'     => $narasiPerjalanan,
-        ]);
-        $riwayatPerjalananId = (string) ($responsRiwayatPerjalanan['id'] ?? '')
-            ?: throw new \RuntimeException('Riwayat perjalanan penyakit gagal: respons tanpa id.');
+        ],
+            fn(array $payloadRiwayatPerjalanan) => $this->createClinicalImpression($payloadRiwayatPerjalanan),
+            fn(string $idRiwayatPerjalanan, string $sidikRiwayatPerjalanan) => $konteks->simpan(['riwayatPerjalananId' => $idRiwayatPerjalanan, 'riwayatPerjalananSidik' => $sidikRiwayatPerjalanan]));
 
-        $konteks->simpan(['riwayatPerjalananId' => $riwayatPerjalananId]);
-
-        return HasilKirim::sukses('Riwayat perjalanan penyakit berhasil dikirim.');
+        return $this->hasilKirimSatuResource($statusKirimRiwayatPerjalanan, 'Riwayat perjalanan penyakit');
     }
 
     public function teksPratinjauKosong(): string
