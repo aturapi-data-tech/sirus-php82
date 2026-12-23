@@ -209,26 +209,21 @@ new class extends Component {
                                         @endif
 
                                         @foreach ($bagianSatuSehat['kelompokList'] as $kelompokWaktu)
-                                            <div class="flex gap-4">
-                                                {{-- Kotak tanggal SSRME --}}
-                                                <div class="self-start w-14 py-1.5 text-center rounded-lg shrink-0 bg-surface-soft dark:bg-gray-800">
-                                                    <div class="text-xs text-muted dark:text-gray-400">{{ $kelompokWaktu['bulan'] }}</div>
-                                                    <div class="text-lg font-semibold leading-tight text-ink dark:text-gray-100">{{ $kelompokWaktu['tanggal'] }}</div>
-                                                    <div class="text-xs text-muted dark:text-gray-400">{{ $kelompokWaktu['tahun'] }}</div>
-                                                    @if ($kelompokWaktu['jam'] !== '')
-                                                        <div class="mt-1 text-xs font-semibold text-brand-green dark:text-brand-lime">{{ $kelompokWaktu['jam'] }}</div>
-                                                    @endif
-                                                </div>
-                                                <div class="flex-1 min-w-0 divide-y divide-hairline dark:divide-gray-800">
+                                            <div>
+                                                <div class="divide-y divide-hairline dark:divide-gray-800">
                                                     @foreach ($kelompokWaktu['entriList'] as $entriSatuSehat)
                                                         <div class="py-1.5 text-sm"
                                                             @if ($kunciBagian === 'obat') x-show="tabObat === '{{ $entriSatuSehat['jenisResource'] }}'" @endif>
                                                             @if ($kunciBagian === 'tandaVital')
                                                                 {{-- label kiri · nilai kanan --}}
+                                                                {{-- label boleh turun baris; nilai pendek tetap utuh di kanan --}}
                                                                 <div @class(['flex justify-between gap-3', 'line-through text-muted dark:text-gray-500' => $entriSatuSehat['dibatalkan']])>
-                                                                    <span class="text-body dark:text-gray-300 whitespace-nowrap">{{ $entriSatuSehat['label'] }}</span>
-                                                                    <span class="font-semibold text-right text-ink dark:text-gray-100 whitespace-nowrap">{{ $entriSatuSehat['nilai'] }}</span>
+                                                                    <span class="min-w-0 text-body dark:text-gray-300">{{ $entriSatuSehat['label'] }}</span>
+                                                                    <span @class(['font-semibold text-right text-ink dark:text-gray-100 shrink-0', 'whitespace-nowrap' => mb_strlen($entriSatuSehat['nilai']) <= 18])>{{ $entriSatuSehat['nilai'] }}</span>
                                                                 </div>
+                                                                @if ($entriSatuSehat['keterangan'] !== '')
+                                                                    <div class="mt-0.5 text-xs text-muted dark:text-gray-400">{{ $entriSatuSehat['keterangan'] }}</div>
+                                                                @endif
                                                             @else
                                                                 <div @class(['text-ink dark:text-gray-100', 'line-through text-muted dark:text-gray-500' => $entriSatuSehat['dibatalkan']])>
                                                                     <span class="font-medium">{{ $entriSatuSehat['label'] }}</span>@if ($entriSatuSehat['nilai'] !== ''): <span class="font-semibold">{{ $entriSatuSehat['nilai'] }}</span>@endif
@@ -245,6 +240,10 @@ new class extends Component {
                                                             </div>
                                                         </div>
                                                     @endforeach
+                                                </div>
+                                                {{-- Waktu kelompok: kecil, rata kanan di bawah (tanda vital per jam ukur, lainnya per tanggal) --}}
+                                                <div class="mt-1 text-xs text-right text-muted dark:text-gray-400">
+                                                    {{ $kelompokWaktu['tanggal'] }} {{ $kelompokWaktu['bulan'] }} {{ $kelompokWaktu['tahun'] }}@if ($kelompokWaktu['jam'] !== '') · {{ $kelompokWaktu['jam'] }}@endif
                                                 </div>
                                             </div>
                                         @endforeach
