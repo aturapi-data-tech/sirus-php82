@@ -218,6 +218,9 @@ new class extends Component {
                  menerima perbaikan pemulihan duplikat, penyimpanan hasil parsial,
                  maupun guard tanggal kunjungan kosong. --}}
             <div class="flex flex-wrap items-center justify-end gap-2 px-6 py-2 border-b border-hairline dark:border-gray-700">
+                {{-- Cek di SATUSEHAT: baca isi yang tersimpan di SATUSEHAT untuk kunjungan ini (GET saja). --}}
+                <livewire:pages::transaksi.satu-sehat.cek-satu-sehat jalur="RJ" :noKunjungan="$rjNo"
+                    wire:key="cek-satusehat-rj-{{ $rjNo ?? 'none' }}" />
                 @if (!empty($antrianKirim) || $langkahAktif !== '')
                     {{-- Spinner dirender apa adanya, TIDAK lewat wire:loading: tiap langkah
                          dijalankan oleh komponen ANAK, jadi wadah ini sendiri tidak sedang
