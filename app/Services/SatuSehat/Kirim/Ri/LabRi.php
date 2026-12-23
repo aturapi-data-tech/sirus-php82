@@ -204,11 +204,11 @@ class LabRi extends LangkahKirim
                 // Item yang dikirim = item ber-LOINC yang hasilnya terisi; kunci = clabitem_id (stabil antar-kiriman).
                 $itemKirimPerKunci = $this->itemKirimPerKunci($itemBerLoincList);
                 $sidikSekarang = array_map(fn($itemLab) => $this->sidik($this->isiSidikItem($itemLab)), $itemKirimPerKunci);
-                $sidikLama = isset($indeksKirimLab[$kunciOrder]['obsSidik']) ? (array) $indeksKirimLab[$kunciOrder]['obsSidik'] : null;
-                if ($sidikLama !== null) {
+                $sidikObservationLabTerkirim = isset($indeksKirimLab[$kunciOrder]['obsSidik']) ? (array) $indeksKirimLab[$kunciOrder]['obsSidik'] : null;
+                if ($sidikObservationLabTerkirim !== null) {
                     // Sidik versi awal (tanpa spesimen) yang isinya sama → rumus sekarang, supaya tak dianggap berubah.
-                    $sidikLama = $this->sidikItemTersimpan($sidikLama, $itemKirimPerKunci);
-                    $indeksKirimLab[$kunciOrder]['obsSidik'] = $sidikLama;
+                    $sidikObservationLabTerkirim = $this->sidikItemTersimpan($sidikObservationLabTerkirim, $itemKirimPerKunci);
+                    $indeksKirimLab[$kunciOrder]['obsSidik'] = $sidikObservationLabTerkirim;
                 }
                 // Dokter PJ ikut disidik di tingkat paket: ganti PJ saat TTD-E ulang → DR dikoreksi walau nilai sama.
                 $sidikPenanggungJawab = $this->sidikPenanggungJawab($dokterPenanggungJawab);
@@ -226,13 +226,13 @@ class LabRi extends LangkahKirim
                     if ($sidikPenanggungJawabLama === null) {
                         $indeksKirimLab[$kunciOrder]['pjSidik'] = $sidikPenanggungJawab;   // paket lama: patokan, tanpa PUT
                     }
-                    if ($sidikLama === null) {
+                    if ($sidikObservationLabTerkirim === null) {
                         $indeksKirimLab[$kunciOrder]['obsSidik'] = array_intersect_key($sidikSekarang, $petaIdObservationLama);
                         $jumlahTuntas++;
                         continue;
                     }
                     if (!$penanggungJawabBerganti
-                        && !$this->paketBerubah($petaIdObservationLama, $sidikLama, $sidikSekarang, (array) ($indeksKirimLab[$kunciOrder]['spPerJenis'] ?? []), $itemKirimPerKunci)) {
+                        && !$this->paketBerubah($petaIdObservationLama, $sidikObservationLabTerkirim, $sidikSekarang, (array) ($indeksKirimLab[$kunciOrder]['spPerJenis'] ?? []), $itemKirimPerKunci)) {
                         $jumlahTuntas++;
                         continue;
                     }
@@ -319,7 +319,7 @@ class LabRi extends LangkahKirim
                 //    - ada di peta tapi tak ada lagi di paket (item dihapus / hasil dikosongkan) → 'entered-in-error'.
                 //    Data kartu lama (daftar 'obs' tanpa peta) = dianggap lengkap, tidak dikirim ulang.
                 $drSudahAda = filled($this->idKirim($indeksKirimLab, $kunciOrder, 'dr'));
-                $sidikTersimpan = (array) ($sidikLama ?? []);
+                $sidikTersimpan = (array) ($sidikObservationLabTerkirim ?? []);
                 $observationPaketList = $observationTersimpanList;
                 if (empty($observationPaketList) || $observationPerItem !== []) {
                     foreach ($itemKirimPerKunci as $kunciItem => $itemLab) {
@@ -327,7 +327,7 @@ class LabRi extends LangkahKirim
                         $payloadObservation = $this->payloadObservation($itemLab, $ihsPasien, $encounterId, $ihsPelaksana, $waktuPemeriksaanLab, $serviceRequestId,
                             $specimenPerJenis[$this->jenisSpesimenItem($itemLab)] ?? null);
                         if (isset($observationPerItem[$kunciItem])) {
-                            if ($sidikLama !== null && isset($sidikTersimpan[$kunciItem]) && $sidikTersimpan[$kunciItem] !== $sidikSekarang[$kunciItem]) {
+                            if ($sidikObservationLabTerkirim !== null && isset($sidikTersimpan[$kunciItem]) && $sidikTersimpan[$kunciItem] !== $sidikSekarang[$kunciItem]) {
                                 $this->perbaruiLewat($observationPerItem[$kunciItem],
                                     fn() => $this->createObservation(['status' => 'corrected'] + $payloadObservation));
                                 $jumlahObservationDikoreksi++;
@@ -634,34 +634,34 @@ class LabRi extends LangkahKirim
      * isinya sama dengan data sekarang — supaya pergantian rumus tidak membuat semua Observation terkirim di-PUT ulang.
      * Sidik yang memang berbeda (isi berubah) dibiarkan → tetap terdeteksi sebagai koreksi.
      *
-     * @param  array<string, string>  $sidikLama  clabitem_id → sidik
+     * @param  array<string, string>  $sidikObservationLabTerkirim  clabitem_id → sidik
      * @param  array<string, object>  $itemKirimPerKunci
      * @return array<string, string>
      */
-    private function sidikItemTersimpan(array $sidikLama, array $itemKirimPerKunci): array
+    private function sidikItemTersimpan(array $sidikObservationLabTerkirim, array $itemKirimPerKunci): array
     {
-        foreach ($sidikLama as $kunciItem => $sidikItemLama) {
+        foreach ($sidikObservationLabTerkirim as $kunciItem => $sidikItemLama) {
             $itemLab = $itemKirimPerKunci[(string) $kunciItem] ?? null;
             if ($itemLab === null) {
                 continue;
             }
             $isiSidikVersiAwal = array_diff_key($this->isiSidikItem($itemLab), ['spesimen' => true]);
             if ($sidikItemLama === $this->sidik($isiSidikVersiAwal)) {
-                $sidikLama[$kunciItem] = $this->sidik($this->isiSidikItem($itemLab));
+                $sidikObservationLabTerkirim[$kunciItem] = $this->sidik($this->isiSidikItem($itemLab));
             }
         }
 
-        return $sidikLama;
+        return $sidikObservationLabTerkirim;
     }
 
     /** Paket yang sudah terkirim berubah? Item baru, item hilang, isi berubah, atau jenis spesimen baru. */
-    private function paketBerubah(array $petaIdObservationLama, array $sidikLama, array $sidikSekarang, array $specimenPerJenis, array $itemKirimPerKunci): bool
+    private function paketBerubah(array $petaIdObservationLama, array $sidikObservationLabTerkirim, array $sidikSekarang, array $specimenPerJenis, array $itemKirimPerKunci): bool
     {
         if (array_diff_key($sidikSekarang, $petaIdObservationLama) !== [] || array_diff_key($petaIdObservationLama, $sidikSekarang) !== []) {
             return true;
         }
         foreach ($sidikSekarang as $kunciItem => $sidikItem) {
-            if (isset($sidikLama[$kunciItem]) && $sidikLama[$kunciItem] !== $sidikItem) {
+            if (isset($sidikObservationLabTerkirim[$kunciItem]) && $sidikObservationLabTerkirim[$kunciItem] !== $sidikItem) {
                 return true;
             }
         }
@@ -689,9 +689,9 @@ class LabRi extends LangkahKirim
         }
         $itemKirimPerKunci = $this->itemKirimPerKunci($itemBerLoincList);
         $sidikSekarang = array_map(fn($itemLab) => $this->sidik($this->isiSidikItem($itemLab)), $itemKirimPerKunci);
-        $sidikLama = $this->sidikItemTersimpan((array) $entriKirimPaketLab['obsSidik'], $itemKirimPerKunci);
+        $sidikObservationLabTerkirim = $this->sidikItemTersimpan((array) $entriKirimPaketLab['obsSidik'], $itemKirimPerKunci);
 
-        return $this->paketBerubah($petaIdObservationLama, $sidikLama, $sidikSekarang, (array) ($entriKirimPaketLab['spPerJenis'] ?? []), $itemKirimPerKunci);
+        return $this->paketBerubah($petaIdObservationLama, $sidikObservationLabTerkirim, $sidikSekarang, (array) ($entriKirimPaketLab['spPerJenis'] ?? []), $itemKirimPerKunci);
     }
 
     /** Sidik Dokter PJ paket (= performer DR). SR tidak dikoreksi saat PJ berganti: SR catatan permintaan. */

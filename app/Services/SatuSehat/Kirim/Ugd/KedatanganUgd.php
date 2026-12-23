@@ -98,8 +98,8 @@ class KedatanganUgd extends LangkahKirim
                 ...array_intersect_key($rencanaKedatangan, array_flip(['valueCodeableConcept', 'valueBoolean', 'note'])),
             ];
             $sidikJenis = $this->sidik($observation);
-            $idLama = (string) ($jenisTerkirim[$jenisKedatangan] ?? '');
-            if ($idLama !== '') {
+            $idObservationKedatanganTerkirim = (string) ($jenisTerkirim[$jenisKedatangan] ?? '');
+            if ($idObservationKedatanganTerkirim !== '') {
                 if (($sidikPerJenis[$jenisKedatangan] ?? '') === $sidikJenis) {
                     continue;
                 }
@@ -109,13 +109,13 @@ class KedatanganUgd extends LangkahKirim
                 }
             }
             if ($this->modePeriksaPerubahan) {
-                $idLama !== '' ? $jumlahDiperbarui++ : $jumlahBaru++;   // hanya dihitung (periksaPerubahan)
+                $idObservationKedatanganTerkirim !== '' ? $jumlahDiperbarui++ : $jumlahBaru++;   // hanya dihitung (periksaPerubahan)
                 continue;
             }
             try {
-                if ($idLama !== '') {
+                if ($idObservationKedatanganTerkirim !== '') {
                     // Isi kedatangan berubah sesudah terkirim → PUT ke Observation yang sama.
-                    $this->perbaruiLewat($idLama, fn() => $this->createObservation($observation));
+                    $this->perbaruiLewat($idObservationKedatanganTerkirim, fn() => $this->createObservation($observation));
                     $sidikPerJenis[$jenisKedatangan] = $sidikJenis;
                     $jumlahDiperbarui++;
                     continue;

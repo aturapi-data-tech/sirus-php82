@@ -135,7 +135,7 @@ abstract class LangkahKirim
      *  - Kunci item WAJIB stabil antar-kiriman (mis. kode LOINC, productId, tanggal penilaian) — jangan
      *    nomor urut yang bisa bergeser.
      *
-     *  - SIDIK (bila $sidikLama diberikan, bukan null): tiap item disidik (hash isinya). Item yang sudah
+     *  - SIDIK (bila $sidikTerkirimPerKunci diberikan, bukan null): tiap item disidik (hash isinya). Item yang sudah
      *    terkirim tapi isinya berubah → PUT ke id lama lewat perbaruiLewat(). Item terkirim yang belum
      *    punya sidik (dikirim sebelum fitur ini) hanya dicatat sidiknya, tidak di-PUT. Item yang hilang
      *    dari EMR dibiarkan di SATUSEHAT (keputusan user 2026-12-19).
@@ -144,13 +144,13 @@ abstract class LangkahKirim
      * @param  array<string, mixed>   $itemPerKunci  semua item yang seharusnya terkirim
      * @param  callable(mixed, string): string  $kirimSatu   kirim satu item → id ('' = SATUSEHAT tak mengembalikan id)
      * @param  callable(array<string, string>, array<string, string>): void  $simpanPeta  tulis peta id (+ sidik) ke JSON
-     * @param  array<string, string>|null  $sidikLama  sidik tersimpan; null = tanpa fitur perbarui
+     * @param  array<string, string>|null  $sidikTerkirimPerKunci  sidik tersimpan; null = tanpa fitur perbarui
      * @return array{petaId: array<string, string>, sidikPerKunci: array<string, string>, jumlahBaru: int, jumlahDiperbarui: int, tanpaIdList: list<string>}
      */
-    protected function kirimPerItem(array $petaIdSatuSehat, array $itemPerKunci, callable $kirimSatu, callable $simpanPeta, ?array $sidikLama = null): array
+    protected function kirimPerItem(array $petaIdSatuSehat, array $itemPerKunci, callable $kirimSatu, callable $simpanPeta, ?array $sidikTerkirimPerKunci = null): array
     {
-        $pakaiSidik = $sidikLama !== null;
-        $sidikPerKunci = (array) $sidikLama;
+        $pakaiSidik = $sidikTerkirimPerKunci !== null;
+        $sidikPerKunci = (array) $sidikTerkirimPerKunci;
         if ($this->modePeriksaPerubahan) {
             // periksaPerubahan(): hitung saja, jangan kirim/simpan. Item lama tanpa sidik = patokan, tak dihitung.
             $jumlahBaruPeriksa = 0;

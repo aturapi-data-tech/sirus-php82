@@ -217,8 +217,8 @@ class RadiologiRi extends LangkahKirim
                 // KOREKSI: sidik isi bacaan saat terakhir dikirim. Order lengkap yang sidiknya sama → dilewati; order
                 // lama tanpa sidik → sidiknya dicatat sebagai patokan, TANPA PUT.
                 $sidikSekarang = $this->sidik($this->isiSidikOrder($orderRadiologi));
-                $sidikLama = $this->sidikTersimpan($indeksKirimRadiologi[$kunciOrder]['sidik'] ?? null, $orderRadiologi);
-                if ($this->orderTuntas($indeksKirimRadiologi, $kunciOrder, $bagianWajib) && ($sidikLama === null || $sidikLama === $sidikSekarang)) {
+                $sidikOrderRadiologiTerkirim = $this->sidikTersimpan($indeksKirimRadiologi[$kunciOrder]['sidik'] ?? null, $orderRadiologi);
+                if ($this->orderTuntas($indeksKirimRadiologi, $kunciOrder, $bagianWajib) && ($sidikOrderRadiologiTerkirim === null || $sidikOrderRadiologiTerkirim === $sidikSekarang)) {
                     $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;
                     $jumlahTuntas++;
                     continue;
@@ -310,7 +310,7 @@ class RadiologiRi extends LangkahKirim
                         $this->catatKirim($indeksKirimRadiologi, $kunciOrder, 'dr', $diagnosticReport['id']);
                         $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;
                     }
-                } elseif ($sidikLama !== null && $sidikLama !== $sidikSekarang) {
+                } elseif ($sidikOrderRadiologiTerkirim !== null && $sidikOrderRadiologiTerkirim !== $sidikSekarang) {
                     // Bacaan / LOINC / dokter radiolog berubah sesudah terkirim → PUT ke id yang sama, status 'corrected'.
                     $observationId = $this->idKirim($indeksKirimRadiologi, $kunciOrder, 'obs');
                     if (!empty($observationId)) {
@@ -321,7 +321,7 @@ class RadiologiRi extends LangkahKirim
                     $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;
                     $indeksKirimRadiologi[$kunciOrder]['dikoreksi'] = now()->format('d/m/Y H:i:s');
                     $orderDikoreksi = true;
-                } elseif ($sidikLama === null) {
+                } elseif ($sidikOrderRadiologiTerkirim === null) {
                     $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;   // record lama: patokan, tanpa PUT
                 }
 
@@ -466,8 +466,8 @@ class RadiologiRi extends LangkahKirim
                     $jumlahBelum++;
                     continue;
                 }
-                $sidikLama = $this->sidikTersimpan($entriKirimOrderRadiologi['sidik'] ?? null, $orderRadiologi);
-                if ($sidikLama !== null && $sidikLama !== $this->sidik($this->isiSidikOrder($orderRadiologi))) {
+                $sidikOrderRadiologiTerkirim = $this->sidikTersimpan($entriKirimOrderRadiologi['sidik'] ?? null, $orderRadiologi);
+                if ($sidikOrderRadiologiTerkirim !== null && $sidikOrderRadiologiTerkirim !== $this->sidik($this->isiSidikOrder($orderRadiologi))) {
                     $jumlahPerluKoreksi++;
                 }
             }
@@ -533,14 +533,14 @@ class RadiologiRi extends LangkahKirim
      * DAN isi bacaan/LOINC-nya sama — supaya pergantian rumus tidak membuat semua order terkirim di-PUT ulang. Sidik
      * yang berbeda (isi memang berubah) / null (record lama tanpa sidik) dikembalikan apa adanya.
      */
-    private function sidikTersimpan(mixed $sidikLama, object $orderRadiologi): ?string
+    private function sidikTersimpan(mixed $sidikOrderRadiologiTerkirim, object $orderRadiologi): ?string
     {
-        if ($sidikLama === null) {
+        if ($sidikOrderRadiologiTerkirim === null) {
             return null;
         }
         $isiSidikVersiAwal = array_diff_key($this->isiSidikOrder($orderRadiologi), ['dokter' => true]);
 
-        return $sidikLama === $this->sidik($isiSidikVersiAwal) ? $this->sidik($this->isiSidikOrder($orderRadiologi)) : (string) $sidikLama;
+        return $sidikOrderRadiologiTerkirim === $this->sidik($isiSidikVersiAwal) ? $this->sidik($this->isiSidikOrder($orderRadiologi)) : (string) $sidikOrderRadiologiTerkirim;
     }
 
     /**
