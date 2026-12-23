@@ -245,7 +245,7 @@ new class extends Component {
      * pemeriksaan → observasi harian → diagnosa/tindakan → penunjang → rencana pulang → obat → penutup.
      */
     public const KELOMPOK_LANGKAH_RI = [
-        'kunjungan' => ['label' => 'Kunjungan & Episode', 'langkah' => ['encounter', 'episode']],
+        'kunjungan' => ['label' => 'Kunjungan', 'langkah' => ['encounter']],
         'anamnesa' => ['label' => 'Anamnesa', 'langkah' => ['chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy']],
         'pemeriksaan' => ['label' => 'Pemeriksaan', 'langkah' => ['observation', 'head-to-toe', 'penilaian', 'status-psikologis']],
         'observasi' => ['label' => 'Observasi & CPPT', 'langkah' => ['observasi-lanjutan', 'cppt']],
@@ -259,7 +259,7 @@ new class extends Component {
         'resep' => ['label' => 'Resep', 'langkah' => ['medication-request']],
         'obat' => ['label' => 'Obat Diserahkan', 'langkah' => ['medication-dispense']],
         'kematian' => ['label' => 'SMPK', 'langkah' => ['smpk']],
-        'finish' => ['label' => 'Finish', 'langkah' => ['encounter-selesai', 'episode-selesai']],
+        'finish' => ['label' => 'Finish', 'langkah' => ['encounter-selesai']],
         'resume' => ['label' => 'Resume', 'langkah' => ['resume-medis']],
     ];
 

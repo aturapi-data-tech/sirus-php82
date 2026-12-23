@@ -9,6 +9,7 @@ namespace App\Services\SatuSehat\Kirim\Ri;
 // │ Urutan kirim: PALING AKHIR sebelum resume — episode membungkus seluruh masa rawat, ditutup sesudah Encounter.
 // │ Catatan     : dipindah dari bagian Selesai kartu Volt ri/satu-sehat/⚡kirim-episode (2026-12-20), logika sama
 // │               (PUT). Simulator: PUT EpisodeOfCare bisa 403 consent di pasien titipan → PATCH (belum dipindah).
+// │               Sejak 2026-12-23 hanya untuk menutup episode LAMA yang masih active (EpisodeRi tak POST lagi).
 // └─────────────────────────────────────────────────────────────────────────
 
 use App\Services\SatuSehat\HasilKirim;
@@ -37,7 +38,8 @@ class EpisodeSelesaiRi extends EpisodeRi
     {
         $episodeOfCareId = (string) $konteks->satuSehat('episodeOfCareId', '');
         if ($episodeOfCareId === '') {
-            throw new \DomainException('EpisodeOfCare belum dibuat.');
+            // RI biasa tidak lagi mengirim EpisodeOfCare (EpisodeRi) → tak ada yang ditutup. Kirim Semua tetap lancar.
+            return HasilKirim::dilewati('Tidak ada EpisodeOfCare untuk ditutup.');
         }
         if ($konteks->satuSehat('episodeOfCareFinished')) {
             return HasilKirim::sudahTerkirim('EpisodeOfCare sudah finished.');
@@ -63,7 +65,7 @@ class EpisodeSelesaiRi extends EpisodeRi
 
     public function teksPratinjauKosong(): string
     {
-        return 'Kirim Episode of Care dulu.';
+        return 'Tidak ada EpisodeOfCare (rawat inap biasa tidak mengirim episode).';
     }
 
     public function pratinjau(KonteksKirim $konteks): array
