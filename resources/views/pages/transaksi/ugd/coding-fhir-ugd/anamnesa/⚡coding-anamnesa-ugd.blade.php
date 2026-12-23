@@ -58,10 +58,10 @@ new class extends Component {
     ];
 
     /** Kedatangan (Playbook IGD 3a–3c) dari Pengkajian Perawatan + kode tetapnya — baca saja. */
-    public array $kedatanganBaris = [];
+    public array $isianKedatanganList = [];
 
     /** Status psikologis EMR yang dicentang + kode SNOMED tetapnya — baca saja (bab 8a). */
-    public array $statusPsikologisBaris = [];
+    public array $statusPsikologisList = [];
 
     /** Isian Tambah riwayat penyakit per jenis — kode dari LOV + tanggal mulai / usia. */
     public array $formRiwayat = [];
@@ -140,8 +140,8 @@ new class extends Component {
             return $alergenList;
         }
 
-        if (($barisLama = AlergiAlergen::dariKodeLama($alergi)) !== null) {
-            return [$barisLama];
+        if (($alergenLama = AlergiAlergen::dariKodeLama($alergi)) !== null) {
+            return [$alergenLama];
         }
 
         $pasien = $this->findDataMasterPasien($this->regNoPasien)['pasien'] ?? [];
@@ -158,9 +158,9 @@ new class extends Component {
         $alergi = C10AllergyIntoleranceSnomed::normalisasi($anamnesa['alergi'] ?? []);
 
         $this->regNoPasien = (string) ($dataUGD['regNo'] ?? '');
-        $this->kedatanganBaris = $this->barisKedatangan($anamnesa['pengkajianPerawatan'] ?? [], C06ObservationKedatanganIgd::tingkatTriase($dataUGD));
+        $this->isianKedatanganList = $this->susunIsianKedatangan($anamnesa['pengkajianPerawatan'] ?? [], C06ObservationKedatanganIgd::tingkatTriase($dataUGD));
         $catatanPsikologis = trim((string) ($anamnesa['statusPsikologis']['sebutstatusPsikologis'] ?? ''));
-        $this->statusPsikologisBaris = array_values(array_map(fn($peta) => [
+        $this->statusPsikologisList = array_values(array_map(fn($peta) => [
             'isi' => $peta['label'] . ($catatanPsikologis !== '' ? ' — ' . $catatanPsikologis : ''),
             'kode' => 'LOINC 8693-4 Mental status · nilai SNOMED ' . $peta['code'] . ' ' . $peta['display'] . ' (otomatis dari EMR)',
         ], C04ObservationStatusPsikologis::aktif($anamnesa['statusPsikologis'] ?? [])));
@@ -531,7 +531,7 @@ new class extends Component {
                 }
 
                 // Tanda dariMaster dibuang: begitu disimpan, barisnya sudah dikonfirmasi di kunjungan ini.
-                $tanpaTanda = fn(array $daftar) => array_values(array_map(fn($baris) => array_diff_key((array) $baris, ['dariMaster' => true]), $daftar));
+                $tanpaTanda = fn(array $daftar) => array_values(array_map(fn($entriKoding) => array_diff_key((array) $entriKoding, ['dariMaster' => true]), $daftar));
                 foreach (RiwayatPenyakitPribadi::NODE as $jenis => $node) {
                     $data['anamnesa'][$node]['snomedList'] = $tanpaTanda($this->koding[$jenis]['snomedList'] ?? []);
                 }
@@ -581,7 +581,7 @@ new class extends Component {
     }
 
     /** Baris baca kedatangan + kode yang dikirim kirim-kedatangan (sumber kode sama: C06ObservationKedatanganIgd). Murni. */
-    private function barisKedatangan(array $perawatan, array $triaseTerpilih): array
+    private function susunIsianKedatangan(array $perawatan, array $triaseTerpilih): array
     {
         $transportasi = C06ObservationKedatanganIgd::transportasi($perawatan['saranaTransportasiId'] ?? null, $perawatan['saranaTransportasiDesc'] ?? null, $perawatan['saranaTransportasiKet'] ?? null);
         $suratRujukan = C06ObservationKedatanganIgd::membawaSuratRujukan($perawatan['caraMasukIgd'] ?? null);
@@ -623,7 +623,7 @@ new class extends Component {
                 continue;
             }
             $koding[$kunciKoding][$kunciDaftar] = array_map(
-                fn($baris) => [...(array) $baris, 'dariMaster' => true],
+                fn($entriKoding) => [...(array) $entriKoding, 'dariMaster' => true],
                 array_values((array) ($pasienMaster[$kunciDaftarMaster] ?? [])),
             );
         }

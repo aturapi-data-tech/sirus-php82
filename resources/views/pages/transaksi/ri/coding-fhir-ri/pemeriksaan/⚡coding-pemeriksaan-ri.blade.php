@@ -17,12 +17,12 @@ new class extends Component {
     public ?string $riHdrNo = null;
 
     /** [['label', 'isi', 'kode'], ...] siap tampil. */
-    public array $baris = [];
+    public array $isianPemeriksaanList = [];
 
     /** Tabel hanya-baca data yang dikirim otomatis kartu SATUSEHAT RI (Z01TampilanCodingObservasi). */
-    public array $observasiBaris = [];
-    public array $obatBaris = [];
-    public array $oksigenUrinBaris = [];
+    public array $observasiTandaVitalList = [];
+    public array $pemberianObatList = [];
+    public array $oksigenUrinList = [];
 
     public function mount(?string $riHdrNo = null): void
     {
@@ -34,7 +34,7 @@ new class extends Component {
 
         $tekananDarah = C01ObservationTandaVital::TEKANAN_DARAH;
         $adaTekananDarah = filled($tandaVital['sistolik'] ?? null) && filled($tandaVital['distolik'] ?? null);
-        $baris = [
+        $isianPemeriksaanList = [
             ['label' => 'Tekanan Darah',
              'isi' => $adaTekananDarah ? $tandaVital['sistolik'] . ' / ' . $tandaVital['distolik'] . ' mmHg' : '',
              'kode' => 'LOINC ' . $tekananDarah['panel']['code'] . ' (' . $tekananDarah['sistolik']['code'] . ' / ' . $tekananDarah['distolik']['code'] . ') · Blood pressure'
@@ -42,7 +42,7 @@ new class extends Component {
         ];
         foreach ([...C01ObservationTandaVital::VITAL_TUNGGAL, ...C01ObservationTandaVital::ANTROPOMETRI] as $kunci => $peta) {
             $nilai = $angkaAtauKosong($tandaVital[$kunci] ?? '');
-            $baris[] = [
+            $isianPemeriksaanList[] = [
                 'label' => $peta['label'],
                 'isi' => $nilai !== '' ? $nilai . ' ' . $peta['satuanTampil'] : '',
                 'kode' => 'LOINC ' . $peta['loinc'] . ' · ' . $peta['display'] . ($nilai !== '' ? '' : ' — kosong, tidak dikirim'),
@@ -52,14 +52,14 @@ new class extends Component {
         $kunciKesadaran = (string) ($fisik['pemeriksaanSistemOrgan']['neurologi']['tingkatKesadaran']['pilihan'] ?? '');
         $labelKesadaran = PengkajianAwalRiOptions::TINGKAT_KESADARAN[$kunciKesadaran] ?? $kunciKesadaran;
         $nilaiKesadaran = C03ObservationNyeriKesadaran::kesadaranRi($kunciKesadaran, $labelKesadaran)[0]['valueCodeableConcept'] ?? null;
-        $baris[] = [
+        $isianPemeriksaanList[] = [
             'label' => 'Tingkat Kesadaran',
             'isi' => $labelKesadaran . (filled($fisik['pemeriksaanSistemOrgan']['neurologi']['gcs'] ?? null) ? ' (GCS ' . $fisik['pemeriksaanSistemOrgan']['neurologi']['gcs'] . ')' : ''),
             'kode' => $nilaiKesadaran === null ? 'LOINC 67775-7 · Level of responsiveness — kosong, tidak dikirim'
                 : 'LOINC 67775-7 · Level of responsiveness' . (isset($nilaiKesadaran['code']) ? ' · nilai SNOMED ' . $nilaiKesadaran['code'] . ' ' . $nilaiKesadaran['display'] : ' · nilai dikirim sebagai teks (tanpa kode)'),
         ];
 
-        $this->baris = $baris;
+        $this->isianPemeriksaanList = $isianPemeriksaanList;
 
         // Status terkirim dari catatan yang SAMA dengan kartu kirim: kartu Observation (tandaVitalLanjutanIds;
         // record lama = observationIds tanpa peta → semua terkirim) & kartu Observasi Lanjutan (sekali kirim).
@@ -67,9 +67,9 @@ new class extends Component {
         $tandaVitalTerkirim = (!isset($satuSehat['tandaVitalLanjutanIds']) && !empty($satuSehat['observationIds']))
             ? true : (array) ($satuSehat['tandaVitalLanjutanIds'] ?? []);
         $observasi = (array) ($dataRI['observasi'] ?? []);
-        $this->observasiBaris = Z01TampilanCodingObservasi::barisTandaVital((array) ($observasi['observasiLanjutan']['tandaVital'] ?? []), $tandaVitalTerkirim);
-        $this->obatBaris = Z01TampilanCodingObservasi::barisPemberianObat((array) ($observasi['obatDanCairan']['pemberianObatDanCairan'] ?? []), !empty($satuSehat['observasiLanjutanIds']));
-        $this->oksigenUrinBaris = Z01TampilanCodingObservasi::barisOksigenDanUrin(
+        $this->observasiTandaVitalList = Z01TampilanCodingObservasi::barisTandaVital((array) ($observasi['observasiLanjutan']['tandaVital'] ?? []), $tandaVitalTerkirim);
+        $this->pemberianObatList = Z01TampilanCodingObservasi::barisPemberianObat((array) ($observasi['obatDanCairan']['pemberianObatDanCairan'] ?? []), !empty($satuSehat['observasiLanjutanIds']));
+        $this->oksigenUrinList = Z01TampilanCodingObservasi::barisOksigenDanUrin(
             (array) ($observasi['pemakaianOksigen']['pemakaianOksigenData'] ?? []),
             (array) ($observasi['pengeluaranCairan']['pengeluaranCairan'] ?? []),
             !empty($satuSehat['observasiLanjutanIds']),
@@ -81,16 +81,16 @@ new class extends Component {
 
 <x-border-form title="Pemeriksaan Fisik (Pengkajian Awal)">
     <div class="space-y-2.5">
-        @foreach ($baris as $item)
-            <x-satu-sehat.baris-baca :label="$item['label']" :isi="$item['isi']" :kode="$item['kode']" />
+        @foreach ($isianPemeriksaanList as $isianPemeriksaan)
+            <x-satu-sehat.baris-baca :label="$isianPemeriksaan['label']" :isi="$isianPemeriksaan['isi']" :kode="$isianPemeriksaan['kode']" />
         @endforeach
     </div>
 </x-border-form>
 
-    <x-satu-sehat.tabel-observasi judul="Observasi Lanjutan — tanda vital per waktu ukur" :baris="$observasiBaris"
+    <x-satu-sehat.tabel-observasi judul="Observasi Lanjutan — tanda vital per waktu ukur" :baris="$observasiTandaVitalList"
         kosong="Belum ada entri Observasi Lanjutan" />
-    <x-satu-sehat.tabel-observasi judul="Pemberian Obat & Cairan (MedicationAdministration)" :baris="$obatBaris"
+    <x-satu-sehat.tabel-observasi judul="Pemberian Obat & Cairan (MedicationAdministration)" :baris="$pemberianObatList"
         kosong="Belum ada pemberian obat / cairan" />
-    <x-satu-sehat.tabel-observasi judul="Oksigen & Pengeluaran Urin" :baris="$oksigenUrinBaris"
+    <x-satu-sehat.tabel-observasi judul="Oksigen & Pengeluaran Urin" :baris="$oksigenUrinList"
         kosong="Belum ada pemakaian oksigen / pengeluaran cairan" />
 </div>

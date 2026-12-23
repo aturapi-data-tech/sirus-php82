@@ -22,24 +22,24 @@
             wire:key="coding-kp-{{ $riHdrNo }}-{{ $renderVersions['lov-coding-keluhan-penyerta'] ?? 0 }}" />
 
         <x-modul-dokumen.tabel-daftar :kolom="['Kode SNOMED', 'Petugas' => 'w-44', 'Aksi' => 'text-center w-14']">
-            @forelse ($koding['keluhanPenyerta']['snomedList'] ?? [] as $index => $baris)
-                <tbody wire:key="coding-kp-baris-{{ $riHdrNo }}-{{ $baris['snomedCode'] ?? $index }}" class="border-b border-hairline dark:border-gray-700">
+            @forelse ($koding['keluhanPenyerta']['snomedList'] ?? [] as $index => $keluhanPenyerta)
+                <tbody wire:key="coding-kp-baris-{{ $riHdrNo }}-{{ $keluhanPenyerta['snomedCode'] ?? $index }}" class="border-b border-hairline dark:border-gray-700">
                     <tr class="align-top hover:bg-surface-soft dark:hover:bg-gray-800/60">
                         <td class="px-4 py-3">
-                            <div class="ds-td-strong">{{ KeluhanPenyerta::namaBaris($baris) }}</div>
-                            <div class="text-muted dark:text-gray-400">{{ $baris['snomedDisplayEn'] ?? '' }} · <span class="font-mono">{{ $baris['snomedCode'] ?? '' }}</span></div>
+                            <div class="ds-td-strong">{{ KeluhanPenyerta::namaBaris($keluhanPenyerta) }}</div>
+                            <div class="text-muted dark:text-gray-400">{{ $keluhanPenyerta['snomedDisplayEn'] ?? '' }} · <span class="font-mono">{{ $keluhanPenyerta['snomedCode'] ?? '' }}</span></div>
                         </td>
                         <td class="px-4 py-3">
-                            @if (filled($baris['petugasCatat'] ?? null))
-                                <div class="ds-td-strong">{{ $baris['petugasCatat'] }}</div>
-                                <div class="text-muted dark:text-gray-400">{{ $baris['tglCatat'] ?? '' }}</div>
+                            @if (filled($keluhanPenyerta['petugasCatat'] ?? null))
+                                <div class="ds-td-strong">{{ $keluhanPenyerta['petugasCatat'] }}</div>
+                                <div class="text-muted dark:text-gray-400">{{ $keluhanPenyerta['tglCatat'] ?? '' }}</div>
                             @else
                                 <span class="text-muted-soft">-</span>
                             @endif
                         </td>
                         <td class="px-4 py-3 text-center">
                             <x-hapus-button :action="'hapusKeluhanPenyerta(' . $index . ')'" title="Hapus Kode"
-                                :message="'Hapus ' . KeluhanPenyerta::namaBaris($baris) . ' dari daftar keluhan penyerta?'" />
+                                :message="'Hapus ' . KeluhanPenyerta::namaBaris($keluhanPenyerta) . ' dari daftar keluhan penyerta?'" />
                         </td>
                     </tr>
                 </tbody>

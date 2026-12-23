@@ -16,7 +16,7 @@ new class extends Component {
     public ?string $rjNo = null;
 
     /** [label => teks] siap tampil. */
-    public array $baris = [];
+    public array $isiPerencanaanPerLabel = [];
 
     public function mount(?string $rjNo = null): void
     {
@@ -26,7 +26,7 @@ new class extends Component {
         $keterangan = trim((string) ($tindakLanjut['keteranganTindakLanjut'] ?? ''));
         $caraKeluar = B02EncounterDischargeDisposition::rawatJalan($tindakLanjut['tindakLanjut'] ?? null, $keterangan);
 
-        $this->baris = [
+        $this->isiPerencanaanPerLabel = [
             'Terapi' => (string) ($dataRJ['perencanaan']['terapi']['terapi'] ?? ''),
             'Tindak Lanjut' => trim(($tindakLanjut['tindakLanjut'] ?? '') . ($keterangan !== '' ? ' / ' . $keterangan : '')),
             'Tanggal Kontrol' => (string) ($dataRJ['kontrol']['tglKontrol'] ?? ''),
@@ -66,8 +66,8 @@ new class extends Component {
 
 <x-border-form title="Perencanaan">
     <div class="space-y-2.5">
-        @foreach ($baris as $label => $isi)
-            <x-satu-sehat.baris-baca :label="$label" :isi="$isi" />
+        @foreach ($isiPerencanaanPerLabel as $label => $isiPerencanaan)
+            <x-satu-sehat.baris-baca :label="$label" :isi="$isiPerencanaan" />
         @endforeach
     </div>
 </x-border-form>
