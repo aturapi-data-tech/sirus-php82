@@ -2,150 +2,191 @@
 
 namespace App\Support\Pacs;
 
-use Carbon\CarbonInterface;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Collection;
+use Carbon\Carbon;
+use App\Models\User;
+use App\Support\OracleLob;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
- * Pemeriksaan beralat DICOM yang dikerjakan dan dibaca dokter poli sendiri (RSTXN_ALAT_PERIKSAS), mis. USG kandungan.
- * Gambarnya lewat Orthanc seperti radiologi, dicocokkan lewat RADNUM_NO = Accession Number.
- * Awalan P- (radiologi R-) menjamin nomornya tidak pernah sama dengan order radiologi. DDL: docs/ddl-pemeriksaan-alat.sql.
+ * Pemeriksaan beralat DICOM yang dikerjakan dan dibaca dokter poli sendiri (USG kandungan, echo, EKG, ...).
+ *
+ * Disimpan di JSON kunjungan, kunci `pemeriksaanAlat` (daftar entri); id SATUSEHAT-nya kelak di `satusehat.alatKirim`.
+ * Nomornya (A1001, A1002, ...) dari sequence SEQ_ALAT_ACSN: unik se-RS, tidak dipakai ulang walau batal, dan menjadi
+ * Accession Number yang diketik dokter di alat. Gambar dicari di Orthanc lewat nomor itu. DDL: docs/ddl-pemeriksaan-alat.sql.
+ * Status entri dibaca dari isinya: gambar kosong = menunggu pemeriksaan; bacaan.ttd terisi = selesai & terkunci.
  */
 class PemeriksaanAlat
 {
-    private const POLA_NOMOR = '/^P-\d{6}-\d{5}$/D';
+    private const POLA_NOMOR = '/^A\d{4,}$/D';
 
     /**
-     * Pemeriksaan yang dikenal. kolom: kunci => [label, satuan, tipe (angka|bulat|tanggal|pilihan), batas bawah/daftar pilihan, batas atas].
+     * Pemeriksaan yang dikenal. jalur = jalur pelayanan yang boleh memilihnya (RJ/UGD/RI);
+     * poli = poli_id RJ yang boleh memilihnya (UGD & RI tidak disaring poli); modalitas = kode DICOM alatnya.
+     * loinc = kode pemeriksaan untuk SATUSEHAT; templat = isi awal Hasil Bacaan (HTML) saat bacaan masih kosong.
+     * Bacaan sengaja teks bebas seperti bacaan radiologi, supaya jenis baru (echo, EKG, ...) cukup ditambah di sini.
      */
     public const JENIS = [
         'usg-kandungan' => [
             'nama' => 'USG Kandungan',
+            'jalur' => ['RJ', 'UGD', 'RI'],
+            'poli' => ['6'],
             'modalitas' => 'US',
-            'aet' => 'services.orthanc.aet_usg_poli',
-            'kolom' => [
-                'usiaMinggu' => ['Usia hamil', 'minggu', 'bulat', 0, 45],
-                'usiaHari' => ['Lebih', 'hari', 'bulat', 0, 6],
-                'hpl' => ['Perkiraan lahir (HPL)', '', 'tanggal'],
-                'letakJanin' => ['Letak kehamilan', '', 'pilihan', ['Dalam rahim', 'Di luar rahim (ektopik)']],
-                'djj' => ['Detak jantung janin', 'x/menit', 'bulat', 0, 300],
-                'beratJanin' => ['Taksiran berat janin', 'gram', 'bulat', 0, 8000],
-                'gs' => ['Kantong kehamilan (GS)', 'mm', 'angka', 0, 200],
-                'crl' => ['Panjang janin (CRL)', 'mm', 'angka', 0, 200],
-                'bpd' => ['Lebar kepala (BPD)', 'mm', 'angka', 0, 150],
-                'hc' => ['Lingkar kepala (HC)', 'mm', 'angka', 0, 500],
-                'ac' => ['Lingkar perut (AC)', 'mm', 'angka', 0, 500],
-                'fl' => ['Panjang paha (FL)', 'mm', 'angka', 0, 150],
-            ],
+            // Kode pemeriksaan untuk SATUSEHAT (ServiceRequest, Observation, DiagnosticReport).
+            'loinc' => ['code' => '11525-3', 'display' => 'US Pelvis Fetus for pregnancy'],
+            'templat' => '<table style="border-collapse: collapse; width: 100%;" border="1"><tbody>'
+                .'<tr><td style="width: 40%;">Letak kehamilan</td><td></td></tr>'
+                .'<tr><td>Jumlah janin</td><td></td></tr>'
+                .'<tr><td>Detak jantung janin (DJJ)</td><td>x/menit</td></tr>'
+                .'<tr><td>Kantong kehamilan (GS)</td><td>mm</td></tr>'
+                .'<tr><td>Panjang janin (CRL)</td><td>mm</td></tr>'
+                .'<tr><td>BPD / HC / AC / FL</td><td>mm</td></tr>'
+                .'<tr><td>Taksiran berat janin</td><td>gram</td></tr>'
+                .'<tr><td>Usia kehamilan (USG)</td><td>minggu hari</td></tr>'
+                .'<tr><td>Perkiraan lahir (HPL)</td><td></td></tr>'
+                .'</tbody></table><p><strong>Kesan:</strong></p><p></p>',
         ],
     ];
-
-    public static function tabelTersedia(): bool
-    {
-        try {
-            return Schema::hasTable('rstxn_alat_periksas');
-        } catch (Throwable) {
-            return false;
-        }
-    }
 
     public static function nomorAlat(?string $nomor): bool
     {
         return preg_match(self::POLA_NOMOR, trim((string) $nomor)) === 1;
     }
 
-    /** Buat order baru dan kembalikan nomornya. $catatLog dijalankan dalam transaksi yang sama. */
-    public function mulai(object $kunjungan, string $jenis, string $klinis, string $userName, callable $catatLog): string
+    /** Sequence sudah dipasang? Selama belum, kotaknya hanya menampilkan peringatan. */
+    public static function siap(): bool
     {
-        abort_unless(isset(self::JENIS[$jenis]), 422, 'Jenis pemeriksaan tidak dikenal.');
+        try {
+            return (bool) DB::scalar("SELECT COUNT(*) FROM user_sequences WHERE sequence_name = 'SEQ_ALAT_ACSN'");
+        } catch (Throwable) {
+            return false;
+        }
+    }
 
-        for ($percobaan = 1; ; $percobaan++) {
-            $awalan = 'P-'.now()->format('ymd').'-';
-            $terakhir = DB::table('rstxn_alat_periksas')->where('radnum_no', 'like', $awalan.'%')->max('radnum_no');
-            $nomor = $awalan.str_pad((string) ((int) substr((string) $terakhir, -5) + 1), 5, '0', STR_PAD_LEFT);
-            try {
-                DB::transaction(function () use ($nomor, $kunjungan, $jenis, $klinis, $userName, $catatLog) {
-                    DB::table('rstxn_alat_periksas')->insert([
-                        'radnum_no' => $nomor, 'rj_no' => $kunjungan->rj_no, 'reg_no' => $kunjungan->reg_no, 'jenis' => $jenis,
-                        'klinis_desc' => $klinis ?: null, 'dr_id' => $kunjungan->dr_id, 'dr_name' => $kunjungan->dr_name,
-                        'waktu_entry' => now(), 'user_entry' => $userName, 'batal_status' => '0',
-                    ]);
-                    $catatLog($nomor);
-                });
+    public static function nomorBaru(): string
+    {
+        return 'A'.DB::scalar('SELECT SEQ_ALAT_ACSN.NEXTVAL FROM dual');
+    }
 
-                return $nomor;
-            } catch (QueryException $galat) {
-                // ORA-00001: poli lain mengambil nomor yang sama di saat bersamaan → ambil nomor berikutnya.
-                if (! str_contains($galat->getMessage(), 'ORA-00001') || $percobaan >= 5) {
-                    throw $galat;
+    /** Kunjungan per jalur: tabel, kolom nomor & JSON, kolom tanggal (dipakai riwayat & cetak lintas jalur). */
+    public const KUNJUNGAN = [
+        'RJ' => ['tabel' => 'rstxn_rjhdrs', 'kunci' => 'rj_no', 'json' => 'datadaftarpolirj_json', 'tanggal' => 'rj_date', 'label' => 'Rawat Jalan'],
+        'UGD' => ['tabel' => 'rstxn_ugdhdrs', 'kunci' => 'rj_no', 'json' => 'datadaftarugd_json', 'tanggal' => 'rj_date', 'label' => 'UGD'],
+        'RI' => ['tabel' => 'rstxn_rihdrs', 'kunci' => 'rihdr_no', 'json' => 'datadaftarri_json', 'tanggal' => 'entry_date', 'label' => 'Rawat Inap'],
+    ];
+
+    /**
+     * Pilihan pemeriksaan untuk satu kunjungan: RJ disaring poli, UGD & RI semua jenis yang jalurnya cocok.
+     *
+     * @return array<string, string> kunci => nama
+     */
+    public static function pilihanUntuk(string $jalur, ?string $poliId = null): array
+    {
+        $pilihan = [];
+        foreach (self::JENIS as $kunci => $jenis) {
+            if (!in_array($jalur, $jenis['jalur'], true)) {
+                continue;
+            }
+            if ($jalur === 'RJ' && !in_array(trim((string) $poliId), $jenis['poli'], true)) {
+                continue;
+            }
+            $pilihan[$kunci] = $jenis['nama'];
+        }
+
+        return $pilihan;
+    }
+
+    /**
+     * Gambar untuk satu nomor, diambil dari Orthanc saat itu juga. Yang No. RM-nya beda didahulukan supaya ketahuan.
+     *
+     * @return array{studyUid: string, jumlah: int, waktu: ?string, noRm: string, rmSama: bool, jumlahStudi: int}|null
+     */
+    public static function cariGambar(string $nomor, string $noRm): ?array
+    {
+        app(StudiService::class)->sinkronNomor($nomor);
+        $studiList = DB::table('rstxn_pacs_studis')->where('accession_no', $nomor)->orderByDesc('studi_date')->get();
+        if ($studiList->isEmpty()) {
+            return null;
+        }
+        $rmSama = fn (object $studi) => trim((string) $studi->reg_no) === trim($noRm);
+        $studi = $studiList->first(fn (object $studi) => ! $rmSama($studi)) ?? $studiList->first();
+
+        return [
+            'studyUid' => (string) $studi->study_uid,
+            'jumlah' => (int) $studiList->sum('jml_gambar'),
+            'waktu' => $studi->studi_date ? Carbon::parse($studi->studi_date)->format('d/m/Y H:i:s') : null,
+            'noRm' => trim((string) $studi->reg_no),
+            'rmSama' => $rmSama($studi),
+            'jumlahStudi' => $studiList->count(),
+        ];
+    }
+
+    /** PDF hasil bacaan (sudah TTD-E) — dipakai EMR dan Hasil Penunjang. */
+    public static function pdf(array $entri, string $regNo, string $dokterPengirim): \Barryvdh\DomPDF\PDF
+    {
+        $pasien = DB::table('rsmst_pasiens')->where('reg_no', $regNo)
+            ->first(['reg_no', 'reg_name', 'sex', DB::raw("to_char(birth_date,'dd/mm/yyyy') as birth_date"), 'birth_place', 'address']);
+
+        return Pdf::loadView('pages.components.rekam-medis.penunjang.pemeriksaan-alat.pemeriksaan-alat-print', [
+            'pasien' => $pasien,
+            'entri' => $entri,
+            'dokterPengirim' => $dokterPengirim,
+            'ttdDokter' => User::where('myuser_code', $entri['bacaan']['ttd']['kode'] ?? '')->value('myuser_ttd_image'),
+        ])->setPaper('A4', 'portrait');
+    }
+
+    /**
+     * Riwayat pemeriksaan alat satu pasien dari semua kunjungan RJ, UGD, dan RI; terbaru dulu (yang batal tidak ikut).
+     * Oracle 10g tak bisa membaca JSON, jadi kunjungan disaring dulu dengan DBMS_LOB.INSTR lalu CLOB-nya dibaca.
+     *
+     * @return list<array{jalur: string, noKunjungan: string, tanggal: string, unit: string, dokter: string, entri: array}>
+     */
+    public static function riwayatPasien(string $regNo): array
+    {
+        if (trim($regNo) === '') {
+            return [];
+        }
+        $riwayat = [];
+        foreach (self::KUNJUNGAN as $jalur => $kunjunganTabel) {
+            $query = DB::table($kunjunganTabel['tabel'].' as kh')
+                ->leftJoin('rsmst_doctors as dr', 'kh.dr_id', '=', 'dr.dr_id')
+                ->where('kh.reg_no', $regNo)
+                ->whereRaw("DBMS_LOB.INSTR(kh.{$kunjunganTabel['json']}, '\"pemeriksaanAlat\"') > 0");
+            // Unit: poli untuk RJ/UGD, ruang untuk RI.
+            $query = $jalur === 'RI'
+                ? $query->leftJoin('rsmst_rooms as ru', 'kh.room_id', '=', 'ru.room_id')->addSelect('ru.room_name as unit')
+                : $query->leftJoin('rsmst_polis as po', 'kh.poli_id', '=', 'po.poli_id')->addSelect('po.poli_desc as unit');
+            $kunjunganList = $query->addSelect([
+                "kh.{$kunjunganTabel['kunci']} as no_kunjungan",
+                DB::raw("to_char(kh.{$kunjunganTabel['tanggal']},'dd/mm/yyyy hh24:mi') as tanggal"),
+                DB::raw("to_char(kh.{$kunjunganTabel['tanggal']},'yyyymmddhh24miss') as urutan"),
+                'dr.dr_name',
+            ])->get();
+            if ($kunjunganList->isEmpty()) {
+                continue;
+            }
+            $jsonList = OracleLob::readMany($kunjunganTabel['tabel'], $kunjunganTabel['kunci'], $kunjunganList->pluck('no_kunjungan')->map(fn($noKunjungan) => (string) $noKunjungan)->all(), $kunjunganTabel['json']);
+            foreach ($kunjunganList as $kunjungan) {
+                $data = json_decode((string) ($jsonList[(string) $kunjungan->no_kunjungan] ?? ''), true) ?: [];
+                foreach (array_reverse((array) ($data['pemeriksaanAlat'] ?? [])) as $entri) {
+                    if (empty($entri['batal'])) {
+                        $riwayat[] = [
+                            'jalur' => $jalur,
+                            'noKunjungan' => (string) $kunjungan->no_kunjungan,
+                            'tanggal' => (string) $kunjungan->tanggal,
+                            'urutan' => (string) $kunjungan->urutan,
+                            'unit' => (string) $kunjungan->unit,
+                            'dokter' => (string) $kunjungan->dr_name,
+                            'entri' => $entri,
+                        ];
+                    }
                 }
             }
         }
-    }
+        // Terbaru dulu lintas jalur; di dalam satu kunjungan urutan entri (terbaru dulu) dipertahankan.
+        usort($riwayat, fn($kiri, $kanan) => strcmp($kanan['urutan'], $kiri['urutan']));
 
-    /** Pemeriksaan satu kunjungan (terbaru dulu) beserta gambarnya. */
-    public function daftar(string $rjNo): Collection
-    {
-        $rows = DB::table('rstxn_alat_periksas')->where('rj_no', $rjNo)->where('batal_status', '0')->orderByDesc('radnum_no')->get();
-        $studiPerNomor = StudiService::tabelTersedia()
-            ? DB::table('rstxn_pacs_studis')->whereIn('accession_no', $rows->pluck('radnum_no')->all())->orderByDesc('studi_date')->get()->groupBy('accession_no')
-            : collect();
-
-        return $rows->each(function (object $row) use ($studiPerNomor) {
-            $studiList = $studiPerNomor->get($row->radnum_no, collect());
-            // Gambar dengan No. RM lain ditampilkan dulu: itu yang harus dibereskan.
-            $row->studi = $studiList->first(fn (object $studi) => ! self::rmSama($row, $studi)) ?? $studiList->first();
-            $row->rm_beda = $row->studi !== null && ! self::rmSama($row, $row->studi);
-            $row->hasil = json_decode((string) $row->hasil_json, true) ?: [];
-        });
-    }
-
-    private static function rmSama(object $row, object $studi): bool
-    {
-        return trim((string) $row->reg_no) === trim((string) $studi->reg_no);
-    }
-
-    /** Order sejak $awal yang belum ada gambarnya, berbentuk sama dengan WorklistService::belumDifoto. */
-    public function belumDiperiksa(CarbonInterface $awal): Collection
-    {
-        return DB::table('rstxn_alat_periksas as t')
-            ->join('rstxn_rjhdrs as h', 't.rj_no', '=', 'h.rj_no')
-            ->leftJoin('rsmst_pasiens as p', 't.reg_no', '=', 'p.reg_no')
-            ->where('t.waktu_entry', '>=', $awal)->where('t.batal_status', '0')->whereNull('t.ttd_waktu')
-            ->whereRaw("COALESCE(h.rj_status, '-') <> 'F'")
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('rstxn_pacs_studis as s')->whereColumn('s.accession_no', 't.radnum_no'))
-            ->get(['t.radnum_no', 't.jenis', 't.reg_no', 't.klinis_desc', 't.dr_name', 't.waktu_entry', 'p.reg_name', 'p.sex', 'p.birth_date'])
-            ->filter(fn (object $row) => isset(self::JENIS[$row->jenis]))
-            ->map(function (object $row) {
-                [$src, $refNo, $dtlNo] = explode('-', $row->radnum_no);
-                $jenis = self::JENIS[$row->jenis];
-
-                return (object) [
-                    'src' => $src, 'ref_no' => $refNo, 'dtl_no' => $dtlNo, 'radnum_no' => $row->radnum_no, 'acsn' => $row->radnum_no,
-                    'reg_no' => $row->reg_no, 'reg_name' => $row->reg_name, 'sex' => $row->sex, 'birth_date' => $row->birth_date,
-                    'rad_desc' => $jenis['nama'], 'modalitas' => $jenis['modalitas'], 'aet' => (string) config($jenis['aet']),
-                    'cito_status' => '0', 'klinis_desc' => $row->klinis_desc, 'dr_pengirim' => $row->dr_name, 'waktu_order' => $row->waktu_entry,
-                ];
-            })->values();
-    }
-
-    /** Aturan validasi isian satu jenis, untuk properti "hasil". @return array{rules: array, attributes: array} */
-    public static function validasi(string $jenis): array
-    {
-        $rules = $attributes = [];
-        foreach (self::JENIS[$jenis]['kolom'] as $kunci => $kolom) {
-            $rules["hasil.{$kunci}"] = match ($kolom[2]) {
-                'bulat' => ['nullable', 'integer', "between:{$kolom[3]},{$kolom[4]}"],
-                'angka' => ['nullable', 'numeric', "between:{$kolom[3]},{$kolom[4]}"],
-                'tanggal' => ['nullable', 'date_format:d/m/Y'],
-                'pilihan' => ['nullable', \Illuminate\Validation\Rule::in($kolom[3])],
-            };
-            $attributes["hasil.{$kunci}"] = $kolom[0];
-        }
-
-        return ['rules' => $rules, 'attributes' => $attributes];
+        return $riwayat;
     }
 }

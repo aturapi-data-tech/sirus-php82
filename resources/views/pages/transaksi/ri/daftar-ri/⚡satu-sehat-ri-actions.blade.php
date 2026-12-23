@@ -31,7 +31,7 @@ new class extends Component {
         'encounter', 'condition', 'procedure', 'observation', 'head-to-toe', 'medication-request',
         'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga',
         'riwayat-pengobatan', 'riwayat-perjalanan', 'allergy', 'medication-dispense',
-        'observasi-lanjutan', 'lab', 'radiologi', 'cppt', 'penilaian', 'status-psikologis', 'diet',
+        'observasi-lanjutan', 'lab', 'radiologi', 'pemeriksaan-alat', 'cppt', 'penilaian', 'status-psikologis', 'diet',
         'edukasi', 'perencanaan-pulang', 'prognosis', 'rencana-tindak-lanjut', 'kondisi-pulang',
         'persalinan', 'bayi-baru-lahir', 'smpk',
     ];

@@ -24,6 +24,7 @@ use App\Services\SatuSehat\Kirim\Rj\PermintaanRawatInapRj;
 use App\Services\SatuSehat\Kirim\Rj\ProcedureRj;
 use App\Services\SatuSehat\Kirim\Rj\PrognosisRj;
 use App\Services\SatuSehat\Kirim\Rj\RadiologiRj;
+use App\Services\SatuSehat\Kirim\Rj\PemeriksaanAlatRj;
 use App\Services\SatuSehat\Kirim\Rj\RencanaTindakLanjutRj;
 use App\Services\SatuSehat\Kirim\Rj\ResumeMedisRj;
 use App\Services\SatuSehat\Kirim\Rj\RiwayatKeluargaRj;
@@ -58,6 +59,7 @@ use App\Services\SatuSehat\Kirim\Ri\PersalinanRi;
 use App\Services\SatuSehat\Kirim\Ri\ProcedureRi;
 use App\Services\SatuSehat\Kirim\Ri\PrognosisRi;
 use App\Services\SatuSehat\Kirim\Ri\RadiologiRi;
+use App\Services\SatuSehat\Kirim\Ri\PemeriksaanAlatRi;
 use App\Services\SatuSehat\Kirim\Ri\RencanaTindakLanjutRi;
 use App\Services\SatuSehat\Kirim\Ri\ResumeMedisRi;
 use App\Services\SatuSehat\Kirim\Ri\RiwayatKeluargaRi;
@@ -91,6 +93,7 @@ use App\Services\SatuSehat\Kirim\Ugd\PemberianObatUgd;
 use App\Services\SatuSehat\Kirim\Ugd\PenilaianUgd;
 use App\Services\SatuSehat\Kirim\Ugd\PermintaanRawatInapUgd;
 use App\Services\SatuSehat\Kirim\Ugd\RadiologiUgd;
+use App\Services\SatuSehat\Kirim\Ugd\PemeriksaanAlatUgd;
 use App\Services\SatuSehat\Kirim\Ugd\PerencanaanPulangUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ProcedureUgd;
 use App\Services\SatuSehat\Kirim\Ugd\RencanaTindakLanjutUgd;
@@ -127,6 +130,7 @@ final class DaftarLangkahKirim
         'medication-dispense' => MedicationDispenseRj::class,
         'lab' => LabRj::class,
         'radiologi' => RadiologiRj::class,
+        'pemeriksaan-alat' => PemeriksaanAlatRj::class,
         'laporan-operasi' => LaporanOperasiRj::class,
         'clinical-impression' => ClinicalImpressionRj::class,
         'penilaian' => PenilaianRj::class,
@@ -170,6 +174,7 @@ final class DaftarLangkahKirim
         'observasi-lanjutan' => ObservasiLanjutanRi::class,
         'lab' => LabRi::class,
         'radiologi' => RadiologiRi::class,
+        'pemeriksaan-alat' => PemeriksaanAlatRi::class,
         'cppt' => CpptRi::class,
         'penilaian' => PenilaianRi::class,
         'status-psikologis' => StatusPsikologisRi::class,
@@ -207,6 +212,7 @@ final class DaftarLangkahKirim
         'pemberian-obat' => PemberianObatUgd::class,
         'lab' => LabUgd::class,
         'radiologi' => RadiologiUgd::class,
+        'pemeriksaan-alat' => PemeriksaanAlatUgd::class,
         'laporan-operasi' => LaporanOperasiUgd::class,
         'clinical-impression' => ClinicalImpressionUgd::class,
         'penilaian' => PenilaianUgd::class,

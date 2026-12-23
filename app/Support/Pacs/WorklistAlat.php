@@ -55,15 +55,13 @@ class WorklistAlat
     /** Satu order → tag DICOM worklist. */
     public function tag(object $order): array
     {
-        // Pemeriksaan poli (PemeriksaanAlat) membawa jenis & AE Title alatnya sendiri; radiologi ditebak dari namanya.
-        $modalitas = $order->modalitas ?? $this->modalitas((string) $order->rad_desc);
-        $aeTitle = $order->aet ?? config($modalitas === 'US' ? 'services.orthanc.aet_usg' : 'services.orthanc.aet_rontgen');
+        $modalitas = $this->modalitas((string) $order->rad_desc);
         $waktuOrder = Carbon::parse($order->waktu_order);
         $nomor = "{$order->src}-{$order->ref_no}-{$order->dtl_no}";
 
         return [
             'SpecificCharacterSet' => 'ISO_IR 100',
-            'AccessionNumber' => $order->acsn ?? NomorRadiologi::untukAcsn($order->radnum_no),
+            'AccessionNumber' => NomorRadiologi::untukAcsn($order->radnum_no),
             'PatientID' => $this->teks($order->reg_no),
             'PatientName' => $this->teks($order->reg_name),
             'PatientBirthDate' => $order->birth_date ? Carbon::parse($order->birth_date)->format('Ymd') : '',
@@ -78,7 +76,7 @@ class WorklistAlat
             'ReasonForTheRequestedProcedure' => $this->teks($order->klinis_desc),
             'ScheduledProcedureStepSequence' => [[
                 'Modality' => $modalitas,
-                'ScheduledStationAETitle' => $this->teks($aeTitle, 16),
+                'ScheduledStationAETitle' => $this->teks(config($modalitas === 'US' ? 'services.orthanc.aet_usg' : 'services.orthanc.aet_rontgen'), 16),
                 // Alat biasanya hanya meminta jadwal HARI INI, jadi order kemarin yang belum difoto dijadwalkan hari ini.
                 'ScheduledProcedureStepStartDate' => $waktuOrder->max(today())->format('Ymd'),
                 'ScheduledProcedureStepStartTime' => $waktuOrder->format('His'),

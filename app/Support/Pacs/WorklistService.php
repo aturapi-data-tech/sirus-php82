@@ -83,8 +83,7 @@ class WorklistService
             ->whereNotExists($this->gambar())
             ->get()
             ->filter(fn (object $order) => NomorRadiologi::untukAcsn($order->radnum_no) !== '' && filled($order->reg_no))
-            ->values()
-            ->concat(PemeriksaanAlat::tabelTersedia() ? app(PemeriksaanAlat::class)->belumDiperiksa($awal) : []);
+            ->values();
     }
 
     private function order(string $kode, CarbonInterface $awal, CarbonInterface $sampai): Builder

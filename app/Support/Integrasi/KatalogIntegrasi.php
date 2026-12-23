@@ -137,7 +137,6 @@ final class KatalogIntegrasi
                         'ket' => 'DX atau CR, tanyakan ke vendor alat. Salah kode = daftar di alat kosong.'],
                     'services.orthanc.aet_rontgen' => ['label' => 'AE Title alat rontgen', 'env' => 'ORTHANC_AET_RONTGEN', 'tipe' => 'teks', 'ket' => 'Dari vendor alat. Bila kosong, alat yang menyaring dengan AE Title akan mendapat daftar kosong.'],
                     'services.orthanc.aet_usg' => ['label' => 'AE Title alat USG', 'env' => 'ORTHANC_AET_USG', 'tipe' => 'teks', 'ket' => 'Dari vendor alat. Bila kosong, alat yang menyaring dengan AE Title akan mendapat daftar kosong.'],
-                    'services.orthanc.aet_usg_poli' => ['label' => 'AE Title alat USG poli kandungan', 'env' => 'ORTHANC_AET_USG_POLI', 'tipe' => 'teks', 'ket' => 'Dari vendor alat. Harus berbeda dengan USG radiologi, supaya pasien poli hanya muncul di alat poli.'],
                 ],
             ],
             'dicom_router' => [

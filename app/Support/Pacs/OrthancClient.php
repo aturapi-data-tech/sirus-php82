@@ -81,10 +81,23 @@ class OrthancClient
     /** C-STORE satu studi ke node DICOM yang terdaftar di Orthanc; selesai = semua gambar diterima node itu. */
     public function kirimStudi(string $orthancId, string $modality): array
     {
+        return $this->kirimResource([$orthancId], $modality);
+    }
+
+    /** C-STORE resource Orthanc mana saja (studi, seri, atau foto satu per satu) ke node DICOM. */
+    public function kirimResource(array $orthancIdList, string $modality): array
+    {
         return $this->http((int) config('services.dicom_router.timeout') ?: 300)
             ->post('/modalities/'.rawurlencode($modality).'/store', [
-                'Resources' => [$orthancId],
+                'Resources' => array_values($orthancIdList),
                 'Synchronous' => true,
             ])->json() ?? [];
+    }
+
+    /** Id Orthanc semua foto (instance) dalam satu studi. */
+    public function fotoList(string $orthancStudyId): array
+    {
+        return array_values(array_map(fn ($foto) => (string) $foto['ID'],
+            $this->http(60)->get('/studies/'.rawurlencode($orthancStudyId).'/instances')->json() ?? []));
     }
 }

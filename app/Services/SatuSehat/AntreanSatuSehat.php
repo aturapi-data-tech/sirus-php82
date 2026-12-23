@@ -121,6 +121,8 @@ final class AntreanSatuSehat
         // Order dibuat → ServiceRequest + ACSN; laporannya menyusul lewat 'bacaan-radiologi' (TTD-E).
         'order-radiologi' => ['radiologi'],
         'bacaan-radiologi' => ['radiologi'],
+        // TTD-E bacaan Pemeriksaan dengan Alat → SR+ACSN, Observation, DiagnosticReport, lalu gambar ke DICOM Router.
+        'bacaan-alat' => ['pemeriksaan-alat'],
         'telaah-resep' => ['telaah-resep'],
         // Resep ikut ditaruh sebagai pengaman: dispense menunjuk MedicationRequest-nya.
         'obat-diserahkan' => ['medication-request', 'medication-dispense'],
@@ -157,6 +159,8 @@ final class AntreanSatuSehat
         // Order dibuat → ServiceRequest + ACSN; laporannya menyusul lewat 'bacaan-radiologi' (TTD-E).
         'order-radiologi' => ['radiologi'],
         'bacaan-radiologi' => ['radiologi'],
+        // TTD-E bacaan Pemeriksaan dengan Alat → SR+ACSN, Observation, DiagnosticReport, lalu gambar ke DICOM Router.
+        'bacaan-alat' => ['pemeriksaan-alat'],
         'telaah-resep' => ['telaah-resep'],
         // Resep ikut ditaruh sebagai pengaman: dispense menunjuk MedicationRequest-nya.
         'obat-diserahkan' => ['medication-request', 'medication-dispense'],
@@ -187,6 +191,8 @@ final class AntreanSatuSehat
         // Order dibuat → ServiceRequest + ACSN; laporannya menyusul lewat 'bacaan-radiologi' (TTD-E).
         'order-radiologi' => ['radiologi'],
         'bacaan-radiologi' => ['radiologi'],
+        // TTD-E bacaan Pemeriksaan dengan Alat → SR+ACSN, Observation, DiagnosticReport, lalu gambar ke DICOM Router.
+        'bacaan-alat' => ['pemeriksaan-alat'],
         // TaskId7 satu lembar resep. Resep ikut ditaruh sebagai pengaman: dispense menunjuk MedicationRequest-nya.
         'obat-diserahkan' => ['medication-request', 'medication-dispense'],
         // Kasir memproses pulang (exitDate tercatat): penutup rawat inap + sapuan isian berjalan yang belum terkirim

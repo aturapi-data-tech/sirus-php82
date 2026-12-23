@@ -45,7 +45,6 @@ return [
         'modalitas_rontgen' => env('ORTHANC_MODALITAS_RONTGEN', 'DX'),
         'aet_rontgen' => env('ORTHANC_AET_RONTGEN', ''),
         'aet_usg' => env('ORTHANC_AET_USG', ''),
-        'aet_usg_poli' => env('ORTHANC_AET_USG_POLI', ''),
     ],
 
     // DICOM Router SATUSEHAT: nama node-nya di DicomModalities Orthanc. Orthanc yang mengirim, bukan SIRUS.

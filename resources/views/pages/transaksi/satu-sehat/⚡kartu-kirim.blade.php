@@ -95,42 +95,35 @@ new class extends Component {
 ?>
 
 <div>
-    @if ($keadaan?->tampil || ($hanyaPratinjau && $langkahKirim))
-        <div class="{{ $hanyaPratinjau
-            ? 'p-3 border border-brand-green/30 rounded-xl bg-brand-green/5 dark:bg-brand-green/10 dark:border-brand-green/50'
-            : 'p-4 bg-canvas border border-hairline shadow-sm rounded-xl dark:bg-gray-900 dark:border-gray-700' }}">
-            <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    @unless ($hanyaPratinjau)
-                    <div class="flex items-center justify-center w-8 h-8 rounded-full shrink-0 {{ $keadaan->perluUpdate ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' : ($keadaan->terkirim ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-surface-soft text-muted-soft dark:bg-gray-800 dark:text-gray-500') }}">
+    @if ($hanyaPratinjau && $langkahKirim)
+        {{-- Layar Coding SATUSEHAT: pratinjau saja, tanpa tombol. --}}
+        <div class="p-3 border border-brand-green/30 rounded-xl bg-brand-green/5 dark:bg-brand-green/10 dark:border-brand-green/50">
+            <span class="text-xs font-semibold tracking-wide uppercase text-brand-green dark:text-brand-lime">{{ $langkahKirim->judul() }}</span>
+            <div class="text-xs text-muted dark:text-gray-400">{{ $langkahKirim->keterangan() }}</div>
+            <x-satu-sehat.pratinjau :terbuka="true" :ringkas="true" :baris="$pratinjau" :kosong="$langkahKirim->teksPratinjauKosong()" />
+        </div>
+    @elseif ($keadaan?->tampil)
+        @php
+            // Narasi status untuk petugas: terkirim / berubah (update) / belum / belum bisa.
+            [$teksStatus, $varianStatus, $labelStatus] = match (true) {
+                $keadaan->perluUpdate => ['Sudah terkirim, data EMR berubah — tombol Kirim mengirimnya sebagai update.', 'warning', $keadaan->teksBadge],
+                $keadaan->terkirim => ['Sudah terkirim ke SATUSEHAT.', 'success', 'Terkirim'],
+                !$keadaan->bisaDikirim => [$keadaan->catatanList === [] ? 'Belum bisa dikirim — Encounter belum terkirim atau data EMR belum lengkap.' : 'Belum bisa dikirim — lihat catatan.', 'gray', 'Belum bisa'],
+                default => ['Belum dikirim.', 'info', 'Belum dikirim'],
+            };
+        @endphp
+        {{-- Gaya kartu Rekam Medis (resume): judul hijau kapital, baris "Label : isi". --}}
+        <div class="p-4 border shadow-sm bg-canvas border-hairline rounded-2xl dark:bg-gray-900 dark:border-gray-700">
+            <div class="flex items-start justify-between gap-3 mb-3">
+                <div class="min-w-0">
+                    <div class="ds-form-title">
                         @if ($nomorUrut !== '')
-                            <span class="text-sm font-bold">{{ $nomorUrut }}</span>
-                        @else
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                            </svg>
+                            <span class="tabular-nums">{{ $nomorUrut }}</span> &middot;
                         @endif
+                        {{ $langkahKirim->judul() }}
                     </div>
-                    @endunless
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="{{ $hanyaPratinjau ? 'text-xs font-semibold tracking-wide uppercase text-brand-green dark:text-brand-lime' : 'font-semibold text-ink dark:text-gray-100' }}">{{ $langkahKirim->judul() }}</span>
-                            @if (!$hanyaPratinjau && $keadaan->perluUpdate)
-                                <x-badge variant="warning">{{ $keadaan->teksBadge }}</x-badge>
-                            @endif
-                        </div>
-                        <div class="text-xs text-muted dark:text-gray-400">{{ $langkahKirim->keterangan() }}</div>
-                        @foreach ($keadaan->catatanList as $catatan)
-                            <div @class([
-                                'mt-1 text-xs',
-                                'font-mono text-success dark:text-success' => $catatan['nada'] === 'sukses',
-                                'text-warning-deep dark:text-amber-200' => $catatan['nada'] === 'peringatan',
-                                'text-body dark:text-gray-300' => $catatan['nada'] === 'biasa',
-                            ])>{{ $catatan['teks'] }}</div>
-                        @endforeach
-                    </div>
+                    <div class="mt-1"><x-badge :variant="$varianStatus">{{ $labelStatus }}</x-badge></div>
                 </div>
-                @unless ($hanyaPratinjau)
                 <x-primary-button type="button" wire:click="kirim" wire:loading.attr="disabled" :disabled="!$keadaan->bisaDikirim"
                     class="shrink-0 {{ $keadaan->perluUpdate ? '!bg-amber-500 hover:!bg-amber-600' : ($keadaan->terkirim ? '!bg-emerald-600' : '!bg-teal-600 hover:!bg-teal-700') }}">
                     <span wire:loading.remove wire:target="kirim,kirimDariRantai">
@@ -141,11 +134,41 @@ new class extends Component {
                     </span>
                     <span wire:loading wire:target="kirim,kirimDariRantai"><x-loading />...</span>
                 </x-primary-button>
-                @endunless
             </div>
 
-            <x-satu-sehat.pratinjau :terbuka="$pratinjauTerbuka" :ringkas="$hanyaPratinjau" :baris="$pratinjau"
-                :kosong="$langkahKirim->teksPratinjauKosong()" />
+            <div class="space-y-2.5">
+                <x-satu-sehat.baris-baca label="Isi" :isi="$langkahKirim->keterangan()" lebarLabel="w-28" />
+                <x-satu-sehat.baris-baca label="Status" :isi="$teksStatus" lebarLabel="w-28" />
+                @foreach ($keadaan->catatanList as $catatan)
+                    <div class="flex gap-3 text-base leading-relaxed pb-1.5 border-b border-hairline-soft dark:border-gray-800 last:border-0">
+                        <span class="text-right w-28 shrink-0 text-muted">{{ $loop->first ? 'Catatan :' : '' }}</span>
+                        <span @class([
+                            'min-w-0 break-words',
+                            'font-mono text-sm text-success dark:text-success' => $catatan['nada'] === 'sukses',
+                            'text-warning-deep dark:text-amber-200' => $catatan['nada'] === 'peringatan',
+                            'text-body dark:text-gray-300' => $catatan['nada'] === 'biasa',
+                        ])>{{ $catatan['teks'] }}</span>
+                    </div>
+                @endforeach
+
+                {{-- Data yang dikirim: dihitung hanya saat dibuka (belasan kartu per modal). --}}
+                @if ($pratinjauTerbuka)
+                    <div class="pt-2 text-sm font-semibold uppercase tracking-wide text-muted">Data yang dikirim ke SATUSEHAT</div>
+                    @forelse ($pratinjau as $satu)
+                        <x-satu-sehat.baris-baca :label="$satu['label'] ?? '-'" :isi="$satu['nilai'] ?? '-'" :kode="$satu['ket'] ?? null" lebarLabel="w-28" />
+                    @empty
+                        <p class="text-sm text-muted dark:text-gray-400">{{ $langkahKirim->teksPratinjauKosong() }}</p>
+                    @endforelse
+                @endif
+            </div>
+
+            <button type="button" wire:click="togglePratinjau" wire:loading.attr="disabled" wire:target="togglePratinjau"
+                class="inline-flex items-center gap-1 mt-3 text-sm font-medium text-brand-green hover:underline dark:text-brand-lime">
+                {{ $pratinjauTerbuka ? 'Sembunyikan data' : 'Lihat data yang dikirim' }}
+                <svg class="w-4 h-4 transition-transform {{ $pratinjauTerbuka ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
         </div>
     @endif
 </div>

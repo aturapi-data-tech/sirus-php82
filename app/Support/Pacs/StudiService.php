@@ -111,11 +111,25 @@ class StudiService
      * @param  bool  $ulang  true = petugas sengaja mengirim lagi studi yang sudah diterima router
      * @return array{berhasil: bool, pesan: string}
      */
-    public function kirimKeRouter(string $studyUid, ?string $userName, bool $ulang = false): array
+    /**
+     * @param bool $pemeriksaanAlat true hanya dari langkah SATUSEHAT `pemeriksaan-alat`, yang mengirim ServiceRequest
+     *                              nomor A… lebih dulu; dari menu PACS nomor A… tetap ditolak.
+     */
+    /**
+     * @param  list<string>|null  $fotoList  id Orthanc foto yang dikirim; null = seluruh studi. Pemeriksaan alat mengirim
+     *                                       hanya foto yang belum pernah terkirim: SATUSEHAT menolak unggahan studi
+     *                                       yang memuat foto lama (HTTP 409 di router, uji staging A99001 2026-12-22).
+     */
+    public function kirimKeRouter(string $studyUid, ?string $userName, bool $ulang = false, bool $pemeriksaanAlat = false, ?array $fotoList = null): array
     {
         $studi = DB::table('rstxn_pacs_studis')->where('study_uid', $studyUid)->first();
         if (! $studi) {
             return ['berhasil' => false, 'pesan' => 'Studi tidak ditemukan.'];
+        }
+        // Pemeriksaan alat (A1001, ...): gambar dikirim langkah SATUSEHAT `pemeriksaan-alat` sesudah TTD-E, tepat setelah
+        // ServiceRequest-nya terbentuk — bukan dari menu PACS (No. RM gambar belum tentu sudah dicek dokter).
+        if (PemeriksaanAlat::nomorAlat($studi->accession_no) && ! $pemeriksaanAlat) {
+            return ['berhasil' => false, 'pesan' => 'Gambar pemeriksaan alat dikirim otomatis bersama bacaannya sesudah TTD-E (SATUSEHAT › Pemeriksaan dengan Alat).'];
         }
         // Layar bisa basi (tab lain sudah mengirim): jangan kirim dobel tanpa disengaja.
         if ($studi->router_status === 'T' && ! $ulang) {
@@ -126,15 +140,12 @@ class StudiService
             return ['berhasil' => false, 'pesan' => 'Accession Number kosong, studi tidak bisa dicocokkan dengan order di SATUSEHAT.'];
         }
 
-        // Order poli belum punya ServiceRequest di SATUSEHAT, jadi router tidak akan menemukan pasangannya.
-        if (PemeriksaanAlat::nomorAlat($studi->accession_no)) {
-            return ['berhasil' => false, 'pesan' => 'Gambar pemeriksaan poli belum bisa dikirim ke SATUSEHAT.'];
-        }
-
         $mulai = microtime(true);
         $waktuKirim = now();
         try {
-            $respons = $this->orthanc->kirimStudi($studi->orthanc_id, config('services.dicom_router.modality'));
+            $respons = $fotoList === null
+                ? $this->orthanc->kirimStudi($studi->orthanc_id, config('services.dicom_router.modality'))
+                : $this->orthanc->kirimResource($fotoList, config('services.dicom_router.modality'));
             $gagal = (int) ($respons['FailedInstancesCount'] ?? 0);
             $berhasil = $gagal === 0;
             $pesan = $berhasil ? 'Studi diterima DICOM Router.' : "{$gagal} gambar ditolak DICOM Router.";
@@ -164,6 +175,14 @@ class StudiService
         });
 
         return ['berhasil' => $berhasil, 'pesan' => Str::limit($pesan, 200)];
+    }
+
+    /** Id Orthanc semua foto satu studi (untuk mengirim hanya foto baru). */
+    public function fotoList(string $studyUid): array
+    {
+        $orthancId = DB::table('rstxn_pacs_studis')->where('study_uid', $studyUid)->value('orthanc_id');
+
+        return $orthancId ? $this->orthanc->fotoList((string) $orthancId) : [];
     }
 
     /**
