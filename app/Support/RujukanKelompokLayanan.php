@@ -66,9 +66,9 @@ final class RujukanKelompokLayanan
 
         // Satu saja tak cocok = tabel sudah tertinggal, jadi tidak ada yang disarankan (saran tunggal terisi otomatis di panel).
         if (in_array(null, $kodePerKelompok, true)) {
-            $kelompokBpjs = implode(', ', array_map(fn($kelompok) => "{$kelompok['id']} = {$kelompok['nama']}", $kelompokList));
+            $teksKelompokBpjs = implode(', ', array_map(fn($kelompok) => "{$kelompok['id']} = {$kelompok['nama']}", $kelompokList));
 
-            return ['kodeList' => [], 'pesan' => "Nomor kelompok BPJS berubah ({$kelompokBpjs}) — pilih manual dan laporkan ke Tim IT."];
+            return ['kodeList' => [], 'pesan' => "Nomor kelompok BPJS berubah ({$teksKelompokBpjs}) — pilih manual dan laporkan ke Tim IT."];
         }
         $kodeList = array_values(array_unique($kodePerKelompok));
 
@@ -86,10 +86,10 @@ final class RujukanKelompokLayanan
         }
 
         $isiRespon = $respon['response'] ?? [];
-        $kelompokMentahList = collect([$isiRespon['list'] ?? null, $isiRespon['kelompokLayanan'] ?? null, $isiRespon['data'] ?? null, is_array($isiRespon) && array_is_list($isiRespon) ? $isiRespon : null])
+        $kelompokBpjs = collect([$isiRespon['list'] ?? null, $isiRespon['kelompokLayanan'] ?? null, $isiRespon['data'] ?? null, is_array($isiRespon) && array_is_list($isiRespon) ? $isiRespon : null])
             ->first(fn($kelompokList) => is_array($kelompokList) && $kelompokList !== []);
 
-        return collect($kelompokMentahList ?? [])
+        return collect($kelompokBpjs ?? [])
             ->map(fn($kelompok) => [
                 'id' => (string) ($kelompok['idKelompokLayanan'] ?? ($kelompok['IdKelompokLayanan'] ?? ($kelompok['id'] ?? ''))),
                 'nama' => (string) ($kelompok['namaKelompokLayanan'] ?? ($kelompok['nmKelompokLayanan'] ?? ($kelompok['nama'] ?? ($kelompok['display'] ?? '')))),
