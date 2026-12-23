@@ -447,7 +447,7 @@ new class extends Component {
     }
 
     /**
-     * Cek pasien sudah punya pendaftaran UGD aktif (bukan txn_status 'H') dengan
+     * Cek pasien sudah punya pendaftaran UGD aktif (rj_status bukan 'F' batal) dengan
      * rj_date berselisih < 30 menit dari kunjungan yang akan disimpan. Return
      * rj_no existing bila ada, null bila aman. Dipanggil 2x saat create: cek dini
      * (sebelum SEP BPJS) dan cek otoritatif di dalam Cache::lock sebelum insert.
@@ -463,7 +463,7 @@ new class extends Component {
 
         $rjNoExisting = DB::table('rstxn_ugdhdrs')
             ->where('reg_no', $regNo)
-            ->whereRaw("NVL(txn_status,'A') != 'H'")
+            ->whereRaw("NVL(rj_status,'A') != 'F'")
             ->whereRaw("ABS(rj_date - to_date(?,'dd/mm/yyyy hh24:mi:ss')) * 1440 < 30", [$rjDate])
             ->value('rj_no');
 
