@@ -78,6 +78,12 @@ class LabRj extends LangkahKirim
         return 'Permintaan, spesimen, hasil per item, dan laporan lab.';
     }
 
+    /** Ber-sidik per item + Dokter PJ (koreksi = PUT 'corrected'); kartu kuning menghitung paket yang akan dikirim/dikoreksi. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
         return [...self::KEY_ID_LIST, 'labKirim'];
@@ -135,6 +141,16 @@ class LabRj extends LangkahKirim
         $jumlahObservationDibatalkan = 0;
         $dibatalkan = 0;
         $jumlahPenanggungJawabBerganti = 0;          // paket F yang laporannya dicabut dari SATUSEHAT putaran ini
+        // Mode periksa perubahan (kartu kuning): paket yang AKAN dikirim/dikoreksi/dibatalkan hanya dihitung, tanpa HTTP.
+        $jumlahPaketBaruPeriksa = 0;
+        $jumlahPaketBerubahPeriksa = 0;
+        if ($this->modePeriksaPerubahan && $pulihkan) {
+            throw new \RuntimeException('Indeks kirim lab lama perlu dipulihkan lewat SATUSEHAT — tidak bisa diperiksa tanpa HTTP.');
+        }
+        if ($this->modePeriksaPerubahan) {
+            $jumlahPaketBerubahPeriksa += count($paketBatalList);
+            $paketBatalList = [];
+        }
 
         try {
             // 0) Pembatalan: SR → revoked; DR, Observation, Specimen → entered-in-error. Tiap id yang selesai dicatat
@@ -238,6 +254,16 @@ class LabRj extends LangkahKirim
                         $jumlahTuntas++;
                         continue;
                     }
+                }
+
+                if ($this->modePeriksaPerubahan) {
+                    $paketLabSudahTuntas = $this->orderTuntas($indeksKirimLab, $kunciOrder, ['sr', 'dr']);
+                    if ($paketLabSudahTuntas) {
+                        $jumlahPaketBerubahPeriksa++;
+                    } elseif ($itemKirimPerKunci !== []) {
+                        $jumlahPaketBaruPeriksa++;
+                    }
+                    continue;
                 }
 
                 $serviceRequestTersimpan = $this->idKirim($indeksKirimLab, $kunciOrder, 'sr');
@@ -423,6 +449,10 @@ class LabRj extends LangkahKirim
             } catch (\Throwable) {
             }
             throw $exception;
+        }
+
+        if ($this->modePeriksaPerubahan) {
+            $this->laporPemeriksaan($jumlahPaketBaruPeriksa, $jumlahPaketBerubahPeriksa);
         }
 
         // Selalu disimpan (indeks juga) — record lama tak perlu dipulihkan lagi.

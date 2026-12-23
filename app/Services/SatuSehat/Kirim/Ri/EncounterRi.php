@@ -57,7 +57,7 @@ class EncounterRi extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['encounterId', 'encounterInProgress', 'encounterRooms', 'encounterRoomsSidik', 'encounterFinished', 'rujukanRawatInapId', 'encounterDibatalkan', 'rujukanInternalDicabutId', 'rujukanInternalDicabut'];
+        return ['encounterId', 'encounterInProgress', 'encounterRooms', 'encounterRoomsSidik', 'encounterFinished', 'encounterSelesaiSidik', 'rujukanRawatInapId', 'encounterDibatalkan', 'rujukanInternalDicabutId', 'rujukanInternalDicabut'];
     }
 
     /** encounter & encounter-selesai sama-sama mengubah Encounter → satu kunci. */

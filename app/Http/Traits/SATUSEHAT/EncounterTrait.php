@@ -370,6 +370,50 @@ trait EncounterTrait
     }
 
     /**
+     * Koreksi Encounter yang SUDAH finished (sidik Encounter selesai, 2026-12-23): jam selesai baru dipasang di
+     * period.end, entri statusHistory 'finished' (start = end = jam selesai) beserta akhir status sebelumnya, serta
+     * lokasi/classHistory yang berakhir di jam selesai lama. Tidak menambah entri statusHistory baru (beda dengan
+     * siapkanFinishEncounter yang dipakai saat finish pertama). diagnosis tidak disentuh — milik langkah Diagnosa.
+     */
+    public function koreksiSelesaiEncounter(array $encounter, string $akhirIso): array
+    {
+        $akhirEncounterLama = (string) ($encounter['period']['end'] ?? '');
+        $encounter['period']['end'] = $this->waktuTerakhir((string) ($encounter['period']['start'] ?? ''), $akhirIso);
+        $akhirEncounterBaru = $encounter['period']['end'];
+
+        $riwayatStatusList = array_values(array_filter($encounter['statusHistory'] ?? [], 'is_array'));
+        foreach (array_reverse(array_keys($riwayatStatusList)) as $urutanRiwayat) {
+            if (($riwayatStatusList[$urutanRiwayat]['status'] ?? '') !== 'finished') {
+                continue;
+            }
+            $riwayatStatusList[$urutanRiwayat]['period'] = ['start' => $akhirIso, 'end' => $akhirIso];
+            if (isset($riwayatStatusList[$urutanRiwayat - 1])) {
+                $mulaiStatusSebelum = (string) ($riwayatStatusList[$urutanRiwayat - 1]['period']['start'] ?? $akhirIso);
+                $riwayatStatusList[$urutanRiwayat - 1]['period']['end'] = $this->waktuTerakhir($mulaiStatusSebelum, $akhirIso);
+            }
+            break;
+        }
+        if (!empty($riwayatStatusList)) {
+            $encounter['statusHistory'] = $riwayatStatusList;
+        }
+
+        foreach (['location', 'classHistory'] as $kunciBerperiode) {
+            $entriBerperiodeList = array_values(array_filter($encounter[$kunciBerperiode] ?? [], 'is_array'));
+            foreach ($entriBerperiodeList as $urutanEntri => $entriBerperiode) {
+                if ($akhirEncounterLama !== '' && (string) ($entriBerperiode['period']['end'] ?? '') === $akhirEncounterLama) {
+                    $entriBerperiodeList[$urutanEntri]['period']['end'] = $this->waktuTerakhir((string) ($entriBerperiode['period']['start'] ?? ''), $akhirEncounterBaru);
+                }
+            }
+            if (!empty($entriBerperiodeList)) {
+                $encounter[$kunciBerperiode] = $entriBerperiodeList;
+            }
+        }
+        unset($encounter['meta']);
+
+        return $encounter;
+    }
+
+    /**
      * Siapkan Encounter untuk di-finish: status, period.end, statusHistory yang lengkap,
      * dan diagnosis. Dipakai bersama RJ/UGD/RI supaya aturannya tak beda-beda.
      *

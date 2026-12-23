@@ -63,7 +63,7 @@ class EncounterUgd extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['encounterId', 'encounterTriaged', 'encounterInProgress', 'encounterFinished', 'rujukanIgdId', 'encounterDibatalkan', 'rujukanInternalDicabutId', 'rujukanInternalDicabut'];
+        return ['encounterId', 'encounterTriaged', 'encounterInProgress', 'encounterFinished', 'encounterSelesaiSidik', 'rujukanIgdId', 'encounterDibatalkan', 'rujukanInternalDicabutId', 'rujukanInternalDicabut'];
     }
 
     /** encounter & encounter-selesai sama-sama mengubah Encounter → satu kunci. */
