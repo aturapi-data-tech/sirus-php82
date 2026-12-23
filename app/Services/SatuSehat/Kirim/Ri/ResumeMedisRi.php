@@ -6,7 +6,7 @@ namespace App\Services\SatuSehat\Kirim\Ri;
 // │ Peta        : 7. Dokumen → Composition (Resume Medis RI, type 18842-5 Discharge summary) — docs §9.4
 // │ Jalur       : RI
 // │ Arah data   : id resource terkirim di node satusehat (indeks, bukan data baru) + AnamnesaRi (keluhan utama/
-// │               penyerta) · JSON diagnosis (DiagnosaKunjungan) · procedure · perencanaan.tindakLanjut · exitDate untuk narasi
+// │               penyerta, Diagnosa Awal Pengkajian Dokter) · JSON diagnosis (DiagnosaKunjungan) · procedure · perencanaan.tindakLanjut · exitDate untuk narasi
 // │               "Perjalanan Kunjungan Pasien" (satu-satunya section naratif) · entryDate (Composition.date)
 // │ Menunjuk ke : Patient · Encounter · Practitioner (author = DPJP) · semua resource terkirim rawat inap ini
 // │ Urutan kirim: PALING AKHIR, sesudah encounter-selesai & episode-selesai
@@ -279,6 +279,11 @@ class ResumeMedisRi extends LangkahKirim
         }
         if (($keluhanPenyerta = AnamnesaRi::keluhanPenyerta($dataKunjunganRi)) !== '') {
             $bagianNarasiList[] = 'Keluhan penyerta: ' . $keluhanPenyerta . '.';
+        }
+
+        // Diagnosa Awal Pengkajian Dokter (teks dokter saat masuk) — sumber sama dengan Condition teks RI.
+        if (($teksDiagnosaAwalRi = AnamnesaRi::diagnosaAwal($dataKunjunganRi)) !== '') {
+            $bagianNarasiList[] = 'Diagnosis awal: ' . rtrim($teksDiagnosaAwalRi, '. ') . '.';
         }
 
         // Diagnosa RI dari JSON diagnosis (DiagnosaKunjungan, sumber sama dengan Condition RI; primer di depan).

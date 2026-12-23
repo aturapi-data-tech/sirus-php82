@@ -8,6 +8,7 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Arah data   : rjDate (arrived) · taskIdPelayanan.taskId4 (in-progress) · passStatus/kunjunganId/postInap
 // │               (status pengunjung) + IHS pasien/dokter/poli → POST Encounter + PUT in-progress
 // │ Simpan key  : satusehat.encounterId · encounterInProgress · encounterFinished · statusPasienBaruLama
+// │               · encounterIsianAwal (sidik awal: dokter/poli/jam berubah → koreksi lewat Kirim manual, 2026-12-23)
 // │ Dipakai oleh: kartu umum (modal SATUSEHAT RJ), antrean (pemicu TaskId4)
 // └─────────────────────────────────────────────────────────────────────────
 
@@ -16,6 +17,7 @@ use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
+use App\Services\SatuSehat\Kirim\SidikEncounterAwalTrait;
 use App\Support\IhsPasienSatuSehat;
 use App\Support\TaskIdAntrean;
 use App\Support\Terminologi\B01EncounterNovelty;
@@ -28,7 +30,7 @@ use Carbon\Carbon;
  */
 class EncounterRj extends LangkahKirim
 {
-    use EncounterTrait;
+    use EncounterTrait, SidikEncounterAwalTrait;
 
     public function __construct(protected SumberDataRj $sumberDataRj) {}
 
@@ -49,7 +51,7 @@ class EncounterRj extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['encounterId', 'encounterInProgress', 'encounterFinished', 'statusPasienBaruLama', 'encounterDibatalkan', 'encounterSelesaiSidik'];
+        return ['encounterId', 'encounterInProgress', 'encounterFinished', 'statusPasienBaruLama', 'encounterDibatalkan', 'encounterSelesaiSidik', 'encounterIsianAwal'];
     }
 
     /** encounter & encounter-selesai sama-sama mengubah Encounter → satu kunci. */
@@ -67,14 +69,16 @@ class EncounterRj extends LangkahKirim
         }
 
         if ($konteks->satuSehat('encounterId') && $konteks->satuSehat('encounterInProgress')) {
-            return HasilKirim::sudahTerkirim('Encounter sudah terkirim (datang + masuk ruang periksa).');
+            // Dokter/poli/jam berubah sesudah terkirim → koreksi lewat Kirim manual (SidikEncounterAwalTrait).
+            return $this->perbaruiEncounterAwal($konteks, (string) $konteks->satuSehat('encounterId'), $this->isianAwalRj($konteks->dataKunjungan))
+                ?? HasilKirim::sudahTerkirim('Encounter sudah terkirim (datang + masuk ruang periksa).');
         }
 
         $dataKunjunganRj = $konteks->dataKunjungan;
         $ihsPasien = $this->pastikanIhsPasien($dataKunjunganRj);
         $ihsDokter = $this->sumberDataRj->ihsDokter($dataKunjunganRj) ?: throw new \DomainException('Dokter IHS Number kosong.');
         $ihsPoli = $this->sumberDataRj->ihsPoli($dataKunjunganRj) ?: throw new \DomainException('Poli IHS Number kosong.');
-        // period.start dibekukan SATUSEHAT begitu Encounter terbentuk — kosong ditolak, bukan diisi jam sekarang.
+        // period.start wajib — kosong ditolak, bukan diisi jam sekarang. Salah jam sesudah terkirim → koreksi manual.
         $tanggalDaftar = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan (rj_date)');
 
         $catatanPulih = '';
@@ -141,7 +145,7 @@ class EncounterRj extends LangkahKirim
             ['label' => 'Pasien', 'nilai' => (string) ($dataKunjunganRj['regName'] ?? '-'), 'ket' => 'No. RM ' . ($dataKunjunganRj['regNo'] ?? '-')],
             ['label' => 'Dokter', 'nilai' => (string) ($dataKunjunganRj['drDesc'] ?? '-')],
             ['label' => 'Waktu mulai (period.start)', 'nilai' => $tanggalKunjunganTeks ?: '(KOSONG — Kirim akan ditolak)',
-             'ket' => $tanggalKunjunganTeks ? 'status arrived (jam pendaftaran); dibekukan di SATUSEHAT begitu Encounter terbentuk' : 'betulkan dulu di pendaftaran'],
+             'ket' => $tanggalKunjunganTeks ? 'status arrived (jam pendaftaran); salah jam sesudah terkirim → dikoreksi lewat Kirim manual' : 'betulkan dulu di pendaftaran'],
             ['label' => 'Masuk ruang periksa (in-progress)', 'nilai' => $jamMasukRuang ?: '(belum ada TaskId4)',
              'ket' => $jamMasukRuang ? 'TaskId4: mulai dilayani poli' : 'dikirim menyusul begitu pasien dipanggil poli'],
             ['label' => 'Kelas kunjungan', 'nilai' => 'AMB (rawat jalan)'],
@@ -216,7 +220,28 @@ class EncounterRj extends LangkahKirim
             $this->sumberDataRj->tanggal($jamMasukRuang, 'Jam masuk ruang periksa (TaskId4)')->toIso8601String()
         );
         $this->startRoomEncounter($konteks->satuSehat('encounterId'), ['startDate' => $mulaiIso, 'locationId' => $ihsPoli]);
-        $konteks->simpan(['encounterInProgress' => true]);
+        $konteks->simpan(['encounterInProgress' => true, 'encounterIsianAwal' => $this->isianAwalRj($konteks->dataKunjungan)]);
+    }
+
+    /**
+     * Isian EMR pembentuk Encounter awal RJ — dicatat saat masuk ruang terkirim, dibandingkan untuk koreksi.
+     * Jam memakai aturan jepit yang sama dengan pengiriman (masuk ruang tak mendahului jam daftar).
+     */
+    protected function isianAwalRj(array $dataKunjunganRj): array
+    {
+        $waktuDatangIso = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan (rj_date)')->toIso8601String();
+        $jamMasukRuang = $this->sumberDataRj->jamMasukRuang($dataKunjunganRj);
+
+        return [
+            'ihsDokter' => $this->sumberDataRj->ihsDokter($dataKunjunganRj),
+            'namaDokter' => (string) ($dataKunjunganRj['drDesc'] ?? ''),
+            'ihsLokasi' => $this->sumberDataRj->ihsPoli($dataKunjunganRj),
+            'namaLokasi' => (string) ($dataKunjunganRj['poliDesc'] ?? ''),
+            'waktuDatang' => $waktuDatangIso,
+            'waktuTriase' => '',
+            'waktuMasukRuang' => $jamMasukRuang === '' ? ''
+                : $this->waktuTerakhir($waktuDatangIso, $this->sumberDataRj->tanggal($jamMasukRuang, 'Jam masuk ruang periksa (TaskId4)')->toIso8601String()),
+        ];
     }
 
     // ───────────────────────────────────────── bantuan ─────────────────────────────────────────

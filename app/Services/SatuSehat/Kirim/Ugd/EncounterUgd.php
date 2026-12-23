@@ -11,6 +11,7 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │               (basedOn, bila ada — BasedOnRujukanMasukTrait)
 // │ Urutan kirim: PERTAMA
 // │ Simpan key  : satusehat.encounterId · encounterTriaged · encounterInProgress · encounterFinished · rujukanIgdId
+// │               · encounterIsianAwal (sidik awal: dokter/jam berubah → koreksi lewat Kirim manual, 2026-12-23)
 // │ Dipakai oleh: kartu umum (jalur UGD)
 // │ Catatan     : dipindah dari kartu Volt ugd/satu-sehat/⚡kirim-encounter (2026-12-20), logika sama:
 // │               arrived (rj_date) → triaged (TTD Screening / jam datang, hanya bila tingkat triase ada) →
@@ -27,6 +28,7 @@ use App\Services\SatuSehat\Kirim\BasedOnRujukanMasukTrait;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
+use App\Services\SatuSehat\Kirim\SidikEncounterAwalTrait;
 use App\Support\IhsPasienSatuSehat;
 use App\Support\TaskIdAntrean;
 use App\Support\Terminologi\C06ObservationKedatanganIgd;
@@ -35,7 +37,7 @@ use App\Support\Terminologi\C06ObservationKedatanganIgd;
 class EncounterUgd extends LangkahKirim
 {
     // EmrRJTrait HANYA untuk RujukanIgdTrait (baca/tulis dokumen RJ asal).
-    use EncounterTrait, RujukanIgdTrait, EmrRJTrait, BasedOnRujukanMasukTrait;
+    use EncounterTrait, RujukanIgdTrait, EmrRJTrait, BasedOnRujukanMasukTrait, SidikEncounterAwalTrait;
 
     /** Kelas layanan IGD — WAJIB di Playbook IGD (serviceClass bertanda *); IGD selalu reguler. */
     protected const KELAS_LAYANAN_IGD = [
@@ -63,7 +65,7 @@ class EncounterUgd extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['encounterId', 'encounterTriaged', 'encounterInProgress', 'encounterFinished', 'encounterSelesaiSidik', 'rujukanIgdId', 'encounterDibatalkan', 'rujukanInternalDicabutId', 'rujukanInternalDicabut'];
+        return ['encounterId', 'encounterTriaged', 'encounterInProgress', 'encounterFinished', 'encounterSelesaiSidik', 'encounterIsianAwal', 'rujukanIgdId', 'encounterDibatalkan', 'rujukanInternalDicabutId', 'rujukanInternalDicabut'];
     }
 
     /** encounter & encounter-selesai sama-sama mengubah Encounter → satu kunci. */
@@ -95,7 +97,9 @@ class EncounterUgd extends LangkahKirim
                     : HasilKirim::peringatan('Encounter UGD sudah terkirim, ' . $hasilTautanRujukanMasuk['pesan']);
             }
 
-            return HasilKirim::sudahTerkirim('Encounter UGD sudah terkirim (sampai in-progress).');
+            // Dokter/jam berubah sesudah terkirim → koreksi lewat Kirim manual (SidikEncounterAwalTrait).
+            return $this->perbaruiEncounterAwal($konteks, (string) $konteks->satuSehat('encounterId'), $this->isianAwalUgd($konteks))
+                ?? HasilKirim::sudahTerkirim('Encounter UGD sudah terkirim (sampai in-progress).');
         }
         if ($hasilTautanRujukanMasuk !== null && !$hasilTautanRujukanMasuk['tertaut']) {
             $peringatanRujukanMasukAwal = $hasilTautanRujukanMasuk['pesan'];
@@ -105,7 +109,7 @@ class EncounterUgd extends LangkahKirim
         $ihsPasien = $this->pastikanIhsPasien($dataKunjunganUgd);
         $ihsDokter = $this->sumberDataUgd->ihsDokter($dataKunjunganUgd) ?: throw new \DomainException('Dokter IHS (dr_uuid) kosong.');
         $ihsLokasiIgd = $this->sumberDataUgd->ihsLokasiIgd();
-        // period.start dibekukan SATUSEHAT begitu Encounter terbentuk — kosong ditolak, bukan diisi jam sekarang.
+        // period.start wajib — kosong ditolak, bukan diisi jam sekarang. Salah jam sesudah terkirim → koreksi manual.
         $tanggalMasukUgd = $this->sumberDataUgd->tanggal((string) ($dataKunjunganUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)');
 
         $catatanTautanRj = '';
@@ -188,7 +192,7 @@ class EncounterUgd extends LangkahKirim
             ['label' => 'Pasien', 'nilai' => (string) ($dataKunjunganUgd['regName'] ?? '-'), 'ket' => 'No. RM ' . ($dataKunjunganUgd['regNo'] ?? '-')],
             ['label' => 'Dokter', 'nilai' => (string) ($dataKunjunganUgd['drDesc'] ?? '-')],
             ['label' => 'Waktu mulai (period.start)', 'nilai' => $tanggalMasukUgdTeks ?: '(KOSONG — Kirim akan ditolak)',
-             'ket' => $tanggalMasukUgdTeks ? 'dibekukan di SATUSEHAT begitu Encounter terbentuk' : 'betulkan dulu di pendaftaran'],
+             'ket' => $tanggalMasukUgdTeks ? 'salah jam sesudah terkirim → dikoreksi lewat Kirim manual' : 'betulkan dulu di pendaftaran'],
             ['label' => 'Triase (triaged)', 'nilai' => ($tingkatTriase !== '' && $jamTriase !== '') ? "{$tingkatTriase} · {$jamTriase}" : '(tidak dikirim)',
              'ket' => ($tingkatTriase !== '' && $jamTriase !== '') ? 'TTD Screening / jam datang' : 'tingkat/jam triase belum diisi (Screening / Pengkajian Perawat)'],
             ['label' => 'Diperiksa dokter (in-progress)', 'nilai' => $jamPeriksaDokter ?: '(belum diisi — pakai jam triase/datang)'],
@@ -315,6 +319,30 @@ class EncounterUgd extends LangkahKirim
             $jamPeriksaDokter !== '' ? $this->sumberDataUgd->tanggal($jamPeriksaDokter, 'Waktu pemeriksaan dokter')->toIso8601String() : '');
         $this->startRoomEncounter((string) $konteks->satuSehat('encounterId'), ['startDate' => $waktuMulaiIso, 'locationId' => $ihsLokasiIgd]);
         $konteks->simpan(['encounterInProgress' => true]);
+        $konteks->simpan(['encounterIsianAwal' => $this->isianAwalUgd($konteks)]);
+    }
+
+    /**
+     * Isian EMR pembentuk Encounter awal UGD — dicatat saat masuk ruang terkirim, dibandingkan untuk koreksi.
+     * Aturan jepit sama dengan pengiriman; jam triase hanya bila status triaged memang terkirim.
+     */
+    protected function isianAwalUgd(KonteksKirim $konteks): array
+    {
+        $dataKunjunganUgd = $konteks->dataKunjungan;
+        $waktuDatangIso = $this->sumberDataUgd->waktuMasukUgd($dataKunjunganUgd)->toIso8601String();
+        $waktuTriaseIso = $konteks->satuSehat('encounterTriaged') ? $this->waktuTerakhir($waktuDatangIso, $this->sumberDataUgd->waktuTriaseUgd($dataKunjunganUgd)) : '';
+        $jamPeriksaDokter = trim((string) ($dataKunjunganUgd['perencanaan']['pengkajianMedis']['waktuPemeriksaan'] ?? ''));
+
+        return [
+            'ihsDokter' => $this->sumberDataUgd->ihsDokter($dataKunjunganUgd),
+            'namaDokter' => (string) ($dataKunjunganUgd['drDesc'] ?? ''),
+            'ihsLokasi' => $this->sumberDataUgd->ihsLokasiIgd(),
+            'namaLokasi' => 'IGD',
+            'waktuDatang' => $waktuDatangIso,
+            'waktuTriase' => $waktuTriaseIso,
+            'waktuMasukRuang' => $this->waktuTerakhir($waktuTriaseIso ?: $waktuDatangIso,
+                $jamPeriksaDokter !== '' ? $this->sumberDataUgd->tanggal($jamPeriksaDokter, 'Waktu pemeriksaan dokter')->toIso8601String() : ''),
+        ];
     }
 
     protected function jamTriase(array $dataKunjunganUgd): string

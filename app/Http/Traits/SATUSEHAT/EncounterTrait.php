@@ -414,6 +414,87 @@ trait EncounterTrait
     }
 
     /**
+     * Koreksi Encounter AWAL yang sudah terkirim (sidik Encounter awal, 2026-12-23): dokter, lokasi, jam datang,
+     * jam triase, jam masuk ruang. Isian lama = yang tercatat waktu terkirim (satusehat.encounterIsianAwal), isian
+     * baru = EMR sekarang. Diganti PER PERAN supaya jam yang kebetulan sama tak ikut tergeser:
+     *   - dokter: participant yang menunjuk dokter lama → dokter baru;
+     *   - lokasi: location yang menunjuk lokasi lama → lokasi baru (periode tetap);
+     *   - jam datang: period.start, status planned/arrived (mulai), planned (akhir), lokasi pertama (mulai);
+     *   - jam triase: status triaged (mulai), arrived (akhir);
+     *   - jam masuk ruang: status in-progress (mulai), arrived/triaged (akhir), lokasi berikutnya (mulai).
+     * Tidak menambah/menghapus entri. Diterima staging 23/12/2026 (ganti dokter, ganti poli, geser period.start).
+     *
+     * @param array{ihsDokter: string, namaDokter: string, ihsLokasi: string, namaLokasi: string, waktuDatang: string, waktuTriase: string, waktuMasukRuang: string} $isianAwalTerkirim
+     * @param array{ihsDokter: string, namaDokter: string, ihsLokasi: string, namaLokasi: string, waktuDatang: string, waktuTriase: string, waktuMasukRuang: string} $isianAwalEmr
+     */
+    public function koreksiAwalEncounter(array $encounter, array $isianAwalTerkirim, array $isianAwalEmr): array
+    {
+        $samaWaktu = function (string $waktuSatu, string $waktuDua): bool {
+            if ($waktuSatu === '' || $waktuDua === '') {
+                return false;
+            }
+            try {
+                return \Carbon\Carbon::parse($waktuSatu)->equalTo(\Carbon\Carbon::parse($waktuDua));
+            } catch (\Throwable) {
+                return false;
+            }
+        };
+        $waktuBerubah = fn(string $kunciWaktu) => ($isianAwalTerkirim[$kunciWaktu] ?? '') !== '' && ($isianAwalEmr[$kunciWaktu] ?? '') !== ''
+            && !$samaWaktu($isianAwalTerkirim[$kunciWaktu], $isianAwalEmr[$kunciWaktu]);
+
+        $ihsDokterLama = (string) ($isianAwalTerkirim['ihsDokter'] ?? '');
+        $ihsDokterBaru = (string) ($isianAwalEmr['ihsDokter'] ?? '');
+        if ($ihsDokterLama !== '' && $ihsDokterBaru !== '' && $ihsDokterLama !== $ihsDokterBaru) {
+            foreach ($encounter['participant'] ?? [] as $urutanPeserta => $pesertaEncounter) {
+                if (($pesertaEncounter['individual']['reference'] ?? '') === "Practitioner/{$ihsDokterLama}") {
+                    $encounter['participant'][$urutanPeserta]['individual'] = ['reference' => "Practitioner/{$ihsDokterBaru}", 'display' => (string) ($isianAwalEmr['namaDokter'] ?? '')];
+                }
+            }
+        }
+
+        $ihsLokasiLama = (string) ($isianAwalTerkirim['ihsLokasi'] ?? '');
+        $ihsLokasiBaru = (string) ($isianAwalEmr['ihsLokasi'] ?? '');
+        if ($ihsLokasiLama !== '' && $ihsLokasiBaru !== '' && $ihsLokasiLama !== $ihsLokasiBaru) {
+            foreach ($encounter['location'] ?? [] as $urutanLokasi => $lokasiEncounter) {
+                if (($lokasiEncounter['location']['reference'] ?? '') === "Location/{$ihsLokasiLama}") {
+                    $encounter['location'][$urutanLokasi]['location'] = ['reference' => "Location/{$ihsLokasiBaru}", 'display' => (string) ($isianAwalEmr['namaLokasi'] ?? '')];
+                }
+            }
+        }
+
+        // [kunci isian, status yang MULAI di jam itu, status yang BERAKHIR di jam itu]
+        foreach ([['waktuDatang', ['planned', 'arrived'], ['planned']], ['waktuTriase', ['triaged'], ['arrived']], ['waktuMasukRuang', ['in-progress'], ['arrived', 'triaged']]] as [$kunciWaktu, $statusMulaiList, $statusAkhirList]) {
+            if (!$waktuBerubah($kunciWaktu)) {
+                continue;
+            }
+            $waktuLama = (string) $isianAwalTerkirim[$kunciWaktu];
+            $waktuBaru = (string) $isianAwalEmr[$kunciWaktu];
+            foreach ($encounter['statusHistory'] ?? [] as $urutanRiwayat => $riwayatStatus) {
+                $statusRiwayat = (string) ($riwayatStatus['status'] ?? '');
+                if (in_array($statusRiwayat, $statusMulaiList, true) && $samaWaktu((string) ($riwayatStatus['period']['start'] ?? ''), $waktuLama)) {
+                    $encounter['statusHistory'][$urutanRiwayat]['period']['start'] = $waktuBaru;
+                }
+                if (in_array($statusRiwayat, $statusAkhirList, true) && $samaWaktu((string) ($riwayatStatus['period']['end'] ?? ''), $waktuLama)) {
+                    $encounter['statusHistory'][$urutanRiwayat]['period']['end'] = $waktuBaru;
+                }
+            }
+            foreach ($encounter['location'] ?? [] as $urutanLokasi => $lokasiEncounter) {
+                $lokasiPertama = $urutanLokasi === array_key_first($encounter['location']);
+                if (($kunciWaktu === 'waktuDatang') === $lokasiPertama && $kunciWaktu !== 'waktuTriase'
+                    && $samaWaktu((string) ($lokasiEncounter['period']['start'] ?? ''), $waktuLama)) {
+                    $encounter['location'][$urutanLokasi]['period']['start'] = $waktuBaru;
+                }
+            }
+            if ($kunciWaktu === 'waktuDatang' && $samaWaktu((string) ($encounter['period']['start'] ?? ''), $waktuLama)) {
+                $encounter['period']['start'] = $waktuBaru;
+            }
+        }
+        unset($encounter['meta']);
+
+        return $encounter;
+    }
+
+    /**
      * Siapkan Encounter untuk di-finish: status, period.end, statusHistory yang lengkap,
      * dan diagnosis. Dipakai bersama RJ/UGD/RI supaya aturannya tak beda-beda.
      *

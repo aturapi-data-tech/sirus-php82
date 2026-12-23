@@ -8,10 +8,11 @@ namespace App\Services\SatuSehat\Kirim\Ri;
 // │ Arah data   : datadaftarri_json (regNo, drId DPJP, entryDate, roomId) · rsmst_rooms.room_uuid ·
 // │               rsmst_trfrooms (riwayat kamar → Encounter.location dibangun ulang utuh, sidik encounterRoomsSidik;
 // │               aturannya di App\Services\TempatTidur\UpdateTtSatuSehat)
-// │ Menunjuk ke : Patient · Practitioner DPJP · Location kamar · ServiceRequest rujukan IGD → RI & rujukan masuk
+// │ Menunjuk ke : Patient · Practitioner DPJP + rawat gabung · Location kamar · ServiceRequest rujukan IGD → RI & rujukan masuk
 // │               antar-RS (basedOn, bila ada — BasedOnRujukanMasukTrait)
 // │ Urutan kirim: PERTAMA
 // │ Simpan key  : satusehat.encounterId · encounterInProgress · encounterRooms · encounterFinished · rujukanRawatInapId
+// │               · encounterDpjpSidik (DPJP Utama → ATND, rawat gabung → SPRF dari Leveling Dokter; SidikDpjpRiTrait)
 // │ Dipakai oleh: kartu umum (jalur RI)
 // │ Catatan     : dipindah dari kartu Volt ri/satu-sehat/⚡kirim-encounter (2026-12-20), logika sama: buat (arrived,
 // │               start = entryDate) → in-progress di kamar pertama → tiap PINDAH KAMAR kamar lama ditutup
@@ -36,7 +37,7 @@ use Carbon\Carbon;
 class EncounterRi extends LangkahKirim
 {
     // EmrUGDTrait HANYA untuk RujukanRawatInapTrait (baca/tulis dokumen UGD asal).
-    use EncounterTrait, RujukanRawatInapTrait, EmrUGDTrait, BasedOnRujukanMasukTrait;
+    use EncounterTrait, RujukanRawatInapTrait, EmrUGDTrait, BasedOnRujukanMasukTrait, SidikDpjpRiTrait;
 
     public function __construct(protected SumberDataRi $sumberDataRi, protected UpdateTtSatuSehat $updateTtSatuSehat) {}
 
@@ -57,7 +58,7 @@ class EncounterRi extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['encounterId', 'encounterInProgress', 'encounterRooms', 'encounterRoomsSidik', 'encounterFinished', 'encounterSelesaiSidik', 'rujukanRawatInapId', 'encounterDibatalkan', 'rujukanInternalDicabutId', 'rujukanInternalDicabut'];
+        return ['encounterId', 'encounterInProgress', 'encounterRooms', 'encounterRoomsSidik', 'encounterFinished', 'encounterSelesaiSidik', 'encounterDpjpSidik', 'rujukanRawatInapId', 'encounterDibatalkan', 'rujukanInternalDicabutId', 'rujukanInternalDicabut'];
     }
 
     /** encounter & encounter-selesai sama-sama mengubah Encounter → satu kunci. */
@@ -73,6 +74,15 @@ class EncounterRi extends LangkahKirim
         if (TaskIdAntrean::waktuTask99($konteks->dataKunjungan) !== '') {
             return $this->batalkanLewatTask99Ri($konteks);
         }
+        // Mode periksa (kartu kuning): hanya DPJP/rawat gabung yang diperiksa lewat kirim(); riwayat kamar & rujukan
+        // diperiksa keadaan(). Berhenti di sini supaya tak ada pencarian IHS / tulis DB apa pun.
+        if ($this->modePeriksaPerubahan) {
+            if ($konteks->satuSehat('encounterId') && $konteks->satuSehat('encounterInProgress')) {
+                $this->perbaruiDpjpRi($konteks, (string) $konteks->satuSehat('encounterId'), false);
+            }
+
+            return HasilKirim::sudahTerkirim('');
+        }
 
         // Pasien rujukan masuk RAWAT INAP dikirim RS perujuk sebelum nomor rujukannya terbit → Encounter terkirim
         // tanpa basedOn. Ditautkan belakangan di sini (kartu kuning "Perlu update" → Kirim) lewat PUT Encounter.
@@ -81,7 +91,11 @@ class EncounterRi extends LangkahKirim
             $hasilTautanRujukanMasuk = $this->tautkanRujukanMasukKeEncounterTerkirim((string) $konteks->satuSehat('encounterId'), $konteks->dataKunjungan,
                 fn(string $serviceRequestId, string $noRujukan) => $this->sumberDataRi->catatRujukanResmi($konteks->noKunjungan, $serviceRequestId, $noRujukan));
         }
+        // DPJP/rawat gabung (Leveling Dokter) berubah sesudah terkirim → PUT participant (manual saja).
+        $hasilDpjp = ($konteks->satuSehat('encounterId') && $konteks->satuSehat('encounterInProgress'))
+            ? $this->perbaruiDpjpRi($konteks, (string) $konteks->satuSehat('encounterId'), false) : null;
         $hasilTautanSaja = fn(string $pesanSudahTerkirim): HasilKirim => match (true) {
+            $hasilDpjp !== null && $hasilTautanRujukanMasuk === null => $hasilDpjp['dikirim'] ? HasilKirim::sukses("Encounter RI: {$hasilDpjp['pesan']}") : HasilKirim::info("{$pesanSudahTerkirim} {$hasilDpjp['pesan']}"),
             $hasilTautanRujukanMasuk === null => HasilKirim::sudahTerkirim($pesanSudahTerkirim),
             $hasilTautanRujukanMasuk['tertaut'] => HasilKirim::sukses('Encounter RI: ' . $hasilTautanRujukanMasuk['pesan'] . '.'),
             default => HasilKirim::peringatan('Encounter RI sudah terkirim, ' . $hasilTautanRujukanMasuk['pesan']),
@@ -99,11 +113,13 @@ class EncounterRi extends LangkahKirim
         $peringatanRujukanMasukAwal = ($hasilTautanRujukanMasuk !== null && !$hasilTautanRujukanMasuk['tertaut']) ? $hasilTautanRujukanMasuk['pesan'] : '';
 
         $ihsPasien = $this->pastikanIhsPasien($dataKunjunganRi);
-        $ihsDpjp = $this->sumberDataRi->ihsDokter($dataKunjunganRi) ?: throw new \DomainException('Dokter (DPJP) IHS Number kosong.');
         $ihsKamar = $this->sumberDataRi->ihsKamar($kamarSekarang)
             ?: throw new \DomainException('Kamar belum punya Location UUID. Daftarkan kamar sebagai Location SATUSEHAT dulu di Master Kamar.');
-        // period.start dibekukan SATUSEHAT begitu Encounter terbentuk — kosong ditolak, bukan diisi jam sekarang.
+        // period.start wajib — kosong ditolak, bukan diisi jam sekarang.
         $tanggalMasukRi = $this->sumberDataRi->tanggal((string) ($dataKunjunganRi['entryDate'] ?? ''), 'Tanggal masuk rawat inap (entry_date)');
+        // DPJP = Leveling Dokter Utama; belum diisi perawat → dokter perujuk (drId) sementara.
+        $dpjpAwal = $this->ihsDpjpAwalRi($dataKunjunganRi, $tanggalMasukRi->toIso8601String());
+        $ihsDpjp = $dpjpAwal['ihs'] ?: throw new \DomainException('Dokter (DPJP) IHS Number kosong.');
 
         $catatanTautanUgd = '';
         $peringatanRujukanMasuk = $peringatanRujukanMasukAwal;
@@ -124,7 +140,7 @@ class EncounterRi extends LangkahKirim
             } else {
                 // Pasien pindahan UGD → basedOn rujukan rawat inap dari Encounter UGD; tidak → Encounter biasa.
                 $tautanRujukanUgd = $this->rujukanRawatInapDariUgd($konteks->noKunjungan, $tanggalMasukRi->toIso8601String(),
-                    $ihsDpjp, (string) ($dataKunjunganRi['drDesc'] ?? ''));
+                    $ihsDpjp, $dpjpAwal['nama']);
                 $catatanTautanUgd = $tautanRujukanUgd['catatan'];
                 if ($tautanRujukanUgd['id'] !== null) {
                     $konteks->simpan(['rujukanRawatInapId' => $tautanRujukanUgd['id']]);
@@ -143,7 +159,7 @@ class EncounterRi extends LangkahKirim
                     'patientId' => $ihsPasien,
                     'patientName' => (string) ($dataKunjunganRi['regName'] ?? ''),
                     'practitionerId' => $ihsDpjp,
-                    'practitionerName' => (string) ($dataKunjunganRi['drDesc'] ?? ''),
+                    'practitionerName' => $dpjpAwal['nama'],
                     'locationId' => $ihsKamar,
                     'class_code' => 'IMP',
                     'startDate' => $tanggalMasukRi->toIso8601String(),
@@ -155,7 +171,8 @@ class EncounterRi extends LangkahKirim
 
         $encounterId = (string) $konteks->satuSehat('encounterId');
         $catatanKamar = '';
-        if (!$konteks->satuSehat('encounterInProgress')) {
+        $baruMasukKamar = !$konteks->satuSehat('encounterInProgress');
+        if ($baruMasukKamar) {
             $this->kirimMasukKamarPertama($konteks, $tanggalMasukRi, $ihsKamar, $kamarSekarang);
         }
         // Pindah kamar / koreksi Administrasi Kamar (hapus lalu entri ulang, ubah tanggal): Encounter.location
@@ -165,8 +182,14 @@ class EncounterRi extends LangkahKirim
             $catatanKamar = ' — riwayat kamar dikirim (' . count($riwayatKamarList) . ' kamar, terakhir ' . ((string) ($dataKunjunganRi['roomDesc'] ?? '') ?: $kamarSekarang) . ')';
         }
 
+        // Encounter baru masuk kamar di kiriman ini → DPJP berikutnya / rawat gabung yang sudah ada langsung dilengkapi.
+        if ($baruMasukKamar) {
+            $hasilDpjp = $this->perbaruiDpjpRi($konteks, $encounterId, true);
+        }
+        $catatanDpjp = $hasilDpjp !== null ? " — {$hasilDpjp['pesan']}" : '';
+
         $tautanUgdBelum = $catatanTautanUgd !== '' && !$konteks->satuSehat('rujukanRawatInapId');
-        $pesanHasilEncounter = "Encounter RI dikirim: {$encounterId}{$catatanPulih}{$catatanKamar}" . ($catatanTautanUgd !== '' ? " — {$catatanTautanUgd}" : '')
+        $pesanHasilEncounter = "Encounter RI dikirim: {$encounterId}{$catatanPulih}{$catatanKamar}{$catatanDpjp}" . ($catatanTautanUgd !== '' ? " — {$catatanTautanUgd}" : '')
             . ($peringatanRujukanMasuk !== '' ? " — {$peringatanRujukanMasuk}" : '');
 
         return ($tautanUgdBelum || $peringatanRujukanMasuk !== '') ? HasilKirim::peringatan($pesanHasilEncounter) : HasilKirim::sukses($pesanHasilEncounter . '.');
@@ -185,13 +208,36 @@ class EncounterRi extends LangkahKirim
 
         return [
             ['label' => 'Pasien', 'nilai' => (string) ($dataKunjunganRi['regName'] ?? '-'), 'ket' => 'No. RM ' . ($dataKunjunganRi['regNo'] ?? '-')],
-            ['label' => 'DPJP', 'nilai' => (string) ($dataKunjunganRi['drDesc'] ?? '-')],
+            ['label' => 'DPJP / rawat gabung', 'nilai' => $this->teksPratinjauDpjpRi($dataKunjunganRi, $tanggalMasukRiTeks),
+             'ket' => 'dari Leveling Dokter (Pengkajian Awal); belum ada DPJP Utama → dokter perujuk sementara'],
             ['label' => 'Waktu mulai (period.start)', 'nilai' => $tanggalMasukRiTeks ?: '(KOSONG — Kirim akan ditolak)',
-             'ket' => $tanggalMasukRiTeks ? 'dibekukan di SATUSEHAT begitu Encounter terbentuk' : 'betulkan dulu di pendaftaran'],
+             'ket' => $tanggalMasukRiTeks ? 'status arrived (tanggal masuk rawat inap)' : 'betulkan dulu di pendaftaran'],
             ['label' => 'Kamar sekarang', 'nilai' => ((string) ($dataKunjunganRi['roomDesc'] ?? '') ?: '-'),
              'ket' => $this->sumberDataRi->ihsKamar($kamarSekarang) !== '' ? 'Location terdaftar' : 'Location UUID kosong — daftarkan di Master Kamar'],
             ['label' => 'Kelas kunjungan', 'nilai' => 'IMP (rawat inap)'],
         ];
+    }
+
+    private function teksPratinjauDpjpRi(array $dataKunjunganRi, string $tanggalMasukRiTeks): string
+    {
+        if ($tanggalMasukRiTeks === '') {
+            return (string) ($dataKunjunganRi['drDesc'] ?? '-');
+        }
+        try {
+            $mulaiRawatIso = $this->sumberDataRi->tanggal($tanggalMasukRiTeks, 'Tanggal masuk rawat inap (entry_date)')->toIso8601String();
+        } catch (\DomainException) {
+            return (string) ($dataKunjunganRi['drDesc'] ?? '-');
+        }
+        ['pesertaList' => $pesertaList, 'dokterTanpaIhsList' => $dokterTanpaIhsList] = $this->pesertaEncounterRi($dataKunjunganRi, $mulaiRawatIso);
+
+        return ($pesertaList === [] ? '-' : $this->teksPesertaRi($pesertaList))
+            . ($dokterTanpaIhsList === [] ? '' : ' (belum ber-IHS: ' . implode(', ', $dokterTanpaIhsList) . ')');
+    }
+
+    /** Ber-sidik: DPJP/rawat gabung berubah sesudah terkirim → kartu kuning "Kirim Update" (SidikDpjpRiTrait). */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
     }
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
