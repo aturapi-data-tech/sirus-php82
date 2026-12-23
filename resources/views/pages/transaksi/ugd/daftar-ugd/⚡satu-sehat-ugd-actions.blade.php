@@ -1,8 +1,7 @@
 <?php
 // Komponen Modal Satu Sehat UGD — pola sama satu-sehat-rj-actions.
 // Trigger dari parent: dispatch event 'daftar-ugd.satu-sehat.open' dengan rjNo (= rj_no ugdhdrs).
-// CATATAN UGD (beda dari RJ): Encounter class EMER, tanpa poli (lokasi via env/DB),
-//   anamnesa tanpa SNOMED → tidak ada kartu Chief Complaint & Allergy.
+// CATATAN UGD (beda dari RJ): Encounter class EMER, tanpa poli (lokasi via env/DB), ada kartu Kedatangan & Triase.
 
 use Livewire\Component;
 use Livewire\Attributes\Authorize;
@@ -23,18 +22,18 @@ new class extends Component {
      *   - encounter WAJIB pertama; semua resource lain menunjuk padanya;
      *   - medication-dispense butuh medication-request sudah terkirim (ia
      *     menautkan penyerahan ke resep lewat id yang tersimpan);
-     *   - encounter-selesai butuh condition (SATUSEHAT mewajibkan
-     *     Encounter.diagnosis saat finish, RuleNumber 10457);
-     *   - resume-medis paling akhir, sesudah encounter finished dan sesudah semua
-     *     resource yang dirangkumnya ada.
      * Mengubah urutan di sini berarti mengubah perilaku kirim, bukan tata letak.
+     *
+     * Finish Encounter (encounter-selesai) & Resume Medis SENGAJA TIDAK ikut — seragam RJ/UGD/RI (keputusan user
+     * 2026-12-23, mengikuti RJ 2026-12-19): petugas menutupnya lewat kartu penutup di bawah grid setelah layanan
+     * benar-benar selesai (Finish dulu — butuh diagnosa, RuleNumber 10457 — baru Resume).
      */
     private const URUTAN_KIRIM = [
         'encounter', 'kedatangan', 'condition', 'observation', 'head-to-toe', 'persalinan', 'bayi-baru-lahir', 'procedure', 'medication-request',
         'chief-complaint', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan',
         'riwayat-perjalanan', 'allergy', 'medication-dispense', 'pemberian-obat', 'lab', 'radiologi', 'laporan-operasi',
         'clinical-impression', 'penilaian', 'nyeri-kesadaran', 'status-psikologis', 'telaah-resep',
-        'rencana-rawat', 'asuhan-keperawatan', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'perencanaan-pulang', 'kondisi-pulang', 'smpk', 'encounter-selesai', 'resume-medis',
+        'rencana-rawat', 'asuhan-keperawatan', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'perencanaan-pulang', 'kondisi-pulang', 'smpk',
     ];
 
     /**
@@ -218,7 +217,7 @@ new class extends Component {
                 &mdash; RM: {{ $regNoPasien ?: '-' }}
                 &mdash; UGD: {{ $rjNo ?? '-' }}
             </x-modul-dokumen.header>
-            {{-- KIRIM SEMUA — menjalankan langkah 1..14 berurutan, satu per putaran.
+            {{-- KIRIM SEMUA — menjalankan seluruh langkah URUTAN_KIRIM berurutan, satu per putaran.
                  Sengaja TIDAK memakai orkestrator lama KirimRawatJalanTrait (583 baris,
                  tak dipakai siapa pun): ia salinan logika terpisah yang tidak ikut
                  menerima perbaikan pemulihan duplikat, penyimpanan hasil parsial,
@@ -243,7 +242,7 @@ new class extends Component {
                 @else
                     <x-confirm-button variant="primary" action="kirimSemua()"
                         title="Kirim semua langkah ke SATUSEHAT?"
-                        message="Semua langkah dijalankan berurutan mulai dari Encounter. Langkah yang datanya belum lengkap akan ditolak dan dilewati — rantai tetap lanjut. Kiriman yang sudah berangkat TIDAK bisa dibatalkan."
+                        message="Semua langkah dijalankan berurutan mulai dari Encounter. Langkah yang datanya belum lengkap akan ditolak dan dilewati — rantai tetap lanjut. Finish Encounter & Resume Medis TIDAK ikut — tekan tombolnya sendiri di bawah setelah layanan selesai. Kiriman yang sudah berangkat TIDAK bisa dibatalkan."
                         confirmText="Ya, Kirim Semua"
                         wire:key="kirim-semua-ugd-{{ $rjNo ?? 'none' }}">
                         <span class="inline-flex items-center gap-1.5">
@@ -254,7 +253,7 @@ new class extends Component {
                 @endif
             </div>
 
-            {{-- BODY — SFC self-contained (UGD: tanpa Chief Complaint & Allergy, anamnesa tanpa SNOMED) --}}
+            {{-- BODY — kartu umum per langkah (grid bernomor) + baris penutup --}}
             <div class="relative flex-1 px-6 py-6 overflow-y-auto bg-surface-soft/70 dark:bg-gray-950/20">
 
                 {{-- PENGHALANG selama Kirim Semua berjalan. Tiap langkah menunggu jawaban
@@ -279,10 +278,10 @@ new class extends Component {
                             wire:key="ss-{{ $langkah }}-ugd-{{ $rjNo ?? 'none' }}" />
                     @endforeach
 
-                    {{-- Resume medis dikirim SESUDAH encounter finished (playbook IGD),
-                         jadi kartunya paling bawah. Susunan section IGD beda dari RJ. --}}
+                    {{-- Dua kartu penutup melebar SATU BARIS PENUH (seragam RJ/UGD/RI): Finish dulu, baru Resume
+                         (playbook IGD: resume sesudah encounter finished). MANUAL saja: tidak ikut Kirim Semua
+                         maupun antrean otomatis. --}}
                     <div class="md:col-span-2 xl:col-span-3 space-y-3">
-                        {{-- Penutup: status encounter jadi finished. Di UGD tetap ikut Kirim Semua (perilaku lama UGD). --}}
                         <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="UGD" langkah="encounter-selesai" :noKunjungan="$rjNo"
                             wire:key="ss-encounter-selesai-ugd-{{ $rjNo ?? 'none' }}" />
                         <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="UGD" langkah="resume-medis" nomorUrut="25" :noKunjungan="$rjNo"

@@ -20,14 +20,10 @@ new class extends Component {
      * URUTAN KANONIK "Kirim Semua". Bukan sekadar urutan tampilan — ada
      * ketergantungan keras di dalamnya:
      *   - encounter WAJIB pertama; semua resource lain menunjuk padanya;
-     *   - episode dibuat sesudah encounter, karena ia merujuk encounter itu;
-     *   - medication-dispense butuh medication-request sudah terkirim;
-     *   - encounter-selesai butuh condition (SATUSEHAT mewajibkan
-     *     Encounter.diagnosis saat finish, RuleNumber 10457);
-     *   - episode-selesai PALING AKHIR: episode membungkus seluruh masa rawat,
-     *     jadi ia baru ditutup setelah encounter-nya sendiri ditutup;
-     *   - resume-medis sesudah keduanya: Composition merangkum resource yang sudah terkirim dan
-     *     dikirim sesudah kunjungan ditutup.
+     *   - medication-dispense butuh medication-request sudah terkirim.
+     * Kartu penutup (KARTU_PENUTUP) SENGAJA TIDAK ikut — seragam RJ/UGD/RI (keputusan user 2026-12-23): Finish
+     * Encounter (butuh diagnosa, RuleNumber 10457) → Selesaikan Episode (hanya episode LAMA; RI biasa tak lagi
+     * mengirim EpisodeOfCare) → Resume Medis, ditekan petugas sesudah pasien pulang.
      * chief-complaint & allergy kini aktif (kodenya diisi di layar Coding SATUSEHAT RI, node
      * kodingSatuSehat) — dulu dimatikan menunggu LOV SNOMED di Pengkajian Dokter.
      */
@@ -38,8 +34,10 @@ new class extends Component {
         'observasi-lanjutan', 'lab', 'radiologi', 'cppt', 'penilaian', 'status-psikologis', 'diet',
         'edukasi', 'perencanaan-pulang', 'prognosis', 'rencana-tindak-lanjut', 'kondisi-pulang',
         'persalinan', 'bayi-baru-lahir', 'smpk',
-        'encounter-selesai', 'episode-selesai', 'resume-medis',
     ];
+
+    /** Baris penutup di bawah grid, berurutan. Kartu tanpa nomor = ikon Finish (seperti RJ/UGD). */
+    public const KARTU_PENUTUP = ['encounter-selesai', 'episode-selesai', 'resume-medis'];
 
 
     /** Sisa langkah yang belum dijalankan; kosong = tidak ada rantai berjalan. */
@@ -211,7 +209,7 @@ new class extends Component {
                     &mdash; Kamar: {{ $roomDesc }}
                 @endif
             </x-modul-dokumen.header>
-            {{-- KIRIM SEMUA — menjalankan langkah 1..15 berurutan, satu per putaran.
+            {{-- KIRIM SEMUA — menjalankan seluruh langkah URUTAN_KIRIM berurutan, satu per putaran.
                  Sengaja TIDAK memakai orkestrator lama KirimRawatJalanTrait (583 baris,
                  tak dipakai siapa pun): ia salinan logika terpisah yang tidak ikut
                  menerima perbaikan pemulihan duplikat, penyimpanan hasil parsial,
@@ -236,7 +234,7 @@ new class extends Component {
                 @else
                     <x-confirm-button variant="primary" action="kirimSemua()"
                         title="Kirim semua langkah ke SATUSEHAT?"
-                        message="Semua langkah dijalankan berurutan mulai dari Encounter, ditutup Finish Encounter, Finish Episode, lalu Resume Medis. Langkah yang datanya belum lengkap akan ditolak dan dilewati — rantai tetap lanjut. Kiriman yang sudah berangkat TIDAK bisa dibatalkan."
+                        message="Semua langkah dijalankan berurutan mulai dari Encounter. Langkah yang datanya belum lengkap akan ditolak dan dilewati — rantai tetap lanjut. Finish Encounter & Resume Medis TIDAK ikut — tekan tombolnya sendiri di bawah setelah layanan selesai. Kiriman yang sudah berangkat TIDAK bisa dibatalkan."
                         confirmText="Ya, Kirim Semua"
                         wire:key="kirim-semua-ri-{{ $riHdrNo ?? 'none' }}">
                         <span class="inline-flex items-center gap-1.5">
@@ -247,7 +245,7 @@ new class extends Component {
                 @endif
             </div>
 
-            {{-- BODY — SFC self-contained per resource --}}
+            {{-- BODY — kartu umum per langkah (grid bernomor) + baris penutup --}}
             <div class="relative flex-1 px-6 py-6 overflow-y-auto bg-surface-soft/70 dark:bg-gray-950/20">
 
                 {{-- PENGHALANG selama Kirim Semua berjalan. Tiap langkah menunggu jawaban
@@ -267,13 +265,22 @@ new class extends Component {
                      yang pratinjaunya dibuka memanjang sendiri, tidak ikut menarik tinggi
                      tetangga sebarisnya. --}}
                 <div class="grid items-start max-w-7xl gap-3 mx-auto grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                    {{-- Kartu umum per langkah, urutan = Kirim Semua. Resume medis (paling akhir) selebar grid. --}}
-                    @foreach ($this::URUTAN_KIRIM as $langkahKirim)
-                        <div @class(['md:col-span-2 xl:col-span-3' => $langkahKirim === 'resume-medis'])>
-                            <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RI" :langkah="$langkahKirim" :noKunjungan="$riHdrNo"
-                                wire:key="ss-{{ $langkahKirim }}-ri-{{ $riHdrNo ?? 'none' }}" />
-                        </div>
+                    {{-- Kartu umum per langkah, urutan & nomor = Kirim Semua. --}}
+                    @foreach ($this::URUTAN_KIRIM as $indeksLangkah => $langkahKirim)
+                        <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RI" :langkah="$langkahKirim" :nomorUrut="(string) ($indeksLangkah + 1)" :noKunjungan="$riHdrNo"
+                            wire:key="ss-{{ $langkahKirim }}-ri-{{ $riHdrNo ?? 'none' }}" />
                     @endforeach
+
+                    {{-- Kartu penutup melebar SATU BARIS PENUH (seragam RJ/UGD): Finish Encounter → Selesaikan
+                         Episode (hanya tampil bila episode lama ada) → Resume Medis. MANUAL saja: tidak ikut Kirim
+                         Semua maupun antrean otomatis. Resume bernomor terakhir, seperti RJ/UGD. --}}
+                    <div class="md:col-span-2 xl:col-span-3 space-y-3">
+                        @foreach ($this::KARTU_PENUTUP as $langkahPenutup)
+                            <livewire:pages::transaksi.satu-sehat.kartu-kirim jalur="RI" :langkah="$langkahPenutup"
+                                :nomorUrut="$langkahPenutup === 'resume-medis' ? (string) (count($this::URUTAN_KIRIM) + 1) : ''" :noKunjungan="$riHdrNo"
+                                wire:key="ss-{{ $langkahPenutup }}-ri-{{ $riHdrNo ?? 'none' }}" />
+                        @endforeach
+                    </div>
                 </div>
             </div>
         </div>

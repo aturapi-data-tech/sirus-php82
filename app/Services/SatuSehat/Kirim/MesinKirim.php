@@ -35,6 +35,7 @@ final class MesinKirim
 
         try {
             $langkah->siapkan();
+            $langkah->tandaiKirimManual($kirimManual);
             $konteks = $this->konteks($jalur, $langkah, $noKunjungan, $kirimManual);
             $hasilKirim = $this->ditahanTask99($jalur, $langkah, $konteks)
                 ? HasilKirim::dilewati('Kunjungan dibatalkan (Task 99) — tidak dikirim ke SATUSEHAT.')
@@ -86,6 +87,15 @@ final class MesinKirim
                     labelTombol: 'Kirim Update',
                     catatanList: [...$keadaan->catatanList, KeadaanKartu::catatan($perubahan['teks'], 'peringatan')],
                     perluUpdate: true,
+                );
+            } elseif (($perubahan['tanpaSidik'] ?? 0) > 0) {
+                // Terkirim sebelum fitur sidik: isi di SATUSEHAT tak diketahui → pengingat (abu-abu, bukan kuning).
+                $keadaan = new KeadaanKartu(
+                    tampil: $keadaan->tampil,
+                    terkirim: $keadaan->terkirim,
+                    bisaDikirim: $keadaan->bisaDikirim,
+                    labelTombol: $keadaan->labelTombol,
+                    catatanList: [...$keadaan->catatanList, KeadaanKartu::catatan("{$perubahan['tanpaSidik']} item terkirim sebelum ada sidik — tekan Kirim untuk menyamakan dengan EMR.", 'biasa')],
                 );
             }
         }

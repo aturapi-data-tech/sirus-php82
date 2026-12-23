@@ -17,7 +17,7 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │               sudah terkirim tak dikirim ulang, yang gagal dilaporkan tanpa menghanguskan yang berhasil; P0
 // │               (meninggal saat tiba) tak punya padanan CTAS → tidak dikirim, dilaporkan di pratinjau. Tambahan
 // │               model langkah: sidik per jenis → isi berubah sesudah terkirim = PUT ke id lama ("Kirim Update");
-// │               jenis terkirim sebelum ada sidik hanya dicatat sidiknya (patokan), tidak di-PUT.
+// │               jenis terkirim sebelum ada sidik: kiriman manual PUT isi sekarang, otomatis dibiarkan.
 // └─────────────────────────────────────────────────────────────────────────
 
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
@@ -103,9 +103,8 @@ class KedatanganUgd extends LangkahKirim
                 if (($sidikPerJenis[$jenisKedatangan] ?? '') === $sidikJenis) {
                     continue;
                 }
-                if (!isset($sidikPerJenis[$jenisKedatangan])) {
-                    $sidikPerJenis[$jenisKedatangan] = $sidikJenis; // terkirim sebelum ada sidik: patokan awal, tanpa PUT
-                    continue;
+                if (!isset($sidikPerJenis[$jenisKedatangan]) && !$this->samakanItemTanpaSidik()) {
+                    continue;   // terkirim sebelum ada sidik: hanya kiriman manual yang menyamakannya (PUT)
                 }
             }
             if ($this->modePeriksaPerubahan) {

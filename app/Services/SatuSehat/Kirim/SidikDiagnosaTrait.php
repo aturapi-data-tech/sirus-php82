@@ -28,6 +28,8 @@ trait SidikDiagnosaTrait
                 $jumlahDiagnosaBaru++;
             } elseif ($sidikDiagnosaTerkirim !== '' && $sidikDiagnosaTerkirim !== $this->sidik($payloadDiagnosa)) {
                 $jumlahDiagnosaBerubah++;
+            } elseif ($sidikDiagnosaTerkirim === '') {
+                $this->jumlahItemTanpaSidik++;   // terkirim sebelum ada sidik → catatan abu-abu kartu
             }
         }
         $this->laporPemeriksaan($jumlahDiagnosaBaru, $jumlahDiagnosaBerubah);

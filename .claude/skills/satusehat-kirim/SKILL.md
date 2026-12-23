@@ -90,6 +90,13 @@ Aturan wajib:
   DPJP menutup ATND lama di tglEntry), RawatGabung → SPRF. Belum ada Utama → perujuk sementara. Sidik
   `encounterDpjpSidik`; berubah → kartu kuning, kirim manual (kiriman pertama Encounter langsung lengkap). Dokter tanpa
   IHS dilewati. Staging: 2 ATND (satu ber-end) + SPRF DITERIMA.
+- **Item terkirim tanpa sidik** (dikirim sebelum fitur sidik, 2026-12-23): `LangkahKirim::samakanItemTanpaSidik()` —
+  kiriman MANUAL (Kirim, Kirim Semua, Monitoring; `MesinKirim` memanggil `tandaiKirimManual`) PUT isi EMR sekarang ke id
+  lama sekali lalu mencatat sidik; antrean otomatis & periksa kartu membiarkannya TANPA mencatat patokan. Dipakai
+  `kirimPerItem`, `kirimSatuResourceBerSidik`, HeadToToe/RiwayatPenyakit RJ/UGD/RI, KedatanganUgd. Lab/Radiologi/Encounter
+  awal-selesai/DPJP masih pola patokan lama. Kasus pemicu: triase UGD P3 terkirim lalu diubah P2.
+- **Kirim Semua seragam RJ/UGD/RI** (2026-12-23): grid bernomor + baris penutup selebar layar di bawah (Finish
+  Encounter → [RI: Selesaikan Episode lama] → Resume). Finish & Resume TIDAK ikut Kirim Semua di ketiga jalur.
 - **EpisodeOfCare RI DIHENTIKAN** (2026-12-23): playbook RI menjadikan `Encounter.episodeOfCare` opsional; EoC untuk
   modul tematik jangka panjang (ANC/PNC/TB/HIV/registri, type Kemkes, siklus GET → PATCH). Dulu 1 rawat inap = 1 EoC
   type `hacc` (HL7 Home and Community Care) → episode active yang lupa ditutup menolak rawat inap berikutnya (10109).
