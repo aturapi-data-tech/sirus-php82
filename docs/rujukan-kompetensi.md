@@ -664,9 +664,11 @@ Tujuan: membuka RS strata di atasnya bila kapasitas RS sesuai kebutuhan sudah me
   Postman V30062026 Rawat Darurat masih memuat TK000562. Daftar & saran diambil dari API lewat `App\Support\RujukanKelompokLayanan` (per diagnosa;
   tak terpetakan → 400 "Data tidak ditemukan" → daftar lengkap `/Referensi/kelompoklayanan`, pilih manual).
 - **Dev 30/11/26: `/Referensi/*` sudah 200** dengan header standar VClaim. Bentuk: `response.list[{id, nama}]`.
-- **Nomor BPJS ≠ kode/urutan SATUSEHAT** (BPJS 2 = Kulit, Playbook 2 = Paru; BPJS 12 = Paru, 24 = Mata).
-  Panel FHIR menerjemahkan lewat `RujukanKompetensiOptions::KODE_SATUSEHAT_DARI_ID_BPJS` (dipasangkan via nama,
-  30/11/26) — jangan kirim ID BPJS sebagai kode TK. Kelompok BPJS baru di luar jembatan = tak disarankan, bukan ditebak.
+- **Nomor kelompok BPJS bisa berganti.** Dev 30/11/26: 2 = Kulit, 18 = Uronefro; dev 23/12/26: 2 = Paru, 3 = Uronefro
+  (kini sama dengan urutan Playbook). **Nomor produksi belum dicek.** Panel FHIR menerjemahkan lewat
+  `RujukanKompetensiOptions::KODE_SATUSEHAT_DARI_ID_BPJS`; nomor DAN nama dari BPJS harus
+  sama dengan tabel itu. Beda = tidak diisi, panel menampilkan "Nomor kelompok BPJS berubah" → edit tabelnya dari
+  `/Referensi/kelompoklayanan`.
 - Riwayat: 16/11 masih OPSIONAL; 401 di bawah ini sudah tak terjadi per 30/11.
 - **Dev 16/11/26: `/Referensi/*` membalas 401 "Missing authentication headers"** — terbukti karena header `X-Authorization` (gaya PCare) wajib: dikirim kosong → "Authorization tidak valid.". Header yang sama
   sukses di `/Rujukan/GetSpesialistik`. Postman memakai header `X-Authorization` (gaya PCare) — perlu dikonfirmasi
