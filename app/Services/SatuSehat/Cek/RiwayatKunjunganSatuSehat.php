@@ -261,11 +261,20 @@ class RiwayatKunjunganSatuSehat
             $kodeLoinc = (string) ($resource['code']['coding'][0]['code'] ?? '');
             $labelObservation = self::LABEL_TANDA_VITAL[$kodeLoinc] ?? $this->teksKode($resource['code'] ?? [], false);
             $nilaiKomponenList = [];
+            $angkaTekananPerKode = [];
             foreach ((array) ($resource['component'] ?? []) as $komponen) {
                 $nilaiKomponen = $this->nilaiValue($komponen);
+                $kodeKomponen = (string) ($komponen['code']['coding'][0]['code'] ?? '');
+                if (in_array($kodeKomponen, ['8480-6', '8462-4'], true) && isset($komponen['valueQuantity']['value'])) {
+                    $angkaTekananPerKode[$kodeKomponen] = (int) $komponen['valueQuantity']['value'];
+                }
                 if ($nilaiKomponen !== '') {
                     $nilaiKomponenList[] = $this->teksKode($komponen['code'] ?? []) . ': ' . $nilaiKomponen;
                 }
+            }
+            // Panel tekanan darah (mis. LOINC 85354-9): sistolik/diastolik ada di component → satu baris seperti SSRME.
+            if (isset($angkaTekananPerKode['8480-6'], $angkaTekananPerKode['8462-4'])) {
+                return ['Tekanan Darah', $angkaTekananPerKode['8480-6'] . '/' . $angkaTekananPerKode['8462-4'] . ' mmHg', ''];
             }
 
             return [$labelObservation, $this->nilaiValue($resource), implode(' · ', $nilaiKomponenList)];
