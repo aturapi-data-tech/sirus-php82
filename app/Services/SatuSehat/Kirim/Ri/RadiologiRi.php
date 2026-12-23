@@ -74,6 +74,12 @@ class RadiologiRi extends LangkahKirim
         return 'Permintaan, hasil bacaan, dan foto (kalau ada).';
     }
 
+    /** Ber-sidik per order (koreksi bacaan/dokter = PUT); kartu kuning menghitung order yang akan dikirim/dikoreksi. */
+    protected function bisaPeriksaPerubahan(): bool
+    {
+        return true;
+    }
+
     public function keyMilik(): array
     {
         return [...self::KEY_ID_LIST, 'radImagingStudyIds', 'radKirim'];
@@ -141,6 +147,16 @@ class RadiologiRi extends LangkahKirim
         $takTerpetakan = 0;             // record lama yang id-nya tak ketemu saat dipulihkan
         $dikoreksi = 0;                 // order terkirim yang bacaannya / dokternya berubah (Buka Kunci → TTD-E ulang) → PUT
         $dibatalkan = 0;                // order terhapus yang laporannya dicabut dari SATUSEHAT putaran ini
+        // Mode periksa perubahan (kartu kuning): order yang AKAN dikirim/dikoreksi/dibatalkan hanya dihitung, tanpa HTTP.
+        $jumlahOrderBaruPeriksa = 0;
+        $jumlahOrderBerubahPeriksa = 0;
+        if ($this->modePeriksaPerubahan && $pulihkan) {
+            throw new \RuntimeException('Indeks kirim radiologi lama perlu dipulihkan lewat SATUSEHAT — tidak bisa diperiksa tanpa HTTP.');
+        }
+        if ($this->modePeriksaPerubahan) {
+            $jumlahOrderBerubahPeriksa += count($orderBatalList);
+            $orderBatalList = [];
+        }
 
         try {
             // 0) Pembatalan: DR & Observation → entered-in-error, SR → revoked. ImagingStudy TIDAK bisa dibatalkan
@@ -221,6 +237,10 @@ class RadiologiRi extends LangkahKirim
                 if ($this->orderTuntas($indeksKirimRadiologi, $kunciOrder, $bagianWajib) && ($sidikOrderRadiologiTerkirim === null || $sidikOrderRadiologiTerkirim === $sidikSekarang)) {
                     $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;
                     $jumlahTuntas++;
+                    continue;
+                }
+                if ($this->modePeriksaPerubahan) {
+                    filled($this->idKirim($indeksKirimRadiologi, $kunciOrder, 'sr')) ? $jumlahOrderBerubahPeriksa++ : $jumlahOrderBaruPeriksa++;
                     continue;
                 }
                 $orderDikoreksi = false;
@@ -375,6 +395,10 @@ class RadiologiRi extends LangkahKirim
             } catch (\Throwable) {
             }
             throw $exception;
+        }
+
+        if ($this->modePeriksaPerubahan) {
+            $this->laporPemeriksaan($jumlahOrderBaruPeriksa, $jumlahOrderBerubahPeriksa);
         }
 
         // Selalu disimpan (indeks juga) — record lama tak perlu dipulihkan lagi.

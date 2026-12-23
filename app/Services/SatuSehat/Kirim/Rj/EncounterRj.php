@@ -49,7 +49,7 @@ class EncounterRj extends LangkahKirim
 
     public function keyMilik(): array
     {
-        return ['encounterId', 'encounterInProgress', 'encounterFinished', 'statusPasienBaruLama', 'encounterDibatalkan'];
+        return ['encounterId', 'encounterInProgress', 'encounterFinished', 'statusPasienBaruLama', 'encounterDibatalkan', 'encounterSelesaiSidik'];
     }
 
     /** encounter & encounter-selesai sama-sama mengubah Encounter → satu kunci. */

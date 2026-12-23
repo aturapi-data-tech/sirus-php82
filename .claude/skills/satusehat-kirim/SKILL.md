@@ -70,6 +70,12 @@ Aturan wajib:
   yang sama (`conditionSidikPerKode`, RJ teks-saja `conditionTeksSidik`); urutan kode EMR (primer dulu, UGD ikut diurutkan)
   berubah → `conditionIds` disusun ulang + Encounter finished di-PUT `susunDiagnosisEncounter` (`conditionUrutanKode`).
   Kode yang dihapus/diganti TIDAK dibatalkan (Condition lama tetap aktif) — menunggu PR pembatalan.
+- **Encounter selesai** (2026-12-23, `SidikEncounterSelesaiTrait`, RJ/UGD/RI): sidik jam selesai (task 5/7, Jam
+  Datang UGD tujuan, RI exitDate) + cara keluar → `encounterSelesaiSidik`. Berubah sesudah finished → GET, 
+  `EncounterTrait::koreksiSelesaiEncounter` (period.end, entri statusHistory finished + akhir status sebelumnya,
+  lokasi/classHistory yang berakhir di jam lama; TIDAK menambah entri) + dischargeDisposition → PUT. diagnosis tak disentuh.
+- **Lab/Radiologi** kartu kuning (2026-12-23): mode periksa menghitung paket/order yang akan dikirim, dikoreksi
+  (sidik/Dokter PJ) atau dibatalkan, lalu `continue` sebelum HTTP; indeks lama yang perlu dipulihkan → tak bisa dipastikan.
   Pemicu antrean: TTD Dokter → `condition` (dulu TaskId5, dipindah 2026-12-20 = sama dgn UGD); tambah ICD-10 di EMR
   Diagnosa → `condition` ditunda 180 dtk. TaskId5 tidak memicu SATUSEHAT apa pun.
 - **Finish Encounter & SOAP TIDAK otomatis** (keputusan user 2026-12-19): pasien tanpa obat selesai di task 5, dengan obat

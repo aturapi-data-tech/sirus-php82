@@ -19,11 +19,14 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\SidikEncounterSelesaiTrait;
 use App\Support\Terminologi\B02EncounterDischargeDisposition;
 
 /** Selesaikan Encounter UGD. Turunan EncounterUgd: memakai kunci, key, triase & masuk ruang yang sama. */
 class EncounterSelesaiUgd extends EncounterUgd
 {
+    use SidikEncounterSelesaiTrait;
+
     public function nama(): string
     {
         return 'encounter-selesai';
@@ -46,7 +49,15 @@ class EncounterSelesaiUgd extends EncounterUgd
             throw new \DomainException('Encounter belum dibuat.');
         }
         if ($konteks->satuSehat('encounterFinished')) {
-            return HasilKirim::sudahTerkirim('Encounter sudah finished.');
+            // Sudah finished: jam selesai / cara keluar yang dikoreksi di EMR dikirim ulang (sidik).
+            $waktuSelesaiTerkini = $this->waktuSelesai($konteks->dataKunjungan);
+            if ($waktuSelesaiTerkini === '') {
+                return HasilKirim::sudahTerkirim('Encounter sudah finished.');
+            }
+
+            return $this->perbaruiEncounterSelesai($konteks, $encounterId, $waktuSelesaiTerkini,
+                $this->sumberDataUgd->tanggal($waktuSelesaiTerkini, 'Jam selesai layanan')->toIso8601String(),
+                $this->caraKeluar($konteks->dataKunjungan));
         }
         $dataKunjunganUgd = $konteks->dataKunjungan;
         $waktuSelesai = $this->waktuSelesai($dataKunjunganUgd);
@@ -106,7 +117,7 @@ class EncounterSelesaiUgd extends EncounterUgd
             $encounterUgdTersimpan['hospitalization']['dischargeDisposition'] = $caraKeluar;
         }
         $this->makeRequest('put', "Encounter/{$encounterId}", $encounterUgdTersimpan);
-        $konteks->simpan(['encounterFinished' => true]);
+        $konteks->simpan(['encounterFinished' => true, 'encounterSelesaiSidik' => $this->sidikIsianSelesai($waktuSelesai, $caraKeluar)]);
 
         if ($caraKeluar === null) {
             return HasilKirim::peringatan('Encounter finished, tapi TANPA cara keluar: Tindak Lanjut di Perencanaan belum diisi.' . $catatanMasukRuang . $catatanRujukanMasuk);
