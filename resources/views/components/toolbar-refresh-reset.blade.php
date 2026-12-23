@@ -2,7 +2,8 @@
     // Label kolom di atas group (mis. "Aksi") — null/'' = tanpa label (default),
     // untuk toolbar yang elemen kanannya tidak berlabel.
     'label' => '',
-    // Nama method Livewire untuk reset filter di komponen pemakai.
+    // Nama method Livewire untuk reset filter di komponen pemakai. "" = tanpa tombol Reset
+    // (halaman tanpa filter, mis. Cek di SATUSEHAT).
     'resetAction' => 'resetFilters',
     // Aksi tombol Refresh. Default $refresh (render ulang, cukup untuk list yang
     // di-query di #[Computed]). Isi nama method bila datanya DISIMPAN di properti
@@ -18,7 +19,9 @@
      • Reset   = panggil $resetAction — kembalikan semua filter ke kondisi awal
        (ikon panah balik).
      Tinggi selaras x-primary-button (py-2.5 text-sm). Pola pemakaian sama
-     dengan x-now-button: drop-in, atribut pass-through ke wrapper. --}}
+     dengan x-now-button: drop-in, atribut pass-through ke wrapper.
+     Slot (opsional) = tombol tambahan di AWAL group, gaya sama (mis. toggle Detail teknis);
+     pemakaian self-closing tidak berubah. --}}
 <div {{ $attributes->class(['w-auto']) }}>
     @if (!empty($label))
         <x-input-label :value="$label" />
@@ -28,6 +31,7 @@
             'inline-flex items-stretch overflow-hidden bg-canvas border border-hairline divide-x divide-hairline rounded-lg shadow-sm dark:bg-gray-900 dark:border-gray-600 dark:divide-gray-600',
             'mt-1' => !empty($label),
         ])>
+        {{ $slot }}
         <button type="button" wire:click="{{ $refreshAction }}" title="Muat ulang data tanpa mengubah filter"
             wire:loading.attr="disabled" wire:target="{{ $refreshAction }}"
             @class([
@@ -43,6 +47,7 @@
             @unless ($iconOnly) Refresh @endunless
         </button>
 
+        @if (filled($resetAction))
         <button type="button" wire:click="{{ $resetAction }}" title="Kembalikan semua filter ke kondisi awal"
             @class([
                 'inline-flex items-center gap-1.5 py-2.5 text-sm font-medium text-gray-600 transition-colors duration-150 hover:bg-gray-100 focus:outline-none focus:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800',
@@ -55,5 +60,6 @@
             </svg>
             @unless ($iconOnly) Reset @endunless
         </button>
+        @endif
     </div>
 </div>

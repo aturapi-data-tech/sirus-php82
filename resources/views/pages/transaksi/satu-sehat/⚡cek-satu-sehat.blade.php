@@ -89,7 +89,11 @@ new class extends Component {
             <x-modul-dokumen.header judul="Cek di SATUSEHAT"
                 ikon="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z"
                 :jalur="$jalur" :namaModal="$this->namaModal()">
-                Isi yang tersimpan di SATUSEHAT untuk kunjungan ini — baca saja.
+                @if ($riwayatSatuSehat !== [])
+                    Berdasarkan pemeriksaan pasien pada <strong>{{ $riwayatSatuSehat['encounter']['tanggal'] }}</strong> · diambil {{ $riwayatSatuSehat['diambilPada'] }}
+                @else
+                    Data yang tersimpan di SATUSEHAT untuk kunjungan ini (baca saja).
+                @endif
                 <x-slot:badge>
                     @if (($riwayatSatuSehat['jumlahResource'] ?? 0) > 0)
                         <x-badge class="shrink-0 whitespace-nowrap" variant="info">{{ $riwayatSatuSehat['jumlahResource'] }} data</x-badge>
@@ -140,47 +144,14 @@ new class extends Component {
                     @endif
                 </div>
 
-                {{-- KANAN: display pasien (pola EMR) · alat · Riwayat Lengkap --}}
+                {{-- KANAN: identitas SATUSEHAT + alergi + alat (Detail teknis · Muat ulang) · Riwayat Lengkap.
+                     Display pasien EMR sengaja tidak dipasang: yang dicek di sini hanya isi SATUSEHAT. --}}
                 <div class="min-w-0 space-y-3">
-                    <div>
-                        @if ($jalur === 'RI')
-                            <livewire:pages::transaksi.ri.display-pasien-ri.display-pasien-ri :riHdrNo="$noKunjungan"
-                                wire:key="cek-satusehat-display-pasien-ri-{{ $noKunjungan }}" />
-                        @elseif ($jalur === 'UGD')
-                            <livewire:pages::transaksi.ugd.display-pasien-ugd.display-pasien-ugd :rjNo="$noKunjungan"
-                                wire:key="cek-satusehat-display-pasien-ugd-{{ $noKunjungan }}" />
-                        @else
-                            <livewire:pages::transaksi.rj.display-pasien-rj.display-pasien-rj :rjNo="$noKunjungan"
-                                wire:key="cek-satusehat-display-pasien-rj-{{ $noKunjungan }}" />
-                        @endif
-                    </div>
-
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div class="text-sm text-body dark:text-gray-300">
-                            @if ($riwayatSatuSehat !== [])
-                                Berdasarkan pemeriksaan pasien pada <span class="font-semibold text-ink dark:text-gray-100">{{ $riwayatSatuSehat['encounter']['tanggal'] }}</span>
-                                <span class="text-muted dark:text-gray-400">· diambil {{ $riwayatSatuSehat['diambilPada'] }}</span>
-                            @endif
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <x-secondary-button type="button" x-on:click="detailTeknis = !detailTeknis">
-                                <span x-text="detailTeknis ? 'Sembunyikan detail teknis' : 'Detail teknis'">Detail teknis</span>
-                            </x-secondary-button>
-                            <x-secondary-button type="button" wire:click="muatRiwayat" wire:loading.attr="disabled" wire:target="muatRiwayat">
-                                <span class="inline-flex items-center gap-1.5">
-                                    <x-loading wire:loading wire:target="muatRiwayat" class="text-teal-600 dark:text-teal-400" />
-                                    Muat ulang
-                                </span>
-                            </x-secondary-button>
-                        </div>
-                    </div>
-
-                    <div wire:loading.flex wire:target="muatRiwayat" class="items-center gap-2 text-sm text-muted dark:text-gray-400">
-                        <x-loading class="text-teal-600 dark:text-teal-400" /> Membaca dari SATUSEHAT…
-                    </div>
-
                     @if ($pesanGalat !== '')
-                        <div class="p-4 text-sm text-red-700 border border-red-200 rounded-xl bg-red-50 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300">{{ $pesanGalat }}</div>
+                        <div class="flex items-center justify-between gap-3 p-4 text-sm text-red-700 border border-red-200 rounded-xl bg-red-50 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300">
+                            <span>{{ $pesanGalat }}</span>
+                            <x-toolbar-refresh-reset refreshAction="muatRiwayat" resetAction="" />
+                        </div>
                     @elseif ($riwayatSatuSehat !== [])
                         {{-- Identitas SATUSEHAT + badge alergi (SSRME) --}}
                         <div class="flex flex-wrap items-center gap-4 px-5 py-3 border shadow-sm bg-canvas border-hairline rounded-2xl dark:bg-gray-900 dark:border-gray-700">
@@ -199,6 +170,16 @@ new class extends Component {
                                     @endforelse
                                 </div>
                             </div>
+                            <x-toolbar-refresh-reset refreshAction="muatRiwayat" resetAction="" class="pl-4 border-l border-hairline dark:border-gray-700">
+                                <button type="button" x-on:click="detailTeknis = !detailTeknis" title="Detail teknis (jam, status, diperbarui, id resource)"
+                                    :class="detailTeknis ? 'bg-blue-50 dark:bg-blue-900/20' : ''"
+                                    class="inline-flex items-center px-2.5 py-2.5 text-sm font-medium text-gray-600 transition-colors duration-150 hover:bg-gray-100 focus:outline-none dark:text-gray-300 dark:hover:bg-gray-800">
+                                    <span class="sr-only">Detail teknis</span>
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                                    </svg>
+                                </button>
+                            </x-toolbar-refresh-reset>
                         </div>
 
                         @if ($riwayatSatuSehat['galatList'] !== [])
@@ -276,7 +257,7 @@ new class extends Component {
             </div>
 
             <x-modul-dokumen.footer simpan="">
-                Dibaca langsung dari SATUSEHAT. Belum berubah? Tekan <strong>Kirim</strong> di modal Kirim Satu Sehat, lalu <strong>Muat ulang</strong>.
+                Dibaca langsung dari SATUSEHAT. Belum berubah? Tekan <strong>Kirim</strong> di modal Kirim Satu Sehat, lalu tekan ikon muat ulang (⟳).
             </x-modul-dokumen.footer>
         </div>
         @endif
