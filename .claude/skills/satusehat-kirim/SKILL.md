@@ -95,6 +95,11 @@ Aturan wajib:
   lama sekali lalu mencatat sidik; antrean otomatis & periksa kartu membiarkannya TANPA mencatat patokan. Dipakai
   `kirimPerItem`, `kirimSatuResourceBerSidik`, HeadToToe/RiwayatPenyakit RJ/UGD/RI, KedatanganUgd. Lab/Radiologi/Encounter
   awal-selesai/DPJP masih pola patokan lama. Kasus pemicu: triase UGD P3 terkirim lalu diubah P2.
+  Periksa kartu menghitung `$jumlahItemTanpaSidik` (juga di `SidikDiagnosaTrait::laporPerubahanDiagnosa`) →
+  `periksaPerubahan` = `tanpaSidik`, catatan abu "N item terkirim sebelum ada sidik — tekan Kirim…".
+  **Celah B** (live UGD, 2026-12-23): kode lama (`21f18d441`) sempat mencatat sidik sebagai patokan TANPA PUT → kartu
+  hijau padahal SATUSEHAT masih isi lama. Pulihkan: hapus kunci sidik itu (mis. `kedatanganSidik`) di JSON kunjungan,
+  lalu Kirim manual; pastikan lewat GET / tombol Cek di SATUSEHAT (portal SSRME telat memperbarui tampilan).
 - **Kirim Semua seragam RJ/UGD/RI** (2026-12-23): grid bernomor + baris penutup selebar layar di bawah (Finish
   Encounter → [RI: Selesaikan Episode lama] → Resume). Finish & Resume TIDAK ikut Kirim Semua di ketiga jalur.
 - **EpisodeOfCare RI DIHENTIKAN** (2026-12-23): playbook RI menjadikan `Encounter.episodeOfCare` opsional; EoC untuk
@@ -122,7 +127,8 @@ Aturan wajib:
 
 - `kirimPerItem(..., $simpanPeta, $sidikLama)`: `$sidikLama` ≠ null → tiap item disidik (`sidik()` = sha1 isi,
   kunci diurutkan). Item terkirim + sidik berubah → **PUT ke id lama** lewat `perbaruiLewat($id, fn)`; item
-  terkirim tanpa sidik (data sebelum fitur) → hanya dicatat sebagai patokan, TIDAK di-PUT. Item yang hilang
+  terkirim tanpa sidik (data sebelum fitur) → lihat "Item terkirim tanpa sidik" di 1b (manual = PUT sekali; otomatis =
+  dibiarkan tanpa patokan; aturan lama "catat patokan saja" DIHAPUS 2026-12-23). Item yang hilang
   dari EMR **dibiarkan** di SATUSEHAT (belum entered-in-error).
 - Pengait di `SatuSehatTrait::makeRequest()`: properti `idPerbaruiSatuSehat` (sekali pakai) mengubah POST
   berikutnya menjadi PUT `/{Resource}/{id}` + `id` di body; resourceType ≠ endpoint → LogicException (bukan
@@ -132,6 +138,25 @@ Aturan wajib:
   Belum: resep/dispense, lab/radiologi, langkah satu resource. Key sidik WAJIB masuk `keyMilik()`.
 - **Item yang disidik = isian yang DIKIRIM ke builder** (patient, encounter, performer, tanggal, kode, nilai),
   BUKAN entri EMR mentah — field EMR yang tak dikirim (mis. `ketProcedure`, `rjNo`) tak boleh memicu PUT.
+
+## 1b-2b. Cek di SATUSEHAT — baca saja (2026-12-24)
+
+- Tombol **Cek di SATUSEHAT** di sebelah Kirim Semua (RJ/UGD/RI) → `pages::transaksi.satu-sehat.cek-satu-sehat`
+  + `App\Services\SatuSehat\Cek\RiwayatKunjunganSatuSehat` (HANYA GET). Gunanya memastikan Kirim/Kirim Update sudah
+  sampai; isi diambil saat tombol ditekan / ikon ⟳, bukan saat modal Kirim dibuka.
+- Bingkai = pola Modul Dokumen (`x-modul-dokumen.header/kartu/footer`, panel kiri 18rem "Periode pemeriksaan",
+  `x-toolbar-refresh-reset refreshAction=muatRiwayat resetAction=""` + slot ikon `</>` Detail teknis). Display pasien
+  EMR sengaja TIDAK dipasang. Isi gaya Riwayat Lengkap SSRME: tanda vital per jam ukur label–nilai (sistolik+diastolik
+  atau panel 85354-9 → "Tekanan Darah S/D mmHg"), alergi = badge, obat tab Peresepan/Penebusan (`x-tabs` pill),
+  skor/survey di Keluhan, tanggal kelompok xs rata kanan di bawah. Detail teknis (jam, status, diperbarui, id) tersembunyi.
+- **Pencarian di PROD (live 2026-12-24)**: `AllergyIntolerance?encounter=` dan `MedicationDispense?context=` → "Invalid
+  query". Kini dicari per pasien (`AllergyIntolerance?patient=`, `MedicationDispense?patient=` lalu `?subject=`) lalu
+  disaring ke `encounter.reference` / `context.reference`. `?encounter=` jalan untuk Observation, Condition, Procedure,
+  MedicationRequest, ServiceRequest, DiagnosticReport, Composition, ClinicalImpression, CarePlan, QuestionnaireResponse,
+  NutritionOrder (tidak ditolak di live). Pencarian yang ditolak tampil per resource di kotak kuning, bagian lain tetap.
+- `meta.versionId` SATUSEHAT berupa string panjang (bukan angka) → tak ditampilkan. `Encounter.location` sering tanpa
+  `display` → nama dari `rsmst_polis.poli_uuid` / `rsmst_rooms.room_uuid`.
+- Terbuka: Kirim Update kedatangan UGD (kasus triase P3→P2) melapor "2 diperbarui, 3 total" — belum dicek kenapa bukan 3.
 
 ## 1b-3. Prasyarat belum terkirim ≠ gagal data (PROD 2026-12-19, RJ 720276)
 
