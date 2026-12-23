@@ -137,8 +137,6 @@ trait HitungDiagnosaTrait
         ];
         if ($jalur === 'RI') {
             $kolom[] = DB::raw("to_char(h.entry_date,'dd/mm/yyyy hh24:mi') as masuk_tampil");
-            // DPJP RI dibaca dari Leveling Dokter di JSON, bukan rihdrs.dr_id (dokter admisi).
-            $kolom[] = 'h.' . $konfigurasi['json'] . ' as isi_json';
         } else {
             $kolom[] = 'po.poli_desc';
         }
@@ -159,11 +157,18 @@ trait HitungDiagnosaTrait
             }
         }
 
+        // DPJP RI dibaca dari Leveling Dokter di JSON, bukan rihdrs.dr_id (dokter admisi).
+        // CLOB tidak ikut query detail (ORA-01555 bila kunjungan disimpan saat fetch) —
+        // dibaca terpisah lewat OracleLob::readMany.
+        $jsonPerKunjunganNo = $jalur === 'RI'
+            ? OracleLob::readMany($konfigurasi['tabelHeader'], $konfigurasi['kunci'], array_column($detailList, 'kunjungan_no'), $konfigurasi['json'])
+            : [];
+
         $daftar = [];
         foreach ($kunjunganList as $nomor => $kunjungan) {
             $detail = $detailList[(string) $nomor] ?? null;
             $levelingDokterList = $jalur === 'RI' && $detail !== null
-                ? $this->levelingDokterRI($detail->isi_json ?? null, $konfigurasi, (string) $nomor)
+                ? $this->levelingDokterRI($jsonPerKunjunganNo[$detail->kunjungan_no] ?? '', $konfigurasi, (string) $nomor)
                 : [];
             $kodeList = [];
             foreach ($kunjungan['kode'] as $kode => $deskripsi) {
@@ -258,23 +263,39 @@ trait HitungDiagnosaTrait
      * Sumber klaim: JSON coder iDRG/INACBG. CLOB disaring dulu di Oracle dengan
      * dbms_lob.instr (kunci coder + potongan `"code":"<kode>`), baru dicocokkan persis
      * di PHP — JSON_VALUE tidak tersedia di Oracle ini.
+     *
+     * Query header TIDAK menyentuh CLOB (dulu dbms_lob.instr di WHERE + CLOB di select →
+     * ORA-01555 bila kunjungan disimpan saat fetch): saringan instr → OracleLob::penandaMany,
+     * isi JSON → OracleLob::readMany.
      */
     private function kunjunganDariCoderKlaim(array $konfigurasi, string $kunciCoder, string $icdx, Carbon $start, Carbon $end): array
     {
-        $kolomJson = 'h.' . $konfigurasi['json'];
+        $kolomJson = $konfigurasi['json'];
+        $potonganKunciCoder = '"' . $kunciCoder . '"';
+        $potonganKode = '"code":"' . $icdx;
 
         $rows = $this->queryHeaderAktif($konfigurasi, $start, $end)
-            ->whereRaw("dbms_lob.instr({$kolomJson}, ?) > 0", ['"' . $kunciCoder . '"'])
-            ->whereRaw("dbms_lob.instr({$kolomJson}, ?) > 0", ['"code":"' . $icdx])
-            ->select(['h.' . $konfigurasi['kunci'] . ' as kunjungan_no', 'h.reg_no', 'p.sex', $kolomJson . ' as isi_json'])
+            ->select(['h.' . $konfigurasi['kunci'] . ' as kunjungan_no', 'h.reg_no', 'p.sex'])
             ->get();
+
+        // penandaMany tak menerima binding → literal di-escape (kutip tunggal digandakan).
+        $literalSql = fn(string $teks) => "'" . str_replace("'", "''", $teks) . "'";
+        $penandaPerKunjunganNo = OracleLob::penandaMany($konfigurasi['tabelHeader'], $konfigurasi['kunci'], $rows->pluck('kunjungan_no')->all(), [
+            'ada_kode' => "CASE WHEN dbms_lob.instr({$kolomJson}, {$literalSql($potonganKunciCoder)}) > 0"
+                . " AND dbms_lob.instr({$kolomJson}, {$literalSql($potonganKode)}) > 0 THEN 1 ELSE 0 END",
+        ]);
+        // Penanda gagal dihitung (tak ada di hasil) → tetap dibaca, disaring di PHP di bawah.
+        $rows = $rows->filter(fn($row) => ($penandaPerKunjunganNo[$row->kunjungan_no]['ada_kode'] ?? 1) === 1);
+        $jsonPerKunjunganNo = OracleLob::readMany($konfigurasi['tabelHeader'], $konfigurasi['kunci'], $rows->pluck('kunjungan_no')->all(), $kolomJson);
 
         $kunjunganList = [];
         foreach ($rows as $row) {
-            $isiJson = json_decode(
-                OracleLob::read($row->isi_json, $konfigurasi['tabelHeader'], $konfigurasi['kunci'], $row->kunjungan_no, $konfigurasi['json']),
-                true,
-            );
+            $jsonRaw = $jsonPerKunjunganNo[$row->kunjungan_no] ?? '';
+            if (!isset($penandaPerKunjunganNo[$row->kunjungan_no])
+                && (!str_contains($jsonRaw, $potonganKunciCoder) || !str_contains($jsonRaw, $potonganKode))) {
+                continue;
+            }
+            $isiJson = json_decode($jsonRaw, true);
             $coderList = $isiJson['idrg'][$kunciCoder] ?? null;
             if (!is_array($coderList)) {
                 continue;

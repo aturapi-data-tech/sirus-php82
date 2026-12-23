@@ -149,7 +149,7 @@ new class extends Component {
             ->leftJoin('rsmst_doctors as d', 'd.dr_id', '=', 's.dr_id')
             ->join('rstxn_rihdrs as r', 'r.rihdr_no', '=', 's.rihdr_no')
             ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'r.klaim_id')
-            ->select(['s.sls_no', DB::raw("to_char(s.sls_date,'dd/mm/yyyy hh24:mi') as sls_date_display"), 's.status', 's.rihdr_no', 's.reg_no', 'p.reg_name', 'p.sex', 'p.address', DB::raw("to_char(p.birth_date,'dd/mm/yyyy') as birth_date"), 's.no_antrian', 's.dr_id', 'd.dr_name', 's.shift', 'r.ri_status', 'r.klaim_id', 'k.klaim_desc', 'k.klaim_status', 'r.datadaftarri_json', 'r.vno_sep', DB::raw("to_char(s.waktu_masuk_pelayanan,'dd/mm/yyyy hh24:mi') as waktu_masuk"), DB::raw("to_char(s.waktu_selesai_pelayanan,'dd/mm/yyyy hh24:mi') as waktu_selesai")])
+            ->select(['s.sls_no', DB::raw("to_char(s.sls_date,'dd/mm/yyyy hh24:mi') as sls_date_display"), 's.status', 's.rihdr_no', 's.reg_no', 'p.reg_name', 'p.sex', 'p.address', DB::raw("to_char(p.birth_date,'dd/mm/yyyy') as birth_date"), 's.no_antrian', 's.dr_id', 'd.dr_name', 's.shift', 'r.ri_status', 'r.klaim_id', 'k.klaim_desc', 'k.klaim_status', 'r.vno_sep', DB::raw("to_char(s.waktu_masuk_pelayanan,'dd/mm/yyyy hh24:mi') as waktu_masuk"), DB::raw("to_char(s.waktu_selesai_pelayanan,'dd/mm/yyyy hh24:mi') as waktu_selesai")])
             ->whereNotNull('s.rihdr_no')
             ->whereBetween('s.sls_date', [$start, $end]);
 
@@ -199,8 +199,13 @@ new class extends Component {
         //   4. sls_date asc (timestamp resep dibuat, FIFO; empty = last)
         $all = $query->get();
 
+        // CLOB datadaftarri_json TIDAK ikut query daftar (ORA-01555 saat kunjungan lain disimpan
+        // menjatuhkan seluruh daftar) — dibaca terpisah lewat OracleLob::readMany (gagal = '').
+        // Urutan (CITO/tanpa resep) butuh JSON semua baris, jadi dibaca untuk seluruh hasil.
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $all->pluck('rihdr_no')->all(), 'datadaftarri_json');
+
         $sorted = $all
-            ->sortBy(function ($row) {
+            ->sortBy(function ($row) use ($jsonPerRihdrNo) {
                 $noAntrian = (int) ($row->no_antrian ?? 0);
                 $hasAntrian = $noAntrian > 0 ? 0 : 1;
 
@@ -209,7 +214,7 @@ new class extends Component {
                 $hasEresep = 0;
                 $cito = 0;
                 try {
-                    $data = ($jsonRaw = OracleLob::read($row->datadaftarri_json ?? null, 'rstxn_rihdrs', 'rihdr_no', $row->rihdr_no, 'datadaftarri_json')) !== '' ? json_decode($jsonRaw, true) : null;
+                    $data = ($jsonRaw = $jsonPerRihdrNo[$row->rihdr_no] ?? '') !== '' ? json_decode($jsonRaw, true) : null;
                     if (is_array($data)) {
                         foreach ($data['eresepHdr'] ?? [] as $entriResep) {
                             if ((int) ($entriResep['slsNo'] ?? 0) === (int) $row->sls_no) {
@@ -239,7 +244,7 @@ new class extends Component {
 
         $paginator = new \Illuminate\Pagination\LengthAwarePaginator($items, $total, $perPage, $page, ['path' => \Illuminate\Pagination\Paginator::resolveCurrentPath()]);
 
-        $paginator->getCollection()->transform(function ($row) {
+        $paginator->getCollection()->transform(function ($row) use ($jsonPerRihdrNo) {
             $row->no_antrian = (int) ($row->no_antrian ?? 0);
 
             // Ekstrak info per resep dari JSON RI matched by slsNo
@@ -248,7 +253,7 @@ new class extends Component {
             $eresepHdr = null;
             $apotekHdr = null;
             try {
-                $data = ($jsonRaw = OracleLob::read($row->datadaftarri_json ?? null, 'rstxn_rihdrs', 'rihdr_no', $row->rihdr_no, 'datadaftarri_json')) !== '' ? json_decode($jsonRaw, true) : null;
+                $data = ($jsonRaw = $jsonPerRihdrNo[$row->rihdr_no] ?? '') !== '' ? json_decode($jsonRaw, true) : null;
                 if (is_array($data)) {
                     foreach ($data['eresepHdr'] ?? [] as $entriResep) {
                         if ((int) ($entriResep['slsNo'] ?? 0) === (int) $row->sls_no) {

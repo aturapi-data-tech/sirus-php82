@@ -2,6 +2,7 @@
 
 namespace App\Http\Traits\Manajemen\Sirs\Ri;
 
+use App\Support\OracleLob;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -51,8 +52,12 @@ trait RL43Trait
             ->whereNotNull('h.exit_date')
             ->where('h.klaim_id', '!=', 'KR')
             ->where(fn($q) => $q->whereNull('h.ri_status')->orWhere('h.ri_status', '!=', 'F'))
-            ->select(['h.datadaftarri_json', 'p.sex'])
+            ->select(['h.rihdr_no', 'p.sex'])
             ->get();
+
+        // CLOB JSON tidak ikut query besar (ORA-01555 bila kunjungan disimpan saat fetch) —
+        // dibaca terpisah per potongan lewat OracleLob::readMany.
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $rows->pluck('rihdr_no')->all(), 'datadaftarri_json');
 
         foreach ($rows as $r) {
             $sex = (string) ($r->sex ?? '');
@@ -60,7 +65,7 @@ trait RL43Trait
                 continue;
             }
 
-            $jsonRaw = (string) ($r->datadaftarri_json ?? '');
+            $jsonRaw = $jsonPerRihdrNo[$r->rihdr_no] ?? '';
             if ($jsonRaw === '') {
                 continue;
             }

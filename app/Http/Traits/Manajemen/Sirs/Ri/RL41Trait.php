@@ -2,6 +2,7 @@
 
 namespace App\Http\Traits\Manajemen\Sirs\Ri;
 
+use App\Support\OracleLob;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -118,11 +119,14 @@ trait RL41Trait
                 'h.rihdr_no',
                 'h.entry_date',
                 'h.exit_date',
-                'h.datadaftarri_json',
                 'p.sex',
                 'p.birth_date',
             ])
             ->get();
+
+        // CLOB JSON tidak ikut query besar (ORA-01555 bila kunjungan disimpan saat fetch) —
+        // dibaca terpisah per potongan lewat OracleLob::readMany.
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $rows->pluck('rihdr_no')->all(), 'datadaftarri_json');
 
         foreach ($rows as $r) {
             $sex = (string) ($r->sex ?? '');
@@ -130,7 +134,7 @@ trait RL41Trait
                 continue; // skip data tanpa gender
             }
 
-            $jsonRaw = (string) ($r->datadaftarri_json ?? '');
+            $jsonRaw = $jsonPerRihdrNo[$r->rihdr_no] ?? '';
             $jsonArr = $this->decodeRl41Json($jsonRaw);
 
             // Diagnosis utama: ambil item pertama dari array diagnosis

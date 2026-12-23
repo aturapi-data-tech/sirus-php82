@@ -5,6 +5,7 @@ use Livewire\WithPagination;
 use Livewire\Attributes\Computed;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Support\OracleLob;
 
 new class extends Component {
     use WithPagination;
@@ -72,11 +73,12 @@ new class extends Component {
                 'h.no_antrian',
                 'h.nobooking',
                 'h.rj_status',
-                'h.datadaftarpolirj_json',
+                // CLOB datadaftarpolirj_json tidak di-select di sini (ORA-01555) — dibaca di mappedAll() lewat OracleLob::readMany
             ])
             ->whereBetween('h.rj_date', [$start, $end])
             ->orderBy('h.rj_date', 'desc')
-            ->orderBy('h.no_antrian', 'asc');
+            ->orderBy('h.no_antrian', 'asc')
+            ->orderBy('h.rj_no', 'asc'); // pengurut cadangan: urutan baris kembar tetap
 
         // Default BPJS-only — task-id Antrol khusus BPJS/JKN Mobile
         if ($this->filterKlaim === 'BPJS') {
@@ -122,7 +124,13 @@ new class extends Component {
     public function mappedAll()
     {
         // Fetch semua baris dalam periode + decode JSON + cek lengkap + apply filterIncompleteOnly
-        $all = $this->baseQuery()->get()->map(function ($row) {
+        // Query periode sengaja TANPA CLOB: menarik CLOB semua kunjungan sebulan sekaligus jatuh ORA-01555 bila
+        // salah satunya sedang disimpan. CLOB dibaca per potongan lewat OracleLob::readMany lalu dilekatkan.
+        $kunjunganList = $this->baseQuery()->get();
+        $jsonPerRjNo = OracleLob::readMany('rstxn_rjhdrs', 'rj_no', $kunjunganList->pluck('rj_no')->all(), 'datadaftarpolirj_json');
+        $all = $kunjunganList->each(function ($row) use ($jsonPerRjNo) {
+            $row->datadaftarpolirj_json = $jsonPerRjNo[$row->rj_no] ?? null;
+        })->map(function ($row) {
             $json = json_decode($row->datadaftarpolirj_json ?? '{}', true) ?: [];
             $tp = $json['taskIdPelayanan'] ?? [];
             $row->no_booking = $row->nobooking ?? ($json['noBooking'] ?? '-');

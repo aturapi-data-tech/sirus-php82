@@ -6,6 +6,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Illuminate\Support\Facades\DB;
 use App\Support\MediaDisplay;
+use App\Support\OracleLob;
 use Carbon\Carbon;
 
 new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep Rawat Jalan')] class extends Component {
@@ -28,8 +29,8 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep Rawat Jalan')] cl
      *  SUMBER
      *  ──────
      *  • View   : rsview_rjkasir  (single source — sudah join pasien/poli/dr)
-     *  • JSON   : datadaftarpolirj_json (Oracle CLOB, dipotong 8x4000 chars
-     *             via DBMS_LOB.SUBSTR supaya tidak return OCILob handle)
+     *  • JSON   : datadaftarpolirj_json (Oracle CLOB) dari rstxn_rjhdrs, dibaca
+     *             terpisah lewat OracleLob::readMany (tahan ORA-01555)
      *  • Filter : rj_date = today, klaim_id != 'KR' (exclude kredit ditolak),
      *             rj_status IN ('A','L')
      *
@@ -84,34 +85,26 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep Rawat Jalan')] cl
         // eresep detail, SEP BPJS, asuhan keperawatan, leveling dokter, dll).
         // Decode server-side, ambil HANYA field yg perlu ditampilkan, lalu buang JSON.
         // Object ke view = DTO bersih tanpa data sensitif.
-        $rows = DB::table('rsview_rjkasir')
+        // CLOB tidak ikut query daftar (DBMS_LOB.SUBSTR tetap membaca LOB → ORA-01555/ORA-22924
+        // saat kunjungan lain disimpan, seluruh layar 500) — JSON dibaca terpisah lewat
+        // OracleLob::readMany (gagal = '' → dianggap tanpa data JSON).
+        $kunjunganList = DB::table('rsview_rjkasir')
             ->select([
+                'rj_no',
                 'rj_status',
                 'reg_name',
                 'poli_desc',
                 'dr_name',
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarpolirj_json, 4000,     1) AS j1'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarpolirj_json, 4000,  4001) AS j2'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarpolirj_json, 4000,  8001) AS j3'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarpolirj_json, 4000, 12001) AS j4'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarpolirj_json, 4000, 16001) AS j5'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarpolirj_json, 4000, 20001) AS j6'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarpolirj_json, 4000, 24001) AS j7'),
-                DB::raw('DBMS_LOB.SUBSTR(datadaftarpolirj_json, 4000, 28001) AS j8'),
             ])
             ->whereIn(DB::raw("nvl(rj_status,'A')"), ['A', 'L'])
             ->where('klaim_id', '!=', 'KR')
             ->where(DB::raw("to_char(rj_date,'dd/mm/yyyy')"), '=', $refDate)
-            ->get()
-            ->map(function ($r) {
-                $raw = '';
-                foreach (['j1', 'j2', 'j3', 'j4', 'j5', 'j6', 'j7', 'j8'] as $k) {
-                    $part = $r->$k ?? '';
-                    if ($part === '' || $part === null) {
-                        break;
-                    }
-                    $raw .= $part;
-                }
+            ->get();
+        $jsonPerRjNo = OracleLob::readMany('rstxn_rjhdrs', 'rj_no', $kunjunganList->pluck('rj_no')->all(), 'datadaftarpolirj_json');
+
+        $rows = $kunjunganList
+            ->map(function ($r) use ($jsonPerRjNo) {
+                $raw = $jsonPerRjNo[$r->rj_no] ?? '';
                 $j = json_decode($raw !== '' ? $raw : '[]', true, 512, JSON_PARTIAL_OUTPUT_ON_ERROR) ?? [];
 
                 $antrian = (int) ($j['noAntrianApotek']['noAntrian'] ?? 0);

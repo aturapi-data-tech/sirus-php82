@@ -274,7 +274,7 @@ class LabRj extends LangkahKirim
                 // SR sudah ada tapi Observation-nya tak tercatat (gagal sebelum peta ada / respons hilang):
                 // pulihkan dari SATUSEHAT lewat based-on, jangan kirim ulang buta (menggandakan hasil lab).
                 if (filled($serviceRequestTersimpan) && empty($observationTersimpanList) && $observationPerItem === []) {
-                    $observationPerItem = $this->pulihkanObservationPaket($serviceRequestTersimpan, $itemBerLoincList);
+                    $observationPerItem = $this->pulihkanObservationPaket($serviceRequestTersimpan, $ihsPasien, $itemBerLoincList);
                     if ($observationPerItem === null) {
                         $takTerpetakan++;
                         continue;
@@ -508,10 +508,15 @@ class LabRj extends LangkahKirim
      *
      * @return array<string, string>|null
      */
-    private function pulihkanObservationPaket(string $serviceRequestId, Collection $itemBerLoincList): ?array
+    private function pulihkanObservationPaket(string $serviceRequestId, string $ihsPasien, Collection $itemBerLoincList): ?array
     {
         try {
-            $bundleObservationPaket = $this->makeRequest('get', '/Observation?based-on=' . rawurlencode("ServiceRequest/{$serviceRequestId}"));
+            // SATUSEHAT menolak pencarian Observation tanpa `subject` ("Missing query parameters: subject",
+            // terbukti di staging 24/12/2026) — dulu tiap pemulihan gagal & paket lab tertunda terus.
+            $bundleObservationPaket = $this->makeRequest('get', '/Observation?' . http_build_query([
+                'subject' => $ihsPasien,
+                'based-on' => "ServiceRequest/{$serviceRequestId}",
+            ]));
         } catch (\Throwable) {
             return null;
         }

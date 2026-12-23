@@ -6,6 +6,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Illuminate\Support\Facades\DB;
 use App\Support\MediaDisplay;
+use App\Support\OracleLob;
 use Carbon\Carbon;
 
 new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep Rawat Inap')] class extends Component {
@@ -36,7 +37,7 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep Rawat Inap')] cla
      *  • Join   : rsmst_pasiens (nama), rsmst_doctors (DPJP),
      *             rstxn_rihdrs (header RI → JSON), rsmst_rooms +
      *             rsmst_bangsals (lokasi pasien dirawat)
-     *  • JSON   : rihdrs.datadaftarri_json (chunked 8x4000)
+     *  • JSON   : rihdrs.datadaftarri_json (dibaca terpisah lewat OracleLob::readMany)
      *  • Filter : sls_date hari ini, rihdr_no NOT NULL
      *
      *  JSON MATCHING (kompleks — kenapa?)
@@ -88,7 +89,10 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep Rawat Inap')] cla
         // Halaman PUBLIK. datadaftarri_json mengandung full EMR RI (asesmen masuk,
         // asuhan keperawatan, eresep harian, dll). Decode di server hanya untuk match
         // sls_no → flag racikan. Buang JSON sebelum return.
-        $rows = DB::table('imtxn_slshdrs as s')
+        // CLOB tidak ikut query daftar (DBMS_LOB.SUBSTR tetap membaca LOB → ORA-01555/ORA-22924
+        // saat kunjungan lain disimpan, seluruh layar 500) — JSON dibaca terpisah lewat
+        // OracleLob::readMany (gagal = '' → dianggap tanpa data JSON).
+        $resepList = DB::table('imtxn_slshdrs as s')
             ->join('rsmst_pasiens as p', 'p.reg_no', '=', 's.reg_no')
             ->leftJoin('rsmst_doctors as d', 'd.dr_id', '=', 's.dr_id')
             ->join('rstxn_rihdrs as r', 'r.rihdr_no', '=', 's.rihdr_no')
@@ -97,25 +101,15 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep Rawat Inap')] cla
             ->whereNotNull('s.rihdr_no')
             ->whereBetween('s.sls_date', [$start, $end])
             ->select([
-                's.sls_no', 's.status', 's.no_antrian', 'd.dr_name',
+                's.sls_no', 's.rihdr_no', 's.status', 's.no_antrian', 'd.dr_name',
                 'p.reg_name', 'rm.room_name', 'bn.bangsal_name',
-                DB::raw('DBMS_LOB.SUBSTR(r.datadaftarri_json, 4000,     1) AS j1'),
-                DB::raw('DBMS_LOB.SUBSTR(r.datadaftarri_json, 4000,  4001) AS j2'),
-                DB::raw('DBMS_LOB.SUBSTR(r.datadaftarri_json, 4000,  8001) AS j3'),
-                DB::raw('DBMS_LOB.SUBSTR(r.datadaftarri_json, 4000, 12001) AS j4'),
-                DB::raw('DBMS_LOB.SUBSTR(r.datadaftarri_json, 4000, 16001) AS j5'),
-                DB::raw('DBMS_LOB.SUBSTR(r.datadaftarri_json, 4000, 20001) AS j6'),
-                DB::raw('DBMS_LOB.SUBSTR(r.datadaftarri_json, 4000, 24001) AS j7'),
-                DB::raw('DBMS_LOB.SUBSTR(r.datadaftarri_json, 4000, 28001) AS j8'),
             ])
-            ->get()
-            ->map(function ($row) {
-                $raw = '';
-                foreach (['j1', 'j2', 'j3', 'j4', 'j5', 'j6', 'j7', 'j8'] as $kolom) {
-                    $part = $row->$kolom ?? '';
-                    if ($part === '' || $part === null) break;
-                    $raw .= $part;
-                }
+            ->get();
+        $jsonPerRihdrNo = OracleLob::readMany('rstxn_rihdrs', 'rihdr_no', $resepList->pluck('rihdr_no')->all(), 'datadaftarri_json');
+
+        $rows = $resepList
+            ->map(function ($row) use ($jsonPerRihdrNo) {
+                $raw = $jsonPerRihdrNo[$row->rihdr_no] ?? '';
                 $json = json_decode($raw !== '' ? $raw : '{}', true, 512, JSON_PARTIAL_OUTPUT_ON_ERROR) ?? [];
 
                 $racikan = false;

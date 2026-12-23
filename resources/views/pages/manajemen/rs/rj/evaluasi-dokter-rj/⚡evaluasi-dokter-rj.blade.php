@@ -206,14 +206,17 @@ new class extends Component {
             ->whereRaw("nvl(h.klaim_id, '-') != 'KR'")
             ->when($this->filterKlaim === 'BPJS', fn($query) => $query->whereRaw("(k.klaim_status = 'BPJS' or h.klaim_id = 'JM')"))
             ->when($this->filterKlaim === 'UMUM', fn($query) => $query->whereRaw("nvl(k.klaim_status, '-') != 'BPJS' and nvl(h.klaim_id, '-') != 'JM'"))
-            ->select(['h.rj_no', 'h.reg_no', 'p.reg_name', 'h.no_antrian', 'h.poli_id', 'po.poli_desc', 'h.dr_id', 'd.dr_name', 'k.klaim_desc', 'h.datadaftarpolirj_json'])
+            ->select(['h.rj_no', 'h.reg_no', 'p.reg_name', 'h.no_antrian', 'h.poli_id', 'po.poli_desc', 'h.dr_id', 'd.dr_name', 'k.klaim_desc'])
             ->orderBy('h.no_antrian')
             ->get();
 
+        // Query harian sengaja TANPA CLOB: menarik CLOB semua kunjungan sekaligus jatuh ORA-01555 bila salah
+        // satunya sedang disimpan. CLOB dibaca per potongan lewat OracleLob::readMany (gagal = '').
+        $jsonPerRjNo = OracleLob::readMany('rstxn_rjhdrs', 'rj_no', $rows->pluck('rj_no')->all(), 'datadaftarpolirj_json');
+
         return $rows
-            ->map(function ($row) {
-                $dokumen = json_decode(OracleLob::read($row->datadaftarpolirj_json, 'rstxn_rjhdrs', 'rj_no', $row->rj_no, 'datadaftarpolirj_json') ?: '{}', true) ?: [];
-                unset($row->datadaftarpolirj_json);
+            ->map(function ($row) use ($jsonPerRjNo) {
+                $dokumen = json_decode(($jsonPerRjNo[$row->rj_no] ?? '') ?: '{}', true) ?: [];
 
                 $row->masukPoli = $this->bacaWaktu($dokumen['taskIdPelayanan']['taskId4'] ?? null);
                 $row->keluarPoli = $this->bacaWaktu($dokumen['taskIdPelayanan']['taskId5'] ?? null);

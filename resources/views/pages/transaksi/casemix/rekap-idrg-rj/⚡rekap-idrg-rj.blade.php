@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\IDRG\iDrgTrait;
+use App\Support\OracleLob;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait, iDrgTrait;
@@ -108,7 +109,7 @@ new class extends Component {
             ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
             ->select([
                 'h.rj_no', 'h.nobooking', 'h.reg_no', 'p.reg_name', 'd.dr_name',
-                'h.poli_id', 'po.poli_desc', 'h.vno_sep', 'h.datadaftarpolirj_json',
+                'h.poli_id', 'po.poli_desc', 'h.vno_sep', // CLOB datadaftarpolirj_json dibaca di rows() hanya utk halaman aktif (ORA-01555)
                 DB::raw("to_char(h.rj_date,'dd/mm/yyyy') as rj_date_display"),
             ])
             ->whereBetween('h.rj_date', [$start, $end])
@@ -149,13 +150,21 @@ new class extends Component {
             });
         }
 
-        return $query->orderByDesc('h.rj_date');
+        // rj_no = pengurut cadangan: baris berjam sama tetap berurutan tetap antar halaman.
+        return $query->orderByDesc('h.rj_date')->orderByDesc('h.rj_no');
     }
 
     #[Computed]
     public function rows()
     {
         $paginator = $this->baseQuery()->paginate($this->itemsPerPage);
+
+        // Query daftar sengaja TANPA CLOB: menarik CLOB banyak kunjungan sekaligus jatuh ORA-01555 bila salah
+        // satunya sedang disimpan. CLOB dibaca lewat OracleLob::readMany hanya untuk baris halaman aktif.
+        $jsonPerRjNo = OracleLob::readMany('rstxn_rjhdrs', 'rj_no', $paginator->getCollection()->pluck('rj_no')->all(), 'datadaftarpolirj_json');
+        $paginator->getCollection()->each(function ($row) use ($jsonPerRjNo) {
+            $row->datadaftarpolirj_json = $jsonPerRjNo[$row->rj_no] ?? null;
+        });
 
         // Lampirkan tarif iDRG dari JSON tersimpan (tanpa tarik E-Klaim).
         $paginator->getCollection()->transform(function ($row) {
