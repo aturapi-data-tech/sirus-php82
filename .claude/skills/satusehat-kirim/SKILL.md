@@ -77,7 +77,19 @@ Aturan wajib:
   Daftar diagnosa SEMUA jalur (Condition, Clinical Impression, Resume, layar Coding) = `App\Support\DiagnosaKunjungan::
   daftarIcd10UrutPrimer($dataKunjungan)` — JSON `diagnosis`, hanya ber-ICD-10, kode kembar sekali, primer di depan.
   RI juga dari JSON saja (rstxn_ridtls tidak dibaca, fokus data baru); teks dokter RI = `AnamnesaRi::diagnosaAwal()`
-  (Diagnosa Awal Pengkajian Dokter). Jangan menulis perulangan `['diagnosis']` sendiri di langkah baru.
+  (Diagnosa Awal Pengkajian Dokter) — dikirim Condition teks provisional selama belum ada ICD-10, dilengkapi kode primer
+  pertama (id tetap, pola RJ `conditionTeksId/Kode/Sidik`), dan masuk narasi Resume RI. Jangan menulis perulangan
+  `['diagnosis']` sendiri di langkah baru.
+- **Encounter awal** (2026-12-23, `SidikEncounterAwalTrait`, RJ/UGD): dokter, poli, jam datang, jam triase, jam masuk
+  ruang dicatat sebagai NILAI di `encounterIsianAwal` saat in-progress terkirim. Berubah → kartu kuning; HANYA Kirim
+  manual → GET + `EncounterTrait::koreksiAwalEncounter` (ganti per peran: participant/location/period.start/statusHistory)
+  + PUT. Data lama tanpa catatan → patokan saja. Staging 23/12/2026: ganti dokter, poli, dan period.start DITERIMA
+  (period.start TIDAK dibekukan).
+- **DPJP RI** (2026-12-23, `Ri/SidikDpjpRiTrait`): `drId` RI = dokter PERUJUK, bukan DPJP. participant dibangun utuh dari
+  Leveling Dokter (`pengkajianAwalPasienRawatInap.levelingDokter`): Utama → ATND (Utama pertama sejak awal rawat, ganti
+  DPJP menutup ATND lama di tglEntry), RawatGabung → SPRF. Belum ada Utama → perujuk sementara. Sidik
+  `encounterDpjpSidik`; berubah → kartu kuning, kirim manual (kiriman pertama Encounter langsung lengkap). Dokter tanpa
+  IHS dilewati. Staging: 2 ATND (satu ber-end) + SPRF DITERIMA.
 - **Encounter selesai** (2026-12-23, `SidikEncounterSelesaiTrait`, RJ/UGD/RI): sidik jam selesai (task 5/7, Jam
   Datang UGD tujuan, RI exitDate) + cara keluar → `encounterSelesaiSidik`. Berubah sesudah finished → GET, 
   `EncounterTrait::koreksiSelesaiEncounter` (period.end, entri statusHistory finished + akhir status sebelumnya,
