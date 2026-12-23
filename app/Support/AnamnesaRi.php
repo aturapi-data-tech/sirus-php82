@@ -41,6 +41,18 @@ final class AnamnesaRi
         return self::pertamaTerisi($dataRI['pengkajianDokter']['anamnesa']['riwayatPenyakit']['sekarang'] ?? null);
     }
 
+    /**
+     * Teks diagnosa dokter RI (belum dikoding): Diagnosa Awal di Pengkajian Dokter, cadangannya teks bebas EMR
+     * Diagnosa RI. Data 2026-12-23: diagnosaAwal terisi 159 dari 500 rawat inap, diagnosisFreeText hanya 1.
+     */
+    public static function diagnosaAwal(array $dataRI): string
+    {
+        return self::pertamaTerisi(
+            $dataRI['pengkajianDokter']['diagnosaAssesment']['diagnosaAwal'] ?? null,
+            $dataRI['diagnosisFreeText'] ?? null,
+        );
+    }
+
     public static function riwayatPenyakitDahulu(array $dataRI): string
     {
         $perawat = $dataRI['pengkajianAwalPasienRawatInap']['bagian2RiwayatPasien']['riwayatPenyakitOperasiCedera'] ?? [];

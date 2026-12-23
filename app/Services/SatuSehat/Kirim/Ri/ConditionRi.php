@@ -5,7 +5,8 @@ namespace App\Services\SatuSehat\Kirim\Ri;
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
 // │ Peta        : 3. Klinis → Condition (category encounter-diagnosis, ICD-10)
 // │ Jalur       : RI
-// │ Arah data   : rstxn_ridtls (diag_id) JOIN rsmst_mstdiags BY diag_id (icdx, diag_desc) — BUKAN JSON ·
+// │ Arah data   : JSON datadaftarri_json.diagnosis (icdX, diagDesc, kategoriDiagnosa) lewat App\Support\DiagnosaKunjungan
+// │               (2026-12-23, pola RJ/UGD; rstxn_ridtls tidak dibaca — fokus data baru) ·
 // │               datadaftarri_json.entryDate (onset/recorded)
 // │ Menunjuk ke : Patient · Encounter
 // │ Urutan kirim: sesudah Encounter; WAJIB sebelum encounter-selesai (Encounter.diagnosis, Rule 10457)
@@ -28,10 +29,11 @@ use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\SidikDiagnosaTrait;
+use App\Support\DiagnosaKunjungan;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Diagnosa RI: satu Condition per kode ICD-10 dari rstxn_ridtls. Satu kode gagal tidak menghanguskan
+ * Diagnosa RI: satu Condition per kode ICD-10 dari JSON diagnosis (DiagnosaKunjungan). Satu kode gagal tidak menghanguskan
  * yang lain — yang berhasil selalu disimpan, kirim ulang melanjutkan sisanya.
  */
 class ConditionRi extends LangkahKirim
@@ -74,8 +76,8 @@ class ConditionRi extends LangkahKirim
         $dataKunjunganRi = $konteks->dataKunjungan;
         $ihsPasien = $this->sumberDataRi->ihsPasien($dataKunjunganRi) ?: throw new \DomainException('Patient IHS Number kosong.');
 
-        $diagnosaRiList = $this->diagnosaRi($konteks->noKunjungan, $konteks->dataKunjungan);
-        if ($diagnosaRiList === []) {
+        $diagnosaIcd10RiList = DiagnosaKunjungan::daftarIcd10UrutPrimer($konteks->dataKunjungan);
+        if ($diagnosaIcd10RiList === []) {
             throw new \DomainException('Tidak ada data diagnosa untuk dikirim — isi diagnosa ICD-10 rawat inap dulu.');
         }
         $tanggalMasukRi = $this->sumberDataRi->tanggal((string) ($dataKunjunganRi['entryDate'] ?? ''), 'Tanggal masuk rawat inap (entry_date)');
@@ -94,14 +96,14 @@ class ConditionRi extends LangkahKirim
         $gagalList = [];
 
         $dataDiagnosaRiPerKode = [];
-        foreach ($diagnosaRiList as $diagnosaRi) {
-            $kodeIcd10 = $diagnosaRi['code'];
+        foreach ($diagnosaIcd10RiList as $diagnosaIcd10Ri) {
+            $kodeIcd10 = $diagnosaIcd10Ri['kodeIcd10'];
             $dataDiagnosaRiPerKode[$kodeIcd10] = [
                 'patientId'      => $ihsPasien,
                 'encounterId'    => $encounterId,
                 'icd10_code'     => $kodeIcd10,
-                'icd10_display'  => $diagnosaRi['display'],
-                'diagnosis_text' => "{$kodeIcd10} - {$diagnosaRi['display']}",
+                'icd10_display'  => $diagnosaIcd10Ri['namaDiagnosa'],
+                'diagnosis_text' => "{$kodeIcd10} - {$diagnosaIcd10Ri['namaDiagnosa']}",
                 'recordedDate'   => $tanggalMasukRi->toIso8601String(),
                 'onsetDateTime'  => $tanggalMasukRi->toIso8601String(), // Playbook RI: onset = waktu masuk (pola RJ/UGD)
             ];
@@ -223,15 +225,15 @@ class ConditionRi extends LangkahKirim
 
     public function teksPratinjauKosong(): string
     {
-        return 'Belum ada diagnosa ber-ICD-10 di rstxn_ridtls — Kirim akan ditolak sampai diagnosa diisi.';
+        return 'Belum ada diagnosa ber-ICD-10 di EMR Diagnosa RI — Kirim akan ditolak sampai diagnosa diisi.';
     }
 
     /** Sumber SAMA dengan kirim() — lookup by diag_id, ikut aman dari jebakan icdx kembar. */
     public function pratinjau(KonteksKirim $konteks): array
     {
         $pratinjauDiagnosaRiList = [];
-        foreach ($this->diagnosaRi($konteks->noKunjungan, $konteks->dataKunjungan) as $urutanDiagnosa => $diagnosaRi) {
-            $pratinjauDiagnosaRiList[] = ['label' => 'Diagnosa ' . ($urutanDiagnosa + 1), 'nilai' => $diagnosaRi['code'], 'ket' => $diagnosaRi['display']];
+        foreach (DiagnosaKunjungan::daftarIcd10UrutPrimer($konteks->dataKunjungan) as $urutanDiagnosa => $diagnosaIcd10Ri) {
+            $pratinjauDiagnosaRiList[] = ['label' => 'Diagnosa ' . ($urutanDiagnosa + 1) . ($diagnosaIcd10Ri['diagnosaPrimer'] ? ' (primer)' : ''), 'nilai' => $diagnosaIcd10Ri['kodeIcd10'], 'ket' => $diagnosaIcd10Ri['namaDiagnosa']];
         }
 
         return $pratinjauDiagnosaRiList;
@@ -250,40 +252,6 @@ class ConditionRi extends LangkahKirim
     }
 
     // ───────────────────────────────────────── data ─────────────────────────────────────────
-
-    /**
-     * Diagnosa RI dari rstxn_ridtls JOIN rsmst_mstdiags BY diag_id, urutan ridtl_dtl (sama dengan kartu lama).
-     * Kode kembar → sekali (dulu POST kedua jatuh ke jalur duplikat).
-     * Diagnosa PRIMER (kategoriDiagnosa 'Primary' di JSON EMR Diagnosa RI) dinaikkan ke depan → rank 1 di Encounter.
-     * Daftar kode tetap dari tabel (kunjungan lama hanya punya tabel; JSON diagnosis baru diisi EMR sejak 08/2026).
-     *
-     * @return list<array{code: string, display: string}>
-     */
-    private function diagnosaRi(string $riHdrNo, array $dataKunjunganRi = []): array
-    {
-        $diagnosaPerKode = [];
-        $rows = DB::table('rstxn_ridtls as d')
-            ->join('rsmst_mstdiags as m', 'd.diag_id', '=', 'm.diag_id')
-            ->where('d.rihdr_no', $riHdrNo)
-            ->whereRaw('LENGTH(TRIM(m.icdx)) > 0')
-            ->orderBy('d.ridtl_dtl')
-            ->get([DB::raw('m.icdx as code'), DB::raw('m.diag_desc as display')]);
-        foreach ($rows as $row) {
-            $kodeIcd10 = (string) $row->code;
-            if ($kodeIcd10 === '' || isset($diagnosaPerKode[$kodeIcd10])) {
-                continue;
-            }
-            $diagnosaPerKode[$kodeIcd10] = ['code' => $kodeIcd10, 'display' => (string) ($row->display ?? '')];
-        }
-
-        $kodeIcd10PrimerList = collect($dataKunjunganRi['diagnosis'] ?? [])
-            ->filter(fn($diagnosaEmr) => is_array($diagnosaEmr) && ($diagnosaEmr['kategoriDiagnosa'] ?? '') === 'Primary')
-            ->map(fn($diagnosaEmr) => trim((string) ($diagnosaEmr['icdX'] ?? '')))
-            ->filter()->all();
-        $diagnosaPrimerPerKode = array_intersect_key($diagnosaPerKode, array_flip($kodeIcd10PrimerList));
-
-        return array_values($diagnosaPrimerPerKode + $diagnosaPerKode);
-    }
 
     // ───────────────────────────────────────── bantuan ─────────────────────────────────────────
 

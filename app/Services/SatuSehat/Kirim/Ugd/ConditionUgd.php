@@ -27,6 +27,7 @@ use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\SidikDiagnosaTrait;
+use App\Support\DiagnosaKunjungan;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -79,8 +80,8 @@ class ConditionUgd extends LangkahKirim
 
         // Id lama TIDAK dibuang: yang sudah terkirim tetap dihitung, sisanya dilengkapi.
         $conditionIdList = array_values((array) $konteks->satuSehat('conditionIds', []));
-        $diagnosaBerkodeUgdList = $this->diagnosaBerkodeUgd($dataKunjunganUgd);
-        if ($diagnosaBerkodeUgdList === []) {
+        $diagnosaIcd10UgdList = DiagnosaKunjungan::daftarIcd10UrutPrimer($dataKunjunganUgd);
+        if ($diagnosaIcd10UgdList === []) {
             if ($conditionIdList !== []) {
                 return HasilKirim::sudahTerkirim('Diagnosa sudah pernah dikirim; diagnosa EMR kini tanpa kode ICD-10.');
             }
@@ -99,14 +100,14 @@ class ConditionUgd extends LangkahKirim
         $gagalList = [];
 
         $dataDiagnosaUgdPerKode = [];
-        foreach ($diagnosaBerkodeUgdList as $diagnosaUgd) {
-            $kodeIcd10 = $diagnosaUgd['kode'];
+        foreach ($diagnosaIcd10UgdList as $diagnosaIcd10Ugd) {
+            $kodeIcd10 = $diagnosaIcd10Ugd['kodeIcd10'];
             $dataDiagnosaUgdPerKode[$kodeIcd10] = [
                 'patientId'      => $ihsPasien,
                 'encounterId'    => $encounterId,
                 'icd10_code'     => $kodeIcd10,
-                'icd10_display'  => $diagnosaUgd['nama'],
-                'diagnosis_text' => trim("{$kodeIcd10} - {$diagnosaUgd['nama']}", ' -'),
+                'icd10_display'  => $diagnosaIcd10Ugd['namaDiagnosa'],
+                'diagnosis_text' => trim("{$kodeIcd10} - {$diagnosaIcd10Ugd['namaDiagnosa']}", ' -'),
                 'recordedDate'   => $tanggalMasukUgd->toIso8601String(),
                 'onsetDateTime'  => $tanggalMasukUgd->toIso8601String(), // Playbook IGD: onset = waktu kunjungan (pola RJ)
             ];
@@ -234,12 +235,8 @@ class ConditionUgd extends LangkahKirim
     public function pratinjau(KonteksKirim $konteks): array
     {
         $pratinjauDiagnosaUgdList = [];
-        foreach ($konteks->dataKunjungan['diagnosis'] ?? [] as $urutanDiagnosa => $diagnosaUgd) {
-            $kodeIcd10 = $diagnosaUgd['icdX'] ?? ($diagnosaUgd['diagId'] ?? '');
-            if (empty($kodeIcd10)) {
-                continue;
-            }
-            $pratinjauDiagnosaUgdList[] = ['label' => 'Diagnosa ' . ($urutanDiagnosa + 1), 'nilai' => (string) $kodeIcd10, 'ket' => (string) ($diagnosaUgd['diagDesc'] ?? '')];
+        foreach (DiagnosaKunjungan::daftarIcd10UrutPrimer($konteks->dataKunjungan) as $urutanDiagnosa => $diagnosaIcd10Ugd) {
+            $pratinjauDiagnosaUgdList[] = ['label' => 'Diagnosa ' . ($urutanDiagnosa + 1) . ($diagnosaIcd10Ugd['diagnosaPrimer'] ? ' (primer)' : ''), 'nilai' => $diagnosaIcd10Ugd['kodeIcd10'], 'ket' => $diagnosaIcd10Ugd['namaDiagnosa']];
         }
 
         return $pratinjauDiagnosaUgdList;
@@ -258,29 +255,6 @@ class ConditionUgd extends LangkahKirim
     }
 
     // ───────────────────────────────────────── data EMR ─────────────────────────────────────────
-
-    /**
-     * Diagnosa ber-ICD-10, urutan EMR (sama dengan kartu lama, tanpa mengurutkan primer). Kode kembar → sekali.
-     *
-     * @return list<array{kode: string, nama: string}>
-     */
-    private function diagnosaBerkodeUgd(array $dataKunjunganUgd): array
-    {
-        $diagnosaBerkodeUgdList = [];
-        foreach ($dataKunjunganUgd['diagnosis'] ?? [] as $diagnosaUgd) {
-            $kodeIcd10 = trim((string) ($diagnosaUgd['icdX'] ?? ($diagnosaUgd['diagId'] ?? '')));
-            if ($kodeIcd10 === '' || isset($diagnosaBerkodeUgdList[$kodeIcd10])) {
-                continue;
-            }
-            $diagnosaBerkodeUgdList[$kodeIcd10] = ['kode' => $kodeIcd10, 'nama' => (string) ($diagnosaUgd['diagDesc'] ?? ''),
-                                                   'primer' => ($diagnosaUgd['kategoriDiagnosa'] ?? '') === 'Primary'];
-        }
-        // Primer di depan (pola RJ): urutan ini = urutan conditionIds = rank Encounter.diagnosis.
-        $diagnosaBerkodeUgdList = array_values($diagnosaBerkodeUgdList);
-        usort($diagnosaBerkodeUgdList, fn($diagnosaUgdSatu, $diagnosaUgdDua) => (int) $diagnosaUgdDua['primer'] - (int) $diagnosaUgdSatu['primer']);
-
-        return $diagnosaBerkodeUgdList;
-    }
 
     // ───────────────────────────────────────── bantuan ─────────────────────────────────────────
 

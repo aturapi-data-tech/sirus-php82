@@ -321,7 +321,7 @@ final class AntreanSatuSehat
         return match ($langkahKirim) {
             'allergy' => $pemicu !== 'ttd-pengkajian-dokter' || self::alergiSiapTanpaCodingRi($dataKunjunganRi),
             'chief-complaint' => $pemicu !== 'ttd-pengkajian-dokter' || trim((string) (AnamnesaRi::koding($dataKunjunganRi, 'keluhanUtama')['snomedCode'] ?? '')) !== '',
-            // ConditionRi membaca rstxn_ridtls; node diagnosis JSON = cerminannya (syncDiagnosaJson EMR Diagnosa RI).
+            // ConditionRi membaca JSON diagnosis (App\Support\DiagnosaKunjungan), diisi syncDiagnosaJson EMR Diagnosa RI.
             'condition' => !empty($dataKunjunganRi['diagnosis']),
             'procedure' => !empty($dataKunjunganRi['procedure']),
             'medication-request', 'medication-dispense' => EresepJson::adaObat($dataKunjunganRi),
