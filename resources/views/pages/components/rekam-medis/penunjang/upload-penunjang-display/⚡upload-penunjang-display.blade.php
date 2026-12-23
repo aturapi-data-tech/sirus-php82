@@ -92,7 +92,7 @@ new class extends Component {
                     ->join('rsview_rjkasir as v', 'v.rj_no', '=', 'rj.rj_no')
                     ->where('v.reg_no', $this->regNo)
                     ->whereNotNull('rj.datadaftarpolirj_json')
-                    ->select(['rj.rj_no as no_kunjungan', DB::raw("TO_CHAR(rj.rj_date, 'dd/mm/yyyy hh24:mi:ss') as tgl_kunjungan"), 'v.poli_desc as unit', 'v.dr_name', 'rj.datadaftarpolirj_json as json'])
+                    ->select(['rj.rj_no as no_kunjungan', DB::raw("TO_CHAR(rj.rj_date, 'dd/mm/yyyy hh24:mi:ss') as tgl_kunjungan"), 'v.poli_desc as unit', 'v.dr_name'])
                     ->get(),
                 'tabel' => ['rstxn_rjhdrs', 'rj_no', 'datadaftarpolirj_json'],
             ],
@@ -101,7 +101,7 @@ new class extends Component {
                 'rows' => DB::table('rsview_ugdkasir')
                     ->where('reg_no', $this->regNo)
                     ->whereNotNull('datadaftarugd_json')
-                    ->select(['rj_no as no_kunjungan', DB::raw("TO_CHAR(rj_date, 'dd/mm/yyyy hh24:mi:ss') as tgl_kunjungan"), DB::raw("'UGD' as unit"), 'dr_name', 'datadaftarugd_json as json'])
+                    ->select(['rj_no as no_kunjungan', DB::raw("TO_CHAR(rj_date, 'dd/mm/yyyy hh24:mi:ss') as tgl_kunjungan"), DB::raw("'UGD' as unit"), 'dr_name'])
                     ->get(),
                 'tabel' => ['rstxn_ugdhdrs', 'rj_no', 'datadaftarugd_json'],
             ],
@@ -110,7 +110,7 @@ new class extends Component {
                 'rows' => DB::table('rsview_rihdrs')
                     ->where('reg_no', $this->regNo)
                     ->whereNotNull('datadaftarri_json')
-                    ->select(['rihdr_no as no_kunjungan', DB::raw("TO_CHAR(entry_date, 'dd/mm/yyyy hh24:mi:ss') as tgl_kunjungan"), 'bangsal_name as unit', 'dr_name', 'datadaftarri_json as json'])
+                    ->select(['rihdr_no as no_kunjungan', DB::raw("TO_CHAR(entry_date, 'dd/mm/yyyy hh24:mi:ss') as tgl_kunjungan"), 'bangsal_name as unit', 'dr_name'])
                     ->get(),
                 'tabel' => ['rstxn_rihdrs', 'rihdr_no', 'datadaftarri_json'],
             ],
@@ -120,9 +120,23 @@ new class extends Component {
         foreach ($sumberList as $sumber) {
             [$tabel, $kolomKunci, $kolomJson] = $sumber['tabel'];
 
+            // Query daftar di atas sengaja TANPA CLOB: menarik CLOB semua kunjungan sekaligus jatuh ORA-01555
+            // bila salah satunya sedang disimpan (error 500 production 23/12/2026; pola sama Pelayanan RJ
+            // 27/10 & Kasir 21/11). Tandai dulu kunjungan yang JSON-nya memuat node ini (per potongan, gagal →
+            // ulang per baris), lalu baca CLOB hanya kunjungan bertanda. Baris yang gagal ditandai = tetap dibaca.
+            $noKunjunganList = $sumber['rows']->pluck('no_kunjungan')->all();
+            $penandaPerKunjungan = OracleLob::penandaMany($tabel, $kolomKunci, $noKunjunganList, [
+                'ada_node' => "CASE WHEN DBMS_LOB.INSTR({$kolomJson}, '\"uploadHasilPenunjang\"') > 0 THEN 1 ELSE 0 END",
+            ]);
+            $noKunjunganBertandaList = array_values(array_filter($noKunjunganList, fn($noKunjungan) => ($penandaPerKunjungan[$noKunjungan]['ada_node'] ?? 1) === 1));
+            $jsonPerKunjungan = OracleLob::readMany($tabel, $kolomKunci, $noKunjunganBertandaList, $kolomJson);
+
             foreach ($sumber['rows'] as $row) {
+                if (!array_key_exists($row->no_kunjungan, $jsonPerKunjungan)) {
+                    continue;
+                }
                 try {
-                    $isiJson = OracleLob::read($row->json ?? null, $tabel, $kolomKunci, $row->no_kunjungan, $kolomJson);
+                    $isiJson = $jsonPerKunjungan[$row->no_kunjungan];
                     $dataKunjungan = json_decode($isiJson, true, 512, JSON_THROW_ON_ERROR);
                 } catch (\Throwable) {
                     continue;
