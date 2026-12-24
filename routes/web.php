@@ -235,6 +235,10 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/master/radiologis', 'pages::master.master-radiologis.master-radiologis')
         ->name('master.radiologis');
 
+    // Alat DICOM penerima worklist; tiap simpan disamakan ke DicomModalities Orthanc.
+    Route::livewire('/master/pacs-alat', 'pages::master.master-pacs-alat.master-pacs-alat')
+        ->name('master.pacs-alat');
+
     Route::livewire('/master/diag-keperawatan', 'pages::master.master-diag-keperawatan.master-diag-keperawatan')
         ->name('master.diag-keperawatan');
 

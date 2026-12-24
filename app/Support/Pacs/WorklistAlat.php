@@ -4,14 +4,17 @@ namespace App\Support\Pacs;
 
 use App\Support\NomorRadiologi;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Worklist di LAYAR ALAT rontgen/USG (DICOM Modality Worklist). SIRUS menaruh order yang belum difoto ke Orthanc,
- * alat mengambilnya dari Orthanc; petugas tinggal memilih pasien, jadi No. RM & Accession Number tidak diketik.
+ * Worklist di LAYAR ALAT (DICOM Modality Worklist). SIRUS menaruh order yang belum difoto ke Orthanc, alat
+ * mengambilnya dari Orthanc; petugas tinggal memilih pasien, jadi No. RM & Accession Number tidak diketik.
  *
- * Isi di Orthanc selalu disamakan dengan order di SIRUS: order baru ditambah, yang berubah diperbarui, yang sudah
- * difoto / dibaca / batal dihapus. Hanya entri berawalan AWALAN yang disentuh.
+ * Satu entri per order per alat tujuan (Master Alat PACS, AlatPacs): order radiologi → alat lokasi Radiologi yang
+ * kelompok modalitasnya sama; Pemeriksaan Alat (nomor A...) → alat lokasi Poli di poli kunjungan RJ (UGD & RI: semua
+ * alat poli bermodalitas sama). Isi di Orthanc selalu disamakan: entri baru ditambah, yang berubah diperbarui, yang
+ * sudah difoto / dibaca / batal / alatnya dimatikan dihapus. Hanya entri berawalan AWALAN yang disentuh.
  */
 class WorklistAlat
 {
@@ -20,20 +23,20 @@ class WorklistAlat
     /** Order sebelum ini tidak ditampilkan di alat lagi (0 = hanya hari ini, 1 = sejak kemarin). */
     private const HARI_MUNDUR = 1;
 
-    public function __construct(private OrthancClient $orthanc, private WorklistService $worklist) {}
+    public function __construct(private OrthancClient $orthanc, private WorklistService $worklist, private AlatPacs $alatPacs) {}
 
     public static function aktif(): bool
     {
         return (bool) config('services.orthanc.worklist_aktif');
     }
 
-    /** @return array{tampil: int, ditulis: int, dihapus: int} */
+    /** @return array{tampil: int, ditulis: int, dihapus: int, alat: int} */
     public function sinkron(): array
     {
-        $seharusnya = [];
-        foreach (self::aktif() ? $this->worklist->belumDifoto(today()->subDays(self::HARI_MUNDUR)) : [] as $order) {
-            $seharusnya[self::AWALAN."{$order->src}-{$order->ref_no}-{$order->dtl_no}"] = $this->tag($order);
-        }
+        $alatList = $this->alatPacs->aktifList();
+        $this->sinkronModalitas($alatList);
+
+        $seharusnya = self::aktif() ? $this->seharusnya($alatList) : [];
 
         $adaDiOrthanc = collect($this->orthanc->worklistList())
             ->filter(fn (array $entri) => str_starts_with((string) $entri['ID'], self::AWALAN))
@@ -49,51 +52,138 @@ class WorklistAlat
         $usang = $adaDiOrthanc->keys()->diff(array_keys($seharusnya));
         $usang->each(fn (string $id) => $this->orthanc->hapusWorklist($id));
 
-        return ['tampil' => count($seharusnya), 'ditulis' => $ditulis, 'dihapus' => $usang->count()];
+        return ['tampil' => count($seharusnya), 'ditulis' => $ditulis, 'dihapus' => $usang->count(), 'alat' => $alatList->count()];
     }
 
-    /** Satu order → tag DICOM worklist. */
-    public function tag(object $order): array
+    /**
+     * Samakan alat SIRUS di DicomModalities Orthanc (nama sirus-alat-{id}). Node lain (satusehat-router, buatan tangan)
+     * tidak disentuh. Dipanggil tiap sinkron worklist, jadi daftar yang hilang saat Orthanc restart terpasang lagi.
+     *
+     * @return array{didaftarkan: int, dihapus: int}
+     */
+    public function sinkronModalitas(?Collection $alatList = null): array
     {
-        $modalitas = $this->modalitas((string) $order->rad_desc);
-        $waktuOrder = Carbon::parse($order->waktu_order);
+        $alatList ??= $this->alatPacs->aktifList();
+        $seharusnya = $alatList->mapWithKeys(fn (object $alat) => [AlatPacs::namaDiOrthanc($alat->alat_id) => AlatPacs::setelanOrthanc($alat)]);
+        $adaDiOrthanc = collect($this->orthanc->modalitasList())
+            ->filter(fn ($setelan, $nama) => str_starts_with((string) $nama, AlatPacs::AWALAN_ORTHANC));
+
+        $didaftarkan = 0;
+        foreach ($seharusnya as $nama => $setelan) {
+            if (! $this->sama($setelan, $adaDiOrthanc->get($nama))) {
+                $this->orthanc->simpanModalitas($nama, $setelan);
+                $didaftarkan++;
+            }
+        }
+        $usang = $adaDiOrthanc->keys()->diff($seharusnya->keys());
+        $usang->each(fn (string $nama) => $this->orthanc->hapusModalitas($nama));
+
+        return ['didaftarkan' => $didaftarkan, 'dihapus' => $usang->count()];
+    }
+
+    /** @return array<string, array> id entri worklist => tag */
+    private function seharusnya(Collection $alatList): array
+    {
+        if ($alatList->isEmpty()) {
+            return [];
+        }
+        $awal = today()->subDays(self::HARI_MUNDUR);
+        $seharusnya = [];
+
+        $alatRadiologi = $alatList->where('lokasi', 'RAD');
+        if ($alatRadiologi->isNotEmpty()) {
+            foreach ($this->worklist->belumDifoto($awal) as $order) {
+                $kelompok = $this->kelompokPemeriksaan((string) $order->rad_desc);
+                foreach ($alatRadiologi->filter(fn (object $alat) => AlatPacs::kelompok($alat->modalitas) === $kelompok) as $alat) {
+                    $seharusnya[self::AWALAN."{$order->src}-{$order->ref_no}-{$order->dtl_no}-{$alat->alat_id}"] = $this->tagRadiologi($order, $alat);
+                }
+            }
+        }
+
+        $alatPoli = $alatList->where('lokasi', 'POLI');
+        if ($alatPoli->isNotEmpty()) {
+            $poliIdList = $alatPoli->pluck('poli_id')->filter()->map(fn ($poliId) => (string) $poliId)->unique()->values()->all();
+            foreach ($this->worklist->alatBelumDifoto($awal, $poliIdList) as $entri) {
+                $kelompok = AlatPacs::kelompok((string) (PemeriksaanAlat::JENIS[$entri->jenis]['modalitas'] ?? ''));
+                $tujuanList = $alatPoli->filter(fn (object $alat) => AlatPacs::kelompok($alat->modalitas) === $kelompok
+                    && ($entri->src !== 'RJ' || (string) $alat->poli_id === (string) $entri->poli_id));
+                foreach ($tujuanList as $alat) {
+                    $seharusnya[self::AWALAN."{$entri->nomor}-{$alat->alat_id}"] = $this->tagPemeriksaanAlat($entri, $alat);
+                }
+            }
+        }
+
+        return $seharusnya;
+    }
+
+    /** Satu order radiologi untuk satu alat → tag DICOM worklist. */
+    public function tagRadiologi(object $order, object $alat): array
+    {
         $nomor = "{$order->src}-{$order->ref_no}-{$order->dtl_no}";
+
+        return $this->tag($order, $alat, [
+            'nomor' => $nomor,
+            'acsn' => NomorRadiologi::untukAcsn($order->radnum_no),
+            'studyUid' => $this->studyUid((string) $order->radnum_no),
+            'pemeriksaan' => $order->rad_desc,
+            'klinis' => $order->klinis_desc,
+            'prioritas' => $order->cito_status === '1' ? 'STAT' : 'ROUTINE',
+        ]);
+    }
+
+    /** Satu Pemeriksaan Alat (nomor A...) untuk satu alat poli → tag DICOM worklist. */
+    public function tagPemeriksaanAlat(object $entri, object $alat): array
+    {
+        return $this->tag($entri, $alat, [
+            'nomor' => $entri->nomor,
+            'acsn' => $entri->nomor,
+            'studyUid' => $this->studyUid((string) $entri->nomor),
+            'pemeriksaan' => $entri->pemeriksaan,
+            'klinis' => $entri->klinis,
+            'prioritas' => 'ROUTINE',
+        ]);
+    }
+
+    /** @param array{nomor: string, acsn: string, studyUid: string, pemeriksaan: ?string, klinis: ?string, prioritas: string} $isi */
+    private function tag(object $order, object $alat, array $isi): array
+    {
+        $waktuOrder = Carbon::parse($order->waktu_order);
 
         return [
             'SpecificCharacterSet' => 'ISO_IR 100',
-            'AccessionNumber' => NomorRadiologi::untukAcsn($order->radnum_no),
+            'AccessionNumber' => $isi['acsn'],
             'PatientID' => $this->teks($order->reg_no),
             'PatientName' => $this->teks($order->reg_name),
             'PatientBirthDate' => $order->birth_date ? Carbon::parse($order->birth_date)->format('Ymd') : '',
             'PatientSex' => ['L' => 'M', 'P' => 'F'][$order->sex] ?? '',
             // Dibawa alat ke gambarnya; tetap sama walau entri ditulis ulang.
-            'StudyInstanceUID' => $this->studyUid((string) $order->radnum_no),
+            'StudyInstanceUID' => $isi['studyUid'],
             'ReferringPhysicianName' => $this->teks($order->dr_pengirim),
             'RequestingPhysician' => $this->teks($order->dr_pengirim),
-            'RequestedProcedureID' => $this->teks($nomor, 16),
-            'RequestedProcedureDescription' => $this->teks($order->rad_desc),
-            'RequestedProcedurePriority' => $order->cito_status === '1' ? 'STAT' : 'ROUTINE',
-            'ReasonForTheRequestedProcedure' => $this->teks($order->klinis_desc),
+            'RequestedProcedureID' => $this->teks($isi['nomor'], 16),
+            'RequestedProcedureDescription' => $this->teks($isi['pemeriksaan']),
+            'RequestedProcedurePriority' => $isi['prioritas'],
+            'ReasonForTheRequestedProcedure' => $this->teks($isi['klinis']),
             'ScheduledProcedureStepSequence' => [[
-                'Modality' => $modalitas,
-                'ScheduledStationAETitle' => $this->teks(config($modalitas === 'US' ? 'services.orthanc.aet_usg' : 'services.orthanc.aet_rontgen'), 16),
+                'Modality' => $this->teks($alat->modalitas, 16),
+                'ScheduledStationAETitle' => $this->teks($alat->ae_title, 16),
                 // Alat biasanya hanya meminta jadwal HARI INI, jadi order kemarin yang belum difoto dijadwalkan hari ini.
                 'ScheduledProcedureStepStartDate' => $waktuOrder->max(today())->format('Ymd'),
                 'ScheduledProcedureStepStartTime' => $waktuOrder->format('His'),
-                'ScheduledProcedureStepDescription' => $this->teks($order->rad_desc),
-                'ScheduledProcedureStepID' => $this->teks($nomor, 16),
+                'ScheduledProcedureStepDescription' => $this->teks($isi['pemeriksaan']),
+                'ScheduledProcedureStepID' => $this->teks($isi['nomor'], 16),
             ]],
         ];
     }
 
-    /** Dari nama pemeriksaan: USG → US, CT → CT, MRI → MR, selain itu foto rontgen (DX/CR sesuai alat). */
-    private function modalitas(string $pemeriksaan): string
+    /** Dari nama pemeriksaan radiologi: USG → US, CT → CT, MRI → MR, selain itu foto rontgen (alat DX atau CR). */
+    private function kelompokPemeriksaan(string $pemeriksaan): string
     {
         return match (true) {
             preg_match('/\bUSG\b/i', $pemeriksaan) === 1 => 'US',
             preg_match('/\bCT\b/i', $pemeriksaan) === 1 => 'CT',
             preg_match('/\bMRI\b/i', $pemeriksaan) === 1 => 'MR',
-            default => $this->teks(config('services.orthanc.modalitas_rontgen'), 16) ?: 'DX',
+            default => 'RONTGEN',
         };
     }
 
@@ -115,10 +205,14 @@ class WorklistAlat
         return '2.25.'.$desimal;
     }
 
-    /** Orthanc bisa menambah tag sendiri, jadi yang dibandingkan hanya tag yang kita tulis. */
+    /** Orthanc bisa menambah tag / setelan sendiri, jadi yang dibandingkan hanya isian yang kita tulis. */
     private function sama(mixed $kita, mixed $orthanc): bool
     {
         if (! is_array($kita)) {
+            if (is_bool($kita)) {
+                return $orthanc === $kita;
+            }
+
             return ! is_array($orthanc) && trim((string) $kita) === trim((string) $orthanc);
         }
         foreach ($kita as $kunci => $nilai) {

@@ -4,6 +4,7 @@ namespace App\Support\Pacs;
 
 use App\Support\NomorRadiologi;
 use App\Support\OracleLob;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
@@ -84,6 +85,89 @@ class WorklistService
             ->get()
             ->filter(fn (object $order) => NomorRadiologi::untukAcsn($order->radnum_no) !== '' && filled($order->reg_no))
             ->values();
+    }
+
+    /**
+     * Pemeriksaan Alat (nomor A..., JSON kunjungan kunci pemeriksaanAlat) yang dibuat sejak $awal dan belum difoto,
+     * untuk worklist alat poli. RJ hanya kunjungan di $poliIdList (poli yang punya alat), UGD hari ini/kemarin, RI yang
+     * masih dirawat. Yang dilewati: batal, sudah ada gambar (di entri atau di Orthanc), sudah TTD-E, kunjungan batal.
+     * Penanda "pemeriksaanAlat" di CLOB dicek per potongan (OracleLob::penandaMany), bukan DBMS_LOB.INSTR di query besar.
+     *
+     * @param  list<string>  $poliIdList
+     * @return Collection<int, object{src: string, ref_no: string, nomor: string, jenis: string, pemeriksaan: string, klinis: string, poli_id: ?string, reg_no: string, reg_name: ?string, sex: ?string, birth_date: ?string, dr_pengirim: string, waktu_order: string}>
+     */
+    public function alatBelumDifoto(CarbonInterface $awal, array $poliIdList): Collection
+    {
+        $entriList = collect();
+        foreach (PemeriksaanAlat::KUNJUNGAN as $jalur => $kunjunganTabel) {
+            if ($jalur === 'RJ' && $poliIdList === []) {
+                continue;
+            }
+            $tabel = $kunjunganTabel['tabel'];
+            $kunci = $kunjunganTabel['kunci'];
+            $query = DB::table("{$tabel} as h")
+                ->leftJoin('rsmst_pasiens as p', 'h.reg_no', '=', 'p.reg_no')
+                ->select(["h.{$kunci} as ref_no", 'h.reg_no', 'p.reg_name', 'p.sex', 'p.birth_date']);
+            if ($jalur === 'RI') {
+                $query->where('h.ri_status', 'I')->addSelect(DB::raw('NULL as poli_id'));
+            } else {
+                $query->where('h.rj_date', '>=', $awal)
+                    ->whereRaw("COALESCE(h.rj_status, '-') <> 'F'")
+                    ->addSelect('h.poli_id')
+                    ->when($jalur === 'RJ', fn (Builder $query) => $query->whereIn('h.poli_id', $poliIdList));
+            }
+            $kunjunganList = $query->get()->keyBy(fn (object $kunjungan) => (string) $kunjungan->ref_no);
+            if ($kunjunganList->isEmpty()) {
+                continue;
+            }
+
+            $penanda = OracleLob::penandaMany($tabel, $kunci, $kunjunganList->keys()->all(),
+                ['ada_alat' => "CASE WHEN DBMS_LOB.INSTR({$kunjunganTabel['json']}, '\"pemeriksaanAlat\"') > 0 THEN 1 ELSE 0 END"]);
+            $noKunjunganList = collect($penanda)->filter(fn (array $nilai) => $nilai['ada_alat'] === 1)->keys()->map(fn ($no) => (string) $no)->all();
+            if ($noKunjunganList === []) {
+                continue;
+            }
+
+            $jsonList = OracleLob::readMany($tabel, $kunci, $noKunjunganList, $kunjunganTabel['json']);
+            foreach ($noKunjunganList as $noKunjungan) {
+                $kunjungan = $kunjunganList->get($noKunjungan);
+                $data = json_decode((string) ($jsonList[$noKunjungan] ?? ''), true) ?: [];
+                foreach ((array) ($data['pemeriksaanAlat'] ?? []) as $entri) {
+                    $waktuOrder = $this->waktuOrderAlat($entri['order']['waktu'] ?? null);
+                    $belumDifoto = PemeriksaanAlat::nomorAlat($entri['nomor'] ?? null) && empty($entri['batal']) && empty($entri['gambar'])
+                        && empty($entri['bacaan']['ttd']) && isset(PemeriksaanAlat::JENIS[$entri['jenis'] ?? '']);
+                    if (! $kunjungan || ! $belumDifoto || ! $waktuOrder || $waktuOrder->lt($awal) || blank($kunjungan->reg_no)) {
+                        continue;
+                    }
+                    $entriList->push((object) [
+                        'src' => $jalur, 'ref_no' => $noKunjungan, 'nomor' => trim((string) $entri['nomor']), 'jenis' => (string) $entri['jenis'],
+                        'pemeriksaan' => (string) ($entri['pemeriksaan'] ?? PemeriksaanAlat::JENIS[$entri['jenis']]['nama']),
+                        'klinis' => (string) ($entri['klinis'] ?? ''), 'poli_id' => $kunjungan->poli_id !== null ? (string) $kunjungan->poli_id : null,
+                        'reg_no' => (string) $kunjungan->reg_no, 'reg_name' => $kunjungan->reg_name, 'sex' => $kunjungan->sex, 'birth_date' => $kunjungan->birth_date,
+                        'dr_pengirim' => (string) ($entri['order']['drPengirim'] ?? ''), 'waktu_order' => $waktuOrder->toDateTimeString(),
+                    ]);
+                }
+            }
+        }
+        if ($entriList->isEmpty()) {
+            return $entriList;
+        }
+
+        // Alat bisa sudah mengirim gambar walau dokter belum menekan Cek Gambar.
+        $sudahAdaGambar = DB::table('rstxn_pacs_studis')->whereIn('accession_no', $entriList->pluck('nomor')->unique()->values()->all())
+            ->pluck('accession_no')->map(fn ($nomor) => trim((string) $nomor))->flip();
+
+        return $entriList->reject(fn (object $entri) => $sudahAdaGambar->has($entri->nomor))->values();
+    }
+
+    /** Waktu order entri alat ditulis 'd/m/Y H:i:s'. */
+    private function waktuOrderAlat(?string $waktu): ?Carbon
+    {
+        try {
+            return filled($waktu) ? Carbon::createFromFormat('d/m/Y H:i:s', trim($waktu)) : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function order(string $kode, CarbonInterface $awal, CarbonInterface $sampai): Builder

@@ -41,10 +41,8 @@ return [
         'user' => env('ORTHANC_USER', 'sirus'),
         'password' => env('ORTHANC_PASSWORD', ''),
         // Worklist di layar alat (App\Support\Pacs\WorklistAlat). Butuh plugin worklist aktif di Orthanc.
+        // Alat tujuannya (AE Title, modalitas, lokasi) di Master Alat PACS (App\Support\Pacs\AlatPacs).
         'worklist_aktif' => (bool) env('ORTHANC_WORKLIST_AKTIF', false),
-        'modalitas_rontgen' => env('ORTHANC_MODALITAS_RONTGEN', 'DX'),
-        'aet_rontgen' => env('ORTHANC_AET_RONTGEN', ''),
-        'aet_usg' => env('ORTHANC_AET_USG', ''),
     ],
 
     // DICOM Router SATUSEHAT: nama node-nya di DicomModalities Orthanc. Orthanc yang mengirim, bukan SIRUS.
