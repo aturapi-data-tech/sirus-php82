@@ -15,7 +15,7 @@ use App\Http\Traits\Txn\Ri\EmrCompletenessRITrait;
  *   - Medis: isi EMR per butir ('nilai' di collectChecklistRI) + rawat inap (masuk/pulang, kamar, Leveling Dokter),
  *     prosedur, kontrol pasca pulang;
  *   - Pendaftaran & Administrasi: data masuk, SPRI, SEP, status pulang & rincian biaya (rumus = kasir RI).
- * Dipasang di Daftar RI dan Antrian Resep RI (apotek).
+ * Dipasang di Pelayanan RI & Antrian Resep RI (Daftar RI tidak, sejak 2026-12-24).
  */
 new class extends Component {
     use EmrRITrait, EmrCompletenessRITrait;
