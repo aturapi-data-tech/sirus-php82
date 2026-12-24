@@ -155,9 +155,14 @@ new class extends Component {
             'active_status' => $data['activeStatus'],
         ];
 
+        // Alamat alat yang sudah terdaftar berubah → dicabut dulu, petugas mendaftarkan ulang sesudah dicek.
+        $lama = $this->formMode === 'edit' ? DB::table('rsmst_pacs_alats')->where('alat_id', $this->alatId)->first() : null;
+        $perluCabut = $lama && (string) $lama->terdaftar_orthanc === '1' && ($data['activeStatus'] !== '1'
+            || trim((string) $lama->ae_title) !== $data['aeTitle'] || trim((string) $lama->ip_alat) !== $data['ipAlat'] || (int) $lama->port_alat !== (int) $data['portAlat']);
+
         try {
             if ($this->formMode === 'create') {
-                DB::table('rsmst_pacs_alats')->insert(['alat_id' => (int) DB::table('rsmst_pacs_alats')->max('alat_id') + 1, ...$payload]);
+                DB::table('rsmst_pacs_alats')->insert(['alat_id' => (int) DB::table('rsmst_pacs_alats')->max('alat_id') + 1, 'terdaftar_orthanc' => '0', ...$payload]);
             } else {
                 DB::table('rsmst_pacs_alats')->where('alat_id', $this->alatId)->update($payload);
             }
@@ -168,7 +173,15 @@ new class extends Component {
         }
 
         $this->closeModal();
-        $this->samakanOrthanc('Alat disimpan');
+        if ($perluCabut) {
+            $this->cabutDanLapor($this->alatId, 'Alat disimpan dan dicabut dari Orthanc karena alamat/statusnya berubah. Tekan Daftarkan setelah dicek.');
+            return;
+        }
+        $this->selesai(match (true) {
+            $this->formMode === 'create' => 'Alat disimpan, belum terdaftar di Orthanc. Tekan Daftarkan untuk memasangnya.',
+            $lama && (string) $lama->terdaftar_orthanc === '1' => 'Alat disimpan, tetap terdaftar di Orthanc.',
+            default => 'Alat disimpan, belum terdaftar di Orthanc.',
+        });
     }
 
     #[On('master.pacs-alat.toggleActive')]
@@ -178,35 +191,42 @@ new class extends Component {
         $statusSekarang = (string) DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->value('active_status');
         $statusBaru = $statusSekarang === '1' ? '0' : '1';
         DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->update(['active_status' => $statusBaru]);
-        $this->samakanOrthanc($statusBaru === '1' ? 'Alat diaktifkan' : 'Alat dinonaktifkan');
+        $statusBaru === '1'
+            ? $this->selesai('Alat diaktifkan. Tekan Daftarkan untuk memasangnya di Orthanc.')
+            : $this->cabutDanLapor($alatId, 'Alat dinonaktifkan dan dicabut dari Orthanc.');
     }
 
     #[On('master.pacs-alat.requestDelete')]
     #[Authorize('master.pacs-alat.hapus')]
     public function deleteFromGrid(int $alatId): void
     {
-        if (DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->delete() === 0) {
+        if (!DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->exists()) {
             $this->dispatch('toast', type: 'error', message: 'Data alat tidak ditemukan.');
             return;
         }
-        $this->samakanOrthanc('Alat dihapus');
+        $tercabut = app(WorklistAlat::class)->cabutAlat($alatId);
+        DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->delete();
+        $this->selesai($tercabut ? 'Alat dihapus dan dicabut dari Orthanc.' : 'Alat dihapus. Orthanc tidak bisa dihubungi; sisa pendaftarannya dicabut saat Pasang Ulang di Orthanc.', $tercabut ? 'success' : 'warning');
     }
 
-    /**
-     * Daftar alat di Orthanc langsung disamakan, lalu worklist bila saklarnya menyala. Orthanc mati tidak membatalkan
-     * simpanan: jadwal pacs:worklist-alat menyamakannya lagi tiap menit.
-     */
-    private function samakanOrthanc(string $pesanAwal): void
+    private function cabutDanLapor(int $alatId, string $pesan): void
+    {
+        $tercabut = app(WorklistAlat::class)->cabutAlat($alatId);
+        $this->selesai($tercabut ? $pesan : 'Tersimpan, tetapi Orthanc tidak bisa dihubungi; alat dicabut saat Pasang Ulang di Orthanc.', $tercabut ? 'success' : 'warning');
+    }
+
+    /** Daftar di halaman disegarkan; worklist yang menyala ikut disamakan supaya order alat yang berubah langsung benar. */
+    private function selesai(string $pesan, string $jenis = 'success'): void
     {
         $this->dispatch('master.pacs-alat.saved');
-        try {
-            $worklistAlat = app(WorklistAlat::class);
-            WorklistAlat::aktif() ? $worklistAlat->sinkron() : $worklistAlat->sinkronModalitas();
-            $this->dispatch('toast', type: 'success', message: "{$pesanAwal}, daftar alat di Orthanc sudah disamakan.");
-        } catch (\Throwable $e) {
-            report($e);
-            $this->dispatch('toast', type: 'warning', message: "{$pesanAwal}, tetapi Orthanc tidak bisa dihubungi. Tekan Daftarkan ke Orthanc setelah Orthanc menyala.");
+        if (WorklistAlat::aktif()) {
+            try {
+                app(WorklistAlat::class)->sinkron();
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
+        $this->dispatch('toast', type: $jenis, message: $pesan);
     }
 };
 ?>
@@ -219,7 +239,7 @@ new class extends Component {
             <x-modul-dokumen.header :judul="$formMode === 'edit' ? 'Ubah Alat PACS' : 'Tambah Alat PACS'"
                 ikon="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
                 tutupAlpine="tryClose()">
-                Data dari vendor alat. Setelah disimpan, alat langsung didaftarkan di Orthanc.
+                Data dari vendor alat. Simpan belum mendaftarkan alat di Orthanc; tekan Daftarkan di daftar alat sesudah dicek.
                 <x-slot:badge>
                     <x-badge :variant="$formMode === 'edit' ? 'warning' : 'success'">
                         {{ $formMode === 'edit' ? 'Mode: Edit' : 'Mode: Tambah' }}

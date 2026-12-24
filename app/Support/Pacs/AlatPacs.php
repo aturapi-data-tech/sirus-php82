@@ -12,7 +12,9 @@ use Throwable;
  * Lokasi RAD (Radiologi) menerima order radiologi RJ/UGD/RI yang kelompok modalitasnya sama.
  * Lokasi POLI menerima Pemeriksaan Alat (nomor A...) dari kunjungan RJ di poli itu, juga dari UGD dan RI
  * (UGD & RI tidak disaring poli, sama seperti PemeriksaanAlat::pilihanUntuk()).
- * Tiap alat aktif didaftarkan SIRUS di Orthanc dengan nama sirus-alat-{alat_id}; yang lain tidak disentuh.
+ * Simpan hanya menulis ke tabel. Petugas menekan Daftarkan, lalu SIRUS mendaftarkan alat di Orthanc dengan nama
+ * sirus-alat-{alat_id} (TERDAFTAR_ORTHANC = '1'); node lain tidak disentuh. Hanya alat aktif & terdaftar yang menerima
+ * worklist dan dipasang ulang otomatis sesudah Orthanc restart.
  */
 class AlatPacs
 {
@@ -40,8 +42,8 @@ class AlatPacs
         }
     }
 
-    /** Alat aktif beserta nama polinya. Tabel belum ada = kosong. */
-    public function aktifList(): Collection
+    /** Alat aktif yang sudah didaftarkan petugas, beserta nama polinya. Tabel belum ada = kosong. */
+    public function terdaftarList(): Collection
     {
         if (! self::siap()) {
             return collect();
@@ -50,6 +52,7 @@ class AlatPacs
         return DB::table('rsmst_pacs_alats as a')
             ->leftJoin('rsmst_polis as p', 'a.poli_id', '=', 'p.poli_id')
             ->where('a.active_status', '1')
+            ->where('a.terdaftar_orthanc', '1')
             ->orderBy('a.alat_id')
             ->get(['a.alat_id', 'a.alat_name', 'a.ae_title', 'a.ip_alat', 'a.port_alat', 'a.modalitas', 'a.lokasi', 'a.poli_id', 'p.poli_desc']);
     }

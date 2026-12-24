@@ -4,14 +4,16 @@ namespace App\Support\Pacs;
 
 use App\Support\NomorRadiologi;
 use Carbon\Carbon;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * Worklist di LAYAR ALAT (DICOM Modality Worklist). SIRUS menaruh order yang belum difoto ke Orthanc, alat
  * mengambilnya dari Orthanc; petugas tinggal memilih pasien, jadi No. RM & Accession Number tidak diketik.
  *
- * Satu entri per order per alat tujuan (Master Alat PACS, AlatPacs): order radiologi → alat lokasi Radiologi yang
+ * Satu entri per order per alat tujuan (Master Alat PACS, AlatPacs; hanya alat aktif & terdaftar): order radiologi → alat lokasi Radiologi yang
  * kelompok modalitasnya sama; Pemeriksaan Alat (nomor A...) → alat lokasi Poli di poli kunjungan RJ (UGD & RI: semua
  * alat poli bermodalitas sama). Isi di Orthanc selalu disamakan: entri baru ditambah, yang berubah diperbarui, yang
  * sudah difoto / dibaca / batal / alatnya dimatikan dihapus. Hanya entri berawalan AWALAN yang disentuh.
@@ -33,7 +35,7 @@ class WorklistAlat
     /** @return array{tampil: int, ditulis: int, dihapus: int, alat: int} */
     public function sinkron(): array
     {
-        $alatList = $this->alatPacs->aktifList();
+        $alatList = $this->alatPacs->terdaftarList();
         $this->sinkronModalitas($alatList);
 
         $seharusnya = self::aktif() ? $this->seharusnya($alatList) : [];
@@ -56,14 +58,15 @@ class WorklistAlat
     }
 
     /**
-     * Samakan alat SIRUS di DicomModalities Orthanc (nama sirus-alat-{id}). Node lain (satusehat-router, buatan tangan)
-     * tidak disentuh. Dipanggil tiap sinkron worklist, jadi daftar yang hilang saat Orthanc restart terpasang lagi.
+     * Samakan alat terdaftar di DicomModalities Orthanc (nama sirus-alat-{id}): yang terdaftar dipasang, sisa sirus-alat-*
+     * dicabut. Node lain (satusehat-router, buatan tangan) tidak disentuh. Dipanggil tiap sinkron worklist, jadi daftar
+     * yang hilang saat Orthanc restart terpasang lagi; alat yang belum didaftarkan petugas tidak pernah ikut.
      *
      * @return array{didaftarkan: int, dihapus: int}
      */
     public function sinkronModalitas(?Collection $alatList = null): array
     {
-        $alatList ??= $this->alatPacs->aktifList();
+        $alatList ??= $this->alatPacs->terdaftarList();
         $seharusnya = $alatList->mapWithKeys(fn (object $alat) => [AlatPacs::namaDiOrthanc($alat->alat_id) => AlatPacs::setelanOrthanc($alat)]);
         $adaDiOrthanc = collect($this->orthanc->modalitasList())
             ->filter(fn ($setelan, $nama) => str_starts_with((string) $nama, AlatPacs::AWALAN_ORTHANC));
@@ -79,6 +82,37 @@ class WorklistAlat
         $usang->each(fn (string $nama) => $this->orthanc->hapusModalitas($nama));
 
         return ['didaftarkan' => $didaftarkan, 'dihapus' => $usang->count()];
+    }
+
+    /** Tombol Daftarkan: pasang satu alat aktif di Orthanc, baru ditandai terdaftar bila Orthanc menerima. */
+    public function daftarkanAlat(int $alatId): object
+    {
+        $alat = DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->where('active_status', '1')->first()
+            ?? throw new \InvalidArgumentException('Alat tidak ditemukan atau tidak aktif.');
+        $this->orthanc->simpanModalitas(AlatPacs::namaDiOrthanc($alatId), AlatPacs::setelanOrthanc($alat));
+        DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->update(['terdaftar_orthanc' => '1']);
+
+        return $alat;
+    }
+
+    /**
+     * Tombol Cabut, nonaktif, hapus, atau alamat alat berubah: tanda terdaftar dilepas dulu, lalu dicabut dari Orthanc.
+     * Orthanc mati tidak menggagalkan: sinkronModalitas() berikutnya mencabut sisa sirus-alat-* yang tidak terdaftar.
+     *
+     * @return bool true = sudah tercabut dari Orthanc
+     */
+    public function cabutAlat(int $alatId): bool
+    {
+        DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->update(['terdaftar_orthanc' => '0']);
+        try {
+            $this->orthanc->hapusModalitas(AlatPacs::namaDiOrthanc($alatId));
+
+            return true;
+        } catch (RequestException $e) {
+            return $e->response->status() === 404;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /** @return array<string, array> id entri worklist => tag */
