@@ -267,7 +267,8 @@ new class extends Component {
 
 <div>
     {{-- TOMBOL ORDER --}}
-    <x-primary-button type="button" wire:click="openModal" :disabled="$disabled" wire:loading.attr="disabled"
+    <div class="flex items-center gap-3">
+    <x-primary-button type="button" class="shrink-0" wire:click="openModal" :disabled="$disabled" wire:loading.attr="disabled"
         wire:target="openModal">
         <span wire:loading.remove wire:target="openModal" class="flex items-center gap-1.5">
             <x-ikon nama="kirim" />
@@ -277,6 +278,8 @@ new class extends Component {
             <x-loading /> Memuat...
         </span>
     </x-primary-button>
+        <p class="flex-1 min-w-0 text-sm leading-snug text-muted dark:text-gray-400">Kirim order tindakan; petugas OK melengkapi jadwal, tarif, dan bahan.</p>
+    </div>
 
     {{-- MODAL ORDER --}}
     <x-modal name="kamar-operasi-order-ri" size="full" height="full" focusable>

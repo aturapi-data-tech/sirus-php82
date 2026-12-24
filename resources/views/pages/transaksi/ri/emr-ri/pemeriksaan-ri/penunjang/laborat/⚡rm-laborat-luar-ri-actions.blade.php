@@ -208,8 +208,8 @@ new class extends Component {
 ?>
 
 <div>
-    <div class="mb-3">
-        <x-primary-button type="button" wire:click="openModal" wire:loading.attr="disabled" wire:target="openModal"
+    <div class="flex items-center gap-3 mb-3">
+        <x-primary-button type="button" class="shrink-0" wire:click="openModal" wire:loading.attr="disabled" wire:target="openModal"
             :disabled="$disabled">
             <span wire:loading.remove wire:target="openModal" class="flex items-center gap-1.5">
                 <x-ikon nama="tambah" />
@@ -219,6 +219,7 @@ new class extends Component {
                 <x-loading /> Memuat...
             </span>
         </x-primary-button>
+        <p class="flex-1 min-w-0 text-sm leading-snug text-muted dark:text-gray-400">Catat pemeriksaan yang dikirim ke laboratorium di luar RS.</p>
     </div>
 
     <x-modal name="lab-luar-order-ri-{{ $riHdrNo }}" size="2xl" focusable>
