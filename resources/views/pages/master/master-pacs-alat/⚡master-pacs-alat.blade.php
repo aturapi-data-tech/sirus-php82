@@ -216,8 +216,8 @@ new class extends Component {
                 </div>
 
                 <p class="mt-2 text-xs text-muted dark:text-gray-400">
-                    Lokasi <strong>Radiologi</strong> menerima order radiologi RJ, UGD, dan RI. Lokasi <strong>Poli</strong> menerima
-                    Pemeriksaan Alat (nomor A...) dari kunjungan poli itu, juga dari UGD dan RI. Alat baru disimpan dulu, lalu
+                    Alat penerima <strong>Radiologi</strong> mendapat order radiologi RJ, UGD, dan RI. Alat penerima <strong>Pemeriksaan Alat</strong>
+                    mendapat nomor A... dari EMR RJ (bisa disaring per poli), UGD, dan RI. Alat baru disimpan dulu, lalu
                     <strong>Daftarkan</strong> ke Orthanc dan <strong>Tes</strong>; hanya alat aktif yang terdaftar menerima worklist. Worklist:
                     <x-badge :variant="WorklistAlat::aktif() ? 'success' : 'gray'">{{ WorklistAlat::aktif() ? 'Aktif' : 'Mati' }}</x-badge>
                     (saklar di Pengaturan Integrasi > PACS Orthanc).
@@ -240,7 +240,7 @@ new class extends Component {
                                 <th>AE Title</th>
                                 <th>Alamat</th>
                                 <th>Modalitas</th>
-                                <th>Lokasi</th>
+                                <th>Menerima Order</th>
                                 <th>Status</th>
                                 <th>Orthanc</th>
                                 <th class="ds-c">Aksi</th>
@@ -253,12 +253,7 @@ new class extends Component {
                                     <td class="ds-td-token">{{ $row->ae_title }}</td>
                                     <td class="px-6 py-4 font-mono text-sm">{{ $row->ip_alat }}:{{ $row->port_alat }}</td>
                                     <td class="px-6 py-4">{{ AlatPacs::MODALITAS[$row->modalitas] ?? $row->modalitas }}</td>
-                                    <td class="px-6 py-4">
-                                        {{ AlatPacs::LOKASI[$row->lokasi] ?? $row->lokasi }}
-                                        @if ($row->lokasi === 'POLI')
-                                            <div class="text-xs text-muted dark:text-gray-400">{{ $row->poli_desc ?? 'Poli ' . $row->poli_id }}</div>
-                                        @endif
-                                    </td>
+                                    <td class="px-6 py-4">{{ AlatPacs::ringkasanOrder($row) }}</td>
                                     <td class="px-6 py-4">
                                         @can('master.pacs-alat.ubah')
                                             <x-toggle :current="(string) $row->active_status" trueValue="1" falseValue="0"

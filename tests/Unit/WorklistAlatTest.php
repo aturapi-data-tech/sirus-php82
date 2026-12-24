@@ -115,7 +115,7 @@ class WorklistAlatTest extends TestCase
     public function test_order_radiologi_ke_alat_radiologi_sesuai_modalitas(): void
     {
         config(['services.orthanc.worklist_aktif' => true]);
-        $this->alat = [$this->alat(1, 'CR', 'RAD'), $this->alat(2, 'DX', 'RAD'), $this->alat(3, 'US', 'RAD'), $this->alat(4, 'US', 'POLI', '6')];
+        $this->alat = [$this->alat(1, 'CR', 'RAD'), $this->alat(2, 'DX', 'RAD'), $this->alat(3, 'US', 'RAD'), $this->alat(4, 'US', 'ALAT', '6')];
         $this->order = [$this->order(['dtl_no' => 1, 'waktu_order' => now()->subDay()->toDateTimeString()]), $this->order(['dtl_no' => 2, 'rad_desc' => 'USG ABDOMEN'])];
         $this->sinkron();
 
@@ -132,7 +132,7 @@ class WorklistAlatTest extends TestCase
     public function test_pemeriksaan_alat_ke_alat_poli_sesuai_poli(): void
     {
         config(['services.orthanc.worklist_aktif' => true]);
-        $this->alat = [$this->alat(1, 'US', 'POLI', '6'), $this->alat(2, 'US', 'POLI', '7'), $this->alat(3, 'US', 'RAD'), $this->alat(4, 'DX', 'POLI', '6')];
+        $this->alat = [$this->alat(1, 'US', 'ALAT', '6'), $this->alat(2, 'US', 'ALAT', '7'), $this->alat(3, 'US', 'RAD'), $this->alat(4, 'DX', 'ALAT', '6')];
         $this->entriAlat = [$this->entriAlat(), $this->entriAlat(['src' => 'UGD', 'nomor' => 'A1002', 'poli_id' => null])];
         $this->sinkron();
 
@@ -144,11 +144,22 @@ class WorklistAlatTest extends TestCase
         $this->assertSame(['US', 'ALAT1', 'A1001'], [$tag['ScheduledProcedureStepSequence'][0]['Modality'], $tag['ScheduledProcedureStepSequence'][0]['ScheduledStationAETitle'], $tag['RequestedProcedureID']]);
     }
 
+    public function test_alat_tanpa_poli_menerima_rj_semua_poli_dan_nilai_lama_poli_tetap_dibaca(): void
+    {
+        config(['services.orthanc.worklist_aktif' => true]);
+        $this->alat = [$this->alat(1, 'US', 'ALAT'), $this->alat(2, 'US', 'POLI', '7')];
+        $this->entriAlat = [$this->entriAlat(['poli_id' => '6'])];
+        $this->sinkron();
+
+        $this->assertSame([null], $this->permintaanAlat);
+        $this->assertSame(['sirus-A1001-1'], array_keys($this->orthanc));
+    }
+
     public function test_alat_didaftarkan_di_orthanc_tanpa_menyentuh_node_lain(): void
     {
         config(['services.orthanc.worklist_aktif' => false]);
         $this->modalitas = ['satusehat-router' => ['AET' => 'DCMROUTER'], 'sirus-alat-9' => ['AET' => 'LAMA']];
-        $this->alat = [$this->alat(1, 'US', 'POLI', '6')];
+        $this->alat = [$this->alat(1, 'US', 'ALAT', '6')];
 
         $this->assertSame(['didaftarkan' => 1, 'dihapus' => 1], $this->worklistAlat()->sinkronModalitas());
         $this->assertEqualsCanonicalizing(['satusehat-router', 'sirus-alat-1'], array_keys($this->modalitas));

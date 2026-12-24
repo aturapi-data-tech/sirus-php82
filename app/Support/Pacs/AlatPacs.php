@@ -9,9 +9,10 @@ use Throwable;
 /**
  * Master Alat PACS (RSMST_PACS_ALATS, DDL: docs/ddl-pacs-alat.sql): alat DICOM yang menerima worklist.
  *
- * Lokasi RAD (Radiologi) menerima order radiologi RJ/UGD/RI yang kelompok modalitasnya sama.
- * Lokasi POLI menerima Pemeriksaan Alat (nomor A...) dari kunjungan RJ di poli itu, juga dari UGD dan RI
- * (UGD & RI tidak disaring poli, sama seperti PemeriksaanAlat::pilihanUntuk()).
+ * Kolom LOKASI = order yang diterima alat:
+ *   RAD  (Radiologi)        order radiologi RJ/UGD/RI yang kelompok modalitasnya sama;
+ *   ALAT (Pemeriksaan Alat) nomor A... dari EMR RJ/UGD/RI. POLI_ID (boleh kosong) hanya menyaring pasien RJ;
+ *        UGD & RI selalu ikut, sama seperti PemeriksaanAlat::pilihanUntuk(). Nilai lama POLI dibaca sama dengan ALAT.
  * Simpan hanya menulis ke tabel. Petugas menekan Daftarkan, lalu SIRUS mendaftarkan alat di Orthanc dengan nama
  * sirus-alat-{alat_id} (TERDAFTAR_ORTHANC = '1'); node lain tidak disentuh. Hanya alat aktif & terdaftar yang menerima
  * worklist dan dipasang ulang otomatis sesudah Orthanc restart.
@@ -30,7 +31,25 @@ class AlatPacs
         'ECG' => 'ECG - EKG',
     ];
 
-    public const LOKASI = ['RAD' => 'Radiologi', 'POLI' => 'Poli'];
+    /** Order yang diterima alat (kolom LOKASI). */
+    public const LOKASI = ['RAD' => 'Radiologi', 'ALAT' => 'Pemeriksaan Alat'];
+
+    /** Alat penerima Pemeriksaan Alat? (ALAT, atau POLI dari versi pertama Master Alat PACS) */
+    public static function terimaPemeriksaanAlat(object $alat): bool
+    {
+        return in_array(strtoupper(trim((string) $alat->lokasi)), ['ALAT', 'POLI'], true);
+    }
+
+    /** Ringkasan order yang diterima, untuk tabel: "Pemeriksaan Alat · RJ Poli Kandungan, UGD, RI". */
+    public static function ringkasanOrder(object $alat): string
+    {
+        if (! self::terimaPemeriksaanAlat($alat)) {
+            return 'Radiologi · RJ, UGD, RI';
+        }
+        $poli = filled($alat->poli_id) ? 'RJ '.($alat->poli_desc ?: 'poli '.$alat->poli_id) : 'RJ semua poli';
+
+        return "Pemeriksaan Alat · {$poli}, UGD, RI";
+    }
 
     /** Tabel sudah dipasang? Selama belum, worklist tidak punya alat tujuan. */
     public static function siap(): bool

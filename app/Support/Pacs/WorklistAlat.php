@@ -14,8 +14,8 @@ use Illuminate\Support\Str;
  * mengambilnya dari Orthanc; petugas tinggal memilih pasien, jadi No. RM & Accession Number tidak diketik.
  *
  * Satu entri per order per alat tujuan (Master Alat PACS, AlatPacs; hanya alat aktif & terdaftar): order radiologi → alat lokasi Radiologi yang
- * kelompok modalitasnya sama; Pemeriksaan Alat (nomor A...) → alat lokasi Poli di poli kunjungan RJ (UGD & RI: semua
- * alat poli bermodalitas sama). Isi di Orthanc selalu disamakan: entri baru ditambah, yang berubah diperbarui, yang
+ * kelompok modalitasnya sama; Pemeriksaan Alat (nomor A...) → alat penerima Pemeriksaan Alat bermodalitas sama; pasien
+ * RJ hanya ke alat yang polinya sama atau tanpa poli, UGD & RI ke semuanya. Isi di Orthanc selalu disamakan: entri baru ditambah, yang berubah diperbarui, yang
  * sudah difoto / dibaca / batal / alatnya dimatikan dihapus. Hanya entri berawalan AWALAN yang disentuh.
  */
 class WorklistAlat
@@ -134,13 +134,16 @@ class WorklistAlat
             }
         }
 
-        $alatPoli = $alatList->where('lokasi', 'POLI');
-        if ($alatPoli->isNotEmpty()) {
-            $poliIdList = $alatPoli->pluck('poli_id')->filter()->map(fn ($poliId) => (string) $poliId)->unique()->values()->all();
+        $alatPemeriksaan = $alatList->filter(fn (object $alat) => AlatPacs::terimaPemeriksaanAlat($alat));
+        if ($alatPemeriksaan->isNotEmpty()) {
+            // Ada alat tanpa poli = pasien RJ semua poli perlu dibaca (null); selain itu hanya poli milik alat.
+            $poliIdList = $alatPemeriksaan->contains(fn (object $alat) => blank($alat->poli_id))
+                ? null
+                : $alatPemeriksaan->pluck('poli_id')->map(fn ($poliId) => (string) $poliId)->unique()->values()->all();
             foreach ($this->worklist->alatBelumDifoto($awal, $poliIdList) as $entri) {
                 $kelompok = AlatPacs::kelompok((string) (PemeriksaanAlat::JENIS[$entri->jenis]['modalitas'] ?? ''));
-                $tujuanList = $alatPoli->filter(fn (object $alat) => AlatPacs::kelompok($alat->modalitas) === $kelompok
-                    && ($entri->src !== 'RJ' || (string) $alat->poli_id === (string) $entri->poli_id));
+                $tujuanList = $alatPemeriksaan->filter(fn (object $alat) => AlatPacs::kelompok($alat->modalitas) === $kelompok
+                    && ($entri->src !== 'RJ' || blank($alat->poli_id) || (string) $alat->poli_id === (string) $entri->poli_id));
                 foreach ($tujuanList as $alat) {
                     $seharusnya[self::AWALAN."{$entri->nomor}-{$alat->alat_id}"] = $this->tagPemeriksaanAlat($entri, $alat);
                 }
@@ -165,7 +168,7 @@ class WorklistAlat
         ]);
     }
 
-    /** Satu Pemeriksaan Alat (nomor A...) untuk satu alat poli → tag DICOM worklist. */
+    /** Satu Pemeriksaan Alat (nomor A...) untuk satu alat → tag DICOM worklist. */
     public function tagPemeriksaanAlat(object $entri, object $alat): array
     {
         return $this->tag($entri, $alat, [

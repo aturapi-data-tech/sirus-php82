@@ -4,8 +4,8 @@
 --
 -- Satu baris = satu alat. Dipakai App\Support\Pacs\AlatPacs dan WorklistAlat:
 --   - worklist di layar alat: order yang belum difoto ditaruh di Orthanc dengan AE_TITLE alat
---     yang lokasi & modalitasnya cocok (Radiologi = order radiologi; Poli = Pemeriksaan Alat
---     nomor A... dari kunjungan poli itu, UGD, dan RI);
+--     yang jenis order & modalitasnya cocok (LOKASI RAD = order radiologi; ALAT = Pemeriksaan Alat
+--     nomor A... dari RJ, UGD, RI; POLI_ID kosong = pasien RJ semua poli);
 --   - pendaftaran alat di Orthanc (DicomModalities, nama sirus-alat-{ALAT_ID}) dilakukan SIRUS
 --     lewat REST, jadi compose Orthanc tidak perlu diubah tiap ada alat baru. Simpan hanya menulis
 --     ke tabel; petugas menekan Daftarkan (TERDAFTAR_ORTHANC = '1'). Hanya alat aktif & terdaftar
@@ -27,8 +27,8 @@ CREATE TABLE RSMST_PACS_ALATS (
     IP_ALAT        VARCHAR2(45)  NOT NULL,
     PORT_ALAT      NUMBER(5)     NOT NULL,   -- port DICOM alat, biasanya 104
     MODALITAS      VARCHAR2(4)   NOT NULL,   -- kode DICOM: US, DX, CR, CT, MR, ECG
-    LOKASI         VARCHAR2(4)   NOT NULL,   -- RAD = Radiologi, POLI = poli
-    POLI_ID        NUMBER,                   -- rsmst_polis.poli_id, wajib bila LOKASI = POLI
+    LOKASI         VARCHAR2(4)   NOT NULL,   -- order yang diterima: RAD = Radiologi, ALAT = Pemeriksaan Alat (POLI lama = ALAT)
+    POLI_ID        NUMBER,                   -- rsmst_polis.poli_id, hanya ALAT: saring pasien RJ; kosong = semua poli
     ACTIVE_STATUS  VARCHAR2(1)   DEFAULT '1' NOT NULL,
     TERDAFTAR_ORTHANC VARCHAR2(1) DEFAULT '0' NOT NULL, -- 1 = sudah didaftarkan petugas (tombol Daftarkan)
     CONSTRAINT PK_RSMST_PACS_ALATS PRIMARY KEY (ALAT_ID),
