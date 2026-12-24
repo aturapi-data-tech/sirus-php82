@@ -17,7 +17,7 @@ User ──(model_has_roles)──> Role ──(role_has_permissions)──> Per
 | Jenis | Nama | Contoh |
 |---|---|---|
 | Halaman | `{nama-route}.{lihat\|tambah\|ubah\|hapus}` + tombol khusus `{route}.{kunci}` | `master.poli.hapus`, `rj.pelayanan.bukaAdministrasi` |
-| Aksi khusus | nama Gate bebas | `rj.detailKunjungan`, `kasir.rj.batal`, `ri.cppt.ubahSemua` |
+| Aksi khusus | nama Gate bebas | `kasir.rj.batal`, `ri.cppt.ubahSemua` |
 
 - **Lihat** = menu tampil **dan** URL boleh dibuka. Dijaga middleware `akses.halaman`
   (`App\Http\Middleware\CekAksesHalaman`), juga untuk setiap aksi Livewire (persistent middleware).
@@ -71,7 +71,7 @@ return [
          'title' => 'Pelayanan Rawat Jalan', 'desc' => '…', 'roles' => [...], 'badge' => 'RJ'],
     ],
     'aksiKhusus' => [                             // → Gate; tombol di modal/EMR, posting/batal, dll.
-        'rj.detailKunjungan' => ['label' => 'Lihat detail kunjungan', 'roles' => AksiRole::RJ_DETAIL_KUNJUNGAN],
+        'ugd.ubahDataKunjungan' => ['label' => 'Ubah data kunjungan (kasir)', 'roles' => AksiRole::UGD_UBAH_DATA_KUNJUNGAN],
     ],
     'pintu' => [                                  // → listener modal #[Authorize('pintu.…')]
         'emr-rj.rekam-medis.open' => ['rj.pelayanan.bukaRekamMedis'],

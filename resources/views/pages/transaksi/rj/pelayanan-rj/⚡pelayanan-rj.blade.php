@@ -624,7 +624,6 @@ new class extends Component {
                         </thead>
 
                         <tbody>
-                            @php $canDetailKunjungan = auth()->user()?->can('rj.detailKunjungan') ?? false; @endphp
                             @forelse($this->rows as $row)
                                 <tr wire:key="pelayanan-rj-row-{{ $row->rj_no }}" x-data="{ expanded: false }"
                                     style="position: relative;"
@@ -754,20 +753,8 @@ new class extends Component {
                                                 Masuk: <span class="font-medium">{{ $row->kunjungan_bpjs }}</span>
                                             </div>
                                         @endif
-                                        {{-- Data kunjungan lengkap (booking, referensi, SEP, kontrol) di modal ⚡info-kunjungan-rj
-                                             supaya grid tidak penuh. --}}
-                                        {{-- Detail Kunjungan: manager ke atas saja (Gate rj.detailKunjungan / AksiRole::RJ_DETAIL_KUNJUNGAN). --}}
-                                        @if (!$row->is_booking_pending && $canDetailKunjungan)
-                                            <button type="button"
-                                                x-on:click.stop="$dispatch('open-info-kunjungan-rj', { rjNo: {{ $row->rj_no }} })"
-                                                class="inline-flex items-center gap-1 text-xs font-medium text-brand-green hover:underline dark:text-brand-lime"
-                                                title="Lihat detail kunjungan lengkap">
-                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                </svg>
-                                                Detail Kunjungan
-                                            </button>
-                                        @endif
+                                        {{-- Data kunjungan lengkap (SEP, kontrol, biaya) ada di modal Kelengkapan EMR (ikon ⓘ di samping EMR %),
+                                             tab Pendaftaran & Administrasi. --}}
                                     </td>
 
                                     {{-- STATUS LAYANAN --}}
@@ -1241,9 +1228,6 @@ new class extends Component {
             <livewire:pages::components.rekam-medis.etiket.cetak-etiket wire:key="cetak-etiket-pasien" />
             <livewire:pages::components.rekam-medis.etiket.cetak-etiket-auto wire:key="cetak-etiket-auto-pasien" />
             <livewire:pages::transaksi.rj.daftar-rj.info-kelengkapan-emr wire:key="info-kelengkapan-emr-rj" />
-            @can('rj.detailKunjungan')
-                <livewire:pages::transaksi.rj.pelayanan-rj.info-kunjungan-rj wire:key="info-kunjungan-rj" />
-            @endcan
             <livewire:pages::transaksi.rj.pelayanan-rj.pengkajian-medis-rj-actions wire:key="pengkajian-medis-rj-actions" />
             <livewire:pages::transaksi.rj.pelayanan-rj.prmrj-rj-actions wire:key="prmrj-rj-actions" />
 

@@ -807,6 +807,18 @@ new class extends Component {
                                                         </span>
                                                     </x-secondary-button>
                                                 @endcan
+
+                                                {{-- Kelengkapan EMR (tab Medis + Pendaftaran & Administrasi) — apoteker termasuk PPA:
+                                                     alergi/diagnosa/BB untuk telaah, status resep & obat di tagihan. --}}
+                                                <x-secondary-button type="button"
+                                                    x-on:click.stop="$dispatch('open-info-kelengkapan-emr-rj', { rjNo: {{ $row->rj_no }} })"
+                                                    class="text-sm whitespace-nowrap justify-center"
+                                                    title="Lihat kelengkapan & isi EMR serta administrasi kunjungan">
+                                                    <span class="flex items-center gap-1">
+                                                        <x-ikon nama="setujui" />
+                                                        Kelengkapan EMR
+                                                    </span>
+                                                </x-secondary-button>
                                             </div>
 
                                         </div>
@@ -862,6 +874,9 @@ new class extends Component {
             <livewire:pages::components.rekam-medis.rj.cetak-rekam-medis.cetak-rekam-medis-open
                 wire:key="antrian-apotek-rj-lihat-rekam-medis" />
         @endcan
+
+        {{-- Modal Kelengkapan EMR RJ (listen 'open-info-kelengkapan-emr-rj') — sama dengan Daftar & Pelayanan RJ. --}}
+        <livewire:pages::transaksi.rj.daftar-rj.info-kelengkapan-emr wire:key="info-kelengkapan-emr-rj" />
 
         <livewire:pages::transaksi.rj.emr-rj.log-aktivitas.log-aktivitas-rj wire:key="log-aktivitas-rj" />
         <livewire:pages::transaksi.rj.administrasi-rj.administrasi-rj wire:key="administrasi-rj-actions" />

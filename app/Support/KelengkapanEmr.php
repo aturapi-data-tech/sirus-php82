@@ -107,4 +107,57 @@ final class KelengkapanEmr
             'items' => $items,
         ];
     }
+
+    /* ── Teks isi butir daftar periksa ('nilai') — dipakai collectChecklist RJ/UGD/RI ── */
+
+    /** Teks isian siap tampil; kosong / "-" → null. */
+    public static function teks(mixed $nilai): ?string
+    {
+        $teks = is_scalar($nilai) ? trim((string) $nilai) : '';
+
+        return $teks === '' || $teks === '-' ? null : $teks;
+    }
+
+    /** Angka + satuan ("80 x/mnt"); kosong / 0 → null. */
+    public static function teksSatuan(mixed $nilai, string $satuan): ?string
+    {
+        $teks = self::teks($nilai);
+
+        return $teks === null || $teks === '0' ? null : $teks . ' ' . $satuan;
+    }
+
+    /** Gabung potongan teks yang terisi dengan pemisah; kosong semua → null. */
+    public static function gabungTeks(array $potonganList, string $pemisah = ' · '): ?string
+    {
+        $terisiList = array_filter(array_map(fn($potongan) => self::teks($potongan), $potonganList));
+
+        return $terisiList === [] ? null : implode($pemisah, $terisiList);
+    }
+
+    /** Ringkas entri penilaian terakhir: "2 entri · terakhir 09/07/2026 22:26 — Tidak — petugas". */
+    public static function teksEntriPenilaian(mixed $entriList, string $kunci): ?string
+    {
+        if (!self::adaEntriPenilaian($entriList)) {
+            return null;
+        }
+        $entriTerakhir = (array) end($entriList);
+        $isiTerakhir = (array) ($entriTerakhir[$kunci] ?? []);
+
+        return self::gabungTeks([
+            count($entriList) . ' entri',
+            filled($entriTerakhir['tglPenilaian'] ?? null) ? 'terakhir ' . $entriTerakhir['tglPenilaian'] : null,
+            self::gabungTeks([$isiTerakhir[$kunci] ?? null, $isiTerakhir['kategoriResiko'] ?? null, $entriTerakhir['petugasPenilai'] ?? null], ' — '),
+        ]);
+    }
+
+    /** Daftar diagnosa ICD-10 JSON → "A09 — Diare (Primary)" per baris; tak ada → ''. */
+    public static function teksDiagnosaIcd10(array $diagnosaList): string
+    {
+        return collect($diagnosaList)
+            ->filter(fn($diagnosa) => is_array($diagnosa))
+            ->map(fn($diagnosa) => self::gabungTeks([$diagnosa['icdX'] ?? null, $diagnosa['diagDesc'] ?? null], ' — ')
+                . (filled($diagnosa['kategoriDiagnosa'] ?? null) ? ' (' . $diagnosa['kategoriDiagnosa'] . ')' : ''))
+            ->filter()
+            ->implode("\n");
+    }
 }
