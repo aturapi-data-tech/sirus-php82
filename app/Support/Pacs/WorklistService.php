@@ -89,14 +89,14 @@ class WorklistService
 
     /**
      * Pemeriksaan Alat (nomor A..., JSON kunjungan kunci pemeriksaanAlat) yang dibuat sejak $awal dan belum difoto,
-     * untuk worklist alat poli. RJ hanya kunjungan di $poliIdList (poli yang punya alat), UGD hari ini/kemarin, RI yang
-     * masih dirawat. Yang dilewati: batal, sudah ada gambar (di entri atau di Orthanc), sudah TTD-E, kunjungan batal.
+     * untuk worklist alat. RJ hanya kunjungan di $poliIdList (null = semua poli, [] = RJ dilewati), UGD hari ini/kemarin,
+     * RI yang masih dirawat. Yang dilewati: batal, sudah ada gambar (di entri atau di Orthanc), sudah TTD-E, kunjungan batal.
      * Penanda "pemeriksaanAlat" di CLOB dicek per potongan (OracleLob::penandaMany), bukan DBMS_LOB.INSTR di query besar.
      *
-     * @param  list<string>  $poliIdList
+     * @param  list<string>|null  $poliIdList
      * @return Collection<int, object{src: string, ref_no: string, nomor: string, jenis: string, pemeriksaan: string, klinis: string, poli_id: ?string, reg_no: string, reg_name: ?string, sex: ?string, birth_date: ?string, dr_pengirim: string, waktu_order: string}>
      */
-    public function alatBelumDifoto(CarbonInterface $awal, array $poliIdList): Collection
+    public function alatBelumDifoto(CarbonInterface $awal, ?array $poliIdList): Collection
     {
         $entriList = collect();
         foreach (PemeriksaanAlat::KUNJUNGAN as $jalur => $kunjunganTabel) {
@@ -114,7 +114,7 @@ class WorklistService
                 $query->where('h.rj_date', '>=', $awal)
                     ->whereRaw("COALESCE(h.rj_status, '-') <> 'F'")
                     ->addSelect('h.poli_id')
-                    ->when($jalur === 'RJ', fn (Builder $query) => $query->whereIn('h.poli_id', $poliIdList));
+                    ->when($jalur === 'RJ' && $poliIdList !== null, fn (Builder $query) => $query->whereIn('h.poli_id', $poliIdList));
             }
             $kunjunganList = $query->get()->keyBy(fn (object $kunjungan) => (string) $kunjungan->ref_no);
             if ($kunjunganList->isEmpty()) {

@@ -15,9 +15,9 @@ staging. Statusnya **rencana** — servernya belum berdiri.
 >   belum difoto ditulis ke plugin worklist Orthanc (REST `/worklists`), dihapus sesudah gambar masuk, dibaca, atau batal.
 >   Saklar di Pengaturan Integrasi > PACS Orthanc; alat tujuannya di **Master Alat PACS** (`/master/pacs-alat`, tabel
 >   `RSMST_PACS_ALATS`, DDL `docs/ddl-pacs-alat.sql`, `App\Support\Pacs\AlatPacs`). Satu entri per order per alat
->   (`sirus-{src}-{ref}-{dtl}-{alat_id}` / `sirus-{nomor A}-{alat_id}`): lokasi Radiologi menerima order radiologi yang
->   kelompok modalitasnya sama (DX & CR = rontgen), lokasi Poli menerima Pemeriksaan Alat nomor A... dari kunjungan RJ poli itu
->   serta UGD/RI. Simpan hanya menulis ke tabel; petugas menekan **Daftarkan** per alat, SIRUS memasangnya di `DicomModalities`
+>   (`sirus-{src}-{ref}-{dtl}-{alat_id}` / `sirus-{nomor A}-{alat_id}`). Kolom *Menerima Order* (`LOKASI`): Radiologi (`RAD`)
+>   = order radiologi yang kelompok modalitasnya sama (DX & CR = rontgen); Pemeriksaan Alat (`ALAT`, nilai lama `POLI`) = nomor
+>   A... dari RJ/UGD/RI, *Poli RJ* (boleh kosong = semua poli) hanya menyaring pasien RJ. Simpan hanya menulis ke tabel; petugas menekan **Daftarkan** per alat, SIRUS memasangnya di `DicomModalities`
 >   Orthanc lewat REST (`PUT /modalities/sirus-alat-{id}`, AllowFindWorklist) dan menandai `TERDAFTAR_ORTHANC = '1'`, baru
 >   **Tes** (C-ECHO) bisa dipakai. Hanya alat aktif & terdaftar yang menerima worklist. Alamat alat terdaftar berubah,
 >   nonaktif, hapus, atau **Cabut** = dicabut dari Orthanc. Node lain (mis. `satusehat-router`) tidak disentuh. Tanpa

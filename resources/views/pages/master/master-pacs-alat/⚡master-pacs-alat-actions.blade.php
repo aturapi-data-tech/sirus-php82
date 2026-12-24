@@ -64,7 +64,8 @@ new class extends Component {
         $this->ipAlat = (string) $row->ip_alat;
         $this->portAlat = (string) $row->port_alat;
         $this->modalitas = (string) $row->modalitas;
-        $this->lokasi = (string) $row->lokasi;
+        // Nilai lama POLI (versi pertama) = Pemeriksaan Alat.
+        $this->lokasi = AlatPacs::terimaPemeriksaanAlat($row) ? 'ALAT' : 'RAD';
         $this->poliId = (string) ($row->poli_id ?? '');
         $this->activeStatus = (string) $row->active_status;
         $this->resetValidation();
@@ -102,7 +103,8 @@ new class extends Component {
             'portAlat' => ['required', 'integer', 'between:1,65535'],
             'modalitas' => ['required', Rule::in(array_keys(AlatPacs::MODALITAS))],
             'lokasi' => ['required', Rule::in(array_keys(AlatPacs::LOKASI))],
-            'poliId' => ['nullable', 'required_if:lokasi,POLI', Rule::exists('rsmst_polis', 'poli_id')],
+            // Hanya untuk Pemeriksaan Alat; kosong = pasien RJ semua poli.
+            'poliId' => ['nullable', Rule::exists('rsmst_polis', 'poli_id')],
             'activeStatus' => ['required', Rule::in(['0', '1'])],
         ];
     }
@@ -117,7 +119,6 @@ new class extends Component {
             'ipAlat.ip' => ':attribute tidak valid, contoh 172.8.8.51.',
             'portAlat.integer' => ':attribute harus angka.',
             'portAlat.between' => ':attribute antara 1 dan 65535.',
-            'poliId.required_if' => ':attribute wajib dipilih untuk lokasi Poli.',
             'poliId.exists' => ':attribute tidak ditemukan.',
             'in' => ':attribute tidak valid.',
         ];
@@ -131,8 +132,8 @@ new class extends Component {
             'ipAlat' => 'IP Alat',
             'portAlat' => 'Port',
             'modalitas' => 'Modalitas',
-            'lokasi' => 'Lokasi',
-            'poliId' => 'Poli',
+            'lokasi' => 'Menerima Order',
+            'poliId' => 'Poli RJ',
             'activeStatus' => 'Status Aktif',
         ];
     }
@@ -151,7 +152,7 @@ new class extends Component {
             'port_alat' => (int) $data['portAlat'],
             'modalitas' => $data['modalitas'],
             'lokasi' => $data['lokasi'],
-            'poli_id' => $data['lokasi'] === 'POLI' ? $data['poliId'] : null,
+            'poli_id' => $data['lokasi'] === 'ALAT' && filled($data['poliId']) ? $data['poliId'] : null,
             'active_status' => $data['activeStatus'],
         ];
 
@@ -234,6 +235,7 @@ new class extends Component {
 <div>
     <x-modal name="master-pacs-alat-actions" size="full" height="full" focusable>
         <x-dirty-modal-content name="master-pacs-alat-actions" event="master.pacs-alat.saved" label="Alat PACS"
+            wrapperClass="flex flex-col min-h-full"
             :wireKey="$this->renderKey('modal', [$formMode, $formMode === 'edit' ? $alatId : 'new'])">
 
             <x-modul-dokumen.header :judul="$formMode === 'edit' ? 'Ubah Alat PACS' : 'Tambah Alat PACS'"
@@ -259,11 +261,12 @@ new class extends Component {
                                     <x-input-error :messages="$errors->get('alatName')" class="mt-1" />
                                 </div>
                                 <div>
-                                    <x-input-label value="Status Aktif" />
-                                    <x-select-input wire:model="activeStatus" :error="$errors->has('activeStatus')" class="w-full mt-1">
-                                        <option value="1">Aktif</option>
-                                        <option value="0">Tidak Aktif</option>
-                                    </x-select-input>
+                                    <x-input-label value="Status" />
+                                    <div class="mt-3">
+                                        <x-toggle wire:model.live="activeStatus" trueValue="1" falseValue="0">
+                                            {{ $activeStatus === '1' ? 'Aktif' : 'Tidak Aktif' }}
+                                        </x-toggle>
+                                    </div>
                                     <x-input-error :messages="$errors->get('activeStatus')" class="mt-1" />
                                 </div>
                             </div>
@@ -304,7 +307,7 @@ new class extends Component {
                                 <p class="mt-1 text-xs text-muted dark:text-gray-400">DX dan CR sama-sama menerima order foto rontgen.</p>
                             </div>
                             <div>
-                                <x-input-label value="Lokasi" />
+                                <x-input-label value="Menerima Order" />
                                 <x-select-input wire:model.live="lokasi" :error="$errors->has('lokasi')" class="w-full mt-1">
                                     @foreach (AlatPacs::LOKASI as $kode => $nama)
                                         <option value="{{ $kode }}">{{ $nama }}</option>
@@ -312,19 +315,20 @@ new class extends Component {
                                 </x-select-input>
                                 <x-input-error :messages="$errors->get('lokasi')" class="mt-1" />
                                 <p class="mt-1 text-xs text-muted dark:text-gray-400">
-                                    {{ $lokasi === 'POLI' ? 'Pemeriksaan Alat (nomor A...) dari poli ini, UGD, dan RI.' : 'Order radiologi dari RJ, UGD, dan RI.' }}
+                                    {{ $lokasi === 'ALAT' ? 'Nomor A... yang dibuat dokter di EMR RJ, UGD, dan RI.' : 'Order radiologi dari RJ, UGD, dan RI.' }}
                                 </p>
                             </div>
-                            @if ($lokasi === 'POLI')
+                            @if ($lokasi === 'ALAT')
                                 <div>
-                                    <x-input-label value="Poli" />
+                                    <x-input-label value="Poli RJ" />
                                     <x-select-input wire:model="poliId" :error="$errors->has('poliId')" class="w-full mt-1">
-                                        <option value="">Pilih poli</option>
+                                        <option value="">Semua poli</option>
                                         @foreach ($this->poliList() as $idPoli => $namaPoli)
                                             <option value="{{ $idPoli }}">{{ $namaPoli }}</option>
                                         @endforeach
                                     </x-select-input>
                                     <x-input-error :messages="$errors->get('poliId')" class="mt-1" />
+                                    <p class="mt-1 text-xs text-muted dark:text-gray-400">Menyaring pasien RJ saja. Pasien UGD dan RI selalu ikut.</p>
                                 </div>
                             @endif
                         </div>
