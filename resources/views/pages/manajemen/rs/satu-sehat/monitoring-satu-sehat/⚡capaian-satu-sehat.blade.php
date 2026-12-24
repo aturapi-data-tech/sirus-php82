@@ -6,6 +6,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Illuminate\Support\Facades\DB;
 use App\Support\SatuSehatMonitor;
+use App\Support\OracleLob;
 use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Services\SatuSehat\StatusKirimSatuSehat;
 use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
@@ -137,7 +138,7 @@ new class extends Component {
                 DB::raw("to_char(h.exit_date,'dd/mm/yyyy hh24:mi') as tgl_pulang_display"));
         }
 
-        $query->select($pilih)
+        $query
             // Rentang (bukan to_char) supaya indeks tanggal kunjungan terpakai.
             ->whereRaw("h.{$modul['tanggal']} >= TO_DATE(?, 'YYYY-MM-DD') AND h.{$modul['tanggal']} < TO_DATE(?, 'YYYY-MM-DD')",
                 [$this->rentangTanggal()[0]->format('Y-m-d'), $this->rentangTanggal()[1]->format('Y-m-d')]);
@@ -152,11 +153,23 @@ new class extends Component {
         }
 
         if ($this->filterBelumSaja) {
-            // Satu-satunya filter yang membaca CLOB — hanya saat toggle dinyalakan.
-            $query->whereRaw(SatuSehatMonitor::ekspresiTerkirim($this->filterModul, 'encounter') . ' = 0');
+            // Satu-satunya filter yang membaca CLOB — hanya saat toggle dinyalakan. INSTR tidak dipasang di
+            // WHERE query besar (ORA-01555 saat kunjungan lain disimpan): nomor kunjungan rentang ini diambil
+            // tanpa CLOB, penanda dihitung per potongan, lalu daftar disaring lewat whereIn.
+            $noKunjunganRentangList = (clone $query)->pluck("h.{$modul['pk']}")->all();
+            $noKunjunganBelumList = SatuSehatMonitor::noKunjunganBelumTerkirim($this->filterModul, 'encounter', $noKunjunganRentangList);
+            $query->where(function ($subQuery) use ($noKunjunganBelumList, $modul) {
+                if ($noKunjunganBelumList === []) {
+                    $subQuery->whereRaw('1 = 0');
+                }
+                // Oracle membatasi IN (...) 1.000 nilai → dipecah jadi beberapa IN digabung OR.
+                foreach (array_chunk($noKunjunganBelumList, 1000) as $potonganNoKunjungan) {
+                    $subQuery->orWhereIn("h.{$modul['pk']}", $potonganNoKunjungan);
+                }
+            });
         }
 
-        return $query->orderByDesc("h.{$modul['tanggal']}")->paginate($this->itemsPerPage);
+        return $query->select($pilih)->orderByDesc("h.{$modul['tanggal']}")->paginate($this->itemsPerPage);
     }
 
     public function resetFilters(): void
@@ -184,15 +197,24 @@ new class extends Component {
             return [];
         }
 
-        return DB::table($tabelKunjungan)
+        // INSTR tidak di WHERE (ORA-01555 bila kunjungan lain disimpan selama pemindaian): nomor kunjungan
+        // sehari diambil tanpa CLOB, penanda Encounter dihitung per potongan. Baris gagal dibaca = dilewati
+        // (tak ikut Finish Harian; tertangkap lagi di Finish berikutnya).
+        $rjNoHariList = DB::table($tabelKunjungan)
             ->whereRaw("rj_date >= TO_DATE(?, 'YYYY-MM-DD') AND rj_date < TO_DATE(?, 'YYYY-MM-DD')", [$awalHari->format('Y-m-d'), $akhirHari->format('Y-m-d')])
             ->whereRaw("NVL(rj_status, 'A') <> 'F'")
-            ->whereRaw("INSTR({$kolomJson}, '\"encounterId\":\"') > 0")
-            ->whereRaw("INSTR({$kolomJson}, '\"encounterFinished\":true') = 0")
             ->orderBy('rj_no')
             ->pluck('rj_no')
-            ->map(fn ($rjNo) => (string) $rjNo)
             ->all();
+        $penandaEncounterPerRjNo = OracleLob::penandaMany($tabelKunjungan, 'rj_no', $rjNoHariList, [
+            'encounter_belum_finish' => "CASE WHEN DBMS_LOB.INSTR({$kolomJson}, '\"encounterId\":\"') > 0"
+                . " AND DBMS_LOB.INSTR({$kolomJson}, '\"encounterFinished\":true') = 0 THEN 1 ELSE 0 END",
+        ]);
+
+        return array_values(array_map('strval', array_filter(
+            $rjNoHariList,
+            fn ($rjNo) => ($penandaEncounterPerRjNo[$rjNo]['encounter_belum_finish'] ?? 0) === 1
+        )));
     }
 
     /**

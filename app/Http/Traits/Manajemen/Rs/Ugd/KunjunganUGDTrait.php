@@ -2,6 +2,7 @@
 
 namespace App\Http\Traits\Manajemen\Rs\Ugd;
 
+use App\Support\OracleLob;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -41,9 +42,10 @@ trait KunjunganUGDTrait
         //     (Urutan key dijamin json_encode: mengikuti urutan getDefaultUGDTemplate.)
         //     Bandingkan RL33Trait yang me-loop di PHP → di sana pakai json_decode+data_get;
         //     di sini agregasinya di SQL, jadi anchor INSTR.
-        $triaseInstr = fn(string $p) => "INSTR(h.datadaftarugd_json, '\"tingkatKegawatan\":\"{$p}\",\"tingkatKegawatanOption\"')";
-
-        return DB::table('rstxn_ugdhdrs as h')
+        //     INSTR TIDAK di query agregat besar (setahun penuh): INSTR tetap membaca LOB → ORA-01555 bila
+        //     kunjungan lain disimpan selama pemindaian, seluruh laporan 500. Triase dihitung terpisah per
+        //     potongan nomor kunjungan (OracleLob::penandaMany) di triasePerPeriodeUGD().
+        $rekapPerPeriode = DB::table('rstxn_ugdhdrs as h')
             ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id')
             ->select([
                 DB::raw("{$groupSql} as periode"),
@@ -57,13 +59,6 @@ trait KunjunganUGDTrait
                 DB::raw("SUM(CASE WHEN h.rj_status='F' THEN 1 ELSE 0 END) as batal"),
                 DB::raw("SUM(CASE WHEN h.rj_status='I' THEN 1 ELSE 0 END) as transfer_ri"),
                 DB::raw("SUM(CASE WHEN h.rj_status='A' OR h.rj_status IS NULL THEN 1 ELSE 0 END) as antrian"),
-                // Triase — P0/P1/P2/P3 sesuai opsi yang benar-benar ada di form Anamnesa
-                // (tingkatKegawatanOption). P4 DIHAPUS: tak pernah ada di daftar opsi, jadi
-                // kolomnya permanen 0 dan malah bikin P0 (Meninggal) terhitung 'triase kosong'.
-                DB::raw("SUM(CASE WHEN {$triaseInstr('P1')} > 0 THEN 1 ELSE 0 END) as p1"),
-                DB::raw("SUM(CASE WHEN {$triaseInstr('P2')} > 0 THEN 1 ELSE 0 END) as p2"),
-                DB::raw("SUM(CASE WHEN {$triaseInstr('P3')} > 0 THEN 1 ELSE 0 END) as p3"),
-                DB::raw("SUM(CASE WHEN {$triaseInstr('P0')} > 0 THEN 1 ELSE 0 END) as p0"),
             ])
             ->whereBetween('h.rj_date', [$start, $end])
             ->where('h.klaim_id', '!=', 'KR')
@@ -71,6 +66,55 @@ trait KunjunganUGDTrait
             ->orderBy(DB::raw($groupSql))
             ->get()
             ->keyBy('periode');
+
+        $triasePerPeriode = $this->triasePerPeriodeUGD($start, $end, $groupSql);
+        foreach ($rekapPerPeriode as $periode => $rekap) {
+            foreach (['p1', 'p2', 'p3', 'p0'] as $kodeTriase) {
+                $rekap->{$kodeTriase} = $triasePerPeriode[$periode][$kodeTriase] ?? 0;
+            }
+        }
+
+        return $rekapPerPeriode;
+    }
+
+    /**
+     * Jumlah triase P0/P1/P2/P3 per periode — sesuai opsi yang benar-benar ada di form Anamnesa
+     * (tingkatKegawatanOption). P4 DIHAPUS: tak pernah ada di daftar opsi, jadi kolomnya permanen 0
+     * dan malah bikin P0 (Meninggal) terhitung 'triase kosong'.
+     * Nomor kunjungan + periode diambil tanpa CLOB; penanda per potongan. Baris gagal dibaca = tak terhitung.
+     *
+     * @return array<string, array{p1: int, p2: int, p3: int, p0: int}>
+     */
+    protected function triasePerPeriodeUGD($start, $end, string $groupSql): array
+    {
+        $periodePerRjNo = DB::table('rstxn_ugdhdrs as h')
+            ->whereBetween('h.rj_date', [$start, $end])
+            ->where('h.klaim_id', '!=', 'KR')
+            ->select(['h.rj_no', DB::raw("{$groupSql} as periode")])
+            ->pluck('periode', 'rj_no')
+            ->all();
+
+        $ekspresiTriase = fn (string $kodeTriase) => "CASE WHEN DBMS_LOB.INSTR(datadaftarugd_json, "
+            . "'\"tingkatKegawatan\":\"{$kodeTriase}\",\"tingkatKegawatanOption\"') > 0 THEN 1 ELSE 0 END";
+        $penandaTriasePerRjNo = OracleLob::penandaMany('rstxn_ugdhdrs', 'rj_no', array_keys($periodePerRjNo), [
+            'p1' => $ekspresiTriase('P1'),
+            'p2' => $ekspresiTriase('P2'),
+            'p3' => $ekspresiTriase('P3'),
+            'p0' => $ekspresiTriase('P0'),
+        ]);
+
+        $triasePerPeriode = [];
+        foreach ($penandaTriasePerRjNo as $rjNo => $penandaTriase) {
+            $periode = $periodePerRjNo[$rjNo] ?? null;
+            if ($periode === null) {
+                continue;
+            }
+            foreach (['p1', 'p2', 'p3', 'p0'] as $kodeTriase) {
+                $triasePerPeriode[$periode][$kodeTriase] = ($triasePerPeriode[$periode][$kodeTriase] ?? 0) + $penandaTriase[$kodeTriase];
+            }
+        }
+
+        return $triasePerPeriode;
     }
 
     protected function pasienUnikGlobalUGD($start, $end): int

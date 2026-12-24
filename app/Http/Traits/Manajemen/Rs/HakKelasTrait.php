@@ -2,6 +2,7 @@
 
 namespace App\Http\Traits\Manajemen\Rs;
 
+use App\Support\OracleLob;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
@@ -18,7 +19,7 @@ use Livewire\Attributes\Computed;
  * kepesertaan BPJS. sep.resSep.peserta.hakKelas TIDAK dipakai — di RI terbukti selalu kosong.
  *
  * Oracle di repo ini tidak punya JSON_VALUE, jadi nilainya diambil dengan INSTR + SUBSTR pada
- * CLOB: cari penanda, ambil 4 karakter sesudahnya, buang tanda kutip & spasi depan, pakai
+ * CLOB (per potongan nomor kunjungan lewat OracleLob::potonganMany, bukan di query setahun penuh): cari penanda, ambil 4 karakter sesudahnya, buang tanda kutip & spasi depan, pakai
  * karakter pertama. Tahan terhadap nilai string ("1"), angka (1), maupun spasi sesudah titik dua.
  * Nilai kosong / bukan 1-2-3 digolongkan "tidak terbaca" — dilaporkan sebagai peringatan, bukan ditebak.
  *
@@ -100,29 +101,33 @@ trait HakKelasTrait
      | SQL
      =============================== */
 
-    /** Karakter pertama nilai sebuah kunci JSON ('1', '2', …) atau NULL bila kuncinya tak ada. Hanya dievaluasi untuk BPJS. */
+    /**
+     * Karakter pertama nilai sebuah kunci JSON ('1', '2', …) atau NULL bila kuncinya tak ada.
+     * Tanpa alias tabel: dievaluasi di OracleLob::potonganMany (per potongan nomor kunjungan).
+     */
     protected function ekspresiNilaiJsonSql(string $kunciJson): string
     {
         $penanda = '"' . $kunciJson . '":';
         $geser = strlen($penanda);
-        $json = 'h.' . $this->konfigurasiHakKelas()['json'];
+        $json = $this->konfigurasiHakKelas()['json'];
 
-        return "CASE WHEN (k.klaim_status='BPJS' OR h.klaim_id='JM') AND INSTR({$json}, '{$penanda}') > 0"
-            . " THEN SUBSTR(LTRIM(REPLACE(TO_CHAR(SUBSTR({$json}, INSTR({$json}, '{$penanda}') + {$geser}, 4)), '\"', '')), 1, 1) END";
+        return "CASE WHEN DBMS_LOB.INSTR({$json}, '{$penanda}') > 0"
+            . " THEN SUBSTR(LTRIM(REPLACE(TO_CHAR(DBMS_LOB.SUBSTR({$json}, 4, DBMS_LOB.INSTR({$json}, '{$penanda}') + {$geser})), '\"', '')), 1, 1) END";
     }
 
     /**
-     * Satu baris per kunjungan dengan hak kelas yang sudah diurai — dipakai sebagai subquery supaya
-     * pencarian di CLOB dijalankan SEKALI per kunjungan, bukan sekali per kolom agregat.
+     * Satu baris per kunjungan TANPA CLOB — dipakai sebagai subquery agregat.
      * $denganGrup = true menambahkan grup_id / grup_nama (poli, dokter, atau bangsal).
+     *
+     * Hak kelas TIDAK diurai di sini: INSTR/SUBSTR atas CLOB di query setahun penuh jatuh ORA-01555
+     * bila kunjungan lain disimpan selama pemindaian (seluruh laporan 500). Diurai terpisah per potongan
+     * di kelasBpjsPerKelompok().
      */
     protected function kunjunganHakKelasQuery($start, $end, bool $denganGrup = false)
     {
         $konfigurasi = $this->konfigurasiHakKelas();
         $kolom = "h.{$konfigurasi['kunci']} as kunjungan_no, h.reg_no, h.{$konfigurasi['tanggal']} as tgl_periode, h.vno_sep, "
-            . "CASE WHEN k.klaim_status='BPJS' OR h.klaim_id='JM' THEN 1 ELSE 0 END as is_bpjs, "
-            . $this->ekspresiNilaiJsonSql('klsRawatHak') . ' as hak_kelas, '
-            . $this->ekspresiNilaiJsonSql('klsRawatNaik') . ' as kelas_naik';
+            . "CASE WHEN k.klaim_status='BPJS' OR h.klaim_id='JM' THEN 1 ELSE 0 END as is_bpjs";
 
         $query = DB::table($konfigurasi['tabel'] . ' as h')
             ->leftJoin('rsmst_klaimtypes as k', 'k.klaim_id', '=', 'h.klaim_id');
@@ -139,25 +144,72 @@ trait HakKelasTrait
             ->whereRaw($konfigurasi['syaratAktif']);
     }
 
-    /** Kolom agregat yang sama untuk rekap per periode maupun per grup. */
+    /** Kolom agregat (tanpa CLOB) yang sama untuk rekap per periode maupun per grup. */
     private function kolomAgregatHakKelas(): array
     {
-        $takTerbaca = "d.is_bpjs = 1 AND NVL(d.hak_kelas,'-') NOT IN ('1','2','3')";
-
         return [
             DB::raw('COUNT(DISTINCT d.kunjungan_no) as total'),
             DB::raw('COUNT(DISTINCT d.reg_no) as pasien_unik'),
             DB::raw('SUM(d.is_bpjs) as bpjs'),
             DB::raw('SUM(1 - d.is_bpjs) as non_bpjs'),
-            DB::raw("SUM(CASE WHEN d.is_bpjs = 1 AND d.hak_kelas = '1' THEN 1 ELSE 0 END) as kelas1"),
-            DB::raw("SUM(CASE WHEN d.is_bpjs = 1 AND d.hak_kelas = '2' THEN 1 ELSE 0 END) as kelas2"),
-            DB::raw("SUM(CASE WHEN d.is_bpjs = 1 AND d.hak_kelas = '3' THEN 1 ELSE 0 END) as kelas3"),
-            // klsRawatNaik terisi kode kelas tujuan (angka) bila peserta naik kelas atas biaya sendiri
-            DB::raw("SUM(CASE WHEN d.is_bpjs = 1 AND d.kelas_naik BETWEEN '1' AND '9' THEN 1 ELSE 0 END) as naik_kelas"),
-            // Peringatan: BPJS yang hak kelasnya tidak bisa dipastikan
-            DB::raw("SUM(CASE WHEN {$takTerbaca} AND d.vno_sep IS NOT NULL THEN 1 ELSE 0 END) as sep_tak_terbaca"),
-            DB::raw("SUM(CASE WHEN {$takTerbaca} AND d.vno_sep IS NULL THEN 1 ELSE 0 END) as belum_sep"),
         ];
+    }
+
+    /**
+     * Rincian kelas kunjungan BPJS per kelompok (periode atau grup) — hak kelas diurai dari CLOB per potongan
+     * 200 nomor kunjungan (OracleLob::potonganMany). Baris yang gagal dibaca masuk "tak terbaca" (sama seperti
+     * JSON tanpa hak kelas), bukan menjatuhkan laporan.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $kunjunganSubquery  hasil kunjunganHakKelasQuery()
+     * @return array<string, array{kelas1: int, kelas2: int, kelas3: int, naik_kelas: int, sep_tak_terbaca: int, belum_sep: int}>
+     */
+    protected function kelasBpjsPerKelompok($kunjunganSubquery, string $kelompokSql): array
+    {
+        $konfigurasi = $this->konfigurasiHakKelas();
+        $kunjunganBpjsList = DB::query()
+            ->fromSub($kunjunganSubquery, 'd')
+            ->where('d.is_bpjs', 1)
+            ->select(['d.kunjungan_no', 'd.vno_sep', DB::raw("{$kelompokSql} as kelompok")])
+            ->get();
+
+        $nilaiKelasPerKunjungan = OracleLob::potonganMany($konfigurasi['tabel'], $konfigurasi['kunci'], $kunjunganBpjsList->pluck('kunjungan_no')->all(), [
+            'hak_kelas' => $this->ekspresiNilaiJsonSql('klsRawatHak'),
+            'kelas_naik' => $this->ekspresiNilaiJsonSql('klsRawatNaik'),
+        ]);
+
+        $kelasPerKelompok = [];
+        $kelasKosong = ['kelas1' => 0, 'kelas2' => 0, 'kelas3' => 0, 'naik_kelas' => 0, 'sep_tak_terbaca' => 0, 'belum_sep' => 0];
+        foreach ($kunjunganBpjsList as $kunjunganBpjs) {
+            $kelompok = (string) ($kunjunganBpjs->kelompok ?? '');
+            $kelasPerKelompok[$kelompok] ??= $kelasKosong;
+            $hakKelas = $nilaiKelasPerKunjungan[$kunjunganBpjs->kunjungan_no]['hak_kelas'] ?? '';
+            $kelasNaik = $nilaiKelasPerKunjungan[$kunjunganBpjs->kunjungan_no]['kelas_naik'] ?? '';
+
+            if (in_array($hakKelas, ['1', '2', '3'], true)) {
+                $kelasPerKelompok[$kelompok]['kelas' . $hakKelas]++;
+            } elseif (!empty($kunjunganBpjs->vno_sep)) {
+                // Peringatan: BPJS yang hak kelasnya tidak bisa dipastikan
+                $kelasPerKelompok[$kelompok]['sep_tak_terbaca']++;
+            } else {
+                $kelasPerKelompok[$kelompok]['belum_sep']++;
+            }
+            // klsRawatNaik terisi kode kelas tujuan (angka) bila peserta naik kelas atas biaya sendiri
+            if ($kelasNaik >= '1' && $kelasNaik <= '9' && strlen($kelasNaik) === 1) {
+                $kelasPerKelompok[$kelompok]['naik_kelas']++;
+            }
+        }
+
+        return $kelasPerKelompok;
+    }
+
+    /** Tempelkan rincian kelas BPJS ke baris agregat (objek hasil query). */
+    private function tempelKelasBpjs(object $rowAgregat, array $kelasBpjs): object
+    {
+        foreach (['kelas1', 'kelas2', 'kelas3', 'naik_kelas', 'sep_tak_terbaca', 'belum_sep'] as $namaKolom) {
+            $rowAgregat->{$namaKolom} = $kelasBpjs[$namaKolom] ?? 0;
+        }
+
+        return $rowAgregat;
     }
 
     /** Rekap per periode — $formatPeriode 'MM' atau 'YYYY'. */
@@ -165,12 +217,15 @@ trait HakKelasTrait
     {
         $groupSql = "to_char(d.tgl_periode, '" . ($formatPeriode === 'YYYY' ? 'YYYY' : 'MM') . "')";
 
+        $kelasBpjsPerPeriode = $this->kelasBpjsPerKelompok($this->kunjunganHakKelasQuery($start, $end), $groupSql);
+
         return DB::query()
             ->fromSub($this->kunjunganHakKelasQuery($start, $end), 'd')
             ->select(array_merge([DB::raw("{$groupSql} as periode")], $this->kolomAgregatHakKelas()))
             ->groupBy(DB::raw($groupSql))
             ->orderBy(DB::raw($groupSql))
             ->get()
+            ->map(fn ($row) => $this->tempelKelasBpjs($row, $kelasBpjsPerPeriode[(string) $row->periode] ?? []))
             ->keyBy('periode');
     }
 
@@ -245,11 +300,14 @@ trait HakKelasTrait
         [$start, $end] = $this->periodeRange();
         $labelKosong = (string) $this->konfigurasiHakKelas()['labelGrupKosong'];
 
+        $kelasBpjsPerGrup = $this->kelasBpjsPerKelompok($this->kunjunganHakKelasQuery($start, $end, true), 'd.grup_id');
+
         return DB::query()
             ->fromSub($this->kunjunganHakKelasQuery($start, $end, true), 'd')
             ->select(array_merge(['d.grup_id', DB::raw('MAX(d.grup_nama) as grup_nama')], $this->kolomAgregatHakKelas()))
             ->groupBy('d.grup_id')
             ->get()
+            ->map(fn($row) => $this->tempelKelasBpjs($row, $kelasBpjsPerGrup[(string) ($row->grup_id ?? '')] ?? []))
             ->map(fn($row) => $this->fillHakKelasRow($row, (string) ($row->grup_nama ?? $labelKosong)))
             ->sortByDesc('bpjs')
             ->values()

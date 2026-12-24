@@ -47,6 +47,7 @@ use Livewire\Component;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Computed;
 use Illuminate\Support\Facades\DB;
+use App\Support\OracleLob;
 
 new class extends Component {
     /* ── Filter list ── */
@@ -133,18 +134,18 @@ new class extends Component {
 
             if ($modePasien) {
                 // Mode pasien: persempit by identitas DULU (index-friendly),
-                // baru INSTR kontrol non-kosong di subset kecil itu.
+                // baru penanda kontrol non-kosong di subset kecil itu.
                 $keyword = mb_strtoupper($search);
-                $query
-                    ->where(function ($subQuery) use ($keyword) {
-                        $subQuery->whereRaw('UPPER(p.reg_name) LIKE ?', ["%{$keyword}%"])->orWhereRaw('UPPER(h.reg_no) LIKE ?', ["%{$keyword}%"]);
-                    })
-                    ->whereRaw("INSTR(h.{$sumber['kolomJson']}, '\"noKontrolRS\"') > 0")
-                    ->whereRaw("INSTR(h.{$sumber['kolomJson']}, '\"noKontrolRS\":\"\"') = 0");
+                $query->where(function ($subQuery) use ($keyword) {
+                    $subQuery->whereRaw('UPPER(p.reg_name) LIKE ?', ["%{$keyword}%"])->orWhereRaw('UPPER(h.reg_no) LIKE ?', ["%{$keyword}%"]);
+                });
+                $penandaKontrolSql = "DBMS_LOB.INSTR({$sumber['kolomJson']}, '\"noKontrolRS\"') > 0"
+                    . " AND DBMS_LOB.INSTR({$sumber['kolomJson']}, '\"noKontrolRS\":\"\"') = 0";
             } else {
                 // Mode tanggal: cukup 1 INSTR — pattern tanggal sudah mengimplikasikan
                 // objek kontrol ada; noKontrolRS kosong disaring saat decode PHP.
-                $query->whereRaw("INSTR(h.{$sumber['kolomJson']}, ?) > 0", [$this->tglJsonPattern($this->tglFilter)]);
+                $polaTanggalSql = "'" . str_replace("'", "''", $this->tglJsonPattern($this->tglFilter)) . "'";
+                $penandaKontrolSql = "DBMS_LOB.INSTR({$sumber['kolomJson']}, {$polaTanggalSql}) > 0";
             }
 
             $kunjunganList = $query
@@ -156,12 +157,20 @@ new class extends Component {
                     'p.address',
                     DB::raw("to_char(p.birth_date,'dd/mm/yyyy') as birth_date"),
                     DB::raw("to_char(h.{$sumber['kolomTgl']},'dd/mm/yyyy') as tgl_kunjungan"), // tgl kunjungan asal (rj_date / entry_date)
-                    "h.{$sumber['kolomJson']} as json_daftar", // JSON pendaftaran — berisi objek `kontrol`
                 ])
                 ->get();
 
+            // INSTR & CLOB TIDAK di query 120 hari: INSTR tetap membaca LOB → ORA-01555 bila kunjungan lain
+            // disimpan selama pemindaian (seluruh daftar 500). Penanda per potongan (OracleLob::penandaMany),
+            // lalu JSON hanya untuk kunjungan yang cocok (readMany). Baris gagal dibaca = tidak tampil.
+            $penandaPerTrxNo = OracleLob::penandaMany($sumber['tabel'], $sumber['kolomNo'], $kunjunganList->pluck('trx_no')->all(), [
+                'ada_kontrol' => "CASE WHEN {$penandaKontrolSql} THEN 1 ELSE 0 END",
+            ]);
+            $kunjunganList = $kunjunganList->filter(fn ($kunjungan) => ($penandaPerTrxNo[$kunjungan->trx_no]['ada_kontrol'] ?? 0) === 1)->values();
+            $jsonDaftarPerTrxNo = OracleLob::readMany($sumber['tabel'], $sumber['kolomNo'], $kunjunganList->pluck('trx_no')->all(), $sumber['kolomJson']);
+
             foreach ($kunjunganList as $kunjungan) {
-                $kontrol = json_decode($kunjungan->json_daftar ?? '{}', true)['kontrol'] ?? [];
+                $kontrol = json_decode($jsonDaftarPerTrxNo[$kunjungan->trx_no] ?? '{}', true)['kontrol'] ?? [];
                 if (empty($kontrol['noKontrolRS'])) {
                     continue;
                 }
