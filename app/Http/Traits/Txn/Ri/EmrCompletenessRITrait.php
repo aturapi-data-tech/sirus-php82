@@ -3,6 +3,7 @@
 namespace App\Http\Traits\Txn\Ri;
 
 use App\Support\AnamnesaRi;
+use App\Support\DpjpUtamaRI;
 use App\Support\KelengkapanEmr;
 
 /**
@@ -12,7 +13,7 @@ use App\Support\KelengkapanEmr;
  * tidak ada di RJ/UGD; bobot mereka besar karena merupakan "engine"
  * monitoring harian pasien rawat inap.
  *
- *   S   — Pengkajian Awal     15%  (kondisi masuk, DPJP, keluhan, alergi, RPD)
+ *   S   — Pengkajian Awal     15%  (kondisi masuk, DPJP Utama, keluhan utama, RPD)
  *   O   — Pemeriksaan/TTV     15%  (8 field tanda vital + kesadaran)
  *   A   — Diagnosa            15%  (min 1 ICD-10 atau free-text)
  *   P   — Perencanaan          10%  (tindak lanjut / discharge plan)
@@ -23,6 +24,13 @@ use App\Support\KelengkapanEmr;
  * Sejak 2026-10-28 (App\Support\KelengkapanEmr): P menilai Kondisi Saat Pulang (wajib SATUSEHAT) untuk pasien
  * yang PULANG mulai 28/10/2026; A juga menerima diagnosa awal Pengkajian Dokter (JSON); penilaian format
  * lama yang hanya berisi daftar pilihan tak lagi dihitung terisi.
+ *
+ * Sejak 2026-12-24: S membaca sumber yang sama dengan SATUSEHAT RI —
+ *   DPJP          = DPJP Utama di Leveling Dokter (DpjpUtamaRI); bagian1DataUmum.dpjp (tanpa isian di form,
+ *                   hanya ada di data lama) tetap diterima sebagai cadangan.
+ *   Keluhan utama = AnamnesaRi::keluhanUtama (Pengkajian Dokter, cadangan Pengkajian Awal perawat).
+ *   RPD           = SATU butir: AnamnesaRi::riwayatPenyakitDahulu (dokter / deskripsi perawat) ATAU pilihan
+ *                   perawat — dulu dua butir (pilihan + deskripsi) padahal pilihannya tak punya opsi "Tidak ada".
  *
  * Aturan "terisi" — sama dengan RJ/UGD: field screening (alergi, RPD)
  * boleh teks "Tidak ada", asal NON-EMPTY.
@@ -39,7 +47,7 @@ trait EmrCompletenessRITrait
         // JSON mentah (daftar) tak membawa exitDate — pemanggil mengirim kolom exit_date; findDataRI sudah mengisinya.
         $wajibKondisiPulang = KelengkapanEmr::wajibKondisiPulang(($json['exitDate'] ?? '') ?: $tanggalPulang);
 
-        $s = $this->scorePengkajianAwalRI($json['pengkajianAwalPasienRawatInap'] ?? []);
+        $s = $this->scorePengkajianAwalRI($json);
         $o = $this->scorePemeriksaanRI($json['pengkajianAwalPasienRawatInap']['bagian4PemeriksaanFisik'] ?? []);
         $a = $this->scoreDiagnosaRI($json);
         $p = $this->scorePerencanaanRI($json['perencanaan'] ?? [], $wajibKondisiPulang);
@@ -64,31 +72,37 @@ trait EmrCompletenessRITrait
     }
 
     /**
-     * S — Pengkajian Awal Perawat: 5 field wajib.
-     *   - kondisi saat masuk (konten klinis real)
-     *   - DPJP (dokter penanggung jawab)
-     *   - keluhan utama (di bagian4PemeriksaanFisik)
-     *   - alergi / RPD (screening — boleh "Tidak ada")
+     * S — Pengkajian Awal: 4 butir wajib (sumber sama dengan SATUSEHAT RI).
+     *   - kondisi saat masuk (Pengkajian Awal perawat)
+     *   - DPJP Utama (Leveling Dokter; cadangan bagian1DataUmum.dpjp data lama)
+     *   - keluhan utama (Pengkajian Dokter, cadangan Pengkajian Awal perawat)
+     *   - riwayat penyakit dahulu (dokter / deskripsi / pilihan perawat)
      */
-    private function scorePengkajianAwalRI(array $pa): int
+    private function scorePengkajianAwalRI(array $json): int
     {
-        if (empty($pa)) {
-            return 0;
-        }
-
-        $b1 = $pa['bagian1DataUmum'] ?? [];
-        $b2 = $pa['bagian2RiwayatPasien'] ?? [];
-        $b4 = $pa['bagian4PemeriksaanFisik'] ?? [];
-
-        $checks = [
-            filled($b1['kondisiSaatMasuk'] ?? null),
-            filled($b1['dpjp'] ?? null),
-            filled($b4['keluhanUtama'] ?? null),
-            filled($b2['riwayatPenyakitOperasiCedera']['pilihan'] ?? null),
-            filled($b2['riwayatPenyakitOperasiCedera']['deskripsi'] ?? null),
-        ];
+        $checks = array_values($this->butirPengkajianAwalRI($json));
 
         return (int) round((array_sum($checks) / count($checks)) * 100);
+    }
+
+    /**
+     * Butir wajib S — satu tempat untuk skor & daftar periksa agar keduanya tak bisa berbeda.
+     *
+     * @return array<string, bool> label daftar periksa => terisi
+     */
+    private function butirPengkajianAwalRI(array $json): array
+    {
+        $pengkajianAwal = $json['pengkajianAwalPasienRawatInap'] ?? [];
+        $dataUmum = $pengkajianAwal['bagian1DataUmum'] ?? [];
+        $riwayatPenyakitPerawat = $pengkajianAwal['bagian2RiwayatPasien']['riwayatPenyakitOperasiCedera'] ?? [];
+
+        return [
+            'Kondisi saat masuk' => filled($dataUmum['kondisiSaatMasuk'] ?? null),
+            'DPJP Utama (Leveling Dokter)' => DpjpUtamaRI::kode($json) !== '' || filled($dataUmum['dpjp'] ?? null),
+            'Keluhan utama (Pengkajian Dokter / Pengkajian Awal)' => AnamnesaRi::keluhanUtama($json) !== '',
+            'Riwayat penyakit/operasi/cedera (Pengkajian Dokter / Pengkajian Awal)' => AnamnesaRi::riwayatPenyakitDahulu($json) !== ''
+                || filled($riwayatPenyakitPerawat['pilihan'] ?? null),
+        ];
     }
 
     /**
@@ -203,9 +217,11 @@ trait EmrCompletenessRITrait
     {
         $wajibKondisiPulang = KelengkapanEmr::wajibKondisiPulang(($json['exitDate'] ?? '') ?: $tanggalPulang);
         $pa = $json['pengkajianAwalPasienRawatInap'] ?? [];
-        $b1 = $pa['bagian1DataUmum'] ?? [];
-        $b2 = $pa['bagian2RiwayatPasien'] ?? [];
         $b4 = $pa['bagian4PemeriksaanFisik'] ?? [];
+        $butirPengkajianAwalList = [];
+        foreach ($this->butirPengkajianAwalRI($json) as $labelButir => $butirTerisi) {
+            $butirPengkajianAwalList[] = ['label' => $labelButir, 'filled' => $butirTerisi];
+        }
         $tv = $b4['tandaVital'] ?? [];
         $neuro = $b4['pemeriksaanSistemOrgan']['neurologi'] ?? [];
         $p = $json['perencanaan'] ?? [];
@@ -216,11 +232,7 @@ trait EmrCompletenessRITrait
                 'label' => 'Pengkajian Awal Pasien Rawat Inap',
                 'weight' => 15,
                 'items' => [
-                    ['label' => 'Kondisi saat masuk', 'filled' => filled($b1['kondisiSaatMasuk'] ?? null)],
-                    ['label' => 'DPJP (dokter penanggung jawab)', 'filled' => filled($b1['dpjp'] ?? null)],
-                    ['label' => 'Keluhan utama (pemeriksaan fisik)', 'filled' => filled($b4['keluhanUtama'] ?? null)],
-                    ['label' => 'Riwayat penyakit/operasi/cedera — pilihan (boleh "Tidak ada")', 'filled' => filled($b2['riwayatPenyakitOperasiCedera']['pilihan'] ?? null)],
-                    ['label' => 'Riwayat penyakit/operasi/cedera — deskripsi (boleh "Tidak ada")', 'filled' => filled($b2['riwayatPenyakitOperasiCedera']['deskripsi'] ?? null)],
+                    ...$butirPengkajianAwalList,
                     // Opsional — tampil, TIDAK dihitung ke persentase (dikirim SATUSEHAT bila diisi).
                     ['label' => 'Keluhan penyerta (Pengkajian Dokter)', 'filled' => AnamnesaRi::keluhanPenyerta($json) !== '', 'opsional' => true],
                     ['label' => 'Riwayat penyakit keluarga', 'filled' => AnamnesaRi::riwayatPenyakitKeluarga($json) !== '', 'opsional' => true],
