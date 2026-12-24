@@ -13,9 +13,15 @@ staging. Statusnya **rencana** — servernya belum berdiri.
 > - **Orthanc dikelola dari Portainer** (Stacks > `orthanc`, image `orthancteam/orthanc:26.12.0`, data di folder `~/Desktop/LARAVEL/orthanc/data/{db,foto}`, backup `hot_backup.sh <tujuan>` atau `cold_backup.sh <tujuan>`, kembalikan `restore.sh <tujuan>`, database hilang tanpa backup `bangun-ulang-db.py <folder foto>`).
 > - **Worklist di layar alat** (`App\Support\Pacs\WorklistAlat`, tiap menit lewat `pacs:worklist-alat`): order sejak kemarin yang
 >   belum difoto ditulis ke plugin worklist Orthanc (REST `/worklists`), dihapus sesudah gambar masuk, dibaca, atau batal.
->   Saklar, kode alat (DX/CR), dan AE Title di Pengaturan Integrasi > PACS Orthanc. Di Orthanc: plugin worklist aktif, simpan di
->   database Orthanc, `DeleteWorklistsOnStableStudy` = false, dan AE Title + IP alat terdaftar di `DicomModalities`. Cara berkas
->   `.wl` di bagian 4E dan 5 di bawah tidak dipakai.
+>   Saklar di Pengaturan Integrasi > PACS Orthanc; alat tujuannya di **Master Alat PACS** (`/master/pacs-alat`, tabel
+>   `RSMST_PACS_ALATS`, DDL `docs/ddl-pacs-alat.sql`, `App\Support\Pacs\AlatPacs`). Satu entri per order per alat
+>   (`sirus-{src}-{ref}-{dtl}-{alat_id}` / `sirus-{nomor A}-{alat_id}`): lokasi Radiologi menerima order radiologi yang
+>   kelompok modalitasnya sama (DX & CR = rontgen), lokasi Poli menerima Pemeriksaan Alat nomor A... dari kunjungan RJ poli itu
+>   serta UGD/RI. Tanpa alat aktif = worklist kosong. SIRUS juga mendaftarkan tiap alat aktif ke `DicomModalities` Orthanc lewat
+>   REST (`PUT /modalities/sirus-alat-{id}`, AllowFindWorklist); node lain (mis. `satusehat-router`) tidak disentuh. Tanpa
+>   `DicomModalitiesInDatabase`, daftar itu hilang saat Orthanc restart dan dipasang lagi oleh jadwal tiap menit atau tombol
+>   *Daftarkan ke Orthanc*. Di Orthanc: plugin worklist aktif, simpan di database Orthanc, `DeleteWorklistsOnStableStudy` =
+>   false. Cara berkas `.wl` di bagian 4E dan 5 di bawah tidak dipakai.
 > - Viewer OHIF dibuka lewat `/ohif` dan `/dicom-web` milik SIRUS (login SIRUS, hanya baca). Password Orthanc
 >   tidak pernah sampai ke browser.
 > - ACSN order = `radnum_no`, hanya format `R-YYMMDD-NNNNN` (`NomorRadiologi::untukAcsn()`). Nomor lama 1-3 digit

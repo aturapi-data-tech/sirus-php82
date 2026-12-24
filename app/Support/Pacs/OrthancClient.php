@@ -78,6 +78,26 @@ class OrthancClient
         $this->http()->delete('/worklists/'.rawurlencode($id));
     }
 
+    /** Node DICOM terdaftar: [nama => setelan (AET, Host, Port, Allow...)]. */
+    public function modalitasList(): array
+    {
+        return $this->http()->get('/modalities', ['expand' => ''])->json() ?? [];
+    }
+
+    /**
+     * Daftarkan atau timpa satu node DICOM. Tanpa DicomModalitiesInDatabase di Orthanc, daftar ini hilang saat
+     * Orthanc restart; WorklistAlat::sinkronModalitas() memasangnya lagi.
+     */
+    public function simpanModalitas(string $nama, array $setelan): void
+    {
+        $this->http()->put('/modalities/'.rawurlencode($nama), $setelan);
+    }
+
+    public function hapusModalitas(string $nama): void
+    {
+        $this->http()->delete('/modalities/'.rawurlencode($nama));
+    }
+
     /** C-STORE satu studi ke node DICOM yang terdaftar di Orthanc; selesai = semua gambar diterima node itu. */
     public function kirimStudi(string $orthancId, string $modality): array
     {

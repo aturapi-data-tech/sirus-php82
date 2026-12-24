@@ -144,11 +144,7 @@ final class KatalogIntegrasi
                     'services.orthanc.user' => ['label' => 'Username', 'env' => 'ORTHANC_USER', 'tipe' => 'teks'],
                     'services.orthanc.password' => ['label' => 'Password', 'env' => 'ORTHANC_PASSWORD', 'tipe' => 'rahasia'],
                     'services.orthanc.worklist_aktif' => ['label' => 'Tampilkan order di layar alat (worklist)', 'env' => 'ORTHANC_WORKLIST_AKTIF', 'tipe' => 'bool',
-                        'ket' => 'Order yang belum difoto dikirim ke Orthanc tiap menit, supaya petugas tinggal memilih pasien di alat. Plugin worklist Orthanc harus aktif.'],
-                    'services.orthanc.modalitas_rontgen' => ['label' => 'Kode alat rontgen', 'env' => 'ORTHANC_MODALITAS_RONTGEN', 'tipe' => 'teks',
-                        'ket' => 'DX atau CR, tanyakan ke vendor alat. Salah kode = daftar di alat kosong.'],
-                    'services.orthanc.aet_rontgen' => ['label' => 'AE Title alat rontgen', 'env' => 'ORTHANC_AET_RONTGEN', 'tipe' => 'teks', 'ket' => 'Dari vendor alat. Bila kosong, alat yang menyaring dengan AE Title akan mendapat daftar kosong.'],
-                    'services.orthanc.aet_usg' => ['label' => 'AE Title alat USG', 'env' => 'ORTHANC_AET_USG', 'tipe' => 'teks', 'ket' => 'Dari vendor alat. Bila kosong, alat yang menyaring dengan AE Title akan mendapat daftar kosong.'],
+                        'ket' => 'Order yang belum difoto dikirim ke Orthanc tiap menit, supaya petugas tinggal memilih pasien di alat. Alat penerimanya diatur di Master Alat PACS. Plugin worklist Orthanc harus aktif.'],
                 ],
             ],
             'dicom_router' => [
