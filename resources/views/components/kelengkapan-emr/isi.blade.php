@@ -5,7 +5,8 @@
 
     Props:
       pct       — hasil calculateEmrPercent*(): ['emr' => int, 'sections' => [kunci => int], 'koding' => int|null]
-      checklist — hasil collectChecklist*(): [kunci => ['label','weight','items' => [['label','filled','opsional'?]]]]
+      checklist — hasil collectChecklist*(): [kunci => ['label','weight','items' => [['label','filled','nilai'?,'opsional'?]]]]
+                  'nilai' (isi tersimpan, teks) tampil di bawah label bila ada — dipakai RJ (pengganti Detail Kunjungan).
       snomed    — baris Coding SATUSEHAT: [['label','value','code','displayId','terkode'?]]
       nama      — [kunci => nama bagian] urut tampil di kartu skor
     Slot `catatan` — catatan khusus jalur di panel Panduan Kriteria.
@@ -127,15 +128,18 @@
                         ])>
                             @if ($item['opsional'] ?? false)
                                 <span class="{{ $item['filled'] ? 'text-success dark:text-success' : 'text-muted dark:text-gray-400' }}">{{ $item['filled'] ? '✓' : '○' }}</span>
-                                <div class="{{ $item['filled'] ? '' : 'text-muted dark:text-gray-400' }}">{{ $item['label'] }}
-                                    <x-badge variant="gray" class="ml-1">opsional — tidak dihitung</x-badge></div>
+                                <div class="min-w-0 {{ $item['filled'] ? '' : 'text-muted dark:text-gray-400' }}">{{ $item['label'] }}
+                                    <x-badge variant="gray" class="ml-1">opsional — tidak dihitung</x-badge>
+                                    @include('components.kelengkapan-emr.nilai-butir')</div>
                             @elseif ($item['filled'])
                                 <span class="text-success dark:text-success">✓</span>
-                                <div>{{ $item['label'] }}</div>
+                                <div class="min-w-0">{{ $item['label'] }}
+                                    @include('components.kelengkapan-emr.nilai-butir')</div>
                             @else
                                 <span class="font-bold text-error dark:text-rose-400">✗</span>
-                                <div class="font-medium text-error dark:text-rose-300">{{ $item['label'] }}
-                                    <x-badge variant="danger" class="ml-1">wajib — belum diisi</x-badge></div>
+                                <div class="min-w-0 font-medium text-error dark:text-rose-300">{{ $item['label'] }}
+                                    <x-badge variant="danger" class="ml-1">wajib — belum diisi</x-badge>
+                                    @include('components.kelengkapan-emr.nilai-butir')</div>
                             @endif
                         </li>
                     @endforeach

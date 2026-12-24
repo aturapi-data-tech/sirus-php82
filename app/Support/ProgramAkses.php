@@ -14,7 +14,7 @@ use RuntimeException;
  *   RawatJalan/PelayananRawatJalan.php  → [
  *       'nama'       => 'Pelayanan Rawat Jalan',                              // judul di Role Control
  *       'menu'       => [ [entri menu: route, aksi, khusus, roles, ...] ],   // → AppMenu
- *       'aksiKhusus' => [ 'rj.detailKunjungan' => ['label' => ..., 'roles' => ...] ],  // → Gate
+ *       'aksiKhusus' => [ 'kasir.rj.batal' => ['label' => ..., 'roles' => ...] ],  // → Gate
  *       'pintu'      => [ 'emr-rj.rekam-medis.open' => [hak pembuka...] ],   // → listener modal
  *   ]
  *

@@ -720,6 +720,18 @@ new class extends Component {
                                                         </span>
                                                     </x-secondary-button>
                                                 @endcan
+
+                                                {{-- Kelengkapan EMR (tab Medis + Pendaftaran & Administrasi) — apoteker termasuk PPA:
+                                                     alergi/diagnosa/BB untuk telaah, status resep & obat di tagihan. --}}
+                                                <x-secondary-button type="button"
+                                                    x-on:click.stop="$dispatch('open-info-kelengkapan-emr-ri', { riHdrNo: {{ $row->rihdr_no }} })"
+                                                    class="text-sm whitespace-nowrap justify-center"
+                                                    title="Lihat kelengkapan & isi EMR serta administrasi kunjungan">
+                                                    <span class="flex items-center gap-1">
+                                                        <x-ikon nama="setujui" />
+                                                        Kelengkapan EMR
+                                                    </span>
+                                                </x-secondary-button>
                                             </div>
 
                                         </div>
@@ -788,6 +800,9 @@ new class extends Component {
         {{-- PDF dispatcher cetak e-resep RI (listen 'cetak-eresep-ri.open') --}}
         <livewire:pages::components.rekam-medis.ri.cetak-eresep.cetak-eresep
             wire:key="cetak-eresep-ri" />
+
+        {{-- Modal Kelengkapan EMR RI (listen 'open-info-kelengkapan-emr-ri') — sama dengan Daftar RI. --}}
+        <livewire:pages::transaksi.ri.daftar-ri.info-kelengkapan-emr wire:key="info-kelengkapan-emr-ri" />
 
         {{-- Auto-print etiket pasien via print agent (listen 'cetak-etiket-auto.print') --}}
         <livewire:pages::components.rekam-medis.etiket.cetak-etiket-auto wire:key="cetak-etiket-auto-apotek-ri" />

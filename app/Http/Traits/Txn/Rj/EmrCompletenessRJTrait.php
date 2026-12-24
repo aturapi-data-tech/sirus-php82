@@ -160,12 +160,13 @@ trait EmrCompletenessRJTrait
 
     /**
      * Checklist per-section: label + filled status untuk setiap field yang
-     * dihitung di score* methods. Dipakai modal info-kelengkapan-emr agar
-     * user tahu field mana yang sudah/belum diisi (bukan cuma % total).
+     * dihitung di score* methods, plus 'nilai' = isi yang tersimpan (teks siap tampil, null bila kosong)
+     * supaya modal Kelengkapan EMR sekaligus menjadi detail isi kunjungan (pengganti Detail Kunjungan RJ).
+     * 'filled' tetap aturan score* — 'nilai' hanya tampilan.
      *
      * Item ber-'opsional' => true hanya tampil (kolom tambahan) — TIDAK dihitung di score*.
      *
-     * @return array<string, array{label: string, weight: int, items: array<int, array{label: string, filled: bool, opsional?: bool}>}>
+     * @return array<string, array{label: string, weight: int, items: array<int, array{label: string, filled: bool, nilai: ?string, opsional?: bool}>}>
      */
     public function collectChecklistRJ(array $json): array
     {
@@ -175,37 +176,47 @@ trait EmrCompletenessRJTrait
         $n = $json['penilaian'] ?? [];
         $tv = $p['tandaVital'] ?? [];
         $nutrisi = $p['nutrisi'] ?? [];
+        $statusPsikologis = (array) ($a['statusPsikologis'] ?? []);
+
+        $diagnosaIcd10Teks = KelengkapanEmr::teksDiagnosaIcd10((array) ($json['diagnosis'] ?? []));
 
         return [
             's' => [
                 'label' => 'Anamnesa',
                 'weight' => 15,
                 'items' => [
-                    ['label' => 'Keluhan utama', 'filled' => filled($a['keluhanUtama']['keluhanUtama'] ?? null)],
-                    ['label' => 'Riwayat penyakit sekarang', 'filled' => filled($a['riwayatPenyakitSekarangUmum']['riwayatPenyakitSekarangUmum'] ?? null)],
-                    ['label' => 'Alergi (boleh "Tidak ada")', 'filled' => filled($a['alergi']['alergi'] ?? null) || filled($a['alergi']['adaAlergi'] ?? null)],
-                    ['label' => 'Riwayat penyakit dahulu (boleh "Tidak ada")', 'filled' => filled($a['riwayatPenyakitDahulu']['riwayatPenyakitDahulu'] ?? null)],
-                    ['label' => 'Waktu datang', 'filled' => filled($a['pengkajianPerawatan']['jamDatang'] ?? null)],
-                    ['label' => 'Kode SNOMED keluhan utama (layar Coding SATUSEHAT)', 'filled' => filled($a['keluhanUtama']['snomedCode'] ?? null)],
+                    ['label' => 'Keluhan utama', 'filled' => filled($a['keluhanUtama']['keluhanUtama'] ?? null), 'nilai' => KelengkapanEmr::teks($a['keluhanUtama']['keluhanUtama'] ?? null)],
+                    ['label' => 'Riwayat penyakit sekarang', 'filled' => filled($a['riwayatPenyakitSekarangUmum']['riwayatPenyakitSekarangUmum'] ?? null), 'nilai' => KelengkapanEmr::teks($a['riwayatPenyakitSekarangUmum']['riwayatPenyakitSekarangUmum'] ?? null)],
+                    ['label' => 'Alergi (boleh "Tidak ada")', 'filled' => filled($a['alergi']['alergi'] ?? null) || filled($a['alergi']['adaAlergi'] ?? null),
+                        'nilai' => KelengkapanEmr::gabungTeks([filled($a['alergi']['adaAlergi'] ?? null) ? 'Ada alergi: ' . $a['alergi']['adaAlergi'] : null, $a['alergi']['alergi'] ?? null], ' — ')],
+                    ['label' => 'Riwayat penyakit dahulu (boleh "Tidak ada")', 'filled' => filled($a['riwayatPenyakitDahulu']['riwayatPenyakitDahulu'] ?? null), 'nilai' => KelengkapanEmr::teks($a['riwayatPenyakitDahulu']['riwayatPenyakitDahulu'] ?? null)],
+                    ['label' => 'Waktu datang', 'filled' => filled($a['pengkajianPerawatan']['jamDatang'] ?? null),
+                        'nilai' => KelengkapanEmr::gabungTeks([$a['pengkajianPerawatan']['jamDatang'] ?? null, filled($a['pengkajianPerawatan']['perawatPenerima'] ?? null) ? 'diterima ' . $a['pengkajianPerawatan']['perawatPenerima'] : null])],
+                    ['label' => 'Kode SNOMED keluhan utama (layar Coding SATUSEHAT)', 'filled' => filled($a['keluhanUtama']['snomedCode'] ?? null),
+                        'nilai' => KelengkapanEmr::gabungTeks([$a['keluhanUtama']['snomedCode'] ?? null, $a['keluhanUtama']['snomedDisplayId'] ?? null], ' — ')],
                     // Opsional — tampil, TIDAK dihitung ke persentase.
-                    ['label' => 'Keluhan penyerta', 'filled' => filled($a['keluhanPenyerta']['keluhanPenyerta'] ?? null), 'opsional' => true],
-                    ['label' => 'Riwayat penyakit keluarga', 'filled' => filled($a['riwayatPenyakitKeluarga']['riwayatPenyakitKeluarga'] ?? null), 'opsional' => true],
-                    ['label' => 'Riwayat pengobatan', 'filled' => filled($a['riwayatPengobatan']['riwayatPengobatan'] ?? null), 'opsional' => true],
-                    ['label' => 'Status psikologis', 'filled' => KelengkapanEmr::statusPsikologisTerisi((array) ($a['statusPsikologis'] ?? [])), 'opsional' => true],
+                    ['label' => 'Keluhan penyerta', 'filled' => filled($a['keluhanPenyerta']['keluhanPenyerta'] ?? null), 'nilai' => KelengkapanEmr::teks($a['keluhanPenyerta']['keluhanPenyerta'] ?? null), 'opsional' => true],
+                    ['label' => 'Riwayat penyakit keluarga', 'filled' => filled($a['riwayatPenyakitKeluarga']['riwayatPenyakitKeluarga'] ?? null), 'nilai' => KelengkapanEmr::teks($a['riwayatPenyakitKeluarga']['riwayatPenyakitKeluarga'] ?? null), 'opsional' => true],
+                    ['label' => 'Riwayat pengobatan', 'filled' => filled($a['riwayatPengobatan']['riwayatPengobatan'] ?? null), 'nilai' => KelengkapanEmr::teks($a['riwayatPengobatan']['riwayatPengobatan'] ?? null), 'opsional' => true],
+                    ['label' => 'Status psikologis', 'filled' => KelengkapanEmr::statusPsikologisTerisi($statusPsikologis), 'opsional' => true,
+                        'nilai' => KelengkapanEmr::gabungTeks([...array_column(\App\Support\Terminologi\C04ObservationStatusPsikologis::aktif($statusPsikologis), 'label'), $statusPsikologis['sebutstatusPsikologis'] ?? null], ', ')],
                 ],
             ],
             'o' => [
                 'label' => 'Pemeriksaan',
                 'weight' => 20,
                 'items' => [
-                    ['label' => 'Frekuensi nadi', 'filled' => filled($tv['frekuensiNadi'] ?? null)],
-                    ['label' => 'Frekuensi napas', 'filled' => filled($tv['frekuensiNafas'] ?? null)],
-                    ['label' => 'Suhu', 'filled' => filled($tv['suhu'] ?? null)],
-                    ['label' => 'Tekanan darah sistolik', 'filled' => filled($tv['sistolik'] ?? null)],
-                    ['label' => 'Tekanan darah distolik', 'filled' => filled($tv['distolik'] ?? null)],
-                    ['label' => 'Tingkat kesadaran', 'filled' => filled($tv['tingkatKesadaran'] ?? null)],
-                    ['label' => 'Berat badan', 'filled' => filled($nutrisi['bb'] ?? null)],
-                    ['label' => 'Tinggi badan', 'filled' => filled($nutrisi['tb'] ?? null)],
+                    ['label' => 'Frekuensi nadi', 'filled' => filled($tv['frekuensiNadi'] ?? null), 'nilai' => KelengkapanEmr::teksSatuan($tv['frekuensiNadi'] ?? null, 'x/mnt')],
+                    ['label' => 'Frekuensi napas', 'filled' => filled($tv['frekuensiNafas'] ?? null), 'nilai' => KelengkapanEmr::teksSatuan($tv['frekuensiNafas'] ?? null, 'x/mnt')],
+                    ['label' => 'Suhu', 'filled' => filled($tv['suhu'] ?? null), 'nilai' => KelengkapanEmr::teksSatuan($tv['suhu'] ?? null, '°C')],
+                    ['label' => 'Tekanan darah sistolik', 'filled' => filled($tv['sistolik'] ?? null), 'nilai' => KelengkapanEmr::teksSatuan($tv['sistolik'] ?? null, 'mmHg')],
+                    ['label' => 'Tekanan darah distolik', 'filled' => filled($tv['distolik'] ?? null), 'nilai' => KelengkapanEmr::teksSatuan($tv['distolik'] ?? null, 'mmHg')],
+                    ['label' => 'Tingkat kesadaran', 'filled' => filled($tv['tingkatKesadaran'] ?? null), 'nilai' => KelengkapanEmr::teks($tv['tingkatKesadaran'] ?? null)],
+                    ['label' => 'Berat badan', 'filled' => filled($nutrisi['bb'] ?? null), 'nilai' => KelengkapanEmr::teksSatuan($nutrisi['bb'] ?? null, 'kg')],
+                    ['label' => 'Tinggi badan', 'filled' => filled($nutrisi['tb'] ?? null), 'nilai' => KelengkapanEmr::teksSatuan($nutrisi['tb'] ?? null, 'cm')],
+                    // Opsional — dulu tampil di Detail Kunjungan, tidak dihitung.
+                    ['label' => 'SpO2', 'filled' => filled($tv['spo2'] ?? null), 'nilai' => KelengkapanEmr::teksSatuan($tv['spo2'] ?? null, '%'), 'opsional' => true],
+                    ['label' => 'GDA', 'filled' => filled($tv['gda'] ?? null), 'nilai' => KelengkapanEmr::teksSatuan($tv['gda'] ?? null, 'mg/dL'), 'opsional' => true],
                 ],
             ],
             'a' => [
@@ -215,6 +226,11 @@ trait EmrCompletenessRJTrait
                     [
                         'label' => 'Minimal 1 diagnosa (ICD-10 atau free-text)',
                         'filled' => (!empty($json['diagnosis']) && is_array($json['diagnosis'])) || filled($json['diagnosisFreeText'] ?? null),
+                        'nilai' => KelengkapanEmr::gabungTeks([
+                            $diagnosaIcd10Teks,
+                            $diagnosaIcd10Teks === '' && filled($json['diagnosisFreeText'] ?? null) ? 'Belum dikode ICD-10' : null,
+                            filled($json['diagnosisFreeText'] ?? null) ? 'Catatan dokter: ' . $json['diagnosisFreeText'] : null,
+                        ], "\n"),
                     ],
                 ],
             ],
@@ -225,20 +241,26 @@ trait EmrCompletenessRJTrait
                     [
                         'label' => 'Terapi ATAU tindak lanjut',
                         'filled' => filled($r['terapi']['terapi'] ?? null) || filled($r['tindakLanjut']['tindakLanjut'] ?? null),
+                        'nilai' => KelengkapanEmr::gabungTeks([
+                            filled($r['tindakLanjut']['tindakLanjut'] ?? null)
+                                ? 'Tindak lanjut: ' . KelengkapanEmr::gabungTeks([$r['tindakLanjut']['tindakLanjut'], $r['tindakLanjut']['keteranganTindakLanjut'] ?? null], ' — ')
+                                : null,
+                            filled($r['terapi']['terapi'] ?? null) ? 'Terapi: ' . trim((string) $r['terapi']['terapi']) : null,
+                        ], "\n"),
                     ],
-                    ['label' => 'TTD dokter pemeriksa', 'filled' => filled($r['pengkajianMedis']['drPemeriksa'] ?? null)],
+                    ['label' => 'TTD dokter pemeriksa', 'filled' => filled($r['pengkajianMedis']['drPemeriksa'] ?? null), 'nilai' => KelengkapanEmr::teks($r['pengkajianMedis']['drPemeriksa'] ?? null)],
                 ], KelengkapanEmr::wajibKondisiPulang($json['rjDate'] ?? null)
-                    ? [['label' => 'Kondisi saat pulang (wajib SATUSEHAT)', 'filled' => filled($r['kondisiPulang']['kondisiPulang'] ?? null)]]
+                    ? [['label' => 'Kondisi saat pulang (wajib SATUSEHAT)', 'filled' => filled($r['kondisiPulang']['kondisiPulang'] ?? null), 'nilai' => KelengkapanEmr::teks($r['kondisiPulang']['kondisiPulang'] ?? null)]]
                     : [], [
-                    ['label' => 'Prognosis', 'filled' => filled($r['prognosis']['prognosis'] ?? null), 'opsional' => true],
+                    ['label' => 'Prognosis', 'filled' => filled($r['prognosis']['prognosis'] ?? null), 'nilai' => KelengkapanEmr::teks($r['prognosis']['prognosis'] ?? null), 'opsional' => true],
                 ]),
             ],
             'n' => [
                 'label' => 'Penilaian',
                 'weight' => 10,
                 'items' => [
-                    ['label' => 'Penilaian nyeri (min 1 entry)', 'filled' => KelengkapanEmr::adaEntriPenilaian($n['nyeri'] ?? null)],
-                    ['label' => 'Risiko jatuh (min 1 entry)', 'filled' => KelengkapanEmr::adaEntriPenilaian($n['resikoJatuh'] ?? null)],
+                    ['label' => 'Penilaian nyeri (min 1 entry)', 'filled' => KelengkapanEmr::adaEntriPenilaian($n['nyeri'] ?? null), 'nilai' => KelengkapanEmr::teksEntriPenilaian($n['nyeri'] ?? null, 'nyeri')],
+                    ['label' => 'Risiko jatuh (min 1 entry)', 'filled' => KelengkapanEmr::adaEntriPenilaian($n['resikoJatuh'] ?? null), 'nilai' => KelengkapanEmr::teksEntriPenilaian($n['resikoJatuh'] ?? null, 'resikoJatuh')],
                 ],
             ],
         ];
