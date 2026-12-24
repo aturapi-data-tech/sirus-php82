@@ -278,6 +278,14 @@ new class extends Component {
                             @isset($hasilTes[$kodeGrup])
                                 <span class="text-sm {{ $hasilTes[$kodeGrup]['ok'] ? 'text-emerald-700' : 'text-red-700' }}">{{ $hasilTes[$kodeGrup]['pesan'] }}</span>
                             @endisset
+                            {{-- Alat penerima worklist diatur di master tersendiri; tombol ini hanya membukanya. --}}
+                            @if ($kodeGrup === 'orthanc')
+                                @can('master.pacs-alat.lihat')
+                                    <x-outline-button type="button" x-on:click="Livewire.navigate('{{ route('master.pacs-alat') }}')">
+                                        <x-ikon nama="lihat" /> Daftar Alat PACS
+                                    </x-outline-button>
+                                @endcan
+                            @endif
                             @isset($grup['tes'])
                                 <x-outline-button type="button" wire:click="tes('{{ $kodeGrup }}')" wire:loading.attr="disabled" wire:target="tes('{{ $kodeGrup }}')">
                                     <x-ikon nama="proses" /> Tes koneksi
