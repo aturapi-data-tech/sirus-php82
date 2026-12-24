@@ -15,7 +15,7 @@ use App\Http\Traits\Txn\Rj\EmrCompletenessRJTrait;
  *   - Medis: isi EMR per butir ('nilai' di collectChecklistRJ) + prosedur, kontrol, alur waktu pelayanan;
  *   - Pendaftaran & Administrasi: data daftar, masuk BPJS, SEP, status kasir & rincian biaya
  *     (dokter/perawat/apoteker ikut mengecek tindakan yang belum dimasukkan admin).
- * Dipasang di Daftar RJ, Pelayanan RJ, Antrian Apotek RJ.
+ * Dipasang di Pelayanan RJ & Antrian Apotek RJ (Daftar RJ tidak, sejak 2026-12-24).
  */
 new class extends Component {
     use EmrRJTrait, EmrCompletenessRJTrait;

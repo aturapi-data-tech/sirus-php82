@@ -639,17 +639,6 @@ new class extends Component {
                                             <div
                                                 class="flex items-center gap-1 text-xs text-body dark:text-gray-400">
                                                 <span>EMR : {{ $row->emr_percent ?? 0 }}%</span>
-                                                {{-- Tombol info kelengkapan EMR — buka modal panduan + status pasien ini --}}
-                                                <button type="button"
-                                                    x-on:click.stop="$dispatch('open-info-kelengkapan-emr-ugd', { rjNo: {{ $row->rj_no }} })"
-                                                    class="inline-flex items-center justify-center w-4 h-4 text-muted-soft transition rounded-full hover:text-brand-green hover:bg-brand-green/10 dark:hover:bg-brand-lime/15 dark:hover:text-brand-lime"
-                                                    title="Lihat status & kriteria kelengkapan EMR">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-                                                        viewBox="0 0 24 24" stroke-width="2">
-                                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                    </svg>
-                                                </button>
                                             </div>
                                             <div class="text-xs text-body dark:text-gray-400">
                                                 E-Resep : {{ $row->eresep_percent ?? 0 }}%
@@ -1032,8 +1021,6 @@ new class extends Component {
             <livewire:pages::components.rekam-medis.etiket.cetak-etiket wire:key="cetak-etiket-ugd" />
             <livewire:pages::transaksi.ugd.daftar-ugd-bulanan.berkas-bpjs-ugd-actions wire:key="berkas-bpjs-ugd-actions" />
 
-            {{-- Modal panduan kriteria kelengkapan EMR UGD (dibuka dari tombol info ⓘ samping label "EMR : x%") --}}
-            <livewire:pages::transaksi.ugd.daftar-ugd.info-kelengkapan-emr wire:key="info-kelengkapan-emr-ugd" />
 
             {{-- EMR UGD khusus Diagnosa — komponen modal terpisah (listen: daftar-ugd.diagnosa.open) --}}
             <livewire:pages::transaksi.ugd.daftar-ugd.diagnosa-ugd-actions wire:key="diagnosa-ugd-actions" />

@@ -13,7 +13,7 @@ use App\Http\Traits\Txn\Ugd\EmrCompletenessUGDTrait;
  * x-kelengkapan-emr.tab-medis-administrasi). Keduanya terlihat SEMUA yang membuka modal:
  *   - Medis: isi EMR per butir ('nilai' di collectChecklistUGD) + prosedur, alur waktu pelayanan;
  *   - Pendaftaran & Administrasi: data daftar, SEP, status kasir & rincian biaya (sama dgn kasir UGD).
- * Dipasang di Daftar UGD, Pelayanan UGD, Antrian Apotek UGD.
+ * Dipasang di Pelayanan UGD & Antrian Apotek UGD (Daftar UGD tidak, sejak 2026-12-24).
  */
 new class extends Component {
     use EmrUGDTrait, EmrCompletenessUGDTrait;
