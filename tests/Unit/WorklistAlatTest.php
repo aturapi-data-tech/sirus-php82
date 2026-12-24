@@ -48,7 +48,7 @@ class WorklistAlatTest extends TestCase
             return collect($this->entriAlat);
         });
         $alatPacs = $this->createMock(AlatPacs::class);
-        $alatPacs->method('aktifList')->willReturnCallback(fn () => collect($this->alat));
+        $alatPacs->method('terdaftarList')->willReturnCallback(fn () => collect($this->alat));
 
         return new WorklistAlat($klien, $worklist, $alatPacs);
     }

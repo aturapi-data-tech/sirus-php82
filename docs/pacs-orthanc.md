@@ -17,10 +17,12 @@ staging. Statusnya **rencana** — servernya belum berdiri.
 >   `RSMST_PACS_ALATS`, DDL `docs/ddl-pacs-alat.sql`, `App\Support\Pacs\AlatPacs`). Satu entri per order per alat
 >   (`sirus-{src}-{ref}-{dtl}-{alat_id}` / `sirus-{nomor A}-{alat_id}`): lokasi Radiologi menerima order radiologi yang
 >   kelompok modalitasnya sama (DX & CR = rontgen), lokasi Poli menerima Pemeriksaan Alat nomor A... dari kunjungan RJ poli itu
->   serta UGD/RI. Tanpa alat aktif = worklist kosong. SIRUS juga mendaftarkan tiap alat aktif ke `DicomModalities` Orthanc lewat
->   REST (`PUT /modalities/sirus-alat-{id}`, AllowFindWorklist); node lain (mis. `satusehat-router`) tidak disentuh. Tanpa
->   `DicomModalitiesInDatabase`, daftar itu hilang saat Orthanc restart dan dipasang lagi oleh jadwal tiap menit atau tombol
->   *Daftarkan ke Orthanc*. Di Orthanc: plugin worklist aktif, simpan di database Orthanc, `DeleteWorklistsOnStableStudy` =
+>   serta UGD/RI. Simpan hanya menulis ke tabel; petugas menekan **Daftarkan** per alat, SIRUS memasangnya di `DicomModalities`
+>   Orthanc lewat REST (`PUT /modalities/sirus-alat-{id}`, AllowFindWorklist) dan menandai `TERDAFTAR_ORTHANC = '1'`, baru
+>   **Tes** (C-ECHO) bisa dipakai. Hanya alat aktif & terdaftar yang menerima worklist. Alamat alat terdaftar berubah,
+>   nonaktif, hapus, atau **Cabut** = dicabut dari Orthanc. Node lain (mis. `satusehat-router`) tidak disentuh. Tanpa
+>   `DicomModalitiesInDatabase`, daftar itu hilang saat Orthanc restart dan dipasang lagi (hanya yang terdaftar) oleh jadwal
+>   tiap menit atau tombol *Pasang Ulang di Orthanc*. Di Orthanc: plugin worklist aktif, simpan di database Orthanc, `DeleteWorklistsOnStableStudy` =
 >   false. Cara berkas `.wl` di bagian 4E dan 5 di bawah tidak dipakai.
 > - Viewer OHIF dibuka lewat `/ohif` dan `/dicom-web` milik SIRUS (login SIRUS, hanya baca). Password Orthanc
 >   tidak pernah sampai ke browser.

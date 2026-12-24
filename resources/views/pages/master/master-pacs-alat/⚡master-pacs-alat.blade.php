@@ -13,7 +13,8 @@ use App\Support\Pacs\WorklistAlat;
 
 /*
  * Master Alat PACS: alat DICOM penerima worklist (RSMST_PACS_ALATS, docs/ddl-pacs-alat.sql).
- * Tiap perubahan langsung disamakan ke DicomModalities Orthanc (nama sirus-alat-{id}) lewat WorklistAlat::sinkronModalitas().
+ * Simpan hanya menulis ke tabel; petugas menekan Daftarkan per alat (DicomModalities Orthanc, nama sirus-alat-{id}),
+ * baru sesudah itu Tes (C-ECHO) bisa dipakai. Cabut melepasnya lagi.
  */
 new class extends Component {
     use WithPagination;
@@ -68,16 +69,56 @@ new class extends Component {
         $this->resetPage();
     }
 
-    /** Daftarkan ulang semua alat aktif di Orthanc (mis. sesudah Orthanc restart). */
+    /** Pasang ulang alat yang sudah terdaftar (mis. sesudah Orthanc restart); alat yang belum didaftarkan tidak ikut. */
     #[Authorize('master.pacs-alat.ubah')]
-    public function daftarkanKeOrthanc(WorklistAlat $worklistAlat): void
+    public function pasangUlangDiOrthanc(WorklistAlat $worklistAlat): void
     {
         try {
             $hasil = $worklistAlat->sinkronModalitas();
-            $this->dispatch('toast', type: 'success', message: "Orthanc sudah sama dengan master: {$hasil['didaftarkan']} alat didaftarkan, {$hasil['dihapus']} dihapus.");
+            $this->dispatch('toast', type: 'success', message: "Orthanc sudah sama dengan alat terdaftar: {$hasil['didaftarkan']} dipasang ulang, {$hasil['dihapus']} sisa dicabut.");
         } catch (\Throwable $e) {
             report($e);
             $this->dispatch('toast', type: 'error', message: 'Orthanc tidak bisa dihubungi. Cek Pengaturan Integrasi > PACS Orthanc.');
+        }
+    }
+
+    /** Pasang satu alat di Orthanc. Bila alamat alat salah, Orthanc tetap menerima; kebenarannya dicek lewat Tes. */
+    #[Authorize('master.pacs-alat.ubah')]
+    public function daftarkanAlat(int $alatId, WorklistAlat $worklistAlat): void
+    {
+        try {
+            $alat = $worklistAlat->daftarkanAlat($alatId);
+        } catch (\InvalidArgumentException $e) {
+            $this->dispatch('toast', type: 'warning', message: 'Alat tidak ditemukan atau tidak aktif. Aktifkan dulu.');
+            return;
+        } catch (\Throwable $e) {
+            report($e);
+            $this->dispatch('toast', type: 'error', message: 'Orthanc tidak bisa dihubungi. Cek Pengaturan Integrasi > PACS Orthanc.');
+            return;
+        }
+        $this->samakanWorklist($worklistAlat);
+        $this->dispatch('toast', type: 'success', message: "{$alat->alat_name} terdaftar di Orthanc. Tekan Tes untuk memastikan alat terjangkau.");
+    }
+
+    #[Authorize('master.pacs-alat.ubah')]
+    public function cabutAlat(int $alatId, WorklistAlat $worklistAlat): void
+    {
+        $tercabut = $worklistAlat->cabutAlat($alatId);
+        $this->samakanWorklist($worklistAlat);
+        $this->dispatch('toast', type: $tercabut ? 'success' : 'warning', message: $tercabut
+            ? 'Alat dicabut dari Orthanc dan tidak menerima worklist lagi.'
+            : 'Alat ditandai belum terdaftar, tetapi Orthanc tidak bisa dihubungi; sisanya dicabut saat Pasang Ulang di Orthanc.');
+    }
+
+    /** Worklist yang menyala ikut disamakan supaya alat baru langsung mendapat order dan alat tercabut kosong. */
+    private function samakanWorklist(WorklistAlat $worklistAlat): void
+    {
+        if (WorklistAlat::aktif()) {
+            try {
+                $worklistAlat->sinkron();
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
     }
 
@@ -86,8 +127,8 @@ new class extends Component {
     public function tesAlat(int $alatId, WorklistAlat $worklistAlat, OrthancClient $orthanc): void
     {
         $alat = DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->first();
-        if (!$alat || (string) $alat->active_status !== '1') {
-            $this->dispatch('toast', type: 'warning', message: 'Aktifkan alat dulu; alat nonaktif tidak terdaftar di Orthanc.');
+        if (!$alat || (string) $alat->active_status !== '1' || (string) $alat->terdaftar_orthanc !== '1') {
+            $this->dispatch('toast', type: 'warning', message: 'Daftarkan alat dulu; hanya alat aktif yang terdaftar bisa dites.');
             return;
         }
         try {
@@ -115,7 +156,7 @@ new class extends Component {
 
         return DB::table('rsmst_pacs_alats as a')
             ->leftJoin('rsmst_polis as p', 'a.poli_id', '=', 'p.poli_id')
-            ->select('a.alat_id', 'a.alat_name', 'a.ae_title', 'a.ip_alat', 'a.port_alat', 'a.modalitas', 'a.lokasi', 'a.poli_id', 'a.active_status', 'p.poli_desc')
+            ->select('a.alat_id', 'a.alat_name', 'a.ae_title', 'a.ip_alat', 'a.port_alat', 'a.modalitas', 'a.lokasi', 'a.poli_id', 'a.active_status', 'a.terdaftar_orthanc', 'p.poli_desc')
             ->when($searchKeyword !== '', function ($query) use ($searchKeyword) {
                 $pola = '%' . mb_strtoupper($searchKeyword) . '%';
                 $query->where(fn($subQuery) => $subQuery->whereRaw('UPPER(a.alat_name) LIKE ?', [$pola])
@@ -156,10 +197,11 @@ new class extends Component {
                         </div>
 
                         @can('master.pacs-alat.ubah')
-                            <x-outline-button type="button" wire:click="daftarkanKeOrthanc" wire:loading.attr="disabled"
-                                wire:target="daftarkanKeOrthanc" :disabled="!$this->tabelSiap">
-                                <x-ikon nama="kirim" />
-                                Daftarkan ke Orthanc
+                            <x-outline-button type="button" wire:click="pasangUlangDiOrthanc" wire:loading.attr="disabled"
+                                wire:target="pasangUlangDiOrthanc" :disabled="!$this->tabelSiap"
+                                title="Pasang lagi semua alat terdaftar, mis. sesudah Orthanc restart">
+                                <x-ikon nama="muat-ulang" />
+                                Pasang Ulang di Orthanc
                             </x-outline-button>
                         @endcan
 
@@ -175,7 +217,8 @@ new class extends Component {
 
                 <p class="mt-2 text-xs text-muted dark:text-gray-400">
                     Lokasi <strong>Radiologi</strong> menerima order radiologi RJ, UGD, dan RI. Lokasi <strong>Poli</strong> menerima
-                    Pemeriksaan Alat (nomor A...) dari kunjungan poli itu, juga dari UGD dan RI. Worklist:
+                    Pemeriksaan Alat (nomor A...) dari kunjungan poli itu, juga dari UGD dan RI. Alat baru disimpan dulu, lalu
+                    <strong>Daftarkan</strong> ke Orthanc dan <strong>Tes</strong>; hanya alat aktif yang terdaftar menerima worklist. Worklist:
                     <x-badge :variant="WorklistAlat::aktif() ? 'success' : 'gray'">{{ WorklistAlat::aktif() ? 'Aktif' : 'Mati' }}</x-badge>
                     (saklar di Pengaturan Integrasi > PACS Orthanc).
                 </p>
@@ -199,6 +242,7 @@ new class extends Component {
                                 <th>Modalitas</th>
                                 <th>Lokasi</th>
                                 <th>Status</th>
+                                <th>Orthanc</th>
                                 <th class="ds-c">Aksi</th>
                             </tr>
                         </thead>
@@ -227,11 +271,30 @@ new class extends Component {
                                             </x-badge>
                                         @endcan
                                     </td>
+                                    @php($terdaftar = (string) $row->terdaftar_orthanc === '1')
+                                    <td class="px-6 py-4">
+                                        <x-badge :variant="$terdaftar ? 'success' : 'gray'">{{ $terdaftar ? 'Terdaftar' : 'Belum didaftarkan' }}</x-badge>
+                                    </td>
                                     <td class="ds-c px-6 py-4">
                                         <div class="flex items-center justify-center gap-2">
-                                            <x-outline-button type="button" wire:click="tesAlat({{ $row->alat_id }})"
+                                            @can('master.pacs-alat.ubah')
+                                                @if ($terdaftar)
+                                                    <x-confirm-button variant="secondary" :action="'cabutAlat(' . $row->alat_id . ')'"
+                                                        title="Cabut dari Orthanc" message="Cabut {{ $row->alat_name }} dari Orthanc? Alat tidak menerima worklist lagi sampai didaftarkan ulang."
+                                                        confirmText="Ya, cabut" cancelText="Batal">
+                                                        Cabut
+                                                    </x-confirm-button>
+                                                @elseif ((string) $row->active_status === '1')
+                                                    <x-primary-button type="button" wire:click="daftarkanAlat({{ $row->alat_id }})"
+                                                        wire:loading.attr="disabled" wire:target="daftarkanAlat({{ $row->alat_id }})">
+                                                        <x-ikon nama="kirim" />
+                                                        Daftarkan
+                                                    </x-primary-button>
+                                                @endif
+                                            @endcan
+                                            <x-outline-button type="button" wire:click="tesAlat({{ $row->alat_id }})" :disabled="!$terdaftar"
                                                 wire:loading.attr="disabled" wire:target="tesAlat({{ $row->alat_id }})"
-                                                title="Echo dari Orthanc ke alat ini">
+                                                title="{{ $terdaftar ? 'Echo dari Orthanc ke alat ini' : 'Daftarkan dulu ke Orthanc' }}">
                                                 <x-ikon nama="proses" />
                                                 Tes
                                             </x-outline-button>
@@ -247,7 +310,7 @@ new class extends Component {
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="px-6 py-10 text-center text-muted dark:text-gray-400">
+                                    <td colspan="8" class="px-6 py-10 text-center text-muted dark:text-gray-400">
                                         Belum ada alat. Klik "Tambah Alat", isi AE Title, IP, dan port dari vendor alat.
                                     </td>
                                 </tr>
