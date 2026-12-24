@@ -4,7 +4,14 @@
 // Pemeriksaan dengan alat DICOM yang dikerjakan dan dibaca dokter poli sendiri (USG kandungan, dst.).
 // Alur: pilih pemeriksaan -> nomor A1001 tampil -> dokter mengetik nomor itu di alat (Accession Number) ->
 // gambar dikirim alat ke Orthanc -> Cek Gambar -> Lihat -> bacaan -> TTD-E & Kunci.
-// Bacaan = Tgl Bacaan + Hasil Bacaan teks bebas (TinyMCE), sama seperti bacaan radiologi, supaya berlaku untuk alat apa pun.
+// Bacaan = Tgl Bacaan + Dokter Pembaca + Hasil Bacaan teks bebas (TinyMCE), sama seperti bacaan radiologi, supaya berlaku untuk alat apa pun.
+// Penyimpanan meniru kolom radiologi, tiap nilai di kuncinya sendiri:
+//   order  {oleh, kode, waktu, drPengirimId, drPengirim}   ~ dr_pengirim (dokter kunjungan saat nomor dibuat)
+//   bacaan {tgl, hasil, drId, drName, ttd{nama,kode,waktu}} ~ tgl_bacaan, hasil_bacaan, dr_radiologi_id, dr_radiologi,
+//          ttd_petugas_* (yang menekan TTD-E; bila bukan dokter pembaca = diwakilkan). Entri lama tanpa drId → pakai ttd.
+// TTD-E: dokter (kode user = dr_id dokter aktif di master dokter, spesialisasi apa pun) cukup klik TTD-E & Kunci atas nama
+// dirinya; perwakilan (Gate rj.dokumen.ttdPerwakilan, manager ke atas, bukan dokter) memilih dokter yang diwakili lewat LOV dokter.
+// Pengirim & pembaca sengaja lepas: mis. pengirim dokter umum UGD, pembaca SpOG.
 // Data: JSON kunjungan, kunci pemeriksaanAlat. Aturan & nomor: App\Support\Pacs\PemeriksaanAlat.
 // Nama method mengikuti pola Observasi RI: formEntryAlat + addPemeriksaanAlat/removePemeriksaanAlat (susunEntri),
 // bacaan: saveDraft + ttdDokter + bukaKunci -> persistEntry -> afterSave. Tanpa akhiran Rj/Ugd/Ri: versi UGD & RI
@@ -12,6 +19,7 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Carbon\Carbon;
@@ -45,6 +53,9 @@ new class extends Component {
     #[Locked]
     public string $nomorBaca = '';
     public string $tglBacaan = '';
+    public string $dokterPembacaId = '';
+    public string $dokterPembacaName = '';
+    public int $versiLovPerwakilan = 0;
     public string $hasilBacaan = '';
     public bool $bacaanTerkunci = false;
 
@@ -148,7 +159,7 @@ new class extends Component {
             'klinis' => trim((string) ($this->formEntryAlat['klinis'] ?? '')),
             'order' => ['oleh' => (string) $user->myuser_name, 'kode' => (string) $user->myuser_code, 'waktu' => Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s')],
             'gambar' => null,
-            'bacaan' => ['tgl' => '', 'hasil' => '', 'ttd' => null],
+            'bacaan' => ['tgl' => '', 'hasil' => '', 'drId' => '', 'drName' => '', 'ttd' => null],
             'batal' => null,
         ];
     }
@@ -168,6 +179,9 @@ new class extends Component {
             DB::transaction(function () use ($entriBaru) {
                 $this->lockRJRow($this->rjNo);
                 $data = $this->findDataRJ($this->rjNo);
+                // Dokter pengirim = dokter kunjungan saat nomor dibuat (pola dr_pengirim radiologi).
+                $entriBaru['order']['drPengirimId'] = (string) ($data['drId'] ?? '');
+                $entriBaru['order']['drPengirim'] = (string) ($data['drDesc'] ?? '');
                 $data['pemeriksaanAlat'] = array_values(array_merge((array) ($data['pemeriksaanAlat'] ?? []), [$entriBaru]));
                 $this->updateJsonRJ((int) $this->rjNo, $data);
                 $this->appendAdminLogRJ((int) $this->rjNo, "Pemeriksaan Alat {$entriBaru['nomor']} — {$entriBaru['pemeriksaan']}", 'MR');
@@ -260,6 +274,20 @@ new class extends Component {
         $this->resetForm();
     }
 
+    /** Dokter aktif di master dokter yang sedang login (kode user = dr_id, pola radiologi); null bila ia bukan dokter. */
+    public function dokterPembacaSaya(): ?object
+    {
+        $kodeSaya = trim((string) (auth()->user()->myuser_code ?? ''));
+
+        return $kodeSaya === '' ? null : DB::table('rsmst_doctors')->where('dr_id', $kodeSaya)->where('active_status', '1')->first(['dr_id', 'dr_name']);
+    }
+
+    /** TTD-E perwakilan (atas nama dokter lain): pemegang Gate rj.dokumen.ttdPerwakilan (manager ke atas) yang bukan dokter. */
+    public function bolehTtdPerwakilan(): bool
+    {
+        return (bool) auth()->user()?->can('rj.dokumen.ttdPerwakilan') && !$this->dokterPembacaSaya();
+    }
+
     public function setTglBacaanSekarang(): void
     {
         $this->tglBacaan = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
@@ -269,25 +297,93 @@ new class extends Component {
     /** Simpan bacaan sementara, tanpa TTD-E; boleh dicicil. */
     public function saveDraft(): void
     {
-        $this->simpanBacaan(false);
+        if (!$this->bolehSimpanBacaan()) {
+            return;
+        }
+        $this->validasiBacaan(false);
+        $this->simpanBacaan(null);
     }
 
-    /** TTD-E dokter: Tgl & Hasil Bacaan wajib, gambar ada & No. RM cocok, lalu terkunci. */
+    /** TTD-E dokter pembaca sendiri: sekali klik, atas nama dirinya (pola TTD-E PPA modul dokumen). */
     public function ttdDokter(): void
     {
-        if (!auth()->user()?->hasAnyRole(['Dokter', 'Admin'])) {
-            $this->dispatch('toast', type: 'error', message: 'TTD-E bacaan hanya untuk dokter.');
+        $dokterSaya = $this->dokterPembacaSaya();
+        if (!$dokterSaya) {
+            $this->dispatch('toast', type: 'error', message: 'Anda bukan dokter pembaca pemeriksaan ini. Gunakan TTD-E Perwakilan.');
             return;
         }
-        $this->simpanBacaan(true);
+        if (!$this->bolehSimpanBacaan()) {
+            return;
+        }
+        $this->validasiBacaan(true);
+        $this->simpanBacaan($dokterSaya);
     }
 
-    private function simpanBacaan(bool $ttd): void
+    /** Buka modal TTD-E Perwakilan: bacaan dicek lengkap dulu; dokter yang diwakili dipilih lewat LOV (awal kosong, wajib pilih). */
+    public function openTtdPerwakilan(): void
     {
-        if (!$this->findEntri($this->nomorBaca) || $this->bacaanTerkunci || $this->tolakBilaTerkunci()) {
+        if (!$this->bolehTtdPerwakilan()) {
+            $this->dispatch('toast', type: 'error', message: 'TTD-E perwakilan hanya untuk manager ke atas (dokter cukup TTD-E atas nama sendiri).');
             return;
         }
-        // Form kedua di komponen ini: validasi inline (rules() milik form pilih pemeriksaan).
+        if (!$this->bolehSimpanBacaan()) {
+            return;
+        }
+        $this->validasiBacaan(true);
+        $this->reset(['dokterPembacaId', 'dokterPembacaName']);
+        $this->resetValidation('dokterPembacaId');
+        $this->versiLovPerwakilan++;
+        $this->dispatch('open-modal', name: "alat-bacaan-perwakilan-{$this->rjNo}");
+    }
+
+    public function closeTtdPerwakilan(): void
+    {
+        $this->dispatch('close-modal', name: "alat-bacaan-perwakilan-{$this->rjNo}");
+        $this->reset(['dokterPembacaId', 'dokterPembacaName']);
+        $this->resetValidation('dokterPembacaId');
+    }
+
+    #[On('lov.selected.dokter-pembaca-alat-rj')]
+    public function pilihDokterPembacaPerwakilan(string $target, ?array $payload = null): void
+    {
+        $this->dokterPembacaId = (string) ($payload['dr_id'] ?? '');
+        $this->dokterPembacaName = (string) ($payload['dr_name'] ?? '');
+        $this->resetValidation('dokterPembacaId');
+    }
+
+    #[On('lov.cleared.dokter-pembaca-alat-rj')]
+    public function hapusDokterPembacaPerwakilan(): void
+    {
+        $this->reset(['dokterPembacaId', 'dokterPembacaName']);
+    }
+
+    /** TTD-E atas nama dokter terpilih; penekan tombol tercatat di bacaan.ttd (diwakilkan). */
+    public function ttdPerwakilan(): void
+    {
+        if (!$this->bolehTtdPerwakilan() || !$this->bolehSimpanBacaan()) {
+            return;
+        }
+        $this->validasiBacaan(true);
+        $dokterDiwakili = $this->dokterPembacaId === '' ? null
+            : DB::table('rsmst_doctors')->where('dr_id', $this->dokterPembacaId)->where('active_status', '1')->first(['dr_id', 'dr_name']);
+        if (!$dokterDiwakili) {
+            $this->addError('dokterPembacaId', $this->dokterPembacaId === '' ? 'Dokter Pembaca wajib dipilih.' : 'Dokter Pembaca tidak aktif di master dokter.');
+            $this->dispatch('toast', type: 'error', message: 'Pilih dokter pembaca yang diwakili.');
+            return;
+        }
+        if ($this->simpanBacaan($dokterDiwakili)) {
+            $this->dispatch('close-modal', name: "alat-bacaan-perwakilan-{$this->rjNo}");
+        }
+    }
+
+    private function bolehSimpanBacaan(): bool
+    {
+        return $this->findEntri($this->nomorBaca) && !$this->bacaanTerkunci && !$this->tolakBilaTerkunci();
+    }
+
+    /** Form kedua di komponen ini: validasi inline (rules() milik form pilih pemeriksaan). TTD-E = Tgl & Hasil wajib. */
+    private function validasiBacaan(bool $ttd): void
+    {
         $this->validateWithToast(
             [
                 'tglBacaan' => [$ttd ? 'required' : 'nullable', 'date_format:d/m/Y H:i:s'],
@@ -308,47 +404,61 @@ new class extends Component {
             ],
             ['tglBacaan' => 'Tgl Bacaan', 'hasilBacaan' => 'Hasil Bacaan'],
         );
+    }
 
+    /**
+     * Tulis bacaan. $dokterPembaca null = draft (dokter pembaca tidak disentuh); terisi = TTD-E atas nama dokter itu
+     * (drId/drName), penekan tombol di ttd. true bila tersimpan.
+     */
+    private function simpanBacaan(?object $dokterPembaca): bool
+    {
+        $ttd = $dokterPembaca !== null;
         $nomor = $this->nomorBaca;
         $tgl = trim($this->tglBacaan);
         $hasil = (string) $this->hasilBacaan;
+        $drIdPembaca = (string) ($dokterPembaca->dr_id ?? '');
+        $drNamePembaca = (string) ($dokterPembaca->dr_name ?? '');
         $user = auth()->user();
-        $tersimpan = $this->persistEntry($nomor, function (array &$entri) use ($ttd, $tgl, $hasil, $user) {
+        $diwakilkan = $ttd && $drIdPembaca !== (string) $user->myuser_code;
+        $tersimpan = $this->persistEntry($nomor, function (array &$entri) use ($ttd, $tgl, $hasil, $drIdPembaca, $drNamePembaca, $user) {
             if ($ttd && empty($entri['gambar'])) {
                 throw new \RuntimeException('Gambar belum masuk. Klik Cek Gambar dulu.');
             }
             if ($ttd && empty($entri['gambar']['rmSama'])) {
                 throw new \RuntimeException('No. RM di gambar berbeda dengan pasien ini. TTD-E ditolak.');
             }
-            $entri['bacaan'] = array_merge((array) ($entri['bacaan'] ?? []), [
-                'tgl' => $tgl,
-                'hasil' => $hasil,
-                'ttd' => $ttd ? ['nama' => (string) $user->myuser_name, 'kode' => (string) $user->myuser_code, 'waktu' => Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s')] : null,
-            ]);
-        }, "Pemeriksaan Alat {$nomor} — " . ($ttd ? 'TTD-E bacaan' : 'simpan draft bacaan'));
+            $entri['bacaan'] = array_merge((array) ($entri['bacaan'] ?? []), ['tgl' => $tgl, 'hasil' => $hasil], $ttd ? [
+                'drId' => $drIdPembaca,
+                'drName' => $drNamePembaca,
+                'ttd' => ['nama' => (string) $user->myuser_name, 'kode' => (string) $user->myuser_code, 'waktu' => Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s')],
+            ] : ['ttd' => null]);
+        }, "Pemeriksaan Alat {$nomor} — " . ($ttd ? "TTD-E bacaan atas nama {$drNamePembaca}" . ($diwakilkan ? ", diwakilkan {$user->myuser_name}" : '') : 'simpan draft bacaan'));
         if (!$tersimpan) {
-            return;
+            return false;
         }
 
         if ($ttd) {
             $this->closeBacaanModal();
         }
-        $this->afterSave($ttd ? "Bacaan {$nomor} ditandatangani dan dikunci." : "Draft bacaan {$nomor} tersimpan.");
+        $this->afterSave($ttd ? "Bacaan {$nomor} ditandatangani atas nama {$drNamePembaca} dan dikunci." : "Draft bacaan {$nomor} tersimpan.");
         // TTD-E = bacaan sah → SATUSEHAT: order + bacaan + gambar (langkah pemeriksaan-alat). Sesudah transaksi selesai.
         if ($ttd && !AntreanSatuSehat::jadwalkanPemicuRj((string) $this->rjNo, 'bacaan-alat')) {
             $this->dispatch('toast', type: 'warning', message: 'Bacaan tersimpan, tapi kirim otomatis ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di kunjungan.', title: 'SATUSEHAT');
         }
+
+        return true;
     }
 
     /* ======================= BUKA KUNCI ======================= */
 
-    /** Boleh buka kunci: dokter penanda tangan sendiri, atau pemegang Gate rj.dokumen.bukaKunci (pola Resume Medis). */
+    /** Boleh buka kunci: dokter pembaca / penekan TTD-E sendiri, atau pemegang Gate rj.dokumen.bukaKunci (pola Resume Medis). */
     public function bolehBukaKunci(): bool
     {
         $kodeSaya = (string) (auth()->user()->myuser_code ?? '');
-        $kodeTtd = (string) ($this->findEntri($this->nomorBaca)['bacaan']['ttd']['kode'] ?? '');
+        $bacaan = (array) ($this->findEntri($this->nomorBaca)['bacaan'] ?? []);
+        $kodePemilikList = array_filter([(string) ($bacaan['ttd']['kode'] ?? ''), (string) ($bacaan['drId'] ?? '')]);
 
-        return ($kodeSaya !== '' && $kodeSaya === $kodeTtd) || (bool) auth()->user()?->can('rj.dokumen.bukaKunci');
+        return ($kodeSaya !== '' && in_array($kodeSaya, $kodePemilikList, true)) || (bool) auth()->user()?->can('rj.dokumen.bukaKunci');
     }
 
     /**
@@ -368,9 +478,11 @@ new class extends Component {
         $pelaku = (string) (auth()->user()->myuser_name ?? '-');
         $namaLama = '';
         $tersimpan = $this->persistEntry($nomor, function (array &$entri) use ($pelaku, &$namaLama) {
-            $namaLama = (string) ($entri['bacaan']['ttd']['nama'] ?? '-');
+            $namaLama = (string) (($entri['bacaan']['drName'] ?? '') ?: ($entri['bacaan']['ttd']['nama'] ?? '-'));
             $entri['bacaan']['riwayatBukaKunci'][] = [
                 'ttdLama' => $entri['bacaan']['ttd'],
+                'drIdLama' => (string) ($entri['bacaan']['drId'] ?? ''),
+                'drNameLama' => (string) ($entri['bacaan']['drName'] ?? ''),
                 'oleh' => $pelaku,
                 'waktu' => Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s'),
             ];
@@ -468,7 +580,7 @@ new class extends Component {
 
     private function resetForm(): void
     {
-        $this->reset(['formEntryAlat', 'nomorBaca', 'tglBacaan', 'hasilBacaan', 'bacaanTerkunci']);
+        $this->reset(['formEntryAlat', 'nomorBaca', 'tglBacaan', 'dokterPembacaId', 'dokterPembacaName', 'hasilBacaan', 'bacaanTerkunci']);
         $this->resetValidation();
     }
 };
@@ -502,6 +614,9 @@ new class extends Component {
                                 <x-badge variant="success">TTD-E</x-badge>
                             @else
                                 <x-badge variant="warning">Belum TTD-E</x-badge>
+                                @if (filled($entri['order']['drPengirim'] ?? ''))
+                                    <div class="mt-1 text-xs text-muted">menunggu {{ $entri['order']['drPengirim'] }}</div>
+                                @endif
                             @endif
                         </div>
                     </td>
@@ -511,6 +626,9 @@ new class extends Component {
                             <div class="text-sm line-clamp-2" title="{{ $entri['klinis'] }}">{{ $entri['klinis'] }}</div>
                         @endif
                         <div class="text-sm text-muted">{{ $entri['order']['oleh'] ?? '' }}</div>
+                        @if (filled($entri['bacaan']['drName'] ?? ''))
+                            <div class="text-sm text-muted">Pembaca: <span class="font-medium text-body dark:text-gray-300">{{ $entri['bacaan']['drName'] }}</span></div>
+                        @endif
                     </td>
                     <td class="px-4 py-3 align-top">
                         <div class="flex flex-col items-end gap-2">
@@ -636,7 +754,12 @@ new class extends Component {
                             @if ($bacaanTerkunci)
                                 <tr>
                                     <th class="px-3 py-1.5 font-semibold text-left align-top border border-gray-400 text-ink whitespace-nowrap dark:text-gray-100 dark:border-gray-600">TTD-E</th>
-                                    <td class="px-3 py-1.5 align-top border border-gray-400 dark:border-gray-600"><span class="font-semibold">{{ $entriBaca['bacaan']['ttd']['nama'] ?? '-' }}</span> · {{ $entriBaca['bacaan']['ttd']['waktu'] ?? '' }}
+                                    @php($namaPembacaTerkunci = ($entriBaca['bacaan']['drName'] ?? '') ?: ($entriBaca['bacaan']['ttd']['nama'] ?? '-'))
+                                    @php($diwakilkanTerkunci = filled($entriBaca['bacaan']['drId'] ?? '') && ($entriBaca['bacaan']['ttd']['kode'] ?? '') !== $entriBaca['bacaan']['drId'])
+                                    <td class="px-3 py-1.5 align-top border border-gray-400 dark:border-gray-600"><span class="font-semibold">{{ $namaPembacaTerkunci }}</span> · {{ $entriBaca['bacaan']['ttd']['waktu'] ?? '' }}
+                                        @if ($diwakilkanTerkunci)
+                                            <span class="block text-sm text-muted">diwakilkan {{ $entriBaca['bacaan']['ttd']['nama'] ?? '-' }}</span>
+                                        @endif
                                         <span class="inline-flex items-center gap-1 ml-2 text-sm text-amber-700 dark:text-amber-400"><x-ikon nama="kunci" ukuran="w-3.5 h-3.5" /> Terkunci</span>
                                         @if ($revisiKe > 0)
                                             <x-badge variant="warning" class="ml-1">Revisi {{ $revisiKe }}</x-badge>
@@ -694,6 +817,8 @@ new class extends Component {
                 </div>
             </div>
 
+            @php($dokterPembacaSaya = !$bacaanTerkunci && $nomorBaca !== '' ? $this->dokterPembacaSaya() : null)
+            @php($bolehTtdPerwakilan = !$bacaanTerkunci && $nomorBaca !== '' && $this->bolehTtdPerwakilan())
             <div class="sticky bottom-0 z-10 px-6 py-4 border-t shrink-0 bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <p @class(['flex items-center gap-1.5 text-sm', 'text-sky-600 dark:text-sky-400' => $bacaanTerkunci, 'text-muted dark:text-gray-400' => !$bacaanTerkunci])>
@@ -702,7 +827,17 @@ new class extends Component {
                         @else
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                         @endif
-                        <span>{{ $bacaanTerkunci ? 'Mode lihat — bacaan terkunci, tidak dapat diubah.' : 'Simpan Draft = tanpa TTD. TTD-E & Kunci = bacaan atas nama Anda dan terkunci.' }}</span>
+                        <span>
+                            @if ($bacaanTerkunci)
+                                Mode lihat — bacaan terkunci, tidak dapat diubah.
+                            @elseif ($dokterPembacaSaya)
+                                Simpan Draft = tanpa TTD. TTD-E &amp; Kunci = atas nama <span class="font-semibold">{{ $dokterPembacaSaya->dr_name }}</span> (Anda), lalu terkunci.
+                            @elseif ($bolehTtdPerwakilan)
+                                Anda bukan dokter pembaca — TTD-E Perwakilan: pilih dokter yang diwakili, nama Anda tercatat sebagai yang mewakilkan.
+                            @else
+                                Simpan Draft = tanpa TTD. Menunggu TTD-E dokter pembaca.
+                            @endif
+                        </span>
                     </p>
                     <div class="flex flex-wrap items-center justify-end gap-3 ml-auto">
                         @if ($bacaanTerkunci && !$disabled && $nomorBaca !== '' && $this->bolehBukaKunci())
@@ -723,15 +858,59 @@ new class extends Component {
                                 <span wire:loading.remove wire:target="saveDraft" class="inline-flex items-center gap-1.5"><x-ikon nama="simpan" ukuran="w-5 h-5" /> Simpan Draft</span>
                                 <span wire:loading wire:target="saveDraft"><x-loading class="w-4 h-4" /> Menyimpan...</span>
                             </x-secondary-button>
-                            @if (auth()->user()?->hasAnyRole(['Dokter', 'Admin']))
+                            @if ($bolehTtdPerwakilan)
+                                {{-- Perwakilan: manager ke atas yang bukan dokter (dokter cukup TTD-E atas nama sendiri) --}}
+                                <x-outline-button type="button"
+                                    x-on:click="window.dispatchEvent(new Event('alat-bacaan.flush')); $nextTick(() => $wire.openTtdPerwakilan())"
+                                    wire:loading.attr="disabled" wire:target="openTtdPerwakilan">
+                                    <x-ikon nama="ttd" ukuran="w-5 h-5" /> TTD-E Perwakilan
+                                </x-outline-button>
+                            @endif
+                            @if ($dokterPembacaSaya)
                                 <x-confirm-button variant="primary" action="ttdDokter()" title="TTD-E bacaan?"
-                                    message="Bacaan {{ $nomorBaca }} ditandatangani atas nama Anda dan dikunci." confirmText="TTD-E & Kunci">
+                                    message="Bacaan {{ $nomorBaca }} ditandatangani atas nama {{ $dokterPembacaSaya->dr_name }} (Anda) dan dikunci." confirmText="TTD-E & Kunci">
                                     <x-ikon nama="ttd" ukuran="w-5 h-5" /> TTD-E &amp; Kunci
                                 </x-confirm-button>
                             @endif
                         @endif
                     </div>
                 </div>
+            </div>
+        </div>
+    </x-modal>
+
+    {{-- TTD-E Perwakilan — tampilan dialog konfirmasi (x-confirm-button: header kecil ikon setujui, isi, Batal / Ya) karena
+         itu pola TTD perwakilan Pengkajian Medis; bedanya ada LOV dokter (semua dokter aktif) untuk memilih yang diwakili. --}}
+    <x-modal name="alat-bacaan-perwakilan-{{ $rjNo }}" size="md" padding="p-0" focusable>
+        <div class="overflow-hidden rounded-2xl bg-canvas dark:bg-gray-900">
+            <div class="flex items-center gap-3 px-5 py-2.5 border-b bg-surface-soft border-hairline dark:bg-gray-800 dark:border-gray-700">
+                <div class="flex items-center justify-center w-7 h-7 rounded-lg shrink-0 bg-brand-green/10 text-brand-green dark:bg-brand-lime/15 dark:text-brand-lime">
+                    <x-ikon nama="setujui" />
+                </div>
+                <h3 class="flex-1 min-w-0 text-sm font-semibold truncate text-ink dark:text-gray-100">TTD-E Perwakilan Bacaan {{ $nomorBaca }}?</h3>
+                <x-icon-button color="gray" type="button" wire:click="closeTtdPerwakilan" class="ml-auto shrink-0">
+                    <span class="sr-only">Tutup</span>
+                    <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                </x-icon-button>
+            </div>
+
+            <div class="px-5 py-4 space-y-3">
+                <livewire:lov.dokter.lov-dokter target="dokter-pembaca-alat-rj" label="Atas nama dokter" placeholder="Ketik kode/nama dokter..."
+                    wire:key="lov-dokter-pembaca-alat-{{ $rjNo }}-{{ $versiLovPerwakilan }}" />
+                <x-input-error :messages="$errors->get('dokterPembacaId')" />
+                <p class="text-sm leading-relaxed text-ink dark:text-gray-200">
+                    Bacaan ditandatangani ATAS NAMA dokter yang dipilih lalu terkunci. Nama Anda
+                    (<span class="font-semibold">{{ auth()->user()->myuser_name ?? '-' }}</span>) tercatat sebagai perwakilan.
+                    Bila keliru: Buka Kunci lalu TTD ulang.
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 px-5 py-3 border-t border-hairline dark:border-gray-700">
+                <x-secondary-button type="button" wire:click="closeTtdPerwakilan"><x-ikon nama="batal" /> Batal</x-secondary-button>
+                <x-primary-button type="button" wire:click="ttdPerwakilan" wire:loading.attr="disabled" wire:target="ttdPerwakilan" :disabled="$dokterPembacaId === ''">
+                    <span wire:loading.remove wire:target="ttdPerwakilan" class="flex items-center gap-1.5"><x-ikon nama="setujui" /> Ya, TTD Perwakilan</span>
+                    <span wire:loading wire:target="ttdPerwakilan" class="flex items-center gap-1.5"><x-loading class="w-4 h-4" /> Memproses...</span>
+                </x-primary-button>
             </div>
         </div>
     </x-modal>

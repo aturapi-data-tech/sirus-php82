@@ -134,14 +134,17 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
                     throw new \DomainException("Pemeriksaan {$nomor}: gambar belum ada atau No. RM-nya berbeda — tidak dikirim.");
                 }
                 $ttd = (array) $entri['bacaan']['ttd'];
-                $namaPembaca = (string) ($ttd['nama'] ?? '');
-                $ihsPembaca = IhsPetugas::dariKodeUser((string) ($ttd['kode'] ?? ''))
+                // Dokter pembaca = bacaan.drId/drName (pola dr_radiologi_id); entri lama tanpa drId → penekan TTD-E.
+                $drIdPembaca = (string) ($entri['bacaan']['drId'] ?? '');
+                $namaPembaca = (string) (($entri['bacaan']['drName'] ?? '') ?: ($ttd['nama'] ?? ''));
+                $ihsPembaca = ($drIdPembaca !== '' ? trim((string) (DB::table('rsmst_doctors')->where('dr_id', $drIdPembaca)->value('dr_uuid') ?? '')) : '')
+                    ?: IhsPetugas::dariKodeUser($drIdPembaca !== '' ? $drIdPembaca : (string) ($ttd['kode'] ?? ''))
                     ?: throw new \DomainException("IHS dokter pembaca {$nomor} ({$namaPembaca}) kosong — isi di master dokter / User Control.");
                 $waktuOrder = $this->tanggal((string) ($entri['order']['waktu'] ?? ''), "Waktu order {$nomor}")->toIso8601String();
                 $waktuBacaan = $this->tanggal((string) (($entri['bacaan']['tgl'] ?? '') ?: ($ttd['waktu'] ?? '')), "Tgl bacaan {$nomor}")->toIso8601String();
                 $kodePemeriksaan = ['system' => 'http://loinc.org', 'code' => $jenis['loinc']['code'], 'display' => $jenis['loinc']['display']];
                 $bacaan = $this->teksBacaan((string) ($entri['bacaan']['hasil'] ?? ''));
-                $sidikSekarang = $this->sidik(['bacaan' => $bacaan, 'tgl' => $waktuBacaan, 'dokter' => (string) ($ttd['kode'] ?? '')]);
+                $sidikSekarang = $this->sidik(['bacaan' => $bacaan, 'tgl' => $waktuBacaan, 'dokter' => $drIdPembaca !== '' ? $drIdPembaca : (string) ($ttd['kode'] ?? '')]);
                 $sidikBacaanAlatTerkirim = $indeksKirimAlat[$kunciOrder]['sidik'] ?? null;
                 $laporanSudahTerkirim = filled($this->idKirim($indeksKirimAlat, $kunciOrder, 'dr'));
                 // Laporan terkirim tanpa sidik (jaga-jaga; langkah ini bersidik sejak awal): manual = disamakan sekali.
@@ -310,7 +313,7 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
                 'label' => (string) $entri['nomor'],
                 'nilai' => (string) ($entri['pemeriksaan'] ?? '-'),
                 'ket' => $sudahTtd
-                    ? 'TTD-E ' . ($entri['bacaan']['ttd']['nama'] ?? '') . ' — order, bacaan, dan ' . ($entri['gambar']['jumlah'] ?? 0) . ' gambar dikirim'
+                    ? 'TTD-E ' . (($entri['bacaan']['drName'] ?? '') ?: ($entri['bacaan']['ttd']['nama'] ?? '')) . ' — order, bacaan, dan ' . ($entri['gambar']['jumlah'] ?? 0) . ' gambar dikirim'
                     : 'belum TTD-E — belum dikirim',
             ];
         }

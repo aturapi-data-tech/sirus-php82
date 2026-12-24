@@ -1,6 +1,6 @@
 {{-- Template cetak: Hasil Pemeriksaan dengan Alat (USG poli, echo, EKG, ...) — per nomor A1001.
      Meniru radiologi-display-print: identitas pasien + nama pemeriksaan + hasil bacaan (HTML TinyMCE) + TTD-E dokter.
-     Data: $pasien (rsmst_pasiens), $entri (JSON kunjungan, kunci pemeriksaanAlat), $dokterPengirim, $ttdDokter (myuser_ttd_image). --}}
+     Data: $pasien (rsmst_pasiens), $entri (JSON kunjungan, kunci pemeriksaanAlat), $dokterPengirim, $namaDokterPembaca, $ttdDokter (myuser_ttd_image). --}}
 
 <x-pdf.layout-a4-with-out-background title="HASIL PEMERIKSAAN">
 
@@ -85,7 +85,7 @@
                     <div class="h-20"></div>
                 @endif
                 <div class="inline-block min-w-[130px] pt-0.5">
-                    <p class="font-semibold" style="text-decoration: underline;">{{ $entri['bacaan']['ttd']['nama'] ?? '-' }}</p>
+                    <p class="font-semibold" style="text-decoration: underline;">{{ $namaDokterPembaca ?: '-' }}</p>
                     <p class="text-[9px] text-gray-500">TTD-E {{ $entri['bacaan']['ttd']['waktu'] ?? '' }}</p>
                 </div>
             </td>

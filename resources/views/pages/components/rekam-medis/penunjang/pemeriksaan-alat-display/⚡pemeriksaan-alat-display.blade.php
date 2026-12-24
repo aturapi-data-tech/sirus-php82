@@ -88,7 +88,7 @@ new class extends Component {
                     <div class="text-sm text-right text-muted shrink-0">
                         <div>{{ $gambar['waktu'] ?? $row['tanggal'] }}</div>
                         @if ($ttd)
-                            <div class="text-sm">TTD-E <span class="font-semibold">{{ $ttd['nama'] }}</span></div>
+                            <div class="text-sm">TTD-E <span class="font-semibold">{{ ($entri['bacaan']['drName'] ?? '') ?: ($ttd['nama'] ?? '') }}</span></div>
                         @endif
                     </div>
                 </div>

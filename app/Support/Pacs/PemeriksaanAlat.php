@@ -131,8 +131,10 @@ class PemeriksaanAlat
         return Pdf::loadView('pages.components.rekam-medis.penunjang.pemeriksaan-alat.pemeriksaan-alat-print', [
             'pasien' => $pasien,
             'entri' => $entri,
-            'dokterPengirim' => $dokterPengirim,
-            'ttdDokter' => User::where('myuser_code', $entri['bacaan']['ttd']['kode'] ?? '')->value('myuser_ttd_image'),
+            // Dokter pengirim & pembaca dari entri (pola dr_pengirim / dr_radiologi_id); entri lama → dokter kunjungan / penekan TTD-E.
+            'dokterPengirim' => ($entri['order']['drPengirim'] ?? '') ?: $dokterPengirim,
+            'namaDokterPembaca' => ($entri['bacaan']['drName'] ?? '') ?: ($entri['bacaan']['ttd']['nama'] ?? ''),
+            'ttdDokter' => User::where('myuser_code', ($entri['bacaan']['drId'] ?? '') ?: ($entri['bacaan']['ttd']['kode'] ?? ''))->value('myuser_ttd_image'),
         ])->setPaper('A4', 'portrait');
     }
 
