@@ -17,6 +17,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Session;
 use Illuminate\Support\Facades\DB;
+use App\Support\OracleLob;
 use Carbon\Carbon;
 use App\Http\Traits\SatuDataKesehatan\SatuDataKesehatanTrait;
 
@@ -240,12 +241,16 @@ new class extends Component {
         if (empty($rjNoList)) {
             return [];
         }
-        return DB::table('rstxn_rjhdrs')
-            ->whereIn('rj_no', $rjNoList)
-            ->whereRaw('dbms_lob.instr(datadaftarpolirj_json, ?) > 0', ['"' . self::KEY_JSON_LAMA . '"'])
-            ->pluck('rj_no')
-            ->map(fn($rjNo) => (int) $rjNo)
-            ->all();
+        // Per potongan (OracleLob::penandaMany): baris yang gagal dibaca dianggap belum terkirim dari aplikasi lama.
+        $kunciJsonLamaSql = "'\"" . str_replace("'", "''", self::KEY_JSON_LAMA) . "\"'";
+        $penandaPerRjNo = OracleLob::penandaMany('rstxn_rjhdrs', 'rj_no', $rjNoList, [
+            'terkirim_lama' => "CASE WHEN DBMS_LOB.INSTR(datadaftarpolirj_json, {$kunciJsonLamaSql}) > 0 THEN 1 ELSE 0 END",
+        ]);
+
+        return array_values(array_map('intval', array_keys(array_filter(
+            $penandaPerRjNo,
+            fn (array $penanda) => $penanda['terkirim_lama'] === 1
+        ))));
     }
 
     /** S | G | T | P | B (belum ada baris). P yang tertahan lama dianggap T. */

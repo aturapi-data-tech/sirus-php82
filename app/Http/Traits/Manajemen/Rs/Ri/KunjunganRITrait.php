@@ -3,6 +3,7 @@
 namespace App\Http\Traits\Manajemen\Rs\Ri;
 
 use Carbon\Carbon;
+use App\Support\OracleLob;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Session;
 
@@ -357,8 +358,6 @@ trait KunjunganRITrait
                 DB::raw('COUNT(DISTINCT h.rihdr_no) as total'),
                 DB::raw("COUNT(DISTINCT CASE WHEN NOT {$dataWajar} THEN h.rihdr_no END) as anomali_dikeluarkan"),
                 DB::raw("SUM(CASE WHEN {$dataWajar} AND h.exit_date - h.entry_date < 1 THEN 1 ELSE 0 END) as los_kurang_1"),
-                DB::raw("SUM(CASE WHEN INSTR(h.datadaftarri_json, '{$deathPattern}') > 0 THEN 1 ELSE 0 END) as meninggal"),
-                DB::raw("SUM(CASE WHEN INSTR(h.datadaftarri_json, '{$deathPattern}') > 0 AND NVL(h.exit_date - h.entry_date, 0) >= 2 THEN 1 ELSE 0 END) as meninggal48"),
             ])
             ->whereBetween('h.exit_date', [$start, $end])
             ->where('h.klaim_id', '!=', 'KR')
@@ -367,6 +366,37 @@ trait KunjunganRITrait
             ->groupBy('r.bangsal_id')
             ->get()
             ->keyBy(fn($row) => (string) ($row->bangsal_id ?? ''));
+
+        // Kematian TIDAK dihitung di query agregat: INSTR tetap membaca LOB → ORA-01555 bila kunjungan lain
+        // disimpan selama pemindaian (seluruh laporan 500). Nomor kunjungan + bangsal diambil tanpa CLOB,
+        // penanda per potongan (OracleLob::penandaMany); baris gagal dibaca = tak terhitung meninggal.
+        $kunjunganPulangList = DB::table('rstxn_rihdrs as h')
+            ->leftJoin('rsmst_rooms as r', 'r.room_id', '=', 'h.room_id')
+            ->select([
+                'h.rihdr_no',
+                'r.bangsal_id',
+                DB::raw('CASE WHEN NVL(h.exit_date - h.entry_date, 0) >= 2 THEN 1 ELSE 0 END as rawat_48_jam'),
+            ])
+            ->whereBetween('h.exit_date', [$start, $end])
+            ->where('h.klaim_id', '!=', 'KR')
+            ->whereNotNull('h.exit_date')
+            ->whereRaw("NVL(h.ri_status,'-') <> 'F'")
+            ->get();
+        $penandaMeninggalPerRihdrNo = OracleLob::penandaMany('rstxn_rihdrs', 'rihdr_no', $kunjunganPulangList->pluck('rihdr_no')->all(), [
+            'meninggal' => "CASE WHEN DBMS_LOB.INSTR(datadaftarri_json, '{$deathPattern}') > 0 THEN 1 ELSE 0 END",
+        ]);
+        foreach ($header as $rekapBangsal) {
+            $rekapBangsal->meninggal = 0;
+            $rekapBangsal->meninggal48 = 0;
+        }
+        foreach ($kunjunganPulangList as $kunjunganPulang) {
+            $rekapBangsal = $header->get((string) ($kunjunganPulang->bangsal_id ?? ''));
+            if ($rekapBangsal === null || ($penandaMeninggalPerRihdrNo[$kunjunganPulang->rihdr_no]['meninggal'] ?? 0) !== 1) {
+                continue;
+            }
+            $rekapBangsal->meninggal++;
+            $rekapBangsal->meninggal48 += (int) $kunjunganPulang->rawat_48_jam;
+        }
 
         $wajarSegmen = $this->kondisiDataWajarSql('s') . ' AND ' . $this->kondisiSegmenSahSql();
 

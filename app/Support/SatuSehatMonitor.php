@@ -89,27 +89,61 @@ class SatuSehatMonitor
         );
     }
 
-    /** Query sesungguhnya — dipisah supaya bisa di-memo & di-cache di atas. */
+    /**
+     * Query sesungguhnya — dipisah supaya bisa di-memo & di-cache di atas.
+     *
+     * INSTR TIDAK dipasang di satu query sebulan penuh: INSTR tetap membaca LOB, dan bila salah satu
+     * kunjungan sedang disimpan selama pemindaian, seluruh query jatuh ORA-01555 (Monitoring SATUSEHAT
+     * 500, 2026-12-24). Nomor kunjungan sebulan diambil tanpa CLOB, penanda dihitung per potongan lewat
+     * OracleLob::penandaMany; baris yang gagal dibaca dihitung "belum terkirim".
+     */
     private static function hitungRekapBulan(string $modul, string $bulan): array
     {
         $cfg = self::MODUL[$modul];
-        $pilih = ['count(*) as total'];
-        foreach (array_keys(self::RESOURCE) as $resource) {
-            $pilih[] = 'sum(' . self::ekspresiTerkirim($modul, $resource) . ") as {$resource}";
-        }
 
-        $baris = DB::table($cfg['tabel'])
-            ->selectRaw(implode(', ', $pilih))
+        $noKunjunganBulanList = DB::table($cfg['tabel'])
             // Rentang, bukan to_char(): indeks tanggal kunjungan terpakai.
             ->whereRaw("{$cfg['tanggal']} >= TO_DATE(?, 'YYYY-MM') AND {$cfg['tanggal']} < ADD_MONTHS(TO_DATE(?, 'YYYY-MM'), 1)", [$bulan, $bulan])
-            ->first();
+            ->pluck($cfg['pk'])
+            ->all();
+
+        // Alias huruf kecil: Oracle mengembalikan nama kolom tanpa kutip dalam huruf kecil di sini.
+        $ekspresiPenandaPerAlias = [];
+        foreach (self::RESOURCE as $resource => $meta) {
+            if ($meta['penanda'] !== []) {
+                $ekspresiPenandaPerAlias[strtolower($resource)] = self::ekspresiTerkirim($modul, $resource);
+            }
+        }
+        $penandaPerKunjungan = OracleLob::penandaMany($cfg['tabel'], $cfg['pk'], $noKunjunganBulanList, $ekspresiPenandaPerAlias);
 
         $terkirim = [];
         foreach (array_keys(self::RESOURCE) as $resource) {
-            $terkirim[$resource] = (int) ($baris->{strtolower($resource)} ?? $baris->{$resource} ?? 0);
+            $alias = strtolower($resource);
+            $terkirim[$resource] = isset($ekspresiPenandaPerAlias[$alias])
+                ? array_sum(array_map(fn (array $penandaKunjungan) => $penandaKunjungan[$alias] ?? 0, $penandaPerKunjungan))
+                : 0;
         }
 
-        return ['total' => (int) ($baris->total ?? 0), 'terkirim' => $terkirim];
+        return ['total' => count($noKunjunganBulanList), 'terkirim' => $terkirim];
+    }
+
+    /**
+     * Nomor kunjungan (dari daftar yang diberikan) yang resource-nya BELUM terkirim — pengganti
+     * `WHERE INSTR(...) = 0` di query besar. Baris yang gagal dibaca dianggap belum (tetap tampil).
+     *
+     * @return list<string>
+     */
+    public static function noKunjunganBelumTerkirim(string $modul, string $resource, array $noKunjunganList): array
+    {
+        $cfg = self::MODUL[$modul];
+        $penandaPerKunjungan = OracleLob::penandaMany($cfg['tabel'], $cfg['pk'], $noKunjunganList, [
+            'sudah_terkirim' => self::ekspresiTerkirim($modul, $resource),
+        ]);
+
+        return array_values(array_map('strval', array_filter(
+            $noKunjunganList,
+            fn ($noKunjungan) => ($penandaPerKunjungan[$noKunjungan]['sudah_terkirim'] ?? 0) === 0
+        )));
     }
 
     /** Rekap semua modul sekaligus + total gabungan. */
