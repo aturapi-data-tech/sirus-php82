@@ -234,6 +234,12 @@ new class extends Component {
             return;
         }
 
+        // Hasil sama dengan yang tersimpan → tidak disimpan ulang & tidak menambah Log Aktivitas.
+        if (($entri['gambar'] ?? null) == $gambar) {
+            $this->dispatch('toast', type: 'info', message: "Tidak ada gambar baru untuk {$nomor} (tetap {$gambar['jumlah']} gambar).");
+            return;
+        }
+
         if (!$this->persistEntry($nomor, function (array &$entri) use ($gambar) {
             $entri['gambar'] = $gambar;
         }, "Pemeriksaan Alat {$nomor} — gambar masuk ({$gambar['jumlah']} gambar)")) {
@@ -243,6 +249,14 @@ new class extends Component {
         $gambar['rmSama']
             ? $this->afterSave("{$gambar['jumlah']} gambar masuk untuk {$nomor}.")
             : $this->afterSave("No. RM di gambar ({$gambar['noRm']}) berbeda dengan pasien ini ({$this->regNo}). Periksa nomor yang diketik di alat.", 'error');
+
+        // Dari modal Nomor: tombol di daftar kini "Bacaan", jadi modal Nomor ditutup dan Bacaan langsung dibuka.
+        if ($this->nomorTampil === $nomor) {
+            $this->closeNomorModal();
+            if ($gambar['rmSama']) {
+                $this->openBacaanModal($nomor);
+            }
+        }
     }
 
     /* ======================= BACAAN ======================= */
@@ -513,6 +527,7 @@ new class extends Component {
             $entri['batal'] = ['oleh' => (string) $user->myuser_name, 'waktu' => Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s')];
         }, "Pemeriksaan Alat {$nomor} — dibatalkan");
         if ($tersimpan) {
+            $this->closeNomorModal();
             $this->afterSave("Pemeriksaan {$nomor} dibatalkan. Nomornya tidak akan dipakai lagi.");
         }
     }
@@ -586,11 +601,12 @@ new class extends Component {
 };
 ?>
 <div>
-    <div class="mb-3">
-        <x-primary-button type="button" wire:click="openModal" wire:loading.attr="disabled" wire:target="openModal" :disabled="$disabled">
+    <div class="flex items-center gap-3 mb-3">
+        <x-primary-button type="button" class="shrink-0" wire:click="openModal" wire:loading.attr="disabled" wire:target="openModal" :disabled="$disabled">
             <span wire:loading.remove wire:target="openModal" class="inline-flex items-center gap-2"><x-ikon nama="tambah" /> Pemeriksaan dengan Alat</span>
             <span wire:loading wire:target="openModal"><x-loading /> Memuat...</span>
         </x-primary-button>
+        <p class="flex-1 min-w-0 text-sm leading-snug text-muted dark:text-gray-400">USG dan alat DICOM lain; dikerjakan dan dibaca dokter poli sendiri.</p>
     </div>
 
     <x-modul-dokumen.tabel-daftar :kolom="['Nomor', 'Pemeriksaan', 'Aksi' => 'text-right']">
@@ -631,28 +647,17 @@ new class extends Component {
                         @endif
                     </td>
                     <td class="px-4 py-3 align-top">
-                        <div class="flex flex-col items-end gap-2">
-                            @if (!$gambar)
-                                <x-ghost-button type="button" wire:click="openNomorModal('{{ $nomor }}')"><x-ikon nama="lihat" /> Nomor</x-ghost-button>
-                            @endif
-                            @if (!$ttd)
-                                <x-outline-button type="button" wire:click="cekGambar('{{ $nomor }}')" wire:loading.attr="disabled" wire:target="cekGambar('{{ $nomor }}')">
-                                    <span wire:loading.remove wire:target="cekGambar('{{ $nomor }}')" class="inline-flex items-center gap-2"><x-ikon nama="cari" /> Cek Gambar</span>
-                                    <span wire:loading wire:target="cekGambar('{{ $nomor }}')"><x-loading /> Mencari...</span>
-                                </x-outline-button>
-                            @endif
+                        {{-- Satu tombol per baris: belum ada gambar → modal Nomor (Cek Gambar & Batal di sana);
+                             sudah ada gambar → modal Bacaan (Lihat Gambar, Cek Ulang Gambar, Cetak di sana). --}}
+                        <div class="flex justify-end">
                             @if ($gambar)
-                                @if ($ttd)
-                                    <x-cetak-button wire:click="cetak('{{ $nomor }}')" label="Cetak" />
-                                @endif
                                 <x-primary-button type="button" wire:click="openBacaanModal('{{ $nomor }}')">
                                     <x-ikon nama="{{ $ttd ? 'lihat' : 'ubah' }}" /> Bacaan
                                 </x-primary-button>
-                            @elseif (!$disabled)
-                                <x-confirm-button variant="danger-soft" :action="'removePemeriksaanAlat(\'' . $nomor . '\')'" title="Batalkan pemeriksaan?"
-                                    message="Nomor {{ $nomor }} tidak akan dipakai lagi. Batalkan hanya bila pemeriksaan tidak jadi dilakukan." confirmText="Batalkan">
-                                    <x-ikon nama="batalkan" /> Batal
-                                </x-confirm-button>
+                            @else
+                                <x-primary-button type="button" wire:click="openNomorModal('{{ $nomor }}')">
+                                    <x-ikon nama="lihat" /> Nomor
+                                </x-primary-button>
                             @endif
                         </div>
                     </td>
@@ -719,13 +724,24 @@ new class extends Component {
                     <p class="font-mono text-4xl font-bold tracking-wider text-ink dark:text-gray-100">{{ $regNo }}</p>
                 </div>
 
-                <p class="text-xs text-muted">Setelah gambar dikirim dari alat, klik <span class="font-semibold">Cek Gambar</span> di daftar.</p>
+                <p class="text-xs text-muted">Setelah gambar dikirim dari alat, klik <span class="font-semibold">Cek Gambar</span>.</p>
 
-                <div class="flex justify-center gap-3">
+                <div class="flex flex-wrap justify-center gap-3">
+                    @if (!$disabled)
+                        <x-confirm-button variant="danger-soft" :action="'removePemeriksaanAlat(\'' . $nomorTampil . '\')'" title="Batalkan pemeriksaan?"
+                            message="Nomor {{ $nomorTampil }} tidak akan dipakai lagi. Batalkan hanya bila pemeriksaan tidak jadi dilakukan." confirmText="Batalkan"
+                            wire:key="batal-alat-{{ $nomorTampil }}">
+                            <x-ikon nama="batalkan" /> Batal
+                        </x-confirm-button>
+                    @endif
                     <x-ghost-button type="button" x-on:click="navigator.clipboard?.writeText('{{ $nomorTampil }}'); tersalin = true">
                         <x-ikon nama="salin" /> <span x-text="tersalin ? 'Tersalin' : 'Salin Nomor'"></span>
                     </x-ghost-button>
                     <x-secondary-button type="button" wire:click="closeNomorModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
+                    <x-primary-button type="button" wire:click="cekGambar('{{ $nomorTampil }}')" wire:loading.attr="disabled" wire:target="cekGambar">
+                        <span wire:loading.remove wire:target="cekGambar" class="inline-flex items-center gap-2"><x-ikon nama="cari" /> Cek Gambar</span>
+                        <span wire:loading wire:target="cekGambar"><x-loading /> Mencari...</span>
+                    </x-primary-button>
                 </div>
             </div>
         @endif
@@ -770,11 +786,20 @@ new class extends Component {
                                 </tr>
                             @endif
                         </table>
-                        @if (!empty($entriBaca['gambar']['studyUid']))
-                            <a href="{{ route('pacs.viewer', ['path' => 'viewer', 'StudyInstanceUIDs' => $entriBaca['gambar']['studyUid']]) }}" target="_blank" rel="noopener" class="self-end shrink-0 lg:self-center">
-                                <x-ghost-button type="button"><x-ikon nama="lihat" /> Lihat Gambar</x-ghost-button>
-                            </a>
-                        @endif
+                        <div class="flex items-center self-end gap-2 shrink-0 lg:flex-col lg:items-stretch lg:self-center">
+                            @if (!empty($entriBaca['gambar']['studyUid']))
+                                <a href="{{ route('pacs.viewer', ['path' => 'viewer', 'StudyInstanceUIDs' => $entriBaca['gambar']['studyUid']]) }}" target="_blank" rel="noopener">
+                                    <x-ghost-button type="button" class="w-full"><x-ikon nama="lihat" /> Lihat Gambar</x-ghost-button>
+                                </a>
+                            @endif
+                            @if (!$bacaanTerkunci && !$disabled)
+                                {{-- Gambar susulan dari alat (jumlah bertambah) — hanya selama belum TTD-E --}}
+                                <x-ghost-button type="button" wire:click="cekGambar('{{ $nomorBaca }}')" wire:loading.attr="disabled" wire:target="cekGambar">
+                                    <span wire:loading.remove wire:target="cekGambar" class="inline-flex items-center gap-2"><x-ikon nama="cari" /> Cek Ulang Gambar</span>
+                                    <span wire:loading wire:target="cekGambar"><x-loading /> Mencari...</span>
+                                </x-ghost-button>
+                            @endif
+                        </div>
                     </div>
                 @endif
 
