@@ -1,5 +1,8 @@
 <?php
 // resources/views/pages/transaksi/ri/daftar-ri/daftar-ri.blade.php
+// Daftar Rawat Inap — admisi: pendaftaran, ubah data, rujukan masuk, Modul Dokumen (General Consent), Berkas BPJS,
+// Coding & Kirim SATUSEHAT, Batal Task 99. EMR ruangan (Rekam Medis, Administrasi, Pindah Kamar, iDRG, Rekonsiliasi
+// Obat, Cek Jumlah Record) PINDAH ke Pelayanan RI (pelayanan-ri) sejak 2026-12-24 — pola RJ/UGD.
 
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -102,38 +105,14 @@ new class extends Component {
     {
         $this->dispatch('daftar-ri.edit.open', riHdrNo: $riHdrNo);
     }
-    #[Authorize('ri.daftar.bukaRekamMedis')]
-    public function openRekamMedis(string $riHdrNo): void
-    {
-        $this->dispatch('emr-ri.rekam-medis.open', riHdrNo: $riHdrNo);
-    }
     #[Authorize('ri.daftar.bukaModulDokumen')]
     public function openModulDokumen(string $riHdrNo): void
     {
         $this->dispatch('emr-ri.modul-dokumen.open', riHdrNo: $riHdrNo);
     }
-    #[Authorize('ri.daftar.bukaAdministrasi')]
-    public function openAdministrasiPasien(string $riHdrNo): void
-    {
-        $this->dispatch('emr-ri.administrasi.open', riHdrNo: $riHdrNo);
-    }
-    #[Authorize('ri.pindahKamar')]
-    public function openPindahKamar(string $riHdrNo): void
-    {
-        $this->dispatch('emr-ri.pindah-kamar.open', riHdrNo: $riHdrNo);
-    }
-    public function openRekonsiliasiObat(string $riHdrNo): void
-    {
-        $this->dispatch('rekonsiliasi-obat-ri.open', riHdrNo: $riHdrNo);
-    }
     public function requestDelete(string $riHdrNo): void
     {
         $this->dispatch('toast', type: 'warning', message: 'Modul RI - Fitur Hapus dalam Pengembangan');
-    }
-    #[Authorize('idrg.kirim')]
-    public function openIdrg(string $riHdrNo): void
-    {
-        $this->dispatch('daftar-ri.idrg.open', riHdrNo: $riHdrNo);
     }
     /** Coding SATUSEHAT (EMR RI FHIR) — kode SNOMED diisi sesudah pelayanan. */
     public function openCodingFhir(string $riHdrNo): void
@@ -148,10 +127,6 @@ new class extends Component {
     public function openBerkasBpjs(int $rihdrNo): void
     {
         $this->dispatch('berkas-bpjs.open', rjNo: $rihdrNo);
-    }
-    public function openCekJumlahRecord(int $riHdrNo): void
-    {
-        $this->dispatch('daftar-ri.cek-jumlah-record.open', riHdrNo: $riHdrNo);
     }
 
     #[On('refresh-after-ri.saved')]
@@ -475,7 +450,7 @@ new class extends Component {
 <div>
     <x-page-title
         title="Daftar Rawat Inap"
-        subtitle="Kelola pendaftaran dan pelayanan pasien Rawat Inap" />
+        subtitle="Kelola pendaftaran pasien Rawat Inap — EMR ruangan di menu Pelayanan Rawat Inap" />
 
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-800">
         <div class="flex flex-col flex-1 min-h-0 px-6 pt-2 pb-6">
@@ -839,21 +814,6 @@ new class extends Component {
                                                             </x-dropdown-link>
                                                         @endcan
 
-                                                        @can('ri.daftar.bukaRekamMedis')
-                                                            <x-dropdown-link href="#"
-                                                                wire:click.prevent="openRekamMedis('{{ $row->rihdr_no }}')"
-                                                                class="px-3 py-2 text-sm rounded-lg h-full bg-green-50 hover:bg-green-100 dark:bg-green-900/20">
-                                                                <div class="flex items-start gap-2">
-                                                                    <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                                                                    </svg>
-                                                                    <span class="min-w-0">
-                                                                        <span class="block font-semibold">Rekam Medis RI</span>
-                                                                        <span class="block text-xs font-normal text-muted dark:text-gray-400">EMR &amp; rekam medis</span>
-                                                                    </span>
-                                                                </div>
-                                                            </x-dropdown-link>
-                                                        @endcan
 
                                                         {{-- Modul Dokumen — admisi (Mr/Tu) mengisi General Consent saat pendaftaran (host default tab generalConsent) --}}
                                                         @can('ri.daftar.bukaModulDokumen')
@@ -872,53 +832,8 @@ new class extends Component {
                                                             </x-dropdown-link>
                                                         @endcan
 
-                                                        @can('ri.emr.rekonsiliasiObat')
-                                                            <x-dropdown-link href="#"
-                                                                wire:click.prevent="openRekonsiliasiObat('{{ $row->rihdr_no }}')"
-                                                                class="px-3 py-2 text-sm rounded-lg h-full bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-900/20">
-                                                                <div class="flex items-start gap-2">
-                                                                    <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                                                                    </svg>
-                                                                    <span class="min-w-0">
-                                                                        <span class="block font-semibold">Rekonsiliasi Obat</span>
-                                                                        <span class="block text-xs font-normal text-muted dark:text-gray-400">Obat Bawaan Pasien</span>
-                                                                    </span>
-                                                                </div>
-                                                            </x-dropdown-link>
-                                                        @endcan
 
-                                                        @can('ri.daftar.bukaAdministrasi')
-                                                            <x-dropdown-link href="#"
-                                                                wire:click.prevent="openAdministrasiPasien('{{ $row->rihdr_no }}')"
-                                                                class="px-3 py-2 text-sm rounded-lg h-full bg-purple-50 hover:bg-purple-100 dark:bg-purple-900/20">
-                                                                <div class="flex items-start gap-2">
-                                                                    <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2 8h20v12a1 1 0 01-1 1H3a1 1 0 01-1-1V8zm0 0V6a1 1 0 011-1h18a1 1 0 011 1v2M12 14a2 2 0 100-4 2 2 0 000 4z" />
-                                                                    </svg>
-                                                                    <span class="min-w-0">
-                                                                        <span class="block font-semibold">Administrasi</span>
-                                                                        <span class="block text-xs font-normal text-muted dark:text-gray-400">Tarif &amp; biaya pasien</span>
-                                                                    </span>
-                                                                </div>
-                                                            </x-dropdown-link>
-                                                        @endcan
 
-                                                        @can('ri.pindahKamar')
-                                                            <x-dropdown-link href="#"
-                                                                wire:click.prevent="openPindahKamar('{{ $row->rihdr_no }}')"
-                                                                class="px-3 py-2 text-sm rounded-lg h-full bg-orange-50 hover:bg-orange-100 dark:bg-orange-900/20">
-                                                                <div class="flex items-start gap-2">
-                                                                    <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                                                                    </svg>
-                                                                    <span class="min-w-0">
-                                                                        <span class="block font-semibold">Pindah Kamar</span>
-                                                                        <span class="block text-xs font-normal text-muted dark:text-gray-400">{{ $row->room_name ?? '-' }}</span>
-                                                                    </span>
-                                                                </div>
-                                                            </x-dropdown-link>
-                                                        @endcan
 
                                                         @can('ri.daftar.bukaBerkasBpjs')
                                                             <x-dropdown-link href="#"
@@ -936,23 +851,6 @@ new class extends Component {
                                                             </x-dropdown-link>
                                                         @endcan
 
-                                                        @can('idrg.kirim')
-                                                            @if (($row->klaim_status === 'BPJS' || $row->klaim_id === 'JM') && $row->ri_status === 'P')
-                                                            <x-dropdown-link href="#"
-                                                                wire:click.prevent="openIdrg('{{ $row->rihdr_no }}')"
-                                                                class="px-3 py-2 text-sm rounded-lg h-full bg-brand/5 hover:bg-brand/10 dark:bg-brand-lime/10 dark:hover:bg-brand-lime/20">
-                                                                <div class="flex items-start gap-2">
-                                                                    <svg class="w-5 h-5 mt-0.5 shrink-0 text-brand dark:text-brand-lime" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                                                    </svg>
-                                                                    <span class="min-w-0">
-                                                                        <span class="block font-semibold text-brand dark:text-brand-lime">Kirim iDRG / INACBG</span>
-                                                                        <span class="block text-xs font-normal text-muted dark:text-gray-400">E-Klaim Kemenkes</span>
-                                                                    </span>
-                                                                </div>
-                                                            </x-dropdown-link>
-                                                            @endif
-                                                        @endcan
 
                                                         @can('ri.emr.codingFhir')
                                                             <x-dropdown-link href="#"
@@ -986,22 +884,6 @@ new class extends Component {
                                                             </x-dropdown-link>
                                                         @endcan
 
-                                                        {{-- Cek Jumlah Record & Reset per tab Administrasi — manager ke atas (AksiRole::RI_RESET_ADMINISTRASI) --}}
-                                                        @can('ri.resetAdministrasi')
-                                                            <x-dropdown-link href="#"
-                                                                wire:click.prevent="openCekJumlahRecord({{ $row->rihdr_no }})"
-                                                                class="px-3 py-2 text-sm rounded-lg h-full bg-gray-50 hover:bg-gray-100 dark:bg-gray-800/40 dark:hover:bg-gray-800">
-                                                                <div class="flex items-start gap-2">
-                                                                    <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2 3.6 4 8 4s8-2 8-4V7M4 7c0 2 3.6 4 8 4s8-2 8-4M4 7c0-2 3.6-4 8-4s8 2 8 4m-16 5c0 2 3.6 4 8 4s8-2 8-4" />
-                                                                    </svg>
-                                                                    <span class="min-w-0">
-                                                                        <span class="block font-semibold">Cek Jumlah Record</span>
-                                                                        <span class="block text-xs font-normal text-muted dark:text-gray-400">Total record &amp; reset tiap tab Administrasi</span>
-                                                                    </span>
-                                                                </div>
-                                                            </x-dropdown-link>
-                                                        @endcan
                                                         </div>
 
                                                         {{-- Tombol Hapus DINONAKTIFKAN (dikomentari, permintaan user 2026-10-28) — divider + Hapus untuk
@@ -1096,18 +978,11 @@ new class extends Component {
                 <livewire:pages::transaksi.rujukan.rujukan-masuk.rujukan-masuk-disetujui pintu="ri"
                     wire:key="rujukan-masuk-disetujui-ri" />
             @endcan
-            {{-- EMR RI + Coding SATUSEHAT RI: satu modal bertab (mendengar 'emr-ri.rekam-medis.open' & 'coding-fhir-ri.open') --}}
+            {{-- Coding SATUSEHAT RI (modal bertab bersama EMR RI; dari Daftar RI dibuka lewat 'coding-fhir-ri.open') --}}
             <livewire:pages::transaksi.ri.emr-coding-ri.emr-coding-ri wire:key="emr-coding-ri" />
-            <livewire:pages::transaksi.ri.administrasi-ri.administrasi-ri wire:key="administrasi-ri-actions" />
-            <livewire:pages::transaksi.ri.administrasi-ri.pindah-kamar-ri wire:key="pindah-kamar-ri" />
 
-            {{-- Modal Rekonsiliasi Obat (Farmasi) — listen ke event rekonsiliasi-obat-ri.open --}}
-            <livewire:pages::transaksi.ri.rekonsiliasi-obat-ri.rekonsiliasi-obat-ri wire:key="rekonsiliasi-obat-ri" />
 
-            {{-- iDRG/INACBG Modal (sibling, listen ke event daftar-ri.idrg.open) --}}
-            <livewire:pages::transaksi.ri.daftar-ri.idrg-ri-actions wire:key="idrg-ri-actions" />
             <livewire:pages::transaksi.ri.daftar-ri.satu-sehat-ri-actions wire:key="satu-sehat-ri-actions" />
-            <livewire:pages::transaksi.ri.daftar-ri.cek-jumlah-record-ri-actions wire:key="cek-jumlah-record-ri-actions" />
             <livewire:pages::transaksi.ri.daftar-ri-bulanan.berkas-bpjs-ri-actions wire:key="berkas-bpjs-ri-actions" />
 
             <livewire:pages::transaksi.ri.emr-ri.modul-dokumen.modul-dokumen-ri wire:key="modul-dokumen-ri" />

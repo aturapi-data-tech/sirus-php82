@@ -57,6 +57,15 @@ new class extends Component {
         $this->dispatch('open-modal', name: 'ri-cek-jumlah-record');
     }
 
+    /** Hitung ulang tanpa menutup modal (tombol Muat Ulang di footer). */
+    public function muatUlang(): void
+    {
+        if (!$this->riHdrNo || !auth()->user()?->can('ri.resetAdministrasi')) {
+            return;
+        }
+        $this->hitungJumlahRecord();
+    }
+
     private function hitungJumlahRecord(): void
     {
         $this->isFormLocked = $this->checkRIStatus($this->riHdrNo);
@@ -137,61 +146,102 @@ new class extends Component {
 };
 ?>
 
+{{-- Cek Jumlah Record & Reset per tab Administrasi RI — kerangka modal standar modul dokumen
+     (docs/modul-dokumen-ri-pattern.md §2a): header · display pasien · isi flex-1 · footer sticky. --}}
 <div>
-    <x-modal name="ri-cek-jumlah-record" size="2xl" focusable>
-        @if ($riHdrNo)
-            <x-modul-dokumen.header judul="Cek Jumlah Record — RI {{ $riHdrNo }}" jalur="RI" :readOnly="$isFormLocked"
+    <x-modal name="ri-cek-jumlah-record" size="full" height="full" focusable>
+        <div class="flex flex-col min-h-full">
+            <x-modul-dokumen.header judul="Cek Jumlah Record — RI {{ $riHdrNo ?? '-' }}" jalur="RI" :readOnly="$isFormLocked"
                 ikon="M4 7v10c0 2 3.6 4 8 4s8-2 8-4V7M4 7c0 2 3.6 4 8 4s8-2 8-4M4 7c0-2 3.6-4 8-4s8 2 8 4m-16 5c0 2 3.6 4 8 4s8-2 8-4">
                 Jumlah record tiap tab Administrasi RI. Reset menghapus SEMUA baris tab itu untuk kunjungan ini.
             </x-modul-dokumen.header>
 
-            <div class="px-6 py-4">
-                <table class="w-full text-sm text-left">
-                    <thead class="text-sm font-semibold text-gray-600 uppercase dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
-                        <tr>
-                            <th class="px-4 py-2">Tab</th>
-                            <th class="px-4 py-2 text-right">Jumlah</th>
-                            <th class="w-32 px-4 py-2 text-center">Reset</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-hairline-soft dark:divide-gray-800">
-                        @foreach ($jumlahPerTab as $row)
-                            <tr wire:key="cek-jumlah-{{ $row['tabel'] }}">
-                                <td class="px-4 py-1.5 text-ink dark:text-gray-200">
-                                    {{ $row['label'] }}
-                                    <span class="block font-mono text-xs text-muted dark:text-gray-400">{{ $row['tabel'] }}</span>
-                                </td>
-                                <td class="px-4 py-1.5 font-semibold text-right {{ ($row['jumlah'] ?? 0) > 1000 ? 'text-red-600' : 'text-ink dark:text-gray-200' }}">
-                                    {{ $row['jumlah'] === null ? 'gagal dihitung' : number_format($row['jumlah']) }}
-                                </td>
-                                <td class="px-4 py-1.5 text-center">
-                                    @if ($row['bisaReset'] && !$isFormLocked && ($row['jumlah'] ?? 0) > 0)
-                                        <x-confirm-button variant="danger-soft" action="resetTab('{{ $row['tabel'] }}')"
-                                            title="Reset {{ $row['label'] }}"
-                                            message="Semua {{ number_format($row['jumlah']) }} baris {{ $row['label'] }} kunjungan ini akan dihapus. Lanjutkan?"
-                                            confirmText="Ya, Reset" wire:key="reset-{{ $row['tabel'] }}-{{ $row['jumlah'] }}">
-                                            <x-ikon nama="kembalikan" />
-                                            Reset
-                                        </x-confirm-button>
-                                    @else
-                                        <span class="text-xs text-muted-soft dark:text-gray-500">-</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                        <tr>
-                            <td class="px-4 py-1.5 text-ink dark:text-gray-200">
-                                Lain-Lain setelah JOIN master
-                                <span class="block font-mono text-xs text-muted dark:text-gray-400">riothers ⋈ rsmst_others</span>
-                            </td>
-                            <td class="px-4 py-1.5 font-semibold text-right {{ $jumlahLainLainTerjoin > 1000 ? 'text-red-600' : 'text-ink dark:text-gray-200' }}">
-                                {{ number_format($jumlahLainLainTerjoin) }}
-                            </td>
-                            <td></td>
-                        </tr>
-                    </tbody>
-                </table>
+            @if ($riHdrNo)
+                {{-- DISPLAY PASIEN — mengikuti pola EMR --}}
+                <div class="px-4 pt-2">
+                    <livewire:pages::transaksi.ri.display-pasien-ri.display-pasien-ri :riHdrNo="$riHdrNo"
+                        wire:key="cek-jumlah-record-ri-display-pasien-{{ $riHdrNo }}" />
+                </div>
+
+                {{-- BODY --}}
+                <div class="flex-1 px-4 py-4 space-y-4 overflow-y-auto bg-surface-soft/70 dark:bg-gray-950/20">
+                    @if ($isFormLocked)
+                        <x-modul-dokumen.banner jenis="terkunci">
+                            Pasien sudah diproses pulang — data administrasi terkunci, reset tidak tersedia.
+                        </x-modul-dokumen.banner>
+                    @endif
+
+                    <div class="overflow-hidden border bg-canvas border-hairline rounded-2xl dark:bg-gray-900 dark:border-gray-700">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-sm font-semibold uppercase text-muted dark:text-gray-300 bg-surface-soft dark:bg-gray-800/50">
+                                <tr>
+                                    <th class="px-4 py-2">Tab</th>
+                                    <th class="px-4 py-2 text-right">Jumlah</th>
+                                    <th class="w-32 px-4 py-2 text-center">Reset</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-hairline-soft dark:divide-gray-800">
+                                @foreach ($jumlahPerTab as $row)
+                                    <tr wire:key="cek-jumlah-{{ $row['tabel'] }}">
+                                        <td class="px-4 py-1.5 text-ink dark:text-gray-200">
+                                            {{ $row['label'] }}
+                                            <span class="block font-mono text-xs text-muted dark:text-gray-400">{{ $row['tabel'] }}</span>
+                                        </td>
+                                        <td class="px-4 py-1.5 font-semibold text-right {{ ($row['jumlah'] ?? 0) > 1000 ? 'text-red-600' : 'text-ink dark:text-gray-200' }}">
+                                            {{ $row['jumlah'] === null ? 'gagal dihitung' : number_format($row['jumlah']) }}
+                                        </td>
+                                        <td class="px-4 py-1.5 text-center">
+                                            @if ($row['bisaReset'] && !$isFormLocked && ($row['jumlah'] ?? 0) > 0)
+                                                <x-confirm-button variant="danger-soft" action="resetTab('{{ $row['tabel'] }}')"
+                                                    title="Reset {{ $row['label'] }}"
+                                                    message="Semua {{ number_format($row['jumlah']) }} baris {{ $row['label'] }} kunjungan ini akan dihapus. Lanjutkan?"
+                                                    confirmText="Ya, Reset" wire:key="reset-{{ $row['tabel'] }}-{{ $row['jumlah'] }}">
+                                                    <x-ikon nama="kembalikan" />
+                                                    Reset
+                                                </x-confirm-button>
+                                            @else
+                                                <span class="text-xs text-muted-soft dark:text-gray-500">-</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                                <tr>
+                                    <td class="px-4 py-1.5 text-ink dark:text-gray-200">
+                                        Lain-Lain setelah JOIN master
+                                        <span class="block font-mono text-xs text-muted dark:text-gray-400">riothers ⋈ rsmst_others</span>
+                                    </td>
+                                    <td class="px-4 py-1.5 font-semibold text-right {{ $jumlahLainLainTerjoin > 1000 ? 'text-red-600' : 'text-ink dark:text-gray-200' }}">
+                                        {{ number_format($jumlahLainLainTerjoin) }}
+                                    </td>
+                                    <td></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @else
+                <div class="flex-1"></div>
+            @endif
+
+            {{-- FOOTER sticky (selaras x-modul-dokumen.footer; modal ini tanpa isian, jadi Tutup tanpa cek perubahan) --}}
+            <div class="sticky bottom-0 z-10 px-6 py-4 border-t bg-canvas border-hairline dark:bg-gray-900 dark:border-gray-700">
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                    <p class="flex items-center gap-1.5 mr-auto text-sm text-muted dark:text-gray-400">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Jumlah merah = lebih dari 1.000 baris, perlu dicek. Reset menghapus semua baris tab itu untuk kunjungan ini dan tidak bisa dibatalkan.</span>
+                    </p>
+                    <x-secondary-button type="button" wire:click="muatUlang" wire:loading.attr="disabled" wire:target="muatUlang">
+                        <span wire:loading.remove wire:target="muatUlang" class="inline-flex items-center gap-2">
+                            <x-ikon nama="muat-ulang" />
+                            Muat Ulang
+                        </span>
+                        <span wire:loading wire:target="muatUlang" class="inline-flex items-center gap-2"><x-loading /> Memuat...</span>
+                    </x-secondary-button>
+                    <x-secondary-button type="button" wire:click="closeModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
+                </div>
             </div>
-        @endif
+        </div>
     </x-modal>
 </div>

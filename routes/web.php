@@ -481,6 +481,10 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/ri/daftar', 'pages::transaksi.ri.daftar-ri.daftar-ri')
         ->name('ri.daftar');
 
+    // Pelayanan RI — EMR ruangan (dipecah dari Daftar RI 2026-12-24, pola RJ/UGD)
+    Route::livewire('/ri/pelayanan', 'pages::transaksi.ri.pelayanan-ri.pelayanan-ri')
+        ->name('ri.pelayanan');
+
     Route::livewire('/ri/daftar-bulanan', 'pages::transaksi.ri.daftar-ri-bulanan.daftar-ri-bulanan')
         ->name('ri.daftar-bulanan');
 
