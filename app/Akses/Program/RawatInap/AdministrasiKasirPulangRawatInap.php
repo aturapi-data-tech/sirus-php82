@@ -23,7 +23,7 @@ return [
         'ri.angsuranAwal.hapus' => ['label' => 'Angsuran Awal (titipan): hapus', 'roles' => AksiRole::RI_ANGSURAN_AWAL_HAPUS],
     ],
     'pintu' => [
-        'emr-ri.administrasi.open' => ['ri.daftar.bukaAdministrasi', 'ri.daftar-bulanan.bukaAdministrasi', 'ri.gizi.bukaAdministrasi', 'ri.gizi.bukaAdministrasiEntri', 'kasir.daftar-ri.bukaAdministrasi', 'ri.emr.bukaAdministrasi', 'manajemen.rs.tu.piutang-pasien.lihat'],
+        'emr-ri.administrasi.open' => ['ri.pelayanan.bukaAdministrasi', 'ri.daftar-bulanan.bukaAdministrasi', 'ri.gizi.bukaAdministrasi', 'ri.gizi.bukaAdministrasiEntri', 'kasir.daftar-ri.bukaAdministrasi', 'ri.emr.bukaAdministrasi', 'manajemen.rs.tu.piutang-pasien.lihat'],
         'open-ubah-data-kunjungan-ri' => ['ri.ubahDataKunjungan'],
     ],
 ];
