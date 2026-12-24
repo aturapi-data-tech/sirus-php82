@@ -695,16 +695,17 @@ new class extends Component {
         }
     }
 
-    /** Hitung order per jenis (sumber sama dengan daftar masing-masing) untuk angka di chip. */
+    /** Hitung order per jenis (syarat sama dengan daftar masing-masing) untuk angka di chip. */
     private function muatJumlahPenunjang(array $dataKunjungan): void
     {
         $rjNo = (string) $this->rjNo;
         $this->jumlahPenunjangList = [
             'lab' => (int) DB::table('lbtxn_checkuphdrs as h')->where('h.ref_no', $rjNo)->where('h.status_rjri', 'RJ')
-                ->whereExists(fn($subQuery) => $subQuery->select(DB::raw(1))->from('lbtxn_checkupdtls as d')->whereColumn('d.checkup_no', 'h.checkup_no'))
+                ->whereExists(fn($subQuery) => $subQuery->select(DB::raw(1))->from('lbtxn_checkupdtls as d')
+                    ->whereColumn('d.checkup_no', 'h.checkup_no')->whereNotNull('d.price'))
                 ->count(),
             'labLuar' => (int) DB::table('lbtxn_checkupoutdtls as o')->join('lbtxn_checkuphdrs as h', 'o.checkup_no', '=', 'h.checkup_no')
-                ->where('h.ref_no', $rjNo)->where('h.status_rjri', 'RJ')->count(),
+                ->where('h.ref_no', $rjNo)->where('h.status_rjri', 'RJ')->where('h.checkup_status', '!=', 'F')->count(),
             'radiologi' => (int) DB::table('rstxn_rjrads')->where('rj_no', $rjNo)->count(),
             'alat' => count(array_filter((array) ($dataKunjungan['pemeriksaanAlat'] ?? []), fn($entri) => empty($entri['batal']))),
             'operasi' => (int) DB::table('rstxn_oks')->where('status_rjri', 'RJ')->where('ref_no', $rjNo)->count(),

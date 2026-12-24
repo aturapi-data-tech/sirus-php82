@@ -29,6 +29,9 @@ new class extends Component {
     /** Penanda kunjungan sudah dimuat lewat open(). */
     public bool $dokumenTermuat = false;
 
+    /** Jumlah order per jenis untuk chip tab Pelayanan Penunjang: lab, labLuar, radiologi, alat, operasi. */
+    public array $jumlahPenunjangList = [];
+
     // ── Upload Penunjang ──
     public $filePDF = null;
     public string $descPDF = '';
@@ -92,6 +95,7 @@ new class extends Component {
 
         $this->muatDariDokumen($data);
         $this->dokumenTermuat = true;
+        $this->muatJumlahPenunjang($data);
 
         // Default 'Tidak' jika belum diisi
         $this->suspekAkibatKerja = $this->pemeriksaan['suspekAkibatKerja']['suspekAkibatKerja'] ?? '' ?: 'Tidak';
@@ -520,6 +524,7 @@ new class extends Component {
         $data = $this->findDataUGD($this->rjNo);
         if ($data) {
             $this->pemeriksaan['pemeriksaanPenunjang'] = $data['pemeriksaan']['pemeriksaanPenunjang'] ?? [];
+            $this->muatJumlahPenunjang($data);
         }
         $this->incrementVersion('modal-pemeriksaan-ugd');
     }
@@ -530,8 +535,38 @@ new class extends Component {
         $data = $this->findDataUGD($this->rjNo);
         if ($data) {
             $this->pemeriksaan['pemeriksaanPenunjang'] = $data['pemeriksaan']['pemeriksaanPenunjang'] ?? [];
+            $this->muatJumlahPenunjang($data);
         }
         $this->incrementVersion('modal-pemeriksaan-ugd');
+    }
+
+    /** Chip Pelayanan Penunjang ikut berubah saat Lab Luar, Kamar Operasi, atau Pemeriksaan Alat menyimpan. */
+    #[On('lab-luar-ugd.updated')]
+    #[On('kamar-operasi-ugd.updated')]
+    #[On('refresh-after-kamar-operasi.saved')]
+    #[On('refresh-after-ugd.saved')]
+    public function perbaruiJumlahPenunjang(): void
+    {
+        if ($this->rjNo) {
+            $this->muatJumlahPenunjang($this->findDataUGD($this->rjNo) ?: []);
+        }
+    }
+
+    /** Hitung order per jenis (syarat sama dengan daftar masing-masing) untuk angka di chip. */
+    private function muatJumlahPenunjang(array $dataKunjungan): void
+    {
+        $rjNo = (string) $this->rjNo;
+        $this->jumlahPenunjangList = [
+            'lab' => (int) DB::table('lbtxn_checkuphdrs as h')->where('h.ref_no', $rjNo)->where('h.status_rjri', 'UGD')
+                ->whereExists(fn($subQuery) => $subQuery->select(DB::raw(1))->from('lbtxn_checkupdtls as d')
+                    ->whereColumn('d.checkup_no', 'h.checkup_no')->whereNotNull('d.price'))
+                ->count(),
+            'labLuar' => (int) DB::table('lbtxn_checkupoutdtls as o')->join('lbtxn_checkuphdrs as h', 'o.checkup_no', '=', 'h.checkup_no')
+                ->where('h.ref_no', $rjNo)->where('h.status_rjri', 'UGD')->where('h.checkup_status', '!=', 'F')->count(),
+            'radiologi' => (int) DB::table('rstxn_ugdrads')->where('rj_no', $rjNo)->count(),
+            'alat' => count(array_filter((array) ($dataKunjungan['pemeriksaanAlat'] ?? []), fn($entri) => empty($entri['batal']))),
+            'operasi' => (int) DB::table('rstxn_oks')->where('status_rjri', 'UGD')->where('ref_no', $rjNo)->count(),
+        ];
     }
 
     /* ===============================
@@ -717,6 +752,7 @@ new class extends Component {
     {
         $this->resetVersion();
         $this->isFormLocked = false;
+        $this->jumlahPenunjangList = [];
         $this->filePDF = null;
         $this->descPDF = '';
         $this->viewFilePDF = '';
