@@ -11,6 +11,8 @@ namespace App\Http\Traits\SATUSEHAT;
 // │               · ServiceRequest (basedOn)
 // │ Urutan kirim: sesudah ServiceRequest radiologi, sebelum Observation/DiagnosticReport
 // │ Dipakai oleh: langkah radiologi RJ/UGD/RI (Kirim/*)
+// │ TIDAK DIPAKAI: sejak 2026-12-22 ImagingStudy dibuat DICOM Router dari gambar asli (App\Support\Pacs). Jangan
+// │               disambungkan lagi ke pengirim — studi akan tercatat dua kali & tidak bisa dibatalkan (10151).
 // └─────────────────────────────────────────────────────────────────────────
 
 /**

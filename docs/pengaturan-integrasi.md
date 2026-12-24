@@ -7,11 +7,11 @@ Pola sama dengan SIKLIK (`SKMST_INTEGRASIS`).
 | Grup | Isi |
 |---|---|
 | BPJS VClaim / Antrean RS / Aplicares / i-Care / SISRUTE / Apotek Online | URL, cons ID, secret & user key (+ PPK Aplicares, Kode PPK Apotek, tolak antrean hari yang sama) |
-| SATUSEHAT | auth/base URL, client ID/secret, organization, location IGD, URL SSRME |
+| SATUSEHAT | auth/base URL, client ID/secret, organization, location IGD, URL SSRME, saklar **Kirim otomatis** (antrean Redis + Horizon, langsung berlaku) |
 | E-Klaim iDRG | URL WS, encryption key, kode tarif, payor, mode debug |
 | SIRS Online | URL, kode RS, password |
 | DINKES Tulungagung | URL, username, password |
-| PACS Orthanc | URL, user, password |
+| PACS Orthanc | URL, user, password, worklist di layar alat (saklar, kode alat rontgen, AE Title) |
 | Mindray | koneksi Oracle alat lab + tombol **Tes koneksi** |
 
 ## Cara kerja

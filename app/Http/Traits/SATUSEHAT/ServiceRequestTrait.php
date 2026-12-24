@@ -23,6 +23,8 @@ trait ServiceRequestTrait
      *
      * @param array $data  Required keys:
      *- identifier: [ 'system' => string, 'value' => string ]
+     *- acsn (opsional): nomor order radiologi (radnum_no) → identifier KEDUA berjenis ACSN, dipakai
+     *  DICOM Router mencocokkan gambar dengan order ini. Kosong → payload tetap satu identifier.
      *- status: string (e.g. 'active')
      *- intent: string (e.g. 'original-order')
      *- priority: string (e.g. 'routine')
@@ -44,10 +46,13 @@ trait ServiceRequestTrait
     {
         $payload = [
             'resourceType' => 'ServiceRequest',
-            'identifier' => [[
-                'system' => $data['identifier']['system'],
-                'value'  => $data['identifier']['value'],
-            ]],
+            'identifier' => [
+                [
+                    'system' => $data['identifier']['system'],
+                    'value'  => $data['identifier']['value'],
+                ],
+                ...$this->identifierAcsn((string) ($data['acsn'] ?? '')),
+            ],
             'status' => $data['status'] ?? 'active',
             'intent' => $data['intent'] ?? 'original-order',
             'priority'  => $data['priority'] ?? 'routine',
@@ -95,6 +100,26 @@ trait ServiceRequestTrait
         }
 
         return $payload;
+    }
+
+    /**
+     * Identifier ACSN (Accession Number) — harus sama persis dengan Accession Number di file DICOM.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function identifierAcsn(string $acsn): array
+    {
+        $acsn = trim($acsn);
+        if ($acsn === '') {
+            return [];
+        }
+
+        return [[
+            'use' => 'usual',
+            'type' => ['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/v2-0203', 'code' => 'ACSN']]],
+            'system' => 'http://sys-ids.kemkes.go.id/acsn/' . config('satusehat.organization_id'),
+            'value' => $acsn,
+        ]];
     }
 
     /**

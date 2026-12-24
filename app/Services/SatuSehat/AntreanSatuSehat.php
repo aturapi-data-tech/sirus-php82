@@ -118,7 +118,11 @@ final class AntreanSatuSehat
             'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'allergy',
         ],
         'hasil-lab' => ['lab'],
+        // Order dibuat → ServiceRequest + ACSN; laporannya menyusul lewat 'bacaan-radiologi' (TTD-E).
+        'order-radiologi' => ['radiologi'],
         'bacaan-radiologi' => ['radiologi'],
+        // TTD-E bacaan Pemeriksaan dengan Alat → SR+ACSN, Observation, DiagnosticReport, lalu gambar ke DICOM Router.
+        'bacaan-alat' => ['pemeriksaan-alat'],
         'telaah-resep' => ['telaah-resep'],
         // Resep ikut ditaruh sebagai pengaman: dispense menunjuk MedicationRequest-nya.
         'obat-diserahkan' => ['medication-request', 'medication-dispense'],
@@ -152,7 +156,11 @@ final class AntreanSatuSehat
             'chief-complaint', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'allergy',
         ],
         'hasil-lab' => ['lab'],
+        // Order dibuat → ServiceRequest + ACSN; laporannya menyusul lewat 'bacaan-radiologi' (TTD-E).
+        'order-radiologi' => ['radiologi'],
         'bacaan-radiologi' => ['radiologi'],
+        // TTD-E bacaan Pemeriksaan dengan Alat → SR+ACSN, Observation, DiagnosticReport, lalu gambar ke DICOM Router.
+        'bacaan-alat' => ['pemeriksaan-alat'],
         'telaah-resep' => ['telaah-resep'],
         // Resep ikut ditaruh sebagai pengaman: dispense menunjuk MedicationRequest-nya.
         'obat-diserahkan' => ['medication-request', 'medication-dispense'],
@@ -180,7 +188,11 @@ final class AntreanSatuSehat
             'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'allergy',
         ],
         'hasil-lab' => ['lab'],
+        // Order dibuat → ServiceRequest + ACSN; laporannya menyusul lewat 'bacaan-radiologi' (TTD-E).
+        'order-radiologi' => ['radiologi'],
         'bacaan-radiologi' => ['radiologi'],
+        // TTD-E bacaan Pemeriksaan dengan Alat → SR+ACSN, Observation, DiagnosticReport, lalu gambar ke DICOM Router.
+        'bacaan-alat' => ['pemeriksaan-alat'],
         // TaskId7 satu lembar resep. Resep ikut ditaruh sebagai pengaman: dispense menunjuk MedicationRequest-nya.
         'obat-diserahkan' => ['medication-request', 'medication-dispense'],
         // Kasir memproses pulang (exitDate tercatat): penutup rawat inap + sapuan isian berjalan yang belum terkirim
@@ -232,6 +244,22 @@ final class AntreanSatuSehat
     public static function jadwalkanPemicuRi(string $riHdrNo, string $pemicu): bool
     {
         return self::jadwalkanPemicu('RI', self::PEMICU_RI, $riHdrNo, $pemicu);
+    }
+
+    /**
+     * Order radiologi baru (Kirim Order di EMR, Tambah Order di layar radiologi). Panggil SESUDAH transaksi selesai.
+     *
+     * @param  string $jalur RJ / UGD / RI
+     * @return bool false = Redis tak terjangkau → pemanggil toast.
+     */
+    public static function jadwalkanOrderRadiologi(string $jalur, string $noKunjungan): bool
+    {
+        return match ($jalur) {
+            'RJ' => self::jadwalkanPemicuRj($noKunjungan, 'order-radiologi'),
+            'UGD' => self::jadwalkanPemicuUgd($noKunjungan, 'order-radiologi'),
+            'RI' => self::jadwalkanPemicuRi($noKunjungan, 'order-radiologi'),
+            default => true,
+        };
     }
 
     /**

@@ -72,7 +72,7 @@ new class extends Component {
     public function tarikData(): void
     {
         try {
-            $tanggalPeriode = Carbon::createFromFormat('m/Y', trim($this->periode));
+            $tanggalPeriode = Carbon::createFromFormat('!m/Y', trim($this->periode));
         } catch (\Throwable) {
             $this->dispatch('toast', type: 'error', message: 'Periode harus format mm/yyyy.');
             return;

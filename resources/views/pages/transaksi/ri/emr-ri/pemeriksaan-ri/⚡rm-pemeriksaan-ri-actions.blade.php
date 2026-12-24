@@ -337,6 +337,13 @@ new class extends Component {
         </div>
 
         <div class="p-4 bg-canvas border border-hairline rounded-xl shadow-sm dark:bg-gray-900 dark:border-gray-700">
+            <h3 class="text-sm font-semibold text-body dark:text-gray-300 mb-1">Pemeriksaan dengan Alat</h3>
+            <p class="mb-3 text-sm text-muted">USG dan alat DICOM lain yang dikerjakan dan dibaca dokter ruangan sendiri.</p>
+            <livewire:pages::transaksi.ri.emr-ri.pemeriksaan-ri.penunjang.alat.rm-pemeriksaan-alat-ri
+                :riHdrNo="$riHdrNo" :disabled="$orderDisabled" wire:key="pemeriksaan-alat-ri-{{ $riHdrNo }}" />
+        </div>
+
+        <div class="p-4 bg-canvas border border-hairline rounded-xl shadow-sm dark:bg-gray-900 dark:border-gray-700">
             <h3 class="text-sm font-semibold text-body dark:text-gray-300 mb-3">Kamar Operasi</h3>
             <livewire:pages::transaksi.ri.emr-ri.pemeriksaan-ri.penunjang.kamar-operasi.rm-kamar-operasi-ri-actions
                 :riHdrNo="$riHdrNo" :disabled="$orderDisabled" wire:key="ok-order-ri-{{ $riHdrNo }}" />
@@ -467,6 +474,13 @@ new class extends Component {
                     </svg>
                     Radiologi
                 </x-tab>
+                <x-tab variant="underline" active-expr="subTab === 'alat'"
+                    x-on:click="subTab = 'alat'" class="inline-flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Pemeriksaan Alat
+                </x-tab>
                 <x-tab variant="underline" active-expr="subTab === 'upload'"
                     x-on:click="subTab = 'upload'" class="inline-flex items-center gap-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -497,6 +511,12 @@ new class extends Component {
         <div x-show="subTab === 'radiologi'" x-cloak>
             <livewire:pages::components.rekam-medis.penunjang.radiologi-display.radiologi-display :regNo="$regNoPasien"
                 wire:key="emr-ri.radiologi-display-{{ $regNoPasien ?: 'new' }}" />
+        </div>
+
+        {{-- USG / echo / EKG yang dikerjakan & dibaca dokter sendiri (nomor A1001) — riwayat lintas kunjungan RJ/UGD/RI --}}
+        <div x-show="subTab === 'alat'" x-cloak>
+            <livewire:pages::components.rekam-medis.penunjang.pemeriksaan-alat-display.pemeriksaan-alat-display
+                :regNo="$regNoPasien" wire:key="emr-ri.pemeriksaan-alat-display-{{ $regNoPasien ?: 'new' }}" />
         </div>
 
         <div x-show="subTab === 'upload'" x-cloak>

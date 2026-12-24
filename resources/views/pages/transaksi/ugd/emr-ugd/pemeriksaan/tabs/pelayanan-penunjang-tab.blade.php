@@ -41,6 +41,14 @@
     </div>
 
     <div class="p-4 bg-canvas border border-hairline rounded-xl shadow-sm dark:bg-gray-900 dark:border-gray-700">
+        <h3 class="text-base font-semibold text-body dark:text-gray-300 mb-1">Pemeriksaan dengan Alat</h3>
+        <p class="mb-3 text-sm text-muted">USG dan alat DICOM lain yang dikerjakan dan dibaca dokter UGD sendiri.</p>
+        <livewire:pages::transaksi.ugd.emr-ugd.pemeriksaan.penunjang.alat.rm-pemeriksaan-alat-ugd
+            :rjNo="$rjNo ?? ''" :disabled="$isFormLocked"
+            wire:key="pemeriksaan-alat-ugd-{{ $rjNo ?? 'new' }}" />
+    </div>
+
+    <div class="p-4 bg-canvas border border-hairline rounded-xl shadow-sm dark:bg-gray-900 dark:border-gray-700">
         <h3 class="text-base font-semibold text-body dark:text-gray-300 mb-3">Kamar Operasi</h3>
         <livewire:pages::transaksi.ugd.emr-ugd.pemeriksaan.penunjang.kamar-operasi.rm-kamar-operasi-ugd-actions
             :rjNo="$rjNo ?? ''" :disabled="$isFormLocked"

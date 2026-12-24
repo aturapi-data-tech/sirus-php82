@@ -4,6 +4,28 @@ Dokumen ini menyimpan **rencana dan langkah pemasangan PACS** yang dibutuhkan su
 resource `ImagingStudy` SATUSEHAT kita bermakna. Ditulis 2026-08-24 sesudah uji kirim ke
 staging. Statusnya **rencana** — servernya belum berdiri.
 
+> **Pembaruan 2026-12-21.** Modul PACS sudah ada di SIRUS: menu Penunjang > PACS - Daftar Studi
+> (`penunjang.pacs.studi`), dipindah dari aplikasi SIPACS yang tadinya terpisah.
+>
+> - Kode: `App\Support\Pacs\{OrthancClient,StudiService}`, `ViewerPacsController`, perintah `pacs:sinkron`.
+> - Pasang: jalankan `docs/ddl-pacs-studi.sql`, lalu isi grup **PACS Orthanc** dan **DICOM Router SATUSEHAT**
+>   di Sistem > Pengaturan Integrasi dan tekan Tes koneksi.
+> - **Orthanc dikelola dari Portainer** (Stacks > `orthanc`, image `orthancteam/orthanc:26.12.0`, data di folder `~/Desktop/LARAVEL/orthanc/data/{db,foto}`, backup `hot_backup.sh <tujuan>` atau `cold_backup.sh <tujuan>`, kembalikan `restore.sh <tujuan>`, database hilang tanpa backup `bangun-ulang-db.py <folder foto>`).
+> - **Worklist di layar alat** (`App\Support\Pacs\WorklistAlat`, tiap menit lewat `pacs:worklist-alat`): order sejak kemarin yang
+>   belum difoto ditulis ke plugin worklist Orthanc (REST `/worklists`), dihapus sesudah gambar masuk, dibaca, atau batal.
+>   Saklar, kode alat (DX/CR), dan AE Title di Pengaturan Integrasi > PACS Orthanc. Di Orthanc: plugin worklist aktif, simpan di
+>   database Orthanc, `DeleteWorklistsOnStableStudy` = false, dan AE Title + IP alat terdaftar di `DicomModalities`. Cara berkas
+>   `.wl` di bagian 4E dan 5 di bawah tidak dipakai.
+> - Viewer OHIF dibuka lewat `/ohif` dan `/dicom-web` milik SIRUS (login SIRUS, hanya baca). Password Orthanc
+>   tidak pernah sampai ke browser.
+> - ACSN order = `radnum_no`, hanya format `R-YYMMDD-NNNNN` (`NomorRadiologi::untukAcsn()`). Nomor lama 1-3 digit
+>   berulang di banyak pasien, jadi tidak dikirim.
+> - Status **Masuk SATUSEHAT** (`StudiService::cekSatuSehat`, otomatis lewat `pacs:cek-satusehat`): ImagingStudy ada, diperbarui
+>   sesudah kiriman terakhir, dan jumlah berkas di SATUSEHAT lengkap. Router mengirim berkas belakangan, tiap 6 menit.
+> - `ImagingStudy` hanya dibuat DICOM Router. Pengirim lama di `Radiologi{Rj,Ugd,Ri}` dimatikan 2026-12-22, jadi foto/PDF
+>   unggahan tidak lagi diangkat ke Orthanc saat kirim SATUSEHAT. Bagian 5 dan 5b di bawah tinggal catatan sejarah.
+> - `organization_id` di `router.conf` harus sama dengan milik SIRUS; label ACSN memuat kode itu.
+
 Terkait: `docs/radiologi-modul.md` (modul radiologi yang sekarang, berbasis unggah PDF),
 `docs/satusehat-api.md` (§ImagingStudy).
 

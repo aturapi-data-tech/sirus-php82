@@ -3,29 +3,28 @@
 namespace App\Services\SatuSehat\Kirim\Rj;
 
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
-// │ Peta        : 4. Penunjang → ServiceRequest → Observation → DiagnosticReport → ImagingStudy (radiologi)
+// │ Peta        : 4. Penunjang → ServiceRequest → Observation → DiagnosticReport (radiologi)
 // │ Jalur       : RJ
-// │ Arah data   : rstxn_rjrads (rad_dtl, waktu_entry, tgl_bacaan, hasil_bacaan, radnum_no, rad_upload_pdf_foto,
-// │               study_uid) + rsmst_radiologis (rad_desc, loinc_code) — DB, bukan JSON EMR.
-// │               Berkas foto/PDF → PACS Orthanc (OrthancTrait::prosesOrthanc) → StudyInstanceUID.
+// │ Arah data   : rstxn_rjrads (rad_dtl, waktu_entry, tgl_bacaan, hasil_bacaan, radnum_no)
+// │               + rsmst_radiologis (rad_desc, loinc_code) — DB, bukan JSON EMR.
 // │ Menunjuk ke : Patient · Encounter · Practitioner (pengirim) · PJ Radiologi (performer SR)
 // │               · pelaksana bacaan = dr_radiologi_id (kode; dr_radiologi = nama, TTD-E perwakilan) → dokter poli (performer Obs/DR)
 // │ Urutan kirim: sesudah lab
 // │ Simpan key  : satusehat.radServiceRequestIds · radObservationIds · radDiagnosticReportIds · radImagingStudyIds
 // │               · radKirim (indeks per order `rad-{rjNo}-{radDtl}` → sr/obs/dr/is, lihat PenunjangKirimTrait)
 // │ Dipakai oleh: kartu umum (modal SATUSEHAT RJ)
-// │ Koreksi/batal: hanya order ber-TTD-E (dr_radiologi_id) yang dikirim. radKirim.{order}.sidik (bacaan, LOINC,
+// │ Koreksi/batal: hanya laporan ber-TTD-E (dr_radiologi_id) yang dikirim. radKirim.{order}.sidik (bacaan, LOINC,
 // │               dokter radiolog) → Buka Kunci lalu TTD-E ulang dengan isi berubah = PUT Observation & DR 'corrected'.
 // │               Batalkan Order (baris dihapus) sesudah terkirim → DR/Obs 'entered-in-error', SR 'revoked';
 // │               ImagingStudy dibiarkan (status batal ditolak validator, RuleNumber 10151). Uji staging 2026-12-19.
-// │ Catatan     : master tanpa LOINC → kode generik 18748-4 (Diagnostic imaging study). ImagingStudy hanya bila
-// │               foto sudah diupload DAN radnum_no ada. radImagingStudyIds baru ditulis begitu ada ImagingStudy.
+// │ Catatan     : master tanpa LOINC → kode generik 18748-4 (Diagnostic imaging study).
+// │ Dua tahap   : (2026-12-21) order dibuat → SR + ACSN saja; TTD-E → Observation, DiagnosticReport.
+// │ ImagingStudy: dibuat DICOM Router dari gambar asli (menu PACS), bukan di sini — kalau keduanya mengirim, satu
+// │               studi tercatat dua kali dan tidak bisa dibatalkan. radImagingStudyIds lama dibiarkan.
 // └─────────────────────────────────────────────────────────────────────────
 
 use App\Http\Traits\SATUSEHAT\DiagnosticReportTrait;
-use App\Http\Traits\SATUSEHAT\ImagingStudyTrait;
 use App\Http\Traits\SATUSEHAT\ObservationTrait;
-use App\Http\Traits\SATUSEHAT\OrthancTrait;
 use App\Http\Traits\SATUSEHAT\PenunjangKirimTrait;
 use App\Http\Traits\SATUSEHAT\ServiceRequestTrait;
 use App\Services\SatuSehat\HasilKirim;
@@ -33,6 +32,7 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
+use App\Support\NomorRadiologi;
 use App\Support\OracleLob;
 use App\Support\PenanggungJawabPenunjang;
 use Illuminate\Support\Collection;
@@ -40,7 +40,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Order radiologi RJ. Kiriman ulang MENYUSUL yang bolong lewat indeks `radKirim`:
- *  - order yang bagian wajibnya (sr, dr, + is bila ada foto) sudah ada dilewati tanpa memanggil API;
+ *  - order yang bagian wajibnya (sr, dr) sudah ada dilewati tanpa memanggil API;
  *  - record lama (array datar terisi, indeks belum ada) dipulihkan sekali lewat identifier; yang tak ketemu
  *    TIDAK dikirim ulang (POST ulang pasti ditolak duplikat 20002);
  *  - Observation dibuat hanya bersama DiagnosticReport baru (tak ber-identifier → tak bisa dipulihkan).
@@ -48,7 +48,7 @@ use Illuminate\Support\Facades\DB;
  */
 class RadiologiRj extends LangkahKirim
 {
-    use ServiceRequestTrait, DiagnosticReportTrait, ObservationTrait, ImagingStudyTrait, OrthancTrait, PenunjangKirimTrait;
+    use ServiceRequestTrait, DiagnosticReportTrait, ObservationTrait, PenunjangKirimTrait;
 
     private const KEY_ID_LIST = ['radServiceRequestIds', 'radObservationIds', 'radDiagnosticReportIds'];
 
@@ -66,7 +66,7 @@ class RadiologiRj extends LangkahKirim
 
     public function keterangan(): string
     {
-        return 'Permintaan, hasil bacaan, dan foto (kalau ada).';
+        return 'Permintaan dan hasil bacaan. Gambar dikirim lewat menu PACS.';
     }
 
     /** Ber-sidik per order (koreksi bacaan/dokter = PUT); kartu kuning menghitung order yang akan dikirim/dikoreksi. */
@@ -96,19 +96,14 @@ class RadiologiRj extends LangkahKirim
         // Cadangan waktu order yang jam entrinya kosong.
         $waktuKunjungan = $this->sumberDataRj->tanggal((string) ($dataKunjunganRj['rjDate'] ?? ''), 'Tanggal kunjungan (rj_date)')->toIso8601String();
 
-        // Semua baris order kunjungan (penentu order yang DIHAPUS lewat Batalkan Order) — yang dikirim hanya
-        // yang sudah TTD-E (dr_radiologi_id terisi); draft bacaan belum boleh sampai SATUSEHAT.
+        // Order dikirim begitu dibuat (ServiceRequest + ACSN), supaya DICOM Router menemukannya saat gambar dikirim.
+        // Observation & DiagnosticReport menyusul sesudah TTD-E (dr_radiologi_id); draft bacaan belum boleh sampai SATUSEHAT.
         $orderSemuaList = $this->orderRadiologi($noKunjungan);
-        $orderList = $orderSemuaList->filter(fn($orderRadiologi) => trim((string) ($orderRadiologi->dr_radiologi_id ?? '')) !== '')->values();
-        $noRm = $dataKunjunganRj['regNo'] ?? '';
-        $namaPasien = $dataKunjunganRj['regName'] ?? '';
 
         $idResourceRadiologiPerKey = [];
         foreach (self::KEY_ID_LIST as $keyIdList) {
             $idResourceRadiologiPerKey[$keyIdList] = $konteks->satuSehat($keyIdList, []);
         }
-        // radImagingStudyIds sengaja tidak diinisialisasi: key baru muncul begitu ImagingStudy pertama terbentuk.
-        $imagingStudyIdList = $konteks->satuSehat('radImagingStudyIds');
 
         // Indeks per order — penentu order mana yang masih bolong. Lihat PenunjangKirimTrait.
         $sistemServiceRequest = "http://sys-ids.kemkes.go.id/servicerequest/{$organizationId}";
@@ -122,21 +117,17 @@ class RadiologiRj extends LangkahKirim
 
         // Order yang barisnya sudah DIHAPUS (Batalkan Order) padahal pernah terkirim → dicabut dari SATUSEHAT.
         $orderBatalList = $this->orderBatalTerkirim($noKunjungan, $indeksKirimRadiologi, $orderSemuaList);
-        if ($orderList->isEmpty() && $orderBatalList === []) {
-            $entriAktifList = collect($indeksKirimRadiologi)->filter(fn($entriKirimOrderRadiologi, $kunciIndeksRadiologi) => str_starts_with((string) $kunciIndeksRadiologi, "rad-{$noKunjungan}-")
-                && empty(((array) $entriKirimOrderRadiologi)['dibatalkan']) && filled(((array) $entriKirimOrderRadiologi)['dr'] ?? null));
-            if ($entriAktifList->isNotEmpty()) {
-                return HasilKirim::sudahTerkirim('Radiologi sudah pernah dikirim — order yang dibuka kuncinya menunggu TTD-E ulang.');
-            }
+        if ($orderSemuaList->isEmpty() && $orderBatalList === []) {
             if (collect($indeksKirimRadiologi)->contains(fn($entriKirimOrderRadiologi) => !empty(((array) $entriKirimOrderRadiologi)['dibatalkan']))) {
                 return HasilKirim::sudahTerkirim('Order radiologi kunjungan ini sudah dibatalkan di SATUSEHAT.');
             }
-            throw new \DomainException($orderSemuaList->isEmpty()
-                ? 'Tidak ada order radiologi untuk dikirim.'
-                : 'Belum ada bacaan radiologi yang di-TTD-E untuk dikirim.');
+
+            // Bisa terjadi bila order dibatalkan sebelum antreannya sempat jalan — bukan kekurangan data.
+            return HasilKirim::dilewati('Tidak ada order radiologi untuk dikirim.');
         }
 
         $orderBaru = 0;           // order yang benar-benar dikirim putaran ini
+        $menungguBacaan = 0;      // order yang sudah di SATUSEHAT tapi bacaannya belum TTD-E
         $jumlahDisusul = 0;             // order lama yang bagian bolongnya baru dilengkapi sekarang
         $jumlahTuntas = 0;              // order yang memang sudah lengkap — dilewati tanpa memanggil API
         $gagalServiceRequest = 0; // ServiceRequest tak terbentuk → order ini tak bisa dilanjut
@@ -184,7 +175,7 @@ class RadiologiRj extends LangkahKirim
                 $dibatalkan++;
             }
 
-            foreach ($orderList as $orderRadiologi) {
+            foreach ($orderSemuaList as $orderRadiologi) {
                 $nomorDetail = trim((string) ($orderRadiologi->rad_dtl ?? ''));
                 $deskripsi = trim((string) ($orderRadiologi->rad_desc ?? 'Pemeriksaan Radiologi'));
                 $kunciOrder = "rad-{$noKunjungan}-{$nomorDetail}";
@@ -206,11 +197,8 @@ class RadiologiRj extends LangkahKirim
                 }
                 $namaPemeriksaan = $namaLoinc ?: $deskripsi;
 
-                // ImagingStudy hanya relevan kalau fotonya memang sudah ada.
-                $berkasFoto = $orderRadiologi->rad_upload_pdf_foto ?? '';
                 $nomorRadiologi = $orderRadiologi->radnum_no ?? '';
-                $adaFoto = filled($berkasFoto) && filled($nomorRadiologi);
-                $bagianWajib = $adaFoto ? ['sr', 'dr', 'is'] : ['sr', 'dr'];
+                $sudahTtd = trim((string) ($orderRadiologi->dr_radiologi_id ?? '')) !== '';
 
                 // Record lama belum punya indeks — pulihkan id yang SUDAH ada di SATUSEHAT lewat identifier.
                 if ($pulihkan) {
@@ -218,17 +206,20 @@ class RadiologiRj extends LangkahKirim
                     $this->catatKirim($indeksKirimRadiologi, $kunciOrder, 'dr',
                         $this->cariIdLewatIdentifier('DiagnosticReport', $sistemDiagnosticReport, $kunciOrder)
                         ?? $this->cariIdLewatIdentifier('DiagnosticReport', $sistemDiagnosticReportLama, $kunciOrder));
-                    if ($adaFoto) {
-                        $uidTersimpan = trim((string) ($orderRadiologi->study_uid ?? '')) ?: $this->uidStudi($kunciOrder);
-                        $this->catatKirim($indeksKirimRadiologi, $kunciOrder, 'is', $this->cariIdLewatIdentifier('ImagingStudy', 'urn:dicom:uid', 'urn:oid:' . $uidTersimpan));
-                    }
+                }
+
+                // Belum TTD-E (atau dibuka kuncinya) & ordernya sudah ada → tak ada yang dikirim. Sidik JANGAN disentuh:
+                // bacaan yang berubah harus tetap terbaca sebagai koreksi sesudah TTD-E ulang.
+                if (!$sudahTtd && filled($this->idKirim($indeksKirimRadiologi, $kunciOrder, 'sr'))) {
+                    $menungguBacaan++;
+                    continue;
                 }
 
                 // KOREKSI: sidik isi bacaan saat terakhir dikirim. Order lengkap yang sidiknya sama → dilewati;
                 // order lama tanpa sidik → sidiknya dicatat sebagai patokan, TANPA PUT.
                 $sidikSekarang = $this->sidik($this->isiSidikOrder($orderRadiologi));
                 $sidikOrderRadiologiTerkirim = $indeksKirimRadiologi[$kunciOrder]['sidik'] ?? null;
-                if ($this->orderTuntas($indeksKirimRadiologi, $kunciOrder, $bagianWajib) && ($sidikOrderRadiologiTerkirim === null || $sidikOrderRadiologiTerkirim === $sidikSekarang)) {
+                if ($this->orderTuntas($indeksKirimRadiologi, $kunciOrder, ['sr', 'dr']) && ($sidikOrderRadiologiTerkirim === null || $sidikOrderRadiologiTerkirim === $sidikSekarang)) {
                     $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;
                     $jumlahTuntas++;
                     continue;
@@ -252,7 +243,9 @@ class RadiologiRj extends LangkahKirim
                 if (empty($serviceRequestId)) {
                     $serviceRequest = $this->postServiceRequest([
                         'identifier' => ['system' => $sistemServiceRequest, 'value' => $kunciOrder],
-                        'status' => 'active', 'intent' => 'original-order', 'priority' => 'routine',
+                        'acsn' => NomorRadiologi::untukAcsn($nomorRadiologi),
+                        'status' => 'active', 'intent' => 'original-order',
+                        'priority' => trim((string) ($orderRadiologi->cito_status ?? '')) === '1' ? 'stat' : 'routine',   // CITO = didahulukan
                         'category' => ['system' => 'http://snomed.info/sct', 'code' => '363679005', 'display' => 'Imaging'],
                         'code' => ['system' => 'http://loinc.org', 'code' => $kodeLoinc, 'display' => $namaPemeriksaan],
                         'subject' => "Patient/{$ihsPasien}", 'encounter' => "Encounter/{$encounterId}",
@@ -268,6 +261,13 @@ class RadiologiRj extends LangkahKirim
                     }
                     $idResourceRadiologiPerKey['radServiceRequestIds'][] = $serviceRequestId;
                     $this->catatKirim($indeksKirimRadiologi, $kunciOrder, 'sr', $serviceRequestId);
+                }
+
+                // Belum TTD-E → cukup ordernya dulu; laporan menyusul lewat pemicu TTD-E.
+                if (!$sudahTtd) {
+                    $orderBaru++;
+                    $menungguBacaan++;
+                    continue;
                 }
 
                 // Bacaan dokter radiologi (HTML) — kosong → teks pengganti (hasil di lampiran PDF).
@@ -339,42 +339,6 @@ class RadiologiRj extends LangkahKirim
                     $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;   // record lama: patokan, tanpa PUT
                 }
 
-                // 3) ImagingStudy — kirim kalau ada file foto/PDF yang sudah diupload.
-                if ($adaFoto && empty($this->idKirim($indeksKirimRadiologi, $kunciOrder, 'is'))) {
-                    $modalitas = $this->modalitasDariDeskripsi($deskripsi);
-                    $studyUid = $this->prosesOrthanc(
-                        'rstxn_rjrads',
-                        ['rj_no' => $noKunjungan, 'rad_dtl' => $nomorDetail],
-                        [
-                            'radnum_no' => $nomorRadiologi,
-                            'rad_upload_pdf_foto' => $berkasFoto,
-                            'rad_desc' => $deskripsi,
-                            'reg_no' => $noRm,
-                            'reg_name' => $namaPasien,
-                            'modality' => $modalitas['code'],
-                        ]
-                    );
-                    $imagingStudy = $this->postImagingStudy([
-                        'kunci' => $kunciOrder,
-                        'studyUid' => $studyUid,
-                        'patientId' => $ihsPasien,
-                        'encounterId' => $encounterId,
-                        'started' => $waktuOrder,
-                        'modalityCode' => $modalitas['code'],
-                        'modalityDisplay' => $modalitas['display'],
-                        'procedureCode' => $kodeLoinc,
-                        'procedureDisplay' => $namaPemeriksaan,
-                        'referrerId' => $ihsDokter,
-                        'basedOn' => $serviceRequestId,
-                        'description' => $deskripsi,
-                    ]);
-                    if (!empty($imagingStudy['id'])) {
-                        $imagingStudyIdList = $imagingStudyIdList ?? [];
-                        $imagingStudyIdList[] = $imagingStudy['id'];
-                        $this->catatKirim($indeksKirimRadiologi, $kunciOrder, 'is', $imagingStudy['id']);
-                    }
-                }
-
                 if ($orderDikoreksi) {
                     $dikoreksi++;
                 } else {
@@ -385,7 +349,7 @@ class RadiologiRj extends LangkahKirim
             // Simpan dulu yang sudah TERLANJUR terbentuk di SATUSEHAT (indeks per order ikut) sebelum galat
             // dilempar ke MesinKirim. Kegagalan menyimpan tidak boleh menutupi galat aslinya.
             try {
-                $konteks->simpan($this->nilaiSimpan($idResourceRadiologiPerKey, $imagingStudyIdList, $indeksKirimRadiologi));
+                $konteks->simpan($this->nilaiSimpan($idResourceRadiologiPerKey, $indeksKirimRadiologi));
             } catch (\Throwable) {
             }
             throw $exception;
@@ -396,7 +360,7 @@ class RadiologiRj extends LangkahKirim
         }
 
         // Selalu disimpan (indeks juga) — record lama tak perlu dipulihkan lagi.
-        $konteks->simpan($this->nilaiSimpan($idResourceRadiologiPerKey, $imagingStudyIdList, $indeksKirimRadiologi));
+        $konteks->simpan($this->nilaiSimpan($idResourceRadiologiPerKey, $indeksKirimRadiologi));
 
         $catatanBatal = $dibatalkan > 0 ? "{$dibatalkan} order radiologi dibatalkan di SATUSEHAT" : '';
         if ($orderBaru === 0 && $jumlahDisusul === 0 && $dikoreksi === 0 && $gagalServiceRequest === 0 && $dibatalkan > 0) {
@@ -404,7 +368,9 @@ class RadiologiRj extends LangkahKirim
         }
         // Tak ada yang dikerjakan DAN tak ada yang gagal → memang semuanya sudah pernah dikirim.
         if ($orderBaru === 0 && $jumlahDisusul === 0 && $dikoreksi === 0 && $gagalServiceRequest === 0) {
-            return HasilKirim::sudahTerkirim('Radiologi sudah pernah dikirim.');
+            return HasilKirim::sudahTerkirim($menungguBacaan > 0
+                ? "Order radiologi sudah terkirim — {$menungguBacaan} menunggu bacaan di-TTD-E."
+                : 'Radiologi sudah pernah dikirim.');
         }
 
         if (empty($idResourceRadiologiPerKey['radServiceRequestIds'])) {
@@ -413,15 +379,14 @@ class RadiologiRj extends LangkahKirim
 
         $jumlahOrder = count($idResourceRadiologiPerKey['radServiceRequestIds']);
         $jumlahLaporan = count($idResourceRadiologiPerKey['radDiagnosticReportIds']);
-        $jumlahImagingStudy = count($imagingStudyIdList ?? []);
-        $catatanImagingStudy = $jumlahImagingStudy > 0 ? ", {$jumlahImagingStudy} ImagingStudy" : ' (ImagingStudy dilewati — belum ada foto)';
         $catatanDisusul = $jumlahDisusul > 0 ? " — {$jumlahDisusul} order lama dilengkapi" : '';
         $catatanTuntas = $jumlahTuntas > 0 ? ", {$jumlahTuntas} sudah lengkap dilewati" : '';
         $catatanGagal = $gagalServiceRequest > 0 ? ", {$gagalServiceRequest} order GAGAL (ServiceRequest tak terbentuk)" : '';
         $catatanTakTerpetakan = $takTerpetakan > 0 ? ", {$takTerpetakan} order lama tak terpetakan (dilewati)" : '';
         $catatanKoreksi = $dikoreksi > 0 ? " — {$dikoreksi} order dikoreksi (bacaan/dokter radiolog berubah)" : '';
         $pesanHasilKirimRadiologi = "Radiologi terkirim: {$jumlahOrder} order, {$jumlahLaporan} laporan"
-            . "{$catatanImagingStudy}{$catatanDisusul}{$catatanKoreksi}{$catatanTuntas}{$catatanGagal}{$catatanTakTerpetakan}"
+            . "{$catatanDisusul}{$catatanKoreksi}{$catatanTuntas}{$catatanGagal}{$catatanTakTerpetakan}"
+            . ($menungguBacaan > 0 ? " — {$menungguBacaan} order menunggu bacaan di-TTD-E" : '')
             . ($catatanBatal !== '' ? " — {$catatanBatal}" : '') . '.';
 
         return $gagalServiceRequest > 0 ? HasilKirim::peringatan($pesanHasilKirimRadiologi) : HasilKirim::sukses($pesanHasilKirimRadiologi);
@@ -430,7 +395,7 @@ class RadiologiRj extends LangkahKirim
     /** Order radiologi yang AKAN dikirim, dari tabel & kolom yang SAMA dengan kirim(). */
     public function teksPratinjauKosong(): string
     {
-        return 'Belum ada order radiologi untuk kunjungan ini — Kirim akan ditolak.';
+        return 'Belum ada order radiologi untuk kunjungan ini — tidak ada yang dikirim.';
     }
 
     public function pratinjau(KonteksKirim $konteks): array
@@ -447,7 +412,7 @@ class RadiologiRj extends LangkahKirim
                 'label' => 'Pemeriksaan ' . $orderRadiologi->urutan,
                 'nilai' => (string) ($orderRadiologi->rad_desc ?? '-'),
                 'ket' => 'kode ' . ($orderRadiologi->rad_id ?? '-')
-                    . (trim((string) ($orderRadiologi->dr_radiologi_id ?? '')) === '' ? ' — belum TTD-E, tidak dikirim' : ''),
+                    . (trim((string) ($orderRadiologi->dr_radiologi_id ?? '')) === '' ? ' — belum TTD-E, hanya ordernya yang dikirim' : ''),
             ];
         }
 
@@ -458,11 +423,14 @@ class RadiologiRj extends LangkahKirim
     {
         $jumlahLaporan = count($konteks->satuSehat('radDiagnosticReportIds', []));
 
+        $jumlahOrder = count((array) $konteks->satuSehat('radServiceRequestIds', []));
+
         return new KeadaanKartu(
             terkirim: $jumlahLaporan > 0,
             bisaDikirim: (bool) $konteks->satuSehat('encounterId'),
             labelTombol: $jumlahLaporan > 0 ? 'Terkirim' : 'Kirim',
-            catatanList: $jumlahLaporan > 0 ? [KeadaanKartu::catatan("{$jumlahLaporan} laporan terkirim", 'sukses')] : [],
+            catatanList: $jumlahLaporan > 0 ? [KeadaanKartu::catatan("{$jumlahLaporan} laporan terkirim", 'sukses')]
+                : ($jumlahOrder > 0 ? [KeadaanKartu::catatan("{$jumlahOrder} order terkirim, laporan menunggu TTD-E", 'biasa')] : []),
         );
     }
 
@@ -487,7 +455,7 @@ class RadiologiRj extends LangkahKirim
         return DB::table('rstxn_rjrads as a')
             ->leftJoin('rsmst_radiologis as m', 'a.rad_id', '=', 'm.rad_id')
             ->where('a.rj_no', $noKunjungan)
-            ->select('a.rad_dtl', 'a.rad_id', 'm.rad_desc', 'm.loinc_code', 'm.loinc_display', 'a.radnum_no', 'a.rad_upload_pdf_foto', 'a.study_uid', 'a.hasil_bacaan', 'a.waktu_entry', 'a.tgl_bacaan', 'a.dr_radiologi', 'a.dr_radiologi_id')
+            ->select('a.rad_dtl', 'a.rad_id', 'm.rad_desc', 'm.loinc_code', 'm.loinc_display', 'a.radnum_no', 'a.hasil_bacaan', 'a.waktu_entry', 'a.cito_status', 'a.tgl_bacaan', 'a.dr_radiologi', 'a.dr_radiologi_id')
             ->get();
     }
 
@@ -564,6 +532,8 @@ class RadiologiRj extends LangkahKirim
             if (blank($entriKirimOrderRadiologi['dr'] ?? null)) {
                 if ($sudahTtd) {
                     $statusList[$nomorDetail] = ['kode' => 'belum', 'label' => 'Belum terkirim', 'keterangan' => 'Sudah TTD-E, laporan radiologi belum ada di SATUSEHAT.'];
+                } elseif (filled($entriKirimOrderRadiologi['sr'] ?? null)) {
+                    $statusList[$nomorDetail] = ['kode' => 'menungguTtd', 'label' => 'Order terkirim', 'keterangan' => 'Order sudah di SATUSEHAT; laporan menyusul sesudah TTD-E.'];
                 }
                 continue;
             }
@@ -614,12 +584,10 @@ class RadiologiRj extends LangkahKirim
 
     // ───────────────────────────────────────── bantuan ─────────────────────────────────────────
 
-    /** Key yang disimpan; radImagingStudyIds hanya bila sudah pernah ada (sama dengan kartu lama). */
-    private function nilaiSimpan(array $idResourceRadiologiPerKey, ?array $imagingStudyIdList, array $indeksKirimRadiologi): array
+    /** Key yang disimpan. radImagingStudyIds lama tidak ikut ditulis, jadi nilainya tetap seperti semula. */
+    private function nilaiSimpan(array $idResourceRadiologiPerKey, array $indeksKirimRadiologi): array
     {
-        return $idResourceRadiologiPerKey
-            + ($imagingStudyIdList === null ? [] : ['radImagingStudyIds' => $imagingStudyIdList])
-            + ['radKirim' => $indeksKirimRadiologi];
+        return $idResourceRadiologiPerKey + ['radKirim' => $indeksKirimRadiologi];
     }
 
     /** Bentuk node `satusehat` yang dibaca alat bantu PenunjangKirimTrait (indeks + array datar). */

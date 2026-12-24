@@ -24,6 +24,14 @@
                 Radiologi
             </x-tab>
 
+            <x-tab variant="underline" active-expr="activeTab === 'alat'"
+                x-on:click="activeTab = 'alat'" class="inline-flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Pemeriksaan Alat
+            </x-tab>
+
             <x-tab variant="underline" active-expr="activeTab === 'upload'"
                 x-on:click="activeTab = 'upload'" class="inline-flex items-center gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -58,6 +66,12 @@
     <div x-show="activeTab === 'radiologi'" x-cloak>
         <livewire:pages::components.rekam-medis.penunjang.radiologi-display.radiologi-display :regNo="$regNoPasien"
             wire:key="emr-rj.radiologi-display-{{ $regNoPasien ?: 'new' }}" />
+    </div>
+
+    {{-- USG / echo / EKG yang dikerjakan & dibaca dokter poli (nomor A1001) — riwayat lintas kunjungan RJ --}}
+    <div x-show="activeTab === 'alat'" x-cloak>
+        <livewire:pages::components.rekam-medis.penunjang.pemeriksaan-alat-display.pemeriksaan-alat-display
+            :regNo="$regNoPasien" wire:key="emr-rj.pemeriksaan-alat-display-{{ $regNoPasien ?: 'new' }}" />
     </div>
 
     <div x-show="activeTab === 'upload'" x-cloak>

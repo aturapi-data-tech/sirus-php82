@@ -76,7 +76,7 @@ new class extends Component {
     private function rentangBulan(): array
     {
         try {
-            $awalBulan = Carbon::createFromFormat('m/Y', trim($this->filterBulan))->startOfMonth();
+            $awalBulan = Carbon::createFromFormat('!m/Y', trim($this->filterBulan))->startOfMonth();
         } catch (\Exception $e) {
             $awalBulan = Carbon::now()->startOfMonth();
         }

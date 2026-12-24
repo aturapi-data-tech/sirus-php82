@@ -183,15 +183,15 @@
                             <table class="ds-table">
                                 <thead><tr><th>Bagian</th><th>Sekarang</th><th>Seharusnya</th></tr></thead>
                                 <tbody>
-                                    <tr><td class="ds-td-strong">SR identifier</td><td class="ds-body-sm">hanya <span class="ds-code">servicerequest/{org}</span></td><td class="ds-body-sm">+ identifier ACSN &mdash; tanpa ini router tak menemukan order</td></tr>
-                                    <tr><td class="ds-td-strong">Waktu kirim SR</td><td class="ds-body-sm">saat tombol Kirim (sesudah hasil)</td><td class="ds-body-sm">saat order dibuat</td></tr>
-                                    <tr><td class="ds-td-strong">ImagingStudy</td><td class="ds-body-sm">SIRUS POST sendiri bila ada foto; UID turunan <span class="ds-code">uidStudi()</span> bila Orthanc tak ketemu</td><td class="ds-body-sm">dibuat router &mdash; SIRUS berhenti mengirim (dipagari saklar selama transisi)</td></tr>
+                                    <tr><td class="ds-td-strong">SR identifier</td><td class="ds-body-sm"><span class="ds-code">servicerequest/{org}</span> + ACSN (nomor format baru)</td><td class="ds-body-sm">sudah sesuai</td></tr>
+                                    <tr><td class="ds-td-strong">Waktu kirim SR</td><td class="ds-body-sm">saat order dibuat</td><td class="ds-body-sm">sudah sesuai</td></tr>
+                                    <tr><td class="ds-td-strong">ImagingStudy</td><td class="ds-body-sm">dibuat router; SIRUS berhenti mengirim sejak 22/12/2026</td><td class="ds-body-sm">sudah sesuai</td></tr>
                                     <tr><td class="ds-td-strong">Observation</td><td class="ds-body-sm"><span class="ds-code">valueString</span> &ldquo;Lihat hasil pada lampiran radiologi&rdquo;, tanpa basedOn/derivedFrom</td><td class="ds-body-sm">bacaan radiolog, <span class="ds-code">basedOn</span> SR, <span class="ds-code">derivedFrom</span> ImagingStudy</td></tr>
                                     <tr><td class="ds-td-strong">Performer Obs/DR</td><td class="ds-body-sm">dokter pengirim (DPJP)</td><td class="ds-body-sm">dokter radiologi</td></tr>
                                     <tr><td class="ds-td-strong">DiagnosticReport</td><td class="ds-body-sm"><span class="ds-code">final</span> walau belum ada bacaan; tanpa <span class="ds-code">conclusion</span> &amp; <span class="ds-code">imagingStudy</span></td><td class="ds-body-sm">dikirim hanya bila bacaan ada; conclusion + ref ImagingStudy</td></tr>
                                     <tr><td class="ds-td-strong">Waktu</td><td class="ds-body-sm">order = <span class="ds-code">waktu_entry</span> (RI cadangan <span class="ds-code">rirad_date</span>) → tgl kunjungan/masuk; hasil = <span class="ds-code">tgl_bacaan</span> → jam order (sejak 2026-10-28)</td><td class="ds-body-sm">waktu order (<span class="ds-code">rirad_date</span> / <span class="ds-code">waktu_entry</span>) &amp; waktu bacaan</td></tr>
                                     <tr><td class="ds-td-strong">Kode tanpa LOINC</td><td class="ds-body-sm">fallback senyap <span class="ds-code">18748-4</span> (RI 1.896 order, UGD 12, RJ 0)</td><td class="ds-body-sm">kode nasional <span class="ds-code">X</span>+6 digit, system <span class="ds-code">http://terminology.kemkes.go.id/CodeSystem/examination</span></td></tr>
-                                    <tr><td class="ds-td-strong">Prioritas &amp; indikasi</td><td class="ds-body-sm">selalu <span class="ds-code">routine</span>; <span class="ds-code">reasonCode</span> tak dikirim</td><td class="ds-body-sm"><span class="ds-code">cito_status</span> &rarr; <span class="ds-code">stat</span>; <span class="ds-code">klinis_desc</span> &rarr; <span class="ds-code">reasonCode</span></td></tr>
+                                    <tr><td class="ds-td-strong">Prioritas &amp; indikasi</td><td class="ds-body-sm"><span class="ds-code">cito_status</span> 1 &rarr; <span class="ds-code">stat</span>, selain itu <span class="ds-code">routine</span>; <span class="ds-code">reasonCode</span> tak dikirim</td><td class="ds-body-sm"><span class="ds-code">klinis_desc</span> &rarr; <span class="ds-code">reasonCode</span></td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -280,12 +280,12 @@ ORTHANC_PASSWORD=&lt;password&gt;</pre>
                         </div>
 
                         {{-- ImagingStudyTrait --}}
-                        <h2 class="ds-title-lg mb-3">ImagingStudyTrait &mdash; hanya masa transisi</h2>
+                        <h2 class="ds-title-lg mb-3">ImagingStudyTrait &mdash; tidak dipakai lagi</h2>
                         <p class="ds-body-md mb-3" style="max-width:62ch">
                             <span class="ds-code">App\Http\Traits\SATUSEHAT\ImagingStudyTrait</span> lolos uji staging
                             (<span class="ds-code">ImagingStudy/16744a38-...</span>, validator tak menuntut UID asli). Namun dalam
-                            arsitektur baru ImagingStudy adalah <strong>milik router</strong>. Begitu router terpasang, pengiriman dari
-                            SIRUS wajib dimatikan &mdash; kalau tidak, satu studi tercatat dua kali, salah satunya dengan UID turunan
+                            arsitektur baru ImagingStudy adalah <strong>milik router</strong>. Pengiriman dari
+                            SIRUS sudah dimatikan (22/12/2026) &mdash; bila dinyalakan lagi, satu studi tercatat dua kali, salah satunya dengan UID turunan
                             <span class="ds-code">2.25</span> yang tidak menunjuk gambar apa pun.
                         </p>
                         <div class="ds-card-dark mb-8" style="padding:0; overflow:hidden">
@@ -335,8 +335,8 @@ ORTHANC_PASSWORD=&lt;password&gt;</pre>
                                 <strong>1. Putuskan sumber Accession Number</strong> &mdash; <span class="ds-code">RADNUM_NO</span> dibereskan atau kolom sendiri.
                                 <br><strong>2. Pastikan system identifier ACSN</strong> dari Postman resmi.
                                 <br><strong>3. <span class="ds-code">ServiceRequestTrait</span> multi-identifier</strong> + tambah identifier ACSN di SR radiologi RJ/UGD/RI.
-                                <br><strong>4. SR dikirim saat order</strong>, bukan di tombol Kirim.
-                                <br><strong>5. Saklar matikan ImagingStudy SIRUS</strong> begitu router aktif.
+                                <br><strong>4. SR dikirim saat order</strong> &mdash; selesai 21/12/2026.
+                                <br><strong>5. ImagingStudy SIRUS dimatikan</strong> &mdash; selesai 22/12/2026.
                                 <br><strong>6. Obs/DR hanya bila bacaan ada</strong>; performer radiolog; <span class="ds-code">basedOn</span>, <span class="ds-code">derivedFrom</span>, <span class="ds-code">imagingStudy</span>, <span class="ds-code">conclusion</span>.
                                 <br><strong>7. Ganti fallback 18748-4</strong> ke kode nasional X, dan putuskan order &ldquo;kirim ke luar&rdquo;.
                                 <br><strong>8. RI: waktu dari <span class="ds-code">rirad_date</span></strong>, bukan tanggal masuk.

@@ -31,7 +31,7 @@ new class extends Component {
     private const URUTAN_KIRIM = [
         'encounter', 'kedatangan', 'condition', 'observation', 'head-to-toe', 'persalinan', 'bayi-baru-lahir', 'procedure', 'medication-request',
         'chief-complaint', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan',
-        'riwayat-perjalanan', 'allergy', 'medication-dispense', 'pemberian-obat', 'lab', 'radiologi', 'laporan-operasi',
+        'riwayat-perjalanan', 'allergy', 'medication-dispense', 'pemberian-obat', 'lab', 'radiologi', 'pemeriksaan-alat', 'laporan-operasi',
         'clinical-impression', 'penilaian', 'nyeri-kesadaran', 'status-psikologis', 'telaah-resep',
         'rencana-rawat', 'asuhan-keperawatan', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'perencanaan-pulang', 'kondisi-pulang', 'smpk',
     ];
@@ -45,7 +45,7 @@ new class extends Component {
         'encounter' => '1', 'kedatangan' => '2', 'condition' => '3', 'observation' => '4', 'head-to-toe' => '4b', 'persalinan' => '4c', 'bayi-baru-lahir' => '4d',
         'procedure' => '5', 'medication-request' => '6', 'chief-complaint' => '7', 'riwayat-penyakit' => '8',
         'riwayat-keluarga' => '9', 'riwayat-pengobatan' => '10', 'riwayat-perjalanan' => '11', 'allergy' => '12',
-        'medication-dispense' => '13', 'pemberian-obat' => '14', 'lab' => '15', 'radiologi' => '16', 'laporan-operasi' => '16b',
+        'medication-dispense' => '13', 'pemberian-obat' => '14', 'lab' => '15', 'radiologi' => '16', 'pemeriksaan-alat' => '16a', 'laporan-operasi' => '16b',
         'clinical-impression' => '17', 'penilaian' => '18', 'nyeri-kesadaran' => '19', 'status-psikologis' => '20',
         'telaah-resep' => '21', 'rencana-rawat' => '21b', 'asuhan-keperawatan' => '21c', 'rencana-tindak-lanjut' => '22', 'permintaan-rawat-inap' => '22b', 'perencanaan-pulang' => '23', 'kondisi-pulang' => '24', 'smpk' => '24b',
     ];

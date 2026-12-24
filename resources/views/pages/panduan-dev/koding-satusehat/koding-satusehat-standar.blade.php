@@ -87,7 +87,7 @@
                                     <tr><td class="ds-td-strong">ServiceRequest</td><td class="ds-body-sm">identifier <span class="ds-code">servicerequest/{org}</span> = <span class="ds-code">rad-{rjNo}-{rad_dtl}</span>; LOINC dari master, fallback <span class="ds-code">18748-4</span>; dikirim saat tombol Kirim</td><td class="ds-body-sm">+ identifier <strong>ACSN</strong>; dikirim saat order; kode nasional X bila tak ada LOINC</td></tr>
                                     <tr><td class="ds-td-strong">Observation</td><td class="ds-body-sm"><span class="ds-code">valueString</span> penunjuk lampiran</td><td class="ds-body-sm">bacaan radiolog, <span class="ds-code">basedOn</span> SR, <span class="ds-code">derivedFrom</span> ImagingStudy</td></tr>
                                     <tr><td class="ds-td-strong">DiagnosticReport</td><td class="ds-body-sm"><span class="ds-code">diagnostic/{org}/rad</span>, basedOn SR, result Obs; terkirim walau bacaan belum ada</td><td class="ds-body-sm">hanya bila bacaan ada; <span class="ds-code">conclusion</span>, <span class="ds-code">imagingStudy</span>, performer radiolog</td></tr>
-                                    <tr><td class="ds-td-strong">ImagingStudy</td><td class="ds-body-sm">dikirim SIRUS bila foto ada (UID Orthanc / turunan 2.25)</td><td class="ds-body-sm"><strong>dibuat DICOM Router</strong> &mdash; SIRUS berhenti mengirim</td></tr>
+                                    <tr><td class="ds-td-strong">ImagingStudy</td><td class="ds-body-sm"><strong>dibuat DICOM Router</strong></td><td class="ds-body-sm">sudah sesuai</td></tr>
                                 </tbody>
                             </table>
                         </div>

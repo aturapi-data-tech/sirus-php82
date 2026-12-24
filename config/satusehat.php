@@ -16,10 +16,12 @@ return [
     // Rekam Medis Nasional (SSRME).
     'ssrme_url' => env('SATUSEHAT_SSRME_URL', ''),
 
-    // Kirim OTOMATIS lewat antrean Redis + Horizon — SATU saklar untuk semua langkah (SATUSEHAT_QUEUE_REDIS, .env).
+    // Kirim OTOMATIS lewat antrean Redis + Horizon — SATU saklar untuk semua langkah. Diatur di Sistem > Pengaturan
+    // Integrasi > SATUSEHAT; .env SATUSEHAT_QUEUE_REDIS hanya cadangan sebelum grup itu disimpan.
     // true  = pemicu (mis. TaskId4 RJ) menaruh surat ke Redis, worker Horizon yang mengirim.
     // false = tidak ada antrean sama sekali (tak mencoba konek Redis); semua kirim lewat tombol manual di modal.
-    // Bawaan false: server tanpa Redis tetap aman. Sesudah mengubah .env: config:clear (bila di-cache) + horizon:terminate.
+    // Bawaan false: server tanpa Redis tetap aman. Diubah dari layar = langsung berlaku. Diubah di .env =
+    // config:clear (bila di-cache) + horizon:terminate.
     // Job selalu lewat koneksi `redis` (config/queue.php), sengaja tidak ikut QUEUE_CONNECTION (lokal = sync →
     // kirim jalan di dalam klik petugas dan membekukan layar).
     'antrean_redis' => (bool) env('SATUSEHAT_QUEUE_REDIS', false),

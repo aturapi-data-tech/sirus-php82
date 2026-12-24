@@ -693,6 +693,19 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/penunjang/radiologi/upload', 'pages::transaksi.penunjang.radiologi.upload-radiologi')
         ->name('penunjang.radiologi.upload');
 
+    // PACS: daftar studi + viewer OHIF lewat login SIRUS (password Orthanc tetap di server).
+    // Alamat viewer harus /ohif dan /dicom-web karena OHIF memakai path relatif itu.
+    Route::livewire('/penunjang/pacs/worklist', 'pages::transaksi.penunjang.pacs.worklist')
+        ->name('penunjang.pacs.worklist');
+    Route::livewire('/penunjang/pacs/studi', 'pages::transaksi.penunjang.pacs.daftar-studi')
+        ->name('penunjang.pacs.studi');
+    Route::get('/ohif/{path?}', [\App\Http\Controllers\ViewerPacsController::class, 'ohif'])
+        ->where('path', '[A-Za-z0-9._/@~-]*')
+        ->name('pacs.viewer');
+    Route::get('/dicom-web/{path}', [\App\Http\Controllers\ViewerPacsController::class, 'dicomWeb'])
+        ->where('path', 'studies(/[A-Za-z0-9._/-]*)?')
+        ->name('pacs.viewer.data');
+
     // ===========================================
     // TRANSAKSI PENUNJANG - KAMAR OPERASI
     // ===========================================
