@@ -493,6 +493,7 @@
                         <th class="ds-c">Jumlah</th>
                         <th>Dosis</th>
                         <th>Rute</th>
+                        <th>Cairan Masuk</th>
                         <th>Keterangan</th>
                         <th>Pemberi</th>
                     </tr>
@@ -512,12 +513,13 @@
                             <td class="ds-c">{{ $pemberian['jumlah'] ?? '-' }}</td>
                             <td>{{ $pemberian['dosis'] ?? '-' }}</td>
                             <td>{{ $pemberian['rute'] ?? '-' }}</td>
+                            <td class="whitespace-nowrap">{{ \App\Support\Options\CairanMasukOptions::ringkasan($pemberian) }}</td>
                             <td>{{ $pemberian['keterangan'] ?? '-' }}</td>
                             <td class="ds-td-meta">{{ $pemberian['pemeriksa'] ?? '-' }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="ds-c italic text-muted-soft">Belum ada pemberian obat / cairan / darah.</td>
+                            <td colspan="8" class="ds-c italic text-muted-soft">Belum ada pemberian obat / cairan / darah.</td>
                         </tr>
                     @endforelse
                 </tbody>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Traits\Dokumen;
 
+use App\Support\Options\CairanMasukOptions;
 use App\Support\Options\ObservasiIntensifOptions;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -101,8 +102,7 @@ trait MonitoringHarianTrait
 
         // Gambar kop memakai path berkas (kebutuhan dompdf) → diubah jadi URL untuk browser.
         $html = str_replace(public_path(), '', view(self::VIEW_CETAK, $dataCetak)->render());
-        $gayaLayar = '<style>body{width:1530px;margin:16px;background:#fff}.kaki{display:none}.halaman-baru{margin-top:36px}'
-            . '.baris-belum-ada td{background:#fff7ed}.belum-ada{display:inline;margin-left:6px;padding:1px 5px;border-radius:4px;background:#ffedd5;color:#9a3412;font-size:9px;font-weight:bold}</style>'
+        $gayaLayar = '<style>body{width:1530px;margin:16px;background:#fff}.kaki{display:none}.halaman-baru{margin-top:36px}</style>'
             . '<script>addEventListener("DOMContentLoaded",()=>{const pas=()=>{document.body.style.zoom=Math.max(0.8,innerWidth/1580)};pas();addEventListener("resize",pas)})</script>';
 
         return str_replace('</head>', $gayaLayar . '</head>', $html);
@@ -156,6 +156,9 @@ trait MonitoringHarianTrait
 
         $observasi = $dataKunjungan['observasi'] ?? [];
         $tandaVital = $this->entriDalamHari($observasi['observasiLanjutan']['tandaVital'] ?? [], 'waktuPemeriksaan', $mulai, $selesai);
+        $pemberianObatCairan = $this->entriDalamHari($observasi['obatDanCairan']['pemberianObatDanCairan'] ?? [], 'waktuPemberian', $mulai, $selesai);
+        $cairanMasuk = $this->susunCairanMasukCc($pemberianObatCairan);
+        $cairanKeluar = $this->susunCairanKeluar($this->entriDalamHari($observasi['pengeluaranCairan']['pengeluaranCairan'] ?? [], 'waktuPengeluaran', $mulai, $selesai));
 
         return [
             'judulUnit' => $this->judulUnit(),
@@ -168,10 +171,13 @@ trait MonitoringHarianTrait
             'barisTandaVital' => $this->susunTandaVital($tandaVital),
             'intensif' => $this->susunIntensif($tandaVital),
             'barisCairanMasuk' => $this->susunCairanMasuk($tandaVital),
-            'cairanKeluar' => $this->susunCairanKeluar($this->entriDalamHari($observasi['pengeluaranCairan']['pengeluaranCairan'] ?? [], 'waktuPengeluaran', $mulai, $selesai)),
+            'cairanMasuk' => $cairanMasuk,
+            'cairanKeluar' => $cairanKeluar,
+            'balance' => $this->hitungBalance($cairanMasuk['total'], $cairanKeluar['total']),
             'barisNyeri' => $this->susunNyeri($this->entriDalamHari($dataKunjungan['penilaian']['nyeri'] ?? [], 'tglPenilaian', $mulai, $selesai)),
             'oksigen' => $this->susunOksigen($observasi['pemakaianOksigen']['pemakaianOksigenData'] ?? [], $tandaVital, $mulai, $selesai, $this->waktuKeluar($dataKunjungan)),
-            'barisObat' => $this->susunObat($this->entriDalamHari($observasi['obatDanCairan']['pemberianObatDanCairan'] ?? [], 'waktuPemberian', $mulai, $selesai)),
+            // Oral / NGT bukan obat: hanya di baris cairan masuk.
+            'barisObat' => $this->susunObat(array_values(array_filter($pemberianObatCairan, fn(array $entri) => !in_array($entri['jenisPemberian'] ?? '', ['ORAL', 'NGT'], true)))),
         ];
     }
 
@@ -296,6 +302,77 @@ trait MonitoringHarianTrait
         }
 
         return $baris;
+    }
+
+    /**
+     * cc masuk dari Obat & Cairan per jam: Parenteral satu baris per nama cairan/darah (Koloid/Kristaloid), Oral dan
+     * NGT satu baris masing-masing, plus jumlah & kumulatif. Entri tanpa volume/jalur (data lama, tablet) dilewati.
+     */
+    private function susunCairanMasukCc(array $pemberianObatCairan): array
+    {
+        $barisParenteral = [];
+        $oral = [];
+        $ngt = [];
+        $jumlah = [];
+        foreach ($pemberianObatCairan as $entri) {
+            $jalur = CairanMasukOptions::jalurMasuk($entri);
+            if ($jalur === null) {
+                continue;
+            }
+            $volume = CairanMasukOptions::volumeMasuk($entri);
+            $kolom = $entri['_kolom'];
+            if ($jalur === 'PARENTERAL') {
+                $namaCairan = mb_strtoupper(trim((string) preg_replace('/\s+/', ' ', (string) ($entri['namaObatAtauJenisCairan'] ?? ''))));
+                if (($entri['jenisPemberian'] ?? '') === 'DARAH') {
+                    $namaCairan .= ' GOL. ' . ($entri['golonganDarah'] ?? '') . ($entri['rhesus'] ?? '');
+                }
+                $namaCairan = Str::limit($namaCairan !== '' ? $namaCairan : 'CAIRAN', 40);
+                $barisParenteral[$namaCairan][$kolom] = ($barisParenteral[$namaCairan][$kolom] ?? 0) + $volume;
+            }
+            if ($jalur === 'ORAL') {
+                $oral[$kolom] = ($oral[$kolom] ?? 0) + $volume;
+            }
+            if ($jalur === 'NGT') {
+                $ngt[$kolom] = ($ngt[$kolom] ?? 0) + $volume;
+            }
+            $jumlah[$kolom] = ($jumlah[$kolom] ?? 0) + $volume;
+        }
+
+        ksort($jumlah);
+        $kumulatif = [];
+        $total = 0;
+        foreach ($jumlah as $kolom => $volume) {
+            $total += $volume;
+            $kumulatif[$kolom] = $total;
+        }
+
+        return [
+            'barisParenteral' => $barisParenteral,
+            'oral' => $oral,
+            'ngt' => $ngt,
+            'jumlah' => $jumlah,
+            'kumulatif' => $kumulatif,
+            'total' => $jumlah ? $total : null,
+        ];
+    }
+
+    /**
+     * Balance cairan (tanpa IWL, mengikuti formulir kertas). Hari tanpa satu pun cc masuk = Input/Exces/Defisit kosong,
+     * supaya lembar tanggal lama tidak menampilkan defisit palsu sebesar seluruh output.
+     */
+    private function hitungBalance(?float $totalMasuk, ?float $totalKeluar): array
+    {
+        if ($totalMasuk === null) {
+            return ['input' => null, 'output' => $totalKeluar, 'exces' => null, 'defisit' => null];
+        }
+        $selisih = $totalMasuk - ($totalKeluar ?? 0);
+
+        return [
+            'input' => $totalMasuk,
+            'output' => $totalKeluar,
+            'exces' => $selisih > 0 ? $selisih : null,
+            'defisit' => $selisih < 0 ? -$selisih : null,
+        ];
     }
 
     /** Volume keluar per jenis per jam (dijumlahkan), plus jumlah & kumulatif. */

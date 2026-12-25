@@ -32,6 +32,7 @@ use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Support\Terminologi\C07ObservationLanjutanRi;
+use App\Support\Options\CairanMasukOptions;
 use Illuminate\Support\Facades\DB;
 
 /** Obat & cairan yang diberikan di UGD: satu MedicationAdministration per entri ber-KFA. */
@@ -236,7 +237,8 @@ class PemberianObatUgd extends LangkahKirim
     {
         return array_values(array_filter(
             (array) ($dataKunjunganUgd['observasi']['obatDanCairan']['pemberianObatDanCairan'] ?? []),
-            fn($entriObat) => ($entriObat['jenisPemberian'] ?? 'OBAT') !== 'DARAH',
+            // Transfusi darah & minum/sonde bukan obat: tidak dikirim & tidak dihitung "dilewati".
+            fn($entriObat) => !CairanMasukOptions::bukanObat((array) $entriObat),
         ));
     }
 
