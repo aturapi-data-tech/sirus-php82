@@ -34,8 +34,6 @@
         .tebal { font-weight: bold; }
         .kecil { font-size: 8px; }
         .pudar { color: #6b7280; }
-        /* Pengingat baris yang belum punya isian di SIRUS: hanya terlihat di modal (gaya layar di komponen), tidak di PDF */
-        .belum-ada { display: none; }
         .warna-nafas { color: #15803d; }
         .warna-suhu { color: #1d4ed8; }
         .warna-nadi { color: #dc2626; }
@@ -168,9 +166,9 @@
                         </td>
                     </tr>
                     <tr><td class="judul">BALANCE CAIRAN (cc)</td></tr>
-                    @foreach (['Input' => null, 'Output' => $cairanKeluar['total'], 'Exces' => null, 'Defisit' => null] as $labelBalance => $nilaiBalance)
-                        <tr class="{{ $labelBalance === 'Output' ? '' : 'baris-belum-ada' }}">
-                            <td class="tinggi-24 kotak">{{ $labelBalance }} : <span class="font-bold">{{ $nilaiBalance === null ? '' : $angka($nilaiBalance) }}</span>@if ($labelBalance !== 'Output') <span class="belum-ada">belum ada isiannya</span> @endif</td>
+                    @foreach (['Input' => $balance['input'], 'Output' => $balance['output'], 'Exces' => $balance['exces'], 'Defisit' => $balance['defisit']] as $labelBalance => $nilaiBalance)
+                        <tr>
+                            <td class="tinggi-24 kotak">{{ $labelBalance }} : <span class="font-bold">{{ $nilaiBalance === null ? '' : $angka($nilaiBalance) }}</span></td>
                         </tr>
                     @endforeach
                 </table>
@@ -256,7 +254,7 @@
                     <tr>
                         <td class="judul">CAIRAN MASUK: KOLOID / KRISTALOID</td>
                         <td colspan="4" class="judul tengah">PARAF DOKTER</td>
-                        <td colspan="24" class="judul biasa">Isi sel = tetesan sesuai catatan perawat</td>
+                        <td colspan="24" class="judul biasa">Isi sel = tetesan (Observasi Lanjutan) atau cc (Obat &amp; Cairan)</td>
                     </tr>
                     @foreach ($barisCairanMasuk as $namaCairan => $tetesanPerKolom)
                         <tr>
@@ -267,7 +265,16 @@
                             @endforeach
                         </tr>
                     @endforeach
-                    @for ($barisKosong = count($barisCairanMasuk); $barisKosong < 4; $barisKosong++)
+                    @foreach ($cairanMasuk['barisParenteral'] as $namaCairan => $volumePerKolom)
+                        <tr>
+                            <td class="label">{{ $namaCairan }} (cc)</td>
+                            <td colspan="4" class="sel"></td>
+                            @foreach ($daftarJam as $kolom => $jam)
+                                <td class="sel">{{ $angka($volumePerKolom[$kolom] ?? '') }}</td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                    @for ($barisKosong = count($barisCairanMasuk) + count($cairanMasuk['barisParenteral']); $barisKosong < 4; $barisKosong++)
                         <tr>
                             <td class="label"></td>
                             <td colspan="4" class="sel"></td>
@@ -276,11 +283,12 @@
                             @endforeach
                         </tr>
                     @endfor
-                    @foreach (['Oral (cc)', 'NGT / Sonde (cc)', 'Jumlah masuk (cc)', 'Kumulatif masuk (cc)'] as $labelBaris)
-                        <tr class="baris-belum-ada">
-                            <td colspan="5" class="label">{{ $labelBaris }} <span class="belum-ada">belum ada isiannya</span></td>
-                            @foreach ($daftarJam as $jam)
-                                <td class="sel"></td>
+                    @foreach (['Oral (cc)' => 'oral', 'NGT / Sonde (cc)' => 'ngt', 'Jumlah masuk (cc)' => 'jumlah', 'Kumulatif masuk (cc)' => 'kumulatif'] as $labelBaris => $kunciBaris)
+                        @php $barisTotal = in_array($kunciBaris, ['jumlah', 'kumulatif'], true); @endphp
+                        <tr>
+                            <td colspan="5" @class(['label', 'tebal' => $barisTotal])>{{ $labelBaris }}</td>
+                            @foreach ($daftarJam as $kolom => $jam)
+                                <td @class(['sel', 'tebal' => $barisTotal])>{{ $angka($cairanMasuk[$kunciBaris][$kolom] ?? '') }}</td>
                             @endforeach
                         </tr>
                     @endforeach

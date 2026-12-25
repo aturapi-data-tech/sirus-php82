@@ -116,7 +116,7 @@ new class extends Component {
             <x-modul-dokumen.header judul="Monitoring Harian UGD" jalur="UGD"
                 ikon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                 :namaModal="$namaModal">
-                Satu lembar = pukul 07:00 sampai 06:59 besoknya. Tanda oranye tidak ikut tercetak.
+                Satu lembar = pukul 07:00 sampai 06:59 besoknya.
             </x-modul-dokumen.header>
 
             <div class="relative flex-1 min-h-0 p-3 bg-gray-100 dark:bg-gray-950/40">

@@ -97,6 +97,7 @@ final class Z01TampilanCodingObservasi
 
             $kode = match (true) {
                 ($entri['jenisPemberian'] ?? 'OBAT') === 'DARAH' => 'tidak dikirim — transfusi darah',
+                in_array($entri['jenisPemberian'] ?? 'OBAT', ['ORAL', 'NGT'], true) => 'tidak dikirim — cairan oral / NGT, bukan obat',
                 $productId === '' => 'tidak dikirim — obat/cairan diketik bebas, bukan dari Master Obat',
                 $kodeKfa === '' => 'tidak dikirim — obat belum punya kode KFA (lengkapi di Master Obat)',
                 default => 'KFA ' . $kodeKfa

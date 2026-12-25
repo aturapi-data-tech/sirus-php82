@@ -38,6 +38,7 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
+use App\Support\Options\CairanMasukOptions;
 use App\Support\Terminologi\C07ObservationLanjutanRi;
 use Illuminate\Support\Facades\DB;
 
@@ -328,7 +329,8 @@ class ObservasiLanjutanRi extends LangkahKirim
     {
         return array_values(array_filter(
             (array) ($dataKunjunganRi['observasi']['obatDanCairan']['pemberianObatDanCairan'] ?? []),
-            fn($entriObat) => ($entriObat['jenisPemberian'] ?? 'OBAT') !== 'DARAH',
+            // Transfusi darah & minum/sonde bukan obat: tidak dikirim & tidak dihitung "dilewati".
+            fn($entriObat) => !CairanMasukOptions::bukanObat((array) $entriObat),
         ));
     }
 

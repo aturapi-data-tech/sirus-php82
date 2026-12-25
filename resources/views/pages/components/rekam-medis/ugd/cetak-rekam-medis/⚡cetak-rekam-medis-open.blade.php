@@ -796,6 +796,7 @@ new class extends Component {
                                         <th class="px-2 font-semibold">Jumlah</th>
                                         <th class="px-2 font-semibold">Dosis</th>
                                         <th class="px-2 font-semibold">Rute</th>
+                                        <th class="px-2 font-semibold">Cairan Masuk</th>
                                         <th class="px-2 font-semibold">Keterangan</th>
                                         <th class="px-2 font-semibold">Pemberi</th>
                                     </tr>
@@ -815,11 +816,12 @@ new class extends Component {
                                             <td class="px-2">{{ $entriObatDanCairan['jumlah'] ?? '-' }}</td>
                                             <td class="px-2">{{ $entriObatDanCairan['dosis'] ?? '-' }}</td>
                                             <td class="px-2">{{ $entriObatDanCairan['rute'] ?? '-' }}</td>
+                                            <td class="px-2 whitespace-nowrap">{{ \App\Support\Options\CairanMasukOptions::ringkasan($entriObatDanCairan) }}</td>
                                             <td class="px-2">{{ $entriObatDanCairan['keterangan'] ?? '-' }}</td>
                                             <td class="px-2">{{ $entriObatDanCairan['pemeriksa'] ?? '-' }}</td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="7" class="py-3 text-base text-center text-muted-soft">Belum ada pemberian obat, cairan & darah.</td></tr>
+                                        <tr><td colspan="8" class="py-3 text-base text-center text-muted-soft">Belum ada pemberian obat, cairan & darah.</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>

@@ -10,6 +10,7 @@ use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Support\Options\PermintaanDarahOptions;
+use App\Support\Options\CairanMasukOptions;
 
 new class extends Component {
     use EmrRITrait, WithRenderVersioningTrait, WithValidationToastTrait;
@@ -37,7 +38,8 @@ new class extends Component {
     protected array $renderAreas = ['modal-obat-cairan-ri'];
 
     // ── Form entry obat dan cairan ──
-    // jenisPemberian: OBAT (obat/cairan dari LOV produk) | DARAH (transfusi). Entri lama tanpa kunci ini = obat.
+    // jenisPemberian: OBAT (obat/cairan dari LOV produk) | DARAH (transfusi) | ORAL / NGT (minum lewat mulut / cairan lewat selang, bukan obat). Entri lama tanpa kunci ini = obat.
+    // volumeMasuk (cc, boleh kosong) + jalurMasuk (PARENTERAL/ORAL/NGT) = cairan masuk untuk balance (CairanMasukOptions).
     public array $obatDanCairan = [
         'jenisPemberian' => 'OBAT',
         'productId' => '',
@@ -46,6 +48,8 @@ new class extends Component {
         'dosis' => '',
         'rute' => '',
         'keterangan' => '',
+        'volumeMasuk' => '',
+        'jalurMasuk' => 'PARENTERAL',
         'waktuPemberian' => '',
         'pemeriksa' => '',
         // khusus DARAH
@@ -90,6 +94,11 @@ new class extends Component {
         return ($this->obatDanCairan['jenisPemberian'] ?? 'OBAT') === 'DARAH';
     }
 
+    private function adalahOralAtauNgt(): bool
+    {
+        return in_array($this->obatDanCairan['jenisPemberian'] ?? 'OBAT', ['ORAL', 'NGT'], true);
+    }
+
     /** Ganti jenis pemberian → isian jenis sebelumnya dikosongkan, hanya waktu yang dibawa. */
     public function updatedObatDanCairan(mixed $nilai, ?string $kunci = null): void
     {
@@ -97,10 +106,12 @@ new class extends Component {
             return;
         }
 
-        $jenisPemberian = $this->adalahDarah() ? 'DARAH' : 'OBAT';
+        $jenisPemberian = isset(CairanMasukOptions::JENIS_PEMBERIAN[$this->obatDanCairan['jenisPemberian'] ?? '']) ? $this->obatDanCairan['jenisPemberian'] : 'OBAT';
         $waktuPemberian = $this->obatDanCairan['waktuPemberian'] ?? '';
         $this->resetObatForm();
         $this->obatDanCairan['jenisPemberian'] = $jenisPemberian;
+        // Oral / NGT: jalurnya = jenisnya sendiri (tanpa isian Jalur di form).
+        $this->obatDanCairan['jalurMasuk'] = in_array($jenisPemberian, ['ORAL', 'NGT'], true) ? $jenisPemberian : 'PARENTERAL';
         $this->obatDanCairan['waktuPemberian'] = $waktuPemberian;
         $this->incrementVersion('modal-obat-cairan-ri');
     }
@@ -155,9 +166,22 @@ new class extends Component {
             ];
         }
 
+        if ($this->adalahOralAtauNgt()) {
+            return [
+                'obatDanCairan.namaObatAtauJenisCairan' => 'required|max:100',
+                'obatDanCairan.volumeMasuk' => 'required|numeric|min:1',
+                'obatDanCairan.keterangan' => 'nullable|max:200',
+                'obatDanCairan.waktuPemberian' => 'required|date_format:d/m/Y H:i:s',
+                'obatDanCairan.pemeriksa' => 'required',
+            ];
+        }
+
         return [
             'obatDanCairan.namaObatAtauJenisCairan' => 'required',
             'obatDanCairan.jumlah' => 'required|numeric',
+            // Volume kosong = tidak dihitung di balance (mis. tablet); diisi = jalur wajib.
+            'obatDanCairan.volumeMasuk' => 'nullable|numeric|min:1',
+            'obatDanCairan.jalurMasuk' => 'required_with:obatDanCairan.volumeMasuk|nullable|in:' . implode(',', array_keys(CairanMasukOptions::JALUR)),
             'obatDanCairan.dosis' => 'required',
             'obatDanCairan.rute' => 'required',
             'obatDanCairan.keterangan' => 'required',
@@ -188,13 +212,26 @@ new class extends Component {
             'obatDanCairan.volumeDarah.required' => ':attribute wajib diisi.',
             'obatDanCairan.volumeDarah.numeric' => ':attribute harus berupa angka.',
             'obatDanCairan.volumeDarah.min' => ':attribute minimal :min cc.',
+            'obatDanCairan.volumeMasuk.required' => ':attribute wajib diisi.',
+            'obatDanCairan.volumeMasuk.numeric' => ':attribute harus berupa angka.',
+            'obatDanCairan.volumeMasuk.min' => ':attribute minimal :min cc.',
+            'obatDanCairan.jalurMasuk.required' => ':attribute wajib dipilih.',
+            'obatDanCairan.jalurMasuk.required_with' => ':attribute wajib dipilih bila volume diisi.',
+            'obatDanCairan.jalurMasuk.in' => ':attribute tidak sesuai pilihan.',
+            'obatDanCairan.keterangan.max' => ':attribute maksimal :max karakter.',
         ];
     }
 
     protected function validationAttributes(): array
     {
         return [
-            'obatDanCairan.namaObatAtauJenisCairan' => $this->adalahDarah() ? 'Jenis darah' : 'Nama obat / jenis cairan',
+            'obatDanCairan.namaObatAtauJenisCairan' => match (true) {
+                $this->adalahDarah() => 'Jenis darah',
+                $this->adalahOralAtauNgt() => 'Jenis cairan',
+                default => 'Nama obat / jenis cairan',
+            },
+            'obatDanCairan.volumeMasuk' => 'Volume masuk',
+            'obatDanCairan.jalurMasuk' => 'Jalur masuk',
             'obatDanCairan.jumlah' => 'Jumlah',
             'obatDanCairan.dosis' => 'Dosis',
             'obatDanCairan.rute' => 'Rute pemberian',
@@ -295,8 +332,27 @@ new class extends Component {
 
     private function susunEntri(): array
     {
+        $kunciDarah = array_flip(['golonganDarah', 'rhesus', 'nomorKantong', 'volumeDarah']);
+        $volumeMasuk = trim((string) $this->obatDanCairan['volumeMasuk']);
+
+        if ($this->adalahOralAtauNgt()) {
+            // Bukan obat: kolom lama (jumlah, dosis, rute) tetap diisi supaya Rekam Medis membacanya tanpa cabang khusus.
+            return array_merge(array_diff_key($this->obatDanCairan, $kunciDarah), [
+                'productId' => '',
+                'namaObatAtauJenisCairan' => trim((string) $this->obatDanCairan['namaObatAtauJenisCairan']),
+                'volumeMasuk' => $volumeMasuk,
+                'jalurMasuk' => $this->obatDanCairan['jenisPemberian'],
+                'jumlah' => '1',
+                'dosis' => $volumeMasuk . ' cc',
+                'rute' => CairanMasukOptions::JALUR[$this->obatDanCairan['jenisPemberian']],
+            ]);
+        }
+
         if (!$this->adalahDarah()) {
-            return array_diff_key($this->obatDanCairan, array_flip(['golonganDarah', 'rhesus', 'nomorKantong', 'volumeDarah']));
+            return array_merge(array_diff_key($this->obatDanCairan, $kunciDarah), [
+                'volumeMasuk' => $volumeMasuk,
+                'jalurMasuk' => $volumeMasuk === '' ? '' : $this->obatDanCairan['jalurMasuk'],
+            ]);
         }
 
         $volumeDarah = trim((string) $this->obatDanCairan['volumeDarah']);
@@ -309,6 +365,8 @@ new class extends Component {
             'jumlah' => '1',
             'dosis' => $volumeDarah . ' cc',
             'rute' => 'IV',
+            'volumeMasuk' => $volumeDarah,
+            'jalurMasuk' => 'PARENTERAL',
         ]);
     }
 
@@ -400,6 +458,8 @@ new class extends Component {
             'dosis' => $row['dosis'] ?? '',
             'rute' => $row['rute'] ?? '',
             'keterangan' => $row['keterangan'] ?? '',
+            'volumeMasuk' => $row['volumeMasuk'] ?? '',
+            'jalurMasuk' => ($row['jalurMasuk'] ?? '') ?: (in_array($row['jenisPemberian'] ?? '', ['ORAL', 'NGT'], true) ? $row['jenisPemberian'] : 'PARENTERAL'),
             'pemeriksa' => '',
         ]);
 
@@ -466,9 +526,14 @@ new class extends Component {
             @if (!$isFormLocked)
                 <div class="p-4 border border-hairline rounded-2xl dark:border-gray-700 bg-surface-soft dark:bg-gray-800/40">
 
-                    {{-- Jenis pemberian: mati = obat/cairan (LOV produk), nyala = darah. Darah TIDAK ada di master obat. --}}
-                    <div class="mb-3">
-                        <x-toggle wire:model.live="obatDanCairan.jenisPemberian" trueValue="DARAH" falseValue="OBAT" label="Transfusi Darah" />
+                    {{-- Jenis pemberian: Obat/Cairan (LOV Master Obat), Transfusi Darah, atau Minum/Sonde (bukan obat). --}}
+                    <div class="w-72 mb-3">
+                        <x-input-label value="Jenis Pemberian" class="mb-1" />
+                        <x-select-input wire:model.live="obatDanCairan.jenisPemberian">
+                            @foreach (CairanMasukOptions::JENIS_PEMBERIAN as $nilai => $label)
+                                <option value="{{ $nilai }}">{{ $label }}</option>
+                            @endforeach
+                        </x-select-input>
                     </div>
 
                     @if (($obatDanCairan['jenisPemberian'] ?? 'OBAT') === 'DARAH')
@@ -545,6 +610,46 @@ new class extends Component {
                             Satu entri untuk satu kantong. Tekan <span class="px-1.5 py-0.5 font-semibold rounded border border-hairline bg-canvas text-body dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Enter</span>
                             di Keterangan untuk menyimpan.
                         </p>
+                    @elseif (in_array($obatDanCairan['jenisPemberian'] ?? 'OBAT', ['ORAL', 'NGT'], true))
+                        {{-- Form Oral / NGT-Sonde (jalur = jenis yang dipilih). Enter-chain: waktu → jenis cairan → volume → keterangan → simpan. --}}
+                        <div class="flex flex-wrap items-start gap-2" wire:key="mn-form-{{ $riHdrNo }}">
+                            <div class="w-56">
+                                <x-input-label value="Waktu *" class="mb-1" />
+                                <div class="flex items-center gap-1">
+                                    <x-text-input wire:model="obatDanCairan.waktuPemberian" :error="$errors->has('obatDanCairan.waktuPemberian')"
+                                        placeholder="dd/mm/yyyy hh:mm:ss" class="flex-1" x-init="$nextTick(() => $el.focus())"
+                                        x-on:keydown.enter.prevent="document.getElementById('jenis-cairan-ri')?.focus()" />
+                                    <x-now-button wire:click.prevent="setWaktuPemberian" />
+                                </div>
+                                <x-input-error :messages="$errors->get('obatDanCairan.waktuPemberian')" class="mt-1" />
+                            </div>
+
+                            <div class="flex-[2] min-w-[240px]">
+                                <x-input-label value="Jenis Cairan *" class="mb-1" />
+                                <x-combobox wireModel="obatDanCairan.namaObatAtauJenisCairan" :options="CairanMasukOptions::JENIS_CAIRAN_ORAL_NGT"
+                                    :placeholder="($obatDanCairan['jenisPemberian'] ?? '') === 'NGT' ? 'Pilih / ketik: diet cair, susu, bilasan NGT' : 'Pilih / ketik: air putih, susu, teh'" inputId="jenis-cairan-ri" enterAction="$refs.mnVolume.focus()"
+                                    maxlength="100" judulDaftar="jenis cairan" :error="$errors->has('obatDanCairan.namaObatAtauJenisCairan')" />
+                                <x-input-error :messages="$errors->get('obatDanCairan.namaObatAtauJenisCairan')" class="mt-1" />
+                            </div>
+
+                            <div class="w-28">
+                                <x-input-label value="Volume (cc) *" class="mb-1" />
+                                <x-text-input type="number" min="1" step="any" wire:model="obatDanCairan.volumeMasuk" :error="$errors->has('obatDanCairan.volumeMasuk')"
+                                    placeholder="cc" class="w-full" x-ref="mnVolume" x-on:keydown.enter.prevent="$refs.mnKeterangan.focus()" />
+                                <x-input-error :messages="$errors->get('obatDanCairan.volumeMasuk')" class="mt-1" />
+                            </div>
+
+                            <div class="flex-[1] min-w-[150px]">
+                                <x-input-label value="Keterangan" class="mb-1" />
+                                <x-text-input wire:model="obatDanCairan.keterangan" :error="$errors->has('obatDanCairan.keterangan')"
+                                    placeholder="Keterangan..." maxlength="200" class="w-full" x-ref="mnKeterangan"
+                                    x-on:keydown.enter.prevent="$el.blur(); $wire.addObatDanCairan()" />
+                                <x-input-error :messages="$errors->get('obatDanCairan.keterangan')" class="mt-1" />
+                            </div>
+                        </div>
+                        <p class="mt-2 text-xs text-muted dark:text-gray-400">
+                            {{ ($obatDanCairan['jenisPemberian'] ?? '') === 'NGT' ? 'Cairan lewat selang NGT/OGT/sonde: diet cair, susu, air bilasan.' : 'Cairan yang diminum lewat mulut: air, susu, kuah.' }} Volume ikut dihitung di balance cairan.
+                        </p>
                     @elseif (empty($obatDanCairan['productId']))
                         {{-- Fase 1: pilih obat via LOV --}}
                         <livewire:lov.product.lov-product target="obat-dan-cairan-ri" label="Nama Obat / Jenis Cairan"
@@ -604,8 +709,28 @@ new class extends Component {
                                 <x-input-label value="Rute *" class="mb-1" />
                                 <x-text-input wire:model="obatDanCairan.rute" :error="$errors->has('obatDanCairan.rute')" placeholder="IV / PO"
                                     class="w-full" x-ref="ocRute"
-                                    x-on:keydown.enter.prevent="$refs.ocKeterangan.focus()" />
+                                    x-on:keydown.enter.prevent="$refs.ocJalur.focus()" />
                                 <x-input-error :messages="$errors->get('obatDanCairan.rute')" class="mt-1" />
+                            </div>
+
+                            {{-- Jalur + Volume masuk: dihitung di balance cairan. Volume kosong = tidak dihitung (mis. tablet). --}}
+                            <div class="w-36">
+                                <x-input-label value="Jalur" class="mb-1" />
+                                <x-select-input wire:model="obatDanCairan.jalurMasuk" :error="$errors->has('obatDanCairan.jalurMasuk')"
+                                    x-ref="ocJalur" x-on:keydown.enter.prevent="$refs.ocVolume?.focus()">
+                                    @foreach (CairanMasukOptions::JALUR as $nilai => $label)
+                                        <option value="{{ $nilai }}">{{ $label }}</option>
+                                    @endforeach
+                                </x-select-input>
+                                <x-input-error :messages="$errors->get('obatDanCairan.jalurMasuk')" class="mt-1" />
+                            </div>
+
+                            <div class="w-28">
+                                <x-input-label value="Volume (cc)" class="mb-1" />
+                                <x-text-input type="number" min="1" step="any" wire:model="obatDanCairan.volumeMasuk" :error="$errors->has('obatDanCairan.volumeMasuk')"
+                                    placeholder="Kosong = tidak dihitung" title="Kosongkan untuk tablet/injeksi kecil: tidak dihitung di balance cairan"
+                                    class="w-full" x-ref="ocVolume" x-on:keydown.enter.prevent="$refs.ocKeterangan?.focus()" />
+                                <x-input-error :messages="$errors->get('obatDanCairan.volumeMasuk')" class="mt-1" />
                             </div>
 
                             {{-- Keterangan — field terakhir, Enter = simpan (pola #3: blur dulu) --}}
@@ -652,6 +777,7 @@ new class extends Component {
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center">Jumlah</th>
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Dosis</th>
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Rute</th>
+                                <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Cairan Masuk</th>
                                 <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700">Keterangan</th>
                                 @if (!$isFormLocked)
                                     <th class="px-4 py-3 whitespace-nowrap border-b border-hairline dark:border-gray-700 text-center w-28">Aksi</th>
@@ -684,6 +810,8 @@ new class extends Component {
                                         {{ $item['dosis'] ?? '-' }}</td>
                                     <td class="px-4 py-3 text-body dark:text-gray-300 whitespace-nowrap">
                                         {{ $item['rute'] ?? '-' }}</td>
+                                    <td class="px-4 py-3 text-body dark:text-gray-300 whitespace-nowrap">
+                                        {{ CairanMasukOptions::ringkasan($item) }}</td>
                                     <td class="px-4 py-3 text-body dark:text-gray-300">
                                         {{ $item['keterangan'] ?? '-' }}</td>
                                     @if (!$isFormLocked)
@@ -708,7 +836,7 @@ new class extends Component {
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ $isFormLocked ? 7 : 8 }}"
+                                    <td colspan="{{ $isFormLocked ? 8 : 9 }}"
                                         class="px-4 py-8 text-center text-muted-soft">
                                         <svg class="w-8 h-8 mx-auto mb-2 opacity-40" fill="none"
                                             stroke="currentColor" viewBox="0 0 24 24">
