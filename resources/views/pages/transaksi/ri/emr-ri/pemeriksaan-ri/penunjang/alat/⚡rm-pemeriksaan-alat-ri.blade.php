@@ -32,7 +32,7 @@ new class extends Component {
     use WithValidationToastTrait, EmrRITrait;
 
     #[Locked]
-    public string $riHdrNo = '';
+    public ?string $riHdrNo = null;
     public bool $disabled = false;
 
     public array $daftarPemeriksaanAlat = [];
@@ -59,11 +59,11 @@ new class extends Component {
     public string $hasilBacaan = '';
     public bool $bacaanTerkunci = false;
 
-    public function mount(string $riHdrNo = '', bool $disabled = false): void
+    public function mount(?string $riHdrNo = null, bool $disabled = false): void
     {
         $this->riHdrNo = $riHdrNo;
         $this->disabled = $disabled;
-        if ($this->riHdrNo !== '') {
+        if (filled($this->riHdrNo)) {
             $this->muatDariDokumen($this->findDataRI($this->riHdrNo));
         }
     }
