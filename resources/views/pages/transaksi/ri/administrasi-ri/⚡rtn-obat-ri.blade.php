@@ -596,10 +596,34 @@ new class extends Component {
     </div>
     {{-- MODAL KIRIM — pilih ruangan asal stok, lalu dua transfer: ruangan → Gudang → Apotek --}}
     <x-modal name="kirim-return-obat-ri" size="2xl" focusable>
+        {{-- Bingkai pola Modul Dokumen: header · isi · x-modul-dokumen.footer sticky.
+             tryClose() dipakai tombol Tutup footer — modal ini tanpa isian panjang, langsung tutup. --}}
+        <div class="flex flex-col" x-data="{ tryClose() { $wire.tutupKirimReturn() } }">
         <x-modul-dokumen.header judul="Kirim Return ke Apotek" tutup="tutupKirimReturn" ikon="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4">
             Stok return dipindah lewat dua transfer: ruangan asal → Gudang Medis (04) → Apotek (02).
         </x-modul-dokumen.header>
         <div class="p-6 space-y-5" wire:key="{{ $this->renderKey('modal-kirim-return-ri', [$riHdrNo ?? 'new']) }}">
+            {{-- Alur sederhana untuk petugas: tiga lokasi, dua transfer otomatis --}}
+            <div class="p-4 border rounded-xl border-hairline bg-surface-soft dark:bg-gray-800/50 dark:border-gray-700">
+                <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <span class="px-3 py-1.5 font-medium bg-canvas border rounded-lg border-hairline text-ink dark:bg-gray-900 dark:border-gray-700 dark:text-gray-200">
+                        {{ $slNameAsal ?: 'Ruangan asal' }}
+                    </span>
+                    <svg class="w-4 h-4 text-muted shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
+                    <span class="px-3 py-1.5 font-medium bg-canvas border rounded-lg border-hairline text-ink dark:bg-gray-900 dark:border-gray-700 dark:text-gray-200">
+                        Gudang Medis ({{ self::GUDANG_SL_CODE }})
+                    </span>
+                    <svg class="w-4 h-4 text-muted shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
+                    <span class="px-3 py-1.5 font-medium bg-canvas border rounded-lg border-hairline text-ink dark:bg-gray-900 dark:border-gray-700 dark:text-gray-200">
+                        Apotek ({{ self::APOTEK_SL_CODE }})
+                    </span>
+                </div>
+                <p class="mt-2 text-xs text-body dark:text-gray-400">
+                    Dua transfer stok dibuat otomatis dan langsung selesai saat <strong>Kirim ke Apotek</strong> ditekan.
+                    Salah kirim? Pakai tombol <strong>Batal Kirim</strong> di daftar return.
+                </p>
+            </div>
+
             <livewire:lov.stocklocation.lov-stocklocation target="asal-return-ri" label="Ruangan asal stok"
                 placeholder="Ketik kode / nama ruangan..." :initialSlCode="$slCodeAsal"
                 :excludeSlCode="[self::GUDANG_SL_CODE, self::APOTEK_SL_CODE]" jenisLokasi="medis"
@@ -626,14 +650,11 @@ new class extends Component {
                 </table>
             </div>
 
-            <div class="flex justify-end gap-2 pt-2 border-t border-hairline-soft dark:border-gray-800">
-                <x-secondary-button type="button" wire:click="tutupKirimReturn"><x-ikon nama="batal" /> Batal</x-secondary-button>
-                <x-primary-button type="button" wire:click.prevent="kirimReturnKeApotek" wire:loading.attr="disabled"
-                    wire:target="kirimReturnKeApotek">
-                    <span wire:loading.remove wire:target="kirimReturnKeApotek" class="inline-flex items-center gap-2"><x-ikon nama="kirim" /> Kirim ke Apotek</span>
-                    <span wire:loading wire:target="kirimReturnKeApotek"><x-loading class="w-4 h-4" /></span>
-                </x-primary-button>
-            </div>
+        </div>
+
+        <x-modul-dokumen.footer simpan="kirimReturnKeApotek" labelSimpan="Kirim ke Apotek">
+            Hanya return yang belum dikirim yang ikut.
+        </x-modul-dokumen.footer>
         </div>
     </x-modal>
 </div>
