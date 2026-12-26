@@ -226,8 +226,8 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Poli Rawat Jalan')] cla
             </div>
         </div>
 
-        {{-- Grid kartu per poli + dokter (kiri) · panel media (kanan, bila ada media tayang) --}}
-        <div class="flex flex-1 min-h-0 gap-3">
+        {{-- Grid kartu per poli + dokter (kiri) · panel media (kanan; layar tegak: bawah selebar layar — bila ada media tayang) --}}
+        <div class="flex flex-1 min-h-0 gap-3 portrait:flex-col">
         <div class="flex-1 min-w-0 min-h-0 overflow-auto" x-ref="scroller" x-on:mouseenter="pause()" x-on:mouseleave="resume()">
 
             @if ($kartuList->isEmpty())

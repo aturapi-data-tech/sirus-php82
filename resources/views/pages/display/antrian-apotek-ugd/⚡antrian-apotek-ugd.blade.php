@@ -167,8 +167,8 @@ new #[Layout('layouts.app-fullscreen')] #[Title('Antrian Resep UGD')] class exte
             Petugas akan memanggil saat obat siap diambil.
         </div>
 
-        {{-- Tabel antrian (kiri) · panel media (kanan, bila ada media tayang) --}}
-        <div class="flex flex-1 min-h-0 gap-3">
+        {{-- Tabel antrian (kiri) · panel media (kanan; layar tegak: bawah selebar layar — bila ada media tayang) --}}
+        <div class="flex flex-1 min-h-0 gap-3 portrait:flex-col">
         <div class="flex flex-col flex-1 min-w-0 min-h-0">
 
         <div class="grid grid-cols-2 gap-3 mb-2">
