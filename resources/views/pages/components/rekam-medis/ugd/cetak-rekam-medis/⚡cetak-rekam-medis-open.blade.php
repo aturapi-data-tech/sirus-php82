@@ -150,7 +150,7 @@ new class extends Component {
             $giziTerakhir = !empty($dataDaftarTxn['penilaian']['gizi']) ? end($dataDaftarTxn['penilaian']['gizi']) : null;
         @endphp
 
-        <div class="flex flex-col min-h-[calc(100vh-4rem)]" wire:key="preview-rekam-medis-ugd-{{ $rjNo }}"
+        <div class="flex flex-col min-h-full" wire:key="preview-rekam-medis-ugd-{{ $rjNo }}"
             x-data="{ tab: 'resume' }">
 
             {{-- ── HEADER ── --}}

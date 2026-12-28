@@ -87,7 +87,7 @@ new class extends Component {
         {{-- Isi modal hanya di-mount saat ada pasien: tertutup = nol komponen, buka = mount sekali,
              tutup = dihapus tanpa mount ulang (closeModal mengosongkan rjNo). --}}
         @if ($rjNo)
-        <div class="flex flex-col min-h-0"
+        <div class="flex flex-col min-h-full"
             wire:key="{{ $this->renderKey('modal-log-aktivitas-rj', [$rjNo ?? 'new']) }}">
 
             {{-- HEADER --}}

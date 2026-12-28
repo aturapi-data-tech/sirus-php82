@@ -89,7 +89,7 @@ new class extends Component {
              tanpa prop supaya tetap lazy — datanya dikirim lewat event open-rm-* saat tab
              pertama kali dibuka (switchTab), sama semangat reloadEvent di emr-ri. --}}
         @if ($riHdrNo)
-        <div class="flex flex-col min-h-[calc(100vh-4rem)]"
+        <div class="flex flex-col min-h-full"
             x-data="{
                 activeTab: 'gizi',
                 loaded: {},

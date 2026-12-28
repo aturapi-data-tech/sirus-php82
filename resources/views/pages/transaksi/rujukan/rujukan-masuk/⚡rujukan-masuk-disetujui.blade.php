@@ -121,7 +121,7 @@ new class extends Component {
 <div>
     <x-modal name="rujukan-masuk-disetujui" size="full" height="full" focusable>
         {{-- Modal full: padding panel jadi p-0, header/body/footer memakai padding sendiri. --}}
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]">
+        <div class="flex flex-col min-h-full">
 
             {{-- HEADER --}}
             <div class="flex flex-wrap items-start gap-3 px-6 py-5 border-b border-hairline dark:border-gray-700">

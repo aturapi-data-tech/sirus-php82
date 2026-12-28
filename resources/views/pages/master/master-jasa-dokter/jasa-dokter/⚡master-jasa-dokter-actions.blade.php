@@ -459,7 +459,7 @@ new class extends Component {
             event="master.jasa-dokter.saved"
             label="Jasa Dokter"
             :wireKey="$this->renderKey('modal', [$formMode, $accdocId ?? 'new'])">
-            <div x-data
+            <div class="flex flex-col flex-1" x-data
                 x-on:focus-input-paket-lain-price.window="$nextTick(() => $refs.inputPaketLainPrice?.focus())"
                 x-on:focus-input-paket-obat-qty.window="$nextTick(() => $refs.inputPaketObatQty?.focus())">
 

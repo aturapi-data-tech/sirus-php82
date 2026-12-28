@@ -955,7 +955,7 @@ new class extends Component {
 
 <div>
     <x-modal name="ri-resep-administrasi" size="full" height="full" focusable>
-        <div wire:key="{{ $this->renderKey('ri-resep-modal-administrasi', [$slsNo ?? 'new']) }}"
+        <div class="flex flex-col min-h-full" wire:key="{{ $this->renderKey('ri-resep-modal-administrasi', [$slsNo ?? 'new']) }}"
             x-data
             x-on:focus-input-qty-obat-ri.window="$nextTick(() => $refs.inputQtyRi?.focus())"
             x-on:ri-resep-focus-lov-obat.window="$nextTick(() => $refs.lovObatRi?.querySelector('input')?.focus())">
@@ -1678,7 +1678,7 @@ new class extends Component {
                 @endif
 
                 {{-- FOOTER --}}
-                <div class="flex items-center justify-between gap-2 px-6 py-4 border-t border-hairline bg-surface-soft dark:border-gray-700 dark:bg-gray-900">
+                <div class="sticky bottom-0 z-10 flex items-center justify-between gap-2 px-6 py-4 mt-auto border-t border-hairline bg-surface-soft dark:border-gray-700 dark:bg-gray-900">
                     <x-secondary-button wire:click="closeModal"><x-ikon nama="batal" /> Tutup</x-secondary-button>
 
                     <div class="flex gap-2">

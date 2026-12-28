@@ -143,7 +143,7 @@ new class extends Component {
 <div>
     {{-- ✅ Standar: size="full" height="full" --}}
     <x-modal name="kas-user-control-actions" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]">
+        <div class="flex flex-col min-h-full">
 
             {{-- ── HEADER ── --}}
             <x-modul-dokumen.header judul="Kelola Akun Kas"

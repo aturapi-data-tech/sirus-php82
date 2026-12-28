@@ -98,7 +98,7 @@ new class extends Component {
                 $tabCoding = $tabAktif === 'coding';
                 $tutupHeader = $tabCoding ? "\$dispatch('coding-fhir-ri-tutup')" : "\$dispatch('emr-ri-tutup')";
             @endphp
-            <div class="flex flex-col min-h-[calc(100vh-8rem)]" wire:key="emr-coding-ri-{{ $riHdrNo }}-{{ $versi }}">
+            <div class="flex flex-col min-h-full" wire:key="emr-coding-ri-{{ $riHdrNo }}-{{ $versi }}">
                 <x-modul-dokumen.header :judul="$tabCoding ? 'Coding SATUSEHAT' : 'Rekam Medis Rawat Inap'" jalur="RI"
                     :ikon="$tabCoding ? 'M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4' : 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'"
                     :tutupAlpine="$tutupHeader">

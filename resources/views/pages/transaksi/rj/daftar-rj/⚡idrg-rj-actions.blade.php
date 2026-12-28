@@ -155,7 +155,7 @@ new class extends Component {
             ];
         @endphp
 
-        <div class="flex flex-col min-h-0" wire:key="{{ $this->renderKey('modal', [$rjNo ?? 'none']) }}">
+        <div class="flex flex-col min-h-full" wire:key="{{ $this->renderKey('modal', [$rjNo ?? 'none']) }}">
             <div class="relative px-6 py-5 border-b border-hairline dark:border-gray-700">
                 <div class="relative flex items-start justify-between gap-4">
                     <div class="flex items-center gap-3">

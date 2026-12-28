@@ -231,7 +231,7 @@ new class extends Component {
 
 <div>
     <x-modal name="info-kelengkapan-emr-ri" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-[calc(100vh-4rem)]">
+        <div class="flex flex-col min-h-full">
 
             <x-modul-dokumen.header :judul="'Kelengkapan EMR — No. RI ' . ($riHdrNo ?? '-')" ikon="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
                 jalur="RI" namaModal="info-kelengkapan-emr-ri">

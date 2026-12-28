@@ -526,7 +526,7 @@ new class extends Component {
 
 <div>
     <x-modal name="transfer-stock-non-actions" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]"
+        <div class="flex flex-col min-h-full"
             wire:key="{{ $this->renderKey('modal', [$formMode, $trfNo ?? 'new']) }}">
 
             {{-- HEADER --}}

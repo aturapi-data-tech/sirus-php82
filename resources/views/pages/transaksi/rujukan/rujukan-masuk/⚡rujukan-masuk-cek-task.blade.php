@@ -184,7 +184,7 @@ new class extends Component {
 
         {{-- Modal full: padding panel jadi p-0, jadi header/body/footer memakai padding
              sendiri — pola sama dengan modal rujukan-masuk-actions. --}}
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]">
+        <div class="flex flex-col min-h-full">
 
         {{-- HEADER — komponen baku modul dokumen (docs/modul-dokumen-ri-pattern.md §2a) --}}
         <x-modul-dokumen.header judul="Cek Task ID Rujukan Masuk" namaModal="rujukan-masuk-cek-task"

@@ -447,7 +447,7 @@ new class extends Component {
 
     {{-- ══ MODAL LIHAT BERKAS ══ --}}
     <x-modal name="lihat-berkas-luar-ri-{{ $riHdrNo ?? 'init' }}" size="full" height="full" focusable>
-        <div class="flex flex-col h-[calc(100vh-4rem)]" wire:key="lihat-berkas-luar-ri-{{ $urlLihat }}">
+        <div class="flex flex-col h-full" wire:key="lihat-berkas-luar-ri-{{ $urlLihat }}">
             <x-modul-dokumen.header judul="Berkas Scan Luar" tutup="tutupLihatBerkas"
                 ikon="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z">
                 {{ $judulLihat ?: 'Pratinjau berkas' }}

@@ -476,7 +476,7 @@ new class extends Component {
 
 <div>
     <x-modal name="ri-resep-telaah" size="full" height="full" focusable>
-        <div wire:key="{{ $this->renderKey('ri-resep-modal-telaah', [$slsNo ?? 'new']) }}">
+        <div class="flex flex-col min-h-full" wire:key="{{ $this->renderKey('ri-resep-modal-telaah', [$slsNo ?? 'new']) }}">
 
             @php
                 $eresep = $eresepIndex !== null ? ($eresepHdr[$eresepIndex] ?? null) : null;
@@ -848,7 +848,7 @@ new class extends Component {
                     $ttdObat = $apotek['telaahObat']['penanggungJawab'] ?? null;
                 @endphp
                 <div
-                    class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-hairline bg-surface-soft rounded-b-xl dark:border-gray-700 dark:bg-gray-900">
+                    class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 px-6 py-4 mt-auto border-t border-hairline bg-surface-soft rounded-b-xl dark:border-gray-700 dark:bg-gray-900">
                     <x-secondary-button wire:click="closeTelaah"><x-ikon nama="batal" /> Tutup</x-secondary-button>
                     <div class="flex flex-wrap items-center justify-end gap-2">
                         @if ($ttdResep)

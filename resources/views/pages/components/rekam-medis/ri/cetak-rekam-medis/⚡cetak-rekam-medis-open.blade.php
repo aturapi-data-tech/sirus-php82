@@ -425,7 +425,7 @@ new class extends Component {
             $hasRingkasanPulang = trim(strip_tags($ringkasanPulangHtml)) !== '';
         @endphp
 
-        <div class="flex flex-col min-h-[calc(100vh-4rem)]" wire:key="preview-rekam-medis-ri-{{ $riHdrNo }}"
+        <div class="flex flex-col min-h-full" wire:key="preview-rekam-medis-ri-{{ $riHdrNo }}"
             x-data="{ tab: 'asesmen' }">
 
             {{-- ── HEADER ── --}}

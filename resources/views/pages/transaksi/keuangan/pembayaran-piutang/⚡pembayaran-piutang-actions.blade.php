@@ -894,7 +894,7 @@ new class extends Component {
 
 <div>
     <x-modal name="pembayaran-piutang-actions" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]"
+        <div class="flex flex-col min-h-full"
             wire:key="{{ $this->renderKey('modal', [$mode, count($items)]) }}"
             x-data
             x-on:focus-piutang-tanggal.window="$nextTick(() => setTimeout(() => $refs.inputTanggal?.focus(), 150))"

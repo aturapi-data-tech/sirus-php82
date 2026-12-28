@@ -129,7 +129,7 @@ new class extends Component {
             $angka = fn($nilai) => number_format((float) $nilai);
         @endphp
 
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]">
+        <div class="flex flex-col min-h-full">
 
             <x-modul-dokumen.header judul="Daftar Pasien — {{ $kode }} · {{ $labelJalurDaftar }}"
                 namaModal="hitung-diagnosa-daftar"

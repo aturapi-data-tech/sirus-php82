@@ -403,7 +403,7 @@ new class extends Component {
     {{-- ── MODAL LIHAT PDF ─────────────────────────────────────── --}}
     <x-modal name="lihat-berkas-luar-{{ $this->getId() }}" size="full" height="full" focusable>
 
-        <div class="flex flex-col h-[calc(100vh-4rem)]" wire:key="lihat-berkas-luar-{{ $viewFilePDF }}">
+        <div class="flex flex-col h-full" wire:key="lihat-berkas-luar-{{ $viewFilePDF }}">
 
             {{-- HEADER --}}
             <x-modul-dokumen.header judul="Berkas Scan Luar" tutup="closeViewPDF"

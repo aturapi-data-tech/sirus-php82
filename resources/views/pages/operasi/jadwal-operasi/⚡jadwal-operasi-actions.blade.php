@@ -322,7 +322,7 @@ new class extends Component {
 
 <div>
     <x-modal name="jadwal-operasi-modal" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-0" wire:key="{{ $this->renderKey('modal', [$formMode, $form['no_rawat']]) }}">
+        <div class="flex flex-col min-h-full" wire:key="{{ $this->renderKey('modal', [$formMode, $form['no_rawat']]) }}">
 
             {{-- HEADER --}}
             <x-modul-dokumen.header :judul="($formMode === 'edit' ? 'Ubah' : 'Tambah') . ' Jadwal Operasi'"

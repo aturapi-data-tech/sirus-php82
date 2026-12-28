@@ -423,7 +423,7 @@ new class extends Component {
     {{-- ── MODAL LIHAT PDF ─────────────────────────────────────── --}}
     <x-modal name="view-upload-penunjang-pdf" size="full" height="full" focusable>
 
-        <div class="flex flex-col h-[calc(100vh-4rem)]" wire:key="view-upload-penunjang-{{ $viewFilePDF }}">
+        <div class="flex flex-col h-full" wire:key="view-upload-penunjang-{{ $viewFilePDF }}">
 
             {{-- HEADER --}}
             <x-modul-dokumen.header judul="Hasil Penunjang" tutup="closeViewPDF"

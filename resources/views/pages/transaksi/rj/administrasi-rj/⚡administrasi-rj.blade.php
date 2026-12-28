@@ -557,7 +557,7 @@ new class extends Component {
         {{-- Isi modal hanya di-mount saat ada pasien: tertutup = nol komponen, buka = mount sekali
              (anak memuat dari prop rjNo di mount masing-masing), tutup = dihapus tanpa mount ulang. --}}
         @if ($rjNo)
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]" wire:key="{{ $this->renderKey('modal', [$rjNo ?? 'new']) }}">
+        <div class="flex flex-col min-h-full" wire:key="{{ $this->renderKey('modal', [$rjNo ?? 'new']) }}">
 
             {{-- ═══════════ HEADER ═══════════ --}}
             <x-modul-dokumen.header judul="Administrasi Rawat Jalan"

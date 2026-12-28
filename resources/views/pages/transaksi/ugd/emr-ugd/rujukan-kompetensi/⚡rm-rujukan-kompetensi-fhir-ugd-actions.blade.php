@@ -1400,7 +1400,7 @@ new class extends Component {
 
     {{-- ══ MODAL FORMULIR ══ --}}
     <x-modal name="rujukan-kompetensi-fhir-ugd-{{ $rjNo }}" size="full" height="full" focusable>
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]">
+        <div class="flex flex-col min-h-full">
 
             {{-- HEADER --}}
             <x-modul-dokumen.header judul="Rujukan Berbasis Kompetensi" ikon="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" jalur="UGD">

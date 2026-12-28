@@ -753,12 +753,12 @@ new class extends Component {
 
 <div>
     <x-modal name="berkas-bpjs-modal" size="full" height="full" focusable>
-        <div>
+        <div class="flex flex-col min-h-full">
             <x-modul-dokumen.header judul="Berkas BPJS" ikon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
                 No. RI: <span class="font-mono font-medium">{{ $berkasRiHdrNo ?? '-' }}</span>
             </x-modul-dokumen.header>
 
-            <div class="px-6 py-5">
+            <div class="flex-1 px-6 py-5">
                 <table class="w-full text-sm">
                     <thead class="text-xs font-semibold text-muted uppercase bg-surface-soft dark:bg-gray-800/50">
                         <tr>
@@ -891,7 +891,7 @@ new class extends Component {
          Sibling modal — terbuka di atas berkas-bpjs-modal saat klik Lihat.
     ────────────────────────────────────────────────────────────────────── --}}
     <x-modal name="view-berkas-bpjs-ri-pdf" size="full" height="full" focusable>
-        <div class="flex flex-col h-[calc(100vh-4rem)]" wire:key="view-berkas-bpjs-ri-{{ $viewFilePDF }}">
+        <div class="flex flex-col h-full" wire:key="view-berkas-bpjs-ri-{{ $viewFilePDF }}">
             <x-modul-dokumen.header :judul="$viewFileTitle ?: 'Lihat Berkas BPJS'" ikon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" tutup="closeViewPDF" />
             {{-- Penampil seragam dgn Penunjang: pdf.js (zoom/putar/cetak/unduh) atau gambar untuk berkas JPG. --}}
             <div class="flex-1 min-h-0 bg-surface-soft dark:bg-gray-950">

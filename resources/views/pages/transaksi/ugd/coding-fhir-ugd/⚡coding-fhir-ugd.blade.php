@@ -117,7 +117,7 @@ new class extends Component {
         @if ($rjNo)
             @php $versi = $renderVersions['modal-coding-fhir-ugd'] ?? 0; @endphp
 
-            <div class="flex flex-col min-h-0">
+            <div class="flex flex-col min-h-full">
                 <x-modul-dokumen.header judul="Coding SATUSEHAT" jalur="UGD"
                     ikon="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
 

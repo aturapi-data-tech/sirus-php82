@@ -139,7 +139,7 @@ new class extends Component {
                     : null;
             @endphp
 
-            <div class="flex flex-col min-h-[calc(100vh-4rem)]" wire:key="preview-rekam-medis-{{ $rjNo }}"
+            <div class="flex flex-col min-h-full" wire:key="preview-rekam-medis-{{ $rjNo }}"
                 x-data="{ tab: 'resume' }">
 
                 {{-- ── HEADER ──────────────────────────────────────────────── --}}

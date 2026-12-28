@@ -472,7 +472,7 @@ new class extends Component {
      | MODAL: TELAAH RESEP & OBAT (side-by-side grid)
      ============================================================ --}}
     <x-modal name="telaah-apotek" size="full" height="full" focusable>
-        <div wire:key="{{ $this->renderKey('modal-telaah-apotek', [$rjNo ?? 'new']) }}">
+        <div class="flex flex-col min-h-full" wire:key="{{ $this->renderKey('modal-telaah-apotek', [$rjNo ?? 'new']) }}">
 
             {{-- HEADER — mengikuti EMR RJ: judul & nomor kunjungan dibuang, identitas
                  pasien yang jadi kepala modal supaya ruang layar terpakai penuh. --}}
@@ -803,7 +803,7 @@ new class extends Component {
                 $ttdObat = $telaahObat['penanggungJawab'] ?? null;
             @endphp
             <div
-                class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-hairline bg-surface-soft rounded-b-xl dark:border-gray-700 dark:bg-gray-900">
+                class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 px-6 py-4 mt-auto border-t border-hairline bg-surface-soft rounded-b-xl dark:border-gray-700 dark:bg-gray-900">
                 <x-secondary-button wire:click="closeTelaah"><x-ikon nama="batal" /> Tutup</x-secondary-button>
                 <div class="flex flex-wrap items-center justify-end gap-2">
                     @if ($ttdResep)

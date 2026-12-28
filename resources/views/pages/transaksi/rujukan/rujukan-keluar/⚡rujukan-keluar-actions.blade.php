@@ -139,7 +139,7 @@ new class extends Component {
 
         {{-- Modal full: padding panel jadi p-0, jadi header/body/footer memakai padding
              sendiri — pola sama dengan modal EMR (screening, modul dokumen). --}}
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]">
+        <div class="flex flex-col min-h-full">
 
             {{-- HEADER --}}
             <div class="flex flex-wrap items-start gap-3 px-6 py-5 border-b border-hairline dark:border-gray-700">

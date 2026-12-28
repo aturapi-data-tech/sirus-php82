@@ -191,7 +191,7 @@ new class extends Component {
             event="master.laborat.saved"
             label="Pemeriksaan Lab"
             :wireKey="$this->renderKey('modal', [$formMode])"
-            wrapperClass="flex flex-col min-h-0">
+            wrapperClass="flex flex-col min-h-full">
 
             {{-- HEADER --}}
             <x-modul-dokumen.header

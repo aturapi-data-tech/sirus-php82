@@ -336,7 +336,7 @@ new class extends Component {
         @if ($rjNo)
         {{-- Terapi disusun dari resep yang TERSIMPAN: Tutup / X / Simpan menunggu isian tabel anak selesai disimpan dulu
              (Jml diubah lalu langsung klik Tutup). Esc hanya menyembunyikan modal di browser, closeModal() tetap dipanggil. --}}
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]"
+        <div class="flex flex-col min-h-full"
             x-data="{
                 simpanBerjalan: 0,
                 menutup: false,

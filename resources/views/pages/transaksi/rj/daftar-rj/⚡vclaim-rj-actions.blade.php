@@ -881,7 +881,7 @@ new class extends Component {
         {{-- Isi modal hanya di-mount saat modal benar-benar dibuka (flag $modalTerbuka, bukan $rjNo —
              mode create tanpa rjNo): tertutup = nol komponen, tutup = dihapus tanpa mount ulang. --}}
         @if ($modalTerbuka)
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]"
+        <div class="flex flex-col min-h-full"
             wire:key="{{ $this->renderKey('modal', [$formMode, $rjNo ?? 'new']) }}">
 
             {{-- HEADER --}}

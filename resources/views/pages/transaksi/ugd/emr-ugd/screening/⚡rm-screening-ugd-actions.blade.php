@@ -579,7 +579,7 @@ new class extends Component {
              rjNo sudah terisi lewat prop begitu EMR induk dibuka). Tertutup = nol anak
              (display-pasien tidak ikut di-mount), tutup = dihapus tanpa mount ulang. --}}
         @if ($screeningTerbuka)
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]"
+        <div class="flex flex-col min-h-full"
             wire:key="{{ $this->renderKey('modal-screening-ugd', [$rjNo ?? 'new']) }}">
 
             {{-- HEADER --}}

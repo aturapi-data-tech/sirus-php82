@@ -210,7 +210,7 @@ new class extends Component {
         {{-- Isi modal hanya di-mount saat ada pasien: tertutup = nol komponen, buka = mount sekali
              (anak memuat datanya dari prop), tutup = dihapus tanpa mount ulang. --}}
         @if ($rjNo)
-        <div class="flex flex-col min-h-0">
+        <div class="flex flex-col min-h-full">
             {{-- HEADER --}}
             <x-modul-dokumen.header judul="Kirim Satu Sehat" ikon="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" jalur="UGD">
                 <span class="font-semibold">{{ $regName ?: '-' }}</span>

@@ -127,7 +127,7 @@
 
     {{-- MODAL LIHAT PDF --}}
     <x-modal name="view-penunjang-pdf" size="full" height="full" focusable>
-        <div class="flex flex-col h-[calc(100vh-4rem)]" wire:key="view-penunjang-pdf-{{ $viewFilePDF }}">
+        <div class="flex flex-col h-full" wire:key="view-penunjang-pdf-{{ $viewFilePDF }}">
 
             {{-- Header --}}
             <x-modul-dokumen.header judul="Hasil Penunjang"

@@ -5,7 +5,7 @@
 --}}
         {{-- guardSwitch=false: pindah tab tidak lagi memunculkan dialog konfirmasi.
              Penanda dirty (titik amber di tab) & konfirmasi saat Tutup modal tetap aktif. --}}
-        <x-tabbed-dirty-modal-content :name="$embedded ? 'emr-coding-ri' : 'rm-ri-actions'" savedEvent="refresh-after-ri.saved" :reloadArg="$riHdrNo" :guardSwitch="false" :wireKey="$this->renderKey('modal-emr-ri', [$riHdrNo ?? 'new'])"
+        <x-tabbed-dirty-modal-content :wrapperClass="$embedded ? 'flex flex-col flex-1 min-h-0' : 'flex flex-col min-h-full'" :name="$embedded ? 'emr-coding-ri' : 'rm-ri-actions'" savedEvent="refresh-after-ri.saved" :reloadArg="$riHdrNo" :guardSwitch="false" :wireKey="$this->renderKey('modal-emr-ri', [$riHdrNo ?? 'new'])"
             :tabs="[
                 [
                     'key' => 'pengkajian-perawat',

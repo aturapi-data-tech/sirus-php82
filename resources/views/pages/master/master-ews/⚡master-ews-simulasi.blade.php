@@ -83,7 +83,7 @@ new class extends Component {
 
 <div>
     <x-modal name="master-ews-simulasi" size="4xl" height="full" focusable>
-        <div class="flex flex-col min-h-[calc(100vh-8rem)]" wire:key="{{ $this->renderKey('modal', [$varian]) }}">
+        <div class="flex flex-col min-h-full" wire:key="{{ $this->renderKey('modal', [$varian]) }}">
 
             {{-- HEADER --}}
             <x-modul-dokumen.header judul="Simulasi Skor EWS"
