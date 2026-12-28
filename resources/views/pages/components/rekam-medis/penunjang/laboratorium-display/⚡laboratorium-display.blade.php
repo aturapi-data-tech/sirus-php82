@@ -712,67 +712,18 @@ new class extends Component {
             <div class="flex-1 min-h-0 p-5 overflow-y-auto bg-surface-soft/70 dark:bg-gray-950/20">
               <div>
 
-                {{-- Identitas Pasien (mirip cetak) --}}
+                {{-- Identitas pasien & pemeriksaan: display yang sama dengan Daftar Laborat (tema display RJ/UGD/RI) --}}
                 @if (!empty($detailHeader))
-                    @php
-                        $sexDisplay = ($detailHeader['sex'] ?? '') === 'L' ? 'Laki-laki' : (($detailHeader['sex'] ?? '') === 'P' ? 'Perempuan' : '-');
-                    @endphp
-                    <x-border-form class="mb-4">
-                        <div class="grid grid-cols-2 gap-4">
-                            {{-- KIRI: Pasien --}}
-                            <table class="text-base" cellpadding="0" cellspacing="0">
-                                <tr>
-                                    <td class="py-0.5 text-muted whitespace-nowrap">Nama Pasien</td>
-                                    <td class="py-0.5 px-2">:</td>
-                                    <td class="py-0.5 font-bold text-ink dark:text-gray-200">{{ strtoupper($detailHeader['reg_name'] ?? '-') }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="py-0.5 text-muted whitespace-nowrap">No. Rekam Medis</td>
-                                    <td class="py-0.5 px-2">:</td>
-                                    <td class="py-0.5 font-mono font-bold text-ink dark:text-gray-200">{{ $detailHeader['reg_no'] ?? '-' }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="py-0.5 text-muted whitespace-nowrap">Jenis Kelamin</td>
-                                    <td class="py-0.5 px-2">:</td>
-                                    <td class="py-0.5 text-ink dark:text-gray-200">{{ $sexDisplay }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="py-0.5 text-muted whitespace-nowrap">Tanggal Lahir</td>
-                                    <td class="py-0.5 px-2">:</td>
-                                    <td class="py-0.5 text-ink dark:text-gray-200">{{ $detailHeader['birth_date'] ?? '-' }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="py-0.5 text-muted whitespace-nowrap align-top">Alamat</td>
-                                    <td class="py-0.5 px-2 align-top">:</td>
-                                    <td class="py-0.5 text-ink dark:text-gray-200">{{ $detailHeader['address'] ?? '-' }}</td>
-                                </tr>
-                            </table>
-                            {{-- KANAN: Pemeriksaan --}}
-                            <table class="text-base" cellpadding="0" cellspacing="0">
-                                <tr>
-                                    <td class="py-0.5 text-muted whitespace-nowrap">Tanggal Pemeriksaan</td>
-                                    <td class="py-0.5 px-2">:</td>
-                                    <td class="py-0.5 text-ink dark:text-gray-200">{{ $detailHeader['checkup_date'] ?? '-' }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="py-0.5 text-muted whitespace-nowrap">Dokter Pengirim</td>
-                                    <td class="py-0.5 px-2">:</td>
-                                    <td class="py-0.5 font-semibold text-brand dark:text-emerald-400">{{ $detailHeader['dr_name'] ?? '-' }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="py-0.5 text-muted whitespace-nowrap">Pemeriksa</td>
-                                    <td class="py-0.5 px-2">:</td>
-                                    <td class="py-0.5 font-semibold text-ink dark:text-gray-200">{{ $detailHeader['emp_name'] ?? '-' }}</td>
-                                </tr>
-                            </table>
-                        </div>
-                        @if (!empty($detailHeader['checkup_kesimpulan']))
-                            <div class="mt-3 pt-2 border-t border-hairline-soft dark:border-gray-700">
-                                <span class="text-base text-muted">Kesimpulan:</span>
-                                <span class="ml-1 text-base text-ink dark:text-gray-200">{{ $detailHeader['checkup_kesimpulan'] }}</span>
-                            </div>
-                        @endif
-                    </x-border-form>
+                    <div class="mb-4">
+                        <livewire:pages::transaksi.penunjang.laborat.display-pasien-laborat.display-pasien-laborat
+                            :checkupNo="$selectedCheckupNo" wire:key="display-pasien-hasil-lab-{{ $selectedCheckupNo }}" />
+                    </div>
+
+                    @if (!empty($detailHeader['checkup_kesimpulan']))
+                        <x-border-form title="Kesimpulan" class="mb-4">
+                            <p class="text-base text-ink dark:text-gray-200">{{ $detailHeader['checkup_kesimpulan'] }}</p>
+                        </x-border-form>
+                    @endif
                 @endif
 
                 {{-- Hasil Lab Internal --}}
