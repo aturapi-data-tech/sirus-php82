@@ -203,11 +203,10 @@ new class extends Component {
                     <div class="overflow-x-auto rounded-lg">
                         <div class="inline-block min-w-full align-middle">
                             <div class="mb-2 overflow-hidden shadow sm:rounded-lg">
-                                <table class="w-full text-sm text-left text-muted table-auto dark:text-gray-400">
-                                    <thead
-                                        class="text-sm text-body uppercase bg-surface-soft dark:bg-gray-700 dark:text-gray-400">
+                                <table class="ds-table">
+                                    <thead>
                                         <tr>
-                                            <th scope="col" class="px-4 py-3">
+                                            <th scope="col">
                                                 <div class="flex items-center space-x-2">
                                                     <span>Riwayat Pemeriksaan Radiologi</span>
                                                     @if ($regNo && $this->rows->total() > 0)
@@ -223,7 +222,7 @@ new class extends Component {
 
                                     <tbody class="bg-canvas dark:bg-gray-800">
                                         @forelse ($this->rows as $row)
-                                            <tr class="border-b group dark:border-gray-700">
+                                            <tr>
                                                 @php
                                                     $layanan = $row->rad_rjri ?? '';
                                                     $isRI = $layanan === 'RI';
@@ -246,8 +245,7 @@ new class extends Component {
                                                     $hasFoto = !empty($row->rad_upload_pdf_foto);
                                                 @endphp
 
-                                                <td
-                                                    class="px-4 py-4 text-ink transition-colors group-hover:bg-surface-soft dark:text-gray-100 dark:group-hover:bg-gray-750">
+                                                <td>
 
                                                     {{-- Header Row --}}
                                                     <div class="flex items-start justify-between">
@@ -331,23 +329,7 @@ new class extends Component {
                                                 </td>
                                             </tr>
                                         @empty
-                                            <tr>
-                                                <td class="px-4 py-8 text-center">
-                                                    @if ($regNo)
-                                                        <svg class="w-12 h-12 mx-auto text-gray-300" fill="none"
-                                                            stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                                stroke-width="2"
-                                                                d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
-                                                        </svg>
-                                                        <p class="mt-2 text-muted">Tidak ada data pemeriksaan
-                                                            radiologi</p>
-                                                    @else
-                                                        <p class="text-muted">Silakan pilih pasien terlebih dahulu
-                                                        </p>
-                                                    @endif
-                                                </td>
-                                            </tr>
+                                            <x-baris-kosong :kolom="1" :rapat="true" :pesan="$regNo ? 'Tidak ada data pemeriksaan radiologi' : 'Silakan pilih pasien terlebih dahulu'" />
                                         @endforelse
                                     </tbody>
                                 </table>

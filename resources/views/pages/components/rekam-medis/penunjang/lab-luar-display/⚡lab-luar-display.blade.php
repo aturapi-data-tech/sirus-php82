@@ -112,11 +112,10 @@ new class extends Component {
                     <div class="overflow-x-auto rounded-lg">
                         <div class="w-full">
                             <div class="mb-2 overflow-hidden shadow sm:rounded-lg">
-                                <table class="w-full text-sm text-left text-muted table-auto dark:text-gray-400">
-                                    <thead
-                                        class="text-sm text-body uppercase bg-surface-soft dark:bg-gray-700 dark:text-gray-400">
+                                <table class="ds-table">
+                                    <thead>
                                         <tr>
-                                            <th scope="col" class="px-4 py-3">
+                                            <th scope="col">
                                                 <div class="flex items-center space-x-2">
                                                     <span>Riwayat Pemeriksaan Laboratorium Luar</span>
                                                     @if ($regNo && count($this->rows) > 0)
@@ -175,9 +174,8 @@ new class extends Component {
                                                             : '-'));
                                             @endphp
 
-                                            <tr class="border-b group dark:border-gray-700">
-                                                <td
-                                                    class="px-4 py-4 text-ink transition-colors group-hover:bg-surface-soft dark:text-gray-100 dark:group-hover:bg-gray-750">
+                                            <tr>
+                                                <td>
 
                                                     {{-- Header Row --}}
                                                     <div class="flex items-start justify-between gap-2 flex-wrap">
@@ -253,21 +251,7 @@ new class extends Component {
                                                 </td>
                                             </tr>
                                         @empty
-                                            <tr>
-                                                <td class="px-4 py-8 text-center">
-                                                    @if ($regNo)
-                                                        <svg class="w-12 h-12 mx-auto text-gray-300" fill="none"
-                                                            stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                                stroke-width="2"
-                                                                d="M9 17v-2a4 4 0 014-4h4M5 7h14M5 11h6m-6 4h6m-6 4h6" />
-                                                        </svg>
-                                                        <p class="mt-2 text-muted">Tidak ada data laboratorium luar</p>
-                                                    @else
-                                                        <p class="text-muted">Silakan pilih pasien terlebih dahulu</p>
-                                                    @endif
-                                                </td>
-                                            </tr>
+                                            <x-baris-kosong :kolom="1" :rapat="true" :pesan="$regNo ? 'Tidak ada data laboratorium luar' : 'Silakan pilih pasien terlebih dahulu'" />
                                         @endforelse
                                     </tbody>
                                 </table>

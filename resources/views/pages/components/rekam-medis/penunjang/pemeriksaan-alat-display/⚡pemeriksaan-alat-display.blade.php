@@ -109,9 +109,7 @@ new class extends Component {
                 @endcan
             </div>
         @empty
-            <div class="px-4 py-8 text-center">
-                <p class="text-muted">{{ $regNo ? 'Tidak ada data pemeriksaan dengan alat' : 'Silakan pilih pasien terlebih dahulu' }}</p>
-            </div>
+            <x-pesan-kosong :rapat="true" :pesan="$regNo ? 'Tidak ada data pemeriksaan dengan alat' : 'Silakan pilih pasien terlebih dahulu'" />
         @endforelse
     </div>
 </div>

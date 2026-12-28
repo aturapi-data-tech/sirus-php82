@@ -240,7 +240,7 @@ new class extends Component {
                    to_char(checkup_date,'dd/mm/yyyy hh24:mi:ss') AS checkup_date,
                    a.reg_no, reg_name,
                    a.dr_id, dr_name, sex, to_char(birth_date,'dd/mm/yyyy') AS birth_date, c.address, emp_name,
-                   waktu_selesai_pelayanan, checkup_kesimpulan
+                   to_char(waktu_selesai_pelayanan,'dd/mm/yyyy hh24:mi:ss') AS waktu_selesai_pelayanan, checkup_kesimpulan
             FROM lbtxn_checkuphdrs a
             JOIN rsmst_pasiens c ON a.reg_no = c.reg_no
             JOIN rsmst_doctors f ON a.dr_id = f.dr_id
@@ -471,11 +471,10 @@ new class extends Component {
                     <div class="overflow-x-auto rounded-lg">
                         <div class="w-full">
                             <div class="mb-2 overflow-hidden shadow sm:rounded-lg">
-                                <table class="w-full text-sm text-left text-muted table-auto dark:text-gray-400">
-                                    <thead
-                                        class="text-sm text-body uppercase bg-surface-soft dark:bg-gray-700 dark:text-gray-400">
+                                <table class="ds-table">
+                                    <thead>
                                         <tr>
-                                            <th scope="col" class="px-4 py-3">
+                                            <th scope="col">
                                                 <div class="flex items-center space-x-2">
                                                     <span>Riwayat Pemeriksaan Laboratorium</span>
                                                     @if ($regNo && $this->rows->total() > 0)
@@ -491,7 +490,7 @@ new class extends Component {
 
                                     <tbody class="bg-canvas dark:bg-gray-800">
                                         @forelse ($this->rows as $row)
-                                            <tr class="border-b group dark:border-gray-700">
+                                            <tr>
                                                 @php
                                                     // Status: P=Terdaftar, C=Proses, H=Selesai
                                                     $statusCode = $row->checkup_status ?? '';
@@ -540,8 +539,7 @@ new class extends Component {
                                                         ->values();
                                                 @endphp
 
-                                                <td
-                                                    class="px-4 py-4 text-ink transition-colors group-hover:bg-surface-soft dark:text-gray-100 dark:group-hover:bg-gray-750">
+                                                <td>
 
                                                     {{-- Header Row --}}
                                                     <div class="flex items-start justify-between gap-2 flex-wrap">
@@ -638,23 +636,7 @@ new class extends Component {
                                                 </td>
                                             </tr>
                                         @empty
-                                            <tr>
-                                                <td class="px-4 py-8 text-center">
-                                                    @if ($regNo)
-                                                        <svg class="w-12 h-12 mx-auto text-gray-300" fill="none"
-                                                            stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                                stroke-width="2"
-                                                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                                                        </svg>
-                                                        <p class="mt-2 text-muted">Tidak ada data pemeriksaan
-                                                            laboratorium</p>
-                                                    @else
-                                                        <p class="text-muted">Silakan pilih pasien terlebih dahulu
-                                                        </p>
-                                                    @endif
-                                                </td>
-                                            </tr>
+                                            <x-baris-kosong :kolom="1" :rapat="true" :pesan="$regNo ? 'Tidak ada data pemeriksaan laboratorium' : 'Silakan pilih pasien terlebih dahulu'" />
                                         @endforelse
                                     </tbody>
                                 </table>
@@ -713,7 +695,7 @@ new class extends Component {
          ============================================= --}}
     <x-modal name="laborat-detail-{{ $renderVersions['laborat-modal'] ?? 0 }}" size="full" height="full"
         focusable>
-        <div class="flex flex-col"
+        <div class="flex flex-col h-full"
             wire:key="{{ $this->renderKey('laborat-modal', [$selectedCheckupNo ?: 'empty']) }}">
 
             {{-- Modal Header --}}
@@ -727,18 +709,18 @@ new class extends Component {
             </x-modul-dokumen.header>
 
             {{-- Modal Body --}}
-            <div class="flex-1 p-5 overflow-y-auto max-h-[65vh] bg-surface-soft/70 dark:bg-gray-950/20">
-              <div class="max-w-4xl mx-auto">
+            <div class="flex-1 min-h-0 p-5 overflow-y-auto bg-surface-soft/70 dark:bg-gray-950/20">
+              <div>
 
                 {{-- Identitas Pasien (mirip cetak) --}}
                 @if (!empty($detailHeader))
                     @php
                         $sexDisplay = ($detailHeader['sex'] ?? '') === 'L' ? 'Laki-laki' : (($detailHeader['sex'] ?? '') === 'P' ? 'Perempuan' : '-');
                     @endphp
-                    <div class="p-4 mb-4 border rounded-lg bg-canvas dark:bg-gray-800 border-hairline dark:border-gray-700">
+                    <x-border-form class="mb-4">
                         <div class="grid grid-cols-2 gap-4">
                             {{-- KIRI: Pasien --}}
-                            <table class="text-sm" cellpadding="0" cellspacing="0">
+                            <table class="text-base" cellpadding="0" cellspacing="0">
                                 <tr>
                                     <td class="py-0.5 text-muted whitespace-nowrap">Nama Pasien</td>
                                     <td class="py-0.5 px-2">:</td>
@@ -766,7 +748,7 @@ new class extends Component {
                                 </tr>
                             </table>
                             {{-- KANAN: Pemeriksaan --}}
-                            <table class="text-sm" cellpadding="0" cellspacing="0">
+                            <table class="text-base" cellpadding="0" cellspacing="0">
                                 <tr>
                                     <td class="py-0.5 text-muted whitespace-nowrap">Tanggal Pemeriksaan</td>
                                     <td class="py-0.5 px-2">:</td>
@@ -786,11 +768,11 @@ new class extends Component {
                         </div>
                         @if (!empty($detailHeader['checkup_kesimpulan']))
                             <div class="mt-3 pt-2 border-t border-hairline-soft dark:border-gray-700">
-                                <span class="text-sm text-muted">Kesimpulan:</span>
-                                <span class="ml-1 text-sm text-ink dark:text-gray-200">{{ $detailHeader['checkup_kesimpulan'] }}</span>
+                                <span class="text-base text-muted">Kesimpulan:</span>
+                                <span class="ml-1 text-base text-ink dark:text-gray-200">{{ $detailHeader['checkup_kesimpulan'] }}</span>
                             </div>
                         @endif
-                    </div>
+                    </x-border-form>
                 @endif
 
                 {{-- Hasil Lab Internal --}}
@@ -800,23 +782,19 @@ new class extends Component {
                     @endphp
 
                     @foreach ($groupedByPanel as $panelName => $items)
-                        <div class="mb-4">
-                            {{-- Panel Header --}}
-                            <div class="px-3 py-1.5 text-xs font-bold text-white uppercase tracking-wide bg-gray-800 dark:bg-gray-600 rounded-t-lg">
-                                {{ $panelName }}
-                            </div>
-
-                            {{-- Items Table --}}
-                            <table class="w-full text-sm border-collapse">
+                        {{-- Kartu, tabel & ukuran huruf mengikuti tab Resume rekam medis: isi text-base. --}}
+                        <x-border-form :title="(string) $panelName" class="mb-4">
+                            <div class="overflow-x-auto border rounded-xl border-hairline dark:border-gray-700">
+                            <table class="ds-table ds-table-rapat">
                                 <thead>
-                                    <tr class="bg-surface-soft dark:bg-gray-800">
-                                        <th class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-left text-xs font-semibold text-muted w-[45%]">Pemeriksaan</th>
-                                        <th class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-center text-xs font-semibold text-muted w-[20%]">Hasil</th>
-                                        <th class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-center text-xs font-semibold text-muted w-[25%]">Nilai Normal</th>
-                                        <th class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-center text-xs font-semibold text-muted w-[10%]">Status</th>
+                                    <tr>
+                                        <th class="w-[45%]">Pemeriksaan</th>
+                                        <th class="ds-c w-[20%]">Hasil</th>
+                                        <th class="ds-c w-[25%]">Nilai Normal</th>
+                                        <th class="ds-c w-[10%]">Status</th>
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody class="text-base">
                                         @foreach ($items as $item)
                                             @php
                                                 $flagStatus = strtoupper(trim($item->lab_result_status ?? ''));
@@ -920,25 +898,17 @@ new class extends Component {
                                             @endphp
                                             @if ($isHeader)
                                                 <tr class="bg-surface-soft dark:bg-gray-700/60 font-semibold">
-                                                    <td class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-body dark:text-gray-300">
-                                                        {{ $itemDesc }}
-                                                    </td>
-                                                    <td colspan="3" class="border border-hairline dark:border-gray-700 px-3 py-1.5"></td>
+                                                    <td colspan="4">{{ $itemDesc }}</td>
                                                 </tr>
                                             @else
                                                 <tr wire:key="lab-row-{{ $itemId }}"
                                                     wire:click="rowSelected('{{ $itemId }}')"
                                                     class="{{ $rowClass }} {{ $isChecked ? 'ring-2 ring-inset ring-brand-lime bg-brand-green/5 dark:bg-brand-green/10' : 'hover:bg-surface-soft dark:hover:bg-gray-700/50' }} cursor-pointer select-none transition-colors">
-                                                    <td class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-body dark:text-gray-300">
-                                                        {{ $itemDesc }}
-                                                    </td>
-                                                    <td class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-center {{ $hasilClass }}">
-                                                        {{ $hasilFull }}
-                                                    </td>
-                                                    <td class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-xs text-center text-muted">
-                                                        {{ $normalRange }}
-                                                    </td>
-                                                    <td class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-center text-xs">
+                                                    {{-- Warna di <span>, bukan di <td>: .ds-table tbody td menimpa warna teks sel. --}}
+                                                    <td>{{ $itemDesc }}</td>
+                                                    <td class="ds-c"><span class="{{ $hasilClass }}">{{ $hasilFull }}</span></td>
+                                                    <td class="ds-c"><span class="text-muted">{{ $normalRange }}</span></td>
+                                                    <td class="ds-c">
                                                         @if ($isHigh)
                                                             <span class="font-bold text-red-600">Tinggi</span>
                                                         @elseif ($isLow)
@@ -954,10 +924,12 @@ new class extends Component {
                                                             <span class="font-bold text-orange-600">Abnormal</span>
                                                         @elseif ($flagStatus === 'B')
                                                             <span class="font-bold text-amber-700 dark:text-amber-400">Borderline</span>
+                                                        @elseif (!$isKritis)
+                                                            <span class="text-muted">-</span>
                                                         @endif
                                                         @if ($isKritis)
                                                             <div class="mt-1">
-                                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white shadow-sm"
+                                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-bold bg-rose-600 text-white shadow-sm"
                                                                     title="NILAI KRITIS — perlu attention dokter segera">
                                                                     <span class="w-1.5 h-1.5 rounded-full bg-canvas animate-pulse"></span>
                                                                     KRITIS
@@ -970,69 +942,61 @@ new class extends Component {
                                         @endforeach
                                     </tbody>
                                 </table>
-                        </div>
+                            </div>
+                        </x-border-form>
                     @endforeach
                 @endif
 
                 {{-- Hasil Lab Luar --}}
                 @if (!empty($detailTxnLuar))
-                    <div class="mt-4">
-                        <div class="px-3 py-1.5 text-xs font-bold text-white uppercase tracking-wide bg-orange-700 rounded-t-lg">
-                            Laboratorium Luar / Rujukan
-                        </div>
-                        <table class="w-full text-sm border-collapse">
+                    <x-border-form title="Laboratorium Luar / Rujukan" class="mb-4">
+                        <div class="overflow-x-auto border rounded-xl border-hairline dark:border-gray-700">
+                        <table class="ds-table ds-table-rapat">
                             <thead>
-                                <tr class="bg-surface-soft dark:bg-gray-800">
-                                    <th class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-left text-xs font-semibold text-muted w-[45%]">Pemeriksaan</th>
-                                    <th class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-center text-xs font-semibold text-muted w-[30%]">Hasil</th>
-                                    <th class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-left text-xs font-semibold text-muted w-[25%]">Nilai Normal</th>
+                                <tr>
+                                    <th class="w-[45%]">Pemeriksaan</th>
+                                    <th class="ds-c w-[30%]">Hasil</th>
+                                    <th class="w-[25%]">Nilai Normal</th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody class="text-base">
                                 @foreach ($detailTxnLuar as $luar)
                                     <tr class="bg-canvas dark:bg-gray-800">
-                                        <td class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-body dark:text-gray-300">
-                                            {{ trim($luar->labout_desc) }}</td>
-                                        <td class="border border-hairline dark:border-gray-700 px-3 py-1.5 font-medium text-center text-ink dark:text-gray-200">
-                                            {{ $luar->labout_result ?? '-' }}</td>
-                                        <td class="border border-hairline dark:border-gray-700 px-3 py-1.5 text-xs text-muted">
-                                            {{ $luar->labout_normal ?? '-' }}</td>
+                                        <td>{{ trim($luar->labout_desc) }}</td>
+                                        <td class="ds-c font-medium"><span class="text-ink dark:text-gray-200">{{ $luar->labout_result ?? '-' }}</span></td>
+                                        <td><span class="text-muted">{{ $luar->labout_normal ?? '-' }}</span></td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
-                    </div>
+                        </div>
+                    </x-border-form>
                 @endif
 
                 {{-- TTD (meniru footer cetak): Selesai | Petugas Laboratorium (emp_id) | Dokter Penanggung Jawab Lab --}}
                 @if (!empty($detailHeader) && (!empty($detailTxn) || !empty($detailTxnLuar)))
-                    <div class="grid grid-cols-3 gap-4 p-4 mt-2 border rounded-lg bg-canvas dark:bg-gray-800 border-hairline dark:border-gray-700">
-                        <div class="text-sm">
+                    <x-border-form>
+                    <div class="grid grid-cols-3 gap-4">
+                        <div class="text-base">
                             <p class="text-muted">Selesai Pemeriksaan</p>
                             <p class="font-semibold text-ink dark:text-gray-200">{{ $detailHeader['waktu_selesai_pelayanan'] ?? '-' }}</p>
                         </div>
                         <div class="text-center">
-                            <p class="mb-2 text-sm text-muted">Petugas Laboratorium</p>
+                            <p class="mb-2 text-base text-muted">Petugas Laboratorium</p>
                             <x-signature.ttd-gambar :empId="(string) ($detailHeader['emp_id'] ?? '')" :name="$detailHeader['emp_name'] ?? ''" class="mb-2" />
-                            <p class="pt-1 text-sm font-semibold border-t text-ink border-hairline dark:text-gray-200 dark:border-gray-700">{{ strtoupper($detailHeader['emp_name'] ?? '-') }}</p>
+                            <p class="pt-1 text-base font-semibold border-t text-ink border-hairline dark:text-gray-200 dark:border-gray-700">{{ strtoupper($detailHeader['emp_name'] ?? '-') }}</p>
                         </div>
                         <div class="text-center">
-                            <p class="mb-2 text-sm text-muted">Dokter Penanggung Jawab</p>
+                            <p class="mb-2 text-base text-muted">Dokter Penanggung Jawab</p>
                             <x-signature.ttd-gambar :code="(string) ($dokterPenanggungJawabLab['dr_id'] ?? '')" :name="$dokterPenanggungJawabLab['dr_name'] ?? ''" class="mb-2" />
-                            <p class="pt-1 text-sm font-semibold border-t text-ink border-hairline dark:text-gray-200 dark:border-gray-700">{{ $dokterPenanggungJawabLab['dr_name'] ?? '-' }}</p>
+                            <p class="pt-1 text-base font-semibold border-t text-ink border-hairline dark:text-gray-200 dark:border-gray-700">{{ $dokterPenanggungJawabLab['dr_name'] ?? '-' }}</p>
                         </div>
                     </div>
+                    </x-border-form>
                 @endif
 
                 @if (empty($detailTxn) && empty($detailTxnLuar))
-                    <div class="py-8 text-center text-muted-soft">
-                        <svg class="w-12 h-12 mx-auto mb-2 text-gray-300" fill="none" stroke="currentColor"
-                            viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                        </svg>
-                        <p>Belum ada data hasil pemeriksaan</p>
-                    </div>
+                    <x-pesan-kosong :rapat="true" pesan="Belum ada data hasil pemeriksaan" />
                 @endif
               </div>
             </div>
