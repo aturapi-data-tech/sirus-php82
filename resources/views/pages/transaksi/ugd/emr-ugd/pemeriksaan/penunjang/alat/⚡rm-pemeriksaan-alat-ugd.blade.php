@@ -106,7 +106,7 @@ new class extends Component {
         return [
             'formEntryAlat.alatId' => ['required', Rule::in(PemeriksaanAlat::pilihanUntuk('UGD', $this->poliId)->keys()->all())],
             'formEntryAlat.pemeriksaanId' => ['required', Rule::in(AlatPacs::pemeriksaanDariAlat((int) ($this->formEntryAlat['alatId'] ?? 0))->keys()->all())],
-            'formEntryAlat.klinis' => ['nullable', 'string', 'max:500'],
+            'formEntryAlat.klinis' => ['required', 'string', 'max:500'],
         ];
     }
 
@@ -117,6 +117,7 @@ new class extends Component {
             'formEntryAlat.alatId.in' => ':attribute tidak tersedia untuk kunjungan ini.',
             'formEntryAlat.pemeriksaanId.required' => ':attribute wajib dipilih.',
             'formEntryAlat.pemeriksaanId.in' => ':attribute tidak ada di alat ini.',
+            'formEntryAlat.klinis.required' => ':attribute wajib diisi.',
             'formEntryAlat.klinis.max' => ':attribute maksimal :max karakter.',
         ];
     }
@@ -751,8 +752,8 @@ new class extends Component {
                         @endif
                     </div>
                     <div>
-                        <x-input-label value="Keterangan klinis" />
-                        <x-textarea wire:model="formEntryAlat.klinis" rows="4" class="w-full mt-1" placeholder="mis. G2P1A0 hamil 12 minggu, kontrol" :error="$errors->has('formEntryAlat.klinis')" />
+                        <x-input-label value="Keterangan klinis" required />
+                        <x-textarea wire:model="formEntryAlat.klinis" rows="4" class="w-full mt-1" placeholder="mis. nyeri dada 2 jam, atau G2P1A0 hamil 12 minggu" :error="$errors->has('formEntryAlat.klinis')" />
                         <x-input-error :messages="$errors->get('formEntryAlat.klinis')" class="mt-1" />
                     </div>
                     <div class="p-4 text-sm border rounded-xl border-hairline bg-surface-soft text-body dark:bg-gray-800/40 dark:border-gray-700 dark:text-gray-300">
