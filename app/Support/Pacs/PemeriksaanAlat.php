@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use App\Models\User;
 use App\Support\OracleLob;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -26,7 +27,8 @@ class PemeriksaanAlat
 
     /**
      * Pemeriksaan yang dikenal. jalur = jalur pelayanan yang boleh memilihnya (RJ/UGD/RI);
-     * poli = poli_id RJ yang boleh memilihnya, null = semua poli (UGD & RI tidak disaring poli); modalitas = kode DICOM alatnya.
+     * modalitas = kode DICOM alatnya. Muncul di EMR hanya bila ada alat aktif bermodalitas itu di Master Alat PACS, yang juga
+     * mengatur poli RJ-nya (pilihanUntuk).
      * loinc = kode pemeriksaan untuk SATUSEHAT; templat = isi awal Hasil Bacaan (HTML) saat bacaan masih kosong.
      * satuSehat = false: jenis ini belum dikirim ke SATUSEHAT.
      * Bacaan sengaja teks bebas seperti bacaan radiologi, supaya jenis baru (echo, EKG, ...) cukup ditambah di sini.
@@ -35,7 +37,6 @@ class PemeriksaanAlat
         'usg-kandungan' => [
             'nama' => 'USG Kandungan',
             'jalur' => ['RJ', 'UGD', 'RI'],
-            'poli' => ['6'],
             'modalitas' => 'US',
             'satuSehat' => true,
             // Kode pemeriksaan untuk SATUSEHAT (ServiceRequest, Observation, DiagnosticReport).
@@ -55,7 +56,6 @@ class PemeriksaanAlat
         'ekg' => [
             'nama' => 'EKG',
             'jalur' => ['RJ', 'UGD', 'RI'],
-            'poli' => null,
             'modalitas' => 'ECG',
             // Ditahan sampai payload EKG (kategori & kode) dan PDF-nya diuji di staging: ImagingStudy tidak bisa dibatalkan.
             'satuSehat' => false,
@@ -111,24 +111,44 @@ class PemeriksaanAlat
     ];
 
     /**
-     * Pilihan pemeriksaan untuk satu kunjungan: RJ disaring poli, UGD & RI semua jenis yang jalurnya cocok.
+     * Pilihan pemeriksaan untuk satu kunjungan: jenis yang punya alat aktif di Master Alat PACS (alatUntuk).
      *
      * @return array<string, string> kunci => nama
      */
-    public static function pilihanUntuk(string $jalur, ?string $poliId = null): array
+    public static function pilihanUntuk(string $jalur, ?string $poliId = null, ?Collection $alatList = null): array
     {
+        $alatList ??= AlatPacs::pemeriksaanList();
         $pilihan = [];
         foreach (self::JENIS as $kunci => $jenis) {
             if (!in_array($jalur, $jenis['jalur'], true)) {
                 continue;
             }
-            if ($jalur === 'RJ' && $jenis['poli'] !== null && !in_array(trim((string) $poliId), $jenis['poli'], true)) {
-                continue;
+            if (self::alatUntuk($kunci, $jalur, $poliId, $alatList)->isNotEmpty()) {
+                $pilihan[$kunci] = $jenis['nama'];
             }
-            $pilihan[$kunci] = $jenis['nama'];
         }
 
         return $pilihan;
+    }
+
+    /** Alat yang melayani jenis ini: modalitasnya sama; pasien RJ juga harus sepoli, kecuali alatnya untuk semua poli. */
+    private static function alatUntuk(string $jenis, string $jalur, ?string $poliId, Collection $alatList): Collection
+    {
+        $modalitas = AlatPacs::kelompok((string) (self::JENIS[$jenis]['modalitas'] ?? ''));
+
+        return $alatList->filter(fn (object $alat) => AlatPacs::kelompok((string) $alat->modalitas) === $modalitas
+            && ($jalur !== 'RJ' || blank($alat->poli_id) || (string) $alat->poli_id === trim((string) $poliId)));
+    }
+
+    /**
+     * Petunjuk pengetikan nomor di alat. true = semua alat jenis ini lewat FTP: nomor diketik di ID Pasien supaya ikut di nama
+     * berkas PDF. false = ada alat DICOM (atau alatnya tidak ada lagi): nomor di Accession Number, No. RM di Patient ID.
+     */
+    public static function lewatFtp(?string $jenis, string $jalur, ?string $poliId = null, ?Collection $alatList = null): bool
+    {
+        $alatList = self::alatUntuk((string) $jenis, $jalur, $poliId, $alatList ?? AlatPacs::pemeriksaanList());
+
+        return $alatList->isNotEmpty() && $alatList->every(fn (object $alat) => AlatPacs::kirimFtp($alat));
     }
 
     /**

@@ -73,6 +73,17 @@ class AlatPacs
             ->orderBy('alat_id')->get(['alat_id', 'alat_name', 'folder_ftp', 'modalitas']);
     }
 
+    /** Semua alat aktif penerima Pemeriksaan Alat: sumber pilihan Pemeriksaan di EMR. Tabel belum siap = kosong. */
+    public static function pemeriksaanList(): Collection
+    {
+        if (! self::siap()) {
+            return collect();
+        }
+
+        return DB::table('rsmst_pacs_alats')->where('active_status', '1')->orderBy('alat_id')->get(['alat_id', 'alat_name', 'cara_kirim', 'modalitas', 'lokasi', 'poli_id'])
+            ->filter(fn (object $alat) => self::terimaPemeriksaanAlat($alat))->values();
+    }
+
     /** Tabel & kolom terbaru (CARA_KIRIM, FOLDER_FTP) sudah dipasang? Selama belum, worklist tidak punya alat tujuan. */
     public static function siap(): bool
     {

@@ -27,7 +27,8 @@ staging. Statusnya **rencana** — servernya belum berdiri.
 > - **Alat tanpa DICOM (mis. EKG yang hanya menghasilkan PDF)**, 2026-12-28: di Master Alat PACS pilih *Cara Kirim* = FTP dan isi
 >   nama foldernya. Alur: alat menaruh PDF di folder FTP-nya -> `pacs:ambil-ftp` (tiap menit, `App\Support\Pacs\BerkasAlat`) ->
 >   dibungkus DICOM (`/tools/create-dicom`, Encapsulated PDF, identitas dari master pasien) -> Orthanc -> Cek Gambar di EMR.
->   Tidak ada unggah PDF di EMR. Pasien hanya ditentukan dari satu nomor A... di **nama berkas**; tanpa nomor yang sah, masuk
+>   Tidak ada unggah PDF di EMR. Pilihan Pemeriksaan di EMR (`PemeriksaanAlat::pilihanUntuk`) hanya jenis yang punya alat aktif
+>   bermodalitas sama di Master Alat PACS; poli RJ-nya juga dari sana. Pasien hanya ditentukan dari satu nomor A... di **nama berkas**; tanpa nomor yang sah, masuk
 >   **Berkas Belum Cocok** (PACS - Daftar Studi), petugas mengisi nomornya. Rekam ulang dengan nomor sama menggantikan PDF lama
 >   di studi yang sama, kecuali bacaannya sudah TTD-E. PDF asli dipindah ke `_arsip/{folder}/{tanggal}/`, tidak dihapus.
 >   PDF alat FTP dan jenis EKG **belum dikirim ke SATUSEHAT** sampai diuji di staging (`PemeriksaanAlat::dikirimKeSatuSehat`),

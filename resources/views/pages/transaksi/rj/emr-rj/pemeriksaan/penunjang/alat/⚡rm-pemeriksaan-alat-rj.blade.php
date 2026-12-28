@@ -1,7 +1,8 @@
 <?php
 // resources/views/pages/transaksi/rj/emr-rj/pemeriksaan/penunjang/alat/rm-pemeriksaan-alat-rj.blade.php
 //
-// Pemeriksaan dengan alat DICOM yang dikerjakan dan dibaca dokter poli sendiri (USG kandungan, dst.).
+// Pilihan pemeriksaan mengikuti alat aktif di Master Alat PACS (DICOM atau FTP); petunjuk pengetikan nomor ikut Cara Kirim-nya.
+// Pemeriksaan dengan alat yang dikerjakan dan dibaca dokter poli sendiri (USG kandungan, dst.).
 // Alur: pilih pemeriksaan -> nomor A1001 tampil -> dokter mengetik nomor itu di alat (Accession Number) ->
 // gambar dikirim alat ke Orthanc -> Cek Gambar -> Lihat -> bacaan -> TTD-E & Kunci.
 // Bacaan = Tgl Bacaan + Dokter Pembaca + Hasil Bacaan teks bebas (TinyMCE), sama seperti bacaan radiologi, supaya berlaku untuk alat apa pun.
@@ -132,7 +133,7 @@ new class extends Component {
         }
         $pilihan = PemeriksaanAlat::pilihanUntuk('RJ', $this->poliId);
         if ($pilihan === []) {
-            $this->dispatch('toast', type: 'warning', message: 'Belum ada pemeriksaan dengan alat untuk poli ini.');
+            $this->dispatch('toast', type: 'warning', message: 'Belum ada alat aktif untuk kunjungan ini di Master Alat PACS.');
             return;
         }
         $this->resetForm();
@@ -230,6 +231,10 @@ new class extends Component {
             return;
         }
         if (!$gambar) {
+            if (PemeriksaanAlat::lewatFtp($this->findEntri($nomor)['jenis'] ?? null, 'RJ', $this->poliId)) {
+                $this->dispatch('toast', type: 'info', message: "PDF {$nomor} belum masuk. Tunggu sekitar satu menit setelah dikirim dari alat, atau cek PACS - Daftar Studi > Berkas Belum Cocok.");
+                return;
+            }
             $this->dispatch('toast', type: 'info', message: "Belum ada gambar dengan nomor {$nomor}. Pastikan nomor itu diketik di kolom Accession Number alat, lalu gambar dikirim.");
             return;
         }
@@ -606,7 +611,7 @@ new class extends Component {
             <span wire:loading.remove wire:target="openModal" class="inline-flex items-center gap-2"><x-ikon nama="tambah" /> Pemeriksaan dengan Alat</span>
             <span wire:loading wire:target="openModal"><x-loading /> Memuat...</span>
         </x-primary-button>
-        <p class="flex-1 min-w-0 text-sm leading-snug text-muted dark:text-gray-400">USG dan alat DICOM lain; dikerjakan dan dibaca dokter poli sendiri.</p>
+        <p class="flex-1 min-w-0 text-sm leading-snug text-muted dark:text-gray-400">USG, EKG, dan alat lain di Master Alat PACS; dibaca dokter sendiri.</p>
     </div>
 
     <x-modul-dokumen.tabel-daftar :kolom="['Nomor', 'Pemeriksaan', 'Aksi' => 'text-right']">
@@ -668,6 +673,12 @@ new class extends Component {
         @endforelse
     </x-modul-dokumen.tabel-daftar>
 
+    @php
+        $alatPemeriksaanList = \App\Support\Pacs\AlatPacs::pemeriksaanList();
+        $pilihanPemeriksaan = \App\Support\Pacs\PemeriksaanAlat::pilihanUntuk('RJ', $poliId, $alatPemeriksaanList);
+        $jenisTampil = $nomorTampil !== '' ? (collect($daftarPemeriksaanAlat)->firstWhere('nomor', $nomorTampil)['jenis'] ?? null) : ($formEntryAlat['jenis'] ?? null);
+        $lewatFtp = \App\Support\Pacs\PemeriksaanAlat::lewatFtp($jenisTampil, 'RJ', $poliId, $alatPemeriksaanList);
+    @endphp
     {{-- Pilih pemeriksaan --}}
     <x-modal name="alat-pilih-{{ $rjNo }}" size="full" height="full" focusable>
         <div class="flex flex-col h-full">
@@ -677,9 +688,9 @@ new class extends Component {
                 <div class="max-w-3xl space-y-5">
                     <div>
                         <x-input-label value="Pemeriksaan" required />
-                        <x-select-input wire:model="formEntryAlat.jenis" class="w-full mt-1" :error="$errors->has('formEntryAlat.jenis')">
+                        <x-select-input wire:model.live="formEntryAlat.jenis" class="w-full mt-1" :error="$errors->has('formEntryAlat.jenis')">
                             <option value="">— pilih —</option>
-                            @foreach (\App\Support\Pacs\PemeriksaanAlat::pilihanUntuk('RJ', $poliId) as $kunci => $nama)
+                            @foreach ($pilihanPemeriksaan as $kunci => $nama)
                                 <option value="{{ $kunci }}">{{ $nama }}</option>
                             @endforeach
                         </x-select-input>
@@ -692,7 +703,11 @@ new class extends Component {
                     </div>
                     <div class="p-4 text-sm border rounded-xl border-hairline bg-surface-soft text-body dark:bg-gray-800/40 dark:border-gray-700 dark:text-gray-300">
                         Setelah <span class="font-semibold">Buat Nomor</span>, nomor pemeriksaan (mis. <span class="font-mono font-semibold">A1001</span>) diketik di alat
-                        pada kolom <span class="font-semibold">Accession Number</span>, dan No. RM pasien di kolom <span class="font-semibold">Patient ID</span>.
+                        @if ($lewatFtp)
+                            pada kolom <span class="font-semibold">ID Pasien</span>, bukan No. RM, supaya PDF-nya masuk ke pasien ini.
+                        @else
+                            pada kolom <span class="font-semibold">Accession Number</span>, dan No. RM pasien di kolom <span class="font-semibold">Patient ID</span>.
+                        @endif
                     </div>
                 </div>
             </div>
@@ -715,16 +730,20 @@ new class extends Component {
                 <p class="text-sm text-muted">Ketik di alat sebelum memeriksa · <span class="font-medium text-ink dark:text-gray-200">{{ $regName }}</span></p>
 
                 <div class="py-4 border rounded-2xl border-brand-green/30 bg-brand-green/5 dark:border-brand-lime/30 dark:bg-brand-lime/5">
-                    <p class="text-xs font-semibold tracking-wider uppercase text-muted">Accession Number</p>
+                    <p class="text-xs font-semibold tracking-wider uppercase text-muted">{{ $lewatFtp ? 'ID Pasien di alat' : 'Accession Number' }}</p>
                     <p class="font-mono font-bold tracking-widest text-7xl text-brand-green dark:text-brand-lime">{{ $nomorTampil }}</p>
                 </div>
 
-                <div class="py-3 border rounded-2xl border-hairline bg-surface-soft dark:border-gray-700 dark:bg-gray-800/40">
-                    <p class="text-xs font-semibold tracking-wider uppercase text-muted">Patient ID (No. RM)</p>
-                    <p class="font-mono text-4xl font-bold tracking-wider text-ink dark:text-gray-100">{{ $regNo }}</p>
-                </div>
+                @if ($lewatFtp)
+                    <p class="text-sm text-body dark:text-gray-300">Jangan ketik No. RM di kolom itu. PDF masuk ke pasien ini lewat nomor di atas.</p>
+                @else
+                    <div class="py-3 border rounded-2xl border-hairline bg-surface-soft dark:border-gray-700 dark:bg-gray-800/40">
+                        <p class="text-xs font-semibold tracking-wider uppercase text-muted">Patient ID (No. RM)</p>
+                        <p class="font-mono text-4xl font-bold tracking-wider text-ink dark:text-gray-100">{{ $regNo }}</p>
+                    </div>
+                @endif
 
-                <p class="text-xs text-muted">Setelah gambar dikirim dari alat, klik <span class="font-semibold">Cek Gambar</span>.</p>
+                <p class="text-xs text-muted">{{ $lewatFtp ? 'Sekitar satu menit setelah PDF dikirim dari alat, klik' : 'Setelah gambar dikirim dari alat, klik' }} <span class="font-semibold">Cek Gambar</span>.</p>
 
                 <div class="flex flex-wrap justify-center gap-3">
                     @if (!$disabled)
