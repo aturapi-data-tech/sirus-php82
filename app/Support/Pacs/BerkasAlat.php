@@ -183,7 +183,7 @@ class BerkasAlat
             'nomor' => $nomor,
             'regNo' => $temuan['regNo'],
             'regName' => (string) DB::table('rsmst_pasiens')->where('reg_no', $temuan['regNo'])->value('reg_name'),
-            'pemeriksaan' => PemeriksaanAlat::JENIS[$temuan['entri']['jenis']]['nama'],
+            'pemeriksaan' => (string) ($temuan['entri']['pemeriksaan'] ?? 'Pemeriksaan Alat'),
             'jalur' => PemeriksaanAlat::KUNJUNGAN[$temuan['jalur']]['label'],
         ];
     }
@@ -214,10 +214,16 @@ class BerkasAlat
         return $this->isiArsip($this->berkasBelumCocok($berkasId));
     }
 
-    /** Gambar nomor ini berasal dari PDF alat? Dipakai menahan pengiriman ke SATUSEHAT. */
-    public static function dariPdf(string $nomor): bool
+    /** Nama alat FTP yang mengirim PDF nomor ini; null = gambarnya bukan dari PDF alat (dipakai menahan pengiriman ke SATUSEHAT). */
+    public static function alatRekam(string $nomor): ?string
     {
-        return self::siap() && DB::table('rstxn_pacs_berkas')->where('nomor', $nomor)->where('status', self::COCOK)->exists();
+        if (! self::siap()) {
+            return null;
+        }
+        $berkas = DB::table('rstxn_pacs_berkas as b')->leftJoin('rsmst_pacs_alats as a', 'b.alat_id', '=', 'a.alat_id')
+            ->where('b.nomor', $nomor)->where('b.status', self::COCOK)->orderByDesc('b.berkas_id')->first(['b.berkas_id', 'a.alat_name']);
+
+        return $berkas ? (string) $berkas->alat_name : null;
     }
 
     /**
@@ -268,13 +274,13 @@ class BerkasAlat
         $temuan = $this->cariEntri($nomor, $hariMundur)
             ?? throw new \DomainException("Nomor {$nomor} tidak ditemukan di kunjungan {$hariMundur} hari terakhir.");
         $entri = $temuan['entri'];
-        $jenis = PemeriksaanAlat::JENIS[$entri['jenis'] ?? ''] ?? null;
+        $modalitasEntri = PemeriksaanAlat::modalitas($entri);
 
-        throw_if($jenis === null, \DomainException::class, "Jenis pemeriksaan nomor {$nomor} tidak dikenal.");
+        throw_if($modalitasEntri === null, \DomainException::class, "Pemeriksaan nomor {$nomor} tidak dikenal.");
         throw_if(! empty($entri['batal']), \DomainException::class, "Nomor {$nomor} sudah dibatalkan.");
         throw_if(! empty($entri['bacaan']['ttd']), \DomainException::class, "Bacaan {$nomor} sudah TTD-E dan terkunci.");
-        throw_if(AlatPacs::kelompok($jenis['modalitas']) !== AlatPacs::kelompok($modalitas), \DomainException::class,
-            "Nomor {$nomor} untuk {$jenis['nama']}, bukan pemeriksaan alat ini.");
+        throw_if(AlatPacs::kelompok((string) $modalitasEntri) !== AlatPacs::kelompok($modalitas), \DomainException::class,
+            "Nomor {$nomor} untuk ".($entri['pemeriksaan'] ?? 'pemeriksaan lain').', bukan pemeriksaan alat ini.');
 
         return $temuan;
     }

@@ -16,6 +16,8 @@ use Throwable;
  *   RAD  (Radiologi)        order radiologi RJ/UGD/RI yang kelompok modalitasnya sama;
  *   ALAT (Pemeriksaan Alat) nomor A... dari EMR RJ/UGD/RI. POLI_ID (boleh kosong) hanya menyaring pasien RJ;
  *        UGD & RI selalu ikut, sama seperti PemeriksaanAlat::pilihanUntuk(). Nilai lama POLI dibaca sama dengan ALAT.
+ * Untuk ALAT, dokter memilih nama alatnya di EMR, lalu pemeriksaannya (detail RSMST_PACS_ALAT_PEMERIKSAANS: nama, template
+ * bacaan, LOINC; DDL: docs/ddl-pacs-alat-pemeriksaan.sql).
  * Simpan hanya menulis ke tabel. Petugas menekan Daftarkan, lalu SIRUS mendaftarkan alat di Orthanc dengan nama
  * sirus-alat-{alat_id} (TERDAFTAR_ORTHANC = '1'); node lain tidak disentuh. Hanya alat aktif & terdaftar yang menerima
  * worklist dan dipasang ulang otomatis sesudah Orthanc restart.
@@ -73,8 +75,8 @@ class AlatPacs
             ->orderBy('alat_id')->get(['alat_id', 'alat_name', 'folder_ftp', 'modalitas']);
     }
 
-    /** Semua alat aktif penerima Pemeriksaan Alat: sumber pilihan Pemeriksaan di EMR. Tabel belum siap = kosong. */
-    public static function pemeriksaanList(): Collection
+    /** Semua alat aktif penerima Pemeriksaan Alat: dokter memilih nama alatnya di EMR. Tabel belum siap = kosong. */
+    public static function alatPemeriksaanList(): Collection
     {
         if (! self::siap()) {
             return collect();
@@ -82,6 +84,27 @@ class AlatPacs
 
         return DB::table('rsmst_pacs_alats')->where('active_status', '1')->orderBy('alat_id')->get(['alat_id', 'alat_name', 'cara_kirim', 'modalitas', 'lokasi', 'poli_id'])
             ->filter(fn (object $alat) => self::terimaPemeriksaanAlat($alat))->values();
+    }
+
+    /** Tabel detail pemeriksaan per alat sudah dipasang? */
+    public static function pemeriksaanSiap(): bool
+    {
+        try {
+            return DB::getSchemaBuilder()->hasTable('rsmst_pacs_alat_pemeriksaans');
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /** @return Collection<int, object> pemeriksaan_id => pemeriksaan aktif milik satu alat */
+    public static function pemeriksaanDariAlat(int $alatId): Collection
+    {
+        if ($alatId <= 0 || ! self::pemeriksaanSiap()) {
+            return collect();
+        }
+
+        return DB::table('rsmst_pacs_alat_pemeriksaans')->where('alat_id', $alatId)->where('active_status', '1')
+            ->orderBy('pemeriksaan_name')->get()->keyBy(fn (object $pemeriksaan) => (int) $pemeriksaan->pemeriksaan_id);
     }
 
     /** Tabel & kolom terbaru (CARA_KIRIM, FOLDER_FTP) sudah dipasang? Selama belum, worklist tidak punya alat tujuan. */

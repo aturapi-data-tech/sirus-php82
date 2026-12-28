@@ -6,7 +6,7 @@ namespace App\Services\SatuSehat\Kirim;
 // │ Peta        : 4. Penunjang → ServiceRequest (+ACSN) → Observation → DiagnosticReport → gambar ke DICOM Router
 // │ Jalur       : RJ · UGD · RI (kelas turunan Rj\PemeriksaanAlatRj, Ugd\PemeriksaanAlatUgd, Ri\PemeriksaanAlatRi)
 // │ Arah data   : JSON kunjungan `pemeriksaanAlat[]` (nomor A1001, jenis, order, gambar, bacaan{tgl,hasil,ttd}, batal)
-// │               + App\Support\Pacs\PemeriksaanAlat::JENIS (LOINC per jenis)
+// │               + App\Support\Pacs\PemeriksaanAlat::loinc (LOINC dari detail pemeriksaan Master Alat PACS)
 // │ Menunjuk ke : Patient · Encounter · Practitioner (requester = dokter kunjungan, performer = dokter TTD-E bacaan)
 // │ Urutan kirim: sesudah Encounter
 // │ Simpan key  : satusehat.alatKirim (indeks per nomor `alat-A1001` → sr/obs/dr, sidik, dikoreksi,
@@ -97,7 +97,7 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
         if ($entriSiapList === []) {
             return HasilKirim::dilewati(match (true) {
                 $jumlahMenungguTtd > 0 => "Belum ada bacaan pemeriksaan alat yang di-TTD-E ({$jumlahMenungguTtd} menunggu).",
-                $entriDitahanList !== [] => implode(', ', array_unique(array_column($entriDitahanList, 'pemeriksaan'))) . ' belum dikirim ke SATUSEHAT (tersimpan di PACS saja).',
+                $entriDitahanList !== [] => implode(', ', array_unique(array_map(fn($entri) => ($entri['pemeriksaan'] ?? '-') . ' (' . PemeriksaanAlat::alasanDitahan($entri) . ')', $entriDitahanList))) . ' tersimpan di PACS saja.',
                 default => 'Tidak ada pemeriksaan dengan alat di kunjungan ini.',
             });
         }
@@ -129,9 +129,9 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
             foreach ($entriSiapList as $entri) {
                 $nomor = (string) $entri['nomor'];
                 $kunciOrder = "alat-{$nomor}";
-                $jenis = PemeriksaanAlat::JENIS[$entri['jenis'] ?? ''] ?? null;
-                if ($jenis === null) {
-                    throw new \DomainException("Jenis pemeriksaan {$nomor} ('" . ($entri['jenis'] ?? '') . "') tidak dikenal.");
+                $loinc = PemeriksaanAlat::loinc($entri);
+                if ($loinc === null) {
+                    throw new \DomainException("Pemeriksaan {$nomor} tidak dikenal atau tidak punya kode LOINC.");
                 }
                 // Gambar wajib ada & No. RM cocok — pengaman kedua (TTD-E di EMR sudah menolaknya).
                 if (empty($entri['gambar']['studyUid']) || empty($entri['gambar']['rmSama'])) {
@@ -146,7 +146,7 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
                     ?: throw new \DomainException("IHS dokter pembaca {$nomor} ({$namaPembaca}) kosong — isi di master dokter / User Control.");
                 $waktuOrder = $this->tanggal((string) ($entri['order']['waktu'] ?? ''), "Waktu order {$nomor}")->toIso8601String();
                 $waktuBacaan = $this->tanggal((string) (($entri['bacaan']['tgl'] ?? '') ?: ($ttd['waktu'] ?? '')), "Tgl bacaan {$nomor}")->toIso8601String();
-                $kodePemeriksaan = ['system' => 'http://loinc.org', 'code' => $jenis['loinc']['code'], 'display' => $jenis['loinc']['display']];
+                $kodePemeriksaan = ['system' => 'http://loinc.org', 'code' => $loinc['code'], 'display' => $loinc['display']];
                 $bacaan = $this->teksBacaan((string) ($entri['bacaan']['hasil'] ?? ''));
                 $sidikSekarang = $this->sidik(['bacaan' => $bacaan, 'tgl' => $waktuBacaan, 'dokter' => $drIdPembaca !== '' ? $drIdPembaca : (string) ($ttd['kode'] ?? '')]);
                 $sidikBacaanAlatTerkirim = $indeksKirimAlat[$kunciOrder]['sidik'] ?? null;
@@ -313,10 +313,11 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
         $pratinjauList = [];
         foreach ($this->entriAktifList($konteks->dataKunjungan) as $entri) {
             $sudahTtd = !empty($entri['bacaan']['ttd']);
+            $alasanDitahan = PemeriksaanAlat::alasanDitahan($entri);
             $pratinjauList[] = [
                 'label' => (string) $entri['nomor'],
                 'nilai' => (string) ($entri['pemeriksaan'] ?? '-'),
-                'ket' => !PemeriksaanAlat::dikirimKeSatuSehat($entri) ? 'belum dikirim ke SATUSEHAT — tersimpan di PACS saja' : ($sudahTtd
+                'ket' => $alasanDitahan !== null ? "{$alasanDitahan} — tersimpan di PACS saja" : ($sudahTtd
                     ? 'TTD-E ' . (($entri['bacaan']['drName'] ?? '') ?: ($entri['bacaan']['ttd']['nama'] ?? '')) . ' — order, bacaan, dan ' . ($entri['gambar']['jumlah'] ?? 0) . ' gambar dikirim'
                     : 'belum TTD-E — belum dikirim'),
             ];

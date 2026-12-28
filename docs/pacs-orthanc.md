@@ -27,11 +27,13 @@ staging. Statusnya **rencana** — servernya belum berdiri.
 > - **Alat tanpa DICOM (mis. EKG yang hanya menghasilkan PDF)**, 2026-12-28: di Master Alat PACS pilih *Cara Kirim* = FTP dan isi
 >   nama foldernya. Alur: alat menaruh PDF di folder FTP-nya -> `pacs:ambil-ftp` (tiap menit, `App\Support\Pacs\BerkasAlat`) ->
 >   dibungkus DICOM (`/tools/create-dicom`, Encapsulated PDF, identitas dari master pasien) -> Orthanc -> Cek Gambar di EMR.
->   Tidak ada unggah PDF di EMR. Pilihan Pemeriksaan di EMR (`PemeriksaanAlat::pilihanUntuk`) hanya jenis yang punya alat aktif
->   bermodalitas sama di Master Alat PACS; poli RJ-nya juga dari sana. Pasien hanya ditentukan dari satu nomor A... di **nama berkas**; tanpa nomor yang sah, masuk
+>   Tidak ada unggah PDF di EMR. Di EMR dokter memilih **nama alat** langsung dari Master Alat PACS (alat
+>   aktif; RJ disaring poli), lalu pemeriksaannya. Daftar pemeriksaan per alat (nama yang tercetak, template bacaan, LOINC) = tombol
+>   *Pemeriksaan* di layar itu, tabel `RSMST_PACS_ALAT_PEMERIKSAANS` (DDL `docs/ddl-pacs-alat-pemeriksaan.sql`). LOINC dibaca saat kirim
+>   seperti radiologi, jadi boleh di-mapping belakangan. Alat lain bermodalitas sama tetap boleh merekam. Pasien hanya ditentukan dari satu nomor A... di **nama berkas**; tanpa nomor yang sah, masuk
 >   **Berkas Belum Cocok** (PACS - Daftar Studi), petugas mengisi nomornya. Rekam ulang dengan nomor sama menggantikan PDF lama
 >   di studi yang sama, kecuali bacaannya sudah TTD-E. PDF asli dipindah ke `_arsip/{folder}/{tanggal}/`, tidak dihapus.
->   PDF alat FTP dan jenis EKG **belum dikirim ke SATUSEHAT** sampai diuji di staging (`PemeriksaanAlat::dikirimKeSatuSehat`),
+>   PDF alat FTP, modalitas ECG, dan pemeriksaan tanpa LOINC **belum dikirim ke SATUSEHAT** sampai diuji di staging (`PemeriksaanAlat::alasanDitahan`),
 >   karena ImagingStudy tidak bisa dibatalkan. DDL: `docs/ddl-pacs-alat-cara-kirim.sql`, `docs/ddl-pacs-berkas.sql`.
 >   Pemasangan server FTP: bagian 4I.
 > - Viewer OHIF dibuka lewat `/ohif` dan `/dicom-web` milik SIRUS (login SIRUS, hanya baca). Password Orthanc

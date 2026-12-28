@@ -1,9 +1,10 @@
 <?php
 // resources/views/pages/transaksi/rj/emr-rj/pemeriksaan/penunjang/alat/rm-pemeriksaan-alat-rj.blade.php
 //
-// Pilihan pemeriksaan mengikuti alat aktif di Master Alat PACS (DICOM atau FTP); petunjuk pengetikan nomor ikut Cara Kirim-nya.
+// Dokter memilih NAMA ALAT dari Master Alat PACS (alat aktif; RJ disaring poli), lalu pemeriksaan milik alat itu. Template bacaan
+// ikut pemeriksaannya; petunjuk pengetikan nomor (DICOM atau FTP) ikut alatnya.
 // Pemeriksaan dengan alat yang dikerjakan dan dibaca dokter poli sendiri (USG kandungan, dst.).
-// Alur: pilih pemeriksaan -> nomor A1001 tampil -> dokter mengetik nomor itu di alat (Accession Number) ->
+// Alur: pilih alat & pemeriksaan -> nomor A1001 tampil -> dokter mengetik nomor itu di alat (Accession Number) ->
 // gambar dikirim alat ke Orthanc -> Cek Gambar -> Lihat -> bacaan -> TTD-E & Kunci.
 // Bacaan = Tgl Bacaan + Dokter Pembaca + Hasil Bacaan teks bebas (TinyMCE), sama seperti bacaan radiologi, supaya berlaku untuk alat apa pun.
 // Penyimpanan meniru kolom radiologi, tiap nilai di kuncinya sendiri:
@@ -26,6 +27,7 @@ use Illuminate\Validation\Rule;
 use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
+use App\Support\Pacs\AlatPacs;
 use App\Support\Pacs\PemeriksaanAlat;
 use App\Services\SatuSehat\AntreanSatuSehat;
 
@@ -45,7 +47,7 @@ new class extends Component {
     public string $regName = '';
 
     // Modal pilih pemeriksaan (form utama: rules()) — pola formEntry Observasi RI
-    public array $formEntryAlat = ['jenis' => '', 'klinis' => ''];
+    public array $formEntryAlat = ['alatId' => '', 'pemeriksaanId' => '', 'klinis' => ''];
 
     // Modal nomor
     public string $nomorTampil = '';
@@ -101,7 +103,8 @@ new class extends Component {
     protected function rules(): array
     {
         return [
-            'formEntryAlat.jenis' => ['required', Rule::in(array_keys(PemeriksaanAlat::pilihanUntuk('RJ', $this->poliId)))],
+            'formEntryAlat.alatId' => ['required', Rule::in(PemeriksaanAlat::pilihanUntuk('RJ', $this->poliId)->keys()->all())],
+            'formEntryAlat.pemeriksaanId' => ['required', Rule::in(AlatPacs::pemeriksaanDariAlat((int) $this->formEntryAlat['alatId'])->keys()->all())],
             'formEntryAlat.klinis' => ['nullable', 'string', 'max:500'],
         ];
     }
@@ -109,15 +112,17 @@ new class extends Component {
     protected function messages(): array
     {
         return [
-            'formEntryAlat.jenis.required' => ':attribute wajib dipilih.',
-            'formEntryAlat.jenis.in' => ':attribute tidak tersedia untuk poli ini.',
+            'formEntryAlat.alatId.required' => ':attribute wajib dipilih.',
+            'formEntryAlat.alatId.in' => ':attribute tidak tersedia untuk poli ini.',
+            'formEntryAlat.pemeriksaanId.required' => ':attribute wajib dipilih.',
+            'formEntryAlat.pemeriksaanId.in' => ':attribute tidak ada di alat ini.',
             'formEntryAlat.klinis.max' => ':attribute maksimal :max karakter.',
         ];
     }
 
     protected function validationAttributes(): array
     {
-        return ['formEntryAlat.jenis' => 'Pemeriksaan', 'formEntryAlat.klinis' => 'Keterangan klinis'];
+        return ['formEntryAlat.alatId' => 'Alat', 'formEntryAlat.pemeriksaanId' => 'Pemeriksaan', 'formEntryAlat.klinis' => 'Keterangan klinis'];
     }
 
     /* ======================= PILIH PEMERIKSAAN ======================= */
@@ -132,13 +137,30 @@ new class extends Component {
             return;
         }
         $pilihan = PemeriksaanAlat::pilihanUntuk('RJ', $this->poliId);
-        if ($pilihan === []) {
+        if ($pilihan->isEmpty()) {
             $this->dispatch('toast', type: 'warning', message: 'Belum ada alat aktif untuk kunjungan ini di Master Alat PACS.');
             return;
         }
         $this->resetForm();
-        $this->formEntryAlat['jenis'] = count($pilihan) === 1 ? array_key_first($pilihan) : '';
+        // Modal nomor bisa ditutup dengan Esc; petunjuk di sini harus mengikuti alat yang dipilih, bukan nomor terakhir.
+        $this->nomorTampil = '';
+        $this->formEntryAlat['alatId'] = $pilihan->count() === 1 ? (string) $pilihan->keys()->first() : '';
+        $this->pilihPemeriksaanTunggal();
         $this->dispatch('open-modal', name: "alat-pilih-{$this->rjNo}");
+    }
+
+    /** Alat diganti: pemeriksaan ikut daftar alat baru. */
+    public function updatedFormEntryAlatAlatId(): void
+    {
+        $this->pilihPemeriksaanTunggal();
+        $this->resetValidation(['formEntryAlat.alatId', 'formEntryAlat.pemeriksaanId']);
+    }
+
+    /** Alat dengan satu pemeriksaan: langsung terpilih. */
+    private function pilihPemeriksaanTunggal(): void
+    {
+        $pemeriksaanList = AlatPacs::pemeriksaanDariAlat((int) $this->formEntryAlat['alatId']);
+        $this->formEntryAlat['pemeriksaanId'] = $pemeriksaanList->count() === 1 ? (string) $pemeriksaanList->keys()->first() : '';
     }
 
     public function closeModal(): void
@@ -148,15 +170,13 @@ new class extends Component {
     }
 
     /** Entri baru untuk JSON kunjungan (pola susunEntri Obat dan Cairan RI/UGD). */
-    private function susunEntri(string $nomor): array
+    private function susunEntri(string $nomor, object $alat, object $pemeriksaan): array
     {
         $user = auth()->user();
-        $jenis = (string) $this->formEntryAlat['jenis'];
 
         return [
             'nomor' => $nomor,
-            'jenis' => $jenis,
-            'pemeriksaan' => PemeriksaanAlat::JENIS[$jenis]['nama'],
+            ...PemeriksaanAlat::salinanMaster($alat, $pemeriksaan),
             'klinis' => trim((string) ($this->formEntryAlat['klinis'] ?? '')),
             'order' => ['oleh' => (string) $user->myuser_name, 'kode' => (string) $user->myuser_code, 'waktu' => Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s')],
             'gambar' => null,
@@ -173,10 +193,17 @@ new class extends Component {
             return;
         }
 
+        $alat = PemeriksaanAlat::pilihanUntuk('RJ', $this->poliId)->get((int) $this->formEntryAlat['alatId']);
+        $pemeriksaan = AlatPacs::pemeriksaanDariAlat((int) $this->formEntryAlat['alatId'])->get((int) $this->formEntryAlat['pemeriksaanId']);
+        if (!$alat || !$pemeriksaan) {
+            $this->dispatch('toast', type: 'warning', message: 'Alat atau pemeriksaan ini baru saja diubah di Master Alat PACS. Pilih lagi.');
+            return;
+        }
+
         try {
             // Nomor diambil di luar transaksi: sequence tidak ikut batal, celah nomor tidak apa-apa.
             $nomor = PemeriksaanAlat::nomorBaru();
-            $entriBaru = $this->susunEntri($nomor);
+            $entriBaru = $this->susunEntri($nomor, $alat, $pemeriksaan);
             DB::transaction(function () use ($entriBaru) {
                 $this->lockRJRow($this->rjNo);
                 $data = $this->findDataRJ($this->rjNo);
@@ -185,7 +212,7 @@ new class extends Component {
                 $entriBaru['order']['drPengirim'] = (string) ($data['drDesc'] ?? '');
                 $data['pemeriksaanAlat'] = array_values(array_merge((array) ($data['pemeriksaanAlat'] ?? []), [$entriBaru]));
                 $this->updateJsonRJ((int) $this->rjNo, $data);
-                $this->appendAdminLogRJ((int) $this->rjNo, "Pemeriksaan Alat {$entriBaru['nomor']} — {$entriBaru['pemeriksaan']}", 'MR');
+                $this->appendAdminLogRJ((int) $this->rjNo, "Pemeriksaan Alat {$entriBaru['nomor']} — {$entriBaru['pemeriksaan']} ({$entriBaru['alatName']})", 'MR');
             });
         } catch (\Throwable $exception) {
             report($exception);
@@ -231,7 +258,7 @@ new class extends Component {
             return;
         }
         if (!$gambar) {
-            if (PemeriksaanAlat::lewatFtp($this->findEntri($nomor)['jenis'] ?? null, 'RJ', $this->poliId)) {
+            if (PemeriksaanAlat::lewatFtp($entri)) {
                 $this->dispatch('toast', type: 'info', message: "PDF {$nomor} belum masuk. Tunggu sekitar satu menit setelah dikirim dari alat, atau cek PACS - Daftar Studi > Berkas Belum Cocok.");
                 return;
             }
@@ -269,7 +296,7 @@ new class extends Component {
     public function openBacaanModal(string $nomor): void
     {
         $entri = $this->findEntri($nomor);
-        if (!$entri || !isset(PemeriksaanAlat::JENIS[$entri['jenis'] ?? ''])) {
+        if (!$entri) {
             return;
         }
         $this->resetForm();
@@ -277,10 +304,10 @@ new class extends Component {
         $this->nomorBaca = $nomor;
         $this->bacaanTerkunci = !empty($bacaan['ttd']);
         $this->tglBacaan = (string) ($bacaan['tgl'] ?? '');
-        // Bacaan masih kosong: mulai dari templat jenis pemeriksaannya (bila ada).
+        // Bacaan masih kosong: mulai dari template bacaan pemeriksaannya di Master Alat PACS (bila ada).
         $this->hasilBacaan = is_string($bacaan['hasil'] ?? null) && $bacaan['hasil'] !== ''
             ? $bacaan['hasil']
-            : (string) (PemeriksaanAlat::JENIS[$entri['jenis']]['templat'] ?? '');
+            : PemeriksaanAlat::templateBacaan($entri);
         if (!$this->bacaanTerkunci && $this->tglBacaan === '') {
             $this->setTglBacaanSekarang();
         }
@@ -611,7 +638,7 @@ new class extends Component {
             <span wire:loading.remove wire:target="openModal" class="inline-flex items-center gap-2"><x-ikon nama="tambah" /> Pemeriksaan dengan Alat</span>
             <span wire:loading wire:target="openModal"><x-loading /> Memuat...</span>
         </x-primary-button>
-        <p class="flex-1 min-w-0 text-sm leading-snug text-muted dark:text-gray-400">USG, EKG, dan alat lain di Master Alat PACS; dibaca dokter sendiri.</p>
+        <p class="flex-1 min-w-0 text-sm leading-snug text-muted dark:text-gray-400">Alat dan pemeriksaan dari Master Alat PACS; dibaca dokter sendiri.</p>
     </div>
 
     <x-modul-dokumen.tabel-daftar :kolom="['Nomor', 'Pemeriksaan', 'Aksi' => 'text-right']">
@@ -643,6 +670,12 @@ new class extends Component {
                     </td>
                     <td class="px-4 py-3 align-top text-body">
                         <div class="text-base font-semibold text-ink dark:text-gray-100">{{ $entri['pemeriksaan'] }}</div>
+                        {{-- Alat yang benar-benar merekam (dari folder FTP) didahulukan daripada alat yang dipilih. --}}
+                        @if (filled($gambar['alatRekam'] ?? ''))
+                            <div class="text-sm text-muted">Direkam di {{ $gambar['alatRekam'] }}</div>
+                        @elseif (filled($entri['alatName'] ?? ''))
+                            <div class="text-sm text-muted">{{ $entri['alatName'] }}</div>
+                        @endif
                         @if (filled($entri['klinis'] ?? ''))
                             <div class="text-sm line-clamp-2" title="{{ $entri['klinis'] }}">{{ $entri['klinis'] }}</div>
                         @endif
@@ -674,12 +707,15 @@ new class extends Component {
     </x-modul-dokumen.tabel-daftar>
 
     @php
-        $alatPemeriksaanList = \App\Support\Pacs\AlatPacs::pemeriksaanList();
-        $pilihanPemeriksaan = \App\Support\Pacs\PemeriksaanAlat::pilihanUntuk('RJ', $poliId, $alatPemeriksaanList);
-        $jenisTampil = $nomorTampil !== '' ? (collect($daftarPemeriksaanAlat)->firstWhere('nomor', $nomorTampil)['jenis'] ?? null) : ($formEntryAlat['jenis'] ?? null);
-        $lewatFtp = \App\Support\Pacs\PemeriksaanAlat::lewatFtp($jenisTampil, 'RJ', $poliId, $alatPemeriksaanList);
+        $alatPemeriksaanList = \App\Support\Pacs\AlatPacs::alatPemeriksaanList();
+        $pilihanAlat = \App\Support\Pacs\PemeriksaanAlat::pilihanUntuk('RJ', $poliId, $alatPemeriksaanList);
+        $alatDipilih = $pilihanAlat->get((int) ($formEntryAlat['alatId'] ?? 0));
+        $pemeriksaanList = \App\Support\Pacs\AlatPacs::pemeriksaanDariAlat((int) ($alatDipilih->alat_id ?? 0));
+        $lewatFtp = $nomorTampil !== ''
+            ? \App\Support\Pacs\PemeriksaanAlat::lewatFtp(collect($daftarPemeriksaanAlat)->firstWhere('nomor', $nomorTampil) ?? [], $alatPemeriksaanList)
+            : $alatDipilih && \App\Support\Pacs\AlatPacs::kirimFtp($alatDipilih);
     @endphp
-    {{-- Pilih pemeriksaan --}}
+    {{-- Pilih alat --}}
     <x-modal name="alat-pilih-{{ $rjNo }}" size="full" height="full" focusable>
         <div class="flex flex-col h-full">
             <x-modul-dokumen.header judul="Pemeriksaan dengan Alat" jalur="RJ" tutup="closeModal"
@@ -687,14 +723,28 @@ new class extends Component {
             <div class="flex-1 px-6 py-5 overflow-y-auto">
                 <div class="max-w-3xl space-y-5">
                     <div>
-                        <x-input-label value="Pemeriksaan" required />
-                        <x-select-input wire:model.live="formEntryAlat.jenis" class="w-full mt-1" :error="$errors->has('formEntryAlat.jenis')">
+                        <x-input-label value="Alat" required />
+                        <x-select-input wire:model.live="formEntryAlat.alatId" class="w-full mt-1" :error="$errors->has('formEntryAlat.alatId')">
                             <option value="">— pilih —</option>
-                            @foreach ($pilihanPemeriksaan as $kunci => $nama)
-                                <option value="{{ $kunci }}">{{ $nama }}</option>
+                            @foreach ($pilihanAlat as $idAlat => $alat)
+                                <option value="{{ $idAlat }}">{{ $alat->alat_name }}</option>
                             @endforeach
                         </x-select-input>
-                        <x-input-error :messages="$errors->get('formEntryAlat.jenis')" class="mt-1" />
+                        <x-input-error :messages="$errors->get('formEntryAlat.alatId')" class="mt-1" />
+                    </div>
+                    <div>
+                        <x-input-label value="Pemeriksaan" required />
+                        <x-select-input wire:model="formEntryAlat.pemeriksaanId" wire:key="pemeriksaan-alat-{{ $formEntryAlat['alatId'] }}" :disabled="$pemeriksaanList->isEmpty()"
+                            class="w-full mt-1" :error="$errors->has('formEntryAlat.pemeriksaanId')">
+                            <option value="">— pilih —</option>
+                            @foreach ($pemeriksaanList as $idPemeriksaan => $pemeriksaan)
+                                <option value="{{ $idPemeriksaan }}">{{ $pemeriksaan->pemeriksaan_name }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('formEntryAlat.pemeriksaanId')" class="mt-1" />
+                        @if ($alatDipilih && $pemeriksaanList->isEmpty())
+                            <p class="mt-1 text-sm text-muted">Alat ini belum punya pemeriksaan. Isi di Master Alat PACS, tombol Pemeriksaan.</p>
+                        @endif
                     </div>
                     <div>
                         <x-input-label value="Keterangan klinis" />

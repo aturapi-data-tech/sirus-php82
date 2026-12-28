@@ -94,7 +94,7 @@ class WorklistService
      * Penanda "pemeriksaanAlat" di CLOB dicek per potongan (OracleLob::penandaMany), bukan DBMS_LOB.INSTR di query besar.
      *
      * @param  list<string>|null  $poliIdList
-     * @return Collection<int, object{src: string, ref_no: string, nomor: string, jenis: string, pemeriksaan: string, klinis: string, poli_id: ?string, reg_no: string, reg_name: ?string, sex: ?string, birth_date: ?string, dr_pengirim: string, waktu_order: string}>
+     * @return Collection<int, object{src: string, ref_no: string, nomor: string, modalitas: string, alat_id: ?int, pemeriksaan: string, klinis: string, poli_id: ?string, reg_no: string, reg_name: ?string, sex: ?string, birth_date: ?string, dr_pengirim: string, waktu_order: string}>
      */
     public function alatBelumDifoto(CarbonInterface $awal, ?array $poliIdList): Collection
     {
@@ -135,13 +135,14 @@ class WorklistService
                 foreach ((array) ($data['pemeriksaanAlat'] ?? []) as $entri) {
                     $waktuOrder = $this->waktuOrderAlat($entri['order']['waktu'] ?? null);
                     $belumDifoto = PemeriksaanAlat::nomorAlat($entri['nomor'] ?? null) && empty($entri['batal']) && empty($entri['gambar'])
-                        && empty($entri['bacaan']['ttd']) && isset(PemeriksaanAlat::JENIS[$entri['jenis'] ?? '']);
+                        && empty($entri['bacaan']['ttd']) && PemeriksaanAlat::modalitas($entri) !== null;
                     if (! $kunjungan || ! $belumDifoto || ! $waktuOrder || $waktuOrder->lt($awal) || blank($kunjungan->reg_no)) {
                         continue;
                     }
                     $entriList->push((object) [
-                        'src' => $jalur, 'ref_no' => $noKunjungan, 'nomor' => trim((string) $entri['nomor']), 'jenis' => (string) $entri['jenis'],
-                        'pemeriksaan' => (string) ($entri['pemeriksaan'] ?? PemeriksaanAlat::JENIS[$entri['jenis']]['nama']),
+                        'src' => $jalur, 'ref_no' => $noKunjungan, 'nomor' => trim((string) $entri['nomor']),
+                        'modalitas' => (string) PemeriksaanAlat::modalitas($entri), 'alat_id' => isset($entri['alatId']) ? (int) $entri['alatId'] : null,
+                        'pemeriksaan' => (string) ($entri['pemeriksaan'] ?? 'Pemeriksaan Alat'),
                         'klinis' => (string) ($entri['klinis'] ?? ''), 'poli_id' => $kunjungan->poli_id !== null ? (string) $kunjungan->poli_id : null,
                         'reg_no' => (string) $kunjungan->reg_no, 'reg_name' => $kunjungan->reg_name, 'sex' => $kunjungan->sex, 'birth_date' => $kunjungan->birth_date,
                         'dr_pengirim' => (string) ($entri['order']['drPengirim'] ?? ''), 'waktu_order' => $waktuOrder->toDateTimeString(),

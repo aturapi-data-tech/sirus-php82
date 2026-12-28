@@ -218,7 +218,7 @@ new class extends Component {
             return;
         }
         $this->selesai(match (true) {
-            $kirimFtp => 'Alat disimpan. Tekan Tes untuk memastikan foldernya terbaca.',
+            $kirimFtp => 'Alat disimpan. Tekan Tes untuk memastikan foldernya terbaca, lalu isi Pemeriksaan-nya.',
             $this->formMode === 'create' => 'Alat disimpan, belum terdaftar di Orthanc. Tekan Daftarkan untuk memasangnya.',
             $lama && (string) $lama->terdaftar_orthanc === '1' => 'Alat disimpan, tetap terdaftar di Orthanc.',
             default => 'Alat disimpan, belum terdaftar di Orthanc.',

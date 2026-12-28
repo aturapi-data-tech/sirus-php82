@@ -18,6 +18,7 @@
 --
 -- Sudah terpasang dari versi pertama berkas ini (tanpa kolom TERDAFTAR_ORTHANC)? Jangan ulang berkas ini;
 -- jalankan docs/ddl-pacs-alat-terdaftar.sql, lalu docs/ddl-pacs-alat-cara-kirim.sql (kolom CARA_KIRIM & FOLDER_FTP).
+-- Pemeriksaan tiap alat (detail + LOINC): docs/ddl-pacs-alat-pemeriksaan.sql, dijalankan sesudah berkas ini.
 -- =============================================================
 
 CREATE TABLE RSMST_PACS_ALATS (

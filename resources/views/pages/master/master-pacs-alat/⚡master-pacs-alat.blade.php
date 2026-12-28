@@ -54,6 +54,12 @@ new class extends Component {
         $this->dispatch('master.pacs-alat.openEdit', alatId: $alatId);
     }
 
+    #[Authorize('master.pacs-alat.ubah')]
+    public function openPemeriksaan(int $alatId): void
+    {
+        $this->dispatch('master.pacs-alat.openPemeriksaan', alatId: $alatId);
+    }
+
     #[Authorize('master.pacs-alat.hapus')]
     public function requestDelete(int $alatId): void
     {
@@ -159,6 +165,19 @@ new class extends Component {
     public function tabelSiap(): bool
     {
         return AlatPacs::siap();
+    }
+
+    /** @return array<int, string> alat_id => nama pemeriksaan aktifnya, hanya untuk halaman ini */
+    #[Computed]
+    public function pemeriksaanPerAlat(): array
+    {
+        if (!AlatPacs::pemeriksaanSiap()) {
+            return [];
+        }
+
+        return DB::table('rsmst_pacs_alat_pemeriksaans')->whereIn('alat_id', collect($this->rows->items())->pluck('alat_id')->all())
+            ->where('active_status', '1')->orderBy('pemeriksaan_name')->get(['alat_id', 'pemeriksaan_name'])
+            ->groupBy('alat_id')->map(fn($pemeriksaanList) => $pemeriksaanList->pluck('pemeriksaan_name')->implode(', '))->all();
     }
 
     #[Computed]
@@ -279,7 +298,12 @@ new class extends Component {
                                         @endif
                                     </td>
                                     <td class="px-6 py-4">{{ AlatPacs::MODALITAS[$row->modalitas] ?? $row->modalitas }}</td>
-                                    <td class="px-6 py-4">{{ AlatPacs::ringkasanOrder($row) }}</td>
+                                    <td class="px-6 py-4">
+                                        <div>{{ AlatPacs::ringkasanOrder($row) }}</div>
+                                        @if (AlatPacs::terimaPemeriksaanAlat($row))
+                                            <div class="text-sm text-muted">{{ $this->pemeriksaanPerAlat[$row->alat_id] ?? 'Belum ada pemeriksaan' }}</div>
+                                        @endif
+                                    </td>
                                     <td class="px-6 py-4">
                                         @can('master.pacs-alat.ubah')
                                             <x-toggle :current="(string) $row->active_status" trueValue="1" falseValue="0"
@@ -324,6 +348,12 @@ new class extends Component {
                                                 Tes
                                             </x-outline-button>
                                             @can('master.pacs-alat.ubah')
+                                                @if (AlatPacs::terimaPemeriksaanAlat($row))
+                                                    <x-secondary-button type="button" wire:click="openPemeriksaan({{ $row->alat_id }})" class="px-2.5 py-1.5 text-sm">
+                                                        <x-ikon nama="lihat" />
+                                                        Pemeriksaan
+                                                    </x-secondary-button>
+                                                @endif
                                                 <x-action-edit wire:click="openEdit({{ $row->alat_id }})" />
                                             @endcan
                                             @can('master.pacs-alat.hapus')
@@ -350,6 +380,7 @@ new class extends Component {
             </div>
 
             <livewire:pages::master.master-pacs-alat.master-pacs-alat-actions wire:key="master-pacs-alat-actions" />
+            <livewire:pages::master.master-pacs-alat.master-pacs-alat-pemeriksaan wire:key="master-pacs-alat-pemeriksaan" />
         </div>
     </div>
 </div>

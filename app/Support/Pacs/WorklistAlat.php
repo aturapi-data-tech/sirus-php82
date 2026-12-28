@@ -141,8 +141,10 @@ class WorklistAlat
                 ? null
                 : $alatPemeriksaan->pluck('poli_id')->map(fn ($poliId) => (string) $poliId)->unique()->values()->all();
             foreach ($this->worklist->alatBelumDifoto($awal, $poliIdList) as $entri) {
-                $kelompok = AlatPacs::kelompok((string) (PemeriksaanAlat::JENIS[$entri->jenis]['modalitas'] ?? ''));
-                $tujuanList = $alatPemeriksaan->filter(fn (object $alat) => AlatPacs::kelompok($alat->modalitas) === $kelompok
+                $kelompok = AlatPacs::kelompok($entri->modalitas);
+                // Hanya ke alat yang dipilih dokter. Alat itu tidak terdaftar lagi (atau entri lama) = semua alat bermodalitas sama.
+                $alatDipilih = $alatPemeriksaan->where('alat_id', $entri->alat_id);
+                $tujuanList = $alatDipilih->isNotEmpty() ? $alatDipilih : $alatPemeriksaan->filter(fn (object $alat) => AlatPacs::kelompok($alat->modalitas) === $kelompok
                     && ($entri->src !== 'RJ' || blank($alat->poli_id) || (string) $alat->poli_id === (string) $entri->poli_id));
                 foreach ($tujuanList as $alat) {
                     $seharusnya[self::AWALAN."{$entri->nomor}-{$alat->alat_id}"] = $this->tagPemeriksaanAlat($entri, $alat);

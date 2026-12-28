@@ -118,7 +118,7 @@ class PacsBerkasAlatTest extends TestCase
         $berkas = DB::table('rstxn_pacs_berkas')->first();
         $this->assertSame(['C', 'A1001', 'instance-1'], [$berkas->status, $berkas->nomor, $berkas->instance_id]);
         $this->assertSame([$berkas->arsip_path], $this->ftp->allFiles('_arsip'));
-        $this->assertTrue(BerkasAlat::dariPdf('A1001'));
+        $this->assertSame('EKG', BerkasAlat::alatRekam('A1001'));
     }
 
     public function test_rekam_ulang_menggantikan_yang_lama_kecuali_sudah_ttd(): void
@@ -164,7 +164,7 @@ class PacsBerkasAlatTest extends TestCase
 
     public function test_nomor_tak_sah_menunggu_petugas(): void
     {
-        $this->entriList += ['A1002' => ['nomor' => 'A1002', 'jenis' => 'usg-kandungan'], 'A1003' => ['nomor' => 'A1003', 'jenis' => 'ekg', 'batal' => true]];
+        $this->entriList += ['A1002' => ['nomor' => 'A1002', 'modalitas' => 'US', 'pemeriksaan' => 'USG Kandungan'], 'A1003' => ['nomor' => 'A1003', 'jenis' => 'ekg', 'batal' => true]];
         foreach (['tanpa nomor', 'A9999', 'A1002', 'A1003'] as $urutan => $nama) {
             $this->ftp->put("ecg_vk/{$nama}.pdf", "%PDF-1.4\n{$urutan}\n%%EOF");
         }

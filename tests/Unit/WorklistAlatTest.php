@@ -61,7 +61,7 @@ class WorklistAlatTest extends TestCase
 
     private function entriAlat(array $ubah = []): object
     {
-        return (object) ($ubah + ['src' => 'RJ', 'ref_no' => '20', 'nomor' => 'A1001', 'jenis' => 'usg-kandungan', 'pemeriksaan' => 'USG Kandungan', 'klinis' => 'G1P0',
+        return (object) ($ubah + ['src' => 'RJ', 'ref_no' => '20', 'nomor' => 'A1001', 'modalitas' => 'US', 'alat_id' => null, 'pemeriksaan' => 'USG Kandungan', 'klinis' => 'G1P0',
             'poli_id' => '6', 'reg_no' => '000001', 'reg_name' => 'BELAKANG DEPAN', 'sex' => 'P', 'birth_date' => '1995-03-04 00:00:00', 'dr_pengirim' => 'DOKTER', 'waktu_order' => now()->toDateTimeString()]);
     }
 
@@ -153,6 +153,17 @@ class WorklistAlatTest extends TestCase
 
         $this->assertSame([null], $this->permintaanAlat);
         $this->assertSame(['sirus-A1001-1'], array_keys($this->orthanc));
+    }
+
+    public function test_worklist_hanya_ke_alat_yang_dipilih_dokter(): void
+    {
+        config(['services.orthanc.worklist_aktif' => true]);
+        $this->alat = [$this->alat(3, 'US', 'ALAT'), $this->alat(4, 'US', 'ALAT')];
+        $this->entriAlat = [$this->entriAlat(['alat_id' => 4]), $this->entriAlat(['nomor' => 'A1002', 'alat_id' => 99])];
+        $this->sinkron();
+
+        // A1002: alat pilihannya sudah tidak ada, jadi ke semua alat bermodalitas sama.
+        $this->assertEqualsCanonicalizing(['sirus-A1001-4', 'sirus-A1002-3', 'sirus-A1002-4'], array_keys($this->orthanc));
     }
 
     public function test_alat_didaftarkan_di_orthanc_tanpa_menyentuh_node_lain(): void

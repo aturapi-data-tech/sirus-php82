@@ -26,61 +26,103 @@ class PemeriksaanAlat
     private const POLA_NOMOR = '/^A\d{4,}$/D';
 
     /**
-     * Pemeriksaan yang dikenal. jalur = jalur pelayanan yang boleh memilihnya (RJ/UGD/RI);
-     * modalitas = kode DICOM alatnya. Muncul di EMR hanya bila ada alat aktif bermodalitas itu di Master Alat PACS, yang juga
-     * mengatur poli RJ-nya (pilihanUntuk).
-     * loinc = kode pemeriksaan untuk SATUSEHAT; templat = isi awal Hasil Bacaan (HTML) saat bacaan masih kosong.
-     * satuSehat = false: jenis ini belum dikirim ke SATUSEHAT.
-     * Bacaan sengaja teks bebas seperti bacaan radiologi, supaya jenis baru (echo, EKG, ...) cukup ditambah di sini.
+     * Entri lama (sebelum dokter memilih alat dari Master Alat PACS) hanya menyimpan kunci `jenis`. Daftar ini semata untuk
+     * membacanya kembali; jangan ditambah. Entri baru menyalin keterangan alatnya sendiri (salinanMaster).
      */
-    public const JENIS = [
-        'usg-kandungan' => [
-            'nama' => 'USG Kandungan',
-            'jalur' => ['RJ', 'UGD', 'RI'],
-            'modalitas' => 'US',
-            'satuSehat' => true,
-            // Kode pemeriksaan untuk SATUSEHAT (ServiceRequest, Observation, DiagnosticReport).
-            'loinc' => ['code' => '11525-3', 'display' => 'US Pelvis Fetus for pregnancy'],
-            'templat' => '<table style="border-collapse: collapse; width: 100%;" border="1"><tbody>'
-                .'<tr><td style="width: 40%;">Letak kehamilan</td><td></td></tr>'
-                .'<tr><td>Jumlah janin</td><td></td></tr>'
-                .'<tr><td>Detak jantung janin (DJJ)</td><td>x/menit</td></tr>'
-                .'<tr><td>Kantong kehamilan (GS)</td><td>mm</td></tr>'
-                .'<tr><td>Panjang janin (CRL)</td><td>mm</td></tr>'
-                .'<tr><td>BPD / HC / AC / FL</td><td>mm</td></tr>'
-                .'<tr><td>Taksiran berat janin</td><td>gram</td></tr>'
-                .'<tr><td>Usia kehamilan (USG)</td><td>minggu hari</td></tr>'
-                .'<tr><td>Perkiraan lahir (HPL)</td><td></td></tr>'
-                .'</tbody></table><p><strong>Kesan:</strong></p><p></p>',
-        ],
-        'ekg' => [
-            'nama' => 'EKG',
-            'jalur' => ['RJ', 'UGD', 'RI'],
-            'modalitas' => 'ECG',
-            // Ditahan sampai payload EKG (kategori & kode) dan PDF-nya diuji di staging: ImagingStudy tidak bisa dibatalkan.
-            'satuSehat' => false,
-            'loinc' => ['code' => '11524-6', 'display' => 'EKG study'],
-            'templat' => '<table style="border-collapse: collapse; width: 100%;" border="1"><tbody>'
-                .'<tr><td style="width: 40%;">Irama</td><td></td></tr>'
-                .'<tr><td>Frekuensi</td><td>x/menit</td></tr>'
-                .'<tr><td>Aksis</td><td></td></tr>'
-                .'<tr><td>Gelombang P</td><td></td></tr>'
-                .'<tr><td>Interval PR</td><td>detik</td></tr>'
-                .'<tr><td>Kompleks QRS</td><td>detik</td></tr>'
-                .'<tr><td>Segmen ST</td><td></td></tr>'
-                .'<tr><td>Gelombang T</td><td></td></tr>'
-                .'<tr><td>QTc</td><td>milidetik</td></tr>'
-                .'</tbody></table><p><strong>Kesan:</strong></p><p></p>',
-        ],
+    private const JENIS_LAMA = [
+        'usg-kandungan' => ['modalitas' => 'US', 'loinc' => ['code' => '11525-3', 'display' => 'US Pelvis Fetus for pregnancy']],
+        'ekg' => ['modalitas' => 'ECG', 'loinc' => null],
     ];
 
+    /** Kelompok modalitas yang ditahan dari SATUSEHAT sampai payload-nya diuji di staging: ImagingStudy tidak bisa dibatalkan. */
+    private const MODALITAS_DITAHAN = ['ECG'];
+
     /**
-     * Entri ini dikirim ke SATUSEHAT? PDF dari alat FTP ditahan (apa pun jenisnya) sampai diuji di staging: ImagingStudy tidak
-     * bisa dibatalkan. Jenis tak dikenal = true, supaya langkah kirim melaporkannya sebagai galat, bukan melewatkannya.
+     * Keterangan alat & pemeriksaan yang disalin ke entri saat nomor dibuat, supaya hasil lama tidak berubah bila masternya diganti.
+     *
+     * @return array{alatId: int, alatName: string, pemeriksaanId: int, pemeriksaan: string, modalitas: string, caraKirim: string, loinc: ?array{code: string, display: string}}
      */
+    public static function salinanMaster(object $alat, object $pemeriksaan): array
+    {
+        return [
+            'alatId' => (int) $alat->alat_id,
+            'alatName' => trim((string) $alat->alat_name),
+            'pemeriksaanId' => (int) $pemeriksaan->pemeriksaan_id,
+            'pemeriksaan' => trim((string) $pemeriksaan->pemeriksaan_name),
+            'modalitas' => trim((string) $alat->modalitas),
+            'caraKirim' => AlatPacs::kirimFtp($alat) ? 'FTP' : 'DICOM',
+            'loinc' => self::loincDariBaris($pemeriksaan),
+        ];
+    }
+
+    /** @return array{code: string, display: string}|null */
+    private static function loincDariBaris(object $pemeriksaan): ?array
+    {
+        return filled($pemeriksaan->loinc_code) ? ['code' => trim((string) $pemeriksaan->loinc_code), 'display' => trim((string) $pemeriksaan->loinc_display)] : null;
+    }
+
+    /** Baris master pemeriksaan milik entri; null = entri lama, sudah dihapus, atau tabel belum dipasang. */
+    private static function pemeriksaanMaster(array $entri): ?object
+    {
+        return isset($entri['pemeriksaanId']) && AlatPacs::pemeriksaanSiap()
+            ? DB::table('rsmst_pacs_alat_pemeriksaans')->where('pemeriksaan_id', (int) $entri['pemeriksaanId'])->first()
+            : null;
+    }
+
+    /** Kode DICOM entri; null = entri tidak dikenal. */
+    public static function modalitas(array $entri): ?string
+    {
+        return ($entri['modalitas'] ?? null) ?: (self::JENIS_LAMA[(string) ($entri['jenis'] ?? '')]['modalitas'] ?? null);
+    }
+
+    /**
+     * Kode pemeriksaan untuk SATUSEHAT, dari mapping LOINC saat ini (pola radiologi: boleh di-mapping sesudah diperiksa);
+     * pemeriksaan yang sudah dihapus dari master memakai salinan di entri.
+     *
+     * @return array{code: string, display: string}|null
+     */
+    public static function loinc(array $entri): ?array
+    {
+        if (! isset($entri['modalitas'])) {
+            return self::JENIS_LAMA[(string) ($entri['jenis'] ?? '')]['loinc'] ?? null;
+        }
+        $pemeriksaan = self::pemeriksaanMaster($entri);
+
+        return $pemeriksaan ? self::loincDariBaris($pemeriksaan) : ($entri['loinc'] ?? null);
+    }
+
+    /** Isi awal Hasil Bacaan dari master pemeriksaan alat; entri lama: pemeriksaan pertama di alat bermodalitas sama. */
+    public static function templateBacaan(array $entri): string
+    {
+        $pemeriksaan = self::pemeriksaanMaster($entri);
+        if (! $pemeriksaan && ! isset($entri['pemeriksaanId'])) {
+            $alat = AlatPacs::alatPemeriksaanList()->first(fn (object $alat) => AlatPacs::kelompok((string) $alat->modalitas) === AlatPacs::kelompok((string) self::modalitas($entri)));
+            $pemeriksaan = $alat ? AlatPacs::pemeriksaanDariAlat((int) $alat->alat_id)->first() : null;
+        }
+
+        return (string) ($pemeriksaan->template_bacaan ?? '');
+    }
+
+    /**
+     * Kenapa entri ini belum dikirim ke SATUSEHAT; null = dikirim. PDF dari alat FTP dan modalitas yang belum diuji ditahan,
+     * pemeriksaan tanpa LOINC menunggu mapping. Entri tak dikenal = null, supaya langkah kirim melaporkannya sebagai galat.
+     */
+    public static function alasanDitahan(array $entri): ?string
+    {
+        $modalitas = self::modalitas($entri);
+
+        return match (true) {
+            ! empty($entri['gambar']['dariPdf']) => 'PDF dari alat FTP belum dikirim',
+            $modalitas === null => null,
+            in_array(AlatPacs::kelompok($modalitas), self::MODALITAS_DITAHAN, true) => "alat {$modalitas} belum dikirim",
+            self::loinc($entri) === null => 'LOINC belum di-mapping di Master Alat PACS',
+            default => null,
+        };
+    }
+
     public static function dikirimKeSatuSehat(array $entri): bool
     {
-        return empty($entri['gambar']['dariPdf']) && (self::JENIS[(string) ($entri['jenis'] ?? '')]['satuSehat'] ?? true);
+        return self::alasanDitahan($entri) === null;
     }
 
     public static function nomorAlat(?string $nomor): bool
@@ -111,42 +153,28 @@ class PemeriksaanAlat
     ];
 
     /**
-     * Pilihan pemeriksaan untuk satu kunjungan: jenis yang punya alat aktif di Master Alat PACS (alatUntuk).
+     * Alat yang bisa dipilih dokter untuk satu kunjungan, langsung dari Master Alat PACS. Poli alat hanya menyaring pasien RJ.
      *
-     * @return array<string, string> kunci => nama
+     * @return Collection<int, object> alat_id => alat
      */
-    public static function pilihanUntuk(string $jalur, ?string $poliId = null, ?Collection $alatList = null): array
+    public static function pilihanUntuk(string $jalur, ?string $poliId = null, ?Collection $alatList = null): Collection
     {
-        $alatList ??= AlatPacs::pemeriksaanList();
-        $pilihan = [];
-        foreach (self::JENIS as $kunci => $jenis) {
-            if (!in_array($jalur, $jenis['jalur'], true)) {
-                continue;
-            }
-            if (self::alatUntuk($kunci, $jalur, $poliId, $alatList)->isNotEmpty()) {
-                $pilihan[$kunci] = $jenis['nama'];
-            }
-        }
-
-        return $pilihan;
-    }
-
-    /** Alat yang melayani jenis ini: modalitasnya sama; pasien RJ juga harus sepoli, kecuali alatnya untuk semua poli. */
-    private static function alatUntuk(string $jenis, string $jalur, ?string $poliId, Collection $alatList): Collection
-    {
-        $modalitas = AlatPacs::kelompok((string) (self::JENIS[$jenis]['modalitas'] ?? ''));
-
-        return $alatList->filter(fn (object $alat) => AlatPacs::kelompok((string) $alat->modalitas) === $modalitas
-            && ($jalur !== 'RJ' || blank($alat->poli_id) || (string) $alat->poli_id === trim((string) $poliId)));
+        return ($alatList ?? AlatPacs::alatPemeriksaanList())
+            ->filter(fn (object $alat) => $jalur !== 'RJ' || blank($alat->poli_id) || (string) $alat->poli_id === trim((string) $poliId))
+            ->keyBy(fn (object $alat) => (int) $alat->alat_id);
     }
 
     /**
-     * Petunjuk pengetikan nomor di alat. true = semua alat jenis ini lewat FTP: nomor diketik di ID Pasien supaya ikut di nama
-     * berkas PDF. false = ada alat DICOM (atau alatnya tidak ada lagi): nomor di Accession Number, No. RM di Patient ID.
+     * Petunjuk pengetikan nomor di alat. true = alat FTP: nomor diketik di ID Pasien supaya ikut di nama berkas PDF.
+     * false = alat DICOM: nomor di Accession Number, No. RM di Patient ID. Entri lama tanpa caraKirim: lihat alat bermodalitas sama.
      */
-    public static function lewatFtp(?string $jenis, string $jalur, ?string $poliId = null, ?Collection $alatList = null): bool
+    public static function lewatFtp(array $entri, ?Collection $alatList = null): bool
     {
-        $alatList = self::alatUntuk((string) $jenis, $jalur, $poliId, $alatList ?? AlatPacs::pemeriksaanList());
+        if (isset($entri['caraKirim'])) {
+            return $entri['caraKirim'] === 'FTP';
+        }
+        $modalitas = AlatPacs::kelompok((string) self::modalitas($entri));
+        $alatList = ($alatList ?? AlatPacs::alatPemeriksaanList())->filter(fn (object $alat) => AlatPacs::kelompok((string) $alat->modalitas) === $modalitas);
 
         return $alatList->isNotEmpty() && $alatList->every(fn (object $alat) => AlatPacs::kirimFtp($alat));
     }
@@ -154,9 +182,9 @@ class PemeriksaanAlat
     /**
      * Gambar untuk satu nomor, diambil dari Orthanc saat itu juga. Yang No. RM-nya beda didahulukan supaya ketahuan.
      *
-     * dariPdf hanya ada bila gambarnya PDF dari alat FTP.
+     * dariPdf & alatRekam (nama alat pengirim PDF, bisa berbeda dari alat yang dipilih) hanya ada bila gambarnya PDF dari alat FTP.
      *
-     * @return array{studyUid: string, jumlah: int, waktu: ?string, noRm: string, rmSama: bool, jumlahStudi: int, dariPdf?: bool}|null
+     * @return array{studyUid: string, jumlah: int, waktu: ?string, noRm: string, rmSama: bool, jumlahStudi: int, dariPdf?: bool, alatRekam?: string}|null
      */
     public static function cariGambar(string $nomor, string $noRm): ?array
     {
@@ -167,6 +195,7 @@ class PemeriksaanAlat
             return null;
         }
         $rmSama = fn (object $studi) => trim((string) $studi->reg_no) === trim($noRm);
+        $alatRekam = BerkasAlat::alatRekam($nomor);
         $studi = $studiList->first(fn (object $studi) => ! $rmSama($studi)) ?? $studiList->first();
 
         return [
@@ -176,7 +205,7 @@ class PemeriksaanAlat
             'noRm' => trim((string) $studi->reg_no),
             'rmSama' => $rmSama($studi),
             'jumlahStudi' => $studiList->count(),
-        ] + (BerkasAlat::dariPdf($nomor) ? ['dariPdf' => true] : []);
+        ] + ($alatRekam !== null ? ['dariPdf' => true, 'alatRekam' => $alatRekam] : []);
     }
 
     /**
@@ -192,7 +221,6 @@ class PemeriksaanAlat
         if (! $pasien) {
             throw new \RuntimeException("Pasien {$noRm} tidak ditemukan di master pasien.");
         }
-        $jenis = self::JENIS[$entri['jenis']];
         // '\\' '^' '=' punya arti khusus di DICOM; batas teks 64 karakter (pola WorklistAlat::teks).
         $teks = fn (?string $nilai): string => trim(mb_substr(Str::squish(str_replace(['\\', '^', '='], ' ', Str::ascii((string) $nilai))), 0, 64));
 
@@ -203,10 +231,10 @@ class PemeriksaanAlat
             'PatientBirthDate' => $pasien->birth_date ? Carbon::parse($pasien->birth_date)->format('Ymd') : '',
             'PatientSex' => ['L' => 'M', 'P' => 'F'][$pasien->sex] ?? '',
             'AccessionNumber' => (string) $entri['nomor'],
-            'StudyDescription' => $teks($jenis['nama']),
+            'StudyDescription' => $teks($entri['pemeriksaan'] ?? 'Pemeriksaan Alat'),
             'SeriesDescription' => 'PDF dari alat',
             'ReferringPhysicianName' => $teks($entri['order']['drPengirim'] ?? ''),
-            'Modality' => $jenis['modalitas'],
+            'Modality' => (string) self::modalitas($entri),
             'StudyDate' => $waktuRekam->format('Ymd'),
             'StudyTime' => $waktuRekam->format('His'),
         ], $isiPdf);
