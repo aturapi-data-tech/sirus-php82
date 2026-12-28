@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\OracleLob;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -15,6 +16,8 @@ use Throwable;
  * Disimpan di JSON kunjungan, kunci `pemeriksaanAlat` (daftar entri); id SATUSEHAT-nya kelak di `satusehat.alatKirim`.
  * Nomornya (A1001, A1002, ...) dari sequence SEQ_ALAT_ACSN: unik se-RS, tidak dipakai ulang walau batal, dan menjadi
  * Accession Number yang diketik dokter di alat. Gambar dicari di Orthanc lewat nomor itu. DDL: docs/ddl-pemeriksaan-alat.sql.
+ * Alat tanpa DICOM (Master Alat PACS, Cara Kirim = FTP): PDF-nya diambil dari server FTP dan dibungkus menjadi DICOM bernomor
+ * sama (BerkasAlat, simpanPdf), sehingga selanjutnya sama dengan gambar dari alat DICOM.
  * Status entri dibaca dari isinya: gambar kosong = menunggu pemeriksaan; bacaan.ttd terisi = selesai & terkunci.
  */
 class PemeriksaanAlat
@@ -23,8 +26,9 @@ class PemeriksaanAlat
 
     /**
      * Pemeriksaan yang dikenal. jalur = jalur pelayanan yang boleh memilihnya (RJ/UGD/RI);
-     * poli = poli_id RJ yang boleh memilihnya (UGD & RI tidak disaring poli); modalitas = kode DICOM alatnya.
+     * poli = poli_id RJ yang boleh memilihnya, null = semua poli (UGD & RI tidak disaring poli); modalitas = kode DICOM alatnya.
      * loinc = kode pemeriksaan untuk SATUSEHAT; templat = isi awal Hasil Bacaan (HTML) saat bacaan masih kosong.
+     * satuSehat = false: jenis ini belum dikirim ke SATUSEHAT.
      * Bacaan sengaja teks bebas seperti bacaan radiologi, supaya jenis baru (echo, EKG, ...) cukup ditambah di sini.
      */
     public const JENIS = [
@@ -33,6 +37,7 @@ class PemeriksaanAlat
             'jalur' => ['RJ', 'UGD', 'RI'],
             'poli' => ['6'],
             'modalitas' => 'US',
+            'satuSehat' => true,
             // Kode pemeriksaan untuk SATUSEHAT (ServiceRequest, Observation, DiagnosticReport).
             'loinc' => ['code' => '11525-3', 'display' => 'US Pelvis Fetus for pregnancy'],
             'templat' => '<table style="border-collapse: collapse; width: 100%;" border="1"><tbody>'
@@ -47,7 +52,36 @@ class PemeriksaanAlat
                 .'<tr><td>Perkiraan lahir (HPL)</td><td></td></tr>'
                 .'</tbody></table><p><strong>Kesan:</strong></p><p></p>',
         ],
+        'ekg' => [
+            'nama' => 'EKG',
+            'jalur' => ['RJ', 'UGD', 'RI'],
+            'poli' => null,
+            'modalitas' => 'ECG',
+            // Ditahan sampai payload EKG (kategori & kode) dan PDF-nya diuji di staging: ImagingStudy tidak bisa dibatalkan.
+            'satuSehat' => false,
+            'loinc' => ['code' => '11524-6', 'display' => 'EKG study'],
+            'templat' => '<table style="border-collapse: collapse; width: 100%;" border="1"><tbody>'
+                .'<tr><td style="width: 40%;">Irama</td><td></td></tr>'
+                .'<tr><td>Frekuensi</td><td>x/menit</td></tr>'
+                .'<tr><td>Aksis</td><td></td></tr>'
+                .'<tr><td>Gelombang P</td><td></td></tr>'
+                .'<tr><td>Interval PR</td><td>detik</td></tr>'
+                .'<tr><td>Kompleks QRS</td><td>detik</td></tr>'
+                .'<tr><td>Segmen ST</td><td></td></tr>'
+                .'<tr><td>Gelombang T</td><td></td></tr>'
+                .'<tr><td>QTc</td><td>milidetik</td></tr>'
+                .'</tbody></table><p><strong>Kesan:</strong></p><p></p>',
+        ],
     ];
+
+    /**
+     * Entri ini dikirim ke SATUSEHAT? PDF dari alat FTP ditahan (apa pun jenisnya) sampai diuji di staging: ImagingStudy tidak
+     * bisa dibatalkan. Jenis tak dikenal = true, supaya langkah kirim melaporkannya sebagai galat, bukan melewatkannya.
+     */
+    public static function dikirimKeSatuSehat(array $entri): bool
+    {
+        return empty($entri['gambar']['dariPdf']) && (self::JENIS[(string) ($entri['jenis'] ?? '')]['satuSehat'] ?? true);
+    }
 
     public static function nomorAlat(?string $nomor): bool
     {
@@ -88,7 +122,7 @@ class PemeriksaanAlat
             if (!in_array($jalur, $jenis['jalur'], true)) {
                 continue;
             }
-            if ($jalur === 'RJ' && !in_array(trim((string) $poliId), $jenis['poli'], true)) {
+            if ($jalur === 'RJ' && $jenis['poli'] !== null && !in_array(trim((string) $poliId), $jenis['poli'], true)) {
                 continue;
             }
             $pilihan[$kunci] = $jenis['nama'];
@@ -100,12 +134,15 @@ class PemeriksaanAlat
     /**
      * Gambar untuk satu nomor, diambil dari Orthanc saat itu juga. Yang No. RM-nya beda didahulukan supaya ketahuan.
      *
-     * @return array{studyUid: string, jumlah: int, waktu: ?string, noRm: string, rmSama: bool, jumlahStudi: int}|null
+     * dariPdf hanya ada bila gambarnya PDF dari alat FTP.
+     *
+     * @return array{studyUid: string, jumlah: int, waktu: ?string, noRm: string, rmSama: bool, jumlahStudi: int, dariPdf?: bool}|null
      */
     public static function cariGambar(string $nomor, string $noRm): ?array
     {
         app(StudiService::class)->sinkronNomor($nomor);
-        $studiList = DB::table('rstxn_pacs_studis')->where('accession_no', $nomor)->orderByDesc('studi_date')->get();
+        $studiList = DB::table('rstxn_pacs_studis')->where('accession_no', $nomor)
+            ->orderByDesc('studi_date')->get();
         if ($studiList->isEmpty()) {
             return null;
         }
@@ -119,7 +156,40 @@ class PemeriksaanAlat
             'noRm' => trim((string) $studi->reg_no),
             'rmSama' => $rmSama($studi),
             'jumlahStudi' => $studiList->count(),
-        ];
+        ] + (BerkasAlat::dariPdf($nomor) ? ['dariPdf' => true] : []);
+    }
+
+    /**
+     * Simpan PDF hasil alat ke Orthanc sebagai studi DICOM dengan identitas pasien dari master dan nomor A… entri ini.
+     *
+     * UID studi diturunkan dari nomor, jadi rekam ulang masuk ke studi yang sama.
+     *
+     * @return string id instance Orthanc
+     */
+    public static function simpanPdf(array $entri, string $noRm, string $isiPdf, Carbon $waktuRekam): string
+    {
+        $pasien = DB::table('rsmst_pasiens')->where('reg_no', $noRm)->first(['reg_no', 'reg_name', 'sex', 'birth_date']);
+        if (! $pasien) {
+            throw new \RuntimeException("Pasien {$noRm} tidak ditemukan di master pasien.");
+        }
+        $jenis = self::JENIS[$entri['jenis']];
+        // '\\' '^' '=' punya arti khusus di DICOM; batas teks 64 karakter (pola WorklistAlat::teks).
+        $teks = fn (?string $nilai): string => trim(mb_substr(Str::squish(str_replace(['\\', '^', '='], ' ', Str::ascii((string) $nilai))), 0, 64));
+
+        return app(OrthancClient::class)->simpanPdf([
+            'StudyInstanceUID' => WorklistAlat::studyUid((string) $entri['nomor']),
+            'PatientID' => trim((string) $pasien->reg_no),
+            'PatientName' => $teks($pasien->reg_name),
+            'PatientBirthDate' => $pasien->birth_date ? Carbon::parse($pasien->birth_date)->format('Ymd') : '',
+            'PatientSex' => ['L' => 'M', 'P' => 'F'][$pasien->sex] ?? '',
+            'AccessionNumber' => (string) $entri['nomor'],
+            'StudyDescription' => $teks($jenis['nama']),
+            'SeriesDescription' => 'PDF dari alat',
+            'ReferringPhysicianName' => $teks($entri['order']['drPengirim'] ?? ''),
+            'Modality' => $jenis['modalitas'],
+            'StudyDate' => $waktuRekam->format('Ymd'),
+            'StudyTime' => $waktuRekam->format('His'),
+        ], $isiPdf);
     }
 
     /** PDF hasil bacaan (sudah TTD-E) — dipakai EMR dan Hasil Penunjang. */

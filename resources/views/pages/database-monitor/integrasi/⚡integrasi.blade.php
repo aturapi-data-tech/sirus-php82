@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use App\Support\Integrasi\KatalogIntegrasi;
+use App\Support\Pacs\BerkasAlat;
 use App\Support\Pacs\OrthancClient;
 use App\Support\Pacs\WorklistAlat;
 use App\Support\Integrasi\PengaturanIntegrasi;
@@ -145,12 +146,17 @@ new class extends Component {
         }
     }
 
-    /** Tes koneksi tanpa mengirim data: Mindray = SELECT 1 FROM dual, Orthanc = GET /system, DICOM Router = C-ECHO dari Orthanc. BPJS/SATUSEHAT/iDRG sengaja tanpa tes (layanan produksi). */
+    /** Tes koneksi tanpa mengirim data: Mindray = SELECT 1 FROM dual, Orthanc = GET /system, FTP Alat = berkas kecil di _arsip, DICOM Router = C-ECHO dari Orthanc. BPJS/SATUSEHAT/iDRG sengaja tanpa tes (layanan produksi). */
     #[Authorize('database-monitor.integrasi.ubah')]
     public function tes(string $grup): void
     {
         if (in_array($grup, ['orthanc', 'dicom_router'], true)) {
             $this->tesPacs($grup);
+
+            return;
+        }
+        if ($grup === 'ftp_alat') {
+            $this->tesFtpAlat();
 
             return;
         }
@@ -170,6 +176,30 @@ new class extends Component {
             $this->hasilTes[$grup] = ['ok' => false, 'pesan' => 'Gagal: ' . mb_substr($pesan, 0, 200)];
         } finally {
             DB::purge('oracle_mindray');
+        }
+    }
+
+    /** Memakai nilai yang TERSIMPAN: masuk, lalu tulis, baca, dan hapus berkas kecil di folder _arsip. */
+    private function tesFtpAlat(): void
+    {
+        $mulai = microtime(true);
+        try {
+            app(BerkasAlat::class)->tes();
+            $this->hasilTes['ftp_alat'] = ['ok' => true, 'pesan' => sprintf('Tersambung, _arsip bisa ditulis dan dihapus (%.0f ms).', (microtime(true) - $mulai) * 1000)];
+        } catch (\Throwable $e) {
+            // Flysystem membungkus galat sambungan / login di dalam galat tulis: sebab aslinya yang dilaporkan.
+            for ($sebab = $e; $sebab !== null; $sebab = $sebab->getPrevious()) {
+                if ($sebab instanceof \League\Flysystem\Ftp\FtpConnectionException) {
+                    $e = $sebab;
+                    break;
+                }
+            }
+            $this->hasilTes['ftp_alat'] = ['ok' => false, 'pesan' => 'Gagal: ' . match (true) {
+                $e instanceof \League\Flysystem\Ftp\UnableToConnectToFtpHost => 'server FTP tidak bisa dihubungi. Periksa alamat, port, dan firewall.',
+                $e instanceof \League\Flysystem\Ftp\UnableToAuthenticate => 'username atau password FTP ditolak.',
+                $e instanceof \League\Flysystem\UnableToWriteFile => 'folder _arsip tidak ada atau tidak bisa ditulis.',
+                default => mb_substr($e->getMessage(), 0, 200),
+            }];
         }
     }
 
@@ -202,7 +232,7 @@ new class extends Component {
 
 <div>
     <x-page-title title="Pengaturan Integrasi"
-        subtitle="Koneksi ke aplikasi luar — BPJS, SATUSEHAT, iDRG, SIRS, DINKES, Orthanc, Mindray. Disimpan di database dan langsung berlaku." />
+        subtitle="Koneksi ke aplikasi luar — BPJS, SATUSEHAT, iDRG, SIRS, DINKES, Orthanc, FTP alat, Mindray. Disimpan di database dan langsung berlaku." />
 
     <div class="w-full px-6 pt-2 pb-10 space-y-4 bg-white dark:bg-gray-800">
 
@@ -279,7 +309,7 @@ new class extends Component {
                                 <span class="text-sm {{ $hasilTes[$kodeGrup]['ok'] ? 'text-emerald-700' : 'text-red-700' }}">{{ $hasilTes[$kodeGrup]['pesan'] }}</span>
                             @endisset
                             {{-- Alat penerima worklist diatur di master tersendiri; tombol ini hanya membukanya. --}}
-                            @if ($kodeGrup === 'orthanc')
+                            @if (in_array($kodeGrup, ['orthanc', 'ftp_alat'], true))
                                 @can('master.pacs-alat.lihat')
                                     <x-outline-button type="button" x-on:click="Livewire.navigate('{{ route('master.pacs-alat') }}')">
                                         <x-ikon nama="lihat" /> Daftar Alat PACS

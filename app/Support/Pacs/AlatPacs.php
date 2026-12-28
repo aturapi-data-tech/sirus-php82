@@ -7,8 +7,11 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Master Alat PACS (RSMST_PACS_ALATS, DDL: docs/ddl-pacs-alat.sql): alat DICOM yang menerima worklist.
+ * Master Alat PACS (RSMST_PACS_ALATS, DDL: docs/ddl-pacs-alat.sql): alat yang hasilnya masuk PACS.
  *
+ * Kolom CARA_KIRIM:
+ *   DICOM  alat bicara langsung dengan Orthanc (AE Title, IP, port); didaftarkan, menerima worklist, bisa dites;
+ *   FTP    alat tanpa DICOM: PDF-nya ditaruh alat di FOLDER_FTP, SIRUS yang membungkusnya jadi DICOM (BerkasAlat).
  * Kolom LOKASI = order yang diterima alat:
  *   RAD  (Radiologi)        order radiologi RJ/UGD/RI yang kelompok modalitasnya sama;
  *   ALAT (Pemeriksaan Alat) nomor A... dari EMR RJ/UGD/RI. POLI_ID (boleh kosong) hanya menyaring pasien RJ;
@@ -31,6 +34,9 @@ class AlatPacs
         'ECG' => 'ECG - EKG',
     ];
 
+    /** Cara hasil alat sampai ke Orthanc (kolom CARA_KIRIM). */
+    public const CARA_KIRIM = ['DICOM' => 'DICOM langsung', 'FTP' => 'FTP (PDF)'];
+
     /** Order yang diterima alat (kolom LOKASI). */
     public const LOKASI = ['RAD' => 'Radiologi', 'ALAT' => 'Pemeriksaan Alat'];
 
@@ -51,17 +57,33 @@ class AlatPacs
         return "Pemeriksaan Alat · {$poli}, UGD, RI";
     }
 
-    /** Tabel sudah dipasang? Selama belum, worklist tidak punya alat tujuan. */
+    public static function kirimFtp(object $alat): bool
+    {
+        return trim((string) $alat->cara_kirim) === 'FTP';
+    }
+
+    /** Alat FTP aktif, tujuan pengambilan PDF. */
+    public function ftpList(): Collection
+    {
+        if (! self::siap()) {
+            return collect();
+        }
+
+        return DB::table('rsmst_pacs_alats')->where('active_status', '1')->where('cara_kirim', 'FTP')->whereNotNull('folder_ftp')
+            ->orderBy('alat_id')->get(['alat_id', 'alat_name', 'folder_ftp', 'modalitas']);
+    }
+
+    /** Tabel & kolom terbaru (CARA_KIRIM, FOLDER_FTP) sudah dipasang? Selama belum, worklist tidak punya alat tujuan. */
     public static function siap(): bool
     {
         try {
-            return (bool) DB::scalar("SELECT COUNT(*) FROM user_tables WHERE table_name = 'RSMST_PACS_ALATS'");
+            return (bool) DB::scalar("SELECT COUNT(*) FROM user_tab_columns WHERE table_name = 'RSMST_PACS_ALATS' AND column_name = 'FOLDER_FTP'");
         } catch (Throwable) {
             return false;
         }
     }
 
-    /** Alat aktif yang sudah didaftarkan petugas, beserta nama polinya. Tabel belum ada = kosong. */
+    /** Alat DICOM aktif yang sudah didaftarkan petugas, beserta nama polinya. Tabel belum ada = kosong. */
     public function terdaftarList(): Collection
     {
         if (! self::siap()) {
@@ -72,6 +94,7 @@ class AlatPacs
             ->leftJoin('rsmst_polis as p', 'a.poli_id', '=', 'p.poli_id')
             ->where('a.active_status', '1')
             ->where('a.terdaftar_orthanc', '1')
+            ->where('a.cara_kirim', 'DICOM')
             ->orderBy('a.alat_id')
             ->get(['a.alat_id', 'a.alat_name', 'a.ae_title', 'a.ip_alat', 'a.port_alat', 'a.modalitas', 'a.lokasi', 'a.poli_id', 'p.poli_desc']);
     }

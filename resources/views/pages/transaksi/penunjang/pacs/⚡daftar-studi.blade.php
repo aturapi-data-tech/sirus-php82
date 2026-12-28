@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Pacs\BerkasAlat;
 use App\Support\Pacs\FilterPeriode;
 use App\Support\Pacs\StudiService;
 use Carbon\Carbon;
@@ -7,6 +8,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Authorize;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -50,6 +52,20 @@ new class extends Component {
     public function tabelAda(): bool
     {
         return StudiService::tabelTersedia();
+    }
+
+    /** PDF alat FTP yang menunggu nomor dari petugas. */
+    #[Computed]
+    public function jumlahBelumCocok(): int
+    {
+        return BerkasAlat::siap() ? DB::table('rstxn_pacs_berkas')->where('status', BerkasAlat::BELUM_COCOK)->count() : 0;
+    }
+
+    /** Berkas dicocokkan / diabaikan di modal → jumlah & daftar studi ikut baru. */
+    #[On('pacs.berkas-belum-cocok.berubah')]
+    public function segarkanBerkas(): void
+    {
+        unset($this->jumlahBelumCocok, $this->rows);
     }
 
     #[Computed]
@@ -159,6 +175,13 @@ new class extends Component {
 
                     <div class="flex items-center gap-2 ml-auto">
                         @can('penunjang.pacs.studi.sinkron')
+                            @if (BerkasAlat::aktif() || $this->jumlahBelumCocok > 0)
+                                <x-outline-button type="button" wire:click="$dispatch('pacs.berkas-belum-cocok.open')"
+                                    title="PDF dari alat FTP yang nomornya tidak terbaca">
+                                    Berkas Belum Cocok
+                                    <x-badge :variant="$this->jumlahBelumCocok > 0 ? 'warning' : 'gray'">{{ $this->jumlahBelumCocok }}</x-badge>
+                                </x-outline-button>
+                            @endif
                             <x-primary-button type="button" wire:click="sinkron" wire:loading.attr="disabled" wire:target="sinkron"
                                 title="Ambil daftar gambar terbaru dari Orthanc">
                                 <x-ikon nama="proses" wire:loading.class="animate-spin" wire:target="sinkron" /> Sinkron
@@ -294,4 +317,8 @@ new class extends Component {
             </div>
         </div>
     </div>
+
+    @can('penunjang.pacs.studi.sinkron')
+        <livewire:pages::transaksi.penunjang.pacs.berkas-belum-cocok wire:key="pacs-berkas-belum-cocok" />
+    @endcan
 </div>

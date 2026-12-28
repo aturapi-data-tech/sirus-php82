@@ -135,6 +135,19 @@ final class KatalogIntegrasi
                         'ket' => 'Order yang belum difoto dikirim ke Orthanc tiap menit, supaya petugas tinggal memilih pasien di alat. Alat penerimanya diatur di Master Alat PACS. Plugin worklist Orthanc harus aktif.'],
                 ],
             ],
+            'ftp_alat' => [
+                'judul' => 'FTP Alat',
+                'ket' => 'Server penampung PDF dari alat tanpa DICOM (mis. EKG). SIRUS mengambilnya, membungkusnya jadi DICOM, lalu menyimpannya di Orthanc. Folder tiap alat diatur di Master Alat PACS.',
+                'tes' => 'ftp_alat',
+                'kolom' => [
+                    'services.ftp_alat.host' => ['label' => 'Alamat server', 'env' => 'FTP_ALAT_HOST', 'tipe' => 'teks'],
+                    'services.ftp_alat.port' => ['label' => 'Port', 'env' => 'FTP_ALAT_PORT', 'tipe' => 'angka'],
+                    'services.ftp_alat.user' => ['label' => 'Username', 'env' => 'FTP_ALAT_USER', 'tipe' => 'teks', 'ket' => 'Akun SIRUS yang bisa membaca semua folder alat, bukan akun alat.'],
+                    'services.ftp_alat.password' => ['label' => 'Password', 'env' => 'FTP_ALAT_PASSWORD', 'tipe' => 'rahasia'],
+                    'services.ftp_alat.folder' => ['label' => 'Folder induk', 'env' => 'FTP_ALAT_FOLDER', 'tipe' => 'teks', 'ket' => 'Isi / bila akun langsung masuk ke folder yang berisi folder-folder alat.'],
+                    'services.ftp_alat.aktif' => ['label' => 'Ambil PDF otomatis', 'env' => 'FTP_ALAT_AKTIF', 'tipe' => 'bool', 'ket' => 'PDF diambil tiap menit. Butuh penjadwal (cron) SIRUS.'],
+                ],
+            ],
             'dicom_router' => [
                 'judul' => 'DICOM Router SATUSEHAT',
                 'ket' => 'Penerus gambar radiologi ke SATUSEHAT. Alamat router dan kredensial SATUSEHAT-nya diatur di server (Orthanc dan router.conf), bukan di sini.',

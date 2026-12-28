@@ -91,11 +91,15 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
     {
         $dataKunjungan = $konteks->dataKunjungan;
         $entriSiapList = $this->entriTtdList($dataKunjungan);
-        $jumlahMenungguTtd = count($this->entriAktifList($dataKunjungan)) - count($entriSiapList);
+        $entriAktifList = $this->entriAktifList($dataKunjungan);
+        $entriDitahanList = array_filter($entriAktifList, fn($entri) => !PemeriksaanAlat::dikirimKeSatuSehat($entri));
+        $jumlahMenungguTtd = count($entriAktifList) - count($entriDitahanList) - count($entriSiapList);
         if ($entriSiapList === []) {
-            return HasilKirim::dilewati($jumlahMenungguTtd > 0
-                ? "Belum ada bacaan pemeriksaan alat yang di-TTD-E ({$jumlahMenungguTtd} menunggu)."
-                : 'Tidak ada pemeriksaan dengan alat di kunjungan ini.');
+            return HasilKirim::dilewati(match (true) {
+                $jumlahMenungguTtd > 0 => "Belum ada bacaan pemeriksaan alat yang di-TTD-E ({$jumlahMenungguTtd} menunggu).",
+                $entriDitahanList !== [] => implode(', ', array_unique(array_column($entriDitahanList, 'pemeriksaan'))) . ' belum dikirim ke SATUSEHAT (tersimpan di PACS saja).',
+                default => 'Tidak ada pemeriksaan dengan alat di kunjungan ini.',
+            });
         }
 
         $encounterId = (string) $konteks->satuSehat('encounterId', '') ?: throw PrasyaratBelumTerkirim::encounter();
@@ -312,9 +316,9 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
             $pratinjauList[] = [
                 'label' => (string) $entri['nomor'],
                 'nilai' => (string) ($entri['pemeriksaan'] ?? '-'),
-                'ket' => $sudahTtd
+                'ket' => !PemeriksaanAlat::dikirimKeSatuSehat($entri) ? 'belum dikirim ke SATUSEHAT — tersimpan di PACS saja' : ($sudahTtd
                     ? 'TTD-E ' . (($entri['bacaan']['drName'] ?? '') ?: ($entri['bacaan']['ttd']['nama'] ?? '')) . ' — order, bacaan, dan ' . ($entri['gambar']['jumlah'] ?? 0) . ' gambar dikirim'
-                    : 'belum TTD-E — belum dikirim',
+                    : 'belum TTD-E — belum dikirim'),
             ];
         }
 
@@ -391,10 +395,10 @@ abstract class LangkahPemeriksaanAlat extends LangkahKirim
             fn($entri) => is_array($entri) && empty($entri['batal']) && filled($entri['nomor'] ?? null)));
     }
 
-    /** Entri aktif yang bacaannya sudah TTD-E — hanya ini yang dikirim. */
+    /** Entri aktif yang bacaannya sudah TTD-E dan jenisnya dikirim ke SATUSEHAT — hanya ini yang dikirim. */
     private function entriTtdList(array $dataKunjungan): array
     {
-        return array_values(array_filter($this->entriAktifList($dataKunjungan), fn($entri) => !empty($entri['bacaan']['ttd'])));
+        return array_values(array_filter($this->entriAktifList($dataKunjungan), fn($entri) => !empty($entri['bacaan']['ttd']) && PemeriksaanAlat::dikirimKeSatuSehat($entri)));
     }
 
     /** Hasil bacaan (HTML, tabel TinyMCE) → teks: sel tabel dipisah " : ", baris dipisah "; ". */

@@ -87,8 +87,8 @@ class WorklistAlat
     /** Tombol Daftarkan: pasang satu alat aktif di Orthanc, baru ditandai terdaftar bila Orthanc menerima. */
     public function daftarkanAlat(int $alatId): object
     {
-        $alat = DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->where('active_status', '1')->first()
-            ?? throw new \InvalidArgumentException('Alat tidak ditemukan atau tidak aktif.');
+        $alat = DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->where('active_status', '1')->where('cara_kirim', 'DICOM')->first()
+            ?? throw new \InvalidArgumentException('Alat tidak ditemukan, tidak aktif, atau bukan alat DICOM.');
         $this->orthanc->simpanModalitas(AlatPacs::namaDiOrthanc($alatId), AlatPacs::setelanOrthanc($alat));
         DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->update(['terdaftar_orthanc' => '1']);
 
@@ -161,7 +161,7 @@ class WorklistAlat
         return $this->tag($order, $alat, [
             'nomor' => $nomor,
             'acsn' => NomorRadiologi::untukAcsn($order->radnum_no),
-            'studyUid' => $this->studyUid((string) $order->radnum_no),
+            'studyUid' => self::studyUid((string) $order->radnum_no),
             'pemeriksaan' => $order->rad_desc,
             'klinis' => $order->klinis_desc,
             'prioritas' => $order->cito_status === '1' ? 'STAT' : 'ROUTINE',
@@ -174,7 +174,7 @@ class WorklistAlat
         return $this->tag($entri, $alat, [
             'nomor' => $entri->nomor,
             'acsn' => $entri->nomor,
-            'studyUid' => $this->studyUid((string) $entri->nomor),
+            'studyUid' => self::studyUid((string) $entri->nomor),
             'pemeriksaan' => $entri->pemeriksaan,
             'klinis' => $entri->klinis,
             'prioritas' => 'ROUTINE',
@@ -231,7 +231,7 @@ class WorklistAlat
     }
 
     /** UID arc 2.25 (berbasis UUID, tidak perlu didaftarkan), diturunkan dari kode RS + nomor order. */
-    private function studyUid(string $nomor): string
+    public static function studyUid(string $nomor): string
     {
         $heksa = substr(hash('sha256', 'sirus|worklist|'.config('satusehat.organization_id').'|'.trim($nomor)), 0, 32);
         $desimal = '0';

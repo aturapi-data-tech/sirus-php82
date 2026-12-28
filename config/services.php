@@ -45,6 +45,16 @@ return [
         'worklist_aktif' => (bool) env('ORTHANC_WORKLIST_AKTIF', false),
     ],
 
+    // Server FTP penampung PDF alat tanpa DICOM (App\Support\Pacs\BerkasAlat). Folder tiap alat di Master Alat PACS.
+    'ftp_alat' => [
+        'host' => env('FTP_ALAT_HOST', ''),
+        'port' => (int) env('FTP_ALAT_PORT', 21),
+        'user' => env('FTP_ALAT_USER', ''),
+        'password' => env('FTP_ALAT_PASSWORD', ''),
+        'folder' => env('FTP_ALAT_FOLDER', '/'),
+        'aktif' => (bool) env('FTP_ALAT_AKTIF', false),
+    ],
+
     // DICOM Router SATUSEHAT: nama node-nya di DicomModalities Orthanc. Orthanc yang mengirim, bukan SIRUS.
     'dicom_router' => [
         'modality' => env('DICOM_ROUTER_MODALITY', 'satusehat-router'),

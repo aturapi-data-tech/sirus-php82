@@ -24,6 +24,15 @@ staging. Statusnya **rencana** — servernya belum berdiri.
 >   `DicomModalitiesInDatabase`, daftar itu hilang saat Orthanc restart dan dipasang lagi (hanya yang terdaftar) oleh jadwal
 >   tiap menit atau tombol *Pasang Ulang di Orthanc*. Di Orthanc: plugin worklist aktif, simpan di database Orthanc, `DeleteWorklistsOnStableStudy` =
 >   false. Cara berkas `.wl` di bagian 4E dan 5 di bawah tidak dipakai.
+> - **Alat tanpa DICOM (mis. EKG yang hanya menghasilkan PDF)**, 2026-12-28: di Master Alat PACS pilih *Cara Kirim* = FTP dan isi
+>   nama foldernya. Alur: alat menaruh PDF di folder FTP-nya -> `pacs:ambil-ftp` (tiap menit, `App\Support\Pacs\BerkasAlat`) ->
+>   dibungkus DICOM (`/tools/create-dicom`, Encapsulated PDF, identitas dari master pasien) -> Orthanc -> Cek Gambar di EMR.
+>   Tidak ada unggah PDF di EMR. Pasien hanya ditentukan dari satu nomor A... di **nama berkas**; tanpa nomor yang sah, masuk
+>   **Berkas Belum Cocok** (PACS - Daftar Studi), petugas mengisi nomornya. Rekam ulang dengan nomor sama menggantikan PDF lama
+>   di studi yang sama, kecuali bacaannya sudah TTD-E. PDF asli dipindah ke `_arsip/{folder}/{tanggal}/`, tidak dihapus.
+>   PDF alat FTP dan jenis EKG **belum dikirim ke SATUSEHAT** sampai diuji di staging (`PemeriksaanAlat::dikirimKeSatuSehat`),
+>   karena ImagingStudy tidak bisa dibatalkan. DDL: `docs/ddl-pacs-alat-cara-kirim.sql`, `docs/ddl-pacs-berkas.sql`.
+>   Pemasangan server FTP: bagian 4I.
 > - Viewer OHIF dibuka lewat `/ohif` dan `/dicom-web` milik SIRUS (login SIRUS, hanya baca). Password Orthanc
 >   tidak pernah sampai ke browser.
 > - ACSN order = `radnum_no`, hanya format `R-YYMMDD-NNNNN` (`NomorRadiologi::untukAcsn()`). Nomor lama 1-3 digit
@@ -258,6 +267,54 @@ Antarmuka web: `http://192.168.1.60:8042`
 Snapshot Proxmox saja **tidak cukup** kalau `/data` ada di disk terpisah — pastikan disk itu
 ikut jadwal backup, atau `rsync /data/orthanc` ke NAS. PACS itu rekam medis; kehilangan
 datanya bukan sekadar gangguan operasional.
+
+### I. Server FTP untuk alat tanpa DICOM (vsftpd)
+
+Dipasang di server Orthanc. Folder di `/data/ftp-alat`, sejajar dengan `/data/orthanc`; jangan ditaruh di dalam folder
+Orthanc dan tidak perlu di-mount ke container. SIRUS membacanya lewat FTP. Ikutkan `/data/ftp-alat` di jadwal backup.
+
+```bash
+sudo apt install -y vsftpd
+sudo groupadd ftpalat
+# akun SIRUS (semua folder) dan satu akun per alat (foldernya sendiri)
+sudo useradd -M -d /data/ftp-alat -g ftpalat -s /usr/sbin/nologin sirusftp
+sudo useradd -M -d /data/ftp-alat/ecg_vk -s /usr/sbin/nologin ecg_vk
+sudo install -d -m 751 -o root -g ftpalat /data/ftp-alat
+sudo install -d -m 2770 -o ecg_vk -g ftpalat /data/ftp-alat/ecg_vk
+sudo install -d -m 2770 -o sirusftp -g ftpalat /data/ftp-alat/_arsip
+sudo passwd sirusftp
+sudo passwd ecg_vk
+grep -qx /usr/sbin/nologin /etc/shells || echo /usr/sbin/nologin | sudo tee -a /etc/shells
+printf 'sirusftp\necg_vk\n' | sudo tee /etc/vsftpd.userlist
+```
+
+`/etc/vsftpd.conf`:
+
+```
+listen=YES
+listen_ipv6=NO
+anonymous_enable=NO
+local_enable=YES
+write_enable=YES
+local_umask=007
+chroot_local_user=YES
+allow_writeable_chroot=YES
+userlist_enable=YES
+userlist_deny=NO
+userlist_file=/etc/vsftpd.userlist
+pam_service_name=vsftpd
+secure_chroot_dir=/var/run/vsftpd/empty
+use_localtime=YES
+xferlog_enable=YES
+pasv_min_port=40000
+pasv_max_port=40050
+```
+
+FTP tidak terenkripsi: password khusus, port 21 dan 40000-40050 hanya untuk jaringan RS. Alat baru = satu akun, satu folder,
+satu baris di `vsftpd.userlist`, lalu satu baris di Master Alat PACS.
+
+Di SIRUS: paket `league/flysystem-ftp` (`composer install`), ekstensi PHP `ftp`, cron `schedule:run`, kedua DDL di atas, lalu
+Pengaturan Integrasi > FTP Alat (akun `sirusftp`, folder induk `/`) dan Tes koneksi.
 
 ---
 

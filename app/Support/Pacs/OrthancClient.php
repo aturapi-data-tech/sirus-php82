@@ -98,6 +98,38 @@ class OrthancClient
         $this->http()->delete('/modalities/'.rawurlencode($nama));
     }
 
+    /**
+     * Bungkus satu berkas PDF menjadi DICOM (Encapsulated PDF) di Orthanc. Force: StudyInstanceUID ditentukan SIRUS.
+     *
+     * @return string id instance Orthanc
+     */
+    public function simpanPdf(array $tag, string $isiPdf): string
+    {
+        $hasil = $this->http(60)->post('/tools/create-dicom', [
+            'Tags' => $tag,
+            'Content' => 'data:application/pdf;base64,'.base64_encode($isiPdf),
+            'Force' => true,
+        ])->json();
+
+        return (string) (($hasil['ID'] ?? '') ?: throw new \RuntimeException('Orthanc tidak mengembalikan id berkas.'));
+    }
+
+    /** Hapus satu berkas; yang memang sudah tidak ada dianggap terhapus. Hanya untuk PDF yang disimpan SIRUS sendiri. */
+    public function hapusInstance(string $instanceId): void
+    {
+        $respons = $this->http()->throwIf(fn () => false)->delete('/instances/'.rawurlencode($instanceId));
+        if ($respons->status() !== 404) {
+            $respons->throw();
+        }
+    }
+
+    /** Baca ulang tag studi pemilik instance (mis. jam foto) sesudah berkas lamanya dihapus. */
+    public function susunUlangStudi(string $instanceId): void
+    {
+        $studi = $this->http()->get('/instances/'.rawurlencode($instanceId).'/study')->json();
+        $this->http(60)->withBody('{}', 'application/json')->post('/studies/'.rawurlencode($studi['ID']).'/reconstruct');
+    }
+
     /** C-STORE satu studi ke node DICOM yang terdaftar di Orthanc; selesai = semua gambar diterima node itu. */
     public function kirimStudi(string $orthancId, string $modality): array
     {

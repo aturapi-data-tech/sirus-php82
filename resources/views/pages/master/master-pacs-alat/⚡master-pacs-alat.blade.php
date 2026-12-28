@@ -8,11 +8,14 @@ use Livewire\Attributes\Authorize;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Pagination\LengthAwarePaginator;
 use App\Support\Pacs\AlatPacs;
+use App\Support\Pacs\BerkasAlat;
 use App\Support\Pacs\OrthancClient;
 use App\Support\Pacs\WorklistAlat;
 
 /*
- * Master Alat PACS: alat DICOM penerima worklist (RSMST_PACS_ALATS, docs/ddl-pacs-alat.sql).
+ * Master Alat PACS: satu tempat setelan semua alat yang hasilnya masuk PACS (RSMST_PACS_ALATS, docs/ddl-pacs-alat.sql).
+ * Cara Kirim DICOM = langsung ke Orthanc; FTP = PDF diambil SIRUS dari folder alat (BerkasAlat), tidak didaftarkan.
+ * Untuk alat DICOM:
  * Simpan hanya menulis ke tabel; petugas menekan Daftarkan per alat (DicomModalities Orthanc, nama sirus-alat-{id}),
  * baru sesudah itu Tes (C-ECHO) bisa dipakai. Cabut melepasnya lagi.
  */
@@ -89,7 +92,7 @@ new class extends Component {
         try {
             $alat = $worklistAlat->daftarkanAlat($alatId);
         } catch (\InvalidArgumentException $e) {
-            $this->dispatch('toast', type: 'warning', message: 'Alat tidak ditemukan atau tidak aktif. Aktifkan dulu.');
+            $this->dispatch('toast', type: 'warning', message: 'Alat tidak ditemukan, tidak aktif, atau bukan alat DICOM.');
             return;
         } catch (\Throwable $e) {
             report($e);
@@ -122,11 +125,23 @@ new class extends Component {
         }
     }
 
-    /** C-ECHO dari Orthanc ke alat: memastikan Orthanc bisa menjangkau alat. Tidak mengirim data pasien. */
+    /** Alat FTP: foldernya ada dan terbaca. Alat DICOM: C-ECHO dari Orthanc, memastikan Orthanc bisa menjangkau alat. Tidak mengirim data pasien. */
     #[Authorize('master.pacs-alat.lihat')]
-    public function tesAlat(int $alatId, WorklistAlat $worklistAlat, OrthancClient $orthanc): void
+    public function tesAlat(int $alatId, WorklistAlat $worklistAlat, OrthancClient $orthanc, BerkasAlat $berkasAlat): void
     {
         $alat = DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->first();
+        if ($alat && AlatPacs::kirimFtp($alat)) {
+            try {
+                $jumlah = $berkasAlat->jumlahMenunggu((string) $alat->folder_ftp);
+                $this->dispatch('toast', type: 'success', message: "Folder {$alat->folder_ftp} terbaca, {$jumlah} PDF menunggu diambil.");
+            } catch (\DomainException $e) {
+                $this->dispatch('toast', type: 'error', message: $e->getMessage());
+            } catch (\Throwable $e) {
+                report($e);
+                $this->dispatch('toast', type: 'error', message: 'Server FTP tidak bisa dibuka. Cek Pengaturan Integrasi > FTP Alat.');
+            }
+            return;
+        }
         if (!$alat || (string) $alat->active_status !== '1' || (string) $alat->terdaftar_orthanc !== '1') {
             $this->dispatch('toast', type: 'warning', message: 'Daftarkan alat dulu; hanya alat aktif yang terdaftar bisa dites.');
             return;
@@ -156,12 +171,13 @@ new class extends Component {
 
         return DB::table('rsmst_pacs_alats as a')
             ->leftJoin('rsmst_polis as p', 'a.poli_id', '=', 'p.poli_id')
-            ->select('a.alat_id', 'a.alat_name', 'a.ae_title', 'a.ip_alat', 'a.port_alat', 'a.modalitas', 'a.lokasi', 'a.poli_id', 'a.active_status', 'a.terdaftar_orthanc', 'p.poli_desc')
+            ->select('a.alat_id', 'a.alat_name', 'a.cara_kirim', 'a.folder_ftp', 'a.ae_title', 'a.ip_alat', 'a.port_alat', 'a.modalitas', 'a.lokasi', 'a.poli_id', 'a.active_status', 'a.terdaftar_orthanc', 'p.poli_desc')
             ->when($searchKeyword !== '', function ($query) use ($searchKeyword) {
                 $pola = '%' . mb_strtoupper($searchKeyword) . '%';
                 $query->where(fn($subQuery) => $subQuery->whereRaw('UPPER(a.alat_name) LIKE ?', [$pola])
                     ->orWhereRaw('UPPER(a.ae_title) LIKE ?', [$pola])
                     ->orWhereRaw('a.ip_alat LIKE ?', [$pola])
+                    ->orWhereRaw('UPPER(a.folder_ftp) LIKE ?', [$pola])
                     ->orWhereRaw('UPPER(p.poli_desc) LIKE ?', [$pola]));
             })
             ->orderBy('a.lokasi')->orderBy('a.alat_name')
@@ -172,7 +188,7 @@ new class extends Component {
 
 <div>
     <x-page-title title="Master Alat PACS"
-        subtitle="Alat DICOM (rontgen, CT, USG) penerima worklist: pasien tinggal dipilih di alat, tanpa mengetik No. RM dan nomor order" />
+        subtitle="Setelan semua alat yang hasilnya masuk PACS: DICOM langsung (rontgen, CT, USG) atau PDF lewat FTP (alat tanpa DICOM)" />
 
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-900">
         <div class="flex flex-col flex-1 min-h-0 px-6 pt-2 pb-6">
@@ -183,7 +199,7 @@ new class extends Component {
                     <div class="flex-1 w-full min-w-0">
                         <x-input-label for="searchKeyword" value="Cari Alat" class="sr-only" />
                         <x-text-input id="searchKeyword" type="text" wire:model.live.debounce.300ms="searchKeyword"
-                            placeholder="Cari nama alat, AE Title, IP, atau poli..." class="block w-full" />
+                            placeholder="Cari nama alat, AE Title, IP, folder, atau poli..." class="block w-full" />
                     </div>
 
                     <div class="flex flex-wrap items-center justify-end gap-2 whitespace-nowrap lg:flex-nowrap shrink-0">
@@ -218,7 +234,8 @@ new class extends Component {
                 <p class="mt-2 text-xs text-muted dark:text-gray-400">
                     Alat penerima <strong>Radiologi</strong> mendapat order radiologi RJ, UGD, dan RI. Alat penerima <strong>Pemeriksaan Alat</strong>
                     mendapat nomor A... dari EMR RJ (bisa disaring per poli), UGD, dan RI. Alat baru disimpan dulu, lalu
-                    <strong>Daftarkan</strong> ke Orthanc dan <strong>Tes</strong>; hanya alat aktif yang terdaftar menerima worklist. Worklist:
+                    <strong>Daftarkan</strong> ke Orthanc dan <strong>Tes</strong>; hanya alat aktif yang terdaftar menerima worklist.
+                    Alat <strong>FTP</strong> tidak didaftarkan: SIRUS mengambil PDF dari foldernya tiap menit. Worklist:
                     <x-badge :variant="WorklistAlat::aktif() ? 'success' : 'gray'">{{ WorklistAlat::aktif() ? 'Aktif' : 'Mati' }}</x-badge>
                     (saklar di Pengaturan Integrasi > PACS Orthanc).
                 </p>
@@ -226,7 +243,8 @@ new class extends Component {
 
             @unless ($this->tabelSiap)
                 <div class="p-4 mt-4 text-sm border rounded-xl border-amber-200 bg-amber-50 text-amber-900 dark:text-yellow-200">
-                    Tabel RSMST_PACS_ALATS belum dipasang. Jalankan <code>docs/ddl-pacs-alat.sql</code> di Oracle, lalu muat ulang halaman ini.
+                    Tabel RSMST_PACS_ALATS belum dipasang atau belum versi terbaru. Server baru: jalankan <code>docs/ddl-pacs-alat.sql</code>;
+                    tabel sudah ada: <code>docs/ddl-pacs-alat-cara-kirim.sql</code>. Lalu muat ulang halaman ini.
                 </div>
             @endunless
 
@@ -237,8 +255,8 @@ new class extends Component {
                         <thead class="sticky top-0 z-10">
                             <tr class="text-left">
                                 <th>Nama Alat</th>
-                                <th>AE Title</th>
-                                <th>Alamat</th>
+                                <th>Cara Kirim</th>
+                                <th>AE Title &amp; Alamat</th>
                                 <th>Modalitas</th>
                                 <th>Menerima Order</th>
                                 <th>Status</th>
@@ -250,8 +268,16 @@ new class extends Component {
                             @forelse ($this->rows as $row)
                                 <tr wire:key="pacs-alat-row-{{ $row->alat_id }}">
                                     <td class="ds-td-strong">{{ $row->alat_name }}</td>
-                                    <td class="ds-td-token">{{ $row->ae_title }}</td>
-                                    <td class="px-6 py-4 font-mono text-sm">{{ $row->ip_alat }}:{{ $row->port_alat }}</td>
+                                    @php($kirimFtp = AlatPacs::kirimFtp($row))
+                                    <td class="px-6 py-4">{{ AlatPacs::CARA_KIRIM[$row->cara_kirim] ?? $row->cara_kirim }}</td>
+                                    <td class="px-6 py-4 font-mono text-sm">
+                                        @if ($kirimFtp)
+                                            <div>folder {{ $row->folder_ftp }}</div>
+                                        @else
+                                            <div class="font-semibold">{{ $row->ae_title }}</div>
+                                            <div>{{ $row->ip_alat }}:{{ $row->port_alat }}</div>
+                                        @endif
+                                    </td>
                                     <td class="px-6 py-4">{{ AlatPacs::MODALITAS[$row->modalitas] ?? $row->modalitas }}</td>
                                     <td class="px-6 py-4">{{ AlatPacs::ringkasanOrder($row) }}</td>
                                     <td class="px-6 py-4">
@@ -268,7 +294,11 @@ new class extends Component {
                                     </td>
                                     @php($terdaftar = (string) $row->terdaftar_orthanc === '1')
                                     <td class="px-6 py-4">
-                                        <x-badge :variant="$terdaftar ? 'success' : 'gray'">{{ $terdaftar ? 'Terdaftar' : 'Belum didaftarkan' }}</x-badge>
+                                        @if ($kirimFtp)
+                                            <span class="text-sm text-muted">Tidak perlu</span>
+                                        @else
+                                            <x-badge :variant="$terdaftar ? 'success' : 'gray'">{{ $terdaftar ? 'Terdaftar' : 'Belum didaftarkan' }}</x-badge>
+                                        @endif
                                     </td>
                                     <td class="ds-c px-6 py-4">
                                         <div class="flex items-center justify-center gap-2">
@@ -279,7 +309,7 @@ new class extends Component {
                                                         confirmText="Ya, cabut" cancelText="Batal">
                                                         Cabut
                                                     </x-confirm-button>
-                                                @elseif ((string) $row->active_status === '1')
+                                                @elseif (!$kirimFtp && (string) $row->active_status === '1')
                                                     <x-primary-button type="button" wire:click="daftarkanAlat({{ $row->alat_id }})"
                                                         wire:loading.attr="disabled" wire:target="daftarkanAlat({{ $row->alat_id }})">
                                                         <x-ikon nama="kirim" />
@@ -287,9 +317,9 @@ new class extends Component {
                                                     </x-primary-button>
                                                 @endif
                                             @endcan
-                                            <x-outline-button type="button" wire:click="tesAlat({{ $row->alat_id }})" :disabled="!$terdaftar"
+                                            <x-outline-button type="button" wire:click="tesAlat({{ $row->alat_id }})" :disabled="!$terdaftar && !$kirimFtp"
                                                 wire:loading.attr="disabled" wire:target="tesAlat({{ $row->alat_id }})"
-                                                title="{{ $terdaftar ? 'Echo dari Orthanc ke alat ini' : 'Daftarkan dulu ke Orthanc' }}">
+                                                title="{{ $kirimFtp ? 'Cek folder alat ini di server FTP' : ($terdaftar ? 'Echo dari Orthanc ke alat ini' : 'Daftarkan dulu ke Orthanc') }}">
                                                 <x-ikon nama="proses" />
                                                 Tes
                                             </x-outline-button>
@@ -298,7 +328,7 @@ new class extends Component {
                                             @endcan
                                             @can('master.pacs-alat.hapus')
                                                 <x-action-delete :action="'requestDelete(' . $row->alat_id . ')'"
-                                                    title="Hapus Alat" message="Yakin hapus alat {{ $row->alat_name }}? Alat ini juga dihapus dari Orthanc." />
+                                                    title="Hapus Alat" message="Yakin hapus alat {{ $row->alat_name }}?{{ $kirimFtp ? '' : ' Alat ini juga dihapus dari Orthanc.' }}" />
                                             @endcan
                                         </div>
                                     </td>
@@ -306,7 +336,7 @@ new class extends Component {
                             @empty
                                 <tr>
                                     <td colspan="8" class="px-6 py-10 text-center text-muted dark:text-gray-400">
-                                        Belum ada alat. Klik "Tambah Alat", isi AE Title, IP, dan port dari vendor alat.
+                                        Belum ada alat. Klik "Tambah Alat", lalu pilih Cara Kirim-nya.
                                     </td>
                                 </tr>
                             @endforelse

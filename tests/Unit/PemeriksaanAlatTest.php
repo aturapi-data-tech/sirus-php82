@@ -20,11 +20,13 @@ class PemeriksaanAlatTest extends TestCase
 
     public function test_pilihan_rj_mengikuti_poli_ugd_ri_semua(): void
     {
-        $this->assertSame(['usg-kandungan' => 'USG Kandungan'], PemeriksaanAlat::pilihanUntuk('RJ', '6'));
-        $this->assertSame([], PemeriksaanAlat::pilihanUntuk('RJ', '16'));
-        $this->assertSame([], PemeriksaanAlat::pilihanUntuk('RJ', null));
-        $this->assertSame(['usg-kandungan' => 'USG Kandungan'], PemeriksaanAlat::pilihanUntuk('UGD', 'apa saja'));
-        $this->assertSame(['usg-kandungan' => 'USG Kandungan'], PemeriksaanAlat::pilihanUntuk('RI'));
+        $semua = ['usg-kandungan' => 'USG Kandungan', 'ekg' => 'EKG'];
+        $this->assertSame($semua, PemeriksaanAlat::pilihanUntuk('RJ', '6'));
+        // EKG tanpa daftar poli = semua poli.
+        $this->assertSame(['ekg' => 'EKG'], PemeriksaanAlat::pilihanUntuk('RJ', '16'));
+        $this->assertSame(['ekg' => 'EKG'], PemeriksaanAlat::pilihanUntuk('RJ', null));
+        $this->assertSame($semua, PemeriksaanAlat::pilihanUntuk('UGD', 'apa saja'));
+        $this->assertSame($semua, PemeriksaanAlat::pilihanUntuk('RI'));
         $this->assertSame([], PemeriksaanAlat::pilihanUntuk('LAIN'));
     }
 
@@ -34,8 +36,18 @@ class PemeriksaanAlatTest extends TestCase
             $this->assertNotEmpty($jenis['nama'], $kunci);
             $this->assertNotEmpty($jenis['jalur'], $kunci);
             $this->assertSame([], array_diff($jenis['jalur'], array_keys(PemeriksaanAlat::KUNJUNGAN)), $kunci);
-            $this->assertIsArray($jenis['poli'], $kunci);
+            $this->assertTrue($jenis['poli'] === null || is_array($jenis['poli']), $kunci);
+            $this->assertIsBool($jenis['satuSehat'], $kunci);
             $this->assertIsString($jenis['templat'], $kunci);
         }
+    }
+
+    public function test_ekg_dan_pdf_alat_ftp_belum_ke_satusehat(): void
+    {
+        $this->assertFalse(PemeriksaanAlat::dikirimKeSatuSehat(['jenis' => 'ekg']));
+        $this->assertTrue(PemeriksaanAlat::dikirimKeSatuSehat(['jenis' => 'usg-kandungan']));
+        $this->assertFalse(PemeriksaanAlat::dikirimKeSatuSehat(['jenis' => 'usg-kandungan', 'gambar' => ['dariPdf' => true]]));
+        // Jenis tak dikenal tidak boleh terlewat diam-diam di langkah kirim.
+        $this->assertTrue(PemeriksaanAlat::dikirimKeSatuSehat(['jenis' => 'tidak-ada']));
     }
 }

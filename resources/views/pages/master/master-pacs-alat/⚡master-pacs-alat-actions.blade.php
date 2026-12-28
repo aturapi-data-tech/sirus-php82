@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Database\QueryException;
 use App\Support\Pacs\AlatPacs;
+use App\Support\Pacs\BerkasAlat;
 use App\Support\Pacs\WorklistAlat;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
@@ -23,6 +24,8 @@ new class extends Component {
     #[Locked]
     public ?int $alatId = null;
     public string $alatName = '';
+    public string $caraKirim = 'DICOM';
+    public string $folderFtp = '';
     public string $aeTitle = '';
     public string $ipAlat = '';
     public string $portAlat = '104';
@@ -60,9 +63,11 @@ new class extends Component {
         $this->formMode = 'edit';
         $this->alatId = (int) $row->alat_id;
         $this->alatName = (string) $row->alat_name;
+        $this->caraKirim = AlatPacs::kirimFtp($row) ? 'FTP' : 'DICOM';
+        $this->folderFtp = (string) $row->folder_ftp;
         $this->aeTitle = (string) $row->ae_title;
         $this->ipAlat = (string) $row->ip_alat;
-        $this->portAlat = (string) $row->port_alat;
+        $this->portAlat = (string) ($row->port_alat ?? '104');
         $this->modalitas = (string) $row->modalitas;
         // Nilai lama POLI (versi pertama) = Pemeriksaan Alat.
         $this->lokasi = AlatPacs::terimaPemeriksaanAlat($row) ? 'ALAT' : 'RAD';
@@ -81,8 +86,17 @@ new class extends Component {
 
     protected function resetFormFields(): void
     {
-        $this->reset(['alatId', 'alatName', 'aeTitle', 'ipAlat', 'portAlat', 'modalitas', 'lokasi', 'poliId', 'activeStatus']);
+        $this->reset(['alatId', 'alatName', 'caraKirim', 'folderFtp', 'aeTitle', 'ipAlat', 'portAlat', 'modalitas', 'lokasi', 'poliId', 'activeStatus']);
         $this->resetVersion();
+    }
+
+    /** FTP hanya untuk Pemeriksaan Alat: PDF dicocokkan lewat nomor A... di nama berkasnya. */
+    public function updatedCaraKirim(): void
+    {
+        if ($this->caraKirim === 'FTP') {
+            $this->lokasi = 'ALAT';
+        }
+        $this->resetValidation(['folderFtp', 'aeTitle', 'ipAlat', 'portAlat', 'lokasi']);
     }
 
     /** Pilihan poli untuk lokasi Poli. */
@@ -95,14 +109,26 @@ new class extends Component {
     {
         $aeTitleUnik = Rule::unique('rsmst_pacs_alats', 'ae_title');
 
-        return [
-            'alatName' => ['required', 'string', 'max:100'],
+        $kirimFtp = $this->caraKirim === 'FTP';
+
+        $folderFtpUnik = Rule::unique('rsmst_pacs_alats', 'folder_ftp');
+
+        // Alat FTP cukup nama foldernya; alamat DICOM hanya diminta untuk alat DICOM.
+        $aturanCaraKirim = $kirimFtp ? [
+            'folderFtp' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9_\-]+$/', Rule::notIn([BerkasAlat::FOLDER_ARSIP]),
+                $this->formMode === 'edit' ? $folderFtpUnik->ignore($this->alatId, 'alat_id') : $folderFtpUnik],
+        ] : [
             // AE Title DICOM: maksimal 16 karakter, tanpa garis miring terbalik / karakter kendali.
             'aeTitle' => ['required', 'string', 'max:16', 'regex:/^[A-Za-z0-9_.\- ]+$/', $this->formMode === 'edit' ? $aeTitleUnik->ignore($this->alatId, 'alat_id') : $aeTitleUnik],
             'ipAlat' => ['required', 'ip'],
             'portAlat' => ['required', 'integer', 'between:1,65535'],
+        ];
+
+        return $aturanCaraKirim + [
+            'alatName' => ['required', 'string', 'max:100'],
+            'caraKirim' => ['required', Rule::in(array_keys(AlatPacs::CARA_KIRIM))],
             'modalitas' => ['required', Rule::in(array_keys(AlatPacs::MODALITAS))],
-            'lokasi' => ['required', Rule::in(array_keys(AlatPacs::LOKASI))],
+            'lokasi' => ['required', Rule::in($kirimFtp ? ['ALAT'] : array_keys(AlatPacs::LOKASI))],
             // Hanya untuk Pemeriksaan Alat; kosong = pasien RJ semua poli.
             'poliId' => ['nullable', Rule::exists('rsmst_polis', 'poli_id')],
             'activeStatus' => ['required', Rule::in(['0', '1'])],
@@ -119,6 +145,10 @@ new class extends Component {
             'ipAlat.ip' => ':attribute tidak valid, contoh 172.8.8.51.',
             'portAlat.integer' => ':attribute harus angka.',
             'portAlat.between' => ':attribute antara 1 dan 65535.',
+            'folderFtp.regex' => ':attribute hanya huruf, angka, garis bawah, dan tanda minus, tanpa garis miring.',
+            'folderFtp.unique' => ':attribute sudah dipakai alat lain.',
+            'folderFtp.not_in' => ':attribute itu dipakai SIRUS untuk arsip.',
+            'lokasi.in' => ':attribute untuk FTP hanya Pemeriksaan Alat.',
             'poliId.exists' => ':attribute tidak ditemukan.',
             'in' => ':attribute tidak valid.',
         ];
@@ -128,6 +158,8 @@ new class extends Component {
     {
         return [
             'alatName' => 'Nama Alat',
+            'caraKirim' => 'Cara Kirim',
+            'folderFtp' => 'Folder FTP',
             'aeTitle' => 'AE Title',
             'ipAlat' => 'IP Alat',
             'portAlat' => 'Port',
@@ -141,15 +173,20 @@ new class extends Component {
     public function save(): void
     {
         Gate::authorize($this->formMode === 'create' ? 'master.pacs-alat.tambah' : 'master.pacs-alat.ubah');
+        $this->folderFtp = trim($this->folderFtp);
         $this->aeTitle = trim($this->aeTitle);
         $this->ipAlat = trim($this->ipAlat);
         $data = $this->validate();
 
+        $kirimFtp = $data['caraKirim'] === 'FTP';
+
         $payload = [
             'alat_name' => trim($data['alatName']),
-            'ae_title' => $data['aeTitle'],
-            'ip_alat' => $data['ipAlat'],
-            'port_alat' => (int) $data['portAlat'],
+            'cara_kirim' => $data['caraKirim'],
+            'folder_ftp' => $kirimFtp ? $data['folderFtp'] : null,
+            'ae_title' => $kirimFtp ? null : $data['aeTitle'],
+            'ip_alat' => $kirimFtp ? null : $data['ipAlat'],
+            'port_alat' => $kirimFtp ? null : (int) $data['portAlat'],
             'modalitas' => $data['modalitas'],
             'lokasi' => $data['lokasi'],
             'poli_id' => $data['lokasi'] === 'ALAT' && filled($data['poliId']) ? $data['poliId'] : null,
@@ -158,7 +195,7 @@ new class extends Component {
 
         // Alamat alat yang sudah terdaftar berubah → dicabut dulu, petugas mendaftarkan ulang sesudah dicek.
         $lama = $this->formMode === 'edit' ? DB::table('rsmst_pacs_alats')->where('alat_id', $this->alatId)->first() : null;
-        $perluCabut = $lama && (string) $lama->terdaftar_orthanc === '1' && ($data['activeStatus'] !== '1'
+        $perluCabut = $lama && (string) $lama->terdaftar_orthanc === '1' && ($data['activeStatus'] !== '1' || $kirimFtp
             || trim((string) $lama->ae_title) !== $data['aeTitle'] || trim((string) $lama->ip_alat) !== $data['ipAlat'] || (int) $lama->port_alat !== (int) $data['portAlat']);
 
         try {
@@ -169,16 +206,19 @@ new class extends Component {
             }
         } catch (QueryException $e) {
             report($e);
-            $this->dispatch('toast', type: 'error', message: 'Alat gagal disimpan: ' . (str_contains($e->getMessage(), 'ORA-00001') ? 'AE Title atau nomor alat sudah dipakai, coba simpan lagi.' : 'kesalahan database.'));
+            $this->dispatch('toast', type: 'error', message: 'Alat gagal disimpan: ' . (str_contains($e->getMessage(), 'ORA-00001') ? 'AE Title, folder FTP, atau nomor alat sudah dipakai, coba simpan lagi.' : 'kesalahan database.'));
             return;
         }
 
         $this->closeModal();
         if ($perluCabut) {
-            $this->cabutDanLapor($this->alatId, 'Alat disimpan dan dicabut dari Orthanc karena alamat/statusnya berubah. Tekan Daftarkan setelah dicek.');
+            $this->cabutDanLapor($this->alatId, $kirimFtp
+                ? 'Alat disimpan sebagai FTP dan dicabut dari Orthanc. Tekan Tes untuk memastikan foldernya terbaca.'
+                : 'Alat disimpan dan dicabut dari Orthanc karena alamat/statusnya berubah. Tekan Daftarkan setelah dicek.');
             return;
         }
         $this->selesai(match (true) {
+            $kirimFtp => 'Alat disimpan. Tekan Tes untuk memastikan foldernya terbaca.',
             $this->formMode === 'create' => 'Alat disimpan, belum terdaftar di Orthanc. Tekan Daftarkan untuk memasangnya.',
             $lama && (string) $lama->terdaftar_orthanc === '1' => 'Alat disimpan, tetap terdaftar di Orthanc.',
             default => 'Alat disimpan, belum terdaftar di Orthanc.',
@@ -189,9 +229,17 @@ new class extends Component {
     #[Authorize('master.pacs-alat.ubah')]
     public function toggleActive(int $alatId): void
     {
-        $statusSekarang = (string) DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->value('active_status');
-        $statusBaru = $statusSekarang === '1' ? '0' : '1';
+        $alat = DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->first();
+        if (!$alat) {
+            $this->dispatch('toast', type: 'error', message: 'Data alat tidak ditemukan.');
+            return;
+        }
+        $statusBaru = (string) $alat->active_status === '1' ? '0' : '1';
         DB::table('rsmst_pacs_alats')->where('alat_id', $alatId)->update(['active_status' => $statusBaru]);
+        if (AlatPacs::kirimFtp($alat)) {
+            $this->selesai($statusBaru === '1' ? 'Alat diaktifkan.' : 'Alat dinonaktifkan. PDF di foldernya tidak diambil.');
+            return;
+        }
         $statusBaru === '1'
             ? $this->selesai('Alat diaktifkan. Tekan Daftarkan untuk memasangnya di Orthanc.')
             : $this->cabutDanLapor($alatId, 'Alat dinonaktifkan dan dicabut dari Orthanc.');
@@ -241,7 +289,8 @@ new class extends Component {
             <x-modul-dokumen.header :judul="$formMode === 'edit' ? 'Ubah Alat PACS' : 'Tambah Alat PACS'"
                 ikon="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
                 tutupAlpine="tryClose()">
-                Data dari vendor alat. Simpan belum mendaftarkan alat di Orthanc; tekan Daftarkan di daftar alat sesudah dicek.
+                {{ $caraKirim === 'FTP' ? 'Alat tanpa DICOM: alat menaruh PDF di folder FTP, SIRUS mengambilnya dan menyimpannya ke PACS.'
+                    : 'Data dari vendor alat. Simpan belum mendaftarkan alat di Orthanc; tekan Daftarkan di daftar alat sesudah dicek.' }}
                 <x-slot:badge>
                     <x-badge :variant="$formMode === 'edit' ? 'warning' : 'success'">
                         {{ $formMode === 'edit' ? 'Mode: Edit' : 'Mode: Tambah' }}
@@ -271,6 +320,28 @@ new class extends Component {
                                 </div>
                             </div>
 
+                            <div class="sm:w-1/2">
+                                <x-input-label value="Cara Kirim" />
+                                <x-select-input wire:model.live="caraKirim" :error="$errors->has('caraKirim')" class="w-full mt-1">
+                                    @foreach (AlatPacs::CARA_KIRIM as $kode => $nama)
+                                        <option value="{{ $kode }}">{{ $nama }}</option>
+                                    @endforeach
+                                </x-select-input>
+                                <x-input-error :messages="$errors->get('caraKirim')" class="mt-1" />
+                                <p class="mt-1 text-xs text-muted dark:text-gray-400">
+                                    {{ $caraKirim === 'FTP' ? 'Alat belum mendukung DICOM, tetapi bisa mengirim PDF ke server FTP.' : 'Alat mengirim gambar sendiri ke server PACS (Orthanc).' }}
+                                </p>
+                            </div>
+
+                            @if ($caraKirim === 'FTP')
+                            <div class="sm:w-1/2">
+                                <x-input-label value="Folder FTP" />
+                                <x-text-input wire:model="folderFtp" :error="$errors->has('folderFtp')" class="w-full mt-1" maxlength="50"
+                                    placeholder="Contoh: ecg_vk" />
+                                <x-input-error :messages="$errors->get('folderFtp')" class="mt-1" />
+                                <p class="mt-1 text-xs text-muted dark:text-gray-400">Nama folder alat ini di server FTP, huruf besar/kecil berpengaruh.</p>
+                            </div>
+                            @else
                             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                                 <div>
                                     <x-input-label value="AE Title" />
@@ -291,10 +362,11 @@ new class extends Component {
                                     <p class="mt-1 text-xs text-muted dark:text-gray-400">Port DICOM alat, biasanya 104.</p>
                                 </div>
                             </div>
+                            @endif
                         </div>
                     </x-border-form>
 
-                    <x-border-form title="Order yang Ditampilkan di Alat">
+                    <x-border-form :title="$caraKirim === 'FTP' ? 'Pemeriksaan yang Dilayani Alat' : 'Order yang Ditampilkan di Alat'">
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <div>
                                 <x-input-label value="Modalitas" />
@@ -309,7 +381,7 @@ new class extends Component {
                             <div>
                                 <x-input-label value="Menerima Order" />
                                 <x-select-input wire:model.live="lokasi" :error="$errors->has('lokasi')" class="w-full mt-1">
-                                    @foreach (AlatPacs::LOKASI as $kode => $nama)
+                                    @foreach ($caraKirim === 'FTP' ? ['ALAT' => AlatPacs::LOKASI['ALAT']] : AlatPacs::LOKASI as $kode => $nama)
                                         <option value="{{ $kode }}">{{ $nama }}</option>
                                     @endforeach
                                 </x-select-input>
@@ -338,7 +410,10 @@ new class extends Component {
 
             <div class="sticky bottom-0 z-10 px-6 py-4 mt-auto bg-surface-soft border-t border-hairline dark:bg-gray-900 dark:border-gray-700">
                 <div class="flex items-center justify-between gap-3">
-                    <div class="text-xs text-muted dark:text-gray-400">Di alat, arahkan worklist dan kirim gambar ke AE SIPACS, IP server Orthanc, port 4242.</div>
+                    <div class="text-xs text-muted dark:text-gray-400">
+                        {{ $caraKirim === 'FTP' ? 'Di alat, ketik nomor A... dari EMR sebagai ID pasien sampai ikut di nama berkas PDF.'
+                            : 'Di alat, arahkan worklist dan kirim gambar ke AE SIPACS, IP server Orthanc, port 4242.' }}
+                    </div>
                     <div class="flex justify-end gap-2">
                         <x-secondary-button type="button" x-on:click="tryClose()">
                             <x-ikon nama="batal" />
