@@ -104,7 +104,7 @@ new class extends Component {
     {
         return [
             'formEntryAlat.alatId' => ['required', Rule::in(PemeriksaanAlat::pilihanUntuk('RJ', $this->poliId)->keys()->all())],
-            'formEntryAlat.pemeriksaanId' => ['required', Rule::in(AlatPacs::pemeriksaanDariAlat((int) $this->formEntryAlat['alatId'])->keys()->all())],
+            'formEntryAlat.pemeriksaanId' => ['required', Rule::in(AlatPacs::pemeriksaanDariAlat((int) ($this->formEntryAlat['alatId'] ?? 0))->keys()->all())],
             'formEntryAlat.klinis' => ['nullable', 'string', 'max:500'],
         ];
     }
@@ -159,7 +159,7 @@ new class extends Component {
     /** Alat dengan satu pemeriksaan: langsung terpilih. */
     private function pilihPemeriksaanTunggal(): void
     {
-        $pemeriksaanList = AlatPacs::pemeriksaanDariAlat((int) $this->formEntryAlat['alatId']);
+        $pemeriksaanList = AlatPacs::pemeriksaanDariAlat((int) ($this->formEntryAlat['alatId'] ?? 0));
         $this->formEntryAlat['pemeriksaanId'] = $pemeriksaanList->count() === 1 ? (string) $pemeriksaanList->keys()->first() : '';
     }
 
@@ -193,8 +193,8 @@ new class extends Component {
             return;
         }
 
-        $alat = PemeriksaanAlat::pilihanUntuk('RJ', $this->poliId)->get((int) $this->formEntryAlat['alatId']);
-        $pemeriksaan = AlatPacs::pemeriksaanDariAlat((int) $this->formEntryAlat['alatId'])->get((int) $this->formEntryAlat['pemeriksaanId']);
+        $alat = PemeriksaanAlat::pilihanUntuk('RJ', $this->poliId)->get((int) ($this->formEntryAlat['alatId'] ?? 0));
+        $pemeriksaan = AlatPacs::pemeriksaanDariAlat((int) ($this->formEntryAlat['alatId'] ?? 0))->get((int) ($this->formEntryAlat['pemeriksaanId'] ?? 0));
         if (!$alat || !$pemeriksaan) {
             $this->dispatch('toast', type: 'warning', message: 'Alat atau pemeriksaan ini baru saja diubah di Master Alat PACS. Pilih lagi.');
             return;
@@ -734,7 +734,7 @@ new class extends Component {
                     </div>
                     <div>
                         <x-input-label value="Pemeriksaan" required />
-                        <x-select-input wire:model="formEntryAlat.pemeriksaanId" wire:key="pemeriksaan-alat-{{ $formEntryAlat['alatId'] }}" :disabled="$pemeriksaanList->isEmpty()"
+                        <x-select-input wire:model="formEntryAlat.pemeriksaanId" wire:key="pemeriksaan-alat-{{ $formEntryAlat['alatId'] ?? '' }}" :disabled="$pemeriksaanList->isEmpty()"
                             class="w-full mt-1" :error="$errors->has('formEntryAlat.pemeriksaanId')">
                             <option value="">— pilih —</option>
                             @foreach ($pemeriksaanList as $idPemeriksaan => $pemeriksaan)
@@ -743,7 +743,7 @@ new class extends Component {
                         </x-select-input>
                         <x-input-error :messages="$errors->get('formEntryAlat.pemeriksaanId')" class="mt-1" />
                         @if ($alatDipilih && $pemeriksaanList->isEmpty())
-                            <p class="mt-1 text-sm text-muted">Alat ini belum punya pemeriksaan. Isi di Master Alat PACS, tombol Pemeriksaan.</p>
+                            <p class="mt-1 text-sm text-muted">Alat ini belum punya pemeriksaan. Tambahkan di Master Alat PACS, tombol Edit alat itu.</p>
                         @endif
                     </div>
                     <div>

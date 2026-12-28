@@ -4,7 +4,7 @@
 --
 -- Satu alat punya satu atau beberapa pemeriksaan. Di EMR dokter memilih NAMA ALAT, lalu pemeriksaannya. LOINC di-mapping per
 -- pemeriksaan seperti Master Radiologi, dan dibaca dari sini saat kirim, jadi boleh diisi belakangan.
--- Layar: Master > Master Alat PACS > tombol Pemeriksaan. Selama tabel ini belum ada, nomor A... baru tidak bisa dibuat;
+-- Layar: Master > Master Alat PACS > Edit alat > kartu Pemeriksaan. Selama tabel ini belum ada, nomor A... baru tidak bisa dibuat;
 -- worklist dan pengambilan PDF tetap jalan.
 --
 -- Berkas ini HANYA membuat (tanpa DROP). ORA-00955 "nama sudah dipakai" = sudah terpasang.

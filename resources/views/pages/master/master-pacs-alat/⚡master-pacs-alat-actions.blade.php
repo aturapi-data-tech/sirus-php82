@@ -3,6 +3,7 @@
 use Livewire\Component;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Authorize;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,10 @@ use App\Support\Pacs\BerkasAlat;
 use App\Support\Pacs\WorklistAlat;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 
+/*
+ * Formulir Master Alat PACS. Alat penerima Pemeriksaan Alat punya detail pemeriksaan (RSMST_PACS_ALAT_PEMERIKSAANS): tabel di kartu,
+ * isian lewat x-modal sendiri (pola modul dokumen). LOINC di-mapping seperti Master Radiologi dan dibaca saat kirim.
+ */
 new class extends Component {
     use WithRenderVersioningTrait;
 
@@ -33,6 +38,19 @@ new class extends Component {
     public string $lokasi = 'RAD';
     public string $poliId = '';
     public string $activeStatus = '1';
+
+    // Detail pemeriksaan (modal kedua). pemeriksaanId null = entri baru.
+    public bool $modalPemeriksaanTerbuka = false;
+    public int $versiPemeriksaan = 0;
+    #[Locked]
+    public ?int $pemeriksaanId = null;
+    public string $pemeriksaanName = '';
+    public string $templateBacaan = '';
+    #[Locked]
+    public string $loincCode = '';
+    #[Locked]
+    public string $loincDisplay = '';
+    public string $statusPemeriksaan = '1';
 
     public function mount(): void
     {
@@ -78,8 +96,13 @@ new class extends Component {
         $this->dispatch('open-modal', name: 'master-pacs-alat-actions');
     }
 
+    /** Pembungkus kedua modal sama-sama memanggil closeModal(); yang ditutup adalah modal teratas. */
     public function closeModal(): void
     {
+        if ($this->modalPemeriksaanTerbuka) {
+            $this->tutupModalPemeriksaan();
+            return;
+        }
         $this->resetValidation();
         $this->dispatch('close-modal', name: 'master-pacs-alat-actions');
     }
@@ -87,6 +110,8 @@ new class extends Component {
     protected function resetFormFields(): void
     {
         $this->reset(['alatId', 'alatName', 'caraKirim', 'folderFtp', 'aeTitle', 'ipAlat', 'portAlat', 'modalitas', 'lokasi', 'poliId', 'activeStatus']);
+        $this->modalPemeriksaanTerbuka = false;
+        $this->kosongkanPemeriksaan();
         $this->resetVersion();
     }
 
@@ -166,6 +191,9 @@ new class extends Component {
             'modalitas' => 'Modalitas',
             'lokasi' => 'Menerima Order',
             'poliId' => 'Poli RJ',
+            'pemeriksaanName' => 'Nama Pemeriksaan',
+            'templateBacaan' => 'Template Bacaan',
+            'statusPemeriksaan' => 'Status',
             'activeStatus' => 'Status Aktif',
         ];
     }
@@ -200,13 +228,21 @@ new class extends Component {
 
         try {
             if ($this->formMode === 'create') {
-                DB::table('rsmst_pacs_alats')->insert(['alat_id' => (int) DB::table('rsmst_pacs_alats')->max('alat_id') + 1, 'terdaftar_orthanc' => '0', ...$payload]);
+                $alatIdBaru = (int) DB::table('rsmst_pacs_alats')->max('alat_id') + 1;
+                DB::table('rsmst_pacs_alats')->insert(['alat_id' => $alatIdBaru, 'terdaftar_orthanc' => '0', ...$payload]);
             } else {
                 DB::table('rsmst_pacs_alats')->where('alat_id', $this->alatId)->update($payload);
             }
         } catch (QueryException $e) {
             report($e);
             $this->dispatch('toast', type: 'error', message: 'Alat gagal disimpan: ' . (str_contains($e->getMessage(), 'ORA-00001') ? 'AE Title, folder FTP, atau nomor alat sudah dipakai, coba simpan lagi.' : 'kesalahan database.'));
+            return;
+        }
+
+        // Alat baru yang butuh pemeriksaan: formulir tetap terbuka supaya pemeriksaannya langsung diisi.
+        if ($this->formMode === 'create' && $data['lokasi'] === 'ALAT' && Gate::allows('master.pacs-alat.ubah')) {
+            $this->selesai('Alat disimpan. Tambahkan pemeriksaannya di bawah, lalu ' . ($kirimFtp ? 'tekan Tes di daftar alat.' : 'Daftarkan di daftar alat.'));
+            $this->openEdit($alatIdBaru);
             return;
         }
 
@@ -218,7 +254,7 @@ new class extends Component {
             return;
         }
         $this->selesai(match (true) {
-            $kirimFtp => 'Alat disimpan. Tekan Tes untuk memastikan foldernya terbaca, lalu isi Pemeriksaan-nya.',
+            $kirimFtp => 'Alat disimpan. Tekan Tes untuk memastikan foldernya terbaca.',
             $this->formMode === 'create' => 'Alat disimpan, belum terdaftar di Orthanc. Tekan Daftarkan untuk memasangnya.',
             $lama && (string) $lama->terdaftar_orthanc === '1' => 'Alat disimpan, tetap terdaftar di Orthanc.',
             default => 'Alat disimpan, belum terdaftar di Orthanc.',
@@ -276,6 +312,154 @@ new class extends Component {
             }
         }
         $this->dispatch('toast', type: $jenis, message: $pesan);
+    }
+
+    /* ======================= PEMERIKSAAN (detail alat) ======================= */
+
+    #[Computed]
+    public function pemeriksaanList()
+    {
+        return $this->alatId && AlatPacs::pemeriksaanSiap()
+            ? DB::table('rsmst_pacs_alat_pemeriksaans')->where('alat_id', $this->alatId)->orderBy('pemeriksaan_name')
+                ->get(['pemeriksaan_id', 'pemeriksaan_name', 'loinc_code', 'loinc_display', 'active_status'])
+            : collect();
+    }
+
+    private function kosongkanPemeriksaan(): void
+    {
+        $this->reset(['pemeriksaanId', 'pemeriksaanName', 'templateBacaan', 'loincCode', 'loincDisplay', 'statusPemeriksaan']);
+        $this->resetValidation(['pemeriksaanName', 'templateBacaan', 'statusPemeriksaan']);
+    }
+
+    private function bukaModalPemeriksaan(): void
+    {
+        $this->versiPemeriksaan++;
+        $this->modalPemeriksaanTerbuka = true;
+        $this->dispatch('open-modal', name: 'master-pacs-alat-pemeriksaan');
+    }
+
+    private function tutupModalPemeriksaan(): void
+    {
+        $this->modalPemeriksaanTerbuka = false;
+        $this->kosongkanPemeriksaan();
+        $this->dispatch('pacs-alat-pemeriksaan-bersih');
+        $this->dispatch('close-modal', name: 'master-pacs-alat-pemeriksaan');
+    }
+
+    #[Authorize('master.pacs-alat.ubah')]
+    public function addPemeriksaan(): void
+    {
+        if (!$this->alatId) {
+            return;
+        }
+        if (!AlatPacs::pemeriksaanSiap()) {
+            $this->dispatch('toast', type: 'error', message: 'Tabel pemeriksaan alat belum dipasang (docs/ddl-pacs-alat-pemeriksaan.sql).');
+            return;
+        }
+        $this->kosongkanPemeriksaan();
+        $this->bukaModalPemeriksaan();
+    }
+
+    #[Authorize('master.pacs-alat.ubah')]
+    public function editPemeriksaan(int $pemeriksaanId): void
+    {
+        $row = DB::table('rsmst_pacs_alat_pemeriksaans')->where('pemeriksaan_id', $pemeriksaanId)->where('alat_id', $this->alatId)->first();
+        if (!$row) {
+            $this->dispatch('toast', type: 'error', message: 'Pemeriksaan tidak ditemukan.');
+            return;
+        }
+        $this->kosongkanPemeriksaan();
+        $this->pemeriksaanId = (int) $row->pemeriksaan_id;
+        $this->pemeriksaanName = (string) $row->pemeriksaan_name;
+        $this->templateBacaan = (string) $row->template_bacaan;
+        $this->loincCode = (string) $row->loinc_code;
+        $this->loincDisplay = (string) $row->loinc_display;
+        $this->statusPemeriksaan = (string) $row->active_status;
+        $this->bukaModalPemeriksaan();
+    }
+
+    #[On('simpan-pacs-alat-pemeriksaan')]
+    #[Authorize('master.pacs-alat.ubah')]
+    public function savePemeriksaan(): void
+    {
+        if (!$this->alatId || !$this->modalPemeriksaanTerbuka) {
+            return;
+        }
+        $this->pemeriksaanName = trim($this->pemeriksaanName);
+        $data = $this->validate([
+            'pemeriksaanName' => ['required', 'string', 'max:100'],
+            'templateBacaan' => ['nullable', 'string', 'max:4000'],
+            'statusPemeriksaan' => ['required', Rule::in(['0', '1'])],
+        ]);
+        $sudahAda = DB::table('rsmst_pacs_alat_pemeriksaans')->where('alat_id', $this->alatId)
+            ->whereRaw('UPPER(pemeriksaan_name) = ?', [mb_strtoupper($data['pemeriksaanName'])])
+            ->when($this->pemeriksaanId, fn($query) => $query->where('pemeriksaan_id', '<>', $this->pemeriksaanId))->exists();
+        if ($sudahAda) {
+            $this->addError('pemeriksaanName', 'Nama Pemeriksaan sudah ada di alat ini.');
+            return;
+        }
+
+        $payload = [
+            'pemeriksaan_name' => $data['pemeriksaanName'],
+            'template_bacaan' => $data['templateBacaan'] ?: null,
+            'loinc_code' => $this->loincCode ?: null,
+            'loinc_display' => $this->loincCode !== '' ? $this->loincDisplay : null,
+            'active_status' => $data['statusPemeriksaan'],
+        ];
+        try {
+            if ($this->pemeriksaanId) {
+                DB::table('rsmst_pacs_alat_pemeriksaans')->where('pemeriksaan_id', $this->pemeriksaanId)->where('alat_id', $this->alatId)->update($payload);
+            } else {
+                DB::table('rsmst_pacs_alat_pemeriksaans')->insert([
+                    'pemeriksaan_id' => (int) DB::table('rsmst_pacs_alat_pemeriksaans')->max('pemeriksaan_id') + 1, 'alat_id' => $this->alatId, ...$payload]);
+            }
+        } catch (QueryException $exception) {
+            report($exception);
+            $this->dispatch('toast', type: 'error', message: 'Pemeriksaan gagal disimpan. Coba simpan lagi.');
+            return;
+        }
+        $this->tutupModalPemeriksaan();
+        $this->pemeriksaanBerubah("Pemeriksaan {$data['pemeriksaanName']} disimpan.");
+    }
+
+    #[Authorize('master.pacs-alat.ubah')]
+    public function removePemeriksaan(int $pemeriksaanId): void
+    {
+        DB::table('rsmst_pacs_alat_pemeriksaans')->where('pemeriksaan_id', $pemeriksaanId)->where('alat_id', $this->alatId)->delete();
+        $this->pemeriksaanBerubah('Pemeriksaan dihapus. Nomor A... yang sudah dibuat tetap ada.');
+    }
+
+    /** Event tersendiri: master.pacs-alat.saved akan menghapus penanda isian alat yang belum disimpan. */
+    private function pemeriksaanBerubah(string $pesan): void
+    {
+        unset($this->pemeriksaanList);
+        $this->dispatch('master.pacs-alat.pemeriksaanSaved');
+        $this->dispatch('toast', type: 'success', message: $pesan);
+    }
+
+    #[On('lov.selected.loincPacsAlat')]
+    public function onLoincPacsAlatSelected(string $target, ?array $payload): void
+    {
+        $this->loincCode = (string) ($payload['loinc_code'] ?? '');
+        $this->loincDisplay = mb_substr((string) ($payload['display'] ?? ''), 0, 200);
+    }
+
+    #[On('lov.cleared.loincPacsAlat')]
+    public function onLoincPacsAlatCleared(string $target): void
+    {
+        $this->reset(['loincCode', 'loincDisplay']);
+    }
+
+    /** Cek ke daftar resmi SATUSEHAT (rsmst_loinc_codes); LOV juga mencari ke tx.fhir.org yang katalognya lebih luas. */
+    public function cekLoincKeSatuSehat(): void
+    {
+        $row = DB::table('rsmst_loinc_codes')->where('loinc_code', $this->loincCode)->first();
+        if (!$row) {
+            $this->dispatch('toast', type: 'error', message: "Kode {$this->loincCode} tidak ada di daftar resmi SATUSEHAT — kemungkinan besar ditolak saat kirim.");
+            return;
+        }
+        $nama = trim((string) $row->display_id) ?: trim((string) $row->display);
+        $this->dispatch('toast', type: 'success', message: "Kode {$this->loincCode} terdaftar di SATUSEHAT: {$nama}");
     }
 };
 ?>
@@ -405,6 +589,42 @@ new class extends Component {
                             @endif
                         </div>
                     </x-border-form>
+
+                    @if ($lokasi === 'ALAT')
+                        <x-modul-dokumen.kartu judul="Pemeriksaan" :jumlah="$this->pemeriksaanList->count()" satuan="pemeriksaan"
+                            tombol="Tambah Pemeriksaan" buka="addPemeriksaan" :nonaktif="$formMode !== 'edit'">
+                            <x-slot:deskripsi>{{ $formMode === 'edit' ? 'Dipilih dokter di EMR sesudah memilih alat ini.' : 'Simpan alat dulu, lalu tambahkan pemeriksaannya.' }}</x-slot:deskripsi>
+                            <x-modul-dokumen.tabel-daftar kartu :kolom="['Pemeriksaan', 'LOINC', 'Status', 'Aksi' => 'text-center']">
+                                @forelse ($this->pemeriksaanList as $row)
+                                    <tbody class="border-b border-hairline dark:border-gray-700" wire:key="pemeriksaan-alat-{{ $row->pemeriksaan_id }}">
+                                        <tr>
+                                            <td class="px-4 py-3 text-base font-semibold text-ink dark:text-gray-100">{{ $row->pemeriksaan_name }}</td>
+                                            <td class="px-4 py-3">
+                                                @if (filled($row->loinc_code))
+                                                    <div class="font-mono">{{ $row->loinc_code }}</div>
+                                                    <div class="text-sm text-muted">{{ $row->loinc_display }}</div>
+                                                @else
+                                                    <x-badge variant="gray">Belum di-mapping</x-badge>
+                                                @endif
+                                            </td>
+                                            <td class="px-4 py-3">
+                                                <x-badge :variant="(string) $row->active_status === '1' ? 'success' : 'gray'">{{ (string) $row->active_status === '1' ? 'Aktif' : 'Tidak Aktif' }}</x-badge>
+                                            </td>
+                                            <td class="px-4 py-3">
+                                                <div class="flex justify-center gap-2">
+                                                    <x-action-edit wire:click="editPemeriksaan({{ $row->pemeriksaan_id }})" />
+                                                    <x-action-delete :action="'removePemeriksaan(' . $row->pemeriksaan_id . ')'" title="Hapus Pemeriksaan"
+                                                        :message="'Yakin hapus pemeriksaan ' . $row->pemeriksaan_name . ' dari alat ini?'" />
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                @empty
+                                    <x-modul-dokumen.baris-kosong :kolom="4" pesan="Belum ada pemeriksaan di alat ini" />
+                                @endforelse
+                            </x-modul-dokumen.tabel-daftar>
+                        </x-modul-dokumen.kartu>
+                    @endif
                 </div>
             </div>
 
@@ -427,5 +647,76 @@ new class extends Component {
                 </div>
             </div>
         </x-dirty-modal-content>
+    </x-modal>
+
+    {{-- ══ MODAL PEMERIKSAAN — saudara modal alat, isinya hanya formulir (docs/modul-dokumen-ri-pattern.md §2b) ══ --}}
+    <x-modal name="master-pacs-alat-pemeriksaan" size="full" height="full">
+        <x-tabbed-dirty-modal-content name="master-pacs-alat-pemeriksaan" wireKey="master-pacs-alat-pemeriksaan-isi"
+            :tabs="[['key' => 'formulir', 'label' => 'Pemeriksaan', 'saveEvent' => 'simpan-pacs-alat-pemeriksaan']]">
+            {{-- Tersimpan → penanda "belum disimpan" dicabut. Ditutup lewat Esc / klik latar → server ikut tahu. --}}
+            <div class="hidden" x-on:pacs-alat-pemeriksaan-bersih.window="markClean('formulir')"
+                x-init="$watch('show', tampil => { if (!tampil) { markClean('formulir'); if ($wire.modalPemeriksaanTerbuka) $wire.set('modalPemeriksaanTerbuka', false) } })"></div>
+            <div class="flex flex-col flex-1" x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')">
+                <x-modul-dokumen.header tutupAlpine="tryClose()" :judul="'Pemeriksaan · ' . $alatName"
+                    ikon="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
+                    Dipilih dokter di EMR sesudah memilih alat ini.
+                    <x-slot:badge>
+                        <x-badge class="shrink-0 whitespace-nowrap" :variant="$pemeriksaanId ? 'warning' : 'success'">{{ $pemeriksaanId ? 'Mode: Edit' : 'Mode: Tambah' }}</x-badge>
+                    </x-slot:badge>
+                </x-modul-dokumen.header>
+
+                <div class="flex-1 px-4 py-4 bg-surface-soft/70 dark:bg-gray-950/20">
+                    <div class="p-6 space-y-6 border shadow-sm sm:p-8 bg-canvas border-hairline rounded-2xl dark:bg-gray-900 dark:border-gray-700">
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <x-input-label value="Nama Pemeriksaan" required />
+                                <x-text-input wire:model="pemeriksaanName" :error="$errors->has('pemeriksaanName')" class="w-full mt-1" maxlength="100"
+                                    placeholder="Contoh: EKG" />
+                                <x-input-error :messages="$errors->get('pemeriksaanName')" class="mt-1" />
+                                <p class="mt-1 text-xs text-muted dark:text-gray-400">Dipilih dokter dan tercetak di hasil.</p>
+                            </div>
+                            <div>
+                                <x-input-label value="Status" />
+                                <div class="mt-3">
+                                    <x-toggle wire:model.live="statusPemeriksaan" trueValue="1" falseValue="0">
+                                        {{ $statusPemeriksaan === '1' ? 'Aktif' : 'Tidak Aktif' }}
+                                    </x-toggle>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <livewire:lov.loinc.lov-loinc target="loincPacsAlat" label="Kode LOINC (Satu Sehat)"
+                                placeholder="Ketik nama pemeriksaan / kode LOINC..." :initialLoincCode="$loincCode ?: null"
+                                :disabled="false" wire:key="lov-loinc-pacs-alat-{{ $versiPemeriksaan }}" />
+                            <div class="flex flex-wrap items-center gap-2 mt-2">
+                                <x-outline-button type="button" wire:click="cekLoincKeSatuSehat" :disabled="$loincCode === ''"
+                                    wire:loading.attr="disabled" wire:target="cekLoincKeSatuSehat">
+                                    <x-ikon nama="cari" /> Cek ke Satu Sehat
+                                </x-outline-button>
+                                @if ($loincCode !== '')
+                                    <span class="text-sm text-muted">{{ $loincCode }} · {{ $loincDisplay }}</span>
+                                @endif
+                            </div>
+                            <p class="mt-1 text-xs text-muted dark:text-gray-400">Boleh diisi belakangan. Selama kosong, hasilnya tersimpan di PACS dan belum dikirim ke SATUSEHAT.</p>
+                        </div>
+
+                        <div>
+                            <x-input-label value="Template Bacaan" />
+                            <x-tinymce-editor name="templateBacaan" placeholder="Isi awal Hasil Bacaan, boleh kosong" height="380"
+                                modal-event="master-pacs-alat-pemeriksaan" flush-event="master-pacs-alat-pemeriksaan.flush"
+                                content-style="body{font-size:16px} table{width:100%;border-collapse:collapse} td,th{border:1px solid #9ca3af;padding:6px 10px} td:first-child{font-weight:600}"
+                                class="mt-1" />
+                            <x-input-error :messages="$errors->get('templateBacaan')" class="mt-1" />
+                            <p class="mt-1 text-xs text-muted dark:text-gray-400">Muncul saat dokter membuka bacaan yang masih kosong.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <x-modul-dokumen.footer simpan="savePemeriksaan" :labelSimpan="$pemeriksaanId ? 'Simpan Perubahan' : 'Simpan Pemeriksaan'">
+                    LOINC boleh diisi belakangan.
+                </x-modul-dokumen.footer>
+            </div>
+        </x-tabbed-dirty-modal-content>
     </x-modal>
 </div>

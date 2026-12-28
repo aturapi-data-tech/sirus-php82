@@ -28,8 +28,8 @@ staging. Statusnya **rencana** — servernya belum berdiri.
 >   nama foldernya. Alur: alat menaruh PDF di folder FTP-nya -> `pacs:ambil-ftp` (tiap menit, `App\Support\Pacs\BerkasAlat`) ->
 >   dibungkus DICOM (`/tools/create-dicom`, Encapsulated PDF, identitas dari master pasien) -> Orthanc -> Cek Gambar di EMR.
 >   Tidak ada unggah PDF di EMR. Di EMR dokter memilih **nama alat** langsung dari Master Alat PACS (alat
->   aktif; RJ disaring poli), lalu pemeriksaannya. Daftar pemeriksaan per alat (nama yang tercetak, template bacaan, LOINC) = tombol
->   *Pemeriksaan* di layar itu, tabel `RSMST_PACS_ALAT_PEMERIKSAANS` (DDL `docs/ddl-pacs-alat-pemeriksaan.sql`). LOINC dibaca saat kirim
+>   aktif; RJ disaring poli), lalu pemeriksaannya. Daftar pemeriksaan per alat (nama yang tercetak, template bacaan, LOINC) = kartu
+>   *Pemeriksaan* di formulir Edit alat, tabel `RSMST_PACS_ALAT_PEMERIKSAANS` (DDL `docs/ddl-pacs-alat-pemeriksaan.sql`). LOINC dibaca saat kirim
 >   seperti radiologi, jadi boleh di-mapping belakangan. Alat lain bermodalitas sama tetap boleh merekam. Pasien hanya ditentukan dari satu nomor A... di **nama berkas**; tanpa nomor yang sah, masuk
 >   **Berkas Belum Cocok** (PACS - Daftar Studi), petugas mengisi nomornya. Rekam ulang dengan nomor sama menggantikan PDF lama
 >   di studi yang sama, kecuali bacaannya sudah TTD-E. PDF asli dipindah ke `_arsip/{folder}/{tanggal}/`, tidak dihapus.
