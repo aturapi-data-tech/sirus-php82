@@ -27,7 +27,9 @@ staging. Statusnya **rencana** — servernya belum berdiri.
 > - **Alat tanpa DICOM (mis. EKG yang hanya menghasilkan PDF)**, 2026-12-28: di Master Alat PACS pilih *Cara Kirim* = FTP dan isi
 >   nama foldernya. Alur: alat menaruh PDF di folder FTP-nya -> `pacs:ambil-ftp` (tiap menit, `App\Support\Pacs\BerkasAlat`) ->
 >   dibungkus DICOM (`/tools/create-dicom`, Encapsulated PDF, identitas dari master pasien) -> Orthanc -> Cek Gambar di EMR.
->   Tidak ada unggah PDF di EMR. Di EMR dokter memilih **nama alat** langsung dari Master Alat PACS (alat
+>   **Cek Gambar** pada alat FTP tidak menunggu jadwal: PDF nomor itu langsung diambil dan dijadikan DICOM
+>   (`BerkasAlat::ambilNomor`), memakai kunci yang sama dengan jadwal. Pada alat DICOM, Cek Gambar hanya mencari di Orthanc.
+>   Tidak ada unggah PDF di EMR. *Keterangan klinis* wajib diisi seperti order lab dan radiologi. Di EMR dokter memilih **nama alat** langsung dari Master Alat PACS (alat
 >   aktif; RJ disaring poli), lalu pemeriksaannya. Daftar pemeriksaan per alat (nama yang tercetak, template bacaan, LOINC) = kartu
 >   *Pemeriksaan* di formulir Edit alat, tabel `RSMST_PACS_ALAT_PEMERIKSAANS` (DDL `docs/ddl-pacs-alat-pemeriksaan.sql`). LOINC dibaca saat kirim
 >   seperti radiologi, jadi boleh di-mapping belakangan. Alat lain bermodalitas sama tetap boleh merekam. Pasien hanya ditentukan dari satu nomor A... di **nama berkas**; tanpa nomor yang sah, masuk
@@ -35,7 +37,7 @@ staging. Statusnya **rencana** — servernya belum berdiri.
 >   di studi yang sama, kecuali bacaannya sudah TTD-E. PDF asli dipindah ke `_arsip/{folder}/{tanggal}/`, tidak dihapus.
 >   PDF alat FTP, modalitas ECG, dan pemeriksaan tanpa LOINC **belum dikirim ke SATUSEHAT** sampai diuji di staging (`PemeriksaanAlat::alasanDitahan`),
 >   karena ImagingStudy tidak bisa dibatalkan. DDL: `docs/ddl-pacs-alat-cara-kirim.sql`, `docs/ddl-pacs-berkas.sql`.
->   Pemasangan server FTP: bagian 4I.
+>   Pemasangan server FTP, cron, aturan nama berkas, dan cara menelusuri PDF yang tidak masuk: bagian 4I.
 > - Viewer OHIF dibuka lewat `/ohif` dan `/dicom-web` milik SIRUS (login SIRUS, hanya baca). Password Orthanc
 >   tidak pernah sampai ke browser.
 > - ACSN order = `radnum_no`, hanya format `R-YYMMDD-NNNNN` (`NomorRadiologi::untukAcsn()`). Nomor lama 1-3 digit
@@ -318,6 +320,84 @@ satu baris di `vsftpd.userlist`, lalu satu baris di Master Alat PACS.
 
 Di SIRUS: paket `league/flysystem-ftp` (`composer install`), ekstensi PHP `ftp`, cron `schedule:run`, kedua DDL di atas, lalu
 Pengaturan Integrasi > FTP Alat (akun `sirusftp`, folder induk `/`) dan Tes koneksi.
+
+**FTP Alat hanya boleh aktif di satu SIRUS.** Dev dan produksi yang sama-sama aktif ke server FTP ini berebut berkas: PDF pasien
+bisa terambil dev dan tidak pernah muncul di produksi.
+
+#### Cron SIRUS
+
+Satu baris untuk semua jadwal, dipasang di crontab **user pemilik pool PHP-FPM SIRUS** (belum tentu `www-data`), supaya izin
+berkas log dan cache tidak bentrok. Jangan dipasang di dua user.
+
+```bash
+ps -eo user,args | grep "[p]hp-fpm: pool" | sort -u     # user pemilik pool
+crontab -e                                              # sebagai user itu
+```
+
+```
+* * * * * cd /path/ke/sirus-php82 && php artisan schedule:run >> /dev/null 2>&1
+```
+
+| Tugas | Jadwal | Jalan bila |
+|---|---|---|
+| `pacs:ambil-ftp` | tiap menit | FTP Alat aktif, Orthanc terisi |
+| `pacs:worklist-alat` | tiap menit | worklist aktif, Orthanc terisi |
+| `pacs:sinkron` | tiap 5 menit | Orthanc terisi |
+| `pacs:cek-satusehat` | tiap 5 menit | Orthanc dan SATUSEHAT terisi |
+
+Cek: `php artisan schedule:list` dan `sudo journalctl -u cron --since "5 min ago" --no-pager | grep schedule:run` (harus ada
+satu baris tiap menit). Alat FTP baru tidak perlu cron baru. Cron mati: Cek Gambar tetap bisa mengambil PDF per nomor.
+
+#### Nomor A... di alat dan nama berkas
+
+| Cara Kirim | Nomor A... diketik di | Catatan |
+|---|---|---|
+| FTP | ID Pasien | nama berkas PDF di alat harus memuat ID Pasien |
+| DICOM | Accession Number | No. RM di Patient ID |
+
+SIRUS hanya membaca **nama berkas**, bukan isi PDF. Nomornya harus tepat satu dan tidak menempel dengan huruf atau angka lain:
+
+- Terbaca: `A1001.pdf`, `A1001_20261228.pdf`, `ECG-A1001-VK.pdf`
+- Tidak terbaca: `ECGA1001.pdf`, `A1001B.pdf`, `A1001 A1002.pdf`
+
+Pencocokan otomatis hanya untuk kunjungan RJ/UGD 7 hari terakhir dan pasien RI yang masih dirawat atau pulang dalam 7 hari;
+petugas di Berkas Belum Cocok bisa sampai 31 hari.
+
+#### PDF tidak masuk
+
+Unggah percobaan dari komputer lain (bukan dari server FTP), dengan PDF yang bukan hasil pasien. Password diminta sesudahnya:
+
+```bash
+curl -v --ftp-pasv -T tes.pdf ftp://<server-ftp>/ --user <akun-alat>
+```
+
+`226` = berhasil. Berhenti sesudah `227`/`229` = port pasif 40000-40050 tertutup. `530` = akun/password salah atau akun belum ada di
+`vsftpd.userlist`. Sesudah itu `tes.pdf` harus muncul di Berkas Belum Cocok, lalu tekan **Abaikan**.
+
+`php artisan pacs:ambil-ftp` menjawab `Masuk PACS: x, belum cocok: y, tertunda: z`:
+
+- **Masuk PACS**: sudah menjadi DICOM di Orthanc.
+- **Belum cocok**: nomor tidak terbaca atau ditolak; alasannya di Berkas Belum Cocok.
+- **Tertunda**: masih dikirim alat atau gagal diproses; dicoba lagi menit berikutnya. Galatnya di `storage/logs`.
+- **Semua 0**: folder kosong, belum ada alat FTP aktif di Master Alat PACS, atau pengambilan lain sedang berjalan.
+
+| Pesan Cek Gambar | Periksa |
+|---|---|
+| PDF belum ada di server FTP | sudah dikirim dari alat? Nomor ikut di nama berkas? |
+| belum selesai dikirim alat atau gagal disimpan | coba lagi; bila berulang lihat `storage/logs` |
+| masuk Berkas Belum Cocok: ... | alasan di pesan (nomor batal, sudah TTD-E, beda jenis pemeriksaan, kunjungan terlalu lama) |
+| PDF alat sedang diambil | jadwal atau petugas lain sedang mengambil, coba lagi sebentar |
+| Server FTP alat / Server gambar (Orthanc) tidak bisa dihubungi | layanan yang disebut; PDF tetap di folder alat |
+| FTP Alat belum aktif | Pengaturan Integrasi > FTP Alat |
+
+PDF yang lama tertinggal di folder alat = tanda ada yang salah. Isi `_arsip` jangan dihapus selama masih ada Berkas Belum
+Cocok: PDF aslinya hanya ada di sana. SIRUS tidak pernah mengosongkannya, jadi pantau ruang disk.
+
+#### LOINC EKG
+
+Dipilih 2026-12-28: `11524-6` (*EKG study*) untuk pemeriksaan `EKG 12 Lead`. **Belum diuji di staging SATUSEHAT**, dan EKG masih
+ditahan (`PemeriksaanAlat::MODALITAS_DITAHAN`), jadi mengisi kodenya belum membuat EKG terkirim. Kode ini belum ada di
+`RSMST_LOINC_CODES`, sehingga tombol *Cek ke Satu Sehat* menjawab tidak terdaftar; itu bukan bukti SATUSEHAT menolaknya.
 
 ---
 
