@@ -12,7 +12,7 @@ use App\Support\BookingMandiriUmum;
  * PENDAFTARAN MANDIRI PASIEN UMUM — halaman PUBLIK tanpa login (/pendaftaran-mandiri),
  * alur meniru Mobile JKN untuk pasien NON JKN (keputusan user 12/12/2026):
  *   1. Verifikasi NIK + tgl lahir dengan master pasien (pasien lama saja; baru → loket).
- *   2. Pilih poli SPESIALIS → tanggal (H+1 s/d H+35, aturan JKN) → dokter (sisa kuota).
+ *   2. Pilih poli berkode BPJS → tanggal (H+1 s/d H+35, aturan JKN) → dokter (sisa kuota).
  *   3. Kode booking + nomor antrean tampil untuk di-screenshot pasien.
  *   4. Check-in HANYA oleh petugas di halaman Booking RJ (klaim UM, tarif umum).
  * Aturan booking: App\Support\BookingMandiriUmum.
@@ -210,7 +210,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
         return $data + [
             'langkah' => 'pilih',
             'poliList' => BookingMandiriUmum::poliTersedia(),
-            'tanggalList' => $this->kodePoli !== '' ? BookingMandiriUmum::tanggalTersedia($this->kodePoli) : [],
+            'tanggalList' => $this->kodePoli !== '' ? BookingMandiriUmum::tanggalDalamJendelaList() : [],
             'jadwalList' => $this->kodePoli !== '' && $this->tanggal !== '' ? BookingMandiriUmum::jadwalDokter($this->kodePoli, $this->tanggal) : collect(),
             'hariMinimal' => BookingMandiriUmum::hariMinimal(),
         ];
@@ -225,7 +225,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                 <img src="{{ asset('images/Logo Persegi.png') }}" alt="Logo rumah sakit" class="w-auto h-14 shrink-0">
                 <div>
                     <h1 class="text-xl font-bold leading-tight text-brand-green">Pendaftaran Mandiri</h1>
-                    <p class="text-sm text-body">Booking poli spesialis untuk pasien umum</p>
+                    <p class="text-sm text-body">Booking poli untuk pasien umum</p>
                     <div class="mt-1.5 h-0.5 w-24 bg-brand-lime"></div>
                 </div>
             </div>
@@ -291,7 +291,7 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                                 </div>
                                 <div class="mt-1 text-xs text-muted">
                                     Booking paling cepat {{ $hariMinimal === 0 ? 'hari ini' : 'H+' . $hariMinimal }}, paling lambat
-                                    H+{{ \App\Support\BookingMandiriUmum::HARI_MAKSIMAL }}. Hanya hari yang ada jadwal praktek.
+                                    H+{{ \App\Support\BookingMandiriUmum::HARI_MAKSIMAL }}.
                                 </div>
                             </div>
                         @endif
@@ -324,10 +324,12 @@ new #[Layout('layouts.app-fullscreen')] class extends Component {
                                 <x-input-error :messages="$errors->get('jadwalDipilih')" class="mt-1" />
                             </div>
 
-                            <x-primary-button type="submit" class="justify-center w-full" wire:loading.attr="disabled" wire:target="simpanBooking">
-                                <x-ikon nama="setujui" />
-                                Buat Booking
-                            </x-primary-button>
+                            @if ($jadwalList->isNotEmpty())
+                                <x-primary-button type="submit" class="justify-center w-full" wire:loading.attr="disabled" wire:target="simpanBooking">
+                                    <x-ikon nama="setujui" />
+                                    Buat Booking
+                                </x-primary-button>
+                            @endif
                         @endif
                     </form>
                 @else

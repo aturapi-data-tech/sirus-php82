@@ -347,49 +347,63 @@ new class extends Component {
 
         try {
 
-            // ── 1. Tambah Antrean BPJS ──
+            // Booking Mandiri Umum bisa ke poli non-spesialis: antrean BPJS hanya untuk poli spesialis,
+            // sama dengan loket (daftar-rj-actions). Booking Mobile JKN selalu dikirim.
+            $kirimAntreanBpjs = !$bookingUmum || DB::table('rsmst_polis')->where('poli_id', $cekQuota->poli_id)->where('spesialis_status', '1')->exists();
             $tambahCode = '';
-            try {
-                $dataAntrian = [
-                    'kodebooking' => $nobooking,
-                    'jenispasien' => $bookingUmum ? 'NON JKN' : 'JKN',
-                    'nomorkartu' => $bookingUmum ? '' : $row->nomorkartu,
-                    'nik' => $row->nik,
-                    'nohp' => $row->nohp,
-                    'kodepoli' => $row->kodepoli,
-                    'namapoli' => $cekQuota->poli_desc,
-                    'pasienbaru' => 0,
-                    'norm' => strtoupper($row->norm),
-                    'tanggalperiksa' => $row->tanggalperiksa,
-                    'kodedokter' => $row->kodedokter,
-                    'namadokter' => $cekQuota->dr_name,
-                    'jampraktek' => $jammulai . '-' . $jamselesai,
-                    'jeniskunjungan' => $row->jeniskunjungan,
-                    'nomorreferensi' => $row->nomorreferensi ?? '',
-                    'nomorantrean' => $nomorAntrean,
-                    'angkaantrean' => $noAntrian,
-                    'estimasidilayani' => $row->estimasidilayani,
-                    'sisakuotajkn' => $cekQuota->kuota - $noAntrian,
-                    'kuotajkn' => $cekQuota->kuota,
-                    'sisakuotanonjkn' => $cekQuota->kuota - $noAntrian,
-                    'kuotanonjkn' => $cekQuota->kuota,
-                    'keterangan' => 'Peserta harap 30 menit lebih awal guna pencatatan administrasi.',
-                ];
-                $responseTambah = AntrianTrait::tambah_antrean($dataAntrian)->getOriginalContent();
-                $tambahCode = $responseTambah['metadata']['code'] ?? '';
-            } catch (\Exception $e) {
-                $this->dispatch('toast', type: 'warning', message: 'Gagal tambah antrean BPJS: ' . $e->getMessage());
-            }
-
-            // ── 2. Task ID 3 (mulai pelayanan / checkin) ──
-            // Task 1 & 2 tidak dipush di sini — itu untuk pendaftaran pasien baru
-            // (regDate & regDateStore), dipush oleh daftar-rj-actions saat save
             $taskId3Code = '';
-            try {
-                $response3 = AntrianTrait::update_antrean($nobooking, 3, $waktuMs, '')->getOriginalContent();
-                $taskId3Code = $response3['metadata']['code'] ?? '';
-            } catch (\Exception $e) {
-                $this->dispatch('toast', type: 'warning', message: 'Gagal push task 3 BPJS: ' . $e->getMessage());
+
+            if ($kirimAntreanBpjs) {
+                // ── 1. Tambah Antrean BPJS ──
+                try {
+                    $dataAntrian = [
+                        'kodebooking' => $nobooking,
+                        'jenispasien' => $bookingUmum ? 'NON JKN' : 'JKN',
+                        'nomorkartu' => $bookingUmum ? '' : $row->nomorkartu,
+                        'nik' => $row->nik,
+                        'nohp' => $row->nohp,
+                        'kodepoli' => $row->kodepoli,
+                        'namapoli' => $cekQuota->poli_desc,
+                        'pasienbaru' => 0,
+                        'norm' => strtoupper($row->norm),
+                        'tanggalperiksa' => $row->tanggalperiksa,
+                        'kodedokter' => $row->kodedokter,
+                        'namadokter' => $cekQuota->dr_name,
+                        'jampraktek' => $jammulai . '-' . $jamselesai,
+                        'jeniskunjungan' => $row->jeniskunjungan,
+                        'nomorreferensi' => $row->nomorreferensi ?? '',
+                        'nomorantrean' => $nomorAntrean,
+                        'angkaantrean' => $noAntrian,
+                        'estimasidilayani' => $row->estimasidilayani,
+                        'sisakuotajkn' => $cekQuota->kuota - $noAntrian,
+                        'kuotajkn' => $cekQuota->kuota,
+                        'sisakuotanonjkn' => $cekQuota->kuota - $noAntrian,
+                        'kuotanonjkn' => $cekQuota->kuota,
+                        'keterangan' => 'Peserta harap 30 menit lebih awal guna pencatatan administrasi.',
+                    ];
+                    $responseTambah = AntrianTrait::tambah_antrean($dataAntrian)->getOriginalContent();
+                    $tambahCode = $responseTambah['metadata']['code'] ?? '';
+
+                    // Ditolak tanpa exception (mis. No HP kosong → kode 201): beri tahu petugas, kunjungan tetap terdaftar.
+                    if (!in_array((int) $tambahCode, [200, 208], true)) {
+                        $alasanDitolak = blank($row->nohp)
+                            ? 'No HP pasien kosong. Lengkapi No HP di Master Pasien, lalu buka dan simpan ulang kunjungan ini di Daftar RJ.'
+                            : ($responseTambah['metadata']['message'] ?? 'tidak ada keterangan dari BPJS.');
+                        $this->dispatch('toast', type: 'warning', message: "Kunjungan terdaftar, tetapi antrean BPJS tidak terkirim: {$alasanDitolak}", title: 'Antrean BPJS', duration: 10000);
+                    }
+                } catch (\Exception $e) {
+                    $this->dispatch('toast', type: 'warning', message: 'Gagal tambah antrean BPJS: ' . $e->getMessage());
+                }
+
+                // ── 2. Task ID 3 (mulai pelayanan / checkin) ──
+                // Task 1 & 2 tidak dipush di sini — itu untuk pendaftaran pasien baru
+                // (regDate & regDateStore), dipush oleh daftar-rj-actions saat save
+                try {
+                    $response3 = AntrianTrait::update_antrean($nobooking, 3, $waktuMs, '')->getOriginalContent();
+                    $taskId3Code = $response3['metadata']['code'] ?? '';
+                } catch (\Exception $e) {
+                    $this->dispatch('toast', type: 'warning', message: 'Gagal push task 3 BPJS: ' . $e->getMessage());
+                }
             }
 
             // ── 3. Simpan datadaftarpolirj_json ──

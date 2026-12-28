@@ -54,48 +54,37 @@ class BookingMandiriUmum
     }
 
     /**
-     * Jadwal aktif POLI SPESIALIS yang punya kode BPJS (kode poli & dokter dipakai booking + check-in).
-     * Poli umum sengaja tidak dibuka (keputusan user 12/12/2026: fokus spesialis dulu).
+     * Jadwal aktif poli & dokter yang punya kode BPJS (kode keduanya dipakai booking + check-in).
+     * Syarat poli spesialis dilepas (keputusan user 28/12/2026).
      */
     private static function queryJadwal()
     {
         return DB::table('scview_scpolis')
-            ->whereIn('poli_id', fn($subQuery) => $subQuery->select('poli_id')->from('rsmst_polis')->where('spesialis_status', '1'))
             ->whereNotNull('kd_poli_bpjs')
             ->whereNotNull('kd_dr_bpjs')
             ->where('kuota', '>', 0);
     }
 
-    /** Poli yang punya jadwal praktek: [kd_poli_bpjs => poli_desc]. */
+    /** Semua poli yang punya kode BPJS, ada jadwal atau tidak: [kd_poli_bpjs => poli_desc]. */
     public static function poliTersedia(): array
     {
-        return self::queryJadwal()
+        return DB::table('rsmst_polis')
             ->select('kd_poli_bpjs', 'poli_desc')
-            ->distinct()
+            ->whereNotNull('kd_poli_bpjs')
             ->orderBy('poli_desc')
             ->get()
             ->mapWithKeys(fn($row) => [(string) $row->kd_poli_bpjs => trim((string) $row->poli_desc)])
             ->all();
     }
 
-    /** Tanggal dalam jendela booking yang harinya punya jadwal untuk poli ini: [Y-m-d => label]. */
-    public static function tanggalTersedia(string $kodePoli): array
+    /** Semua tanggal dalam jendela booking, ada jadwal atau tidak: [Y-m-d => label]. */
+    public static function tanggalDalamJendelaList(): array
     {
-        $hariJadwal = self::queryJadwal()
-            ->where('kd_poli_bpjs', $kodePoli)
-            ->distinct()
-            ->pluck('day_desc')
-            ->map(fn($hari) => strtoupper(trim((string) $hari)))
-            ->all();
-
         $tanggalList = [];
         $hariIni = self::sekarang()->startOfDay();
         for ($selisih = self::hariMinimal(); $selisih <= self::HARI_MAKSIMAL; $selisih++) {
             $tanggal = $hariIni->copy()->addDays($selisih);
-            $hari = self::hariIndonesia($tanggal);
-            if (in_array($hari, $hariJadwal, true)) {
-                $tanggalList[$tanggal->format('Y-m-d')] = ucfirst(strtolower($hari)) . ', ' . $tanggal->format('d/m/Y');
-            }
+            $tanggalList[$tanggal->format('Y-m-d')] = ucfirst(strtolower(self::hariIndonesia($tanggal))) . ', ' . $tanggal->format('d/m/Y');
         }
 
         return $tanggalList;
