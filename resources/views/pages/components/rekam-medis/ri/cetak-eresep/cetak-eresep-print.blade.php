@@ -6,59 +6,74 @@
         $isBpjs = \App\Support\WarnaKlaimCetak::bpjs($klaim->klaim_status ?? ($dataDaftarPoliRJ['klaimStatus'] ?? ''));
         $klaimClass = $isBpjs ? 'text-brand-green' : 'text-red-600';
     @endphp
+    {{-- Dua kolom, sama dengan cetak e-resep RJ: kiri identitas pasien, kanan data kunjungan.
+         Lebar 515px (RJ 540px) agar nama ruangan panjang tak menyentuh alamat RS; inline style karena kelas arbitrary
+         Tailwind tak ter-render di dompdf. --}}
     <x-slot name="patientData">
-        <x-pdf.identitas-pasien
-            :rm="$dataPasien['pasien']['regNo'] ?? null"
-            :nama="$dataPasien['pasien']['regName'] ?? null"
-            :jenisKelamin="$dataPasien['pasien']['jenisKelamin']['jenisKelaminDesc'] ?? null"
-            :tempatLahir="$dataPasien['pasien']['tempatLahir'] ?? null"
-            :tglLahir="$dataPasien['pasien']['tglLahir'] ?? null"
-            :umur="$dataPasien['pasien']['thn'] ?? null"
-            :alamat="$dataPasien['pasien']['identitas']['alamat'] ?? null">
+        <table cellpadding="0" cellspacing="0" style="width:515px;">
             <tr>
-                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
-                <td class="py-0.5 text-[11px] px-1">:</td>
-                <td class="py-0.5 text-[11px] font-bold">{{ ($dataDaftarPoliRJ['noBooking'] ?? null) ?: '-' }}</td>
-            </tr>
-            <tr>
-                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Tgl. Pelayanan</td>
-                <td class="py-0.5 text-[11px] px-1">:</td>
-                <td class="py-0.5 text-[11px] font-bold">{{ ($dataDaftarPoliRJ['entryDate'] ?? null) ?: '-' }}</td>
-            </tr>
-            <tr>
-                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Tanggal Resep</td>
-                <td class="py-0.5 text-[11px] px-1">:</td>
-                <td class="py-0.5 text-[11px] font-bold text-gray-900">
-                    {{ $dataDaftarPoliRJ['rjDate'] ?? '-' }}
-                    @if ($dataDaftarPoliRJ['statusPRB']['penanggungJawab']['statusPRB'] ?? false)
-                        <span style="color:#dc2626"> PRB</span>
-                    @endif
-                    @if (($dataDaftarPoliRJ['statusResep']['status'] ?? null) === 'DITINGGAL')
-                        <span style="color:#dc2626"> Ditinggal</span>
-                    @endif
-                    @if ($dataDaftarPoliRJ['cito'] ?? false)
-                        <span style="color:#dc2626; font-weight:bold"> CITO</span>
-                    @endif
+                <td class="align-top" style="width:44%;">
+                    <x-pdf.identitas-pasien
+                        :rm="$dataPasien['pasien']['regNo'] ?? null"
+                        :nama="$dataPasien['pasien']['regName'] ?? null"
+                        :jenisKelamin="$dataPasien['pasien']['jenisKelamin']['jenisKelaminDesc'] ?? null"
+                        :tempatLahir="$dataPasien['pasien']['tempatLahir'] ?? null"
+                        :tglLahir="$dataPasien['pasien']['tglLahir'] ?? null"
+                        :umur="$dataPasien['pasien']['thn'] ?? null"
+                        :alamat="$dataPasien['pasien']['identitas']['alamat'] ?? null"
+                        textClass="text-[10px]"
+                        class="w-full" />
+                </td>
+
+                <td class="align-top pl-2" style="width:56%;">
+                    <table class="w-full" cellpadding="0" cellspacing="0">
+                        <tr>
+                            <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">No. Antrian Apotek</td>
+                            <td class="py-0.5 text-[10px] px-1">:</td>
+                            <td class="py-0.5 text-base leading-none font-bold">{{ !empty($dataDaftarPoliRJ['noAntrianApotek']['noAntrian']) ? 'RI-' . str_pad($dataDaftarPoliRJ['noAntrianApotek']['noAntrian'], 4, '0', STR_PAD_LEFT) : '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">Tgl. Pelayanan</td>
+                            <td class="py-0.5 text-[10px] px-1">:</td>
+                            <td class="py-0.5 text-[10px] font-bold">{{ ($dataDaftarPoliRJ['entryDate'] ?? null) ?: '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">Tanggal Resep</td>
+                            <td class="py-0.5 text-[10px] px-1">:</td>
+                            <td class="py-0.5 text-[10px] font-bold text-gray-900">
+                                {{ $dataDaftarPoliRJ['rjDate'] ?? '-' }}
+                                @if ($dataDaftarPoliRJ['statusPRB']['penanggungJawab']['statusPRB'] ?? false)
+                                    <span style="color:#dc2626"> PRB</span>
+                                @endif
+                                @if (($dataDaftarPoliRJ['statusResep']['status'] ?? null) === 'DITINGGAL')
+                                    <span style="color:#dc2626"> Ditinggal</span>
+                                @endif
+                                @if ($dataDaftarPoliRJ['cito'] ?? false)
+                                    <span style="color:#dc2626; font-weight:bold"> CITO</span>
+                                @endif
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">Klaim / Ruangan</td>
+                            <td class="py-0.5 text-[10px] px-1">:</td>
+                            <td class="py-0.5 text-[10px] font-bold">
+                                <span class="font-bold {{ $klaimClass }}">{{ $klaim->klaim_desc ?? 'Asuransi Lain' }}</span>
+                                / {{ $dataDaftarPoliRJ['poliDesc'] ?? '-' }}
+                            </td>
+                        </tr>
+                        @if ($isBpjs)
+                            <tr>
+                                <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">No SEP</td>
+                                <td class="py-0.5 text-[10px] px-1">:</td>
+                                <td class="py-0.5 text-[10px] font-bold tracking-wide text-gray-900">
+                                    {{ $dataDaftarPoliRJ['sep']['noSep'] ?? '-' }}
+                                </td>
+                            </tr>
+                        @endif
+                    </table>
                 </td>
             </tr>
-            <tr>
-                <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">Klaim / Ruangan</td>
-                <td class="py-0.5 text-[11px] px-1">:</td>
-                <td class="py-0.5 text-[11px] font-bold">
-                    <span class="font-bold {{ $klaimClass }}">{{ $klaim->klaim_desc ?? 'Asuransi Lain' }}</span>
-                    / {{ $dataDaftarPoliRJ['poliDesc'] ?? '-' }}
-                </td>
-            </tr>
-            @if ($isBpjs)
-                <tr>
-                    <td class="py-0.5 text-[11px] text-gray-500 whitespace-nowrap">No SEP</td>
-                    <td class="py-0.5 text-[11px] px-1">:</td>
-                    <td class="py-0.5 text-[11px] font-bold tracking-wide text-gray-900">
-                        {{ $dataDaftarPoliRJ['sep']['noSep'] ?? '-' }}
-                    </td>
-                </tr>
-            @endif
-        </x-pdf.identitas-pasien>
+        </table>
     </x-slot>
 
     {{-- KONTEN UTAMA: Obat (kiri) + Telaah (kanan) --}}

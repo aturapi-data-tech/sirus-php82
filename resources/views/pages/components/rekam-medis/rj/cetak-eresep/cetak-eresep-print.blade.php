@@ -32,9 +32,9 @@
                 <td class="align-top pl-2" style="width:56%;">
                     <table class="w-full" cellpadding="0" cellspacing="0">
             <tr>
-                <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">No. Pelayanan</td>
+                <td class="py-0.5 text-[10px] text-gray-500 whitespace-nowrap">No. Antrian Apotek</td>
                 <td class="py-0.5 text-[10px] px-1">:</td>
-                <td class="py-0.5 text-[10px] font-bold">{{ ($dataDaftarPoliRJ['noBooking'] ?? null) ?: '-' }}</td>
+                <td class="py-0.5 text-base leading-none font-bold">{{ !empty($dataDaftarPoliRJ['noAntrianApotek']['noAntrian']) ? 'RJ-' . str_pad($dataDaftarPoliRJ['noAntrianApotek']['noAntrian'], 4, '0', STR_PAD_LEFT) : '-' }}</td>
             </tr>
             <tr>
                 <td class="py-0.5 text-[10px] text-gray-500">Tgl. Pelayanan</td>
