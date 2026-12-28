@@ -28,6 +28,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Support\Pacs\AlatPacs;
+use App\Support\Pacs\BerkasAlat;
 use App\Support\Pacs\PemeriksaanAlat;
 use App\Services\SatuSehat\AntreanSatuSehat;
 
@@ -250,6 +251,9 @@ new class extends Component {
         if (!$entri || !empty($entri['bacaan']['ttd'])) {
             return;
         }
+        // Alat FTP: PDF-nya diambil dan dijadikan DICOM dulu, baru dicari di Orthanc.
+        $lewatFtp = PemeriksaanAlat::lewatFtp($entri);
+        $alasanFtp = $lewatFtp ? app(BerkasAlat::class)->ambilNomor($nomor) : null;
         try {
             $gambar = PemeriksaanAlat::cariGambar($nomor, $this->regNo);
         } catch (\Throwable $exception) {
@@ -258,8 +262,8 @@ new class extends Component {
             return;
         }
         if (!$gambar) {
-            if (PemeriksaanAlat::lewatFtp($entri)) {
-                $this->dispatch('toast', type: 'info', message: "PDF {$nomor} belum masuk. Tunggu sekitar satu menit setelah dikirim dari alat, atau cek PACS - Daftar Studi > Berkas Belum Cocok.");
+            if ($lewatFtp) {
+                $this->dispatch('toast', type: $alasanFtp ? 'warning' : 'info', message: $alasanFtp ?? "PDF {$nomor} belum ada di server FTP. Kirim dari alat dulu. Kalau sudah dikirim, cek PACS - Daftar Studi > Berkas Belum Cocok.");
                 return;
             }
             $this->dispatch('toast', type: 'info', message: "Belum ada gambar dengan nomor {$nomor}. Pastikan nomor itu diketik di kolom Accession Number alat, lalu gambar dikirim.");
@@ -268,7 +272,7 @@ new class extends Component {
 
         // Hasil sama dengan yang tersimpan → tidak disimpan ulang & tidak menambah Log Aktivitas.
         if (($entri['gambar'] ?? null) == $gambar) {
-            $this->dispatch('toast', type: 'info', message: "Tidak ada gambar baru untuk {$nomor} (tetap {$gambar['jumlah']} gambar).");
+            $this->dispatch('toast', type: $alasanFtp ? 'warning' : 'info', message: $alasanFtp ?? "Tidak ada gambar baru untuk {$nomor} (tetap {$gambar['jumlah']} gambar).");
             return;
         }
 
@@ -793,7 +797,7 @@ new class extends Component {
                     </div>
                 @endif
 
-                <p class="text-xs text-muted">{{ $lewatFtp ? 'Sekitar satu menit setelah PDF dikirim dari alat, klik' : 'Setelah gambar dikirim dari alat, klik' }} <span class="font-semibold">Cek Gambar</span>.</p>
+                <p class="text-xs text-muted">{{ $lewatFtp ? 'Setelah PDF dikirim dari alat, klik' : 'Setelah gambar dikirim dari alat, klik' }} <span class="font-semibold">Cek Gambar</span>.</p>
 
                 <div class="flex flex-wrap justify-center gap-3">
                     @if (!$disabled)

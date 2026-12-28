@@ -181,4 +181,41 @@ class PacsBerkasAlatTest extends TestCase
         $this->expectException(\DomainException::class);
         $berkasAlat->periksaNomor((int) $berkasAlat->belumCocokList()->first()->berkas_id, 'A1002');
     }
+
+    public function test_cek_gambar_mengambil_pdf_nomor_itu_saja(): void
+    {
+        config(['services.ftp_alat.aktif' => true]);
+        $this->entriList += ['A1002' => ['nomor' => 'A1002', 'jenis' => 'ekg'], 'A1003' => ['nomor' => 'A1003', 'jenis' => 'ekg', 'batal' => true]];
+        $this->assertNull($this->berkasAlat()->ambilNomor('A1001'));
+
+        foreach (['A1001', 'A1002', 'A1003', 'tanpa nomor'] as $nama) {
+            $this->ftp->put("ecg_vk/{$nama}.pdf", "%PDF-1.4\n{$nama}\n%%EOF");
+        }
+        $this->assertNull($this->berkasAlat()->ambilNomor('A1001'));
+        $this->assertSame(['A1001'], array_column($this->tagList, 'AccessionNumber'));
+        $this->assertSame(['ecg_vk/A1002.pdf', 'ecg_vk/A1003.pdf'], $this->ftp->files('ecg_vk'));
+        $this->assertSame('tanpa nomor.pdf', DB::table('rstxn_pacs_berkas')->where('status', 'B')->value('nama_berkas'));
+
+        $this->assertStringContainsString('sudah dibatalkan', $this->berkasAlat()->ambilNomor('A1003'));
+        $this->ftp->put('ecg_vk/A1001.pdf', "%PDF-1.4\nsetengah");
+        $this->assertStringContainsString('belum selesai', $this->berkasAlat()->ambilNomor('A1001'));
+    }
+
+    public function test_cek_gambar_menyebut_sebab_gagal(): void
+    {
+        config(['services.ftp_alat.aktif' => false]);
+        $this->assertStringContainsString('belum aktif', $this->berkasAlat()->ambilNomor('A1001'));
+
+        config(['services.ftp_alat.aktif' => true]);
+        $kunci = \Illuminate\Support\Facades\Cache::lock('pacs-berkas-alat', 600);
+        $kunci->get();
+        $this->assertStringContainsString('sedang diambil', $this->berkasAlat()->ambilNomor('A1001'));
+        $kunci->release();
+
+        $berkasAlat = $this->berkasAlat();
+        $this->app->make(OrthancClient::class)->method('sistem')->willThrowException(new \Illuminate\Http\Client\ConnectionException('mati'));
+        $this->ftp->put('ecg_vk/A1001.pdf', self::PDF);
+        $this->assertStringContainsString('Orthanc', $berkasAlat->ambilNomor('A1001'));
+        $this->assertSame(['ecg_vk/A1001.pdf'], $this->ftp->files('ecg_vk'));
+    }
 }

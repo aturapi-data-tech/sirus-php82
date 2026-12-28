@@ -5,6 +5,8 @@ namespace App\Support\Pacs;
 use App\Support\OracleLob;
 use Carbon\Carbon;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -108,44 +110,118 @@ class BerkasAlat
      */
     public function jalankan(): array
     {
-        $hasil = ['cocok' => 0, 'belumCocok' => 0, 'tertunda' => 0];
         $kunci = Cache::lock('pacs-berkas-alat', 600);
         if (! $kunci->get()) {
-            return $hasil;
+            return ['cocok' => 0, 'belumCocok' => 0, 'tertunda' => 0];
         }
         try {
-            $alatList = $this->alatPacs->ftpList();
-            if ($alatList->isEmpty()) {
-                return $hasil;
-            }
-            $ftp = $this->ftp();
-            $selisihJam = null;
-            foreach ($alatList as $alat) {
-                try {
-                    $pathList = $this->pdfList($ftp, (string) $alat->folder_ftp);
-                } catch (Throwable $e) {
-                    // Satu folder bermasalah tidak menahan alat lain.
-                    report($e);
-                    $hasil['tertunda']++;
-
-                    continue;
-                }
-                if ($pathList !== [] && $selisihJam === null) {
-                    // Orthanc mati = berkas dibiarkan di folder alat, dicoba lagi menit berikutnya.
-                    $this->orthanc->sistem();
-                    $selisihJam = $this->selisihJam($ftp);
-                }
-                foreach ($pathList as $path) {
-                    try {
-                        $hasil[$this->prosesBerkas($ftp, $alat, $path, $selisihJam)]++;
-                    } catch (Throwable $e) {
-                        report($e);
-                        $hasil['tertunda']++;
-                    }
-                }
-            }
+            return $this->ambil();
         } finally {
             $kunci->release();
+        }
+    }
+
+    /**
+     * Cek Gambar di EMR: PDF nomor ini diambil dan dijadikan DICOM saat itu juga, tanpa menunggu pacs:ambil-ftp. PDF tanpa
+     * nomor ikut diproses (jadi Berkas Belum Cocok); PDF milik nomor lain dibiarkan supaya klik petugas tetap cepat.
+     *
+     * @return string|null alasan PDF tidak bisa diambil; null = tidak ada masalah (sudah diambil, atau memang belum ada PDF baru)
+     */
+    public function ambilNomor(string $nomor): ?string
+    {
+        if (! self::aktif()) {
+            return 'FTP Alat belum aktif di Pengaturan Integrasi.';
+        }
+        if (! self::siap()) {
+            return 'Tabel berkas alat belum dipasang (docs/ddl-pacs-berkas.sql).';
+        }
+        try {
+            // Server mati ketahuan di sini, bukan menunggu batas waktu di tiap folder alat.
+            $this->ftp()->directories();
+        } catch (Throwable $e) {
+            report($e);
+
+            return 'Server FTP alat tidak bisa dihubungi. Coba lagi sebentar.';
+        }
+        try {
+            $hasil = Cache::lock('pacs-berkas-alat', 600)->block(5, fn () => $this->ambil($nomor));
+        } catch (LockTimeoutException) {
+            return 'PDF alat sedang diambil. Coba lagi sebentar.';
+        } catch (ConnectionException|RequestException $e) {
+            report($e);
+
+            return 'Server gambar (Orthanc) tidak bisa dihubungi. PDF tetap aman di server FTP.';
+        } catch (Throwable $e) {
+            report($e);
+
+            return 'PDF dari alat gagal diambil. Coba lagi sebentar.';
+        }
+        if ($hasil['cocok'] > 0) {
+            return null;
+        }
+        if ($hasil['tertunda'] > 0) {
+            return "PDF {$nomor} belum selesai dikirim alat atau gagal disimpan. Coba lagi sebentar.";
+        }
+
+        return $this->alasanDitolak($nomor);
+    }
+
+    /** PDF bernomor ini yang ditolak sesudah PDF terakhir yang diterima (mis. nomor batal, beda jenis pemeriksaan). */
+    private function alasanDitolak(string $nomor): ?string
+    {
+        $terakhirCocok = (int) DB::table('rstxn_pacs_berkas')->where('nomor', $nomor)->where('status', self::COCOK)->max('berkas_id');
+        $berkas = DB::table('rstxn_pacs_berkas')->where('status', self::BELUM_COCOK)->where('berkas_id', '>', $terakhirCocok)
+            ->whereRaw('UPPER(nama_berkas) LIKE ?', ["%{$nomor}%"])->orderByDesc('berkas_id')->get(['nama_berkas', 'keterangan'])
+            ->first(fn (object $berkas) => self::nomorDariNama((string) $berkas->nama_berkas) === $nomor);
+
+        return $berkas ? "PDF {$nomor} masuk Berkas Belum Cocok: {$berkas->keterangan}" : null;
+    }
+
+    /**
+     * Isi pengambilan; pemanggil sudah memegang kunci pacs-berkas-alat.
+     *
+     * @param  string|null  $nomor  null = semua PDF; terisi = hanya PDF nomor itu dan PDF tanpa nomor yang jelas
+     * @return array{cocok: int, belumCocok: int, tertunda: int}
+     */
+    private function ambil(?string $nomor = null): array
+    {
+        $hasil = ['cocok' => 0, 'belumCocok' => 0, 'tertunda' => 0];
+        $alatList = $this->alatPacs->ftpList();
+        if ($alatList->isEmpty()) {
+            return $hasil;
+        }
+        $ftp = $this->ftp();
+        $selisihJam = null;
+        foreach ($alatList as $alat) {
+            try {
+                $pathList = $this->pdfList($ftp, (string) $alat->folder_ftp);
+                if ($nomor !== null) {
+                    $pathList = array_values(array_filter($pathList, fn (string $path) => in_array(self::nomorDariNama(basename($path)), [$nomor, null], true)));
+                }
+            } catch (Throwable $e) {
+                // Satu folder bermasalah tidak menahan alat lain.
+                report($e);
+                $hasil['tertunda']++;
+
+                continue;
+            }
+            if ($pathList !== [] && $selisihJam === null) {
+                // Orthanc mati = berkas dibiarkan di folder alat, dicoba lagi menit berikutnya.
+                $this->orthanc->sistem();
+                $selisihJam = $this->selisihJam($ftp);
+            }
+            foreach ($pathList as $path) {
+                try {
+                    $status = $this->prosesBerkas($ftp, $alat, $path, $selisihJam);
+                } catch (Throwable $e) {
+                    report($e);
+                    $status = 'tertunda';
+                }
+                // Klik petugas hanya melaporkan nomornya sendiri, bukan PDF tanpa nomor yang ikut diproses.
+                if ($nomor === null || self::nomorDariNama(basename($path)) === $nomor) {
+                    $hasil[$status]++;
+                }
+            }
         }
 
         return $hasil;
