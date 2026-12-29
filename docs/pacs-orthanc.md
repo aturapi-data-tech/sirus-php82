@@ -361,7 +361,8 @@ SIRUS hanya membaca **nama berkas**, bukan isi PDF. Nomornya harus tepat satu da
 - Tidak terbaca: `ECGA1001.pdf`, `A1001B.pdf`, `A1001 A1002.pdf`
 
 Pencocokan otomatis hanya untuk kunjungan RJ/UGD 7 hari terakhir dan pasien RI yang masih dirawat atau pulang dalam 7 hari;
-petugas di Berkas Belum Cocok bisa sampai 31 hari.
+petugas di Berkas Belum Cocok bisa sampai 31 hari. **Cek Gambar** di EMR pasien itu sendiri tidak dibatasi hari: nomornya sudah
+pasti milik kunjungan yang dibuka, termasuk untuk PDF yang terlanjur masuk Berkas Belum Cocok karena batas hari.
 
 #### PDF tidak masuk
 

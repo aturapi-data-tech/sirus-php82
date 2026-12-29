@@ -91,7 +91,17 @@ class PacsBerkasAlatTest extends TestCase
 
             protected function cariEntri(string $nomor, int $hariMundur): ?array
             {
-                return isset($this->entriList[$nomor]) ? ['jalur' => 'RI', 'regNo' => '000000', 'entri' => $this->entriList[$nomor]] : null;
+                return isset($this->entriList[$nomor]) && empty($this->entriList[$nomor]['kunjunganLama']) ? $this->temuan($nomor) : null;
+            }
+
+            protected function entriDiKunjungan(string $nomor, string $jalur, string $noKunjungan): ?array
+            {
+                return $noKunjungan === '1' && isset($this->entriList[$nomor]) ? $this->temuan($nomor) : null;
+            }
+
+            private function temuan(string $nomor): array
+            {
+                return ['jalur' => 'RI', 'regNo' => '000000', 'entri' => $this->entriList[$nomor]];
             }
         };
     }
@@ -186,36 +196,71 @@ class PacsBerkasAlatTest extends TestCase
     {
         config(['services.ftp_alat.aktif' => true]);
         $this->entriList += ['A1002' => ['nomor' => 'A1002', 'jenis' => 'ekg'], 'A1003' => ['nomor' => 'A1003', 'jenis' => 'ekg', 'batal' => true]];
-        $this->assertNull($this->berkasAlat()->ambilNomor('A1001'));
+        $this->assertNull($this->berkasAlat()->ambilNomor('A1001', 'RI', '1', 'DOKTER'));
 
         foreach (['A1001', 'A1002', 'A1003', 'tanpa nomor'] as $nama) {
             $this->ftp->put("ecg_vk/{$nama}.pdf", "%PDF-1.4\n{$nama}\n%%EOF");
         }
-        $this->assertNull($this->berkasAlat()->ambilNomor('A1001'));
+        $this->assertNull($this->berkasAlat()->ambilNomor('A1001', 'RI', '1', 'DOKTER'));
         $this->assertSame(['A1001'], array_column($this->tagList, 'AccessionNumber'));
         $this->assertSame(['ecg_vk/A1002.pdf', 'ecg_vk/A1003.pdf'], $this->ftp->files('ecg_vk'));
         $this->assertSame('tanpa nomor.pdf', DB::table('rstxn_pacs_berkas')->where('status', 'B')->value('nama_berkas'));
 
-        $this->assertStringContainsString('sudah dibatalkan', $this->berkasAlat()->ambilNomor('A1003'));
+        $this->assertStringContainsString('sudah dibatalkan', $this->berkasAlat()->ambilNomor('A1003', 'RI', '1', 'DOKTER'));
         $this->ftp->put('ecg_vk/A1001.pdf', "%PDF-1.4\nsetengah");
-        $this->assertStringContainsString('belum selesai', $this->berkasAlat()->ambilNomor('A1001'));
+        $this->assertStringContainsString('belum selesai', $this->berkasAlat()->ambilNomor('A1001', 'RI', '1', 'DOKTER'));
+    }
+
+    public function test_cek_gambar_di_kunjungan_lama_tanpa_batas_hari(): void
+    {
+        config(['services.ftp_alat.aktif' => true]);
+        $this->entriList = ['A1002' => ['nomor' => 'A1002', 'jenis' => 'ekg', 'kunjunganLama' => true], 'A1004' => ['nomor' => 'A1004', 'jenis' => 'ekg', 'kunjunganLama' => true, 'batal' => true]];
+        $this->ftp->put('ecg_vk/A1002.pdf', self::PDF);
+        $this->ftp->put('ecg_vk/A1004.pdf', "%PDF-1.4\nbatal\n%%EOF");
+
+        // Jadwal tetap menolak kunjungan lama; Cek Gambar dari kunjungannya sendiri mengambil PDF itu dari arsip.
+        $this->assertSame(2, $this->berkasAlat()->jalankan()['belumCocok']);
+        $this->assertStringContainsString('tidak ditemukan di kunjungan ini', $this->berkasAlat()->ambilNomor('A1004', 'RI', '2', 'DOKTER'));
+        $this->assertStringContainsString('tidak ditemukan di kunjungan ini', $this->berkasAlat()->ambilNomor('A1002', 'RI', '2', 'DOKTER'));
+        $this->assertNull($this->berkasAlat()->ambilNomor('A1002', 'RI', '1', 'DOKTER'));
+        $this->assertSame(['A1002'], array_column($this->tagList, 'AccessionNumber'));
+        $berkas = DB::table('rstxn_pacs_berkas')->where('nomor', 'A1002')->first();
+        $this->assertSame(['C', 'DOKTER', null], [$berkas->status, $berkas->user_name, $berkas->keterangan]);
+
+        // Klik lagi tidak menyimpan dua kali; PDF baru yang masih di folder alat juga langsung diterima.
+        $this->assertNull($this->berkasAlat()->ambilNomor('A1002', 'RI', '1', 'DOKTER'));
+        $this->assertCount(1, $this->tagList);
+        $this->ftp->put('ecg_vk/A1002.pdf', "%PDF-1.4\nulang\n%%EOF");
+        $this->assertNull($this->berkasAlat()->ambilNomor('A1002', 'RI', '1', 'DOKTER'));
+        $this->assertCount(2, $this->tagList);
+        $this->assertSame(['instance-1'], $this->instanceDihapusList);
+    }
+
+    public function test_cek_gambar_kunjungan_lama_tetap_menolak_nomor_batal(): void
+    {
+        config(['services.ftp_alat.aktif' => true]);
+        $this->entriList = ['A1004' => ['nomor' => 'A1004', 'jenis' => 'ekg', 'kunjunganLama' => true, 'batal' => true]];
+        $this->ftp->put('ecg_vk/A1004.pdf', self::PDF);
+        $this->berkasAlat()->jalankan();
+        $this->assertStringContainsString('sudah dibatalkan', $this->berkasAlat()->ambilNomor('A1004', 'RI', '1', 'DOKTER'));
+        $this->assertSame([], $this->tagList);
     }
 
     public function test_cek_gambar_menyebut_sebab_gagal(): void
     {
         config(['services.ftp_alat.aktif' => false]);
-        $this->assertStringContainsString('belum aktif', $this->berkasAlat()->ambilNomor('A1001'));
+        $this->assertStringContainsString('belum aktif', $this->berkasAlat()->ambilNomor('A1001', 'RI', '1', 'DOKTER'));
 
         config(['services.ftp_alat.aktif' => true]);
         $kunci = \Illuminate\Support\Facades\Cache::lock('pacs-berkas-alat', 600);
         $kunci->get();
-        $this->assertStringContainsString('sedang diambil', $this->berkasAlat()->ambilNomor('A1001'));
+        $this->assertStringContainsString('sedang diambil', $this->berkasAlat()->ambilNomor('A1001', 'RI', '1', 'DOKTER'));
         $kunci->release();
 
         $berkasAlat = $this->berkasAlat();
         $this->app->make(OrthancClient::class)->method('sistem')->willThrowException(new \Illuminate\Http\Client\ConnectionException('mati'));
         $this->ftp->put('ecg_vk/A1001.pdf', self::PDF);
-        $this->assertStringContainsString('Orthanc', $berkasAlat->ambilNomor('A1001'));
+        $this->assertStringContainsString('Orthanc', $berkasAlat->ambilNomor('A1001', 'RI', '1', 'DOKTER'));
         $this->assertSame(['ecg_vk/A1001.pdf'], $this->ftp->files('ecg_vk'));
     }
 }

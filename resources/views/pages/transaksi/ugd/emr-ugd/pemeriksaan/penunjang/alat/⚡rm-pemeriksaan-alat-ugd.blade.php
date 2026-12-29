@@ -254,7 +254,7 @@ new class extends Component {
         }
         // Alat FTP: PDF-nya diambil dan dijadikan DICOM dulu, baru dicari di Orthanc.
         $lewatFtp = PemeriksaanAlat::lewatFtp($entri);
-        $alasanFtp = $lewatFtp ? app(BerkasAlat::class)->ambilNomor($nomor) : null;
+        $alasanFtp = $lewatFtp ? app(BerkasAlat::class)->ambilNomor($nomor, 'UGD', (string) $this->rjNo, (string) auth()->user()?->myuser_name) : null;
         try {
             $gambar = PemeriksaanAlat::cariGambar($nomor, $this->regNo);
         } catch (\Throwable $exception) {

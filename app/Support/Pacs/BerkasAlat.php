@@ -47,6 +47,9 @@ class BerkasAlat
 
     private const HARI_MANUAL = 31;
 
+    /** Alasan yang gugur bila kunjungannya sudah diketahui (Cek Gambar di EMR), lihat ambilNomor. */
+    private const TIDAK_DITEMUKAN = 'tidak ditemukan di kunjungan';
+
     public function __construct(private OrthancClient $orthanc, private StudiService $studi, private AlatPacs $alatPacs) {}
 
     public static function aktif(): bool
@@ -125,9 +128,13 @@ class BerkasAlat
      * Cek Gambar di EMR: PDF nomor ini diambil dan dijadikan DICOM saat itu juga, tanpa menunggu pacs:ambil-ftp. PDF tanpa
      * nomor ikut diproses (jadi Berkas Belum Cocok); PDF milik nomor lain dibiarkan supaya klik petugas tetap cepat.
      *
+     * Nomor A... unik se-RS dan kunjungannya sudah terbuka, jadi tanpa batas hari: EKG lama tetap masuk ke pasien yang sudah
+     * pulang, termasuk PDF yang terlanjur di Berkas Belum Cocok karena batas hari itu.
+     *
+     * @param  string  $jalur  RJ, UGD, atau RI
      * @return string|null alasan PDF tidak bisa diambil; null = tidak ada masalah (sudah diambil, atau memang belum ada PDF baru)
      */
-    public function ambilNomor(string $nomor): ?string
+    public function ambilNomor(string $nomor, string $jalur, string $noKunjungan, string $userName): ?string
     {
         if (! self::aktif()) {
             return 'FTP Alat belum aktif di Pengaturan Integrasi.';
@@ -144,7 +151,15 @@ class BerkasAlat
             return 'Server FTP alat tidak bisa dihubungi. Coba lagi sebentar.';
         }
         try {
-            $hasil = Cache::lock('pacs-berkas-alat', 600)->block(5, fn () => $this->ambil($nomor));
+            $hasil = Cache::lock('pacs-berkas-alat', 600)->block(5, function () use ($nomor, $jalur, $noKunjungan, $userName) {
+                $kunjungan = ['jalur' => $jalur, 'noKunjungan' => $noKunjungan];
+                $hasil = $this->ambil($nomor, $kunjungan);
+                if ($hasil['cocok'] === 0 && $hasil['tertunda'] === 0 && $this->cobaLagiDariArsip($nomor, $kunjungan, $userName)) {
+                    $hasil['cocok']++;
+                }
+
+                return $hasil;
+            });
         } catch (LockTimeoutException) {
             return 'PDF alat sedang diambil. Coba lagi sebentar.';
         } catch (ConnectionException|RequestException $e) {
@@ -169,21 +184,58 @@ class BerkasAlat
     /** PDF bernomor ini yang ditolak sesudah PDF terakhir yang diterima (mis. nomor batal, beda jenis pemeriksaan). */
     private function alasanDitolak(string $nomor): ?string
     {
-        $terakhirCocok = (int) DB::table('rstxn_pacs_berkas')->where('nomor', $nomor)->where('status', self::COCOK)->max('berkas_id');
-        $berkas = DB::table('rstxn_pacs_berkas')->where('status', self::BELUM_COCOK)->where('berkas_id', '>', $terakhirCocok)
-            ->whereRaw('UPPER(nama_berkas) LIKE ?', ["%{$nomor}%"])->orderByDesc('berkas_id')->get(['nama_berkas', 'keterangan'])
-            ->first(fn (object $berkas) => self::nomorDariNama((string) $berkas->nama_berkas) === $nomor);
+        $berkas = $this->ditolakTerakhir($nomor);
 
         return $berkas ? "PDF {$nomor} masuk Berkas Belum Cocok: {$berkas->keterangan}" : null;
+    }
+
+    private function ditolakTerakhir(string $nomor): ?object
+    {
+        $terakhirCocok = (int) DB::table('rstxn_pacs_berkas')->where('nomor', $nomor)->where('status', self::COCOK)->max('berkas_id');
+
+        return DB::table('rstxn_pacs_berkas')->where('status', self::BELUM_COCOK)->where('berkas_id', '>', $terakhirCocok)
+            ->whereRaw('UPPER(nama_berkas) LIKE ?', ["%{$nomor}%"])->orderByDesc('berkas_id')->get(['berkas_id', 'nama_berkas', 'keterangan'])
+            ->first(fn (object $berkas) => self::nomorDariNama((string) $berkas->nama_berkas) === $nomor);
+    }
+
+    /** PDF nomor ini yang ditolak hanya karena batas hari: disimpan dari arsip ke kunjungan yang sedang dibuka. */
+    private function cobaLagiDariArsip(string $nomor, array $kunjungan, string $userName): bool
+    {
+        $ditolak = $this->ditolakTerakhir($nomor);
+        if (! $ditolak || ! str_contains((string) $ditolak->keterangan, self::TIDAK_DITEMUKAN)) {
+            return false;
+        }
+        $berkas = $this->berkasBelumCocok((int) $ditolak->berkas_id);
+        try {
+            $temuan = $this->entriSah($nomor, (string) $berkas->modalitas, self::HARI_OTOMATIS, $kunjungan);
+        } catch (\DomainException $e) {
+            // Alasan sebenarnya (mis. beda jenis pemeriksaan) menggantikan alasan batas hari.
+            DB::table('rstxn_pacs_berkas')->where('berkas_id', $berkas->berkas_id)->update(['keterangan' => $e->getMessage(), 'updated_at' => now()]);
+
+            return false;
+        }
+        $this->simpanDariArsip($berkas, $nomor, $temuan, $userName);
+
+        return true;
+    }
+
+    private function simpanDariArsip(object $berkas, string $nomor, array $temuan, string $userName): void
+    {
+        $instanceId = $this->simpanKeOrthanc($temuan, $this->isiArsip($berkas), Carbon::parse($berkas->rekam_date));
+        $this->catatCocok($nomor, $instanceId, fn () => DB::table('rstxn_pacs_berkas')->where('berkas_id', $berkas->berkas_id)->update([
+            'status' => self::COCOK, 'nomor' => $nomor, 'instance_id' => $instanceId, 'keterangan' => null,
+            'user_name' => Str::limit($userName, 100, ''), 'updated_at' => now(),
+        ]));
     }
 
     /**
      * Isi pengambilan; pemanggil sudah memegang kunci pacs-berkas-alat.
      *
      * @param  string|null  $nomor  null = semua PDF; terisi = hanya PDF nomor itu dan PDF tanpa nomor yang jelas
+     * @param  array{jalur: string, noKunjungan: string}|null  $kunjungan  pemilik $nomor bila sudah diketahui
      * @return array{cocok: int, belumCocok: int, tertunda: int}
      */
-    private function ambil(?string $nomor = null): array
+    private function ambil(?string $nomor = null, ?array $kunjungan = null): array
     {
         $hasil = ['cocok' => 0, 'belumCocok' => 0, 'tertunda' => 0];
         $alatList = $this->alatPacs->ftpList();
@@ -212,7 +264,7 @@ class BerkasAlat
             }
             foreach ($pathList as $path) {
                 try {
-                    $status = $this->prosesBerkas($ftp, $alat, $path, $selisihJam);
+                    $status = $this->prosesBerkas($ftp, $alat, $path, $selisihJam, $nomor !== null && self::nomorDariNama(basename($path)) === $nomor ? $kunjungan : null);
                 } catch (Throwable $e) {
                     report($e);
                     $status = 'tertunda';
@@ -270,11 +322,7 @@ class BerkasAlat
         Cache::lock('pacs-berkas-alat', 600)->block(10, function () use ($berkasId, $nomor, $userName) {
             $berkas = $this->berkasBelumCocok($berkasId);
             $temuan = $this->entriSah($nomor, (string) $berkas->modalitas, self::HARI_MANUAL);
-            $instanceId = $this->simpanKeOrthanc($temuan, $this->isiArsip($berkas), Carbon::parse($berkas->rekam_date));
-            $this->catatCocok($nomor, $instanceId, fn () => DB::table('rstxn_pacs_berkas')->where('berkas_id', $berkasId)->update([
-                'status' => self::COCOK, 'nomor' => $nomor, 'instance_id' => $instanceId, 'keterangan' => null,
-                'user_name' => Str::limit($userName, 100, ''), 'updated_at' => now(),
-            ]));
+            $this->simpanDariArsip($berkas, $nomor, $temuan, $userName);
         });
     }
 
@@ -341,14 +389,30 @@ class BerkasAlat
         return null;
     }
 
+    /** @return array{jalur: string, regNo: string, entri: array}|null entri bernomor ini di satu kunjungan, tanpa batas hari */
+    protected function entriDiKunjungan(string $nomor, string $jalur, string $noKunjungan): ?array
+    {
+        $kunjungan = PemeriksaanAlat::KUNJUNGAN[$jalur];
+        $regNo = DB::table($kunjungan['tabel'])->where($kunjungan['kunci'], $noKunjungan)->value('reg_no');
+        if (blank($regNo)) {
+            return null;
+        }
+        $json = OracleLob::readMany($kunjungan['tabel'], $kunjungan['kunci'], [$noKunjungan], $kunjungan['json'])[$noKunjungan] ?? null;
+        $entri = collect((array) ((json_decode((string) $json, true) ?: [])['pemeriksaanAlat'] ?? []))
+            ->first(fn ($entri) => trim((string) ($entri['nomor'] ?? '')) === $nomor);
+
+        return $entri ? ['jalur' => $jalur, 'regNo' => trim((string) $regNo), 'entri' => $entri] : null;
+    }
+
     /** @return array{jalur: string, regNo: string, entri: array} entri yang boleh menerima PDF alat ini */
-    private function entriSah(string $nomor, string $modalitas, int $hariMundur): array
+    private function entriSah(string $nomor, string $modalitas, int $hariMundur, ?array $kunjungan = null): array
     {
         if (! PemeriksaanAlat::nomorAlat($nomor)) {
             throw new \DomainException('Nomor harus diawali huruf A, contoh A1001.');
         }
-        $temuan = $this->cariEntri($nomor, $hariMundur)
-            ?? throw new \DomainException("Nomor {$nomor} tidak ditemukan di kunjungan {$hariMundur} hari terakhir.");
+        $temuan = $kunjungan
+            ? $this->entriDiKunjungan($nomor, $kunjungan['jalur'], $kunjungan['noKunjungan']) ?? throw new \DomainException("Nomor {$nomor} ".self::TIDAK_DITEMUKAN.' ini.')
+            : $this->cariEntri($nomor, $hariMundur) ?? throw new \DomainException("Nomor {$nomor} ".self::TIDAK_DITEMUKAN." {$hariMundur} hari terakhir.");
         $entri = $temuan['entri'];
         $modalitasEntri = PemeriksaanAlat::modalitas($entri);
 
@@ -362,7 +426,7 @@ class BerkasAlat
     }
 
     /** @return 'cocok'|'belumCocok'|'tertunda' */
-    private function prosesBerkas(Filesystem $ftp, object $alat, string $path, int $selisihJam): string
+    private function prosesBerkas(Filesystem $ftp, object $alat, string $path, int $selisihJam, ?array $kunjungan = null): string
     {
         $ukuran = $ftp->size($path);
         $waktuRekam = Carbon::createFromTimestamp($ftp->lastModified($path) - $selisihJam, config('app.timezone'));
@@ -391,7 +455,7 @@ class BerkasAlat
             throw_if($terlaluBesar, \DomainException::class, 'Ukuran berkas lebih dari 20 MB.');
             throw_if(! $utuh, \DomainException::class, 'Berkas bukan PDF yang utuh. Kirim ulang dari alat.');
             throw_if($nomor === null, \DomainException::class, 'Tidak ada satu nomor A... yang jelas di nama berkas.');
-            $instanceId = $this->simpanKeOrthanc($this->entriSah($nomor, (string) $alat->modalitas, self::HARI_OTOMATIS), $isiPdf, $waktuRekam);
+            $instanceId = $this->simpanKeOrthanc($this->entriSah($nomor, (string) $alat->modalitas, self::HARI_OTOMATIS, $kunjungan), $isiPdf, $waktuRekam);
         } catch (\DomainException $e) {
             $keterangan = $e->getMessage();
         } catch (RequestException $e) {
