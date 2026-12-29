@@ -132,7 +132,7 @@ final class KatalogIntegrasi
                     'services.orthanc.user' => ['label' => 'Username', 'env' => 'ORTHANC_USER', 'tipe' => 'teks'],
                     'services.orthanc.password' => ['label' => 'Password', 'env' => 'ORTHANC_PASSWORD', 'tipe' => 'rahasia'],
                     'services.orthanc.ohif_url' => ['label' => 'Alamat OHIF', 'env' => 'ORTHANC_OHIF_URL', 'tipe' => 'url',
-                        'ket' => 'Tampilan gambar saja (tombol Lihat). Kosong = OHIF bawaan Orthanc. Isi alamat server tanpa /ohif, mis. http://ip-server:8050. Gambar tetap diambil dari URL Orthanc.'],
+                        'ket' => 'Tampilan gambar saja (tombol Lihat). Kosong = OHIF bawaan Orthanc. Isi alamat server tanpa /ohif, mis. http://ip-server:8051. Gambar tetap diambil dari URL Orthanc.'],
                     'services.orthanc.worklist_aktif' => ['label' => 'Tampilkan order di layar alat (worklist)', 'env' => 'ORTHANC_WORKLIST_AKTIF', 'tipe' => 'bool',
                         'ket' => 'Order yang belum difoto dikirim ke Orthanc tiap menit, supaya petugas tinggal memilih pasien di alat. Alat penerimanya diatur di Master Alat PACS. Plugin worklist Orthanc harus aktif.'],
                 ],

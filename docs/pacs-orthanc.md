@@ -284,11 +284,15 @@ Salin folder `docs/ohif` ke server, lalu:
 ```bash
 cd ohif
 sudo docker build -t ohif-sirus:3.14.0 .
-sudo docker run -d --name ohif-sirus --restart unless-stopped -p <ip-server>:8050:8080 -e PORT=8080 ohif-sirus:3.14.0
+sudo docker run -d --name ohif-sirus --restart unless-stopped -p <ip-server>:8051:8080 -e PORT=8080 ohif-sirus:3.14.0
 ```
 
-Isi Alamat OHIF `http://<ip-server>:8050` (tanpa `/ohif`), Simpan, lalu Tes koneksi. Semua gambar ikut memakai OHIF ini, jadi uji
+Isi Alamat OHIF `http://<ip-server>:8051` (tanpa `/ohif`), Simpan, lalu Tes koneksi. Semua gambar ikut memakai OHIF ini, jadi uji
 EKG, PDF, dan satu foto rontgen dulu. Bila plugin Orthanc sudah membawa OHIF 3.14 atau lebih baru: kosongkan isian, hapus container.
+
+Saat EKG DICOM terbuka, muncul pilihan **Kertas EKG** di bilah atas: Merah muda (bawaan), Gelap, Hitam putih. Pilihan disimpan di
+browser masing-masing dan halaman dimuat ulang saat diganti. Rontgen, USG, dan PDF tidak terpengaruh. Warnanya di
+`docs/ohif/app-config.js`; sesudah mengubahnya, rakit ulang container.
 
 ### I. Server FTP untuk alat tanpa DICOM (vsftpd)
 
