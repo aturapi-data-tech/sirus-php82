@@ -33,6 +33,12 @@ new class extends Component {
         if ($this->disabled) {
             return;
         }
+
+        if ($this->checkRJStatus($this->rjNo)) {
+            $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang, tidak dapat menambah order.');
+            return;
+        }
+
         $this->resetForm();
         $this->incrementVersion('lab-luar-order-modal');
         $this->dispatch('open-modal', name: "lab-luar-order-rj-{$this->rjNo}");

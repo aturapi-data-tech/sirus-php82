@@ -64,6 +64,11 @@ new class extends Component {
             return;
         }
 
+        if ($this->checkUGDStatus($this->rjNo)) {
+            $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang, tidak dapat menambah pemeriksaan.');
+            return;
+        }
+
         $this->selectedItems = [];
         $this->searchItem = '';
         $this->klinisDesc = '';

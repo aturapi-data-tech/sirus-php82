@@ -85,13 +85,12 @@ new class extends Component {
         return collect($this->daftarPemeriksaanAlat)->firstWhere('nomor', $nomor);
     }
 
-    /** true + toast bila kunjungan sudah tidak boleh diubah. */
-    private function tolakBilaTerkunci(bool $tambahEntri = false): bool
+    /** true + toast bila kunjungan sudah tidak boleh diubah. Mengikuti erm_status, bukan ri_status seperti Lab & Radiologi: boleh ditambah sesudah pasien pulang. */
+    private function tolakBilaTerkunci(): bool
     {
         $alasan = match (true) {
             $this->disabled => 'Form terkunci.',
             $this->checkEmrRIStatus($this->riHdrNo) => 'EMR kunjungan ini sudah dikunci.',
-            $tambahEntri && $this->checkRIStatus($this->riHdrNo) => 'Pasien sudah pulang, tidak dapat menambah pemeriksaan.',
             default => null,
         };
         if ($alasan) {
@@ -131,7 +130,7 @@ new class extends Component {
 
     public function openModal(): void
     {
-        if ($this->tolakBilaTerkunci(true)) {
+        if ($this->tolakBilaTerkunci()) {
             return;
         }
         if (!PemeriksaanAlat::siap()) {
@@ -191,7 +190,7 @@ new class extends Component {
     public function addPemeriksaanAlat(): void
     {
         $this->validateWithToast();
-        if ($this->tolakBilaTerkunci(true)) {
+        if ($this->tolakBilaTerkunci()) {
             return;
         }
 

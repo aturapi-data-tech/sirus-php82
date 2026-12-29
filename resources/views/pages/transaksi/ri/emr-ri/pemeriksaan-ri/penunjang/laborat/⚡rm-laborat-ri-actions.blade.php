@@ -80,6 +80,11 @@ new class extends Component {
             return;
         }
 
+        if ($this->checkRIStatus($this->riHdrNo)) {
+            $this->dispatch('toast', type: 'error', message: 'Pasien sudah pulang, tidak dapat menambah pemeriksaan.');
+            return;
+        }
+
         $this->selectedItems = [];
         $this->searchItem = '';
         $this->drId = '';
