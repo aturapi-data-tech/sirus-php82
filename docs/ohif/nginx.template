@@ -1,0 +1,15 @@
+# Hanya berkas viewer. Data pasien tidak lewat sini: SIRUS mengambilnya langsung dari Orthanc.
+server {
+  listen ${PORT};
+  root /srv;
+  gzip_static always;
+  gunzip on;
+  server_tokens off;
+  location = / { return 302 /ohif/; }
+  location /ohif/ {
+    try_files $uri /ohif/index.html;
+    add_header Cross-Origin-Opener-Policy same-origin;
+    add_header Cross-Origin-Embedder-Policy require-corp;
+    add_header Cross-Origin-Resource-Policy same-origin;
+  }
+}

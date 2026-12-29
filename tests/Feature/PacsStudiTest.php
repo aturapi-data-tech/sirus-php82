@@ -178,6 +178,38 @@ class PacsStudiTest extends TestCase
         Http::assertSent(fn($request) => str_ends_with($request->url(), '/dicom-web/studies/1.2.3/metadata?a=1&b=2') && $request->hasHeader('Authorization', 'Basic ' . base64_encode("{$user}:{$password}")));
     }
 
+    public function test_alamat_ohif_hanya_untuk_berkas_viewer_tanpa_password_orthanc(): void
+    {
+        config(['services.orthanc.url' => 'http://orthanc.uji:8042', 'services.orthanc.user' => 'pengguna', 'services.orthanc.password' => Str::random(24)]);
+        Http::fake(['*' => Http::response('ISI', 200, ['Content-Type' => 'text/html'])]);
+        $this->withoutMiddleware(CekAksesHalaman::class)->actingAs(new User());
+
+        // Kosong atau sama dengan URL Orthanc = OHIF bawaan, dengan login Orthanc.
+        foreach ([null, '', 'http://orthanc.uji:8042/'] as $ohifUrl) {
+            config(['services.orthanc.ohif_url' => $ohifUrl]);
+            $this->get('/ohif/viewer?StudyInstanceUIDs=1.2.3')->assertOk();
+        }
+        Http::assertSentCount(3);
+        Http::assertNotSent(fn($request) => $request->url() !== 'http://orthanc.uji:8042/ohif/viewer?StudyInstanceUIDs=1.2.3' || !$request->hasHeader('Authorization'));
+
+        config(['services.orthanc.ohif_url' => 'http://ohif.uji:8050/']);
+        $this->get('/ohif/viewer?StudyInstanceUIDs=9')->assertOk();
+        $this->get('/ohif/app-config.js')->assertHeader('Cache-Control', 'no-store, private');
+        $this->get('/dicom-web/studies/9/metadata')->assertOk();
+        Http::assertSent(fn($request) => $request->url() === 'http://ohif.uji:8050/ohif/viewer?StudyInstanceUIDs=9' && !$request->hasHeader('Authorization'));
+        Http::assertSent(fn($request) => $request->url() === 'http://orthanc.uji:8042/dicom-web/studies/9/metadata' && $request->hasHeader('Authorization'));
+    }
+
+    public function test_tes_koneksi_menolak_ohif_yang_bukan_di_alamat_ohif(): void
+    {
+        config(['services.orthanc.ohif_url' => 'http://ohif.uji:8050']);
+        $halaman = ['<script src="/ohif/app-config.js">' => true, '<script src="./app-config.js">' => true, '<script src="/app-config.js">' => false, 'halaman lain' => false];
+        Http::fakeSequence()->push(array_keys($halaman)[0])->push(array_keys($halaman)[1])->push(array_keys($halaman)[2])->push(array_keys($halaman)[3])->push('', 502);
+        foreach ([...array_values($halaman), false] as $menjawab) {
+            $this->assertSame($menjawab, app(\App\Support\Pacs\OrthancClient::class)->viewerMenjawab());
+        }
+    }
+
     public function test_viewer_hanya_baca_dan_terbatas(): void
     {
         Http::fake();

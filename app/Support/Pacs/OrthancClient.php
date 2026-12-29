@@ -2,6 +2,7 @@
 
 namespace App\Support\Pacs;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -59,6 +60,37 @@ class OrthancClient
             ->withHeaders($header)
             ->withOptions(['stream' => true, 'allow_redirects' => false])
             ->get('/'.$path.($query === '' ? '' : '?'.$query));
+    }
+
+    /**
+     * Berkas viewer OHIF, dari Alamat OHIF bila diisi atau dari Orthanc bila kosong. Password Orthanc hanya dikirim ke Orthanc.
+     */
+    public function ambilViewer(string $path, string $query, array $header): Response
+    {
+        $ohifUrl = rtrim((string) config('services.orthanc.ohif_url'), '/');
+        if ($ohifUrl === '' || $ohifUrl === rtrim((string) config('services.orthanc.url'), '/')) {
+            return $this->ambilMentah('ohif/'.$path, $query, $header);
+        }
+
+        return Http::baseUrl($ohifUrl)->connectTimeout(5)->timeout(120)
+            ->withHeaders($header)
+            ->withOptions(['stream' => true, 'allow_redirects' => false])
+            ->get('/ohif/'.$path.($query === '' ? '' : '?'.$query));
+    }
+
+    /** Alamat OHIF benar-benar menyajikan viewer yang alamatnya /ohif (Tes koneksi)? */
+    public function viewerMenjawab(): bool
+    {
+        try {
+            $halaman = $this->ambilViewer('viewer', '', []);
+
+            $isi = $halaman->successful() ? $halaman->body() : '';
+
+            // "/app-config.js" = OHIF yang disetel di alamat utama: halamannya terbuka, berkasnya tidak ketemu.
+            return str_contains($isi, 'app-config.js') && ! str_contains($isi, '"/app-config.js"');
+        } catch (ConnectionException) {
+            return false;
+        }
     }
 
     /** Semua entri worklist: [['ID' => ..., 'Tags' => [...]], ...]. 404 = plugin worklist belum aktif di Orthanc. */

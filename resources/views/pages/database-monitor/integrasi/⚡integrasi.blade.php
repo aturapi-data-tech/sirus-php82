@@ -211,6 +211,13 @@ new class extends Component {
         try {
             if ($grup === 'orthanc') {
                 $rincian = 'Orthanc ' . ($orthanc->sistem()['Version'] ?? '?');
+                if (filled(config('services.orthanc.ohif_url'))) {
+                    if (!$orthanc->viewerMenjawab()) {
+                        $this->hasilTes[$grup] = ['ok' => false, 'pesan' => "{$rincian} tersambung, tetapi Alamat OHIF tidak menjawab dengan benar di /ohif. Tombol Lihat tidak akan jalan; kosongkan untuk memakai OHIF bawaan Orthanc."];
+                        return;
+                    }
+                    $rincian .= ', OHIF menjawab';
+                }
             } else {
                 $orthanc->echo((string) config('services.dicom_router.modality'));
                 $rincian = 'router menjawab';

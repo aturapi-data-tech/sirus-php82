@@ -273,6 +273,23 @@ Snapshot Proxmox saja **tidak cukup** kalau `/data` ada di disk terpisah — pas
 ikut jadwal backup, atau `rsync /data/orthanc` ke NAS. PACS itu rekam medis; kehilangan
 datanya bukan sekadar gangguan operasional.
 
+### OHIF di luar Orthanc (opsional)
+
+Plugin OHIF di Orthanc 26.12.0 masih OHIF 3.12: EKG DICOM (waveform) tampil hitam. OHIF 3.14 bisa dipasang di container sendiri
+dan dipakai tombol Lihat lewat **Pengaturan Integrasi > PACS Orthanc > Alamat OHIF**. Isian itu hanya menentukan asal berkas
+viewer; gambar tetap diambil dari URL Orthanc, login tetap login SIRUS. Dikosongkan = kembali ke OHIF bawaan Orthanc.
+
+Salin folder `docs/ohif` ke server, lalu:
+
+```bash
+cd ohif
+sudo docker build -t ohif-sirus:3.14.0 .
+sudo docker run -d --name ohif-sirus --restart unless-stopped -p <ip-server>:8050:8080 -e PORT=8080 ohif-sirus:3.14.0
+```
+
+Isi Alamat OHIF `http://<ip-server>:8050` (tanpa `/ohif`), Simpan, lalu Tes koneksi. Semua gambar ikut memakai OHIF ini, jadi uji
+EKG, PDF, dan satu foto rontgen dulu. Bila plugin Orthanc sudah membawa OHIF 3.14 atau lebih baru: kosongkan isian, hapus container.
+
 ### I. Server FTP untuk alat tanpa DICOM (vsftpd)
 
 Dipasang di server Orthanc. Folder di `/data/ftp-alat`, sejajar dengan `/data/orthanc`; jangan ditaruh di dalam folder

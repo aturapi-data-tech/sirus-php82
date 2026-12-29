@@ -40,6 +40,8 @@ return [
         'url' => env('ORTHANC_URL', 'http://localhost:8042'),
         'user' => env('ORTHANC_USER', 'sirus'),
         'password' => env('ORTHANC_PASSWORD', ''),
+        // Server viewer OHIF di luar Orthanc (berkas viewer saja, data tetap dari url di atas). Kosong = OHIF bawaan Orthanc.
+        'ohif_url' => env('ORTHANC_OHIF_URL'),
         // Worklist di layar alat (App\Support\Pacs\WorklistAlat). Butuh plugin worklist aktif di Orthanc.
         // Alat tujuannya (AE Title, modalitas, lokasi) di Master Alat PACS (App\Support\Pacs\AlatPacs).
         'worklist_aktif' => (bool) env('ORTHANC_WORKLIST_AKTIF', false),
