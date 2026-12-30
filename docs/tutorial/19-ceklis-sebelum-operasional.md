@@ -10,7 +10,7 @@ Kenapa perlu ceklis? Kebanyakan kekosongan **tidak menghentikan pelayanan**: pas
 diperiksa. Masalahnya muncul belakangan — biaya Rp 0 di kasir, pasien BPJS gagal dibuatkan SEP, kiriman SATUSEHAT
 dilewati, atau laporan tempat tidur salah. Lebih murah melengkapinya sekarang.
 
-> 💡 Banyak butir di bawah bisa dicek sekaligus di **Master Pelayanan → Mapping SATUSEHAT**: tiap baris
+> 💡 Banyak butir di bawah bisa dicek sekaligus di **SATUSEHAT → Mapping SATUSEHAT**: tiap baris
 > menunjukkan persen terisi dan tautan ke data yang masih kosong.
 
 ---

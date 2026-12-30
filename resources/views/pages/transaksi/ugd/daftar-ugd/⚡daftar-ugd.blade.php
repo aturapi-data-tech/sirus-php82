@@ -459,6 +459,7 @@ new class extends Component {
                                 <option value="A">Antrian</option>
                                 <option value="L">Selesai</option>
                                 <option value="I">Transfer / Inap</option>
+                                <option value="F">Batal</option>
                             @endif
                         </x-select-input>
                     </div>
@@ -724,7 +725,7 @@ new class extends Component {
                                         {{-- taskId99 = batal kunjungan (patokan SATUSEHAT, UGD tanpa antrean BPJS); status transaksi
                                              tetap dari rj_status (kasir). --}}
                                         @if ($row->task_id99)
-                                            <x-badge variant="warning">Batal Task 99 {{ $row->task_id99 }}</x-badge>
+                                            <x-badge variant="warning">Batal Layanan {{ $row->task_id99 }}</x-badge>
                                         @endif
 
                                         {{-- Waktu UGD (datang/periksa/selesai) — selalu visible, kritis untuk emergency timing --}}
@@ -774,6 +775,45 @@ new class extends Component {
                                                     Konfirmasi ke<br>Pendaftaran
                                                 </span>
                                             </div>
+                                            {{-- Titik-3 baris Batal: hanya Batal Layanan (Task 99), EMR & administrasi tetap tertutup. Dialog konfirmasi
+                                                 ada di host task-id-99, karena dialog ikut tersembunyi saat menu menutup. Redup bila sudah tercatat. --}}
+                                            @can('ugd.daftar.batalTaskId99')
+                                                <div class="flex justify-center mt-2">
+                                                    <x-dropdown position="left" width="w-[440px]" :melayang="true">
+                                                        <x-slot name="trigger">
+                                                            <x-secondary-button type="button" class="p-2.5">
+                                                                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                                                    <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z" />
+                                                                </svg>
+                                                            </x-secondary-button>
+                                                        </x-slot>
+
+                                                        <x-slot name="content">
+                                                            <div class="p-2 space-y-2">
+                                                                <x-list.identitas-aksi :regNo="$row->reg_no" :nama="$row->reg_name" :sex="$row->sex"
+                                                                    jalur="UGD" />
+
+                                                            @php
+                                                                $pesanKonfirmasiTask99Ugd = $row->task_id99
+                                                                ? "Batal Layanan untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi?"
+                                                                : "Batalkan kunjungan UGD {$row->reg_name} (UGD {$row->rj_no})? Kunjungannya dibatalkan di SATUSEHAT; layanan lain yang sudah terkirim diselesaikan di menu Batal Layanan SATUSEHAT — TIDAK bisa dikembalikan.";
+                                                            @endphp
+                                                                <x-dropdown-link href="#"
+                                                                    x-on:click.prevent="$dispatch('task-id-batal-konfirmasi-ugd', { no: {{ $row->rj_no }}, pesan: {{ \Illuminate\Support\Js::from($pesanKonfirmasiTask99Ugd) }} })"
+                                                                    class="w-full px-3 py-2 text-sm rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 {{ $row->task_id99 ? 'opacity-60' : '' }}">
+                                                                    <div class="flex items-start gap-2 text-red-700 dark:text-red-400">
+                                                                        <span class="mt-0.5 shrink-0"><x-ikon nama="batalkan" ukuran="w-5 h-5" /></span>
+                                                                        <span class="min-w-0">
+                                                                            <span class="block font-semibold">Batal Layanan</span>
+                                                                            <span class="block text-xs font-normal text-muted dark:text-gray-400">Ke SATUSEHAT · tak bisa dikembalikan</span>
+                                                                        </span>
+                                                                    </div>
+                                                                </x-dropdown-link>
+                                                            </div>
+                                                        </x-slot>
+                                                    </x-dropdown>
+                                                </div>
+                                            @endcan
                                         @else
                                             <div class="flex items-center gap-3">
 
@@ -920,29 +960,6 @@ new class extends Component {
                                                                 </x-dropdown-link>
                                                             @endhasanyrole
                                                             --}}
-
-                                                            {{-- Batal Task 99 — paling bawah menu, dipisah garis, khusus Admin: jauh dari tombol harian supaya tak
-                                                                 terklik. Dialog konfirmasi ada di host task-id-99 (x-konfirmasi-batal-task99), karena dialog
-                                                                 x-confirm-button ikut tersembunyi saat menu titik-3 menutup. Redup bila Task 99 sudah tercatat. --}}
-                                                            @can('ugd.daftar.batalTaskId99')
-                                                            @php
-                                                                $pesanKonfirmasiTask99Ugd = $row->task_id99
-                                                                ? "Task 99 untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi?"
-                                                                : "Batalkan kunjungan UGD {$row->reg_name} (UGD {$row->rj_no})? Encounter SATUSEHAT yang sudah terkirim ikut dibatalkan — TIDAK bisa dikembalikan.";
-                                                            @endphp
-                                                                <div class="my-1 border-t border-hairline dark:border-gray-700"></div>
-                                                                <x-dropdown-link href="#"
-                                                                    x-on:click.prevent="$dispatch('task-id-batal-konfirmasi-ugd', { no: {{ $row->rj_no }}, pesan: {{ \Illuminate\Support\Js::from($pesanKonfirmasiTask99Ugd) }} })"
-                                                                    class="w-full px-3 py-2 text-sm rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 {{ $row->task_id99 ? 'opacity-60' : '' }}">
-                                                                    <div class="flex items-start gap-2 text-red-700 dark:text-red-400">
-                                                                        <span class="mt-0.5 shrink-0"><x-ikon nama="batalkan" ukuran="w-5 h-5" /></span>
-                                                                        <span class="min-w-0">
-                                                                            <span class="block font-semibold">Batal Kunjungan (Task 99)</span>
-                                                                            <span class="block text-xs font-normal text-muted dark:text-gray-400">Encounter SATUSEHAT ikut batal · tak bisa dikembalikan</span>
-                                                                        </span>
-                                                                    </div>
-                                                                </x-dropdown-link>
-                                                            @endcan
                                                         </div>
                                                     </x-slot>
                                                 </x-dropdown>

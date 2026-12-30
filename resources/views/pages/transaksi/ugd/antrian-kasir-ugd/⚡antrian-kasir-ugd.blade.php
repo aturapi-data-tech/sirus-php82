@@ -157,12 +157,12 @@ new class extends Component {
 
                 $sudahTask99 = !empty($this->findDataUGD($rjNo)['taskIdPelayanan']['taskId99'] ?? null);
 
-                $this->appendAdminLogUGD((int) $rjNo, 'Kembalikan ke Antrian Kasir (Batal F → Aktif A)' . ($sudahTask99 ? ' - Task 99 sudah tercatat, kunjungan tetap batal di SATUSEHAT' : ''));
+                $this->appendAdminLogUGD((int) $rjNo, 'Kembalikan ke Antrian Kasir (Batal F → Aktif A)' . ($sudahTask99 ? ' - Batal Layanan sudah tercatat, kunjungan tetap batal di SATUSEHAT' : ''));
             });
 
             $this->dispatch('toast', type: 'success', message: 'Kunjungan dikembalikan ke antrian kasir.');
             if ($sudahTask99) {
-                $this->dispatch('toast', type: 'warning', message: 'Task 99 (batal kunjungan) sudah tercatat — kunjungan tetap batal di SATUSEHAT, tidak dikirim lagi.');
+                $this->dispatch('toast', type: 'warning', message: 'Batal Layanan sudah tercatat — kunjungan tetap batal di SATUSEHAT, tidak dikirim lagi.');
             }
             $this->refreshAfterSaved();
         } catch (\RuntimeException $e) {

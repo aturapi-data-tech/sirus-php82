@@ -14,7 +14,7 @@ Laporan dikelompokkan dalam empat grup menu:
 
 | Grup menu | Isi |
 |---|---|
-| **Laporan Pelayanan** | Kunjungan RJ/UGD/RI, hak kelas, Task ID antrian, rujukan, SATUSEHAT, diagnosa, HAIs, operasi, transfer |
+| **Laporan Pelayanan** | Kunjungan RJ/UGD/RI, hak kelas, Task ID antrian, rujukan, diagnosa, HAIs, operasi, transfer |
 | **Laporan Penunjang** | Permintaan & pemeriksaan lab/radiologi, nilai kritis, mutasi obat |
 | **Laporan SIRS Online** | Formulir RL Kemenkes (RL 3.x, 4.x, 5.x) |
 | **Laporan Keuangan** | Pendapatan RS, jasa dokter/medis/karyawan, operasi, piutang pasien |
@@ -70,7 +70,7 @@ Lihat [§4](#4-laporan-sirs-online-rl).
 | **Evaluasi Dokter RJ** | Per dokter: jumlah pasien dibanding kuota jadwal, jam mulai & selesai dibanding jadwal, lama pasien di poli (Task 4 → 5), dan waktu per pasien; klik baris untuk daftar pasien (harian) atau rincian per tanggal (bulanan) | Harian / Bulanan |
 | **Evaluasi Rujukan Keluar** | Rujukan keluar dari VClaim BPJS: poli & dokter perujuk, faskes tujuan, diagnosa | Rentang tanggal |
 | **Evaluasi Rujukan Masuk** | Rujukan masuk RJ: faskes perujuk, poli penerima, diagnosa | Rentang tanggal |
-| **Monitoring Pengiriman SATUSEHAT** | Kunjungan yang sudah/belum terkirim per bulan, capaian kelengkapan | Bulanan |
+| **Monitoring Pengiriman SATUSEHAT** (grup menu **SATUSEHAT**) | Kunjungan yang sudah/belum terkirim per bulan, capaian kelengkapan | Bulanan |
 | **Hitung Jumlah Diagnosa** | Jumlah kunjungan & pasien untuk satu ICD-10 (lihat §2b di bawah) | Bulanan / Tahunan |
 | **Surveilans HAIs** | Insiden rate bulanan IAD, Plebitis, ISK, VAP, HAP, ILO dari modul Surveilans HAIs EMR RI | Tahunan |
 | **Kasus Operasi (OK)** | Jumlah kasus per dokter operator per jenis operasi | Bulanan / Tahunan |

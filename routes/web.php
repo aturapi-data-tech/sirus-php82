@@ -764,6 +764,9 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/manajemen/rs/satu-sehat/monitoring-satu-sehat', 'pages::manajemen.rs.satu-sehat.monitoring-satu-sehat.monitoring-satu-sehat')
         ->name('manajemen.rs.satu-sehat.monitoring-satu-sehat');
 
+    Route::livewire('/manajemen/rs/satu-sehat/batal-layanan-satu-sehat', 'pages::manajemen.rs.satu-sehat.batal-layanan-satu-sehat.batal-layanan-satu-sehat')
+        ->name('manajemen.rs.satu-sehat.batal-layanan-satu-sehat');
+
     Route::livewire('/manajemen/rs/vclaim/laporan-rujukan-keluar', 'pages::manajemen.rs.vclaim.laporan-rujukan-keluar.laporan-rujukan-keluar')
         ->name('manajemen.rs.vclaim.laporan-rujukan-keluar');
 

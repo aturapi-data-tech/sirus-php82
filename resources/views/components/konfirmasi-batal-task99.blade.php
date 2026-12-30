@@ -3,7 +3,7 @@
     'event',
     // Method Livewire host yang dijalankan sesudah "Ya, batalkan" — dipanggil dengan nomor kunjungan.
     'method',
-    'title' => 'Batal Kunjungan (Task 99)',
+    'title' => 'Batal Layanan',
     'confirmText' => 'Ya, batalkan',
 ])
 

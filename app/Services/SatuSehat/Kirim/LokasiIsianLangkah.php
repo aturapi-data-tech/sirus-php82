@@ -2,6 +2,8 @@
 
 namespace App\Services\SatuSehat\Kirim;
 
+use App\Services\SatuSehat\BatalLayanan\LangkahBatalLayanan;
+
 /**
  * Tempat petugas mengisi data tiap langkah kirim (layar → tab → bagian), untuk tab Status Kirim di Monitoring:
  * baris yang gagal langsung menunjukkan ke mana datanya harus dibetulkan. Hanya teks tampilan.
@@ -118,6 +120,9 @@ final class LokasiIsianLangkah
 
     public static function cari(string $jalur, string $namaLangkah): string
     {
+        if ($namaLangkah === LangkahBatalLayanan::NAMA) {
+            return 'Menu Batal Layanan SATUSEHAT';
+        }
         $lokasiPerLangkah = match ($jalur) {
             'RJ' => self::RJ,
             'UGD' => self::UGD,

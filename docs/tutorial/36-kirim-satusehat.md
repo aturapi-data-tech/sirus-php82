@@ -44,7 +44,7 @@ UGD tidak memakai poli: lokasinya sudah disetel tetap sebagai **IGD**.
 
 ### Halaman Mapping SATUSEHAT
 
-**Master Pelayanan → Mapping SATUSEHAT** menampilkan seberapa lengkap master di atas dalam satu tabel: Obat (KFA),
+**SATUSEHAT → Mapping SATUSEHAT** menampilkan seberapa lengkap master di atas dalam satu tabel: Obat (KFA),
 Item Laboratorium (LOINC), Tindakan Radiologi (LOINC), Dokter (IHS), Poli (Location), Kamar Rawat Inap (Location),
 dan Pasien Berkunjung (IHS). Tiap baris punya tautan ke master terkait yang sudah tersaring ke data yang **belum**
 dipetakan, jadi petugas bisa langsung melengkapinya.
@@ -228,7 +228,7 @@ cairan, pemakaian oksigen, serta pengeluaran cairan.
 
 ## 6. Monitoring Pengiriman SATUSEHAT
 
-**Laporan Pelayanan → Monitoring Pengiriman SATUSEHAT** menunjukkan kunjungan mana yang sudah dan belum terkirim,
+**SATUSEHAT → Monitoring Pengiriman SATUSEHAT** menunjukkan kunjungan mana yang sudah dan belum terkirim,
 plus perkiraan capaian bulanan.
 
 ![Kartu capaian dan tabel konsistensi 6 resource wajib](img/ss-05-monitoring-skor.jpg)

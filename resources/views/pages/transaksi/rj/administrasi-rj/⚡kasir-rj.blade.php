@@ -1006,7 +1006,7 @@ new class extends Component {
                                 </svg>
                                 <div>
                                     <p class="font-semibold">Batalkan transaksi RJ (status jadi Batal/F)</p>
-                                    <p class="mt-0.5">Hanya bila belum ada transaksi layanan. Task ID 99 (BPJS) terpisah &amp; tak terpengaruh.</p>
+                                    <p class="mt-0.5">Hanya bila belum ada transaksi layanan. Batal Layanan (Daftar RJ) terpisah &amp; tak terpengaruh.</p>
                                 </div>
                             </div>
                             <div class="flex justify-end">

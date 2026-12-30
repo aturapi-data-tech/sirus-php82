@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Support\TaskIdAntrean;
 use App\Services\SatuSehat\AntreanSatuSehat;
+use App\Services\SatuSehat\StatusKirimSatuSehat;
 
 /**
  * KOMPONEN AKSI Batal kunjungan UGD (TaskId99) — padanan task-id-99 RJ.
@@ -36,7 +37,7 @@ new class extends Component {
      | PROSES TASK ID 99 UGD (Batal Kunjungan)
      |
      | 1. Guard rjNo + data kosong
-     | 2. Guard: dokter sudah memeriksa (padanan TaskId4/5 RJ = pasien sudah dilayani)
+     | 2. Guard: transaksi harus sudah Batal (rj_status 'F') di kasir
      | 3. Set taskId99 bila belum ada (stempel tak pernah ditimpa)
      | 4. lockUGDRow + patch hanya key taskIdPelayanan + log — ATOMIK
      | 5. Encounter SATUSEHAT terkirim → antrean (dibatalkan / cancelled)
@@ -56,19 +57,20 @@ new class extends Component {
                 return;
             }
 
-            $waktuPemeriksaanDokter = trim((string) ($dataUgd['perencanaan']['pengkajianMedis']['waktuPemeriksaan'] ?? ''));
-            if ($waktuPemeriksaanDokter !== '') {
-                $this->dispatch('toast', type: 'error', message: "Tidak dapat membatalkan kunjungan karena dokter sudah memeriksa ({$waktuPemeriksaanDokter})", title: 'Gagal');
+            // Syarat: transaksinya sudah Batal ('F') di kasir. Pasien yang sempat dilayani tetap boleh, karena layanannya
+            // memang sudah dibatalkan. Bukan checkUGDStatus: itu juga benar untuk transaksi yang selesai / pulang.
+            if (($dataUgd['rjStatus'] ?? '') !== 'F') {
+                $this->dispatch('toast', type: 'error', message: 'Transaksi belum berstatus Batal. Batalkan dulu di kasir (Administrasi UGD).', title: 'Gagal');
                 return;
             }
 
             $sudahTercatat = TaskIdAntrean::waktuTask99($dataUgd) !== '';
             if ($sudahTercatat) {
-                $this->dispatch('toast', type: 'warning', message: "TaskId99 sudah tercatat: {$dataUgd['taskIdPelayanan']['taskId99']}", title: 'Info');
+                $this->dispatch('toast', type: 'warning', message: "Batal Layanan sudah tercatat: {$dataUgd['taskIdPelayanan']['taskId99']}", title: 'Info');
             }
 
-            $encounterSatuSehatAda = false;
-            DB::transaction(function () use (&$encounterSatuSehatAda) {
+            $perluBatalSatuSehat = false;
+            DB::transaction(function () use (&$perluBatalSatuSehat) {
                 $this->lockUGDRow($this->rjNo);
 
                 // Baca ulang sesudah lock — patch hanya key taskIdPelayanan.
@@ -84,16 +86,17 @@ new class extends Component {
 
                 // Log WAJIB sesudah lockUGDRow — appendAdminLogUGD membaca lalu menulis ulang JSON yang sama.
                 $this->appendAdminLogUGD($this->rjNo, TaskIdAntrean::keterangan(99, $dataUgdTerkini['taskIdPelayanan']['taskId99'], null, 'Batal kunjungan UGD'));
-                $encounterSatuSehatAda = !empty($dataUgdTerkini['satusehat']['encounterId']);
+                $perluBatalSatuSehat = !empty($dataUgdTerkini['satusehat']) || StatusKirimSatuSehat::encounterPernahDicoba('UGD', (string) $this->rjNo);
             });
 
             if (!$sudahTercatat) {
-                $this->dispatch('toast', type: 'success', message: 'Kunjungan UGD dibatalkan (Task 99).', title: 'Berhasil');
+                $this->dispatch('toast', type: 'success', message: 'Batal Layanan UGD tercatat.', title: 'Berhasil');
             }
 
-            // SATUSEHAT: Encounter yang sudah terkirim ikut dibatalkan (cancelled) lewat antrean; belum terkirim =
+            // SATUSEHAT: Encounter dibatalkan (cancelled) lewat antrean; masih ada layanan terkirim → ditunda dulu dan
+            // kunjungan masuk menu Batal Layanan SATUSEHAT. Pernah dicoba tanpa id tersimpan → id dicari. Belum pernah dikirim =
             // tidak ada yang dikirim. Antrean mati → kartu Encounter tampil kuning "Perlu dibatalkan".
-            if ($encounterSatuSehatAda && !AntreanSatuSehat::jadwalkanKirimUgd((string) $this->rjNo, 'encounter')) {
+            if ($perluBatalSatuSehat && !AntreanSatuSehat::jadwalkanKirimUgd((string) $this->rjNo, 'encounter')) {
                 $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tak terjangkau — batalkan Encounter lewat kartu SATUSEHAT UGD.', title: 'SATUSEHAT');
             }
 

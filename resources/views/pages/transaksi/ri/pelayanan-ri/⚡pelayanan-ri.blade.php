@@ -636,7 +636,7 @@ new class extends Component {
 
                                         <x-badge :variant="$row->status_variant">{{ $row->status_text }}</x-badge>
                                         @if ($row->task_id99)
-                                            <x-badge variant="warning">Batal Task 99 {{ $row->task_id99 }}</x-badge>
+                                            <x-badge variant="warning">Batal Layanan {{ $row->task_id99 }}</x-badge>
                                         @endif
 
                                         {{-- Progress bar — warna solid tanpa opacity modifier --}}

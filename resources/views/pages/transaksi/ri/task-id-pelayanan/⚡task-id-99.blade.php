@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Support\TaskIdAntrean;
 use App\Services\SatuSehat\AntreanSatuSehat;
+use App\Services\SatuSehat\StatusKirimSatuSehat;
 
 /**
  * KOMPONEN AKSI Batal kunjungan RI (TaskId99) — padanan task-id-99 UGD.
@@ -36,7 +37,7 @@ new class extends Component {
      | PROSES TASK ID 99 RI (Batal Kunjungan)
      |
      | 1. Guard riHdrNo + data kosong
-     | 2. Guard: dokter sudah visit (padanan "dokter sudah memeriksa" UGD = pasien sudah dilayani)
+     | 2. Guard: transaksi harus sudah Batal (ri_status 'F') di kasir
      | 3. Set taskId99 bila belum ada (stempel tak pernah ditimpa)
      | 4. lockRIRow + patch hanya key taskIdPelayanan + log — ATOMIK
      | 5. Encounter SATUSEHAT terkirim → antrean (dibatalkan / cancelled)
@@ -56,19 +57,20 @@ new class extends Component {
                 return;
             }
 
-            $visitDokterPertama = DB::table('rstxn_rivisits')->where('rihdr_no', $this->riHdrNo)->min('visit_date');
-            if ($visitDokterPertama) {
-                $this->dispatch('toast', type: 'error', message: 'Tidak dapat membatalkan kunjungan karena dokter sudah visit (' . Carbon::parse($visitDokterPertama)->format('d/m/Y H:i') . ')', title: 'Gagal');
+            // Syarat: transaksinya sudah Batal ('F') di kasir. Pasien yang sempat dilayani tetap boleh, karena layanannya
+            // memang sudah dibatalkan. Bukan checkRIStatus: itu juga benar untuk transaksi yang selesai / pulang.
+            if (($dataRi['riStatus'] ?? '') !== 'F') {
+                $this->dispatch('toast', type: 'error', message: 'Transaksi belum berstatus Batal. Batalkan dulu di kasir (Administrasi RI).', title: 'Gagal');
                 return;
             }
 
             $sudahTercatat = TaskIdAntrean::waktuTask99($dataRi) !== '';
             if ($sudahTercatat) {
-                $this->dispatch('toast', type: 'warning', message: "TaskId99 sudah tercatat: {$dataRi['taskIdPelayanan']['taskId99']}", title: 'Info');
+                $this->dispatch('toast', type: 'warning', message: "Batal Layanan sudah tercatat: {$dataRi['taskIdPelayanan']['taskId99']}", title: 'Info');
             }
 
-            $encounterSatuSehatAda = false;
-            DB::transaction(function () use (&$encounterSatuSehatAda) {
+            $perluBatalSatuSehat = false;
+            DB::transaction(function () use (&$perluBatalSatuSehat) {
                 $this->lockRIRow($this->riHdrNo);
 
                 // Baca ulang sesudah lock — patch hanya key taskIdPelayanan.
@@ -84,16 +86,17 @@ new class extends Component {
 
                 // Log WAJIB sesudah updateJsonRI — appendAdminLogRI membaca lalu menulis ulang JSON yang sama.
                 $this->appendAdminLogRI($this->riHdrNo, TaskIdAntrean::keterangan(99, $dataRiTerkini['taskIdPelayanan']['taskId99'], null, 'Batal kunjungan RI'));
-                $encounterSatuSehatAda = !empty($dataRiTerkini['satusehat']['encounterId']);
+                $perluBatalSatuSehat = !empty($dataRiTerkini['satusehat']) || StatusKirimSatuSehat::encounterPernahDicoba('RI', (string) $this->riHdrNo);
             });
 
             if (!$sudahTercatat) {
-                $this->dispatch('toast', type: 'success', message: 'Kunjungan RI dibatalkan (Task 99).', title: 'Berhasil');
+                $this->dispatch('toast', type: 'success', message: 'Batal Layanan RI tercatat.', title: 'Berhasil');
             }
 
-            // SATUSEHAT: Encounter yang sudah terkirim ikut dibatalkan (cancelled) lewat antrean; belum terkirim =
+            // SATUSEHAT: Encounter dibatalkan (cancelled) lewat antrean; masih ada layanan terkirim → ditunda dulu dan
+            // kunjungan masuk menu Batal Layanan SATUSEHAT. Pernah dicoba tanpa id tersimpan → id dicari. Belum pernah dikirim =
             // tidak ada yang dikirim. Antrean mati → kartu Encounter tampil kuning "Perlu dibatalkan".
-            if ($encounterSatuSehatAda && !AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, 'encounter')) {
+            if ($perluBatalSatuSehat && !AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, 'encounter')) {
                 $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tak terjangkau — batalkan Encounter lewat kartu SATUSEHAT RI.', title: 'SATUSEHAT');
             }
 

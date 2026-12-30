@@ -719,7 +719,7 @@ new class extends Component {
                                         {{-- taskId99 = batal kunjungan (patokan SATUSEHAT, UGD tanpa antrean BPJS); status transaksi
                                              tetap dari rj_status (kasir). --}}
                                         @if ($row->task_id99)
-                                            <x-badge variant="warning">Batal Task 99 {{ $row->task_id99 }}</x-badge>
+                                            <x-badge variant="warning">Batal Layanan {{ $row->task_id99 }}</x-badge>
                                         @endif
 
                                         {{-- Waktu UGD (datang/periksa/selesai) — selalu visible, kritis untuk emergency timing --}}

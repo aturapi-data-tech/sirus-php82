@@ -118,6 +118,12 @@ final class StatusKirimSatuSehat
         ], false);
     }
 
+    /** Encounter pernah dicoba kirim? Id-nya bisa tak tersimpan (balasan terputus), jadi pembatalannya tetap perlu dijalankan. */
+    public static function encounterPernahDicoba(string $jalur, string $noKunjungan): bool
+    {
+        return self::statusTerakhir($jalur, $noKunjungan, 'encounter') !== null;
+    }
+
     private static function statusTerakhir(string $jalur, string $noKunjungan, string $langkahKirim): ?string
     {
         try {

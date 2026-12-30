@@ -2,6 +2,7 @@
 
 namespace App\Services\SatuSehat\Kirim;
 
+use App\Services\SatuSehat\BatalLayanan\LangkahBatalLayanan;
 use App\Services\SatuSehat\Kirim\Rj\AllergyRj;
 use App\Services\SatuSehat\Kirim\Rj\AsuhanKeperawatanRj;
 use App\Services\SatuSehat\Kirim\Rj\RencanaRawatRj;
@@ -230,6 +231,9 @@ final class DaftarLangkahKirim
         'resume-medis' => ResumeMedisUgd::class,
     ];
 
+    /** Langkah di luar kartu Kirim: tidak ikut Kirim Semua, Capaian, maupun pemicu antrean. */
+    private const DI_LUAR_KARTU = [LangkahBatalLayanan::NAMA => LangkahBatalLayanan::class];
+
     public static function ada(string $jalur, string $namaLangkah): bool
     {
         return isset(self::kelasPerLangkah($jalur)[$namaLangkah]);
@@ -261,13 +265,13 @@ final class DaftarLangkahKirim
     private static function kelasPerLangkah(string $jalur): array
     {
         if ($jalur === 'RI') {
-            return self::RI;
+            return self::RI + self::DI_LUAR_KARTU;
         }
         if ($jalur === 'RJ') {
-            return self::RJ;
+            return self::RJ + self::DI_LUAR_KARTU;
         }
         if ($jalur === 'UGD') {
-            return self::UGD;
+            return self::UGD + self::DI_LUAR_KARTU;
         }
 
         return [];

@@ -420,7 +420,7 @@ new class extends Component {
     public function checkLengkap(array $present, bool $hasT99): array
     {
         if ($hasT99) {
-            return ['lengkap' => true, 'label' => 'Batal', 'variant' => 'warning', 'tooltip' => 'Task 99 tercatat — pelayanan dibatalkan'];
+            return ['lengkap' => true, 'label' => 'Batal', 'variant' => 'warning', 'tooltip' => 'Batal Layanan tercatat — pelayanan dibatalkan'];
         }
 
         if (empty($present)) {

@@ -50,7 +50,7 @@ dibaca di bagian ini (**sederhana**) atau punya bagian tutorial sendiri (**rinci
 | 13 | Lokasi stok | Master Pelayanan → **Master Lokasi Stok** | Admin gudang | sederhana §3.7 |
 | 14 | Karyawan (login) & karyawan HR (crew OK) | Master Pelayanan → **Master Karyawan**, **Master Karyawan HR** | Admin | sederhana §3.8 |
 | 15 | Diagnosa ICD-10, diagnosis keperawatan, SNOMED, EWS | Master Pelayanan / Master Laboratorium | Admin / komite | sederhana §3.9 |
-| 16 | Pemeriksaan cakupan SATUSEHAT | Master Pelayanan → **Mapping SATUSEHAT** | Admin, apoteker, lab, radiologi, rekam medis | sederhana §3.10 |
+| 16 | Pemeriksaan cakupan SATUSEHAT | SATUSEHAT → **Mapping SATUSEHAT** | Admin, apoteker, lab, radiologi, rekam medis | sederhana §3.10 |
 | 17 | Akun petugas & hak akses | Sistem → **User Control**, **Role Control** | Admin | sederhana §3.11 |
 | 18 | Akun keuangan (COA, konfigurasi akun transaksi) | Master Akuntansi | Keuangan | tutorial berikutnya |
 

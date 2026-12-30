@@ -1040,7 +1040,7 @@ new class extends Component {
                             </svg>
                             <div>
                                 <p class="font-semibold">Batalkan transaksi UGD (status jadi Batal/F)</p>
-                                <p class="mt-0.5">Hanya bila belum ada transaksi layanan. Task 99 (batal kunjungan, Daftar UGD) terpisah &amp; tak terpengaruh.</p>
+                                <p class="mt-0.5">Hanya bila belum ada transaksi layanan. Batal Layanan (Daftar UGD) terpisah &amp; tak terpengaruh.</p>
                             </div>
                         </div>
                         <div class="flex justify-end">

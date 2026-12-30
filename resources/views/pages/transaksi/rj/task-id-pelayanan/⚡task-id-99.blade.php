@@ -9,6 +9,7 @@ use App\Http\Traits\BPJS\AntrianTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Support\TaskIdAntrean;
 use App\Services\SatuSehat\AntreanSatuSehat;
+use App\Services\SatuSehat\StatusKirimSatuSehat;
 
 /**
  * KOMPONEN AKSI Batal antrian RJ (TaskId99) — berisi fungsi.
@@ -41,7 +42,7 @@ new class extends Component {
      |
      | Alur:
      | 1. Guard rjNo + data kosong + noBooking
-     | 2. Guard: tidak bisa batal jika taskId4 atau taskId5 sudah ada
+     | 2. Guard: transaksi harus sudah Batal (rj_status 'F') di kasir
      | 3. Guard: tidak bisa batal jika taskId99 sudah pernah dikirim sukses ke BPJS
      | 4. Set taskId99 timestamp jika belum ada
      | 5. Push ke BPJS jika poli spesialis — DI LUAR transaksi (API call)
@@ -65,15 +66,10 @@ new class extends Component {
                 return;
             }
 
-            // 3. Guard: tidak bisa batal jika taskId4 sudah ada
-            if (!empty($data['taskIdPelayanan']['taskId4'] ?? null)) {
-                $this->dispatch('toast', type: 'error', message: 'Tidak dapat membatalkan antrian karena TaskId4 (Masuk Poli) sudah tercatat', title: 'Gagal');
-                return;
-            }
-
-            // 4. Guard: tidak bisa batal jika taskId5 sudah ada
-            if (!empty($data['taskIdPelayanan']['taskId5'] ?? null)) {
-                $this->dispatch('toast', type: 'error', message: 'Tidak dapat membatalkan antrian karena TaskId5 (Keluar Poli) sudah tercatat', title: 'Gagal');
+            // Syarat: transaksinya sudah Batal ('F') di kasir. Pasien yang sempat dilayani tetap boleh, karena layanannya
+            // memang sudah dibatalkan. Bukan checkRJStatus: itu juga benar untuk transaksi yang selesai / pulang.
+            if (($data['rjStatus'] ?? '') !== 'F') {
+                $this->dispatch('toast', type: 'error', message: 'Transaksi belum berstatus Batal. Batalkan dulu di kasir (Administrasi RJ).', title: 'Gagal');
                 return;
             }
 
@@ -95,7 +91,7 @@ new class extends Component {
 
             // 7. Notifikasi jika taskId99 sudah pernah tercatat
             if ($sudahTercatat) {
-                $this->dispatch('toast', type: 'warning', message: "TaskId99 sudah tercatat: {$data['taskIdPelayanan']['taskId99']}", title: 'Info');
+                $this->dispatch('toast', type: 'warning', message: "Batal Layanan sudah tercatat: {$data['taskIdPelayanan']['taskId99']}", title: 'Info');
             }
 
             // 8. Set taskId99 jika belum ada
@@ -109,7 +105,7 @@ new class extends Component {
 
                 // Berbeda dengan taskId lain: jika sudah sukses, HARD STOP — tidak boleh kirim ulang pembatalan
                 if ($status == 200 || $status == 208) {
-                    $this->dispatch('toast', type: 'error', message: 'TaskId 99 sudah pernah dikirim ke BPJS, tidak dapat dikirim ulang', title: 'Info');
+                    $this->dispatch('toast', type: 'error', message: 'Batal Layanan sudah pernah dikirim ke BPJS, tidak dapat dikirim ulang', title: 'Info');
                     return;
                 }
 
@@ -123,7 +119,7 @@ new class extends Component {
                 $data['taskIdPelayanan']['taskId99Status'] = $code;
                 $kodeBpjs = $code;
 
-                $this->dispatch('toast', type: $isSuccess ? 'success' : 'error', message: "TaskId 99: {$message}", title: $isSuccess ? 'Berhasil' : 'Gagal');
+                $this->dispatch('toast', type: $isSuccess ? 'success' : 'error', message: "Batal Layanan BPJS: {$message}", title: $isSuccess ? 'Berhasil' : 'Gagal');
             }
 
             // 10. Simpan ke DB — lock + patch hanya key taskIdPelayanan
@@ -148,9 +144,11 @@ new class extends Component {
                 );
             });
 
-            // SATUSEHAT: Encounter yang sudah terkirim ikut dibatalkan (cancelled) lewat antrean; belum terkirim =
+            // SATUSEHAT: Encounter dibatalkan (cancelled) lewat antrean; masih ada layanan terkirim → ditunda dulu dan
+            // kunjungan masuk menu Batal Layanan SATUSEHAT. Pernah dicoba tanpa id tersimpan → id dicari. Belum pernah dikirim =
             // tidak ada yang perlu dikirim. Antrean mati → kartu Encounter tampil kuning "Perlu dibatalkan".
-            if (!empty($data['satusehat']['encounterId']) && !AntreanSatuSehat::jadwalkanKirimRj((string) $this->rjNo, 'encounter')) {
+            $perluBatalSatuSehat = !empty($data['satusehat']) || StatusKirimSatuSehat::encounterPernahDicoba('RJ', (string) $this->rjNo);
+            if ($perluBatalSatuSehat && !AntreanSatuSehat::jadwalkanKirimRj((string) $this->rjNo, 'encounter')) {
                 $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tak terjangkau — batalkan Encounter lewat kartu SATUSEHAT RJ.', title: 'SATUSEHAT');
             }
 

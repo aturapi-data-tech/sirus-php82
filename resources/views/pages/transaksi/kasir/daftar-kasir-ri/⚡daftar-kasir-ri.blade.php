@@ -145,14 +145,14 @@ new class extends Component {
                 // Task 99 RI (batal kunjungan SATUSEHAT) tak ikut dikembalikan — sama dengan kasir UGD.
                 $sudahTask99 = !empty($this->findDataRI((int) $riHdrNo)['taskIdPelayanan']['taskId99'] ?? null);
 
-                $this->appendAdminLogRI((int) $riHdrNo, 'Kembalikan ke Dirawat (Batal F -> Dirawat I)' . ($kamar ? ", kamar {$kamar->room_id}/{$kamar->bed_no} dibuka lagi (hari " . ($kamar->day ?? '-') . ' -> berjalan)' : '') . ($sudahTask99 ? ' - Task 99 sudah tercatat, kunjungan tetap batal di SATUSEHAT' : ''));
+                $this->appendAdminLogRI((int) $riHdrNo, 'Kembalikan ke Dirawat (Batal F -> Dirawat I)' . ($kamar ? ", kamar {$kamar->room_id}/{$kamar->bed_no} dibuka lagi (hari " . ($kamar->day ?? '-') . ' -> berjalan)' : '') . ($sudahTask99 ? ' - Batal Layanan sudah tercatat, kunjungan tetap batal di SATUSEHAT' : ''));
             });
 
             // Bed terisi lagi → Aplicares/SIRS lewat antrean berjeda, tanpa toast.
             PemicuSinkronKamar::jadwalkanKamarKunjungan((string) $riHdrNo);
             $this->dispatch('toast', type: 'success', message: 'Inap dikembalikan ke status Dirawat.');
             if ($sudahTask99) {
-                $this->dispatch('toast', type: 'warning', message: 'Task 99 (batal kunjungan) sudah tercatat — kunjungan tetap batal di SATUSEHAT, tidak dikirim lagi.');
+                $this->dispatch('toast', type: 'warning', message: 'Batal Layanan sudah tercatat — kunjungan tetap batal di SATUSEHAT, tidak dikirim lagi.');
             }
             $this->refreshAfterSaved();
         } catch (\RuntimeException $e) {

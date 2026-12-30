@@ -1242,7 +1242,8 @@ new class extends Component {
                                                             <x-list.identitas-aksi :regNo="$row->reg_no" :nama="$row->reg_name" :sex="$row->sex"
                                                                 jalur="Rawat Jalan" />
 
-                                                            {{-- GRID 2 KOLOM --}}
+                                                            {{-- GRID 2 KOLOM — baris Batal: aksi harian disembunyikan, isinya hanya Batal Layanan (sama dgn UGD & RI) --}}
+                                                            @if ($row->rj_status !== 'F')
                                                             <div class="grid grid-cols-2 gap-1 items-stretch">
                                                                 @can('rj.daftar.ubah')
                                                                     <x-dropdown-link href="#"
@@ -1341,6 +1342,7 @@ new class extends Component {
                                                                     </x-dropdown-link>
                                                                 @endcan
                                                             </div>
+                                                            @endif
 
                                                             {{-- Tombol Hapus DINONAKTIFKAN (dikomentari, permintaan user 2026-10-28) — divider + Hapus untuk
                                                                  Admin, Manager Medis, Manager Umum. Hapus tanda komentar ini untuk memunculkan kembali.
@@ -1366,27 +1368,28 @@ new class extends Component {
                                                             @endhasanyrole
                                                             --}}
 
-                                                            {{-- Batal Task 99 — paling bawah menu, dipisah garis, khusus Admin: jauh dari tombol harian supaya tak
-                                                                 terklik. Dialog konfirmasi ada di host task-id-99 (x-konfirmasi-batal-task99), karena dialog
+                                                            {{-- Batal Task 99 — satu-satunya isi menu pada kunjungan berstatus Batal, khusus Admin & Manager.
+                                                                 Dialog konfirmasi ada di host task-id-99 (x-konfirmasi-batal-task99), karena dialog
                                                                  x-confirm-button ikut tersembunyi saat menu titik-3 menutup. Redup bila Task 99 sudah tercatat. --}}
                                                             @can('rj.daftar.batalTaskId99')
+                                                            @if ($row->rj_status === 'F')
                                                             @php
                                                                 $pesanKonfirmasiTask99 = $row->task_id99
-                                                                ? "Task 99 untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi? Pembatalan ke BPJS tidak dikirim ulang bila sudah sukses."
-                                                                : "Batalkan antrean {$row->reg_name} (RJ {$row->rj_no})? Dilaporkan ke antrean BPJS dan Encounter SATUSEHAT yang sudah terkirim ikut dibatalkan — TIDAK bisa dikembalikan.";
+                                                                ? "Batal Layanan untuk {$row->reg_name} sudah tercatat ({$row->task_id99}). Jalankan lagi? Pembatalan ke BPJS tidak dikirim ulang bila sudah sukses."
+                                                                : "Batalkan antrean {$row->reg_name} (RJ {$row->rj_no})? Dilaporkan ke antrean BPJS (poli spesialis) dan kunjungannya dibatalkan di SATUSEHAT; layanan lain yang sudah terkirim diselesaikan di menu Batal Layanan SATUSEHAT — TIDAK bisa dikembalikan.";
                                                             @endphp
-                                                                <div class="my-1 border-t border-hairline dark:border-gray-700"></div>
                                                                 <x-dropdown-link href="#"
                                                                     x-on:click.prevent="$dispatch('task-id-batal-konfirmasi-rj', { no: {{ $row->rj_no }}, pesan: {{ \Illuminate\Support\Js::from($pesanKonfirmasiTask99) }} })"
                                                                     class="w-full px-3 py-2 text-sm rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 {{ $row->task_id99 ? 'opacity-60' : '' }}">
                                                                     <div class="flex items-start gap-2 text-red-700 dark:text-red-400">
                                                                         <span class="mt-0.5 shrink-0"><x-ikon nama="batalkan" ukuran="w-5 h-5" /></span>
                                                                         <span class="min-w-0">
-                                                                            <span class="block font-semibold">Batal Antrean (Task 99)</span>
-                                                                            <span class="block text-xs font-normal text-muted dark:text-gray-400">Lapor BPJS + SATUSEHAT · tak bisa dikembalikan</span>
+                                                                            <span class="block font-semibold">Batal Layanan</span>
+                                                                            <span class="block text-xs font-normal text-muted dark:text-gray-400">Ke BPJS (poli spesialis) + SATUSEHAT · tak bisa dikembalikan</span>
                                                                         </span>
                                                                     </div>
                                                                 </x-dropdown-link>
+                                                            @endif
                                                             @endcan
                                                         </div>
                                                     </x-slot>
