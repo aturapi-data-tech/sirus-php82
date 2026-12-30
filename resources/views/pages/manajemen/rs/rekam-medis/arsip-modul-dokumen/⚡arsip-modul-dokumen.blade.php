@@ -28,7 +28,7 @@ new class extends Component {
             'trfUgd' => 'Transfer UGD ke RI', 'formPenjaminanOrientasiKamar' => 'Form Penjaminan', 'suratKematianUGD' => 'Surat Kematian',
             'pelaporanEsoUGD' => 'Pelaporan ESO', 'reaksiTransfusiUGD' => 'Reaksi Transfusi', 'pengkajianAkhirHayatUGD' => 'Akhir Hayat', 'penolakanObatUGD' => 'Penolakan Obat',
             'penolakanResusitasiUGD' => 'Penolakan Resusitasi', 'pulangApsUGD' => 'Pulang APS', 'secondOpinionUGD' => 'Second Opinion',
-            'permintaanRawatInapUGD' => 'Permintaan Rawat Inap',
+            'permintaanRawatInapUGD' => 'Permintaan Rawat Inap', 'edukasiPasienTerintegrasiUGD' => 'Edukasi Terintegrasi',
             'pengkajianPreOpUGD' => 'Pengkajian Pre-Op', 'praAnestesiUGD' => 'Pra Anestesi', 'praInduksiUGD' => 'Pra Induksi',
             'surgicalSafetyChecklistUGD' => 'Surgical Safety Checklist', 'laporanOperasiUGD' => 'Laporan Operasi',
             'laporanAnestesiUGD' => 'Laporan Anestesi', 'pascaAnestesiUGD' => 'Pasca Anestesi', 'instruksiPascaBedahUGD' => 'Instruksi Pasca Bedah',

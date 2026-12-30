@@ -1034,6 +1034,10 @@ new class extends Component {
                     <livewire:pages::components.rekam-medis.ugd.dokumen-view.permintaan-rawat-inap-view-ugd :rjNo="$rjNo"
                         :entries="$dataDaftarTxn['permintaanRawatInapUGD'] ?? []" wire:key="rm-view-permintaan-rawat-inap-ugd-{{ $rjNo }}" />
 
+                    {{-- ── Edukasi Terintegrasi — viewer (Lihat + Cetak dalam modal) ── --}}
+                    <livewire:pages::components.rekam-medis.ugd.dokumen-view.edukasi-terintegrasi-view-ugd :rjNo="$rjNo"
+                        :entries="$dataDaftarTxn['edukasiPasienTerintegrasiUGD'] ?? []" wire:key="rm-view-edukasi-terintegrasi-ugd-{{ $rjNo }}" />
+
                     {{-- ── Permintaan Second Opinion — viewer (Lihat + Cetak dalam modal) ── --}}
                     <livewire:pages::components.rekam-medis.ugd.dokumen-view.second-opinion-view-ugd :rjNo="$rjNo"
                         :entries="$dataDaftarTxn['secondOpinionUGD'] ?? []" wire:key="rm-view-second-opinion-ugd-{{ $rjNo }}" />

@@ -33,7 +33,7 @@ new class extends Component {
         'chief-complaint', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan',
         'riwayat-perjalanan', 'allergy', 'medication-dispense', 'pemberian-obat', 'lab', 'radiologi', 'pemeriksaan-alat', 'laporan-operasi',
         'clinical-impression', 'penilaian', 'nyeri-kesadaran', 'status-psikologis', 'telaah-resep',
-        'rencana-rawat', 'asuhan-keperawatan', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'perencanaan-pulang', 'kondisi-pulang', 'smpk',
+        'rencana-rawat', 'asuhan-keperawatan', 'edukasi', 'rencana-tindak-lanjut', 'permintaan-rawat-inap', 'perencanaan-pulang', 'kondisi-pulang', 'smpk',
     ];
 
     /**
@@ -47,7 +47,7 @@ new class extends Component {
         'riwayat-keluarga' => '9', 'riwayat-pengobatan' => '10', 'riwayat-perjalanan' => '11', 'allergy' => '12',
         'medication-dispense' => '13', 'pemberian-obat' => '14', 'lab' => '15', 'radiologi' => '16', 'pemeriksaan-alat' => '16a', 'laporan-operasi' => '16b',
         'clinical-impression' => '17', 'penilaian' => '18', 'nyeri-kesadaran' => '19', 'status-psikologis' => '20',
-        'telaah-resep' => '21', 'rencana-rawat' => '21b', 'asuhan-keperawatan' => '21c', 'rencana-tindak-lanjut' => '22', 'permintaan-rawat-inap' => '22b', 'perencanaan-pulang' => '23', 'kondisi-pulang' => '24', 'smpk' => '24b',
+        'telaah-resep' => '21', 'rencana-rawat' => '21b', 'asuhan-keperawatan' => '21c', 'edukasi' => '21d', 'rencana-tindak-lanjut' => '22', 'permintaan-rawat-inap' => '22b', 'perencanaan-pulang' => '23', 'kondisi-pulang' => '24', 'smpk' => '24b',
     ];
 
     /** Sisa langkah yang belum dijalankan; kosong = tidak ada rantai berjalan. */

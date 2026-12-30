@@ -38,6 +38,7 @@ new class extends Component {
                 ['key' => 'pulangAps', 'label' => 'Pulang APS', 'node' => 'pulangApsUGD', 'cari' => 'atas permintaan sendiri paksa', 'ikon' => 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6'],
             ]],
             ['nama' => 'Pelayanan', 'dokumen' => [
+                ['key' => 'edukasi-terintegrasi', 'label' => 'Edukasi Terintegrasi', 'node' => 'edukasiPasienTerintegrasiUGD', 'cari' => 'edukasi pasien keluarga informasi', 'ikon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z'],
                 ['key' => 'permintaan-rawat-inap', 'label' => 'Permintaan Rawat Inap', 'node' => 'permintaanRawatInapUGD', 'cari' => 'spri', 'ikon' => 'M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
                 ['key' => 'trf-ri', 'label' => 'Form Transfer UGD → RI', 'cari' => 'pindah rawat inap', 'ikon' => 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4'],
                 ['key' => 'suket', 'label' => 'Surat Keterangan', 'cari' => 'sehat sakit istirahat', 'ikon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
@@ -108,7 +109,7 @@ new class extends Component {
     public string $tabAwal = 'general-consent';
 
     /** Tab yang boleh diminta pemanggil lewat event open. */
-    private const TAB_BOLEH = ['suket', 'permintaan-rawat-inap', 'trf-ri', 'general-consent', 'inform-consent', 'form-penjaminan', 'penundaan-pelayanan', 'akhir-hayat', 'surat-kematian', 'pulangAps', 'pelayanan-bedah', 'vk-kebidanan', 'berkas-luar'];
+    private const TAB_BOLEH = ['suket', 'edukasi-terintegrasi', 'permintaan-rawat-inap', 'trf-ri', 'general-consent', 'inform-consent', 'form-penjaminan', 'penundaan-pelayanan', 'akhir-hayat', 'surat-kematian', 'pulangAps', 'pelayanan-bedah', 'vk-kebidanan', 'berkas-luar'];
 
     #[On('emr-ugd.modul-dokumen.open')]
     #[Authorize('pintu.emr-ugd.modul-dokumen.open')]
@@ -216,6 +217,13 @@ new class extends Component {
                     <div x-show="activeTab === 'suket'" x-transition.opacity.duration.300ms>
                         <livewire:pages::transaksi.ugd.emr-ugd.modul-dokumen.suket-ugd.rm-suket-ugd-actions
                             :rjNo="$rjNo" wire:key="suket-ugd-{{ $rjNo }}" />
+                    </div>
+
+                    {{-- Panel: Edukasi Terintegrasi --}}
+                    <div x-show="activeTab === 'edukasi-terintegrasi'" x-transition.opacity.duration.300ms>
+                        <livewire:pages::transaksi.ugd.emr-ugd.modul-dokumen.edukasi-terintegrasi-ugd.rm-edukasi-terintegrasi-ugd-actions
+                            :rjNo="$rjNo" :disabled="$isFormLocked"
+                            wire:key="edukasi-terintegrasi-ugd-{{ $rjNo ?? 'init' }}" />
                     </div>
 
                     {{-- Panel: Surat Permintaan Rawat Inap --}}

@@ -74,6 +74,7 @@ final class LokasiIsianLangkah
         'telaah-resep' => 'Antrian Apotek UGD → Telaah Resep',
         'rencana-rawat' => 'EMR UGD → Perencanaan → Terapi',
         'asuhan-keperawatan' => 'EMR UGD → Asuhan Keperawatan',
+        'edukasi' => 'Modul Dokumen UGD → Edukasi Terintegrasi',
         'rencana-tindak-lanjut' => 'EMR UGD → Perencanaan → Tindak Lanjut (SKDP)',
         'permintaan-rawat-inap' => 'Modul Dokumen UGD → Surat Permintaan Rawat Inap',
         'perencanaan-pulang' => 'EMR UGD → Perencanaan → Discharge Planning',

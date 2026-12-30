@@ -81,6 +81,7 @@ use App\Services\SatuSehat\Kirim\Ugd\ChiefComplaintUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ClinicalImpressionUgd;
 use App\Services\SatuSehat\Kirim\Ugd\ConditionUgd;
 use App\Services\SatuSehat\Kirim\Ugd\EncounterSelesaiUgd;
+use App\Services\SatuSehat\Kirim\Ugd\EdukasiUgd;
 use App\Services\SatuSehat\Kirim\Ugd\EncounterUgd;
 use App\Services\SatuSehat\Kirim\Ugd\HeadToToeUgd;
 use App\Services\SatuSehat\Kirim\Ugd\KedatanganUgd;
@@ -224,6 +225,7 @@ final class DaftarLangkahKirim
         'telaah-resep' => TelaahResepUgd::class,
         'rencana-rawat' => RencanaRawatUgd::class,
         'asuhan-keperawatan' => AsuhanKeperawatanUgd::class,
+        'edukasi' => EdukasiUgd::class,
         'rencana-tindak-lanjut' => RencanaTindakLanjutUgd::class,
         'permintaan-rawat-inap' => PermintaanRawatInapUgd::class,
         'perencanaan-pulang' => PerencanaanPulangUgd::class,

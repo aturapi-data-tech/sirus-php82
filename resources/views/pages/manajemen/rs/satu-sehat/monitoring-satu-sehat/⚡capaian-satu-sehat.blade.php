@@ -254,6 +254,7 @@ new class extends Component {
         'radiologi' => ['label' => 'Radiologi', 'langkah' => ['radiologi']],
         'asesmen' => ['label' => 'Asesmen & Rencana', 'langkah' => ['clinical-impression', 'rencana-rawat', 'rencana-tindak-lanjut', 'perencanaan-pulang', 'permintaan-rawat-inap', 'kondisi-pulang']],
         'keperawatan' => ['label' => 'Asuhan Keperawatan', 'langkah' => ['asuhan-keperawatan']],
+        'edukasi' => ['label' => 'Edukasi', 'langkah' => ['edukasi']],
         'resep' => ['label' => 'Resep', 'langkah' => ['medication-request']],
         'telaah' => ['label' => 'Telaah Resep', 'langkah' => ['telaah-resep']],
         'obat' => ['label' => 'Obat Diserahkan', 'langkah' => ['medication-dispense']],

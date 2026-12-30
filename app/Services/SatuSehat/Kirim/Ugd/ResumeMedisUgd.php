@@ -189,7 +189,7 @@ class ResumeMedisUgd extends LangkahKirim
      * Node satusehat → slot section resume medis IGD. Key yang dibaca = key LAMA yang tetap ditulis langkah
      * UGD (peta per item baru seperti conditionIdPerKode tidak dipakai). Asesmen Awal IGD = Observation
      * kedatangan (transportasi, surat rujukan, triase). Yang belum punya sumber di UGD sengaja tidak diisi:
-     * Skrining, keluhan penyerta (tak ada di alur IGD), obat pulang. Slot Diet/Edukasi tidak ada di susunan IGD.
+     * Skrining, keluhan penyerta (tak ada di alur IGD), obat pulang. Slot Diet/Edukasi tidak ada di susunan IGD (Procedure edukasi tetap menunjuk Encounter).
      *
      * @return array<string, list<string>> kunci section → daftar referensi "Tipe/id"
      */

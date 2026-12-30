@@ -152,6 +152,8 @@ final class AntreanSatuSehat
             'kedatangan', 'condition', 'observation', 'head-to-toe', 'nyeri-kesadaran', 'penilaian', 'status-psikologis',
             'riwayat-perjalanan', 'procedure', 'clinical-impression', 'rencana-rawat', 'rencana-tindak-lanjut', 'perencanaan-pulang',
             'kondisi-pulang', 'medication-request', 'pemberian-obat',
+            // Edukasi yang dikunci sebelum Encounter ada; sesudahnya TTD petugas menaruhnya sendiri (jadwalkanKirimUgd).
+            'edukasi',
             // "Tidak ada alergi" (716186003) tidak butuh Coding — jangan menunggu Simpan Coding yang belum tentu terjadi.
             'allergy',
             // Hanya bila SNOMED-nya sudah terpasang (Coding): buka kunci → keluhan diubah → TTD ulang = update (PUT).
@@ -356,7 +358,7 @@ final class AntreanSatuSehat
             'persalinan' => !empty($dataKunjungan['laporanPersalinanUGD']),
             'bayi-baru-lahir' => !empty($dataKunjungan['pengkajianAwalBayiUGD']),
             'smpk' => !empty($dataKunjungan['suratKematianUGD']['isFinal']),
-            'edukasi' => !empty($dataKunjungan['edukasiPasienTerintegrasiRJ']),   // hanya RJ
+            'edukasi' => !empty($dataKunjungan[$jalur === 'UGD' ? 'edukasiPasienTerintegrasiUGD' : 'edukasiPasienTerintegrasiRJ']),
             default => true,
         };
     }

@@ -4,11 +4,13 @@ namespace Tests\Unit;
 
 use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Services\SatuSehat\BatalLayanan\LayananTerkirim;
+use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\Rj\EdukasiRj;
 use App\Services\SatuSehat\Kirim\Rj\ResumeMedisRj;
 use App\Services\SatuSehat\Kirim\Rj\SumberDataRj;
 use App\Services\SatuSehat\Kirim\SumberDataKunjungan;
+use App\Services\SatuSehat\Kirim\Ugd\EdukasiUgd;
 use App\Support\Options\EdukasiTerintegrasiOptions;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -257,5 +259,19 @@ class EdukasiRjTest extends TestCase
         $pratinjauResume = collect(app(ResumeMedisRj::class)->pratinjau($this->konteks([])))->keyBy('label');
         $this->assertSame('Procedure/PROC-1', $pratinjauResume['edukasi']['ket']);
         $this->assertContains('edukasi', AntreanSatuSehat::PEMICU_RJ['ttd-dokter']);
+    }
+
+    public function test_ugd_memakai_aturan_yang_sama_dari_node_ugd(): void
+    {
+        $this->assertInstanceOf(EdukasiUgd::class, DaftarLangkahKirim::buat('UGD', 'edukasi'));
+        $this->assertContains('edukasi', AntreanSatuSehat::PEMICU_UGD['ttd-dokter']);
+
+        $entriUgd = $this->entri(['penyakit', 'obat']);
+        $konteks = fn(string $nodeDokumen) => new KonteksKirim('1', [$nodeDokumen => [$entriUgd], 'satusehat' => []], $this->sumberData, []);
+        $langkahUgd = app(EdukasiUgd::class);
+        $this->assertSame(['SNOMED 84635008 Disease process or condition education', 'SNOMED 967006 Medication education'],
+            array_column($langkahUgd->pratinjau($konteks('edukasiPasienTerintegrasiUGD')), 'nilai'));
+        // Node RJ tidak ikut terbaca di UGD.
+        $this->assertSame([], $langkahUgd->pratinjau($konteks('edukasiPasienTerintegrasiRJ')));
     }
 }

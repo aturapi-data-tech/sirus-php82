@@ -476,7 +476,7 @@ Tombol **Modul Dokumen** membuka kumpulan formulir UGD. Daftarnya ada di **menu 
 |---|---|
 | **Sudah Terisi** | Dokumen pasien ini yang sudah berisi, dengan jumlah entrinya (muncul bila ada) |
 | **Persetujuan & Penolakan** | General Consent, Inform Consent, Form Penjaminan & Orientasi Kamar, Second Opinion, Penundaan Pelayanan, Penolakan Obat, Penolakan Resusitasi (DNR), Pulang APS |
-| **Pelayanan** | Permintaan Rawat Inap, Form Transfer UGD → RI, Surat Keterangan, Akhir Hayat, Surat Kematian |
+| **Pelayanan** | Edukasi Terintegrasi, Permintaan Rawat Inap, Form Transfer UGD → RI, Surat Keterangan, Akhir Hayat, Surat Kematian |
 | **Darah & Obat** | Reaksi Transfusi, Pelaporan ESO |
 | **Pelayanan Bedah** | 8 formulir operasi |
 | **VK / Kebidanan** | 12 formulir kebidanan & bayi baru lahir |
@@ -499,6 +499,7 @@ Yang khusus UGD:
 
 | Dokumen | Kode | Catatan |
 |---|---|---|
+| **Edukasi Terintegrasi** | RM-04.03 | Catatan edukasi pasien/keluarga oleh semua profesi. Bisa lebih dari satu. Sesudah **TTD Petugas & Kunci** terkirim ke SATUSEHAT, satu data per tujuan edukasi |
 | **Permintaan Rawat Inap** | RM-08.03 | TTD pasien/keluarga dan **dokter IGD** (Dokter/Admin), urutan bebas; terkunci saat keduanya lengkap. Diagnosis wajib |
 | **Form Transfer UGD → RI** | RM-08.01 | Satu per kunjungan, dua tahap Pengirim → Penerima (lihat catatan di bawah). Tidak ada Buka Kunci |
 | **Form Penjaminan & Orientasi Kamar** | RM-01.02 | Pembuat pernyataan + saksi keluarga, lalu TTD petugas mengunci |
