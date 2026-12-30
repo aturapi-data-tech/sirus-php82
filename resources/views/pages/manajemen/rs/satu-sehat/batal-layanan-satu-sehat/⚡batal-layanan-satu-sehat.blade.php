@@ -9,24 +9,27 @@ use App\Services\SatuSehat\Kirim\MesinKirim;
 use App\Services\SatuSehat\StatusKirimSatuSehat;
 use App\Support\TaskIdAntrean;
 use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Authorize;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
 /*
  * BATAL LAYANAN SATUSEHAT — membereskan layanan yang sudah terkirim milik kunjungan yang dibatalkan (Task 99).
- * Kunjungan masuk daftar ini dari langkah Encounter (baris `batal-layanan` di RSTXN_SATUSEHAT_KIRIMS). Petugas memilih
- * layanan mana yang dibatalkan; setelah semuanya beres, Encounter dibatalkan otomatis. Tidak mengirim apa pun ke BPJS.
+ * Daftar = kunjungan berstatus Batal di kasir, langsung dari tabel transaksi RJ/UGD/RI. Tombol Batal Layanan memakai
+ * komponen task-id-99 tiap jalur (sama dengan titik-3 daftar pasien; RJ poli spesialis ikut lapor antrean BPJS). Masih ada
+ * layanan terkirim -> petugas memilih mana yang dibatalkan; setelah semuanya beres, Encounter dibatalkan otomatis.
  */
 new class extends Component {
     use WithPagination;
 
     private const NAMA_MODAL = 'batal-layanan-satu-sehat';
 
-    /** menunggu (belum selesai, termasuk kunjungan yang baru Encounter-nya saja dibatalkan) | selesai */
+    /** menunggu (belum selesai, termasuk yang belum Batal Layanan sama sekali) | selesai */
     #[Url(as: 'status', history: true)]
     public string $filterStatus = 'menunggu';
 
@@ -37,9 +40,9 @@ new class extends Component {
     #[Url(as: 'layanan', history: true)]
     public string $filterJalur = '';
 
-    /** semua | bulanan | harian, menurut tanggal kunjungan. Bawaan semua: kunjungan lama yang belum beres tidak tersembunyi. */
+    /** semua | bulanan | harian, menurut tanggal kunjungan (RI = tanggal masuk). Bawaan harian: dipindai tiap hari, batal lama sejak 2014 puluhan ribu. */
     #[Url(as: 'mode', history: true)]
-    public string $filterMode = 'semua';
+    public string $filterMode = 'harian';
 
     #[Url(as: 'tgl', history: true)]
     public string $filterTanggal = ''; // dd/mm/yyyy
@@ -380,6 +383,65 @@ new class extends Component {
 
     /* ---------------------------------- daftar kunjungan ---------------------------------- */
 
+    /** Selesai diproses tombol Batal Layanan (komponen task-id-99 RJ/UGD/RI) → daftar dibaca ulang. */
+    #[On('refresh-after-rj.saved')]
+    #[On('refresh-after-ugd.saved')]
+    #[On('refresh-after-ri.saved')]
+    public function muatUlangDaftar(): void {}
+
+    /** Kunjungan berstatus Batal ('F') di kasir dari tabel transaksi RJ, UGD, RI. Tanggal RI = tanggal masuk. */
+    private function kunjunganBatalKasir(): Builder
+    {
+        $sumberTransaksiPerJalur = [
+            'RJ' => ['rstxn_rjhdrs', 'rj_no', 'rj_status', 'rj_date'],
+            'UGD' => ['rstxn_ugdhdrs', 'rj_no', 'rj_status', 'rj_date'],
+            'RI' => ['rstxn_rihdrs', 'rihdr_no', 'ri_status', 'entry_date'],
+        ];
+        if (isset($sumberTransaksiPerJalur[$this->filterJalur])) {
+            $sumberTransaksiPerJalur = [$this->filterJalur => $sumberTransaksiPerJalur[$this->filterJalur]];
+        }
+        $rentangTanggalKunjungan = $this->rentangTanggalKunjungan();
+
+        $gabunganKunjungan = null;
+        foreach ($sumberTransaksiPerJalur as $jalur => [$tabelTransaksi, $kolomNomor, $kolomStatus, $kolomTanggal]) {
+            $kunjunganJalur = DB::table($tabelTransaksi)
+                ->selectRaw("'{$jalur}' as jalur, {$kolomNomor} as no_kunjungan, reg_no, {$kolomTanggal} as tgl_kunjungan")
+                ->where($kolomStatus, 'F');
+            if ($rentangTanggalKunjungan) {
+                [$awalKunjungan, $akhirKunjungan] = $rentangTanggalKunjungan;
+                $kunjunganJalur->whereRaw("{$kolomTanggal} >= to_date(?, 'YYYY-MM-DD')", [$awalKunjungan->format('Y-m-d')])
+                    ->whereRaw("{$kolomTanggal} < to_date(?, 'YYYY-MM-DD')", [$akhirKunjungan->format('Y-m-d')]);
+            }
+            $gabunganKunjungan = $gabunganKunjungan ? $gabunganKunjungan->unionAll($kunjunganJalur) : $kunjunganJalur;
+        }
+
+        return $gabunganKunjungan;
+    }
+
+    /** Lengkapi satu baris halaman aktif dari JSON kunjungan: waktu Batal Layanan, No. Encounter, balasan BPJS, dan tombolnya. */
+    private function lengkapiKeadaanKunjungan(object $row): object
+    {
+        try {
+            $dataKunjungan = DaftarLangkahKirim::sumberData($row->jalur)->baca((string) $row->no_kunjungan);
+        } catch (\Throwable) {
+            $dataKunjungan = [];
+        }
+        $waktuBatalLayanan = TaskIdAntrean::waktuTask99($dataKunjungan);
+        $statusBatalBpjs = (string) ($dataKunjungan['taskIdPelayanan']['taskId99Status'] ?? '');
+
+        $row->sudah_batal_layanan = $waktuBatalLayanan !== '';
+        $row->keadaan = $row->sudah_batal_layanan ? ($row->pesan ?: "Batal Layanan tercatat {$waktuBatalLayanan}.") : 'Batal di kasir, belum Batal Layanan.';
+        $row->belum_dikirim = ($dataKunjungan['satusehat']['encounterId'] ?? '') === '';
+        $row->bpjs_belum_diterima = $row->jalur === 'RJ' && $row->sudah_batal_layanan && !in_array($statusBatalBpjs, ['', '200', '208'], true)
+            ? "Pembatalan antrean belum diterima BPJS (kode {$statusBatalBpjs})." : '';
+        $row->pesan_konfirmasi = $row->sudah_batal_layanan
+            ? "Batal Layanan untuk {$row->reg_name} sudah tercatat ({$waktuBatalLayanan}). Jalankan lagi? Yang sudah berhasil dibatalkan tidak dikirim ulang."
+            : "Batal Layanan {$row->reg_name} ({$row->jalur} {$row->no_kunjungan})? " . ($row->jalur === 'RJ' ? 'Dilaporkan ke antrean BPJS (poli spesialis) dan kunjungannya' : 'Kunjungannya')
+                . ' dibatalkan di SATUSEHAT. TIDAK bisa dikembalikan.';
+
+        return $row;
+    }
+
     public function with(): array
     {
         $dataKunjunganDibuka = $this->dataKunjunganDibuka();
@@ -389,51 +451,38 @@ new class extends Component {
             $jumlahBelumDibatalkan += $layanan['bisaDibatalkan'] && $layanan['dibatalkanPada'] === '' ? 1 : 0;
         }
 
-        $query = DB::table(StatusKirimSatuSehat::TABEL . ' as sk')
-            ->leftJoin('rstxn_rjhdrs as rh', fn($join) => $join->on('rh.rj_no', '=', 'sk.no_kunjungan')->on('sk.jalur', '=', DB::raw("'RJ'")))
-            ->leftJoin('rstxn_ugdhdrs as uh', fn($join) => $join->on('uh.rj_no', '=', 'sk.no_kunjungan')->on('sk.jalur', '=', DB::raw("'UGD'")))
-            ->leftJoin('rstxn_rihdrs as rih', fn($join) => $join->on('rih.rihdr_no', '=', 'sk.no_kunjungan')->on('sk.jalur', '=', DB::raw("'RI'")))
-            ->leftJoin('rsmst_pasiens as ps', 'ps.reg_no', '=', DB::raw('COALESCE(rh.reg_no, uh.reg_no, rih.reg_no)'))
-            ->select('sk.jalur', 'sk.no_kunjungan', 'sk.status_kirim', 'sk.pesan', 'sk.user_name', 'ps.reg_no', 'ps.reg_name', 'ps.sex', 'ps.address',
+        // Patokan daftar = transaksi berstatus Batal di kasir, langsung dari tabel transaksi (keputusan user 2026-12-30):
+        // yang belum pernah dikirim ke SATUSEHAT pun tetap tampil. Catatan kirim hanya menentukan sudah / belum selesai.
+        $query = DB::query()->fromSub($this->kunjunganBatalKasir(), 'kb')
+            ->leftJoin(StatusKirimSatuSehat::TABEL . ' as bl', fn($join) => $join->on('bl.jalur', '=', 'kb.jalur')->on('bl.no_kunjungan', '=', 'kb.no_kunjungan')
+                ->on('bl.langkah', '=', DB::raw("'" . LangkahBatalLayanan::NAMA . "'")))
+            ->leftJoin(StatusKirimSatuSehat::TABEL . ' as enc', fn($join) => $join->on('enc.jalur', '=', 'kb.jalur')->on('enc.no_kunjungan', '=', 'kb.no_kunjungan')
+                ->on('enc.langkah', '=', DB::raw("'encounter'")))
+            ->leftJoin('rsmst_pasiens as ps', 'ps.reg_no', '=', 'kb.reg_no')
+            ->select('kb.jalur', 'kb.no_kunjungan', 'ps.reg_no', 'ps.reg_name', 'ps.sex', 'ps.address',
+                DB::raw('COALESCE(bl.pesan, enc.pesan) as pesan'),
+                DB::raw('COALESCE(bl.user_name, enc.user_name) as user_name'),
+                DB::raw("CASE WHEN bl.jalur IS NOT NULL OR enc.pesan LIKE '%dibatalkan di SATUSEHAT (Task 99)%' THEN 1 ELSE 0 END as ada_pilihan_layanan"),
                 DB::raw("to_char(ps.birth_date,'dd/mm/yyyy') as birth_date"),
-                DB::raw("to_char(sk.waktu_terakhir, 'DD/MM/YYYY HH24:MI') as waktu_terakhir_str"),
-                DB::raw("to_char(COALESCE(rh.rj_date, uh.rj_date, rih.entry_date), 'DD/MM/YYYY HH24:MI') as tgl_kunjungan_str"))
-            // Patokan daftar = transaksi berstatus Batal di kasir; baris kirim hanya menentukan sudah / belum beres.
-            ->whereRaw("COALESCE(rh.rj_status, uh.rj_status, rih.ri_status) = 'F'");
-
-        if ($this->filterStatus === 'selesai') {
-            $query->where('sk.langkah', LangkahBatalLayanan::NAMA)->where('sk.status_kirim', StatusKirimSatuSehat::BERHASIL);
-        } else {
-            $query->where(function ($belumSelesai) {
-                $belumSelesai->where(fn($subQuery) => $subQuery->where('sk.langkah', LangkahBatalLayanan::NAMA)->where('sk.status_kirim', '<>', StatusKirimSatuSehat::BERHASIL))
-                    // Encounter dibatalkan sebelum menu ini ada (pesan "(Task 99)"; sejak menu ini "(Batal Layanan)"): layanan lainnya belum pernah dibereskan.
-                    ->orWhere(fn($subQuery) => $subQuery->where('sk.langkah', 'encounter')
-                        ->where('sk.pesan', 'like', '%dibatalkan di SATUSEHAT (Task 99)%')
-                        ->whereNotExists(fn($sudahAdaBatalLayanan) => $sudahAdaBatalLayanan->select(DB::raw(1))->from(StatusKirimSatuSehat::TABEL . ' as bl')
-                            ->whereColumn('bl.jalur', 'sk.jalur')->whereColumn('bl.no_kunjungan', 'sk.no_kunjungan')->where('bl.langkah', LangkahBatalLayanan::NAMA)));
-            });
-        }
-
-        if (in_array($this->filterJalur, ['RJ', 'UGD', 'RI'], true)) {
-            $query->where('sk.jalur', $this->filterJalur);
-        }
-        if ($rentangTanggalKunjungan = $this->rentangTanggalKunjungan()) {
-            [$awalKunjungan, $akhirKunjungan] = $rentangTanggalKunjungan;
-            $query->whereRaw("COALESCE(rh.rj_date, uh.rj_date, rih.entry_date) >= to_date(?, 'YYYY-MM-DD')", [$awalKunjungan->format('Y-m-d')])
-                ->whereRaw("COALESCE(rh.rj_date, uh.rj_date, rih.entry_date) < to_date(?, 'YYYY-MM-DD')", [$akhirKunjungan->format('Y-m-d')]);
-        }
+                DB::raw("to_char(COALESCE(bl.waktu_terakhir, enc.waktu_terakhir), 'DD/MM/YYYY HH24:MI') as waktu_terakhir_str"),
+                DB::raw("to_char(kb.tgl_kunjungan, 'DD/MM/YYYY HH24:MI') as tgl_kunjungan_str"))
+            // Selesai = Batal Layanan BERHASIL, atau tanpa baris itu bila hanya Encounter yang perlu dibatalkan / tidak ada yang dikirim.
+            // Encounter yang dibatalkan sebelum menu ini ada ("(Task 99)") belum selesai: layanan lainnya belum pernah dibereskan.
+            ->whereRaw("CASE WHEN bl.status_kirim = '" . StatusKirimSatuSehat::BERHASIL . "' THEN 1
+                WHEN bl.jalur IS NULL AND enc.status_kirim <> '" . StatusKirimSatuSehat::GAGAL . "' AND enc.pesan LIKE '%(Batal Layanan)%' THEN 1
+                ELSE 0 END = ?", [$this->filterStatus === 'selesai' ? 1 : 0]);
 
         if (filled(trim($this->searchKeyword))) {
             $keyword = '%' . mb_strtoupper(trim($this->searchKeyword)) . '%';
             $query->where(function ($subQuery) use ($keyword) {
                 $subQuery->whereRaw('UPPER(ps.reg_name) LIKE ?', [$keyword])
                     ->orWhereRaw('UPPER(ps.reg_no) LIKE ?', [$keyword])
-                    ->orWhereRaw('TO_CHAR(sk.no_kunjungan) LIKE ?', [$keyword]);
+                    ->orWhereRaw('TO_CHAR(kb.no_kunjungan) LIKE ?', [$keyword]);
             });
         }
 
         return [
-            'rows' => $query->orderByDesc('sk.waktu_terakhir')->paginate(25),
+            'rows' => $query->orderByDesc('kb.tgl_kunjungan')->orderByDesc('kb.no_kunjungan')->paginate(25)->through(fn(object $row) => $this->lengkapiKeadaanKunjungan($row)),
             'kartuLayananList' => $this->susunKartuLayanan($layananPerKunci),
             'encounterIdDibuka' => (string) ($dataKunjunganDibuka['satusehat']['encounterId'] ?? ''),
             'jumlahBelumDibatalkan' => $jumlahBelumDibatalkan,
@@ -446,7 +495,7 @@ new class extends Component {
 
 <div>
     <x-page-title title="Batal Layanan SATUSEHAT"
-        subtitle="Kunjungan batal yang layanannya masih tercatat di SATUSEHAT. Yang sudah selesai ada di Status: Sudah selesai." />
+        subtitle="Kunjungan RJ, UGD, dan RI yang sudah Batal di kasir. Yang sudah selesai ada di Status: Sudah selesai." />
 
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-800">
         <div class="flex flex-col flex-1 min-h-0 px-6 pt-2 pb-6">
@@ -501,16 +550,32 @@ new class extends Component {
                                         <div class="mt-1 font-semibold text-ink dark:text-gray-100">{{ $row->jalur }} {{ $row->no_kunjungan }}</div>
                                         <div class="text-muted dark:text-gray-400">{{ $row->tgl_kunjungan_str ?? '-' }}</div>
                                     </td>
-                                    <td class="px-4 py-3 align-top text-body dark:text-gray-300">{{ $row->pesan }}</td>
+                                    <td class="px-4 py-3 align-top text-body dark:text-gray-300">
+                                        <div>{{ $row->keadaan }}</div>
+                                        @if ($row->belum_dikirim)
+                                            <div class="mt-1 font-medium text-red-700 dark:text-red-400">Belum pernah dikirim ke SATUSEHAT (tidak ada No. Encounter).</div>
+                                        @endif
+                                        @if ($row->bpjs_belum_diterima !== '')
+                                            <div class="mt-1 font-medium text-red-700 dark:text-red-400">{{ $row->bpjs_belum_diterima }}</div>
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-3 align-top text-muted dark:text-gray-400">
-                                        <div>{{ $row->waktu_terakhir_str }}</div>
-                                        <div>{{ $row->user_name ?? 'Otomatis' }}</div>
+                                        <div>{{ $row->waktu_terakhir_str ?? '-' }}</div>
+                                        @if ($row->waktu_terakhir_str)
+                                            <div>{{ $row->user_name ?? 'Otomatis' }}</div>
+                                        @endif
                                     </td>
                                     <td class="px-4 py-3 text-center align-top">
                                         @if ($filterStatus === 'selesai')
                                             <x-secondary-button type="button" wire:click="buka('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, {{ \Illuminate\Support\Js::from((string) $row->reg_name) }})"><x-ikon nama="lihat" /> Lihat</x-secondary-button>
-                                        @else
+                                        @elseif ($row->sudah_batal_layanan && $row->ada_pilihan_layanan)
                                             <x-danger-button wire:click="buka('{{ $row->jalur }}', {{ (int) $row->no_kunjungan }}, {{ \Illuminate\Support\Js::from((string) $row->reg_name) }})"><x-ikon nama="lihat" /> Pilih Layanan</x-danger-button>
+                                        @endif
+                                        {{-- Belum Batal Layanan, atau perlu diulang (Encounter / BPJS belum diterima). Dialognya ada di host task-id-99 di bawah. --}}
+                                        @if (!$row->sudah_batal_layanan || $row->bpjs_belum_diterima !== '' || ($filterStatus !== 'selesai' && !$row->ada_pilihan_layanan))
+                                            @can(strtolower($row->jalur) . '.daftar.batalTaskId99')
+                                                <x-danger-button class="mt-1" x-on:click="$dispatch('task-id-batal-konfirmasi-{{ strtolower($row->jalur) }}', { no: {{ (int) $row->no_kunjungan }}, pesan: {{ \Illuminate\Support\Js::from($row->pesan_konfirmasi) }} })"><x-ikon nama="batalkan" /> Batal Layanan</x-danger-button>
+                                            @endcan
                                         @endif
                                     </td>
                                 </tr>
@@ -524,6 +589,17 @@ new class extends Component {
             </div>
         </div>
     </div>
+
+    {{-- Host aksi Batal Layanan per jalur, sama dengan yang dipakai titik-3 Daftar RJ / UGD / RI. --}}
+    @can('rj.daftar.batalTaskId99')
+        <livewire:pages::transaksi.rj.task-id-pelayanan.task-id-99 wire:key="batal-layanan-task-id-99-rj" />
+    @endcan
+    @can('ugd.daftar.batalTaskId99')
+        <livewire:pages::transaksi.ugd.task-id-pelayanan.task-id-99 wire:key="batal-layanan-task-id-99-ugd" />
+    @endcan
+    @can('ri.daftar.batalTaskId99')
+        <livewire:pages::transaksi.ri.task-id-pelayanan.task-id-99 wire:key="batal-layanan-task-id-99-ri" />
+    @endcan
 
     {{-- RINCIAN LAYANAN — bingkai baku Modul Dokumen (docs/modul-dokumen-ri-pattern.md §2a): header · display pasien · isi · footer --}}
     <x-modal name="batal-layanan-satu-sehat" size="full" height="full">

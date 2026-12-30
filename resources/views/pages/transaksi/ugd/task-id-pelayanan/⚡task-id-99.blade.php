@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Support\TaskIdAntrean;
+use App\Services\SatuSehat\BatalLayanan\LangkahBatalLayanan;
+use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\MesinKirim;
 use App\Services\SatuSehat\StatusKirimSatuSehat;
 
@@ -89,6 +91,11 @@ new class extends Component {
                 $this->dispatch('toast', type: 'success', message: 'Batal Layanan UGD tercatat.', title: 'Berhasil');
             } elseif (!$perluBatalSatuSehat) {
                 $this->dispatch('toast', type: 'info', message: "Batal Layanan sudah tercatat: {$dataUgd['taskIdPelayanan']['taskId99']}", title: 'Info');
+            }
+
+            // Belum pernah dikirim: dicatat supaya kunjungan ini pindah ke Sudah selesai di menu Batal Layanan SATUSEHAT.
+            if (!$perluBatalSatuSehat) {
+                StatusKirimSatuSehat::catat('UGD', (string) $this->rjNo, LangkahBatalLayanan::NAMA, HasilKirim::sukses('Belum pernah dikirim ke SATUSEHAT, tidak ada yang dibatalkan.'));
             }
 
             // SATUSEHAT: langsung, tanpa antrean, supaya petugas tahu hasilnya dan bisa mengulang (keputusan user 2026-12-30).

@@ -8,6 +8,8 @@ use Carbon\Carbon;
 use App\Http\Traits\BPJS\AntrianTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Support\TaskIdAntrean;
+use App\Services\SatuSehat\BatalLayanan\LangkahBatalLayanan;
+use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\Kirim\MesinKirim;
 use App\Services\SatuSehat\StatusKirimSatuSehat;
 
@@ -140,6 +142,11 @@ new class extends Component {
             if (!$perluLaporBpjs && !$perluBatalSatuSehat) {
                 $this->dispatch('toast', type: $sudahTercatat ? 'info' : 'success', title: $sudahTercatat ? 'Info' : 'Berhasil', message: $sudahTercatat
                     ? "Batal Layanan sudah tercatat: {$data['taskIdPelayanan']['taskId99']}" : 'Batal Layanan RJ tercatat.');
+            }
+
+            // Belum pernah dikirim: dicatat supaya kunjungan ini pindah ke Sudah selesai di menu Batal Layanan SATUSEHAT.
+            if (!$perluBatalSatuSehat) {
+                StatusKirimSatuSehat::catat('RJ', (string) $this->rjNo, LangkahBatalLayanan::NAMA, HasilKirim::sukses('Belum pernah dikirim ke SATUSEHAT, tidak ada yang dibatalkan.'));
             }
 
             // SATUSEHAT: langsung, tanpa antrean, supaya petugas tahu hasilnya dan bisa mengulang (keputusan user 2026-12-30).
