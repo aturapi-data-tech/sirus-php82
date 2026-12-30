@@ -173,7 +173,10 @@ class EdukasiRjTest extends TestCase
 
         $this->assertSame([], $this->kirim($entriDicabut, kirimManual: false));
         $this->assertArrayHasKey('e1|obat', $this->sumberData->tersimpan['edukasiIds']);
-        $this->assertFalse($this->langkah->keadaan($this->konteks($entriDicabut))->terkirim);
+        $keadaanKartu = $this->langkah->keadaan($this->konteks($entriDicabut));
+        $this->assertFalse($keadaanKartu->terkirim);
+        $this->assertTrue($keadaanKartu->perluUpdate);
+        $this->assertSame('Perlu dibatalkan', $keadaanKartu->teksBadge);
         $this->assertSame(1, $this->langkah->periksaPerubahan($this->konteks($entriDicabut))['jumlah']);
 
         $this->assertSame(['put /Procedure/PROC-2'], $this->kirim($entriDicabut));
@@ -182,6 +185,7 @@ class EdukasiRjTest extends TestCase
         $this->assertSame(['e1|penyakit' => 'PROC-1'], $this->sumberData->tersimpan['edukasiIds']);
         $this->assertSame('PROC-2', $this->sumberData->tersimpan['edukasiDibatalkan']['e1|obat']['idProcedure']);
         $this->assertTrue($this->langkah->keadaan($this->konteks($entriDicabut))->terkirim);
+        $this->assertFalse($this->langkah->keadaan($this->konteks($entriDicabut))->perluUpdate);
         $this->assertSame([], $this->kirim($entriDicabut));
         // Batal Layanan tidak menawarkan yang sudah dibatalkan.
         $this->assertSame(['Procedure/PROC-1'], array_keys(LayananTerkirim::daftar('RJ', $this->sumberData->tersimpan)));

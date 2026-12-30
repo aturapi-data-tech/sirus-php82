@@ -203,6 +203,9 @@ abstract class LangkahEdukasi extends LangkahKirim
             bisaDikirim: (bool) $konteks->satuSehat('encounterId'),
             labelTombol: $tuntas ? 'Terkirim' : 'Kirim',
             catatanList: $catatanList,
+            // Sama dengan laborat: masih ada yang harus dicabut → kartu kuning, bukan "Belum dikirim".
+            perluUpdate: $jumlahPerluBatal > 0,
+            teksBadge: $jumlahPerluBatal > 0 ? 'Perlu dibatalkan' : 'Perlu update',
         );
     }
 
