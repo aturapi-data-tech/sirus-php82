@@ -155,6 +155,7 @@ new class extends Component {
         [$dari, $sampai] = $this->rentangTanggal();
 
         $dasar = DB::table(StatusKirimSatuSehat::TABEL . ' as sk')
+            ->where('sk.langkah', '<>', StatusKirimSatuSehat::BATAL_ANTREAN_BPJS)
             ->where('sk.waktu_terakhir', '>=', $dari)
             ->where('sk.waktu_terakhir', '<', $sampai);
 

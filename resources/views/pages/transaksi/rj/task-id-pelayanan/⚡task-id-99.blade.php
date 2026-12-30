@@ -101,7 +101,9 @@ new class extends Component {
             // tetapi SATUSEHAT di bawah tetap jalan: bisa jadi klik sebelumnya hanya gagal di SATUSEHAT.
             $statusBatalBpjs = $data['taskIdPelayanan']['taskId99Status'] ?? '';
             $sudahDiterimaBpjs = $statusBatalBpjs == 200 || $statusBatalBpjs == 208;
-            $perluLaporBpjs = !$sudahDiterimaBpjs && $this->isPoliSpesialis($data['poliId'] ?? '');
+            $poliSpesialis = $this->isPoliSpesialis($data['poliId'] ?? '');
+            $perluLaporBpjs = !$sudahDiterimaBpjs && $poliSpesialis;
+            $hasilBatalBpjs = $sudahDiterimaBpjs ? HasilKirim::sudahTerkirim('Pembatalan antrean diterima BPJS.') : null;
             if ($perluLaporBpjs) {
                 $waktuTimestamp = Carbon::createFromFormat('d/m/Y H:i:s', $data['taskIdPelayanan']['taskId99'], config('app.timezone'))->timestamp * 1000;
 
@@ -113,7 +115,16 @@ new class extends Component {
                 $data['taskIdPelayanan']['taskId99Status'] = $code;
                 $kodeBpjs = $code;
 
-                $this->dispatch('toast', type: $isSuccess ? 'success' : 'error', message: "Batal Layanan BPJS: {$message}", title: $isSuccess ? 'Berhasil' : 'Gagal');
+                // Kode booking tidak dikenal BPJS = antreannya memang tidak ada di sana: dianggap beres, diulang pun jawabannya sama.
+                $antreanTidakTerdaftar = str_contains(mb_strtolower((string) $message), 'booking tidak ditemukan');
+                $hasilBatalBpjs = match (true) {
+                    $isSuccess => HasilKirim::sukses('Pembatalan antrean diterima BPJS.'),
+                    $antreanTidakTerdaftar => HasilKirim::sukses('Antrean tidak terdaftar di BPJS, tidak ada yang dibatalkan.'),
+                    default => HasilKirim::gagalSementara("Pembatalan antrean belum diterima BPJS (kode {$code}): {$message}"),
+                };
+
+                $this->dispatch('toast', type: $antreanTidakTerdaftar ? 'info' : ($isSuccess ? 'success' : 'error'), title: $antreanTidakTerdaftar ? 'Info' : ($isSuccess ? 'Berhasil' : 'Gagal'),
+                    message: $antreanTidakTerdaftar ? $hasilBatalBpjs->pesan : "Batal Layanan BPJS: {$message}");
             }
 
             // 9. Simpan ke DB — lock + patch hanya key taskIdPelayanan
@@ -137,6 +148,11 @@ new class extends Component {
                     TaskIdAntrean::keterangan(99, $existingData['taskIdPelayanan']['taskId99'] ?? '-', $kodeBpjs),
                 );
             });
+
+            // Balasan BPJS dicatat per kunjungan: menu Batal Layanan SATUSEHAT baru menganggap selesai bila BPJS dan SATUSEHAT beres.
+            if ($poliSpesialis && $hasilBatalBpjs) {
+                StatusKirimSatuSehat::catat('RJ', (string) $this->rjNo, StatusKirimSatuSehat::BATAL_ANTREAN_BPJS, $hasilBatalBpjs);
+            }
 
             $perluBatalSatuSehat = !empty($data['satusehat']) || StatusKirimSatuSehat::encounterPernahDicoba('RJ', (string) $this->rjNo);
             if (!$perluLaporBpjs && !$perluBatalSatuSehat) {

@@ -52,6 +52,12 @@ final class StatusKirimSatuSehat
 
     public const TABEL = 'rstxn_satusehat_kirims';
 
+    /**
+     * Baris balasan BPJS atas Task 99 (hanya RJ poli spesialis), ditulis task-id-99 RJ dan dibaca menu Batal Layanan
+     * SATUSEHAT. Bukan langkah kirim SATUSEHAT, jadi tidak ikut Monitoring Pengiriman.
+     */
+    public const BATAL_ANTREAN_BPJS = 'batal-antrean-bpjs';
+
     public const BERHASIL = 'BERHASIL';
     public const GAGAL = 'GAGAL';
     public const MENUNGGU = 'MENUNGGU';
