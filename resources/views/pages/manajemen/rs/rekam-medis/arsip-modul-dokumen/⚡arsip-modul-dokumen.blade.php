@@ -18,7 +18,7 @@ new class extends Component {
     private const MODUL_DOKUMEN = [
         'RJ' => [
             'generalConsentPasienRJ' => 'General Consent', 'informConsentPasienRJ' => 'Inform Consent',
-            'permintaanRawatInapRJ' => 'Permintaan Rawat Inap',
+            'permintaanRawatInapRJ' => 'Permintaan Rawat Inap', 'edukasiPasienTerintegrasiRJ' => 'Edukasi Terintegrasi',
             'pengkajianPreOpRJ' => 'Pengkajian Pre-Op', 'praAnestesiRJ' => 'Pra Anestesi', 'praInduksiRJ' => 'Pra Induksi',
             'surgicalSafetyChecklistRJ' => 'Surgical Safety Checklist', 'laporanOperasiRJ' => 'Laporan Operasi',
             'laporanAnestesiRJ' => 'Laporan Anestesi', 'pascaAnestesiRJ' => 'Pasca Anestesi', 'instruksiPascaBedahRJ' => 'Instruksi Pasca Bedah',

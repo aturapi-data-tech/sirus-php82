@@ -9,6 +9,7 @@ use App\Services\SatuSehat\Kirim\Rj\RencanaRawatRj;
 use App\Services\SatuSehat\Kirim\Rj\ChiefComplaintRj;
 use App\Services\SatuSehat\Kirim\Rj\ClinicalImpressionRj;
 use App\Services\SatuSehat\Kirim\Rj\ConditionRj;
+use App\Services\SatuSehat\Kirim\Rj\EdukasiRj;
 use App\Services\SatuSehat\Kirim\Rj\EncounterRj;
 use App\Services\SatuSehat\Kirim\Rj\EncounterSelesaiRj;
 use App\Services\SatuSehat\Kirim\Rj\HeadToToeRj;
@@ -141,6 +142,7 @@ final class DaftarLangkahKirim
         'prognosis' => PrognosisRj::class,
         'rencana-rawat' => RencanaRawatRj::class,
         'asuhan-keperawatan' => AsuhanKeperawatanRj::class,
+        'edukasi' => EdukasiRj::class,
         'rencana-tindak-lanjut' => RencanaTindakLanjutRj::class,
         'permintaan-rawat-inap' => PermintaanRawatInapRj::class,
         'kondisi-pulang' => KondisiPulangRj::class,

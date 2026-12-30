@@ -1,0 +1,105 @@
+<?php
+// Viewer read-only "Edukasi Terintegrasi" — display Rekam Medis RJ.
+// Lihat = preview HTML dokumen cetak (iframe) → isi persis tampilan Cetak PDF.
+
+use Livewire\Component;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
+use App\Http\Traits\Txn\Rj\EmrRJTrait;
+use App\Http\Traits\Dokumen\DokumenViewSupportTrait;
+use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
+use App\Support\TtdUser;
+
+new class extends Component {
+    use EmrRJTrait, MasterPasienTrait, DokumenViewSupportTrait;
+
+    public ?int $rjNo = null;
+    public array $list = [];
+    public ?array $selected = null;
+    public string $previewHtml = '';
+
+    private string $printView = 'pages.components.modul-dokumen.rj.edukasi-terintegrasi.cetak-edukasi-terintegrasi-rj-print';
+
+    // Label tujuan — satu sumber di App\Support\Options\EdukasiTerintegrasiOptions (diisi saat mount).
+    public array $tujuanLabels = [];
+
+    public function mount(?int $rjNo = null, array $entries = []): void
+    {
+        $this->rjNo = $rjNo ?: null;
+        $this->list = array_values($entries);
+        $this->navField = 'id';
+        $this->tujuanLabels = \App\Support\Options\EdukasiTerintegrasiOptions::tujuan();
+    }
+
+    public function lihat(string $id): void
+    {
+        $this->selected = collect($this->list)->firstWhere('id', $id) ?: null;
+        $data = $this->buatData($id);
+        if (!$data) {
+            return;
+        }
+        $this->previewHtml = $this->renderDokumenPreview($this->printView, $data);
+        $this->dispatch('open-modal', name: "view-edukasi-terintegrasi-rj-{$this->rjNo}");
+    }
+
+    public function cetak(string $id): mixed
+    {
+        $data = $this->buatData($id);
+        if (!$data) {
+            return null;
+        }
+        set_time_limit(300);
+        $pdf = Pdf::loadView($this->printView, ['data' => $data])->setPaper('A4');
+        return response()->streamDownload(fn() => print $pdf->output(), 'edukasi-terintegrasi-rj-' . ($data['regNo'] ?? $this->rjNo) . '.pdf');
+    }
+
+    private function buatData(string $id): ?array
+    {
+        $dataRJ = $this->rjNo ? ($this->findDataRJ($this->rjNo) ?: []) : [];
+        $entri = collect($dataRJ['edukasiPasienTerintegrasiRJ'] ?? [])->firstWhere('id', $id);
+        if (!$entri) {
+            $this->dispatch('toast', type: 'error', message: 'Data edukasi terintegrasi tidak ditemukan.');
+            return null;
+        }
+
+        $pasien = $this->pasienDokumen($dataRJ['regNo'] ?? '');
+        return array_merge($pasien, [
+            'dataRJ' => $dataRJ,
+            'entry' => $entri,
+            'identitasRs' => $this->identitasRsDokumen(),
+            'ttdPetugasPath' => TtdUser::pathBerkasDariKode($entri['form']['pemberiInformasi']['petugasCode'] ?? null),
+            'tglCetak' => Carbon::now(config('app.timezone'))->translatedFormat('d F Y'),
+        ]);
+    }
+
+    /** Judul entri = daftar tujuan edukasi (untuk baris list). */
+    public function judulTujuan(array $entri): string
+    {
+        $kunciList = (array) data_get($entri, 'form.tujuan.opsi', []);
+        $tujuan = collect($kunciList)
+            ->filter(fn($kunci) => is_scalar($kunci))
+            ->map(fn($kunci) => $this->tujuanLabels[$kunci] ?? $kunci)
+            ->filter()
+            ->implode(', ');
+        $lainnya = trim((string) data_get($entri, 'form.tujuan.lainnya', ''));
+        return trim($tujuan . ($lainnya ? ($tujuan ? ', ' : '') . $lainnya : ''));
+    }
+};
+?>
+
+<div>
+    <x-border-form title="Edukasi Terintegrasi">
+        @forelse (collect($list)->filter(fn($entri) => filled(data_get($entri, 'id')))->values() as $entri)
+            <x-rm.doc-list-row :id="data_get($entri, 'id')" :title="$this->judulTujuan($entri) ?: 'Edukasi Terintegrasi'"
+                :date="data_get($entri, 'form.tglEdukasi')"
+                :sub="!empty(data_get($entri, 'finalized')) && filled(data_get($entri, 'form.pemberiInformasi.petugasName')) ? 'Petugas: ' . data_get($entri, 'form.pemberiInformasi.petugasName') : 'Draft — belum TTD petugas'" />
+        @empty
+            <x-rm.doc-empty />
+        @endforelse
+    </x-border-form>
+
+    <x-rm.dokumen-view-modal name="view-edukasi-terintegrasi-rj-{{ $rjNo }}" title="Edukasi Terintegrasi"
+        :subtitle="$selected ? (data_get($selected, 'form.tglEdukasi') ?: null) : null"
+        :cetakId="data_get($selected, 'id')" :previewHtml="$previewHtml"
+        :navTotal="$this->navTotal()" :navPos="$this->navPos()" />
+</div>

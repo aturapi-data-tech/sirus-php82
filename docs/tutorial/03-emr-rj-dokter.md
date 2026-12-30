@@ -241,6 +241,7 @@ dikelompokkan; isi dokumen yang dipilih tampil di kanan.
 | **General Consent** | RM-02.01 | Persetujuan umum pasien (satu per kunjungan) |
 | **Inform Consent** | RM-02.02 | Persetujuan/penolakan tindakan: umum, operasi, anestesi, transfusi. Bisa lebih dari satu |
 | **Penundaan Pelayanan** | RM-02.05 | Pemberitahuan keterlambatan / penundaan layanan |
+| **Edukasi Terintegrasi** | RM-04.03 | Catatan edukasi pasien/keluarga oleh semua profesi. Bisa lebih dari satu. Sesudah **TTD Petugas & Kunci** terkirim ke SATUSEHAT, satu data per tujuan edukasi |
 | **Permintaan Rawat Inap** | RM-08.03 | Surat permintaan rawat inap, ditandatangani dokter dan pasien/keluarga |
 | **Pelayanan Bedah** | RM-05.01 – 05.08 | Kelompok berisi 8 formulir operasi (pra-anestesi, ceklis keselamatan, laporan operasi, dll.) |
 | **Berkas Scan Luar** | — | Unggah PDF/JPG/PNG dari luar SIRUS (maks. 10 MB, keterangan wajib) |

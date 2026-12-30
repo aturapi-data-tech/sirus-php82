@@ -215,7 +215,7 @@ Langkah yang tidak punya data (mis. pasien tanpa resep atau tanpa lab) memang ti
 |---|---|---|---|
 | Jenis kunjungan | Rawat jalan | Gawat darurat | Rawat inap |
 | Lokasi | UUID **poli** | **IGD** (tetap) | UUID **kamar**; pindah kamar ikut tercatat |
-| Kartu tambahan | (set dasar) | Kedatangan, Pemberian Obat, Perencanaan Pulang | **EpisodeOfCare**, Observasi Lanjutan, CPPT, Diet, Edukasi, Perencanaan Pulang |
+| Kartu tambahan | Edukasi | Kedatangan, Pemberian Obat, Perencanaan Pulang | **EpisodeOfCare**, Observasi Lanjutan, CPPT, Diet, Edukasi, Perencanaan Pulang |
 | Penutup | Encounter selesai → Resume | Encounter selesai → Resume | Encounter selesai → **Episode selesai** → Resume |
 
 Pada RI, CPPT dikirim sebagai catatan penilaian klinis per entri, dan Observasi Lanjutan mengirim pemberian obat &

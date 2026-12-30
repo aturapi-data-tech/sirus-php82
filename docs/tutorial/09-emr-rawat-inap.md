@@ -417,7 +417,7 @@ kunjungan. Angka di menu = jumlah entri (draft ikut dihitung).
 | **Permintaan Darah** (06.03) | RI | Permintaan transfusi. Multi | **Dokter** saja (Dokter/Admin) | Jenis darah |
 | **Reaksi Transfusi** (06.04) | UGD RI | Laporan tiap kantong darah selesai diberikan, dikembalikan ke Bank Darah. Multi | **Petugas** saja | Data kantong, 3 pemeriksaan identitas, demam sebelum transfusi |
 | **Case Manager (MPP)** (04.07 / 04.08) | RI | Form A skrining, Form B pelaksanaan MPP. Multi | **Petugas MPP** | Menunya hanya tampil bagi Perawat dan Admin |
-| **Edukasi Terintegrasi** (04.03) | RI | Catatan edukasi antar-PPA. Multi | Sasaran edukasi → **petugas** | Topik, nama & hubungan sasaran |
+| **Edukasi Terintegrasi** (04.03) | RJ RI | Catatan edukasi antar-PPA. Multi | Sasaran edukasi → **petugas** | Topik, nama & hubungan sasaran |
 | **Pindah Antar Ruang** (08.02) | RI | Serah terima antar ruang. Multi | **Pengirim** → **penerima** | Penerima tidak bisa TTD sebelum pengirim |
 | **Pelayanan Bedah** (05.01–05.08) | RJ UGD RI | 8 formulir operasi, lihat di bawah | Per formulir | — |
 | **VK / Kebidanan** | UGD RI | 12 formulir kebidanan & bayi baru lahir | **TTD Saya** (petugas) | Lihat di bawah |

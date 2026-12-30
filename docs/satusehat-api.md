@@ -515,9 +515,18 @@ radiologi bacaan & DR `conclusion` dari `hasil_bacaan`.
 
 Sengaja TIDAK dipasang untuk RJ: Goal (7/7b), status puasa (10.1), kehamilan & alergi kontras (11.1/11.2),
 RiskAssessment (14), permintaan/hasil tindakan (15a/15c), MedicationAdministration (19), diet (20),
-edukasi (21), rujukan (24, lewat BPJS SISRUTE), klaim, head-to-toe (data tak pernah diisi).
+rujukan (24, lewat BPJS SISRUTE), klaim, head-to-toe (data tak pernah diisi).
 Belum diputuskan: timing signa terstruktur, ACSN radiologi, kode order lab spesifik, bentuk sediaan selain
 tablet, Q0007 3.2–3.5 boolean vs coding, pembagian section riwayat di resume, `conclusion` lab.
+**Edukasi RJ (21, 2026-12-30):** langkah `edukasi` (`Kirim\Rj\EdukasiRj`) dari modul dokumen Edukasi Terintegrasi RJ
+(`edukasiPasienTerintegrasiRJ`, entri terkunci saja; yang menolak informasi tidak dikirim). SATU Procedure per TUJUAN:
+kategori 409073007, dua coding (SNOMED jenis + KPTL 10913). Kode: penyakit 84635008, obat 967006, nutrisi 61310001;
+tujuan lain belum punya kode yang pas di playbook → 311401005 Patient education. Id di `edukasiIds["{id entri}|{tujuan}"]`.
+Isi berubah → PUT; tujuan dicabut / entri dihapus → `entered-in-error` lewat kirim manual, id-nya pindah ke
+`edukasiDibatalkan`; dipilih lagi → PUT ke id lama itu. RI masih satu Procedure per entri (tujuan pertama).
+Terbukti di staging 2026-12-30: dua tujuan berkode sama (311401005) & berwaktu sama diterima (tidak kena 20002), PUT, `entered-in-error`,
+dan pemulihan `entered-in-error` → `completed` di id yang sama.
+
 **Section yang sumbernya kosong tidak dibuat** — jangan kirim `entry: []`
 (validator menolak elemen objek kosong, lihat §3 skill `satusehat-kirim`).
 

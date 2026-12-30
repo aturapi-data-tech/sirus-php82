@@ -38,6 +38,7 @@ final class LokasiIsianLangkah
         'prognosis' => 'EMR RJ → Perencanaan → Tindak Lanjut (Kondisi Pulang & Prognosis)',
         'rencana-rawat' => 'EMR RJ → Perencanaan → Terapi',
         'asuhan-keperawatan' => 'EMR RJ → Asuhan Keperawatan',
+        'edukasi' => 'Modul Dokumen RJ → Edukasi Terintegrasi',
         'rencana-tindak-lanjut' => 'EMR RJ → Perencanaan → Tindak Lanjut (SKDP)',
         'permintaan-rawat-inap' => 'Modul Dokumen RJ → Surat Permintaan Rawat Inap',
         'kondisi-pulang' => 'EMR RJ → Perencanaan → Tindak Lanjut (Kondisi Pulang & Prognosis)',

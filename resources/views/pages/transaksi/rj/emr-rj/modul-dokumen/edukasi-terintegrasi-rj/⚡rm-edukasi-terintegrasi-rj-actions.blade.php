@@ -1,0 +1,1580 @@
+<?php
+// resources/views/pages/transaksi/rj/emr-rj/modul-dokumen/edukasi-terintegrasi-rj/rm-edukasi-terintegrasi-rj-actions.blade.php
+
+use Livewire\Attributes\On;
+use Livewire\Component;
+use App\Http\Traits\Txn\Rj\EmrRJTrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
+use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
+use App\Http\Traits\Concerns\WithRenderVersioningTrait;
+use App\Http\Traits\Concerns\WithValidationToastTrait;
+use App\Support\Options\EdukasiTerintegrasiOptions;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
+use Carbon\Carbon;
+use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\TtdUser;
+use App\Support\TtdPasien;
+
+new class extends Component {
+    use EmrRJTrait, MasterPasienTrait, WithRenderVersioningTrait, WithValidationToastTrait;
+
+    public bool $isFormLocked = false;
+    public ?int $rjNo = null;
+    public ?string $regNo = null;
+    public bool $disabled = false;
+    /** IRISAN dokumen: cabang `edukasiPasienTerintegrasiRJ` + nama pasien untuk isian awal sasaran edukasi. */
+    public array $edukasiTerintegrasi = [];
+    public string $regName = '';
+
+    /** Dokumen dibaca sebagai variabel LOKAL; hanya irisan + regName yang disimpan. */
+    private function muatDariDokumen(array $data): void
+    {
+        $this->edukasiTerintegrasi = is_array($data['edukasiPasienTerintegrasiRJ'] ?? null) ? $data['edukasiPasienTerintegrasiRJ'] : [];
+        $this->regName = (string) ($data['regName'] ?? '');
+    }
+
+    // Signature dari <x-signature.signature-pad /> (TTD gambar pasien/keluarga)
+    public string $sasaranEdukasiSignature = '';
+
+    public array $form = [];
+
+    // Kunci entri yang sedang diedit (= id entri). null = membuat entri baru.
+    public ?string $editingKey = null;
+
+    /** Isi modal baru dirender sesudah dibuka, supaya membuka daftar dokumen tetap ringan. */
+    public bool $modalTerbuka = false;
+
+    // true = entri terkunci ditampilkan di form dalam mode read-only.
+    public bool $viewOnly = false;
+
+    // Daftar opsi (key => label) — satu sumber di App\Support\Options\EdukasiTerintegrasiOptions,
+    // diisi saat mount; dipakai render checkbox / radio + ringkasan riwayat.
+    public array $tujuanList = [];
+    public array $kebutuhanList = [];
+    public array $metodeList = [];
+    public array $prefList = [];
+    public array $hasilList = [];
+    public array $rujukList = [];
+    public array $hubunganOptions = [];
+
+    public array $renderVersions = [];
+    protected array $renderAreas = ['modal-edukasi-terintegrasi-rj'];
+
+    public function mount(?int $rjNo = null, bool $disabled = false): void
+    {
+        $this->rjNo  = $rjNo ?: null;
+        $this->disabled = $disabled;
+        $this->registerAreas(['modal-edukasi-terintegrasi-rj']);
+
+        $this->tujuanList      = EdukasiTerintegrasiOptions::tujuan();
+        $this->kebutuhanList   = EdukasiTerintegrasiOptions::kebutuhan();
+        $this->metodeList      = EdukasiTerintegrasiOptions::metode();
+        $this->prefList        = EdukasiTerintegrasiOptions::preferensi();
+        $this->hasilList       = EdukasiTerintegrasiOptions::hasil();
+        $this->rujukList       = EdukasiTerintegrasiOptions::rujuk();
+        $this->hubunganOptions = EdukasiTerintegrasiOptions::hubungan();
+
+        $this->form = $this->defaultForm();
+        $this->prefillHeader();
+
+        if ($this->rjNo) {
+            $data = $this->findDataRJ($this->rjNo);
+            if ($data) {
+                $this->muatDariDokumen($data);
+                $this->regNo = $data['regNo'] ?? null;
+                $this->form['sasaran']['nama'] = $data['regName'] ?? '';
+                $this->form['ttd']['pasienKeluargaNama'] = $data['regName'] ?? '';
+                $this->isFormLocked = $this->checkEmrRJStatus($this->rjNo) || $disabled;
+            }
+        }
+    }
+
+    public function openModal(): void
+    {
+        if (!$this->rjNo || $this->disabled || !$this->bacaUlangDokumen()) {
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menambah entri.');
+            return;
+        }
+
+        $this->resetFormEdukasi();
+        $this->bukaFormulir();
+    }
+
+    /** Daftar dibaca ulang dari DB: petugas lain bisa saja sudah menambah, mengubah, atau mengunci entri. */
+    private function bacaUlangDokumen(): bool
+    {
+        $data = $this->findDataRJ($this->rjNo);
+        if (!$data) {
+            $this->dispatch('toast', type: 'error', message: 'Data RJ tidak ditemukan.');
+            return false;
+        }
+        $this->muatDariDokumen($data);
+        $this->regNo = $data['regNo'] ?? $this->regNo;
+        $this->isFormLocked = $this->checkEmrRJStatus($this->rjNo) || $this->disabled;
+
+        return true;
+    }
+
+    /** Menampilkan modal dengan isi formulir yang sudah disiapkan (kosong, lanjutan draft, atau hanya lihat). */
+    private function bukaFormulir(): void
+    {
+        $this->modalTerbuka = true;
+        $this->dispatch('open-modal', name: "rm-edukasi-terintegrasi-rj-{$this->rjNo}");
+    }
+
+    /** Dipanggil sesudah simpan/kunci, peringatan "belum disimpan" & tombol Tutup; isian tersisa sengaja dibuang. */
+    public function closeModal(): void
+    {
+        $this->resetFormEdukasi();
+        $this->dispatch('edukasi-terintegrasi-rj-bersih');
+        $this->dispatch('close-modal', name: "rm-edukasi-terintegrasi-rj-{$this->rjNo}");
+    }
+
+    private function defaultForm(): array
+    {
+        return [
+            'tglEdukasi'       => '',
+            'pemberiInformasi' => ['petugasCode' => '', 'petugasName' => ''],
+
+            // Sasaran = PENERIMA edukasi; bisa berbeda dari penanda tangan (form.ttd.*).
+            'sasaran' => ['nama' => '', 'hubungan' => 'pasien'],
+
+            // Default MAU: penolakan adalah pengecualian, bukan keadaan normal.
+            // Bila false, isian 1–6 tidak ditampilkan & tidak divalidasi — cukup TTD
+            // sebagai bukti pasien/keluarga menolak menerima informasi.
+            'bersediaMenerimaInformasi' => true,
+
+            'tujuan'      => ['opsi' => [], 'lainnya' => ''],
+
+            'evaluasiAwal' => [
+                'literasi'              => null,
+                'motivasiBelajar'       => null,
+                'bahasa'                => '',
+                'tingkatPendidikan'     => '',
+                'hambatanEmosional'         => ['ada' => null, 'keterangan' => ''],
+                'keterbatasanFisikKognitif' => ['ada' => null, 'keterangan' => ''],
+                'nilaiKeyakinanBudaya'      => ['ada' => null, 'deskripsi' => ''],
+                'preferensiInformasi'       => ['opsi' => [], 'lainnya' => ''],
+            ],
+
+            'kebutuhan'   => ['opsi' => [], 'lainnya' => ''],
+            'materi'      => ['topik' => '', 'keterangan' => ''],
+            'metodeMedia' => ['opsi' => [], 'lainnya' => ''],
+
+            'hasil' => [
+                'paham'             => ['ya' => null, 'keterangan' => ''],
+                'mampuMengulang'    => ['ya' => null, 'keterangan' => ''],
+                'tunjukkanSkill'    => ['ya' => null, 'keterangan' => ''],
+                'sesuaiNilai'       => ['ya' => null, 'keterangan' => ''],
+                'perluEdukasiUlang' => ['ya' => null, 'keterangan' => ''],
+            ],
+
+            'tindakLanjut' => [
+                'edukasiLanjutanTanggal'    => '',
+                'edukasiLanjutanKeterangan' => '',
+                'dirujukKe'              => [],
+                // Default true = belum perlu tindak lanjut; toggle di UI dibalik jadi
+                // "Perlu tindak lanjut" (dicentang → false → field tanggal & rujukan tampil).
+                'tidakPerluTL'           => true,
+            ],
+
+            'ttd' => [
+                'pasienKeluargaNama' => '',
+                'pasienKeluargaHubungan' => 'pasien',
+                'pasienKeluargaTTD'  => '',
+            ],
+        ];
+    }
+
+    private function prefillHeader(): void
+    {
+        // Petugas TIDAK di-prefill — nama & kode distempel saat TTD Petugas & Kunci (ttdPetugas()).
+        if (empty($this->form['tglEdukasi'])) {
+            $this->form['tglEdukasi'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+        }
+    }
+
+    public function setTglEdukasi(): void
+    {
+        if ($this->isFormLocked || $this->viewOnly) {
+            return;
+        }
+        $this->form['tglEdukasi'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+    }
+
+    public function setEdukasiLanjutanToday(): void
+    {
+        if ($this->isFormLocked || $this->viewOnly) {
+            return;
+        }
+        $this->form['tindakLanjut']['edukasiLanjutanTanggal']
+            = Carbon::now(config('app.timezone'))->format('d/m/Y');
+    }
+
+    public function setSasaranSignature(string $dataUrl): void
+    {
+        if ($this->isFormLocked || $this->viewOnly) {
+            return;
+        }
+        $this->sasaranEdukasiSignature = TtdPasien::simpan($dataUrl, $this->regNo);   // gambar ke RSTXN_TTDS; di sini cukup referensi "TTD:<no>"
+        $this->incrementVersion('modal-edukasi-terintegrasi-rj');
+    }
+
+    public function clearSasaranSignature(): void
+    {
+        if ($this->isFormLocked || $this->viewOnly) {
+            return;
+        }
+        $this->sasaranEdukasiSignature = '';
+        $this->form['ttd']['pasienKeluargaTTD'] = '';
+        $this->incrementVersion('modal-edukasi-terintegrasi-rj');
+    }
+
+    /* ===============================
+     | HELPER — status & bentuk entri
+     =============================== */
+    // Entri dianggap FINAL/terkunci bila flag finalized true; entri lama (tanpa flag)
+    // yang sudah ada TTD gambar pasien dianggap final (kompatibilitas data lama).
+    public function entryIsFinal(array $entri): bool
+    {
+        return array_key_exists('finalized', $entri)
+            ? (bool) $entri['finalized']
+            : !empty(data_get($entri, 'form.ttd.pasienKeluargaTTD'));
+    }
+
+    // Susun array entri dari state form. Pertahankan created_at/created_by saat edit.
+    private function buildEntry(string $edukasiId, bool $finalized): array
+    {
+        $this->normalizeBooleansOnForm();
+
+        $form = $this->form;
+        if (!empty($this->sasaranEdukasiSignature)) {
+            $form['ttd']['pasienKeluargaTTD'] = $this->sasaranEdukasiSignature;
+        }
+
+        $existing = collect($this->edukasiTerintegrasi ?? [])->firstWhere('id', $edukasiId);
+        $createdAt = $existing['created_at'] ?? Carbon::now(config('app.timezone'))->format('Y-m-d H:i:s');
+        $createdBy = $existing['created_by'] ?? [
+            'code' => auth()->user()->myuser_code ?? '',
+            'name' => auth()->user()->myuser_name ?? '',
+        ];
+
+        return [
+            'id'         => $edukasiId,
+            'created_at' => $createdAt,
+            'created_by' => $createdBy,
+            'form'       => $form,
+            'finalized'  => $finalized,
+        ];
+    }
+
+    // Simpan entri (add/update by $edukasiId) dengan status $finalized. Dipakai draft & kunci.
+    private function persistEntry(string $edukasiId, bool $finalized, string $logVerb): void
+    {
+        $entry = $this->buildEntry($edukasiId, $finalized);
+
+        DB::transaction(function () use ($entry, $edukasiId, $logVerb) {
+            $this->lockRJRow($this->rjNo);
+
+            $fresh = $this->findDataRJ($this->rjNo);
+            if (empty($fresh)) {
+                throw new \RuntimeException('Data RJ tidak ditemukan, simpan dibatalkan.');
+            }
+            if (!isset($fresh['edukasiPasienTerintegrasiRJ']) || !is_array($fresh['edukasiPasienTerintegrasiRJ'])) {
+                $fresh['edukasiPasienTerintegrasiRJ'] = [];
+            }
+
+            $list = $fresh['edukasiPasienTerintegrasiRJ'];
+            $index = collect($list)->search(fn($entri) => ($entri['id'] ?? null) === $edukasiId);
+            if ($index === false) {
+                $list[] = $entry;
+            } else {
+                if ($this->entryIsFinal($list[$index])) {
+                    throw new \RuntimeException('Entri sudah terkunci, tidak dapat diubah.');
+                }
+                $list[$index] = $entry;
+            }
+            $fresh['edukasiPasienTerintegrasiRJ'] = array_values($list);
+
+            $this->updateJsonRJ((int) $this->rjNo, $fresh);
+            $this->muatDariDokumen($fresh);
+
+            $this->appendAdminLogRJ((int) $this->rjNo, $logVerb . ' Edukasi Terintegrasi — entri ' . ($entry['form']['tglEdukasi'] ?? '-'), 'MR');
+        });
+        $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
+    }
+
+    /* ===============================
+     | VALIDATION RULES (dipakai ttdPetugas)
+     =============================== */
+    protected function rules(): array
+    {
+        $rules = [
+            // HEADER
+            'form.tglEdukasi'                   => 'required|date_format:d/m/Y H:i:s',
+            'form.pemberiInformasi.petugasCode' => 'required|string|max:50',
+            'form.pemberiInformasi.petugasName' => 'required|string|max:250',
+            'form.sasaran.nama'                 => 'required|string|max:150',
+            'form.sasaran.hubungan'             => 'required|string|max:50',
+            'form.bersediaMenerimaInformasi'    => 'boolean',
+
+            // 1) Tujuan
+            'form.tujuan.opsi'    => 'nullable|array',
+            'form.tujuan.opsi.*'  => 'in:' . implode(',', array_keys(EdukasiTerintegrasiOptions::tujuan())),
+            'form.tujuan.lainnya' => 'nullable|string|max:200',
+
+            // 2) Evaluasi Awal
+            'form.evaluasiAwal.literasi'                              => 'nullable|in:Baik,Cukup,Kurang',
+            'form.evaluasiAwal.motivasiBelajar'                       => 'nullable|in:Tinggi,Sedang,Rendah',
+            'form.evaluasiAwal.bahasa'                                => 'nullable|string|max:100',
+            'form.evaluasiAwal.tingkatPendidikan'                     => 'nullable|string|max:100',
+            'form.evaluasiAwal.hambatanEmosional.ada'                 => 'nullable|boolean',
+            'form.evaluasiAwal.hambatanEmosional.keterangan'          => 'nullable|string|max:300',
+            'form.evaluasiAwal.keterbatasanFisikKognitif.ada'         => 'nullable|boolean',
+            'form.evaluasiAwal.keterbatasanFisikKognitif.keterangan'  => 'nullable|string|max:300',
+            'form.evaluasiAwal.nilaiKeyakinanBudaya.ada'              => 'nullable|boolean',
+            'form.evaluasiAwal.nilaiKeyakinanBudaya.deskripsi'        => 'nullable|string|max:500',
+            'form.evaluasiAwal.preferensiInformasi.opsi'              => 'nullable|array',
+            'form.evaluasiAwal.preferensiInformasi.opsi.*'            => 'in:' . implode(',', array_keys(EdukasiTerintegrasiOptions::preferensi())),
+            'form.evaluasiAwal.preferensiInformasi.lainnya'           => 'nullable|string|max:200',
+
+            // 3) Kebutuhan + materi/topik
+            'form.kebutuhan.opsi'    => 'nullable|array',
+            'form.kebutuhan.opsi.*'  => 'in:' . implode(',', array_keys(EdukasiTerintegrasiOptions::kebutuhan())),
+            'form.kebutuhan.lainnya' => 'nullable|string|max:200',
+            'form.materi.topik'      => 'required|string|max:150',
+            'form.materi.keterangan' => 'nullable|string|max:500',
+
+            // 4) Metode & Media
+            'form.metodeMedia.opsi'    => 'nullable|array',
+            'form.metodeMedia.opsi.*'  => 'in:' . implode(',', array_keys(EdukasiTerintegrasiOptions::metode())),
+            'form.metodeMedia.lainnya' => 'nullable|string|max:200',
+
+            // 5) Hasil
+            'form.hasil.*.ya'         => 'nullable|boolean',
+            'form.hasil.*.keterangan' => 'nullable|string|max:300',
+
+            // 6) Tindak Lanjut
+            'form.tindakLanjut.edukasiLanjutanTanggal'    => 'nullable|date_format:d/m/Y',
+            'form.tindakLanjut.edukasiLanjutanKeterangan' => 'nullable|string|max:200',
+            'form.tindakLanjut.dirujukKe'              => 'nullable|array',
+            'form.tindakLanjut.dirujukKe.*'            => 'string|max:50',
+            'form.tindakLanjut.tidakPerluTL'           => 'boolean',
+
+            // 7) TTD — gambar TTD ikut rules supaya error merah muncul di kolomnya
+            'form.ttd.pasienKeluargaNama'     => 'required|string|max:150',
+            'form.ttd.pasienKeluargaHubungan' => 'required|string|max:50',
+            'form.ttd.pasienKeluargaTTD'      => 'required|string',
+        ];
+
+        // Pasien/keluarga menolak menerima informasi → isian 1–6 disembunyikan,
+        // jadi tidak boleh ada yang wajib di sana. Materi/topik satu-satunya
+        // `required`, dan kewajiban turunan "lainnya" pun ikut dilepas — kalau
+        // tidak, centang yang sempat dibuat sebelum toggle dimatikan akan
+        // memblokir simpan lewat field yang sudah tak tampak di layar.
+        if ($this->bersediaEdukasi()) {
+            // Conditional: "lainnya" wajib diisi kalau di-check
+            if (in_array('lainnya', $this->form['tujuan']['opsi'] ?? [], true)) {
+                $rules['form.tujuan.lainnya'] = 'required|string|max:200';
+            }
+            if (in_array('lainnya', $this->form['kebutuhan']['opsi'] ?? [], true)) {
+                $rules['form.kebutuhan.lainnya'] = 'required|string|max:200';
+            }
+            if (in_array('lainnya', $this->form['metodeMedia']['opsi'] ?? [], true)) {
+                $rules['form.metodeMedia.lainnya'] = 'required|string|max:200';
+            }
+            if (in_array('lainnya', $this->form['evaluasiAwal']['preferensiInformasi']['opsi'] ?? [], true)) {
+                $rules['form.evaluasiAwal.preferensiInformasi.lainnya'] = 'required|string|max:200';
+            }
+        } else {
+            $rules['form.materi.topik'] = 'nullable|string|max:150';
+        }
+
+        return $rules;
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'max.string'  => ':attribute maksimal :max karakter.',
+            'form.tglEdukasi.required' => ':attribute wajib diisi.',
+            'form.tglEdukasi.date_format' => 'Format :attribute tidak sesuai (harus :format).',
+            'form.pemberiInformasi.petugasCode.required' => ':attribute wajib diisi.',
+            'form.pemberiInformasi.petugasCode.string' => ':attribute harus berupa teks.',
+            'form.pemberiInformasi.petugasCode.max' => ':attribute maksimal :max karakter.',
+            'form.pemberiInformasi.petugasName.required' => ':attribute wajib diisi.',
+            'form.pemberiInformasi.petugasName.string' => ':attribute harus berupa teks.',
+            'form.pemberiInformasi.petugasName.max' => ':attribute maksimal :max karakter.',
+            'form.sasaran.nama.required' => ':attribute wajib diisi.',
+            'form.sasaran.nama.string' => ':attribute harus berupa teks.',
+            'form.sasaran.nama.max' => ':attribute maksimal :max karakter.',
+            'form.sasaran.hubungan.required' => ':attribute wajib diisi.',
+            'form.sasaran.hubungan.string' => ':attribute harus berupa teks.',
+            'form.sasaran.hubungan.max' => ':attribute maksimal :max karakter.',
+            'form.tujuan.lainnya.required' => ':attribute wajib diisi.',
+            'form.tujuan.lainnya.string' => ':attribute harus berupa teks.',
+            'form.tujuan.lainnya.max' => ':attribute maksimal :max karakter.',
+            'form.evaluasiAwal.preferensiInformasi.lainnya.required' => ':attribute wajib diisi.',
+            'form.evaluasiAwal.preferensiInformasi.lainnya.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.preferensiInformasi.lainnya.max' => ':attribute maksimal :max karakter.',
+            'form.kebutuhan.lainnya.required' => ':attribute wajib diisi.',
+            'form.kebutuhan.lainnya.string' => ':attribute harus berupa teks.',
+            'form.kebutuhan.lainnya.max' => ':attribute maksimal :max karakter.',
+            'form.materi.topik.required' => ':attribute wajib diisi.',
+            'form.materi.topik.string' => ':attribute harus berupa teks.',
+            'form.materi.topik.max' => ':attribute maksimal :max karakter.',
+            'form.metodeMedia.lainnya.required' => ':attribute wajib diisi.',
+            'form.metodeMedia.lainnya.string' => ':attribute harus berupa teks.',
+            'form.metodeMedia.lainnya.max' => ':attribute maksimal :max karakter.',
+            'form.ttd.pasienKeluargaNama.required' => ':attribute wajib diisi.',
+            'form.ttd.pasienKeluargaNama.string' => ':attribute harus berupa teks.',
+            'form.ttd.pasienKeluargaNama.max' => ':attribute maksimal :max karakter.',
+            'form.ttd.pasienKeluargaHubungan.required' => ':attribute wajib diisi.',
+            'form.ttd.pasienKeluargaHubungan.string' => ':attribute harus berupa teks.',
+            'form.ttd.pasienKeluargaHubungan.max' => ':attribute maksimal :max karakter.',
+            'form.ttd.pasienKeluargaTTD.required' => ':attribute wajib diisi.',
+            'form.ttd.pasienKeluargaTTD.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.bahasa.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.bahasa.max' => ':attribute maksimal :max karakter.',
+            'form.evaluasiAwal.tingkatPendidikan.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.tingkatPendidikan.max' => ':attribute maksimal :max karakter.',
+            'form.evaluasiAwal.hambatanEmosional.keterangan.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.hambatanEmosional.keterangan.max' => ':attribute maksimal :max karakter.',
+            'form.evaluasiAwal.keterbatasanFisikKognitif.keterangan.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.keterbatasanFisikKognitif.keterangan.max' => ':attribute maksimal :max karakter.',
+            'form.evaluasiAwal.nilaiKeyakinanBudaya.deskripsi.string' => ':attribute harus berupa teks.',
+            'form.evaluasiAwal.nilaiKeyakinanBudaya.deskripsi.max' => ':attribute maksimal :max karakter.',
+            'form.materi.keterangan.string' => ':attribute harus berupa teks.',
+            'form.materi.keterangan.max' => ':attribute maksimal :max karakter.',
+            'form.hasil.*.keterangan.string' => ':attribute harus berupa teks.',
+            'form.hasil.*.keterangan.max' => ':attribute maksimal :max karakter.',
+            'form.tindakLanjut.edukasiLanjutanKeterangan.string' => ':attribute harus berupa teks.',
+            'form.tindakLanjut.edukasiLanjutanKeterangan.max' => ':attribute maksimal :max karakter.',
+            'form.tindakLanjut.dirujukKe.*.string' => ':attribute harus berupa teks.',
+            'form.tindakLanjut.dirujukKe.*.max' => ':attribute maksimal :max karakter.',
+            'form.tujuan.opsi.array' => ':attribute harus berupa daftar.',
+            'form.evaluasiAwal.preferensiInformasi.opsi.array' => ':attribute harus berupa daftar.',
+            'form.kebutuhan.opsi.array' => ':attribute harus berupa daftar.',
+            'form.metodeMedia.opsi.array' => ':attribute harus berupa daftar.',
+            'form.tindakLanjut.dirujukKe.array' => ':attribute harus berupa daftar.',
+            'form.bersediaMenerimaInformasi.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.evaluasiAwal.hambatanEmosional.ada.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.evaluasiAwal.keterbatasanFisikKognitif.ada.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.evaluasiAwal.nilaiKeyakinanBudaya.ada.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.hasil.*.ya.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.tindakLanjut.tidakPerluTL.boolean' => ':attribute harus bernilai ya/tidak.',
+            'form.tujuan.opsi.*.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.evaluasiAwal.literasi.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.evaluasiAwal.motivasiBelajar.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.evaluasiAwal.preferensiInformasi.opsi.*.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.kebutuhan.opsi.*.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.metodeMedia.opsi.*.in' => ':attribute berisi nilai yang tidak valid.',
+            'form.tindakLanjut.edukasiLanjutanTanggal.date_format' => 'Format :attribute tidak sesuai (harus :format).',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'form.tglEdukasi'                   => 'Tanggal edukasi',
+            'form.pemberiInformasi.petugasCode' => 'Kode petugas',
+            'form.pemberiInformasi.petugasName' => 'Nama petugas',
+            'form.tujuan.lainnya'               => 'Tujuan (lainnya)',
+            'form.kebutuhan.lainnya'            => 'Kebutuhan (lainnya)',
+            'form.materi.topik'                 => 'Materi / topik edukasi',
+            'form.materi.keterangan'            => 'Keterangan edukasi',
+            'form.metodeMedia.lainnya'          => 'Metode/media (lainnya)',
+            'form.evaluasiAwal.preferensiInformasi.lainnya' => 'Preferensi (lainnya)',
+            'form.sasaran.nama'                 => 'Sasaran edukasi (nama penerima)',
+            'form.sasaran.hubungan'             => 'Hubungan sasaran dengan pasien',
+            'form.ttd.pasienKeluargaNama'       => 'Nama penanda tangan',
+            'form.ttd.pasienKeluargaHubungan'   => 'Hubungan penanda tangan dengan pasien',
+            'form.ttd.pasienKeluargaTTD'        => 'TTD pasien/keluarga',
+            'form.tujuan.opsi.*' => 'Tujuan edukasi',
+            'form.evaluasiAwal.literasi' => 'Literasi',
+            'form.evaluasiAwal.motivasiBelajar' => 'Motivasi belajar',
+            'form.evaluasiAwal.bahasa' => 'Bahasa',
+            'form.evaluasiAwal.tingkatPendidikan' => 'Tingkat pendidikan',
+            'form.evaluasiAwal.hambatanEmosional.keterangan' => 'Keterangan',
+            'form.evaluasiAwal.keterbatasanFisikKognitif.keterangan' => 'Keterangan',
+            'form.evaluasiAwal.nilaiKeyakinanBudaya.deskripsi' => 'Keterangan',
+            'form.evaluasiAwal.preferensiInformasi.opsi.*' => 'Preferensi informasi',
+            'form.kebutuhan.opsi.*' => 'Kebutuhan edukasi',
+            'form.metodeMedia.opsi.*' => 'Metode/media edukasi',
+            'form.hasil.*.keterangan' => 'Keterangan',
+            'form.tindakLanjut.edukasiLanjutanTanggal' => 'Tanggal edukasi lanjutan',
+            'form.tindakLanjut.edukasiLanjutanKeterangan' => 'Keterangan edukasi lanjutan',
+            'form.tindakLanjut.dirujukKe.*' => 'Tujuan rujukan',
+        ];
+    }
+
+    /* ===============================
+     | SIMPAN DRAFT (nyicil, tanpa validasi lengkap)
+     =============================== */
+    #[On('simpan-edukasi-terintegrasi-rj')]
+    public function saveDraft(): void
+    {
+        if ($this->isFormLocked || $this->viewOnly) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menyimpan.');
+            return;
+        }
+
+        if (empty($this->form['tglEdukasi'])) {
+            $this->form['tglEdukasi'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+        }
+
+        // Draft = belum ditandatangani petugas; stempel hanya diberikan oleh ttdPetugas() saat kunci.
+        $this->form['pemberiInformasi'] = ['petugasCode' => '', 'petugasName' => ''];
+
+        $edukasiId = $this->editingKey ?: (string) Str::uuid();
+
+        try {
+            $this->persistEntry($edukasiId, false, 'Simpan draft');
+            $this->closeModal();
+            $this->dispatch('toast', type: 'success', message: 'Draft tersimpan — klik Lanjutkan Pengisian di kartu untuk meneruskan.');
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal menyimpan draft: ' . $e->getMessage());
+        }
+    }
+
+    /* ===============================
+     | TTD PETUGAS & KUNCI = FINALIZE
+     | Stempel nama+kode petugas (user login) → validasi lengkap → kunci entri.
+     | Aksi TERAKHIR — tidak ada tombol "Simpan & Kunci" terpisah (aturan modul dokumen).
+     =============================== */
+    public function ttdPetugas(): void
+    {
+        if ($this->isFormLocked || $this->viewOnly) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menyimpan.');
+            return;
+        }
+
+        if (empty($this->form['tglEdukasi'])) {
+            $this->form['tglEdukasi'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+        }
+
+        // Sinkron TTD pad → form; kewajibannya dicek di rules (bukan guard manual)
+        // supaya error merah tampil di kolom TTD (feedback_guard_before_validate_hides_red).
+        if (!empty($this->sasaranEdukasiSignature)) {
+            $this->form['ttd']['pasienKeluargaTTD'] = $this->sasaranEdukasiSignature;
+        }
+
+        // Stempel TTD petugas = user login. Rules mewajibkan petugasCode/Name, jadi stempel
+        // harus ada SEBELUM validasi — tetapi bila validasi gagal, stempel WAJIB dicabut lagi.
+        // Kalau tidak: form menyimpan stempel tanpa finalized, tombol "TTD Petugas & Kunci"
+        // hilang (komponen menganggap sudah TTD), dan "Simpan Draft" menyimpan entri yang
+        // tampak bertanda tangan tetapi berstatus Draft (laporan user 2026-09-08).
+        $stempelSebelumnya = $this->form['pemberiInformasi'];
+        $this->form['pemberiInformasi']['petugasName'] = auth()->user()->myuser_name ?? '';
+        $this->form['pemberiInformasi']['petugasCode'] = auth()->user()->myuser_code ?? '';
+
+        $this->normalizeBooleansOnForm();
+
+        try {
+            $this->validateWithToast();
+        } catch (ValidationException $exception) {
+            $this->form['pemberiInformasi'] = $stempelSebelumnya;
+            throw $exception;
+        }
+
+        $edukasiId = $this->editingKey ?: (string) Str::uuid();
+
+        try {
+            $this->persistEntry($edukasiId, true, 'Kunci (TTD)');
+            $this->closeModal();
+            $this->dispatch('toast', type: 'success', message: 'Edukasi ditandatangani & terkunci.');
+
+            $this->jadwalkanKirimEdukasiSatuSehat();
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal mengunci: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Entri dikunci / dihapus → langkah `edukasi` SATUSEHAT masuk antrean. Hanya bila Encounter sudah ada; sebelum itu
+     * edukasi ikut pemicu TTD Dokter. Antrean tidak membatalkan apa pun: entri terhapus yang sudah terkirim ditandai
+     * "perlu dibatalkan" di kartu, dibatalkan lewat tombol Kirim.
+     */
+    private function jadwalkanKirimEdukasiSatuSehat(): void
+    {
+        if (empty($this->findDataRJ($this->rjNo)['satusehat']['encounterId'] ?? '')) {
+            return;
+        }
+        if (!AntreanSatuSehat::jadwalkanKirimRj((string) $this->rjNo, 'edukasi', 60)) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis Edukasi ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
+        }
+    }
+
+    /* ===============================
+     | BUKA KUNCI (unlock) — Gate rj.dokumen.bukaKunci.
+     | Mencabut kunci + TTD PETUGAS saja; TTD pasien/keluarga DIPERTAHANKAN,
+     | entri kembali jadi draft untuk dikoreksi lalu dikunci ulang oleh petugas.
+     =============================== */
+    public function bukaKunci(string $edukasiId): void
+    {
+        if (!auth()->user()?->can('rj.dokumen.bukaKunci')) {
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berwenang membuka kunci.');
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, kunci tidak dapat dibuka.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($edukasiId) {
+                $this->lockRJRow($this->rjNo);
+
+                $fresh = $this->findDataRJ($this->rjNo) ?: [];
+                $list = $fresh['edukasiPasienTerintegrasiRJ'] ?? [];
+                $index = collect($list)->search(fn($entri) => ($entri['id'] ?? null) === $edukasiId);
+                if ($index === false) {
+                    throw new \RuntimeException('Entri tidak ditemukan.');
+                }
+
+                // Cabut kunci + TTD petugas; TTD pasien/keluarga tetap.
+                $list[$index]['finalized'] = false;
+                $list[$index]['form']['pemberiInformasi']['petugasName'] = '';
+                $list[$index]['form']['pemberiInformasi']['petugasCode'] = '';
+
+                $fresh['edukasiPasienTerintegrasiRJ'] = array_values($list);
+                $this->updateJsonRJ((int) $this->rjNo, $fresh);
+                $this->muatDariDokumen($fresh);
+
+                $this->appendAdminLogRJ(
+                    (int) $this->rjNo,
+                    'Buka kunci Edukasi Terintegrasi — entri ' . ($list[$index]['form']['tglEdukasi'] ?? $edukasiId)
+                        . ' (oleh ' . (auth()->user()->myuser_name ?? auth()->user()->name ?? '-') . ')',
+                    'MR',
+                );
+            });
+
+            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
+            $this->incrementVersion('modal-edukasi-terintegrasi-rj');
+            $this->dispatch('toast', type: 'success', message: 'Kunci dibuka — entri kembali draft & TTD petugas dicabut. Silakan koreksi lalu kunci ulang.');
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal membuka kunci: ' . $e->getMessage());
+        }
+    }
+
+    /* ===============================
+     | EDIT / LIHAT / BATAL
+     =============================== */
+    private function hydrateFormFromEntry(array $entri): void
+    {
+        // array_replace_recursive menjaga agar key nested yang kosong di entri tetap ada
+        $this->form = array_replace_recursive($this->defaultForm(), $entri['form'] ?? []);
+        if (!$this->entryIsFinal($entri)) {
+            // Draft tidak boleh membawa stempel petugas.
+            $this->form['pemberiInformasi'] = ['petugasCode' => '', 'petugasName' => ''];
+        }
+        $this->sasaranEdukasiSignature = (string) data_get($entri, 'form.ttd.pasienKeluargaTTD', '');
+        $this->editingKey = $entri['id'] ?? null;
+        $this->resetValidation();
+        $this->incrementVersion('modal-edukasi-terintegrasi-rj');
+    }
+
+    public function editEntry(string $edukasiId): void
+    {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only.');
+            return;
+        }
+        $entri = collect($this->edukasiTerintegrasi ?? [])->firstWhere('id', $edukasiId);
+        if (!$entri) {
+            $this->dispatch('toast', type: 'error', message: 'Entri tidak ditemukan.');
+            return;
+        }
+        if ($this->entryIsFinal($entri)) {
+            $this->dispatch('toast', type: 'warning', message: 'Entri sudah terkunci, tidak dapat diedit.');
+            return;
+        }
+
+        $this->viewOnly = false;
+        $this->hydrateFormFromEntry($entri);
+        $this->dispatch('toast', type: 'info', message: 'Draft dimuat untuk dilanjutkan.');
+        $this->bukaFormulir();
+    }
+
+    public function viewEntry(string $edukasiId): void
+    {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
+        $entri = collect($this->edukasiTerintegrasi ?? [])->firstWhere('id', $edukasiId);
+        if (!$entri) {
+            $this->dispatch('toast', type: 'error', message: 'Entri tidak ditemukan.');
+            return;
+        }
+
+        $this->viewOnly = true;
+        $this->hydrateFormFromEntry($entri);
+        $this->dispatch('toast', type: 'info', message: 'Menampilkan entri terkunci (hanya lihat).');
+        $this->bukaFormulir();
+    }
+
+    public function removeEdukasiTerintegrasiById(string $edukasiId): void
+    {
+        if (!auth()->user()?->can('rj.dokumen.hapus')) {
+            $this->dispatch('toast', type: 'error', message: 'Anda tidak berwenang menghapus entri.');
+            return;
+        }
+        if ($this->isFormLocked) {
+            $this->dispatch('toast', type: 'error', message: 'Form read-only, tidak dapat menghapus.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($edukasiId) {
+                $this->lockRJRow($this->rjNo);
+
+                $fresh = $this->findDataRJ($this->rjNo) ?? [];
+                $list  = $fresh['edukasiPasienTerintegrasiRJ'] ?? [];
+
+                $deletedRow = collect($list)->firstWhere('id', $edukasiId);
+                $newList = array_values(array_filter($list, fn($entri) => ($entri['id'] ?? null) !== $edukasiId));
+                if (count($newList) === count($list)) {
+                    throw new \RuntimeException('Data tidak ditemukan atau sudah dihapus.');
+                }
+
+                $fresh['edukasiPasienTerintegrasiRJ'] = $newList;
+                $this->updateJsonRJ((int) $this->rjNo, $fresh);
+                $this->muatDariDokumen($fresh);
+
+                $this->appendAdminLogRJ((int) $this->rjNo, 'Hapus Edukasi Terintegrasi — entri ' . ($deletedRow['form']['tglEdukasi'] ?? '-'), 'MR');
+            });
+            $this->dispatch('refresh-modul-dokumen-rj-data', rjNo: $this->rjNo);
+
+            // bila entri yang dihapus sedang dibuka di form, kosongkan form
+            if ($this->editingKey === $edukasiId) {
+                $this->resetFormEdukasi();
+            }
+            $this->afterSave('Data edukasi berhasil dihapus.');
+            $this->jadwalkanKirimEdukasiSatuSehat();
+        } catch (\RuntimeException $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal: ' . $e->getMessage());
+        }
+    }
+
+    public function cetak(string $edukasiId)
+    {
+        if (!$this->bacaUlangDokumen()) {
+            return;
+        }
+        $list = $this->edukasiTerintegrasi ?? [];
+        $entry = collect($list)->firstWhere('id', $edukasiId);
+        if (!$entry) {
+            $this->dispatch('toast', type: 'error', message: 'Data edukasi tidak ditemukan.');
+            return;
+        }
+
+        try {
+            $identitasRs = DB::table('rsmst_identitases')->select('int_name', 'int_phone1', 'int_phone2', 'int_fax', 'int_address', 'int_city')->first();
+            $pasienData = $this->findDataMasterPasien($this->regNo ?? '');
+            $pasien = $pasienData['pasien'] ?? [];
+
+            if (!empty($pasien['tglLahir'])) {
+                try {
+                    $pasien['thn'] = Carbon::createFromFormat('d/m/Y', $pasien['tglLahir'])->diff(Carbon::now(config('app.timezone')))->format('%y Thn, %m Bln %d Hr');
+                } catch (\Throwable) {
+                    $pasien['thn'] = '-';
+                }
+            }
+
+            $data = array_merge($pasien, [
+                'dataRJ' => $this->findDataRJ($this->rjNo) ?: [],
+                'entry' => $entry,
+                'identitasRs' => $identitasRs,
+                // Hanya kode penanda tangan; draft (belum TTD petugas) tercetak tanpa gambar TTD.
+                'ttdPetugasPath' => TtdUser::pathBerkasDariKode($entry['form']['pemberiInformasi']['petugasCode'] ?? null),
+                'tglCetak' => Carbon::now(config('app.timezone'))->translatedFormat('d F Y'),
+            ]);
+
+            set_time_limit(300);
+
+            $pdf = Pdf::loadView('pages.components.modul-dokumen.rj.edukasi-terintegrasi.cetak-edukasi-terintegrasi-rj-print', ['data' => $data])->setPaper('A4');
+
+            $this->dispatch('toast', type: 'success', message: 'Berhasil mencetak Edukasi Terintegrasi.');
+            return response()->streamDownload(fn() => print $pdf->output(), 'edukasi-terintegrasi-rj-' . ($pasien['regNo'] ?? $this->rjNo) . '.pdf');
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: 'Gagal cetak: ' . $e->getMessage());
+        }
+    }
+
+    /** Pasien/keluarga bersedia menerima informasi? Key tidak ada = BERSEDIA. */
+    public function bersediaEdukasi(): bool
+    {
+        return filter_var($this->form['bersediaMenerimaInformasi'] ?? true, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    public function toggleBersediaEdukasi(): void
+    {
+        if ($this->isFormLocked || $this->viewOnly) {
+            return;
+        }
+        $this->form['bersediaMenerimaInformasi'] = !$this->bersediaEdukasi();
+    }
+
+    // Toggle "Perlu tindak lanjut" (kebalikan flag tersimpan tidakPerluTL —
+    // key JSON dipertahankan supaya cetak/riwayat/data lama tidak berubah makna).
+    public function togglePerluTindakLanjut(): void
+    {
+        if ($this->isFormLocked || $this->viewOnly) {
+            return;
+        }
+        $this->form['tindakLanjut']['tidakPerluTL'] = !filter_var($this->form['tindakLanjut']['tidakPerluTL'] ?? true, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    // Checklist Kebutuhan Edukasi difilter mengikuti Tujuan Edukasi terpilih
+    // (tanpa tujuan = semua opsi; yang sudah dicentang selalu ikut tampil).
+    public function kebutuhanTampil(): array
+    {
+        return EdukasiTerintegrasiOptions::kebutuhanTampil(
+            (array) ($this->form['tujuan']['opsi'] ?? []),
+            (array) ($this->form['kebutuhan']['opsi'] ?? []),
+        );
+    }
+
+    /**
+     * Toggle membership di array multi-pilih (untuk x-toggle group).
+     * $fullPath: path lengkap mulai dari property root, mis. "form.tujuan.opsi".
+     */
+    public function toggleArrayOpt(string $fullPath, string $opt): void
+    {
+        if ($this->isFormLocked || $this->viewOnly) {
+            return;
+        }
+        $current = (array) data_get($this, $fullPath, []);
+        if (in_array($opt, $current, true)) {
+            $current = array_values(array_filter($current, fn($nilai) => $nilai !== $opt));
+        } else {
+            $current[] = $opt;
+        }
+        data_set($this, $fullPath, $current);
+    }
+
+    public function resetFormEdukasi(): void
+    {
+        $this->form = $this->defaultForm();
+        $this->form['sasaran']['nama'] = $this->regName;
+        $this->form['ttd']['pasienKeluargaNama'] = $this->regName;
+        $this->prefillHeader();
+        $this->sasaranEdukasiSignature = '';
+        $this->editingKey = null;
+        $this->viewOnly = false;
+        $this->resetValidation();
+        $this->incrementVersion('modal-edukasi-terintegrasi-rj');
+    }
+
+    private function afterSave(string $msg): void
+    {
+        $this->incrementVersion('modal-edukasi-terintegrasi-rj');
+        $this->dispatch('toast', type: 'success', message: $msg);
+    }
+
+    private function normalizeBooleansOnForm(): void
+    {
+        $formData = &$this->form;
+
+        foreach (['hambatanEmosional', 'keterbatasanFisikKognitif', 'nilaiKeyakinanBudaya'] as $key) {
+            // Yang belum dijawab dibiarkan kosong: filter_var(null) menghasilkan false, jadinya tersimpan "Tidak".
+            if (filled($formData['evaluasiAwal'][$key]['ada'] ?? null)) {
+                $formData['evaluasiAwal'][$key]['ada'] = filter_var(
+                    $formData['evaluasiAwal'][$key]['ada'],
+                    FILTER_VALIDATE_BOOLEAN,
+                    FILTER_NULL_ON_FAILURE
+                );
+            }
+        }
+
+        if (isset($formData['hasil'])) {
+            foreach ($formData['hasil'] as &$hasilItem) {
+                if (filled($hasilItem['ya'] ?? null)) {
+                    $hasilItem['ya'] = filter_var($hasilItem['ya'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                }
+            }
+            unset($hasilItem);
+        }
+
+        if (isset($formData['tindakLanjut']['tidakPerluTL'])) {
+            $formData['tindakLanjut']['tidakPerluTL'] = (bool) $formData['tindakLanjut']['tidakPerluTL'];
+        }
+
+        $formData['bersediaMenerimaInformasi'] = filter_var(
+            $formData['bersediaMenerimaInformasi'] ?? true,
+            FILTER_VALIDATE_BOOLEAN
+        );
+    }
+};
+?>
+
+<div>
+    {{-- RINGKASAN + TOMBOL (pola General Consent) --}}
+    @php $jumlahEdukasiTerintegrasi = count($edukasiTerintegrasi ?? []); @endphp
+    <x-modul-dokumen.kartu judul="Edukasi Terintegrasi"
+        :jumlah="$jumlahEdukasiTerintegrasi"
+        satuan="entri"
+        tombol="Isi Formulir Baru" :nonaktif="!$rjNo || $isFormLocked">
+        <x-slot:deskripsi>Pemberian informasi &amp; edukasi pasien/keluarga rawat jalan — satu formulir terintegrasi antar-PPA (dokter, perawat, gizi, farmasi, dll.). Dapat lebih dari satu entri.</x-slot:deskripsi>
+
+        @php $list = $edukasiTerintegrasi ?? []; @endphp
+        <x-modul-dokumen.tabel-daftar kartu :kolom="['', 'Tanggal', 'Pasien / Keluarga', 'Petugas (TTD)', 'Status' => 'text-center', 'Aksi' => 'text-center w-64']">
+                    @forelse (collect($list)->sortByDesc(fn($entri) => strtotime(strtr(data_get($entri, 'form.tglEdukasi') ?: ($entri['created_at'] ?? ''), '/', '-')))->sortBy(fn($entri) => $this->entryIsFinal($entri))->values()->all() as $entri)
+                        @php
+                            $entriForm  = $entri['form'] ?? [];
+                            $edukasiId    = $entri['id'] ?? null;
+                            $tglEdukasi   = $entriForm['tglEdukasi'] ?? '-';
+                            $isFinal     = $this->entryIsFinal($entri);
+                            // Nama petugas hanya sah bila entri terkunci (draft lama bisa membawa stempel tertinggal).
+                            $petugasName = $isFinal ? (data_get($entriForm, 'pemberiInformasi.petugasName', '-') ?: '-') : '-';
+                            $pasienNama  = data_get($entriForm, 'ttd.pasienKeluargaNama', '-') ?: '-';
+                            $hasTtd      = !empty(data_get($entriForm, 'ttd.pasienKeluargaTTD'));
+
+                            $hambatanEmosionalAda = data_get($entriForm, 'evaluasiAwal.hambatanEmosional.ada');
+                            $keterbatasanFisikAda  = data_get($entriForm, 'evaluasiAwal.keterbatasanFisikKognitif.ada');
+                            $adaHambatanEmosional       = in_array($hambatanEmosionalAda, [true, 1, '1'], true);
+                            $adaKeterbatasanFisik        = in_array($keterbatasanFisikAda, [true, 1, '1'], true);
+                            $isPahamTidak = in_array(data_get($entriForm, 'hasil.paham.ya'), [false, 0, '0'], true);
+                            $alertRow    = $isPahamTidak || $adaHambatanEmosional || $adaKeterbatasanFisik;
+
+                            // ringkasan join label
+                            $tujuanTeks = collect($entriForm['tujuan']['opsi'] ?? [])->map(fn($k) => $tujuanList[$k] ?? $k)->implode(', ');
+                            if (!empty($entriForm['tujuan']['lainnya'])) {
+                                $tujuanTeks = trim($tujuanTeks . ($tujuanTeks ? ', ' : '') . $entriForm['tujuan']['lainnya']);
+                            }
+                            $kebutuhanTeks = collect($entriForm['kebutuhan']['opsi'] ?? [])->map(fn($k) => $kebutuhanList[$k] ?? $k)->implode(', ');
+                            if (!empty($entriForm['kebutuhan']['lainnya'])) {
+                                $kebutuhanTeks = trim($kebutuhanTeks . ($kebutuhanTeks ? ', ' : '') . $entriForm['kebutuhan']['lainnya']);
+                            }
+                            $metodeTeks = collect($entriForm['metodeMedia']['opsi'] ?? [])->map(fn($k) => $metodeList[$k] ?? $k)->implode(', ');
+                            if (!empty($entriForm['metodeMedia']['lainnya'])) {
+                                $metodeTeks = trim($metodeTeks . ($metodeTeks ? ', ' : '') . $entriForm['metodeMedia']['lainnya']);
+                            }
+                            $rujukTeks = collect($entriForm['tindakLanjut']['dirujukKe'] ?? [])->map(fn($k) => $rujukList[$k] ?? $k)->implode(', ');
+                            $literasi = data_get($entriForm, 'evaluasiAwal.literasi') ?: '-';
+                            $hubunganLabel = $hubunganOptions[data_get($entriForm, 'ttd.pasienKeluargaHubungan')] ?? data_get($entriForm, 'ttd.pasienKeluargaHubungan', '');
+                            // Entri lama belum punya node sasaran → fallback ke penanda tangan.
+                            $sasaranNama = data_get($entriForm, 'sasaran.nama') ?: $pasienNama;
+                            $sasaranHubunganLabel = $hubunganOptions[data_get($entriForm, 'sasaran.hubungan')] ?? (data_get($entriForm, 'sasaran.hubungan') ?: $hubunganLabel);
+                            $tindakLanjutTanggal    = data_get($entriForm, 'tindakLanjut.edukasiLanjutanTanggal') ?: '-';
+                            $tindakLanjutKeterangan = data_get($entriForm, 'tindakLanjut.edukasiLanjutanKeterangan') ?: '';
+                            $tidakPerluTL = (bool) data_get($entriForm, 'tindakLanjut.tidakPerluTL');
+                        @endphp
+
+                        <tbody wire:key="edu-terint-{{ $edukasiId ?: $loop->index }}"
+                            {{-- Semua baris mulai TERTUTUP: daftar dipakai untuk memilih entri,
+                                 bukan membaca isinya. Baris teratas yang terbuka sendiri bikin
+                                 grid langsung panjang dan entri lain terdorong keluar layar. --}}
+                            x-data="{ open: false }"
+                            class="border-b border-hairline dark:border-gray-700">
+                            <tr @click="open = !open"
+                                class="cursor-pointer align-top hover:bg-surface-soft dark:hover:bg-gray-800/60 {{ $editingKey && $editingKey === $edukasiId ? 'bg-brand-lime/10 dark:bg-brand-lime/5' : ($alertRow ? 'bg-red-50/50 dark:bg-red-900/10' : '') }}">
+                                <td class="px-2 py-3 text-center align-middle">
+                                    <svg class="w-4 h-4 mx-auto text-muted transition-transform" :class="{ 'rotate-90': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                    </svg>
+                                </td>
+                                <td class="px-4 py-3 font-mono text-muted whitespace-nowrap align-middle dark:text-gray-300">{{ $tglEdukasi }}</td>
+                                <td class="px-4 py-3 font-medium text-ink align-middle dark:text-white">{{ $pasienNama }}</td>
+                                <td class="px-4 py-3 align-middle text-muted dark:text-gray-300">
+                                    <x-modul-dokumen.status-ttd :nama="$petugasName" />
+                                </td>
+                                <td class="px-4 py-3 text-center align-middle">
+                                    <div class="flex flex-col items-center gap-1">
+                                        <x-modul-dokumen.status-entri :final="$isFinal" />
+                                        @if ($alertRow)
+                                            <x-badge variant="danger">⚠ Risiko</x-badge>
+                                        @endif
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-center align-middle whitespace-nowrap" @click.stop>
+                                    <x-modul-dokumen.aksi-entri jalur="rj" kunci="{{ $edukasiId }}" :final="$isFinal" :terkunci="$isFormLocked"
+                                        :bisaDiubah="filled($edukasiId)"
+                                        hapus="removeEdukasiTerintegrasiById"
+                                        judulLihat="Lihat detail (read-only)"
+                                        judulBukaKunci="Buka Kunci Edukasi Terintegrasi"
+                                        pesanBukaKunci="TTD petugas akan dicabut & entri kembali menjadi draft untuk dikoreksi. TTD pasien/keluarga tetap. Lanjutkan?"
+                                        konfirmasiHapus="Hapus data edukasi terintegrasi ini?" />
+                                </td>
+                            </tr>
+
+                            {{-- DETAIL (expand) --}}
+                            <tr x-show="open" x-cloak>
+                                <td colspan="6" class="px-4 py-4 bg-surface-soft/60 dark:bg-gray-950/30">
+                                    <dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+                                        <div class="md:col-span-2">
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tujuan Edukasi</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $tujuanTeks ?: '-' }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Evaluasi Awal</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                Literasi: {{ $literasi }};
+                                                Hambatan emosional: {{ $adaHambatanEmosional ? 'Ada' : 'Tidak' }};
+                                                Keterbatasan fisik/kognitif: {{ $adaKeterbatasanFisik ? 'Ada' : 'Tidak' }}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Kebutuhan Edukasi</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $kebutuhanTeks ?: '-' }}</dd>
+                                        </div>
+                                        <div class="md:col-span-2">
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Materi / Topik Edukasi</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                {{ data_get($entriForm, 'materi.topik') ?: '-' }}
+                                                @if (filled(data_get($entriForm, 'materi.keterangan')))
+                                                    <div class="whitespace-pre-line text-muted dark:text-gray-300">{{ data_get($entriForm, 'materi.keterangan') }}</div>
+                                                @endif
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Metode & Media</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $metodeTeks ?: '-' }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Hasil Edukasi</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                @foreach ($hasilList as $hasilKey => $hasilLabel)
+                                                    @php
+                                                        $hasilNilai = data_get($entriForm, "hasil.$hasilKey.ya");
+                                                        $hasilKeterangan = data_get($entriForm, "hasil.$hasilKey.keterangan");
+                                                    @endphp
+                                                    @if (!is_null($hasilNilai) && $hasilNilai !== '')
+                                                        <div>
+                                                            {{ $hasilLabel }}: <strong>{{ in_array($hasilNilai, [true, 1, '1'], true) ? 'Ya' : 'Tidak' }}</strong>
+                                                            @if (filled($hasilKeterangan)) &mdash; {{ $hasilKeterangan }} @endif
+                                                        </div>
+                                                    @endif
+                                                @endforeach
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Tindak Lanjut</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">
+                                                @if ($tidakPerluTL)
+                                                    Tidak diperlukan tindak lanjut
+                                                @else
+                                                    Edukasi lanjutan: {{ $tindakLanjutTanggal }}@if ($tindakLanjutKeterangan) &mdash; {{ $tindakLanjutKeterangan }}@endif @if ($rujukTeks); Rujuk ke: {{ $rujukTeks }}@endif
+                                                @endif
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Sasaran Edukasi</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $sasaranNama }}@if ($sasaranHubunganLabel) <span class="text-muted">({{ $sasaranHubunganLabel }})</span>@endif</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">Penanda Tangan</dt>
+                                            <dd class="mt-0.5 text-ink dark:text-gray-200">{{ $pasienNama }}@if ($hubunganLabel) <span class="text-muted">({{ $hubunganLabel }})</span>@endif</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold tracking-wide uppercase text-muted-soft">TTD Pasien / Keluarga</dt>
+                                            <dd class="mt-0.5">
+                                                <x-modul-dokumen.status-ttd :sudah="$hasTtd" gaya="biasa" />
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </td>
+                            </tr>
+                        </tbody>
+                    @empty
+                        <x-modul-dokumen.baris-kosong :kolom="6" pesan="Belum ada data edukasi terintegrasi." />
+                    @endforelse
+        </x-modul-dokumen.tabel-daftar>
+
+    </x-modul-dokumen.kartu>
+
+    {{-- MODAL FORM --}}
+    <x-modal name="rm-edukasi-terintegrasi-rj-{{ $rjNo ?? 'init' }}" size="full" height="full">
+        @if ($modalTerbuka)
+        <x-tabbed-dirty-modal-content name="rm-edukasi-terintegrasi-rj-{{ $rjNo ?? 'init' }}" wireKey="rm-edukasi-terintegrasi-rj-{{ $rjNo ?? 'init' }}-isi" wrapperClass="flex flex-col min-h-full"
+            :tabs="[['key' => 'formulir', 'label' => 'Edukasi Terintegrasi', 'saveEvent' => 'simpan-edukasi-terintegrasi-rj']]">
+        {{-- Tersimpan / dikosongkan di server → penanda "belum disimpan" dicabut. Saat modal tampil, kursor ke isian pertama. --}}
+        <div class="hidden" x-on:edukasi-terintegrasi-rj-bersih.window="markClean('formulir')"
+            x-effect="if (show) setTimeout(() => [...$el.parentElement.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find(isian => isian.offsetParent && !isian.closest('fieldset[disabled]'))?.focus(), 150)"></div>
+        {{-- Jawaban Ya/Tidak: kosong = belum diisi. Nilai lama bisa true/false, 1/0, atau '1'/'0'. --}}
+        <div class="flex flex-col flex-1"
+            x-data="{
+                adalahYa(nilai) { return [true, 1, '1'].includes(nilai); },
+                tulisanYaTidak(nilai, tidak) {
+                    if (nilai === null || nilai === undefined || nilai === '') return 'Belum diisi';
+                    return this.adalahYa(nilai) ? 'Ya' : tidak;
+                },
+            }"
+            x-on:input="markDirty('formulir')" x-on:change="markDirty('formulir')"
+            x-on:pointerup="if ($event.target.tagName === 'CANVAS') markDirty('formulir')">
+            <x-modul-dokumen.header tutupAlpine="tryClose()" judul="Edukasi Terintegrasi"
+                ikon="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+                :jumlah="$jumlahEdukasiTerintegrasi" :readOnly="$isFormLocked">
+                Edukasi pasien &amp; keluarga oleh seluruh profesi — kebutuhan, metode, hasil, dan tindak lanjutnya.
+                <x-slot:badge>
+                    <x-badge class="shrink-0 whitespace-nowrap" :variant="$viewOnly ? 'info' : ($editingKey ? 'warning' : 'success')">
+                    {{ $viewOnly ? 'Mode: Lihat' : ($editingKey ? 'Mode: Edit' : 'Mode: Tambah') }}
+                    </x-badge>
+                </x-slot:badge>
+            </x-modul-dokumen.header>
+
+            {{-- DISPLAY PASIEN — paling atas, mengikuti pola EMR --}}
+            <div class="px-4 pt-2">
+                <livewire:pages::transaksi.rj.display-pasien-rj.display-pasien-rj :rjNo="$rjNo"
+                    wire:key="edu-ter-rj-display-pasien-{{ $rjNo ?? 'init' }}" />
+            </div>
+
+            {{-- Display Pasien (selaras General Consent) --}}
+            <div class="flex-1 p-4 sm:p-6 space-y-4"
+                wire:key="{{ $this->renderKey('modal-edukasi-terintegrasi-rj', [$rjNo ?? 'new']) }}">
+
+    @php $formReadOnly = $isFormLocked || $viewOnly; @endphp
+
+    @if ($isFormLocked)
+        <x-modul-dokumen.banner jenis="terkunci" class="mb-2" />
+    @endif
+
+    @if ($viewOnly)
+        <x-modul-dokumen.banner jenis="lihat" class="mb-2">
+            Menampilkan entri terkunci (hanya lihat) — klik <strong>Tutup</strong> untuk keluar.
+        </x-modul-dokumen.banner>
+    @elseif ($editingKey)
+        <x-modul-dokumen.banner jenis="lanjut" class="mb-2" />
+    @endif
+
+    {{-- ═══════════════ FORM ENTRY ═══════════════ --}}
+        <x-border-form title="Formulir Edukasi Terintegrasi Pasien & Keluarga" align="start" bgcolor="bg-surface-soft">
+            <fieldset @disabled($formReadOnly)>
+            <div class="mt-3 space-y-5">
+
+                {{-- ─── HEADER: Waktu, Sasaran & Kesediaan (satu baris) ─── --}}
+                @php $bersediaEdukasi = $this->bersediaEdukasi(); @endphp
+                <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
+                    {{-- Lebar mengikuti isi: tanggal (19 karakter + tombol jam) dan nama
+                         pasien butuh ruang paling besar; dropdown hubungan & toggle
+                         kesediaan isinya pendek, cukup 2 kolom. --}}
+                    <div class="md:col-span-4">
+                        <x-input-label value="Tanggal Edukasi *" />
+                        <div class="flex items-end gap-2 mt-1">
+                            <x-text-input wire:model="form.tglEdukasi" class="flex-1 font-mono"
+                                placeholder="dd/mm/yyyy hh:ii:ss" :disabled="$formReadOnly"
+                                :error="$errors->has('form.tglEdukasi')" />
+                            <x-now-button wire:click="setTglEdukasi" :disabled="$formReadOnly" />
+                        </div>
+                        <x-input-error :messages="$errors->get('form.tglEdukasi')" class="mt-1" />
+                    </div>
+                    <div class="md:col-span-4">
+                        <x-input-label value="Sasaran Edukasi (Penerima) *" />
+                        <x-text-input wire:model.blur="form.sasaran.nama" class="w-full mt-1"
+                            placeholder="Nama pasien/keluarga penerima edukasi"
+                            :error="$errors->has('form.sasaran.nama')" :disabled="$formReadOnly" />
+                        <x-input-error :messages="$errors->get('form.sasaran.nama')" class="mt-1" />
+                    </div>
+                    <div class="md:col-span-2">
+                        <x-input-label value="Hubungan *" />
+                        <x-select-input wire:model.blur="form.sasaran.hubungan" class="w-full mt-1"
+                            :error="$errors->has('form.sasaran.hubungan')" :disabled="$formReadOnly">
+                            <option value="">— Pilih —</option>
+                            @foreach ($hubunganOptions as $nilai => $label)
+                                <option value="{{ $nilai }}">{{ $label }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->get('form.sasaran.hubungan')" class="mt-1" />
+                    </div>
+                    <div class="md:col-span-2">
+                        <x-input-label value="Kesediaan" />
+                        <div class="mt-1 px-3 py-2 border rounded-lg {{ $bersediaEdukasi ? 'border-hairline bg-canvas dark:bg-gray-800 dark:border-gray-700' : 'border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700' }}">
+                            <x-toggle :current="$bersediaEdukasi ? '1' : '0'" trueValue="1" falseValue="0"
+                                wireClick="toggleBersediaEdukasi"
+                                :label="$bersediaEdukasi ? 'Bersedia' : 'Menolak'"
+                                :disabled="$formReadOnly" />
+                        </div>
+                    </div>
+                </div>
+
+                @unless ($bersediaEdukasi)
+                    <div class="px-3 py-2 text-xs border rounded-lg border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-300">
+                        Pasien / keluarga menolak menerima informasi. Isian 1&ndash;6 tidak perlu diisi &mdash;
+                        langsung bubuhkan tanda tangan di bawah sebagai bukti penolakan.
+                    </div>
+                @endunless
+
+                @if ($bersediaEdukasi)
+
+                <hr class="border-hairline dark:border-gray-700">
+
+                {{-- ─── 1) TUJUAN EDUKASI ─── --}}
+                <div>
+                    <h4 class="text-sm font-semibold text-ink dark:text-gray-100 mb-2">
+                        1) Tujuan Edukasi <span class="text-xs font-normal text-muted">(boleh lebih dari satu)</span>
+                    </h4>
+                    <div class="flex flex-wrap gap-x-4 gap-y-2">
+                        @foreach ($tujuanList as $key => $label)
+                            <div wire:key="tujuan-{{ $key }}">
+                                <x-toggle
+                                    :current="in_array($key, $form['tujuan']['opsi'] ?? []) ? '1' : '0'"
+                                    trueValue="1" falseValue="0"
+                                    wireClick="toggleArrayOpt('form.tujuan.opsi', '{{ $key }}')"
+                                    :label="$label" :disabled="$formReadOnly" />
+                            </div>
+                        @endforeach
+                    </div>
+                    @if (in_array('lainnya', $form['tujuan']['opsi'] ?? []))
+                        <x-text-input wire:model.blur="form.tujuan.lainnya" class="w-full mt-2"
+                            placeholder="Sebutkan tujuan lainnya" :disabled="$formReadOnly"
+                            :error="$errors->has('form.tujuan.lainnya')" />
+                        <x-input-error :messages="$errors->get('form.tujuan.lainnya')" class="mt-1" />
+                    @endif
+                </div>
+
+                <hr class="border-hairline dark:border-gray-700">
+
+                {{-- ─── 2) EVALUASI AWAL & NILAI ─── --}}
+                <div class="space-y-3">
+                    <h4 class="text-sm font-semibold text-ink dark:text-gray-100">
+                        2) Evaluasi Awal Kemampuan & Nilai
+                    </h4>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <div class="p-3 border border-hairline rounded-lg bg-canvas dark:bg-gray-800 dark:border-gray-700">
+                            <x-input-label value="Kemampuan membaca, menulis dan menerima edukasi" />
+                            <div class="flex gap-2 mt-1">
+                                @foreach (['Baik', 'Cukup', 'Kurang'] as $nilaiLiterasi)
+                                    <x-radio-button :label="$nilaiLiterasi" :value="$nilaiLiterasi" name="literasi"
+                                        wire:model.live="form.evaluasiAwal.literasi" :disabled="$formReadOnly" />
+                                @endforeach
+                            </div>
+                        </div>
+                        <div class="p-3 border border-hairline rounded-lg bg-canvas dark:bg-gray-800 dark:border-gray-700">
+                            <x-input-label value="Kemauan atau motivasi belajar" />
+                            <div class="flex gap-2 mt-1">
+                                @foreach (['Tinggi', 'Sedang', 'Rendah'] as $nilaiMotivasi)
+                                    <x-radio-button :label="$nilaiMotivasi" :value="$nilaiMotivasi" name="motivasiBelajar"
+                                        wire:model.live="form.evaluasiAwal.motivasiBelajar" :disabled="$formReadOnly" />
+                                @endforeach
+                            </div>
+                        </div>
+                        <div class="p-3 border border-hairline rounded-lg bg-canvas dark:bg-gray-800 dark:border-gray-700">
+                            <x-input-label value="Bahasa yang digunakan" />
+                            <x-text-input wire:model.blur="form.evaluasiAwal.bahasa" :error="$errors->has('form.evaluasiAwal.bahasa')"
+                                class="w-full mt-1" placeholder="Contoh: Indonesia"
+                                :disabled="$formReadOnly" />
+                            <x-input-error :messages="$errors->get('form.evaluasiAwal.bahasa')" class="mt-1" />
+                        </div>
+                        <div class="p-3 border border-hairline rounded-lg bg-canvas dark:bg-gray-800 dark:border-gray-700">
+                            <x-input-label value="Tingkat pendidikan" />
+                            <x-text-input wire:model.blur="form.evaluasiAwal.tingkatPendidikan" :error="$errors->has('form.evaluasiAwal.tingkatPendidikan')"
+                                class="w-full mt-1" placeholder="Contoh: SMA"
+                                :disabled="$formReadOnly" />
+                            <x-input-error :messages="$errors->get('form.evaluasiAwal.tingkatPendidikan')" class="mt-1" />
+                        </div>
+                        <div class="p-3 border border-hairline rounded-lg bg-canvas dark:bg-gray-800 dark:border-gray-700">
+                            <x-input-label value="Ada Hambatan emosional / motivasi" />
+                            <div class="mt-2">
+                                <x-toggle-alpine :disabled="$formReadOnly" aria-label="Ada Hambatan emosional / motivasi"
+                                    x-bind:checked="adalahYa($wire.form.evaluasiAwal.hambatanEmosional.ada)"
+                                    x-on:change="$wire.form.evaluasiAwal.hambatanEmosional.ada = $el.checked ? '1' : '0'">
+                                    <span x-text="tulisanYaTidak($wire.form.evaluasiAwal.hambatanEmosional.ada, 'Tidak ada')"></span>
+                                </x-toggle-alpine>
+                            </div>
+                            <x-text-input wire:model.blur="form.evaluasiAwal.hambatanEmosional.keterangan" :error="$errors->has('form.evaluasiAwal.hambatanEmosional.keterangan')"
+                                class="w-full mt-2" placeholder="Keterangan jika ada hambatan"
+                                :disabled="$formReadOnly" />
+                        </div>
+                        <div class="p-3 border border-hairline rounded-lg bg-canvas dark:bg-gray-800 dark:border-gray-700">
+                            {{-- Label memuat "Ada" supaya jawabannya nyambung: pertanyaannya
+                                 pernyataan, jawabannya Ya/Tidak. Bentuk ini juga menyamakan
+                                 layar dengan blade cetak, yang memang sudah mencetak Ya/Tidak
+                                 lewat $boolLabel. --}}
+                            <x-input-label value="Ada Keterbatasan fisik / kognitif" />
+                            <div class="mt-2">
+                                <x-toggle-alpine :disabled="$formReadOnly" aria-label="Ada Keterbatasan fisik / kognitif"
+                                    x-bind:checked="adalahYa($wire.form.evaluasiAwal.keterbatasanFisikKognitif.ada)"
+                                    x-on:change="$wire.form.evaluasiAwal.keterbatasanFisikKognitif.ada = $el.checked ? '1' : '0'">
+                                    <span x-text="tulisanYaTidak($wire.form.evaluasiAwal.keterbatasanFisikKognitif.ada, 'Tidak ada')"></span>
+                                </x-toggle-alpine>
+                            </div>
+                            <x-text-input wire:model.blur="form.evaluasiAwal.keterbatasanFisikKognitif.keterangan" :error="$errors->has('form.evaluasiAwal.keterbatasanFisikKognitif.keterangan')"
+                                class="w-full mt-2" placeholder="Keterangan jika ada keterbatasan"
+                                :disabled="$formReadOnly" />
+                        </div>
+                        <div class="p-3 border border-hairline rounded-lg bg-canvas dark:bg-gray-800 dark:border-gray-700">
+                            <x-input-label value="Ada Nilai, keyakinan, dan budaya yang dianut" />
+                            <div class="mt-2">
+                                <x-toggle-alpine :disabled="$formReadOnly" aria-label="Ada Nilai, keyakinan, dan budaya yang dianut"
+                                    x-bind:checked="adalahYa($wire.form.evaluasiAwal.nilaiKeyakinanBudaya.ada)"
+                                    x-on:change="$wire.form.evaluasiAwal.nilaiKeyakinanBudaya.ada = $el.checked ? '1' : '0'">
+                                    <span x-text="tulisanYaTidak($wire.form.evaluasiAwal.nilaiKeyakinanBudaya.ada, 'Tidak ada')"></span>
+                                </x-toggle-alpine>
+                            </div>
+                            <x-text-input wire:model.blur="form.evaluasiAwal.nilaiKeyakinanBudaya.deskripsi" :error="$errors->has('form.evaluasiAwal.nilaiKeyakinanBudaya.deskripsi')"
+                                class="w-full mt-2"
+                                placeholder="Jelaskan nilai/kepercayaan/budaya yang relevan"
+                                :disabled="$formReadOnly" />
+                        </div>
+                        <div class="p-3 border border-hairline rounded-lg bg-canvas dark:bg-gray-800 dark:border-gray-700">
+                            <x-input-label value="Preferensi menerima informasi" />
+                            <div class="flex flex-wrap gap-3 mt-1">
+                                @foreach ($prefList as $key => $label)
+                                    <div wire:key="pref-{{ $key }}">
+                                        <x-toggle
+                                            :current="in_array($key, $form['evaluasiAwal']['preferensiInformasi']['opsi'] ?? []) ? '1' : '0'"
+                                            trueValue="1" falseValue="0"
+                                            wireClick="toggleArrayOpt('form.evaluasiAwal.preferensiInformasi.opsi', '{{ $key }}')"
+                                            :label="$label" :disabled="$formReadOnly" />
+                                    </div>
+                                @endforeach
+                            </div>
+                            @if (in_array('lainnya', $form['evaluasiAwal']['preferensiInformasi']['opsi'] ?? []))
+                                <x-text-input wire:model.blur="form.evaluasiAwal.preferensiInformasi.lainnya"
+                                    class="w-full mt-2" placeholder="Sebutkan preferensi lainnya"
+                                    :error="$errors->has('form.evaluasiAwal.preferensiInformasi.lainnya')"
+                                    :disabled="$formReadOnly" />
+                                <x-input-error :messages="$errors->get('form.evaluasiAwal.preferensiInformasi.lainnya')" class="mt-1" />
+                            @endif
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-hairline dark:border-gray-700">
+
+                {{-- ─── 3) KEBUTUHAN EDUKASI ─── --}}
+                <div>
+                    <h4 class="text-sm font-semibold text-ink dark:text-gray-100 mb-2">
+                        3) Kebutuhan Edukasi <span class="text-xs font-normal text-muted">(boleh lebih dari satu)</span>
+                    </h4>
+                    @if (!empty($form['tujuan']['opsi']))
+                        <p class="mb-2 text-xs italic text-muted-soft">
+                            Pilihan difilter mengikuti <strong>Tujuan Edukasi</strong> yang dipilih — kosongkan tujuan untuk menampilkan semua opsi.
+                        </p>
+                    @endif
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4">
+                        @foreach ($this->kebutuhanTampil() as $key => $label)
+                            <div wire:key="need-{{ $key }}">
+                                <x-toggle
+                                    :current="in_array($key, $form['kebutuhan']['opsi'] ?? []) ? '1' : '0'"
+                                    trueValue="1" falseValue="0"
+                                    wireClick="toggleArrayOpt('form.kebutuhan.opsi', '{{ $key }}')"
+                                    :label="$label" :disabled="$formReadOnly" />
+                            </div>
+                        @endforeach
+                    </div>
+                    @if (in_array('lainnya', $form['kebutuhan']['opsi'] ?? []))
+                        <x-text-input wire:model.blur="form.kebutuhan.lainnya" class="w-full mt-2"
+                            placeholder="Sebutkan kebutuhan lainnya" :disabled="$formReadOnly"
+                            :error="$errors->has('form.kebutuhan.lainnya')" />
+                        <x-input-error :messages="$errors->get('form.kebutuhan.lainnya')" class="mt-1" />
+                    @endif
+
+                    <div class="grid grid-cols-1 gap-3 mt-3 md:grid-cols-2">
+                        <div>
+                            <x-input-label value="Materi / Topik Edukasi *" />
+                            <x-text-input wire:model.blur="form.materi.topik" class="w-full mt-1"
+                                placeholder="Mis. Cara minum obat antihipertensi, Diet rendah garam..."
+                                :error="$errors->has('form.materi.topik')" :disabled="$formReadOnly" />
+                            <x-input-error :messages="$errors->get('form.materi.topik')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label value="Keterangan / Catatan Edukasi" />
+                            <x-text-input wire:model.blur="form.materi.keterangan" class="w-full mt-1"
+                                placeholder="Penjelasan edukasi yang diberikan..."
+                                :error="$errors->has('form.materi.keterangan')" :disabled="$formReadOnly" />
+                            <x-input-error :messages="$errors->get('form.materi.keterangan')" class="mt-1" />
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-hairline dark:border-gray-700">
+
+                {{-- ─── 4) METODE & MEDIA ─── --}}
+                <div>
+                    <h4 class="text-sm font-semibold text-ink dark:text-gray-100 mb-2">
+                        4) Metode & Media Edukasi
+                    </h4>
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-5">
+                        @foreach ($metodeList as $key => $label)
+                            @continue($key === 'lainnya')
+                            <div wire:key="metode-{{ $key }}">
+                                <x-toggle
+                                    :current="in_array($key, $form['metodeMedia']['opsi'] ?? []) ? '1' : '0'"
+                                    trueValue="1" falseValue="0"
+                                    wireClick="toggleArrayOpt('form.metodeMedia.opsi', '{{ $key }}')"
+                                    :label="$label" :disabled="$formReadOnly" />
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="mt-2" wire:key="metode-lainnya">
+                        <x-toggle
+                            :current="in_array('lainnya', $form['metodeMedia']['opsi'] ?? []) ? '1' : '0'"
+                            trueValue="1" falseValue="0"
+                            wireClick="toggleArrayOpt('form.metodeMedia.opsi', 'lainnya')"
+                            :label="$metodeList['lainnya'] ?? 'Lainnya'" :disabled="$formReadOnly" />
+                    </div>
+                    @if (in_array('lainnya', $form['metodeMedia']['opsi'] ?? []))
+                        <x-text-input wire:model.blur="form.metodeMedia.lainnya" class="w-full mt-2"
+                            placeholder="Sebutkan metode/media lainnya" :disabled="$formReadOnly"
+                            :error="$errors->has('form.metodeMedia.lainnya')" />
+                        <x-input-error :messages="$errors->get('form.metodeMedia.lainnya')" class="mt-1" />
+                    @endif
+                </div>
+
+                <hr class="border-hairline dark:border-gray-700">
+
+                {{-- ─── 5) HASIL EDUKASI ─── --}}
+                <div class="space-y-2">
+                    <h4 class="text-sm font-semibold text-ink dark:text-gray-100">5) Hasil Edukasi</h4>
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($hasilList as $key => $label)
+                            <div class="p-3 border border-hairline rounded-lg bg-canvas dark:bg-gray-800 dark:border-gray-700"
+                                wire:key="hasil-{{ $key }}">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-sm">{{ $label }}</span>
+                                    <x-toggle-alpine class="shrink-0" :disabled="$formReadOnly" :aria-label="$label"
+                                        x-bind:checked="adalahYa($wire.form.hasil.{{ $key }}.ya)"
+                                        x-on:change="$wire.form.hasil.{{ $key }}.ya = $el.checked ? '1' : '0'">
+                                        <span x-text="tulisanYaTidak($wire.form.hasil.{{ $key }}.ya, 'Tidak')"></span>
+                                    </x-toggle-alpine>
+                                </div>
+                                <x-text-input wire:model.blur="form.hasil.{{ $key }}.keterangan"
+                                    class="w-full mt-2" placeholder="Keterangan"
+                                    :disabled="$formReadOnly" />
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                <hr class="border-hairline dark:border-gray-700">
+
+                {{-- ─── 6) TINDAK LANJUT ─── --}}
+                <div class="space-y-2">
+                    <h4 class="text-sm font-semibold text-ink dark:text-gray-100">6) Tindak Lanjut</h4>
+                    <x-toggle
+                        :current="!filter_var($form['tindakLanjut']['tidakPerluTL'] ?? true, FILTER_VALIDATE_BOOLEAN) ? '1' : '0'"
+                        trueValue="1" falseValue="0"
+                        wireClick="togglePerluTindakLanjut"
+                        label="Perlu tindak lanjut"
+                        :disabled="$formReadOnly" />
+                    @if (!filter_var($form['tindakLanjut']['tidakPerluTL'] ?? true, FILTER_VALIDATE_BOOLEAN))
+                        <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                            <div>
+                                <x-input-label value="Edukasi lanjutan (dd/mm/yyyy)" />
+                                <div class="flex items-end gap-2 mt-1">
+                                    <x-text-input wire:model="form.tindakLanjut.edukasiLanjutanTanggal"
+                                        class="flex-1 font-mono" placeholder="dd/mm/yyyy"
+                                        :error="$errors->has('form.tindakLanjut.edukasiLanjutanTanggal')"
+                                        :disabled="$formReadOnly" />
+                                    <x-secondary-button wire:click="setEdukasiLanjutanToday" type="button"
+                                        :disabled="$formReadOnly"><x-ikon nama="waktu" /> Hari Ini</x-secondary-button>
+                                </div>
+                            </div>
+                            <div class="md:col-span-2">
+                                <x-input-label value="Keterangan edukasi lanjutan" />
+                                <x-text-input wire:model.blur="form.tindakLanjut.edukasiLanjutanKeterangan"
+                                    class="w-full mt-1" placeholder="Tentang apa edukasi lanjutannya..."
+                                    :error="$errors->has('form.tindakLanjut.edukasiLanjutanKeterangan')"
+                                    :disabled="$formReadOnly" />
+                                <x-input-error :messages="$errors->get('form.tindakLanjut.edukasiLanjutanKeterangan')" class="mt-1" />
+                            </div>
+                        </div>
+                    @endif
+                </div>
+
+                @endif {{-- /bersedia menerima informasi --}}
+
+                <hr class="border-hairline dark:border-gray-700">
+
+                {{-- ─── 7) TANDA TANGAN — standar tata letak TTD: judul kolom → kotak TTD langsung di bawahnya ─── --}}
+                <div class="space-y-3">
+                    <h4 class="text-sm font-semibold text-ink dark:text-gray-100">7) Tanda Tangan</h4>
+                    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+
+                        {{-- Pasien / Keluarga --}}
+                        <div class="flex flex-col">
+                            <div class="mb-2 text-sm font-semibold tracking-wide text-center uppercase text-muted dark:text-gray-400">
+                                Pasien / Keluarga *
+                            </div>
+                            <div>
+                                @if (!empty($sasaranEdukasiSignature))
+                                    <x-signature.signature-result :signature="$sasaranEdukasiSignature" :date="''"
+                                        :disabled="$formReadOnly" wireMethod="clearSasaranSignature" />
+                                @elseif (!$formReadOnly)
+                                    <x-signature.signature-pad wireMethod="setSasaranSignature" />
+                                @else
+                                    <p class="py-8 text-sm italic text-center text-muted-soft">Belum ditandatangani.</p>
+                                @endif
+                                <x-input-error :messages="$errors->get('form.ttd.pasienKeluargaTTD')" class="mt-1" />
+                            </div>
+                            <div class="mt-3 space-y-2">
+                                <div>
+                                    <x-input-label value="Nama Penanda Tangan *" />
+                                    <x-text-input wire:model.blur="form.ttd.pasienKeluargaNama" class="w-full mt-1"
+                                        placeholder="Nama yang menandatangani"
+                                        :error="$errors->has('form.ttd.pasienKeluargaNama')" :disabled="$formReadOnly" />
+                                    <x-input-error :messages="$errors->get('form.ttd.pasienKeluargaNama')" class="mt-1" />
+                                </div>
+                                <div>
+                                    <x-input-label value="Hubungan dengan Pasien *" />
+                                    <x-select-input wire:model.blur="form.ttd.pasienKeluargaHubungan" class="w-full mt-1"
+                                        :error="$errors->has('form.ttd.pasienKeluargaHubungan')" :disabled="$formReadOnly">
+                                        <option value="">— Pilih hubungan —</option>
+                                        @foreach ($hubunganOptions as $nilai => $label)
+                                            <option value="{{ $nilai }}">{{ $label }}</option>
+                                        @endforeach
+                                    </x-select-input>
+                                    <x-input-error :messages="$errors->get('form.ttd.pasienKeluargaHubungan')" class="mt-1" />
+                                </div>
+                                <p class="text-xs text-muted-soft">
+                                    Penanda tangan boleh berbeda dari <strong>Sasaran Edukasi</strong> di header
+                                    (mis. edukasi ke pasien, yang TTD keluarganya).
+                                </p>
+                            </div>
+                        </div>
+
+                        {{-- Petugas — judul kolom sudah ada di atas, komponen cukup label "Nama" --}}
+                        <div class="flex flex-col">
+                            <div class="mb-2 text-sm font-semibold tracking-wide text-center uppercase text-muted dark:text-gray-400">
+                                Petugas (Pemberi Informasi)
+                            </div>
+                            <div>
+                                <x-signature.ttd-petugas :framed="false"
+                                    :ttd="$form['pemberiInformasi']['petugasName'] ?? ''"
+                                    :code="$form['pemberiInformasi']['petugasCode'] ?? ''"
+                                    :date="$form['tglEdukasi'] ?? ''"
+                                    :locked="$formReadOnly" :allowClear="false" sign="ttdPetugas"
+                                    nameLabel="Nama" dateLabel="Tanggal Edukasi" signLabel="TTD Petugas & Kunci"
+                                    emptyText="Menunggu TTD petugas." />
+                            </div>
+                            <p class="mt-3 text-xs text-muted dark:text-gray-400">
+                                Petugas menandatangani <strong>paling akhir</strong> — setelah pasien/keluarga TTD.
+                                Menandatangani = memvalidasi &amp; <strong>mengunci</strong> entri ini.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+            </fieldset>
+        </x-border-form>
+
+            </div>{{-- /konten flex-1 --}}
+
+            {{-- ══ FOOTER STICKY (anak langsung modal-body → selalu terlihat) ══ --}}
+            <x-modul-dokumen.footer :lihat="$viewOnly || $isFormLocked" :mengedit="$editingKey">
+                Simpan draft dulu; setelah TTD pasien/keluarga, <strong>kunci</strong> lewat tombol <strong>TTD Petugas &amp; Kunci</strong>.
+            </x-modul-dokumen.footer>
+        </div>
+        </x-tabbed-dirty-modal-content>
+        @endif
+    </x-modal>
+</div>

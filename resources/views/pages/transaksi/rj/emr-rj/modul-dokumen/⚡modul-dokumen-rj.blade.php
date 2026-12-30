@@ -34,6 +34,7 @@ new class extends Component {
                 ['key' => 'penundaan-pelayanan', 'label' => 'Penundaan Pelayanan', 'node' => 'penundaanPelayananRJ', 'ikon' => 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'],
             ]],
             ['nama' => 'Pelayanan', 'dokumen' => [
+                ['key' => 'edukasi-terintegrasi', 'label' => 'Edukasi Terintegrasi', 'node' => 'edukasiPasienTerintegrasiRJ', 'cari' => 'edukasi pasien keluarga informasi', 'ikon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z'],
                 ['key' => 'permintaan-rawat-inap', 'label' => 'Permintaan Rawat Inap', 'node' => 'permintaanRawatInapRJ', 'cari' => 'spri', 'ikon' => 'M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
                 ['key' => 'suket', 'label' => 'Surat Keterangan', 'cari' => 'sehat sakit istirahat', 'ikon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
             ]],
@@ -68,7 +69,7 @@ new class extends Component {
     public string $tabAwal = 'general-consent';
 
     /** Tab yang boleh diminta pemanggil lewat event open. */
-    private const TAB_BOLEH = ['suket', 'permintaan-rawat-inap', 'general-consent', 'inform-consent', 'penundaan-pelayanan', 'pelayanan-bedah', 'berkas-luar'];
+    private const TAB_BOLEH = ['suket', 'edukasi-terintegrasi', 'permintaan-rawat-inap', 'general-consent', 'inform-consent', 'penundaan-pelayanan', 'pelayanan-bedah', 'berkas-luar'];
 
     #[On('emr-rj.modul-dokumen.open')]
     #[Authorize('pintu.emr-rj.modul-dokumen.open')]
@@ -196,6 +197,13 @@ new class extends Component {
                     <div x-show="activeTab === 'suket'" x-transition.opacity.duration.300ms>
                         <livewire:pages::transaksi.rj.emr-rj.modul-dokumen.suket-rj.rm-suket-rj-actions
                             :rjNo="$rjNo" wire:key="suket-rj-{{ $rjNo }}" />
+                    </div>
+
+                    {{-- Panel: Edukasi Terintegrasi --}}
+                    <div x-show="activeTab === 'edukasi-terintegrasi'" x-transition.opacity.duration.300ms>
+                        <livewire:pages::transaksi.rj.emr-rj.modul-dokumen.edukasi-terintegrasi-rj.rm-edukasi-terintegrasi-rj-actions
+                            :rjNo="$rjNo" :disabled="$isFormLocked"
+                            wire:key="edukasi-terintegrasi-rj-{{ $rjNo ?? 'init' }}" />
                     </div>
 
                     {{-- Panel: Surat Permintaan Rawat Inap --}}

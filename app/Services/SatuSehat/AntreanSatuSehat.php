@@ -114,6 +114,8 @@ final class AntreanSatuSehat
             'allergy',
             // Hanya bila SNOMED-nya sudah terpasang (Coding): buka kunci → keluhan diubah → TTD ulang = update (PUT).
             'chief-complaint',
+            // Edukasi yang dikunci sebelum Encounter ada; sesudahnya TTD petugas menaruhnya sendiri (jadwalkanKirimRj).
+            'edukasi',
         ],
         // Kode SNOMED/KFA baru terpasang lewat layar Coding — keluhan/riwayat/alergi menunggu ini.
         'simpan-coding' => [
@@ -354,6 +356,7 @@ final class AntreanSatuSehat
             'persalinan' => !empty($dataKunjungan['laporanPersalinanUGD']),
             'bayi-baru-lahir' => !empty($dataKunjungan['pengkajianAwalBayiUGD']),
             'smpk' => !empty($dataKunjungan['suratKematianUGD']['isFinal']),
+            'edukasi' => !empty($dataKunjungan['edukasiPasienTerintegrasiRJ']),   // hanya RJ
             default => true,
         };
     }

@@ -3,13 +3,13 @@
 namespace App\Http\Traits\SATUSEHAT;
 
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
-// │ Peta        : 3. Klinis → Procedure (ICD-9-CM / SNOMED; edukasi RI)
+// │ Peta        : 3. Klinis → Procedure (ICD-9-CM / SNOMED; edukasi RJ & RI)
 // │ Jalur       : RJ · UGD · RI
-// │ Arah data   : node JSON `procedure[]` (procedureId = ICD-9) / edukasi RI
+// │ Arah data   : node JSON `procedure[]` (procedureId = ICD-9) / edukasi RJ & RI
 // │               → createProcedure() POST · updateProcedure() PUT · searchProcedureByPatient() GET
 // │ Menunjuk ke : Patient (subject) · Encounter (encounter) · Practitioner (performer.actor)
 // │ Urutan kirim: sesudah Encounter
-// │ Dipakai oleh: langkah procedure RJ/UGD/RI (Kirim/*); langkah edukasi RI; KirimRawatJalanTrait (lama)
+// │ Dipakai oleh: langkah procedure RJ/UGD/RI (Kirim/*); langkah edukasi RJ & RI; KirimRawatJalanTrait (lama)
 // └─────────────────────────────────────────────────────────────────────────
 
 use Carbon\Carbon;

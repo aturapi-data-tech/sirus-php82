@@ -156,7 +156,7 @@ class ResumeMedisRj extends LangkahKirim
 
     /**
      * Node satusehat → slot section resume medis. Yang belum punya sumber di RJ sengaja tidak diisi:
-     * obat pulang, diet, edukasi.
+     * obat pulang, diet.
      *
      * @return array<string, list<string>> kunci section → daftar referensi "Tipe/id"
      */
@@ -199,6 +199,7 @@ class ResumeMedisRj extends LangkahKirim
                 $referensi('ClinicalImpression', 'clinicalImpressionId'),
             ),
             'tindakan' => $referensi('Procedure', 'procedureIds'),
+            'edukasi' => $referensi('Procedure', 'edukasiIds'),   // bab 21; yang dibatalkan sudah keluar dari peta
             'kondisiPulang' => $referensi('Condition', 'kondisiPulangId'),
             'rencanaTindakLanjut' => $referensi('ServiceRequest', 'rencanaTindakLanjutId'),
             'obatSaatKunjungan' => array_merge(

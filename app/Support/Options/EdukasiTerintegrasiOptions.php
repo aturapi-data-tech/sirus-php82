@@ -3,7 +3,7 @@
 namespace App\Support\Options;
 
 /**
- * Satu sumber label & pemetaan opsi Formulir Edukasi Terintegrasi RI.
+ * Satu sumber label & pemetaan opsi Formulir Edukasi Terintegrasi (RJ & RI).
  * Dipakai komponen form, cetak PDF, viewer rekam medis, dan tab asesmen
  * agar label tidak terduplikasi (docs/modul-dokumen-ri-pattern.md).
  */
