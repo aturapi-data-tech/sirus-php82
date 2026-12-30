@@ -117,14 +117,17 @@ new class extends Component {
 
                 // Kode booking tidak dikenal BPJS = antreannya memang tidak ada di sana: dianggap beres, diulang pun jawabannya sama.
                 $antreanTidakTerdaftar = str_contains(mb_strtolower((string) $message), 'booking tidak ditemukan');
+                // Tidak tersambung (batas waktu, internet / proxy putus): teks teknis cURL diganti kalimat untuk petugas.
+                $bpjsTidakTerhubung = $code == 408 && str_contains((string) $message, 'cURL error');
                 $hasilBatalBpjs = match (true) {
                     $isSuccess => HasilKirim::sukses('Pembatalan antrean diterima BPJS.'),
                     $antreanTidakTerdaftar => HasilKirim::sukses('Antrean tidak terdaftar di BPJS, tidak ada yang dibatalkan.'),
+                    $bpjsTidakTerhubung => HasilKirim::gagalSementara('BPJS tidak bisa dihubungi. Klik Batal Layanan lagi.'),
                     default => HasilKirim::gagalSementara("Pembatalan antrean belum diterima BPJS (kode {$code}): {$message}"),
                 };
 
                 $this->dispatch('toast', type: $antreanTidakTerdaftar ? 'info' : ($isSuccess ? 'success' : 'error'), title: $antreanTidakTerdaftar ? 'Info' : ($isSuccess ? 'Berhasil' : 'Gagal'),
-                    message: $antreanTidakTerdaftar ? $hasilBatalBpjs->pesan : "Batal Layanan BPJS: {$message}");
+                    message: $antreanTidakTerdaftar || $bpjsTidakTerhubung ? $hasilBatalBpjs->pesan : "Batal Layanan BPJS: {$message}");
             }
 
             // 9. Simpan ke DB — lock + patch hanya key taskIdPelayanan
