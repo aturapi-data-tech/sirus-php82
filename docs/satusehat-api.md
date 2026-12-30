@@ -522,7 +522,7 @@ tablet, Q0007 3.2–3.5 boolean vs coding, pembagian section riwayat di resume, 
 modul dokumen Edukasi Terintegrasi (`edukasiPasienTerintegrasiRJ` / `…UGD`, RI tanpa akhiran; entri terkunci saja; yang menolak informasi tidak dikirim). SATU Procedure per TUJUAN:
 kategori 409073007, dua coding (SNOMED jenis + KPTL 10913). Kode: penyakit 84635008, obat 967006, nutrisi 61310001;
 tujuan lain belum punya kode yang pas di playbook → 311401005 Patient education. Id di `edukasiIds["{id entri}|{tujuan}"]`.
-Isi berubah → PUT; tujuan dicabut / entri dihapus → `entered-in-error` lewat kirim manual, id-nya pindah ke
+Antrean hanya mengirim tujuan BARU; koreksi, pembatalan & pemulihan menunggu Kirim manual (pola laborat). Isi berubah → PUT; tujuan dicabut / entri dihapus → `entered-in-error` lewat kirim manual, id-nya pindah ke
 `edukasiDibatalkan`; dipilih lagi → PUT ke id lama itu. Kunci lama RI (`{id entri}`, satu Procedure per entri) dibaca sebagai tujuan pertama → PUT, tidak dibuat ulang.
 Terbukti di staging 2026-12-30 (jalur RJ; di UGD baru kiriman pertama): dua tujuan berkode sama (311401005) & berwaktu sama diterima (tidak kena 20002), PUT, `entered-in-error`,
 dan pemulihan `entered-in-error` → `completed` di id yang sama.

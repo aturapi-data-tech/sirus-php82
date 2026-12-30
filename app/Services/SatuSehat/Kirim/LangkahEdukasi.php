@@ -106,6 +106,15 @@ abstract class LangkahEdukasi extends LangkahKirim
         }
 
         [$procedurePerKunci, $jumlahTanpaTanggal] = $this->susunProcedure($dataKunjungan, $edukasiPerKunci, $encounterId);
+        $adaProcedure = $procedurePerKunci !== [];
+        // Pola laborat: antrean hanya mengirim edukasi BARU. Koreksi & pemulihan menunggu Kirim manual; sidik lama tidak
+        // disentuh supaya kartu tetap kuning.
+        $jumlahMenungguKoreksi = 0;
+        if (!$konteks->kirimManual && !$this->modePeriksaPerubahan) {
+            $procedureMenungguManual = $this->procedureMenungguManual($konteks, $procedurePerKunci);
+            $jumlahMenungguKoreksi = count($procedureMenungguManual);
+            $procedurePerKunci = array_diff_key($procedurePerKunci, $procedureMenungguManual);
+        }
         $hasilPerItem = $this->kirimProcedure($konteks, $procedurePerKunci);
 
         $jumlahDibatalkan = 0;
@@ -123,18 +132,22 @@ abstract class LangkahEdukasi extends LangkahKirim
 
         $catatanList = array_filter([
             $jumlahDibatalkan > 0 ? "{$jumlahDibatalkan} edukasi yang dicabut/dihapus dibatalkan (entered-in-error)." : '',
-            $jumlahMenungguBatal > 0 ? "{$jumlahMenungguBatal} edukasi yang dicabut/dihapus menunggu dibatalkan lewat tombol Kirim (manual)." : '',
+            $jumlahMenungguBatal > 0 ? "{$jumlahMenungguBatal} edukasi yang dicabut/dihapus menunggu Kirim manual." : '',
+            $jumlahMenungguKoreksi > 0 ? "{$jumlahMenungguKoreksi} edukasi yang berubah menunggu Kirim manual." : '',
             $jumlahTanpaTanggal > 0 ? "{$jumlahTanpaTanggal} edukasi dilewati — tanggal edukasi kosong/tak terbaca." : '',
         ]);
         $jumlahTerkirimSekarang = $hasilPerItem['jumlahBaru'] + $hasilPerItem['jumlahDiperbarui'];
         if ($jumlahTerkirimSekarang > 0) {
             array_unshift($catatanList, 'Edukasi berhasil dikirim (' . $this->ringkasPerItem($hasilPerItem, 'edukasi') . ').');
         }
-        if ($jumlahTanpaTanggal > 0 && $procedurePerKunci === [] && $jumlahDibatalkan === 0) {
+        if ($jumlahTanpaTanggal > 0 && !$adaProcedure && $jumlahDibatalkan === 0) {
             throw new \DomainException(implode(' ', $catatanList));
         }
-        if ($jumlahMenungguBatal + $jumlahTanpaTanggal > 0) {
+        if ($jumlahTanpaTanggal > 0) {
             return HasilKirim::peringatan(implode(' ', $catatanList));
+        }
+        if ($jumlahTerkirimSekarang + $jumlahDibatalkan === 0 && $catatanList !== []) {
+            return HasilKirim::sudahTerkirim('Tidak ada edukasi baru. ' . implode(' ', $catatanList));
         }
 
         return $catatanList === []
@@ -324,6 +337,22 @@ abstract class LangkahEdukasi extends LangkahKirim
     }
 
     /**
+     * Edukasi yang mengubah Procedure yang SUDAH ada di SATUSEHAT: isinya berubah, atau pernah dibatalkan lalu dipilih lagi.
+     *
+     * @param  array<string, array> $procedurePerKunci
+     * @return array<string, array>
+     */
+    private function procedureMenungguManual(KonteksKirim $konteks, array $procedurePerKunci): array
+    {
+        [$petaIdEdukasi, $sidikPerKunci] = $this->petaTerkirim($konteks);
+        $edukasiDibatalkan = (array) $konteks->satuSehat('edukasiDibatalkan', []);
+
+        return array_filter($procedurePerKunci, fn(array $procedure, string $kunciEdukasi) => isset($petaIdEdukasi[$kunciEdukasi])
+            ? isset($sidikPerKunci[$kunciEdukasi]) && $sidikPerKunci[$kunciEdukasi] !== $this->sidik($procedure)
+            : isset($edukasiDibatalkan[$kunciEdukasi]), ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
      * kirimPerItem + pemulihan: tujuan yang pernah dibatalkan lalu dipilih lagi masuk peta dengan id lamanya dan sidik
      * kosong, jadi dikirim sebagai PUT (status completed). Catatan batalnya baru dihapus sesudah PUT itu berhasil.
      */
@@ -352,6 +381,19 @@ abstract class LangkahEdukasi extends LangkahKirim
     }
 
     // ───────────────────────────────────────── pembatalan ─────────────────────────────────────────
+
+    /** Entri ini masih punya Procedure terkirim di catatan `satusehat`? Dipakai modul dokumen sesudah entri dihapus. */
+    public static function entriPernahTerkirim(array $catatanSatuSehat, string $idEntri): bool
+    {
+        foreach (array_keys((array) ($catatanSatuSehat['edukasiIds'] ?? [])) as $kunciEdukasi) {
+            // Kunci lama RI = id entri saja, tanpa "|{tujuan}".
+            if (explode('|', (string) $kunciEdukasi, 2)[0] === $idEntri) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /**
      * Terkirim, tetapi entrinya dihapus, tujuannya dicabut, atau pasien kini menolak edukasi. Entri yang sedang

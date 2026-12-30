@@ -5,6 +5,7 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Services\SatuSehat\AntreanSatuSehat;
+use App\Services\SatuSehat\Kirim\LangkahEdukasi;
 use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
@@ -606,9 +607,8 @@ new class extends Component {
     }
 
     /**
-     * Entri dikunci / dihapus → langkah `edukasi` SATUSEHAT masuk antrean. Hanya bila Encounter RI sudah ada; sebelum itu
-     * edukasi ikut Kasir Pulang RI. Antrean tidak membatalkan apa pun: entri terhapus yang sudah terkirim ditandai
-     * "perlu dibatalkan" di kartu, dibatalkan lewat tombol Kirim.
+     * Entri dikunci → langkah `edukasi` SATUSEHAT masuk antrean. Hanya bila Encounter sudah ada; sebelum itu edukasi
+     * ikut Kasir Pulang RI. Antrean hanya mengirim edukasi baru: koreksi & pembatalan menunggu Kirim manual (pola laborat).
      */
     private function jadwalkanKirimEdukasiSatuSehat(): void
     {
@@ -770,7 +770,10 @@ new class extends Component {
                 $this->resetFormEdukasi();
             }
             $this->afterSave('Data edukasi berhasil dihapus.');
-            $this->jadwalkanKirimEdukasiSatuSehat();
+            // SATUSEHAT: pencabutan HANYA lewat Kirim manual (pola laborat), jadi hapus tidak menaruh apa pun ke antrean.
+            if (LangkahEdukasi::entriPernahTerkirim((array) ($this->findDataRI($this->riHdrNo)['satusehat'] ?? []), $edukasiId)) {
+                $this->dispatch('toast', type: 'warning', message: 'Edukasi ini sudah terkirim ke SATUSEHAT. Batalkan lewat tombol Kirim di kartu Edukasi Pasien, layar Kirim Satu Sehat.', title: 'SATUSEHAT');
+            }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {

@@ -140,11 +140,17 @@ class EdukasiRjTest extends TestCase
 
         $entriBerubah = $this->entri(['penyakit', 'obat'], ['materi' => ['topik' => 'Topik baru']]);
         $this->assertSame(2, $this->langkah->periksaPerubahan($this->konteks([$entriBerubah]))['jumlah']);
-        $this->assertSame(['put /Procedure/PROC-1', 'put /Procedure/PROC-2'], $this->kirim([$entriBerubah], kirimManual: false));
+        // Antrean tidak mengoreksi (pola laborat), dan kartunya tetap kuning sampai Kirim manual.
+        $this->assertSame([], $this->kirim([$entriBerubah], kirimManual: false));
+        $hasilAntrean = $this->langkah->kirim($this->konteks([$entriBerubah], kirimManual: false));
+        $this->assertTrue($hasilAntrean->sudahTerkirim);
+        $this->assertStringContainsString('2 edukasi yang berubah menunggu Kirim manual', $hasilAntrean->pesan);
+        $this->assertSame(2, $this->langkah->periksaPerubahan($this->konteks([$entriBerubah]))['jumlah']);
+        $this->assertSame(['put /Procedure/PROC-1', 'put /Procedure/PROC-2'], $this->kirim([$entriBerubah]));
         $this->assertSame(['e1|penyakit' => 'PROC-1', 'e1|obat' => 'PROC-2'], $this->sumberData->tersimpan['edukasiIds']);
 
-        // Tujuan ditambah belakangan: hanya yang baru yang di-POST.
-        $this->assertSame(['post /Procedure'], $this->kirim([$this->entri(['penyakit', 'obat', 'nutrisi'], ['materi' => ['topik' => 'Topik baru']])]));
+        // Tujuan ditambah belakangan sambil materi diubah: antrean hanya mem-POST yang baru.
+        $this->assertSame(['post /Procedure'], $this->kirim([$this->entri(['penyakit', 'obat', 'nutrisi'], ['materi' => ['topik' => 'Topik ketiga']])], kirimManual: false));
     }
 
     public function test_terputus_di_tengah_dilanjutkan_tanpa_dobel(): void
@@ -194,6 +200,8 @@ class EdukasiRjTest extends TestCase
         } catch (\RuntimeException) {
         }
         $this->assertArrayNotHasKey('e1|obat', $this->sumberData->tersimpan['edukasiIds']);
+        $this->assertArrayHasKey('e1|obat', $this->sumberData->tersimpan['edukasiDibatalkan']);
+        $this->assertSame([], $this->kirim([$this->entri(['penyakit', 'obat'])], kirimManual: false));
         $this->assertArrayHasKey('e1|obat', $this->sumberData->tersimpan['edukasiDibatalkan']);
 
         $this->assertSame(['put /Procedure/PROC-2'], $this->kirim([$this->entri(['penyakit', 'obat'])]));
@@ -293,6 +301,9 @@ class EdukasiRjTest extends TestCase
     {
         $this->pakaiJalurRi();
         $this->sumberData->tersimpan += ['edukasiIds' => ['e1' => 'LAMA-1', 'e2' => 'LAMA-2']];   // sebelum sidik ada
+        $this->assertTrue(EdukasiRi::entriPernahTerkirim($this->sumberData->tersimpan, 'e2'));
+        $this->assertTrue(EdukasiRi::entriPernahTerkirim(['edukasiIds' => ['e2|obat' => 'X']], 'e2'));
+        $this->assertFalse(EdukasiRi::entriPernahTerkirim(['edukasiIds' => ['e22|obat' => 'X']], 'e2'));
         $entriDraft = $this->entri(['obat'], finalized: false);
 
         // e1 belum dikunci: dibiarkan. e2 dihapus: menunggu kirim manual, lalu dibatalkan.

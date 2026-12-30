@@ -325,7 +325,7 @@ SDKI/SIKI/SLKI tak punya kode SATUSEHAT → dikirim TEKS (staging menerima). `as
 (SDKI + SIKI + implementasi, merujuk Goal); pemicu = `afterSave()` modul askep (tambah/hapus entri & implementasi).
 `rencana-rawat` (`Kirim\LangkahRencanaRawat`): CarePlan dari `perencanaan.terapi.terapi`, pemicu TTD dokter.
 Kategori CarePlan: UGD `http://terminology.kemkes.go.id` TK000068 (wajib), RJ SNOMED 736271009.
-Edukasi RJ, UGD & RI (`Kirim\LangkahEdukasi`): satu Procedure per TUJUAN, kunci `{id entri}|{tujuan}`; dicabut = batal manual, dipilih lagi = PUT
+Edukasi RJ, UGD & RI (`Kirim\LangkahEdukasi`): satu Procedure per TUJUAN, kunci `{id entri}|{tujuan}`; koreksi & pencabutan hanya Kirim manual (pola laborat), dipilih lagi = PUT
 ke id di `edukasiDibatalkan` (jangan POST ulang: rawan 20002). Diagnosa SDKI
 TIDAK dikirim sebagai Condition. CPPT tidak ada di playbook (kiriman CPPT RI = rancangan SIRUS sendiri).
 
