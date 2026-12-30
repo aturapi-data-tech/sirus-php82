@@ -4,8 +4,8 @@ namespace App\Services\SatuSehat\Kirim;
 
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
 // │ Peta        : 3. Klinis → Procedure (category SNOMED 409073007 Education) — playbook RJ bab 21
-// │ Jalur       : RJ · UGD (kelas turunan Rj\EdukasiRj, Ugd\EdukasiUgd)
-// │ Arah data   : modul dokumen Edukasi Terintegrasi (RM-04.03) → node edukasiPasienTerintegrasi{RJ|UGD}[]:
+// │ Jalur       : RJ · UGD · RI (kelas turunan Rj\EdukasiRj, Ugd\EdukasiUgd, Ri\EdukasiRi)
+// │ Arah data   : modul dokumen Edukasi Terintegrasi (RM-04.03) → node edukasiPasienTerintegrasi{RJ|UGD| (RI tanpa akhiran)}[]:
 // │               id, finalized, form.tglEdukasi, form.tujuan.opsi (jenis edukasi), kebutuhan/materi/metode (note),
 // │               form.pemberiInformasi.petugasCode, form.bersediaMenerimaInformasi
 // │ Menunjuk ke : Patient · Encounter · Practitioner (petugas pemberi edukasi → cadangan dokter kunjungan)
@@ -26,7 +26,7 @@ use App\Support\IhsPetugas;
 use App\Support\Options\EdukasiTerintegrasiOptions;
 use Carbon\Carbon;
 
-/** Edukasi pasien: tiap tujuan di entri Edukasi Terintegrasi yang terkunci jadi satu Procedure kategori Education. Logika bersama RJ & UGD. */
+/** Edukasi pasien: tiap tujuan di entri Edukasi Terintegrasi yang terkunci jadi satu Procedure kategori Education. Logika bersama RJ, UGD & RI. */
 abstract class LangkahEdukasi extends LangkahKirim
 {
     use ProcedureTrait;
@@ -45,10 +45,20 @@ abstract class LangkahEdukasi extends LangkahKirim
     private const KATEGORI_EDUKASI = ['system' => 'http://snomed.info/sct', 'code' => '409073007', 'display' => 'Education'];
 
     /** Kunci tujuan untuk entri terkunci yang tidak mencentang tujuan apa pun: tetap satu Procedure umum. */
-    private const TANPA_TUJUAN = 'umum';
+    protected const TANPA_TUJUAN = 'umum';
 
     /** Node JSON EMR tempat entri Edukasi Terintegrasi jalur ini disimpan. */
     abstract protected function nodeDokumen(): string;
+
+    /**
+     * Edukasi yang tercatat terkirim: id Procedure & sidik per kunci. Jalur dengan kunci lama menimpanya (RI).
+     *
+     * @return array{0: array<string, string>, 1: array<string, string>}
+     */
+    protected function petaTerkirim(KonteksKirim $konteks): array
+    {
+        return [(array) $konteks->satuSehat('edukasiIds', []), (array) $konteks->satuSehat('edukasiSidikPerItem', [])];
+    }
 
     abstract protected function ihsPasien(array $dataKunjungan): string;
 
@@ -139,7 +149,7 @@ abstract class LangkahEdukasi extends LangkahKirim
 
     public function pratinjau(KonteksKirim $konteks): array
     {
-        $petaIdEdukasi = (array) $konteks->satuSehat('edukasiIds', []);
+        [$petaIdEdukasi] = $this->petaTerkirim($konteks);
         $pratinjauEdukasiList = [];
         foreach ($this->edukasiPerKunci($konteks->dataKunjungan) as $kunciEdukasi => $edukasi) {
             $pratinjauEdukasiList[] = [
@@ -154,7 +164,7 @@ abstract class LangkahEdukasi extends LangkahKirim
 
     public function keadaan(KonteksKirim $konteks): KeadaanKartu
     {
-        $petaIdEdukasi = (array) $konteks->satuSehat('edukasiIds', []);
+        [$petaIdEdukasi] = $this->petaTerkirim($konteks);
         $jumlahTerkirim = count($petaIdEdukasi);
         $jumlahBelum = count(array_diff_key($this->edukasiPerKunci($konteks->dataKunjungan), $petaIdEdukasi));
         $jumlahPerluBatal = count($this->kunciPerluBatal($konteks));
@@ -194,7 +204,7 @@ abstract class LangkahEdukasi extends LangkahKirim
     }
 
     /** @return array<string, array> id entri → entri formulir (terkunci maupun draft) */
-    private function entriPerId(array $dataKunjungan): array
+    protected function entriPerId(array $dataKunjungan): array
     {
         $entriPerId = [];
         foreach ((array) ($dataKunjungan[$this->nodeDokumen()] ?? []) as $entriFormulir) {
@@ -221,8 +231,7 @@ abstract class LangkahEdukasi extends LangkahKirim
             if (!$this->entriTerkunci($entriFormulir) || !$bersediaMenerimaInformasi) {
                 continue;
             }
-            $tujuanList = array_values(array_unique(array_filter(array_map('strval', (array) ($formEdukasi['tujuan']['opsi'] ?? [])))));
-            foreach ($tujuanList ?: [self::TANPA_TUJUAN] as $tujuan) {
+            foreach ($this->tujuanList($formEdukasi) as $tujuan) {
                 $namaTujuan = $this->namaTujuan($tujuan, $formEdukasi);
                 $edukasiPerKunci["{$idEntri}|{$tujuan}"] = [
                     'jenis' => self::JENIS_EDUKASI_PER_TUJUAN[$tujuan] ?? self::JENIS_UMUM,
@@ -235,6 +244,14 @@ abstract class LangkahEdukasi extends LangkahKirim
         }
 
         return $edukasiPerKunci;
+    }
+
+    /** @return non-empty-list<string> key tujuan yang dicentang; tidak ada = satu edukasi umum */
+    protected function tujuanList(array $formEdukasi): array
+    {
+        $tujuanList = array_values(array_unique(array_filter(array_map('strval', (array) ($formEdukasi['tujuan']['opsi'] ?? [])))));
+
+        return $tujuanList ?: [self::TANPA_TUJUAN];
     }
 
     private function namaTujuan(string $tujuan, array $formEdukasi): string
@@ -313,11 +330,12 @@ abstract class LangkahEdukasi extends LangkahKirim
     private function kirimProcedure(KonteksKirim $konteks, array $procedurePerKunci): array
     {
         $edukasiDibatalkan = (array) $konteks->satuSehat('edukasiDibatalkan', []);
+        [$petaIdTerkirim, $sidikTerkirim] = $this->petaTerkirim($konteks);
         $edukasiDipulihkan = array_intersect_key($edukasiDibatalkan, $procedurePerKunci);
         $idDipulihkanPerKunci = array_filter(array_map(fn($catatanBatal) => (string) ($catatanBatal['idProcedure'] ?? ''), $edukasiDipulihkan));
 
         return $this->kirimPerItem(
-            (array) $konteks->satuSehat('edukasiIds', []) + $idDipulihkanPerKunci,
+            $petaIdTerkirim + $idDipulihkanPerKunci,
             $procedurePerKunci,
             fn(array $procedure) => (string) ($this->createProcedure($procedure)['id'] ?? ''),
             function (array $petaIdEdukasi, array $sidikPerKunci) use ($konteks, $edukasiDibatalkan): void {
@@ -329,7 +347,7 @@ abstract class LangkahEdukasi extends LangkahKirim
                     'edukasiDibatalkan' => array_diff_key($edukasiDibatalkan, $petaIdEdukasi),
                 ]);
             },
-            (array) $konteks->satuSehat('edukasiSidikPerItem', []) + array_map(fn() => '', $idDipulihkanPerKunci),
+            $sidikTerkirim + array_map(fn() => '', $idDipulihkanPerKunci),
         );
     }
 
@@ -346,7 +364,7 @@ abstract class LangkahEdukasi extends LangkahKirim
         $entriPerId = $this->entriPerId($konteks->dataKunjungan);
         $edukasiPerKunci = $this->edukasiPerKunci($konteks->dataKunjungan);
         $kunciPerluBatalList = [];
-        foreach (array_keys((array) $konteks->satuSehat('edukasiIds', [])) as $kunciEdukasi) {
+        foreach (array_keys($this->petaTerkirim($konteks)[0]) as $kunciEdukasi) {
             $kunciEdukasi = (string) $kunciEdukasi;
             $entriFormulir = $entriPerId[strstr($kunciEdukasi, '|', true) ?: $kunciEdukasi] ?? null;
             $masihDraft = $entriFormulir !== null && !$this->entriTerkunci($entriFormulir);
@@ -361,8 +379,7 @@ abstract class LangkahEdukasi extends LangkahKirim
     /** GET → status entered-in-error → PUT, lalu dicatat segera supaya kegagalan berikutnya tidak mengulangnya. */
     private function batalkanEdukasi(KonteksKirim $konteks, string $kunciEdukasi): void
     {
-        $petaIdEdukasi = (array) $konteks->satuSehat('edukasiIds', []);
-        $sidikPerKunci = (array) $konteks->satuSehat('edukasiSidikPerItem', []);
+        [$petaIdEdukasi, $sidikPerKunci] = $this->petaTerkirim($konteks);
         $edukasiDibatalkan = (array) $konteks->satuSehat('edukasiDibatalkan', []);
         $idProcedure = (string) $petaIdEdukasi[$kunciEdukasi];
 

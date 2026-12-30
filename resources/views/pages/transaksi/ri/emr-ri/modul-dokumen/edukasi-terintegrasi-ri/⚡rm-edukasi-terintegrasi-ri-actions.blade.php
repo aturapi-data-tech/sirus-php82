@@ -597,15 +597,26 @@ new class extends Component {
             $this->closeModal();
             $this->dispatch('toast', type: 'success', message: 'Edukasi ditandatangani & terkunci.');
 
-            // SATUSEHAT: edukasi ke antrean sesudah TTD — hanya bila Encounter RI sudah terkirim (sebelum itu ikut Kasir Pulang RI).
-            $encounterSatuSehatRiAda = !empty($this->findDataRI($this->riHdrNo)['satusehat']['encounterId'] ?? null);
-            if ($encounterSatuSehatRiAda && !AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, 'edukasi', 60)) {
-                $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
-            }
+            $this->jadwalkanKirimEdukasiSatuSehat();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {
             $this->dispatch('toast', type: 'error', message: 'Gagal mengunci: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Entri dikunci / dihapus → langkah `edukasi` SATUSEHAT masuk antrean. Hanya bila Encounter RI sudah ada; sebelum itu
+     * edukasi ikut Kasir Pulang RI. Antrean tidak membatalkan apa pun: entri terhapus yang sudah terkirim ditandai
+     * "perlu dibatalkan" di kartu, dibatalkan lewat tombol Kirim.
+     */
+    private function jadwalkanKirimEdukasiSatuSehat(): void
+    {
+        if (empty($this->findDataRI($this->riHdrNo)['satusehat']['encounterId'] ?? '')) {
+            return;
+        }
+        if (!AntreanSatuSehat::jadwalkanKirimRi((string) $this->riHdrNo, 'edukasi', 60)) {
+            $this->dispatch('toast', type: 'warning', message: 'Kirim otomatis Edukasi ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal.', title: 'SATUSEHAT');
         }
     }
 
@@ -759,6 +770,7 @@ new class extends Component {
                 $this->resetFormEdukasi();
             }
             $this->afterSave('Data edukasi berhasil dihapus.');
+            $this->jadwalkanKirimEdukasiSatuSehat();
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());
         } catch (\Throwable $e) {

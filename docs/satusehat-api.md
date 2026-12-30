@@ -518,13 +518,13 @@ RiskAssessment (14), permintaan/hasil tindakan (15a/15c), MedicationAdministrati
 rujukan (24, lewat BPJS SISRUTE), klaim, head-to-toe (data tak pernah diisi).
 Belum diputuskan: timing signa terstruktur, ACSN radiologi, kode order lab spesifik, bentuk sediaan selain
 tablet, Q0007 3.2–3.5 boolean vs coding, pembagian section riwayat di resume, `conclusion` lab.
-**Edukasi RJ & UGD (21, 2026-12-30):** langkah `edukasi` (`Kirim\LangkahEdukasi`, turunan `Rj\EdukasiRj` & `Ugd\EdukasiUgd`) dari
-modul dokumen Edukasi Terintegrasi (`edukasiPasienTerintegrasiRJ` / `…UGD`, entri terkunci saja; yang menolak informasi tidak dikirim). SATU Procedure per TUJUAN:
+**Edukasi RJ, UGD & RI (21, 2026-12-30):** langkah `edukasi` (`Kirim\LangkahEdukasi`, turunan `Rj\EdukasiRj`, `Ugd\EdukasiUgd`, `Ri\EdukasiRi`) dari
+modul dokumen Edukasi Terintegrasi (`edukasiPasienTerintegrasiRJ` / `…UGD`, RI tanpa akhiran; entri terkunci saja; yang menolak informasi tidak dikirim). SATU Procedure per TUJUAN:
 kategori 409073007, dua coding (SNOMED jenis + KPTL 10913). Kode: penyakit 84635008, obat 967006, nutrisi 61310001;
 tujuan lain belum punya kode yang pas di playbook → 311401005 Patient education. Id di `edukasiIds["{id entri}|{tujuan}"]`.
 Isi berubah → PUT; tujuan dicabut / entri dihapus → `entered-in-error` lewat kirim manual, id-nya pindah ke
-`edukasiDibatalkan`; dipilih lagi → PUT ke id lama itu. RI masih satu Procedure per entri (tujuan pertama).
-Terbukti di staging 2026-12-30 (jalur RJ; UGD belum diuji): dua tujuan berkode sama (311401005) & berwaktu sama diterima (tidak kena 20002), PUT, `entered-in-error`,
+`edukasiDibatalkan`; dipilih lagi → PUT ke id lama itu. Kunci lama RI (`{id entri}`, satu Procedure per entri) dibaca sebagai tujuan pertama → PUT, tidak dibuat ulang.
+Terbukti di staging 2026-12-30 (jalur RJ; di UGD baru kiriman pertama): dua tujuan berkode sama (311401005) & berwaktu sama diterima (tidak kena 20002), PUT, `entered-in-error`,
 dan pemulihan `entered-in-error` → `completed` di id yang sama.
 
 **Section yang sumbernya kosong tidak dibuat** — jangan kirim `entry: []`
@@ -570,7 +570,7 @@ Encounter + finish Episode + Resume Medis.
 | 4 | Pemeriksaan fisik | Pengkajian Awal (TTV, BB/TB, kesadaran) → `pemeriksaanAwalIds`; Observasi Lanjutan per entri → `tandaVitalLanjutanIds[jam]` | kesadaran skala klasik → SNOMED AVPU (`kesadaranRi`) |
 | 5b | Psikologis | status emosional Pengkajian Awal | `C04ObservationStatusPsikologis::aktifRi` |
 | 19 | Pemberian obat | observasi lanjutan | + identifier `RI-…`, category inpatient, request |
-| 21 | Edukasi (Procedure 409073007 + KPTL 10913) | Edukasi Terintegrasi | `edukasiIds[id]` |
+| 21 | Edukasi (Procedure 409073007 + KPTL 10913) | Edukasi Terintegrasi | `edukasiIds["{id entri}\|{tujuan}"]` |
 | 22b | Perencanaan pemulangan (CarePlan 736372004) | Discharge Planning | `CarePlanTrait` |
 | 23/26 | Prognosis, kondisi saat keluar | isian baru di Perencanaan RI | port RJ |
 | 24 | Rencana tindak lanjut | SKDP RI | identifier `RI-…-KONTROL` |

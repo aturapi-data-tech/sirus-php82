@@ -6,6 +6,8 @@ use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Services\SatuSehat\BatalLayanan\LayananTerkirim;
 use App\Services\SatuSehat\Kirim\DaftarLangkahKirim;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
+use App\Services\SatuSehat\Kirim\Ri\EdukasiRi;
+use App\Services\SatuSehat\Kirim\Ri\SumberDataRi;
 use App\Services\SatuSehat\Kirim\Rj\EdukasiRj;
 use App\Services\SatuSehat\Kirim\Rj\ResumeMedisRj;
 use App\Services\SatuSehat\Kirim\Rj\SumberDataRj;
@@ -25,6 +27,8 @@ class EdukasiRjTest extends TestCase
 
     /** @var EdukasiRj&object{kirimanList: list<array{0: string, 1: string, 2: array}>, galatPadaKirimanKe: int} */
     private object $langkah;
+
+    private string $nodeDokumen = 'edukasiPasienTerintegrasiRJ';
 
     protected function setUp(): void
     {
@@ -53,31 +57,7 @@ class EdukasiRjTest extends TestCase
         $this->sumberData->tersimpan = ['encounterId' => 'ENC'];
 
         $this->langkah = new class(app(SumberDataRj::class)) extends EdukasiRj {
-            public array $kirimanList = [];
-            public int $galatPadaKirimanKe = 0;
-            private int $nomorId = 0;
-
-            protected function makeRequest($method, $endpoint, $payloadRequest = [])
-            {
-                if ($this->modePeriksaPerubahan) {
-                    throw new \LogicException('Mode periksa tidak boleh memanggil HTTP.');
-                }
-                if ($method === 'get') {
-                    return ['resourceType' => 'Procedure', 'id' => basename($endpoint), 'status' => 'completed', 'meta' => ['versionId' => '1']];
-                }
-                // Sama dengan SatuSehatTrait: POST di dalam perbaruiLewat() menjadi PUT ke id lama.
-                if ($method === 'post' && $this->idPerbaruiSatuSehat !== null) {
-                    [$method, $endpoint] = ['put', "/Procedure/{$this->idPerbaruiSatuSehat}"];
-                    $this->idPerbaruiSatuSehat = null;
-                }
-                if (count($this->kirimanList) + 1 === $this->galatPadaKirimanKe) {
-                    $this->galatPadaKirimanKe = 0;
-                    throw new \RuntimeException('jaringan putus');
-                }
-                $this->kirimanList[] = [$method, $endpoint, $payloadRequest];
-
-                return ['id' => $method === 'post' ? 'PROC-' . ++$this->nomorId : basename($endpoint)] + $payloadRequest;
-            }
+            use PengirimEdukasiPalsu;
         };
     }
 
@@ -96,7 +76,7 @@ class EdukasiRjTest extends TestCase
 
     private function konteks(array $entriList, bool $kirimManual = true): KonteksKirim
     {
-        return new KonteksKirim('1', ['regNo' => 'UJI1', 'drId' => 'D1', 'edukasiPasienTerintegrasiRJ' => $entriList, 'satusehat' => $this->sumberData->tersimpan],
+        return new KonteksKirim('1', ['regNo' => 'UJI1', 'drId' => 'D1', $this->nodeDokumen => $entriList, 'satusehat' => $this->sumberData->tersimpan],
             $this->sumberData, $this->langkah->keyMilik(), $kirimManual);
     }
 
@@ -273,5 +253,86 @@ class EdukasiRjTest extends TestCase
             array_column($langkahUgd->pratinjau($konteks('edukasiPasienTerintegrasiUGD')), 'nilai'));
         // Node RJ tidak ikut terbaca di UGD.
         $this->assertSame([], $langkahUgd->pratinjau($konteks('edukasiPasienTerintegrasiRJ')));
+    }
+
+    private function pakaiJalurRi(): void
+    {
+        $this->nodeDokumen = 'edukasiPasienTerintegrasi';
+        $this->langkah = new class(app(SumberDataRi::class)) extends EdukasiRi {
+            use PengirimEdukasiPalsu;
+        };
+    }
+
+    public function test_ri_satu_per_tujuan_hanya_terkunci_dan_bisa_dibatalkan(): void
+    {
+        $this->pakaiJalurRi();
+        $this->assertInstanceOf(EdukasiRi::class, DaftarLangkahKirim::buat('RI', 'edukasi'));
+        $this->assertSame([], $this->kirim([$this->entri(['obat'], finalized: false)]));
+        $this->assertSame(['post /Procedure', 'post /Procedure'], $this->kirim([$this->entri(['obat', 'nutrisi'])]));
+        $this->assertSame('967006', $this->langkah->kirimanList[0][2]['code']['coding'][0]['code']);
+        $this->assertSame(['put /Procedure/PROC-1', 'put /Procedure/PROC-2'], $this->kirim([]));
+        $this->assertSame('entered-in-error', $this->langkah->kirimanList[0][2]['status']);
+    }
+
+    public function test_ri_kunci_lama_diperbarui_bukan_dibuat_ulang(): void
+    {
+        $this->pakaiJalurRi();
+        $this->sumberData->tersimpan += ['edukasiIds' => ['e1' => 'LAMA-1'], 'edukasiSidikPerItem' => ['e1' => 'sidik-lama']];
+        $entriList = [$this->entri(['obat', 'nutrisi'])];
+
+        $this->assertFalse($this->langkah->keadaan($this->konteks($entriList))->terkirim);
+        $this->assertSame(2, $this->langkah->periksaPerubahan($this->konteks($entriList))['jumlah']);
+        $this->assertSame(['put /Procedure/LAMA-1', 'post /Procedure'], $this->kirim($entriList));
+        $this->assertSame('967006', $this->langkah->kirimanList[0][2]['code']['coding'][0]['code']);
+        $this->assertSame(['e1|obat' => 'LAMA-1', 'e1|nutrisi' => 'PROC-1'], $this->sumberData->tersimpan['edukasiIds']);
+        $this->assertSame(['e1|obat', 'e1|nutrisi'], array_keys($this->sumberData->tersimpan['edukasiSidikPerItem']));
+        $this->assertSame([], $this->kirim($entriList));
+    }
+
+    public function test_ri_kunci_lama_draft_dibiarkan_dan_terhapus_dibatalkan(): void
+    {
+        $this->pakaiJalurRi();
+        $this->sumberData->tersimpan += ['edukasiIds' => ['e1' => 'LAMA-1', 'e2' => 'LAMA-2']];   // sebelum sidik ada
+        $entriDraft = $this->entri(['obat'], finalized: false);
+
+        // e1 belum dikunci: dibiarkan. e2 dihapus: menunggu kirim manual, lalu dibatalkan.
+        $this->assertSame([], $this->kirim([$entriDraft], kirimManual: false));
+        $this->assertSame(['put /Procedure/LAMA-2'], $this->kirim([$entriDraft]));
+        $this->assertSame('entered-in-error', $this->langkah->kirimanList[0][2]['status']);
+        $this->assertSame(['e1|obat' => 'LAMA-1'], $this->sumberData->tersimpan['edukasiIds']);
+
+        // Tanpa sidik = patokan: antrean tidak menyentuhnya, kiriman manual menyamakannya.
+        $this->assertSame([], $this->kirim([$this->entri(['obat'])], kirimManual: false));
+        $this->assertSame(['put /Procedure/LAMA-1'], $this->kirim([$this->entri(['obat'])]));
+    }
+}
+
+/** Pengirim HTTP palsu: mencatat kiriman, tidak pernah menyentuh jaringan. */
+trait PengirimEdukasiPalsu
+{
+    public array $kirimanList = [];
+    public int $galatPadaKirimanKe = 0;
+    private int $nomorId = 0;
+
+    protected function makeRequest($method, $endpoint, $payloadRequest = [])
+    {
+        if ($this->modePeriksaPerubahan) {
+            throw new \LogicException('Mode periksa tidak boleh memanggil HTTP.');
+        }
+        if ($method === 'get') {
+            return ['resourceType' => 'Procedure', 'id' => basename($endpoint), 'status' => 'completed', 'meta' => ['versionId' => '1']];
+        }
+        // Sama dengan SatuSehatTrait: POST di dalam perbaruiLewat() menjadi PUT ke id lama.
+        if ($method === 'post' && $this->idPerbaruiSatuSehat !== null) {
+            [$method, $endpoint] = ['put', "/Procedure/{$this->idPerbaruiSatuSehat}"];
+            $this->idPerbaruiSatuSehat = null;
+        }
+        if (count($this->kirimanList) + 1 === $this->galatPadaKirimanKe) {
+            $this->galatPadaKirimanKe = 0;
+            throw new \RuntimeException('jaringan putus');
+        }
+        $this->kirimanList[] = [$method, $endpoint, $payloadRequest];
+
+        return ['id' => $method === 'post' ? 'PROC-' . ++$this->nomorId : basename($endpoint)] + $payloadRequest;
     }
 }
