@@ -8,7 +8,7 @@ use Carbon\Carbon;
 use App\Http\Traits\BPJS\AntrianTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Support\TaskIdAntrean;
-use App\Services\SatuSehat\AntreanSatuSehat;
+use App\Services\SatuSehat\Kirim\MesinKirim;
 use App\Services\SatuSehat\StatusKirimSatuSehat;
 
 /**
@@ -43,10 +43,11 @@ new class extends Component {
      | Alur:
      | 1. Guard rjNo + data kosong + noBooking
      | 2. Guard: transaksi harus sudah Batal (rj_status 'F') di kasir
-     | 3. Guard: tidak bisa batal jika taskId99 sudah pernah dikirim sukses ke BPJS
+     | 3. taskId99 sudah diterima BPJS → BPJS dilewati, SATUSEHAT tetap dilanjutkan (klik ulang)
      | 4. Set taskId99 timestamp jika belum ada
      | 5. Push ke BPJS jika poli spesialis — DI LUAR transaksi (API call)
      | 6. lockRJRow + patch hanya key taskIdPelayanan — ATOMIK
+     | 7. Encounter SATUSEHAT terkirim → langsung dibatalkan (cancelled); gagal → klik lagi
     =============================== */
     #[Authorize('rj.daftar.batalTaskId99')]
     public function prosesTaskId99(): void
@@ -89,26 +90,17 @@ new class extends Component {
             $sudahTercatat = !empty($data['taskIdPelayanan']['taskId99']);
             $kodeBpjs = null;
 
-            // 7. Notifikasi jika taskId99 sudah pernah tercatat
-            if ($sudahTercatat) {
-                $this->dispatch('toast', type: 'warning', message: "Batal Layanan sudah tercatat: {$data['taskIdPelayanan']['taskId99']}", title: 'Info');
-            }
-
-            // 8. Set taskId99 jika belum ada
+            // 7. Set taskId99 jika belum ada
             if (empty($data['taskIdPelayanan']['taskId99'])) {
                 $data['taskIdPelayanan']['taskId99'] = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
             }
 
-            // 9. Push ke BPJS jika poli spesialis — DI LUAR transaksi (API call)
-            if ($this->isPoliSpesialis($data['poliId'] ?? '')) {
-                $status = $data['taskIdPelayanan']['taskId99Status'] ?? '';
-
-                // Berbeda dengan taskId lain: jika sudah sukses, HARD STOP — tidak boleh kirim ulang pembatalan
-                if ($status == 200 || $status == 208) {
-                    $this->dispatch('toast', type: 'error', message: 'Batal Layanan sudah pernah dikirim ke BPJS, tidak dapat dikirim ulang', title: 'Info');
-                    return;
-                }
-
+            // 8. Push ke BPJS jika poli spesialis — DI LUAR transaksi (API call). Sudah diterima BPJS → tidak dikirim ulang,
+            // tetapi SATUSEHAT di bawah tetap jalan: bisa jadi klik sebelumnya hanya gagal di SATUSEHAT.
+            $statusBatalBpjs = $data['taskIdPelayanan']['taskId99Status'] ?? '';
+            $sudahDiterimaBpjs = $statusBatalBpjs == 200 || $statusBatalBpjs == 208;
+            $perluLaporBpjs = !$sudahDiterimaBpjs && $this->isPoliSpesialis($data['poliId'] ?? '');
+            if ($perluLaporBpjs) {
                 $waktuTimestamp = Carbon::createFromFormat('d/m/Y H:i:s', $data['taskIdPelayanan']['taskId99'], config('app.timezone'))->timestamp * 1000;
 
                 $response = AntrianTrait::update_antrean($noBooking, 99, $waktuTimestamp, '')->getOriginalContent();
@@ -122,7 +114,7 @@ new class extends Component {
                 $this->dispatch('toast', type: $isSuccess ? 'success' : 'error', message: "Batal Layanan BPJS: {$message}", title: $isSuccess ? 'Berhasil' : 'Gagal');
             }
 
-            // 10. Simpan ke DB — lock + patch hanya key taskIdPelayanan
+            // 9. Simpan ke DB — lock + patch hanya key taskIdPelayanan
             DB::transaction(function () use ($data, $kodeBpjs) {
                 $this->lockRJRow($this->rjNo);
 
@@ -144,12 +136,22 @@ new class extends Component {
                 );
             });
 
-            // SATUSEHAT: Encounter dibatalkan (cancelled) lewat antrean; masih ada layanan terkirim → ditunda dulu dan
-            // kunjungan masuk menu Batal Layanan SATUSEHAT. Pernah dicoba tanpa id tersimpan → id dicari. Belum pernah dikirim =
-            // tidak ada yang perlu dikirim. Antrean mati → kartu Encounter tampil kuning "Perlu dibatalkan".
             $perluBatalSatuSehat = !empty($data['satusehat']) || StatusKirimSatuSehat::encounterPernahDicoba('RJ', (string) $this->rjNo);
-            if ($perluBatalSatuSehat && !AntreanSatuSehat::jadwalkanKirimRj((string) $this->rjNo, 'encounter')) {
-                $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tak terjangkau — batalkan Encounter lewat kartu SATUSEHAT RJ.', title: 'SATUSEHAT');
+            if (!$perluLaporBpjs && !$perluBatalSatuSehat) {
+                $this->dispatch('toast', type: $sudahTercatat ? 'info' : 'success', title: $sudahTercatat ? 'Info' : 'Berhasil', message: $sudahTercatat
+                    ? "Batal Layanan sudah tercatat: {$data['taskIdPelayanan']['taskId99']}" : 'Batal Layanan RJ tercatat.');
+            }
+
+            // SATUSEHAT: langsung, tanpa antrean, supaya petugas tahu hasilnya dan bisa mengulang (keputusan user 2026-12-30).
+            // Waktu batal sudah tersimpan di atas, jadi gagal di sini cukup diklik lagi: yang sudah batal tidak dikirim ulang.
+            // Masih ada layanan terkirim → Encounter ditunda, kunjungan masuk menu Batal Layanan SATUSEHAT.
+            // Pernah dicoba tanpa id tersimpan → id dicari. Belum pernah dikirim = tidak ada yang dikirim.
+            if ($perluBatalSatuSehat) {
+                $hasilBatalEncounter = app(MesinKirim::class)->jalankan('RJ', 'encounter', (string) $this->rjNo, kirimManual: true);
+                $gagalDibatalkan = !$hasilBatalEncounter->berhasil && !$hasilBatalEncounter->sedangDikirim;
+                $this->dispatch('toast', type: $hasilBatalEncounter->tipe, title: 'SATUSEHAT', message: $gagalDibatalkan
+                    ? "Belum berhasil dibatalkan di SATUSEHAT. Klik Batal Layanan lagi. ({$hasilBatalEncounter->pesan})"
+                    : $hasilBatalEncounter->pesan);
             }
 
             $this->dispatch('refresh-after-rj.saved');

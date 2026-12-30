@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Support\TaskIdAntrean;
-use App\Services\SatuSehat\AntreanSatuSehat;
+use App\Services\SatuSehat\Kirim\MesinKirim;
 use App\Services\SatuSehat\StatusKirimSatuSehat;
 
 /**
@@ -40,7 +40,7 @@ new class extends Component {
      | 2. Guard: transaksi harus sudah Batal (rj_status 'F') di kasir
      | 3. Set taskId99 bila belum ada (stempel tak pernah ditimpa)
      | 4. lockUGDRow + patch hanya key taskIdPelayanan + log — ATOMIK
-     | 5. Encounter SATUSEHAT terkirim → antrean (dibatalkan / cancelled)
+     | 5. Encounter SATUSEHAT terkirim → langsung dibatalkan (cancelled); gagal → klik lagi
     =============================== */
     #[Authorize('ugd.daftar.batalTaskId99')]
     public function prosesTaskId99Ugd(): void
@@ -65,10 +65,6 @@ new class extends Component {
             }
 
             $sudahTercatat = TaskIdAntrean::waktuTask99($dataUgd) !== '';
-            if ($sudahTercatat) {
-                $this->dispatch('toast', type: 'warning', message: "Batal Layanan sudah tercatat: {$dataUgd['taskIdPelayanan']['taskId99']}", title: 'Info');
-            }
-
             $perluBatalSatuSehat = false;
             DB::transaction(function () use (&$perluBatalSatuSehat) {
                 $this->lockUGDRow($this->rjNo);
@@ -91,13 +87,20 @@ new class extends Component {
 
             if (!$sudahTercatat) {
                 $this->dispatch('toast', type: 'success', message: 'Batal Layanan UGD tercatat.', title: 'Berhasil');
+            } elseif (!$perluBatalSatuSehat) {
+                $this->dispatch('toast', type: 'info', message: "Batal Layanan sudah tercatat: {$dataUgd['taskIdPelayanan']['taskId99']}", title: 'Info');
             }
 
-            // SATUSEHAT: Encounter dibatalkan (cancelled) lewat antrean; masih ada layanan terkirim → ditunda dulu dan
-            // kunjungan masuk menu Batal Layanan SATUSEHAT. Pernah dicoba tanpa id tersimpan → id dicari. Belum pernah dikirim =
-            // tidak ada yang dikirim. Antrean mati → kartu Encounter tampil kuning "Perlu dibatalkan".
-            if ($perluBatalSatuSehat && !AntreanSatuSehat::jadwalkanKirimUgd((string) $this->rjNo, 'encounter')) {
-                $this->dispatch('toast', type: 'warning', message: 'Antrean SATUSEHAT tak terjangkau — batalkan Encounter lewat kartu SATUSEHAT UGD.', title: 'SATUSEHAT');
+            // SATUSEHAT: langsung, tanpa antrean, supaya petugas tahu hasilnya dan bisa mengulang (keputusan user 2026-12-30).
+            // Waktu batal sudah tersimpan di atas, jadi gagal di sini cukup diklik lagi: yang sudah batal tidak dikirim ulang.
+            // Masih ada layanan terkirim → Encounter ditunda, kunjungan masuk menu Batal Layanan SATUSEHAT.
+            // Pernah dicoba tanpa id tersimpan → id dicari. Belum pernah dikirim = tidak ada yang dikirim.
+            if ($perluBatalSatuSehat) {
+                $hasilBatalEncounter = app(MesinKirim::class)->jalankan('UGD', 'encounter', (string) $this->rjNo, kirimManual: true);
+                $gagalDibatalkan = !$hasilBatalEncounter->berhasil && !$hasilBatalEncounter->sedangDikirim;
+                $this->dispatch('toast', type: $hasilBatalEncounter->tipe, title: 'SATUSEHAT', message: $gagalDibatalkan
+                    ? "Belum berhasil dibatalkan di SATUSEHAT. Klik Batal Layanan lagi. ({$hasilBatalEncounter->pesan})"
+                    : $hasilBatalEncounter->pesan);
             }
 
             $this->dispatch('refresh-after-ugd.saved');

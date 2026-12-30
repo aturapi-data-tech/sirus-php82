@@ -4,6 +4,7 @@ namespace App\Services\SatuSehat\Kirim;
 
 use App\Support\TaskIdAntrean;
 use App\Services\SatuSehat\BatalLayanan\LangkahBatalLayanan;
+use App\Services\SatuSehat\BatalLayanan\LayananTerkirim;
 use App\Services\SatuSehat\HasilKirim;
 use App\Services\SatuSehat\StatusKirimSatuSehat;
 use Illuminate\Support\Facades\Cache;
@@ -34,6 +35,7 @@ final class MesinKirim
             return HasilKirim::terkunci("{$langkah->judul()} {$jalur} {$noKunjungan} sedang dikirim proses lain — tunggu sebentar lalu muat ulang.");
         }
 
+        $konteks = null;
         try {
             $langkah->siapkan();
             $langkah->tandaiKirimManual($kirimManual);
@@ -53,8 +55,32 @@ final class MesinKirim
         }
 
         StatusKirimSatuSehat::catat($jalur, $noKunjungan, $langkah->nama(), $hasilKirim);
+        if ($konteks !== null && $langkah->nama() === 'encounter') {
+            $this->catatKeMenuBatalLayanan($jalur, $konteks, $hasilKirim);
+        }
 
         return $hasilKirim;
+    }
+
+    /**
+     * Encounter kunjungan ber-Task 99 yang GAGAL dibatalkan harus tetap terlihat di menu Batal Layanan SATUSEHAT
+     * (Belum selesai), walau semua layanan lainnya sudah beres atau memang tidak ada. Berhasil sesudahnya → selesai.
+     */
+    private function catatKeMenuBatalLayanan(string $jalur, KonteksKirim $konteks, HasilKirim $hasilBatalEncounter): void
+    {
+        if (TaskIdAntrean::waktuTask99($konteks->dataKunjungan) === '') {
+            return;
+        }
+        if (!$hasilBatalEncounter->berhasil) {
+            StatusKirimSatuSehat::catat($jalur, $konteks->noKunjungan, LangkahBatalLayanan::NAMA,
+                HasilKirim::gagalSementara('Encounter belum berhasil dibatalkan di SATUSEHAT. Klik Batalkan untuk mengulang.'));
+
+            return;
+        }
+        $layananBelumBeresList = LayananTerkirim::layananBelumBeres($jalur, (array) ($konteks->dataKunjungan['satusehat'] ?? []));
+        if ($layananBelumBeresList === [] && StatusKirimSatuSehat::statusTerakhir($jalur, $konteks->noKunjungan, LangkahBatalLayanan::NAMA) === StatusKirimSatuSehat::GAGAL) {
+            StatusKirimSatuSehat::catat($jalur, $konteks->noKunjungan, LangkahBatalLayanan::NAMA, HasilKirim::sukses('Encounter dibatalkan di SATUSEHAT. Semua sudah selesai.'));
+        }
     }
 
     /** Keadaan + pratinjau untuk kartu (tanpa kunci, tanpa menulis apa pun). */

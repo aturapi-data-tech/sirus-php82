@@ -124,7 +124,7 @@ final class StatusKirimSatuSehat
         return self::statusTerakhir($jalur, $noKunjungan, 'encounter') !== null;
     }
 
-    private static function statusTerakhir(string $jalur, string $noKunjungan, string $langkahKirim): ?string
+    public static function statusTerakhir(string $jalur, string $noKunjungan, string $langkahKirim): ?string
     {
         try {
             return DB::table(self::TABEL)
