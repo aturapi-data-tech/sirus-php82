@@ -127,6 +127,12 @@ Keduanya dijaga role `isAllowedBatal()` = **Admin · Supervisor Penunjang**.
 - UGD: `L` (ditutup/pulang), `F` (dibatalkan), `I` (**transfer ke Rawat Inap**)
 - RI: `P` (ditutup)
 
+**SATUSEHAT (2026-12-30, dua tahap):** order dibuat (P) → ServiceRequest; TTD-E (H) → Specimen, Observation,
+DiagnosticReport ke ServiceRequest yang sama; `batalkanPendaftaran()` (F) tidak mengirim apa pun: paket yang sudah terkirim memunculkan toast dan dicabut petugas lewat
+Kirim di kartu SATUSEHAT (RJ/UGD/RI).
+`batalkanTransaksi()` & Buka Kunci tidak mengirim apa pun; perubahannya menjadi koreksi sesudah TTD-E ulang,
+juga HANYA lewat Kirim manual.
+
 > Catatan kode `I`: di RJ artinya transfer ke **UGD**, di UGD artinya transfer ke **RI** (inap).
 > Cocok dengan label badge di Pelayanan RJ ("Transfer UGD") & Pelayanan UGD ("Transfer Inap").
 

@@ -10,6 +10,8 @@ namespace App\Services\SatuSehat;
 // │               RI : jadwalkanKirimRi() (CPPT, observasi, penilaian, edukasi, diagnosa — hanya bila Encounter RI ada)
 // │                    / jadwalkanPemicuRi() → PEMICU_RI (TTD Pengkajian Awal/Dokter, Coding, lab, radiologi,
 // │                    TaskId7 per lembar, Kasir Pulang) → job KirimSatuSehatRi
+// │ Manual saja : batal & koreksi lab/radiologi TIDAK ditaruh di sini (keputusan user 2026-12-30) → kartu Kirim, Kirim
+// │               Semua, Monitoring. Antrean lab/radiologi hanya order baru, hasil pertama, dan yang terputus.
 // │ Catatan     : TIDAK PERNAH melempar. SATUSEHAT_QUEUE_REDIS=false = tidak menaruh apa pun (tak konek Redis).
 // │               Redis tak terjangkau = dicatat di log + RSTXN_SATUSEHAT_KIRIMS (GAGAL, muncul di tab Status
 // │               Kirim) dan mengembalikan false → pemanggil menampilkan toast. Simpan petugas tetap berhasil.
@@ -117,6 +119,8 @@ final class AntreanSatuSehat
         'simpan-coding' => [
             'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'allergy',
         ],
+        // Order dibuat → ServiceRequest saja; hasilnya menyusul lewat 'hasil-lab' (TTD-E).
+        'order-lab' => ['lab'],
         'hasil-lab' => ['lab'],
         // Order dibuat → ServiceRequest + ACSN; laporannya menyusul lewat 'bacaan-radiologi' (TTD-E).
         'order-radiologi' => ['radiologi'],
@@ -155,6 +159,8 @@ final class AntreanSatuSehat
         'simpan-coding' => [
             'chief-complaint', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'allergy',
         ],
+        // Order dibuat → ServiceRequest saja; hasilnya menyusul lewat 'hasil-lab' (TTD-E).
+        'order-lab' => ['lab'],
         'hasil-lab' => ['lab'],
         // Order dibuat → ServiceRequest + ACSN; laporannya menyusul lewat 'bacaan-radiologi' (TTD-E).
         'order-radiologi' => ['radiologi'],
@@ -187,6 +193,8 @@ final class AntreanSatuSehat
         'simpan-coding' => [
             'chief-complaint', 'keluhan-penyerta', 'riwayat-penyakit', 'riwayat-keluarga', 'riwayat-pengobatan', 'allergy',
         ],
+        // Order dibuat → ServiceRequest saja; hasilnya menyusul lewat 'hasil-lab' (TTD-E).
+        'order-lab' => ['lab'],
         'hasil-lab' => ['lab'],
         // Order dibuat → ServiceRequest + ACSN; laporannya menyusul lewat 'bacaan-radiologi' (TTD-E).
         'order-radiologi' => ['radiologi'],
@@ -258,6 +266,22 @@ final class AntreanSatuSehat
             'RJ' => self::jadwalkanPemicuRj($noKunjungan, 'order-radiologi'),
             'UGD' => self::jadwalkanPemicuUgd($noKunjungan, 'order-radiologi'),
             'RI' => self::jadwalkanPemicuRi($noKunjungan, 'order-radiologi'),
+            default => true,
+        };
+    }
+
+    /**
+     * Order laboratorium baru (Kirim Order di EMR, Tambah Order di menu Lab). Panggil SESUDAH transaksi selesai.
+     *
+     * @param  string $jalur RJ / UGD / RI
+     * @return bool false = Redis tak terjangkau → pemanggil toast.
+     */
+    public static function jadwalkanOrderLab(string $jalur, string $noKunjungan): bool
+    {
+        return match ($jalur) {
+            'RJ' => self::jadwalkanPemicuRj($noKunjungan, 'order-lab'),
+            'UGD' => self::jadwalkanPemicuUgd($noKunjungan, 'order-lab'),
+            'RI' => self::jadwalkanPemicuRi($noKunjungan, 'order-lab'),
             default => true,
         };
     }

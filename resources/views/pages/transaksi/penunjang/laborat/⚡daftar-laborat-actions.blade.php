@@ -10,6 +10,7 @@ use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
 use App\Services\SatuSehat\AntreanSatuSehat;
+use App\Services\SatuSehat\Kirim\Ri\LabRi;
 use App\Services\SatuSehat\Kirim\Rj\LabRj;
 use App\Services\SatuSehat\Kirim\Ugd\LabUgd;
 use App\Support\PenanggungJawabPenunjang;
@@ -737,17 +738,17 @@ new class extends Component {
             $this->dispatch('refresh-after-lab.saved');
             $this->dispatch('toast', type: 'success', message: 'Pendaftaran lab dibatalkan.');
 
-            // SATUSEHAT: paket ini pernah terkirim (Batal Transaksi H→P lalu Batal Pendaftaran) → laporannya dicabut
-            // lewat antrean (LabRj: SR revoked, DR/Observation/Specimen entered-in-error).
-            if (strtoupper((string) ($this->headerData['status_rjri'] ?? '')) === 'RJ'
-                && (app(LabRj::class)->statusPaketList([$this->checkupNo])[trim((string) $this->checkupNo)]['kode'] ?? '') === 'perluBatal'
-                && !AntreanSatuSehat::jadwalkanPemicuRj((string) ($this->headerData['ref_no'] ?? ''), 'hasil-lab')) {
-                $this->dispatch('toast', type: 'warning', message: 'Pembatalan lab di SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tab Capaian SATUSEHAT.', title: 'SATUSEHAT');
-            }
-            if (strtoupper((string) ($this->headerData['status_rjri'] ?? '')) === 'UGD'
-                && (app(LabUgd::class)->statusPaketList([$this->checkupNo])[trim((string) $this->checkupNo)]['kode'] ?? '') === 'perluBatal'
-                && !AntreanSatuSehat::jadwalkanPemicuUgd((string) ($this->headerData['ref_no'] ?? ''), 'hasil-lab')) {
-                $this->dispatch('toast', type: 'warning', message: 'Pembatalan lab di SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal UGD.', title: 'SATUSEHAT');
+            // SATUSEHAT: pencabutan HANYA lewat kirim manual (keputusan user 2026-12-30) — di sini tidak menaruh apa pun ke
+            // antrean, cukup memberi tahu petugas bila paket ini sudah tercatat terkirim. Kartu Lab tetap kuning sampai dicabut.
+            $nomorPaketBatal = trim((string) $this->checkupNo);
+            $perluBatalSatuSehat = match (strtoupper((string) ($this->headerData['status_rjri'] ?? ''))) {
+                'RJ' => (app(LabRj::class)->statusPaketList([$nomorPaketBatal])[$nomorPaketBatal]['kode'] ?? '') === 'perluBatal',
+                'UGD' => (app(LabUgd::class)->statusPaketList([$nomorPaketBatal])[$nomorPaketBatal]['kode'] ?? '') === 'perluBatal',
+                'RI' => app(LabRi::class)->pernahTerkirim((string) ($this->headerData['ref_no'] ?? ''), $nomorPaketBatal),
+                default => false,
+            };
+            if ($perluBatalSatuSehat) {
+                $this->dispatch('toast', type: 'warning', message: 'Paket lab ini sudah terkirim ke SATUSEHAT, perlu dibatalkan lewat Kirim di kartu SATUSEHAT.', title: 'SATUSEHAT');
             }
         } catch (\RuntimeException $e) {
             $this->dispatch('toast', type: 'error', message: $e->getMessage());

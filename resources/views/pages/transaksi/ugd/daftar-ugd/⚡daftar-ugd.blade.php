@@ -272,7 +272,7 @@ new class extends Component {
                 ['label' => 'Procedure',    'full' => 'Procedure (tindakan ICD-9)',        'sent' => $satusehatTerisi($satusehat['procedureIds'] ?? null)],
                 ['label' => 'Med Request',  'full' => 'Medication Request (resep)',        'sent' => $satusehatTerisi($satusehat['medicationRequestIds'] ?? null)],
                 ['label' => 'Med Dispense', 'full' => 'Medication Dispense (obat pulang)', 'sent' => $satusehatTerisi($satusehat['medicationDispenseIds'] ?? null)],
-                ['label' => 'Lab',          'full' => 'Penunjang Lab',                     'sent' => $satusehatTerisi($satusehat['labServiceRequestIds'] ?? null) || $satusehatTerisi($satusehat['labDiagnosticReportIds'] ?? null)],
+                ['label' => 'Lab',          'full' => 'Penunjang Lab',                     'sent' => $satusehatTerisi($satusehat['labDiagnosticReportIds'] ?? null)],
                 ['label' => 'Radiologi',    'full' => 'Penunjang Radiologi',               'sent' => $satusehatTerisi($satusehat['radDiagnosticReportIds'] ?? null)],
                 ['label' => 'Impression',   'full' => 'Clinical Impression',               'sent' => $satusehatTerisi($satusehat['clinicalImpressionId'] ?? null)],
             ];

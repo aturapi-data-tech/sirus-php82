@@ -915,6 +915,13 @@ Awalan kunci mengikuti identifier yang dipakai sender: radiologi `rad-` (RJ), `u
    daftar Observation-nya tak bisa dipulihkan, dan mengirim ulang berarti menggandakan hasil
    lab di SATUSEHAT. Jumlah yang dilewati disebut di toast, tidak hilang diam-diam.
 
+6. **Lab dua tahap (2026-12-30):** order lab (P/C) hanya mengirim ServiceRequest dan menandai entri paket dengan
+   `"menungguHasil": true`; Specimen, Observation, dan DiagnosticReport menyusul saat TTD-E (H) ke `sr` yang sama.
+   Penanda berarti "belum ada Observation", dicabut & disimpan sebelum Observation pertama dikirim.
+
+7. **Batal & koreksi hanya manual (2026-12-30, lab & radiologi):** antrean tidak pernah mencabut atau mengoreksi; hanya
+   Kirim di kartu, Kirim Semua, dan Monitoring (`KonteksKirim::kirimManual`). Antrean mencatat "menunggu Kirim manual".
+
 ### 12.4 Efek sampingan yang menguntungkan
 
 Foto radiologi yang diupload **sesudah** SATUSEHAT dikirim kini bisa disusulkan

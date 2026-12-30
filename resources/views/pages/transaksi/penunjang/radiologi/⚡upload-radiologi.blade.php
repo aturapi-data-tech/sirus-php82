@@ -10,7 +10,6 @@ use Carbon\Carbon;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
 use App\Http\Traits\Txn\Ugd\EmrUGDTrait;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
-use App\Services\SatuSehat\AntreanSatuSehat;
 use App\Services\SatuSehat\Kirim\Ri\RadiologiRi;
 use App\Services\SatuSehat\Kirim\Rj\RadiologiRj;
 use App\Services\SatuSehat\Kirim\Ugd\RadiologiUgd;
@@ -425,11 +424,12 @@ new class extends Component {
             return;
         }
 
-        // SATUSEHAT: order yang pernah terkirim → sesudah dihapus, laporannya dicabut lewat antrean.
+        // SATUSEHAT: pencabutan HANYA lewat kirim manual (keputusan user 2026-12-30) — di sini tidak menaruh apa pun ke
+        // antrean, cukup memberi tahu petugas bila order ini sudah tercatat terkirim. Kartu Radiologi kuning sampai dicabut.
         $pernahTerkirim = false;
 
         try {
-            // &$pernahTerkirim: diisi di dalam transaksi, dibaca sesudahnya (tanpa & nilainya hilang — pemicu tak pernah jalan).
+            // &$pernahTerkirim: diisi di dalam transaksi, dibaca sesudahnya (tanpa & nilainya hilang — toast tak pernah tampil).
             DB::transaction(function () use ($source, $dtlNo, $refNo, &$pernahTerkirim) {
                 // Hasil ber-TTD-E tidak boleh hilang diam-diam: Buka Kunci (Manager ke atas, tercatat) dulu.
                 $tabelOrder = match ($source) {
@@ -464,14 +464,8 @@ new class extends Component {
             $this->dispatch('toast', type: 'success', message: 'Order radiologi berhasil dibatalkan.');
             unset($this->rows);
 
-            if ($pernahTerkirim && $source === 'RJ' && !AntreanSatuSehat::jadwalkanPemicuRj((string) $refNo, 'bacaan-radiologi')) {
-                $this->dispatch('toast', type: 'warning', message: 'Pembatalan radiologi di SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tab Capaian SATUSEHAT.', title: 'SATUSEHAT');
-            }
-            if ($pernahTerkirim && $source === 'UGD' && !AntreanSatuSehat::jadwalkanPemicuUgd((string) $refNo, 'bacaan-radiologi')) {
-                $this->dispatch('toast', type: 'warning', message: 'Pembatalan radiologi di SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal UGD.', title: 'SATUSEHAT');
-            }
-            if ($pernahTerkirim && $source === 'RI' && !AntreanSatuSehat::jadwalkanPemicuRi((string) $refNo, 'bacaan-radiologi')) {
-                $this->dispatch('toast', type: 'warning', message: 'Pembatalan radiologi di SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di modal RI.', title: 'SATUSEHAT');
+            if ($pernahTerkirim) {
+                $this->dispatch('toast', type: 'warning', message: 'Order radiologi ini sudah terkirim ke SATUSEHAT, perlu dibatalkan lewat Kirim di kartu SATUSEHAT.', title: 'SATUSEHAT');
             }
         } catch (\RuntimeException $exception) {
             $this->dispatch('toast', type: 'error', message: $exception->getMessage());

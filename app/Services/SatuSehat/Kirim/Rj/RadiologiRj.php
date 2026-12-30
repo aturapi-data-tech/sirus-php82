@@ -21,6 +21,9 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // │ Dua tahap   : (2026-12-21) order dibuat → SR + ACSN saja; TTD-E → Observation, DiagnosticReport.
 // │ ImagingStudy: dibuat DICOM Router dari gambar asli (menu PACS), bukan di sini — kalau keduanya mengirim, satu
 // │               studi tercatat dua kali dan tidak bisa dibatalkan. radImagingStudyIds lama dibiarkan.
+// │ Manual saja : (keputusan user 2026-12-30, pola diagnosa) mencabut (order terhapus) dan mengoreksi yang sudah terkirim HANYA lewat
+// │               kirim manual (KonteksKirim::kirimManual: Kirim, Kirim Semua, Monitoring). Antrean hanya mengirim yang baru
+// │               & melengkapi yang terputus; sisanya dicatat "menunggu Kirim manual", kartu tetap kuning.
 // └─────────────────────────────────────────────────────────────────────────
 
 use App\Http\Traits\SATUSEHAT\DiagnosticReportTrait;
@@ -117,6 +120,15 @@ class RadiologiRj extends LangkahKirim
 
         // Order yang barisnya sudah DIHAPUS (Batalkan Order) padahal pernah terkirim → dicabut dari SATUSEHAT.
         $orderBatalList = $this->orderBatalTerkirim($noKunjungan, $indeksKirimRadiologi, $orderSemuaList);
+        // Antrean tidak pernah mencabut: order batal hanya dihitung, menunggu Kirim manual.
+        $hanyaOtomatis = !$konteks->kirimManual && !$this->modePeriksaPerubahan;
+        $jumlahMenungguBatal = $hanyaOtomatis ? count($orderBatalList) : 0;
+        if ($hanyaOtomatis) {
+            $orderBatalList = [];
+        }
+        if ($jumlahMenungguBatal > 0 && $orderSemuaList->isEmpty()) {
+            return HasilKirim::sudahTerkirim('Tidak ada order radiologi baru.' . $this->catatanMenungguKirimManual($jumlahMenungguBatal, 0, 'order radiologi'));
+        }
         if ($orderSemuaList->isEmpty() && $orderBatalList === []) {
             if (collect($indeksKirimRadiologi)->contains(fn($entriKirimOrderRadiologi) => !empty(((array) $entriKirimOrderRadiologi)['dibatalkan']))) {
                 return HasilKirim::sudahTerkirim('Order radiologi kunjungan ini sudah dibatalkan di SATUSEHAT.');
@@ -128,6 +140,7 @@ class RadiologiRj extends LangkahKirim
 
         $orderBaru = 0;           // order yang benar-benar dikirim putaran ini
         $menungguBacaan = 0;      // order yang sudah di SATUSEHAT tapi bacaannya belum TTD-E
+        $jumlahMenungguKoreksi = 0; // order terkirim yang bacaannya berubah, ditemukan antrean → menunggu Kirim manual
         $jumlahDisusul = 0;             // order lama yang bagian bolongnya baru dilengkapi sekarang
         $jumlahTuntas = 0;              // order yang memang sudah lengkap — dilewati tanpa memanggil API
         $gagalServiceRequest = 0; // ServiceRequest tak terbentuk → order ini tak bisa dilanjut
@@ -222,6 +235,11 @@ class RadiologiRj extends LangkahKirim
                 if ($this->orderTuntas($indeksKirimRadiologi, $kunciOrder, ['sr', 'dr']) && ($sidikOrderRadiologiTerkirim === null || $sidikOrderRadiologiTerkirim === $sidikSekarang)) {
                     $indeksKirimRadiologi[$kunciOrder]['sidik'] = $sidikSekarang;
                     $jumlahTuntas++;
+                    continue;
+                }
+                if ($hanyaOtomatis && $sidikOrderRadiologiTerkirim !== null && $sidikOrderRadiologiTerkirim !== $sidikSekarang
+                    && filled($this->idKirim($indeksKirimRadiologi, $kunciOrder, 'dr'))) {
+                    $jumlahMenungguKoreksi++;   // sidik lama dibiarkan supaya kartu tetap kuning
                     continue;
                 }
                 if ($this->modePeriksaPerubahan) {
@@ -362,15 +380,16 @@ class RadiologiRj extends LangkahKirim
         // Selalu disimpan (indeks juga) — record lama tak perlu dipulihkan lagi.
         $konteks->simpan($this->nilaiSimpan($idResourceRadiologiPerKey, $indeksKirimRadiologi));
 
+        $catatanMenungguManual = $this->catatanMenungguKirimManual($jumlahMenungguBatal, $jumlahMenungguKoreksi, 'order radiologi');
         $catatanBatal = $dibatalkan > 0 ? "{$dibatalkan} order radiologi dibatalkan di SATUSEHAT" : '';
         if ($orderBaru === 0 && $jumlahDisusul === 0 && $dikoreksi === 0 && $gagalServiceRequest === 0 && $dibatalkan > 0) {
             return HasilKirim::sukses("{$catatanBatal}.");
         }
         // Tak ada yang dikerjakan DAN tak ada yang gagal → memang semuanya sudah pernah dikirim.
         if ($orderBaru === 0 && $jumlahDisusul === 0 && $dikoreksi === 0 && $gagalServiceRequest === 0) {
-            return HasilKirim::sudahTerkirim($menungguBacaan > 0
+            return HasilKirim::sudahTerkirim(($menungguBacaan > 0
                 ? "Order radiologi sudah terkirim — {$menungguBacaan} menunggu bacaan di-TTD-E."
-                : 'Radiologi sudah pernah dikirim.');
+                : 'Radiologi sudah pernah dikirim.') . $catatanMenungguManual);
         }
 
         if (empty($idResourceRadiologiPerKey['radServiceRequestIds'])) {
@@ -387,7 +406,7 @@ class RadiologiRj extends LangkahKirim
         $pesanHasilKirimRadiologi = "Radiologi terkirim: {$jumlahOrder} order, {$jumlahLaporan} laporan"
             . "{$catatanDisusul}{$catatanKoreksi}{$catatanTuntas}{$catatanGagal}{$catatanTakTerpetakan}"
             . ($menungguBacaan > 0 ? " — {$menungguBacaan} order menunggu bacaan di-TTD-E" : '')
-            . ($catatanBatal !== '' ? " — {$catatanBatal}" : '') . '.';
+            . ($catatanBatal !== '' ? " — {$catatanBatal}" : '') . '.' . $catatanMenungguManual;
 
         return $gagalServiceRequest > 0 ? HasilKirim::peringatan($pesanHasilKirimRadiologi) : HasilKirim::sukses($pesanHasilKirimRadiologi);
     }
@@ -424,13 +443,19 @@ class RadiologiRj extends LangkahKirim
         $jumlahLaporan = count($konteks->satuSehat('radDiagnosticReportIds', []));
 
         $jumlahOrder = count((array) $konteks->satuSehat('radServiceRequestIds', []));
+        // Baru ordernya yang terkirim lalu dibatalkan → kartu kuning, supaya petugas tahu harus menekan Kirim.
+        $hanyaPerluBatal = $jumlahLaporan === 0 && $jumlahOrder > 0
+            && $this->orderBatalTerkirim($konteks->noKunjungan, $this->indeksKirim($this->nodeSatuSehat($konteks), 'radKirim'),
+                $this->orderRadiologi($konteks->noKunjungan)) !== [];
 
         return new KeadaanKartu(
-            terkirim: $jumlahLaporan > 0,
+            terkirim: $jumlahLaporan > 0 || $hanyaPerluBatal,
             bisaDikirim: (bool) $konteks->satuSehat('encounterId'),
             labelTombol: $jumlahLaporan > 0 ? 'Terkirim' : 'Kirim',
             catatanList: $jumlahLaporan > 0 ? [KeadaanKartu::catatan("{$jumlahLaporan} laporan terkirim", 'sukses')]
                 : ($jumlahOrder > 0 ? [KeadaanKartu::catatan("{$jumlahOrder} order terkirim, laporan menunggu TTD-E", 'biasa')] : []),
+            perluUpdate: $hanyaPerluBatal,
+            teksBadge: $hanyaPerluBatal ? 'Perlu dibatalkan' : 'Perlu update',
         );
     }
 
@@ -539,13 +564,13 @@ class RadiologiRj extends LangkahKirim
             }
             if (!$sudahTtd) {
                 $statusList[$nomorDetail] = ['kode' => 'menungguTtd', 'label' => 'Menunggu TTD-E ulang',
-                    'keterangan' => 'Laporan sudah di SATUSEHAT; perubahan bacaan dikirim sebagai koreksi sesudah TTD-E ulang.'];
+                    'keterangan' => 'Laporan sudah di SATUSEHAT; perubahan bacaan dikirim lewat Kirim manual sesudah TTD-E ulang.'];
                 continue;
             }
             $orderRadiologi->hasil_bacaan = $bacaanPerDetail[$nomorDetail] ?? '';
             if (isset($entriKirimOrderRadiologi['sidik']) && $entriKirimOrderRadiologi['sidik'] !== $this->sidik($this->isiSidikOrder($orderRadiologi))) {
                 $statusList[$nomorDetail] = ['kode' => 'perluKoreksi', 'label' => 'Perlu kirim koreksi',
-                    'keterangan' => 'Bacaan berubah sesudah terkirim; SATUSEHAT masih memuat versi lama.'];
+                    'keterangan' => 'Bacaan berubah sesudah terkirim; SATUSEHAT masih memuat versi lama — tekan Kirim di kartu SATUSEHAT.'];
                 continue;
             }
             $dikoreksi = trim((string) ($entriKirimOrderRadiologi['dikoreksi'] ?? ''));

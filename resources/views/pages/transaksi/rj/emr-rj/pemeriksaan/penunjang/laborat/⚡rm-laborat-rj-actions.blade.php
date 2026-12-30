@@ -9,6 +9,7 @@ use Carbon\Carbon;
 use App\Http\Traits\Concerns\WithRenderVersioningTrait;
 use App\Http\Traits\Concerns\WithValidationToastTrait;
 use App\Http\Traits\Txn\Rj\EmrRJTrait;
+use App\Services\SatuSehat\AntreanSatuSehat;
 
 new class extends Component {
     use WithPagination, WithRenderVersioningTrait, WithValidationToastTrait, EmrRJTrait;
@@ -184,6 +185,10 @@ new class extends Component {
 
             $this->dispatch('laborat-order-terkirim');
             $this->dispatch('toast', type: 'success', message: count($this->selectedItems) . ' item laboratorium berhasil dikirim' . ($this->cito === '1' ? ' dengan status CITO.' : '.'));
+            // SATUSEHAT: ServiceRequest dikirim sekarang; spesimen, hasil, dan laporan menyusul saat TTD-E.
+            if (!AntreanSatuSehat::jadwalkanOrderLab('RJ', (string) $this->rjNo)) {
+                $this->dispatch('toast', type: 'warning', message: 'Order tersimpan, tapi kirim otomatis ke SATUSEHAT tidak masuk antrean (Redis tidak terjangkau). Kirim lewat tombol SATUSEHAT di kunjungan.', title: 'SATUSEHAT');
+            }
             $this->closeModal();
         } catch (\RuntimeException $exception) {
             $this->dispatch('toast', type: 'error', message: $exception->getMessage());

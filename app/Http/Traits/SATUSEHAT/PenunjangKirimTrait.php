@@ -54,6 +54,17 @@ trait PenunjangKirimTrait
         return is_array($indeksKirimPenunjang) ? $indeksKirimPenunjang : [];
     }
 
+    /** Tambahan pesan antrean: yang perlu dicabut / dikoreksi dibiarkan sampai petugas menekan Kirim. '' = tidak ada. */
+    protected function catatanMenungguKirimManual(int $jumlahBatal, int $jumlahKoreksi, string $satuan): string
+    {
+        $bagianCatatanList = array_filter([
+            $jumlahBatal > 0 ? "{$jumlahBatal} {$satuan} batal" : '',
+            $jumlahKoreksi > 0 ? "{$jumlahKoreksi} {$satuan} berubah" : '',
+        ]);
+
+        return $bagianCatatanList === [] ? '' : ' ' . implode(' dan ', $bagianCatatanList) . ' menunggu Kirim manual.';
+    }
+
     /** Satu order tuntas bila SEMUA bagian wajibnya sudah punya id. */
     protected function orderTuntas(array $indeksKirimPenunjang, string $kunciOrder, array $bagianWajib): bool
     {

@@ -176,11 +176,27 @@ Aturan wajib:
 | Diagnosa ICD-10 ditambah (+180 dtk) | `rm-diagnosa-rj-actions` | condition |
 | `ttd-dokter` | `rm-perencanaan-rj-actions` `stempelDrPemeriksa()` (TTD biasa + perwakilan) | condition + EMR poli + resep + allergy bila tak butuh Coding ("Tidak" = 716186003, atau alergen sudah ada) |
 | `simpan-coding` | `coding-anamnesa-rj` `save()` (anak — induk hanya kirim event) | keluhan, riwayat, alergi |
-| `hasil-lab` | `daftar-laborat-actions` status H, hanya `status_rjri = RJ` | lab |
+| `order-lab` | Kirim Order Lab di EMR RJ/UGD/RI + Tambah Order di menu Lab → `jadwalkanOrderLab()` | lab (P/C = ServiceRequest saja) |
+| `hasil-lab` | `daftar-laborat-actions` TTD-E (H), RJ/UGD/RI | lab (Specimen, Observation, DiagnosticReport) |
+| — (tidak ada) | Batal Pendaftaran lab (F), Batalkan Order radiologi | TIDAK menaruh apa pun; toast bila sudah tercatat terkirim, dicabut lewat Kirim manual |
 | `order-radiologi` | Kirim Order di EMR RJ/UGD/RI + Tambah Order di layar radiologi → `jadwalkanOrderRadiologi()` | radiologi (belum TTD-E = ServiceRequest + ACSN saja) |
 | `bacaan-radiologi` | `upload-radiologi-bacaan-actions` generate/upload, hanya sumber RJ | radiologi (Observation, DiagnosticReport) |
 | `telaah-resep` | `antrian-apotek-rj-actions` `ttdTelaahResep()` | telaah-resep |
 | `obat-diserahkan` | `task-id-apotek-actions` TaskId7 baru | resep (pengaman) → dispense +30 dtk |
+
+**Lab dua tahap** (2026-12-30, `LabRj`/`LabUgd`/`LabRi`): SR dari tahap order ditandai `labKirim.{paket}.menungguHasil` =
+Observation pasti belum pernah dibuat, jadi saat H tidak perlu pencarian based-on. Penanda dicabut & disimpan SEBELUM
+Observation pertama; paket ber-SR tanpa penanda dan tanpa daftar Observation tetap dicari dulu lewat based-on. P/C yang
+sudah ber-SR (termasuk Buka Kunci) tidak mengirim apa pun dan sidiknya tidak disentuh. performer SR = dokter aktif pertama
+Poli Lab (Dokter PJ baru dipilih saat TTD-E), tidak dikoreksi. SR berkode panel generik 26436-6, jadi item yang ditambah/
+dihapus sesudah order tidak mengubah SR. Badge daftar RJ/UGD hijau hanya bila DiagnosticReport ada.
+
+**Batal & koreksi lab/radiologi HANYA kirim manual** (keputusan user 2026-12-30, RJ/UGD/RI, pola diagnosa): antrean
+(`!$konteks->kirimManual`) tidak pernah mencabut (paket F / order terhapus) dan tidak pernah PUT 'corrected', juga saat
+jalan untuk paket lain di kunjungan yang sama. Yang ditemukan hanya dihitung → `sudahTerkirim(… "menunggu Kirim manual")`,
+sidik lama TIDAK disentuh supaya kartu tetap kuning. Paket lab terputus (laporan belum ada) yang hasilnya berubah / itemnya
+hilang sesudah sebagian Observation terkirim juga menunggu manual. Tetap otomatis: SR saat order, hasil pertama saat
+TTD-E, melengkapi yang terputus. Kartu yang baru punya SR lalu batal tampil kuning "Perlu dibatalkan" lewat `keadaan()`.
 
 Daftar langkah per pemicu = `AntreanSatuSehat::PEMICU_RJ` (satu-satunya tempat). `jadwalkanPemicuRj()`: Encounter
 pengaman didahulukan bila `encounterId` kosong, langkah lain +30 dtk; procedure/clinical-impression/resep hanya
@@ -334,7 +350,7 @@ pindah kamar = kartu Encounter "Kirim Pindah Kamar", kamar tercatat di `encounte
 saat Encounter ditemukan lewat identifier `RI-{riHdrNo}`); key `satusehat` sama dengan kartu lama
 (data terkirim lama tetap dikenali, tak dikirim ulang). Resume Medis RI membaca key daftar LAMA (`conditionIds`,
 `procedureIds`, `observationIds`, `tandaVitalLanjutanIds` …) — langkah lain wajib tetap menulisnya. Pemicu antrean RI = `PEMICU_RI` +
-`jadwalkanPemicuRi()` (TTD Pengkajian Awal/Dokter, Coding, lab H, bacaan rad, TaskId7 per lembar, Kasir Pulang = sapuan; pengaman
+`jadwalkanPemicuRi()` (TTD Pengkajian Awal/Dokter, Coding, order lab, lab H, bacaan rad, TaskId7 per lembar, Kasir Pulang = sapuan; pengaman
 Encounter + Episode) dan `jadwalkanKirimRi()` langsung (CPPT, observasi, penilaian, edukasi, ICD-10/9 — hanya bila Encounter RI ada);
 Finish Encounter/Episode & Resume RI manual. Jam TaskId6/7 RI dibaca `EresepJson::lembar()` dari `apotekHdr[slsNo]`. Lab RI belum UCUM/validator, rad RI belum saring TTD-E. Logika bersama di kelas dasar `Kirim\LangkahPersalinan|LangkahBayiBaruLahir|LangkahSmpk`;
 subkelas per jalur hanya akhiran key JSON (`UGD`/`RI`) + IHS dokter (RI = DPJP). Surat Kematian RI: nomor &

@@ -157,6 +157,9 @@ DELETE FROM rstxn_riradiologs  WHERE rirad_no = :dtl AND rihdr_no = :ref;  -- RI
 - **Audit log** `appendAdminLog{RJ,UGD,RI}($ref, 'Batal Order Radiologi #'.$dtl, 'MR')` di dalam
   `DB::transaction` + `lock{RJ,UGD,RI}Row` (upload-radiologi meng-`use` EmrRJ/UGD/RITrait).
 
+- **SATUSEHAT (2026-12-30):** Batalkan Order tidak menaruh apa pun ke antrean. Order yang sudah terkirim → toast, lalu
+  dicabut petugas lewat Kirim di kartu SATUSEHAT. Koreksi bacaan sesudah Buka Kunci → TTD-E ulang juga hanya lewat Kirim.
+
 Lock tarif memakai `isRefLocked()` yang sama (`upload-radiologi.blade.php`):
 
 ```php

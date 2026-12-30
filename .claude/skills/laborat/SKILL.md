@@ -58,6 +58,8 @@ Prefix tabel: `lbtxn_` (transaksi) & `lbmst_` (master). Header `lbtxn_checkuphdr
    boleh batal sendiri). Dua jenis: `batalkanPendaftaran` (P→F), `batalkanTransaksi` (H/C→P, hapus biaya
    induk). WAJIB guard status induk (RJ/UGD `L/F/I`, RI `P`) + `DB::transaction`+`lockForUpdate`+audit log.
 
+   SATUSEHAT ikut: order (P) → ServiceRequest, TTD-E (H) → hasil; F & koreksi → HANYA Kirim manual di kartu SATUSEHAT (skill `satusehat-kirim` §1c).
+
 7. **Mindray = koneksi Oracle terpisah** (`oracle_mindray`). `SpecimenID` = `checkup_no`, match item pakai
    `lab_item_code`=`ItemCode`. Ada konversi khusus "alat baru" (HGB/MCHC /10, RDW-CV /100, PCT ×10). Semua
    dalam satu transaksi; kegagalan koneksi ditoast tanpa ubah data lokal.
