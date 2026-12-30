@@ -102,7 +102,11 @@ new class extends Component {
             $statusBatalBpjs = $data['taskIdPelayanan']['taskId99Status'] ?? '';
             $sudahDiterimaBpjs = $statusBatalBpjs == 200 || $statusBatalBpjs == 208;
             $poliSpesialis = $this->isPoliSpesialis($data['poliId'] ?? '');
-            $perluLaporBpjs = !$sudahDiterimaBpjs && $poliSpesialis;
+            // Sudah dijawab "antrean tidak terdaftar" → tidak ditanyakan lagi, kecuali antreannya belakangan berhasil didaftarkan.
+            $antreanTerdaftar = in_array((string) ($data['taskIdPelayanan']['tambahPendaftaran'] ?? ''), ['200', '208'], true);
+            $sudahTidakTerdaftar = $poliSpesialis && (string) $statusBatalBpjs !== '' && !$sudahDiterimaBpjs && !$antreanTerdaftar
+                && StatusKirimSatuSehat::statusTerakhir('RJ', (string) $this->rjNo, StatusKirimSatuSehat::BATAL_ANTREAN_BPJS) === StatusKirimSatuSehat::BERHASIL;
+            $perluLaporBpjs = !$sudahDiterimaBpjs && !$sudahTidakTerdaftar && $poliSpesialis;
             $hasilBatalBpjs = $sudahDiterimaBpjs ? HasilKirim::sudahTerkirim('Pembatalan antrean diterima BPJS.') : null;
             if ($perluLaporBpjs) {
                 $waktuTimestamp = Carbon::createFromFormat('d/m/Y H:i:s', $data['taskIdPelayanan']['taskId99'], config('app.timezone'))->timestamp * 1000;
