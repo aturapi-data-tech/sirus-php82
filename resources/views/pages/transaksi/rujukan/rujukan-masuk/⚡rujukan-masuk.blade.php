@@ -561,4 +561,7 @@ new class extends Component {
 
     <livewire:pages::transaksi.rujukan.rujukan-masuk.rujukan-masuk-actions />
     <livewire:pages::transaksi.rujukan.rujukan-masuk.rujukan-masuk-cek-task />
+    {{-- Paling akhir supaya tampil di atas modal tinjau (listen: rekam-medis-nasional.open-ihs { pasienIhs, namaPasien }) --}}
+    <livewire:pages::components.rekam-medis.rekam-medis-nasional.rekam-medis-nasional-actions
+        wire:key="rekam-medis-nasional-actions" />
 </div>

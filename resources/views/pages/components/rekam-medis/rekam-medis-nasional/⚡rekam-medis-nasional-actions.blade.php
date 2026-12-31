@@ -4,6 +4,8 @@
  * Rekam Medis Nasional — pintu masuk SATUSEHAT RME (SSRME) v2 dari footer EMR
  * RJ / UGD / RI. Satu komponen untuk tiga jalur; dipasang sekali di luar modal
  * EMR dan dibuka lewat event `rekam-medis-nasional.open` { jalur, nomor }.
+ * Rujukan Masuk (pasien belum punya kunjungan di sini) memakai
+ * `rekam-medis-nasional.open-ihs` { pasienIhs, namaPasien }.
  *
  * Alur (Petunjuk Teknis SSRME v2.0, 1 Sep 2026):
  *   1. "Buka Rekam Medis Nasional" → POST ssrme/v2/ntl/shl.
@@ -86,6 +88,40 @@ new class extends Component {
         $this->regNo = (string) $kunjungan->reg_no;
         $this->namaPasien = (string) ($pasien->reg_name ?? '');
         $this->pasienIhs = trim((string) ($pasien->patient_uuid ?? ''));
+        $this->namaDokter = $dokter['nama'];
+        $this->dokterIhs = $dokter['ihs'];
+
+        $this->dispatch('open-modal', name: 'rekam-medis-nasional');
+    }
+
+    /**
+     * Pasien yang BELUM punya kunjungan di sini (Rujukan Masuk): cukup IHS dari permintaan rujukan.
+     * Nama tidak selalu disertakan perujuk → dicari di master pasien lewat IHS; tetap tak ada = dikirim kosong,
+     * SATUSEHAT yang memutuskan.
+     */
+    #[On('rekam-medis-nasional.open-ihs')]
+    #[Authorize('pintu.rekam-medis-nasional.open')]
+    public function openDariIhs(string $pasienIhs, string $namaPasien = ''): void
+    {
+        $this->reset();
+
+        $dokter = $this->dokterLogin();
+        if ($dokter === null) {
+            $this->dispatch('toast', type: 'error', message: 'Akses Rekam Medis Nasional hanya untuk user ber-role Dokter.');
+            return;
+        }
+
+        $pasienIhs = trim($pasienIhs);
+        if ($pasienIhs === '') {
+            $this->dispatch('toast', type: 'error', message: 'No. IHS pasien tidak ada di permintaan rujukan ini.');
+            return;
+        }
+
+        $pasien = DB::table('rsmst_pasiens')->select('reg_no', 'reg_name')->where('patient_uuid', $pasienIhs)->first();
+
+        $this->regNo = (string) ($pasien->reg_no ?? '');
+        $this->namaPasien = trim($namaPasien) !== '' ? trim($namaPasien) : (string) ($pasien->reg_name ?? '');
+        $this->pasienIhs = $pasienIhs;
         $this->namaDokter = $dokter['nama'];
         $this->dokterIhs = $dokter['ihs'];
 
@@ -217,7 +253,7 @@ new class extends Component {
             <dl class="grid grid-cols-1 gap-3 p-3 text-sm border rounded-lg sm:grid-cols-2 bg-surface-soft border-hairline dark:bg-gray-800/40 dark:border-gray-700">
                 <div>
                     <dt class="text-xs text-muted dark:text-gray-400">Pasien</dt>
-                    <dd class="font-medium text-ink dark:text-gray-100">{{ $namaPasien ?: '-' }} <span class="font-normal text-muted dark:text-gray-400">({{ $regNo }})</span></dd>
+                    <dd class="font-medium text-ink dark:text-gray-100">{{ $namaPasien ?: '-' }} <span class="font-normal text-muted dark:text-gray-400">({{ $regNo ?: 'belum ada No. RM' }})</span></dd>
                     <dd class="text-xs {{ $pasienIhs ? 'text-body dark:text-gray-300' : 'text-error-deep dark:text-red-300' }}">IHS: <span class="font-mono">{{ $pasienIhs ?: 'belum ada' }}</span></dd>
                 </div>
                 <div>

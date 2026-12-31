@@ -32,6 +32,14 @@ new class extends Component {
         $this->dispatch('open-modal', name: 'rujukan-masuk-actions');
     }
 
+    /** Riwayat pasien dari faskes lain (SSRME) — pasiennya belum punya kunjungan di sini, jadi lewat No. IHS. */
+    public function bukaRekamMedisNasional(): void
+    {
+        $this->dispatch('rekam-medis-nasional.open-ihs',
+            pasienIhs: (string) ($this->permintaan['pasienId'] ?? ''),
+            namaPasien: (string) ($this->permintaan['pasienNama'] ?? ''));
+    }
+
     public function menunggu(): bool
     {
         return ($this->permintaan['keputusan'] ?? '') === '' && ($this->permintaan['statusTask'] ?? '') !== 'cancelled';
@@ -200,6 +208,15 @@ new class extends Component {
                         <div class="text-sm text-muted dark:text-gray-400">
                             No. IHS: {{ ($permintaan['pasienId'] ?? '') !== '' ? $permintaan['pasienId'] : '-' }}
                         </div>
+                        {{-- Khusus dokter: persetujuan SSRME melekat ke pasien + dokter yang login --}}
+                        @if (($permintaan['pasienId'] ?? '') !== '' && auth()->user()?->hasRole('Dokter') && auth()->user()->can('pintu.rekam-medis-nasional.open'))
+                            <x-primary-button type="button" wire:click="bukaRekamMedisNasional" wire:loading.attr="disabled"
+                                wire:target="bukaRekamMedisNasional"
+                                class="mt-3 gap-1 !bg-emerald-600 hover:!bg-emerald-700 !text-white focus:!ring-emerald-300 dark:!bg-emerald-600 dark:!text-white dark:hover:!bg-emerald-700 dark:focus:!ring-emerald-900">
+                                <x-ikon nama="dokumen" />
+                                Rekam Medis Nasional
+                            </x-primary-button>
+                        @endif
                     </div>
 
                     <div
