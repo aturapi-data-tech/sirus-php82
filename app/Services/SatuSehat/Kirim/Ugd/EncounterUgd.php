@@ -87,6 +87,11 @@ class EncounterUgd extends LangkahKirim
         // basedOn. Ditautkan belakangan di sini (kartu kuning "Perlu update" → Kirim) lewat PUT Encounter.
         $hasilTautanRujukanMasuk = null;
         if ($konteks->satuSehat('encounterId') && $this->rujukanMasukBelumTertaut($konteks->dataKunjungan)) {
+            // Mode periksa (kartu dibuka): kuningnya sudah dari keadaan(). Jangan mencari / mencatat rujukan di sini —
+            // dulu nomornya tercatat tanpa PUT, kartu jadi hijau padahal Encounter tetap tanpa basedOn.
+            if ($this->modePeriksaPerubahan) {
+                return HasilKirim::sudahTerkirim('');
+            }
             $hasilTautanRujukanMasuk = $this->tautkanRujukanMasukKeEncounterTerkirim((string) $konteks->satuSehat('encounterId'), $konteks->dataKunjungan,
                 fn(string $serviceRequestId, string $noRujukan) => $this->sumberDataUgd->catatRujukanResmi($konteks->noKunjungan, $serviceRequestId, $noRujukan));
         }

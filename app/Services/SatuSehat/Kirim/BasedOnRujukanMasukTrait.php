@@ -98,12 +98,18 @@ trait BasedOnRujukanMasukTrait
      * Tautkan belakangan: cari rujukan resmi lagi; ketemu → GET Encounter, tambah basedOn, PUT.
      * Dipakai langkah Encounter UGD/RI saat kartu "Perlu update" diklik / dijalankan ulang antrean.
      * Belum terbit → tidak ada PUT; peringatannya dikembalikan (kartu tetap kuning).
+     * Kunjungan dicatat SESUDAH basedOn benar-benar ada di Encounter: catatan itulah patokan "sudah tertaut",
+     * jadi GET/PUT yang gagal membiarkan kartu tetap kuning dan bisa diulang.
      *
      * @return array{tertaut: bool, pesan: string}
      */
     protected function tautkanRujukanMasukKeEncounterTerkirim(string $encounterId, array $dataKunjungan, callable $catatKeKunjungan): array
     {
-        $hasilRujukan = $this->serviceRequestRujukanMasuk($dataKunjungan, $catatKeKunjungan);
+        $noRujukanDitemukan = '';
+        $hasilRujukan = $this->serviceRequestRujukanMasuk($dataKunjungan,
+            function (string $serviceRequestId, string $noRujukan) use (&$noRujukanDitemukan): void {
+                $noRujukanDitemukan = $noRujukan;
+            });
         if ($hasilRujukan['serviceRequestId'] === '') {
             return ['tertaut' => false, 'pesan' => $hasilRujukan['peringatan']];
         }
@@ -116,6 +122,12 @@ trait BasedOnRujukanMasukTrait
         if (!$sudahAda) {
             unset($encounterTersimpan['meta']);
             $this->makeRequest('put', "/Encounter/{$encounterId}", $this->tambahBasedOnEncounter($encounterTersimpan, $hasilRujukan['serviceRequestId']));
+        }
+        try {
+            $catatKeKunjungan($hasilRujukan['serviceRequestId'], $noRujukanDitemukan);
+        } catch (\Throwable $exception) {
+            // basedOn sudah masuk; kartu tetap kuning dan klik berikutnya hanya mencatat (tanpa PUT lagi).
+            $hasilRujukan['peringatan'] = 'gagal dicatat di kunjungan: ' . $exception->getMessage();
         }
 
         return ['tertaut' => true, 'pesan' => "rujukan resmi {$hasilRujukan['serviceRequestId']} ditautkan ke Encounter (basedOn)"
