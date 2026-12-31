@@ -7,8 +7,8 @@ description: Letak & cara memakai salinan katalog web service BPJS (VClaim, PCar
 
 ## 1. Sumber kebenaran
 1. **Katalog resmi** Trust Mark: `https://dvlp.bpjs-kesehatan.go.id:8888/trust-mark/` → Katalog.
-   Aplikasi AngularJS + login JWT; dari jaringan RS harus lewat proxy VPS (profil Chrome terpisah dengan
-   file PAC `~/chrome-bpjs-proxy.pac`, lihat `/panduan-dev/bpjs-proxy`). Rute: `#/mitra/katalog/{vclaim|pcare|apotek|arsws|afktpws|icare|aplicares|wsrekammedis}/{bagian}`.
+   Aplikasi AngularJS + login JWT; hanya terbuka dari IP yang terdaftar di BPJS.
+   Rute: `#/mitra/katalog/{vclaim|pcare|apotek|arsws|afktpws|icare|aplicares|wsrekammedis}/{bagian}`.
    Sering lambat/gangguan.
 2. **Salinan teks** di repo: `docs/referensi/bpjs-katalog/*.txt` (sumber & tanggal di `README.md` folder itu).
    Pakai ini dulu; cocokkan ke katalog resmi bila menyangkut field yang meragukan atau endpoint baru setelah tanggal salinan.
@@ -33,5 +33,5 @@ Judul bagian ada 1–3 baris di atas baris `{BASE URL}…`; Method, Content-Type
 ## 4. Menulis panggilan baru
 - Ikuti pola method yang sudah ada di `app/Http/Traits/BPJS/VclaimTrait.php` (signature, `response_decrypt`).
 - Panggilan BPJS = **kirim sungguhan** ke BPJS, termasuk dari tinker → `Http::fake` saat uji.
-- Timeout 8/3 (lihat memori sync call freeze). Bila branch memakai `BpjsHttp::mulai()`, wajib lewat situ.
+- Timeout 8/3 (lihat memori sync call freeze).
 - Setelah menambah endpoint baru, perbarui bagian "Yang sudah dipakai SIRUS" di `docs/referensi/bpjs-katalog/README.md`.

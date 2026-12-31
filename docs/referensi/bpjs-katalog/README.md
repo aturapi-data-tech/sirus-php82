@@ -4,7 +4,7 @@ Salinan teks katalog **Trust Mark BPJS** supaya tetap bisa dibaca saat portal dv
 
 | Hal | Isi |
 |---|---|
-| Katalog resmi | `https://dvlp.bpjs-kesehatan.go.id:8888/trust-mark/` → menu Katalog (perlu login Trust Mark; dari jaringan RS lewat proxy VPS, lihat `/panduan-dev/bpjs-proxy`) |
+| Katalog resmi | `https://dvlp.bpjs-kesehatan.go.id:8888/trust-mark/` → menu Katalog (perlu login Trust Mark; hanya terbuka dari IP yang terdaftar di BPJS) |
 | Sumber salinan | GitHub `bastomiadi/bpjs_webservice_catalog` folder `docs/` (identik dengan `ahmadfauzirahman99/simrs-api` `resources/bpjs-catalog-source/`) |
 | Tanggal salinan | `vclaim.txt` terakhir diubah di sumber **2026-05-30**; diambil ke repo ini 2026-12-18 |
 | Status | **Bukan dokumen resmi.** Salinan pihak ketiga dari halaman Trust Mark. Bila ragu, cocokkan dengan katalog resmi. |

@@ -26,7 +26,7 @@ class RujukanKelompokLayananTest extends TestCase
 
     private function saranDariJawabanBpjs(array $kelompokList): array
     {
-        config(['bpjs.sisrute.url' => 'https://sisrute.test', 'bpjs.sisrute.proxy_aktif' => false]);
+        config(['bpjs.sisrute.url' => 'https://sisrute.test']);
         Http::fake(['*' => Http::response(['metaData' => ['code' => 200, 'message' => 'Ok'], 'response' => ['list' => $kelompokList]])]);
 
         return RujukanKelompokLayanan::saranKodeSatuSehat('N18.5');

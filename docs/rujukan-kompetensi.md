@@ -624,7 +624,7 @@ Akses dev BPJS (`apijkn-dev`, `dvlp`) kini hanya dari IP publik yang di-whitelis
 Pengajuan Akses Bridging SIM ke TI KC wilayah (Tulungagung: "Icha bpjs kepwil"). Whitelist **per
 IP, bukan per cons-id**; IP harus dedicated (bukan dinamis). IP dev vendor di-whitelist sementara
 3 bulan. Tidak di-whitelist = **timeout/connection refused**, BUKAN HTTP 500. Produksi saat ini
-belum mensyaratkannya. Kita keluar lewat proxy VPS (lihat `docs/bpjs-whitelist-ip-proxy.md`).
+belum mensyaratkannya. Aplikasi memanggil BPJS langsung; jalur proxy VPS yang dulu dipakai sudah dihapus (31/12/26).
 HTTP 500 cepat dari dev = server BPJS sendiri sedang bermasalah (22/09: "masih dalam proses
 pengecekan tim internal").
 
@@ -695,15 +695,14 @@ Sumber: PDF BPJS "Persiapan Go Live RBKP Faskes Bridging" (Des 2026), hal. 5–7
 |---|---|
 | `SISRUTE_URL` | `https://apijkn.bpjs-kesehatan.go.id/vclaim-sisrute-rest/` (garis miring akhir boleh ada/tidak: `SisruteTrait::urlSisrute()`) |
 | `SISRUTE_CONS_ID` / `SECRET_KEY` / `USER_KEY` | kredensial VClaim production yang sudah ada. PDF: ConsID & SecretKey tetap, tanpa pengajuan baru, hak akses ditambahkan BPJS Pusat. PDF tidak menyebut `user_key`; dianggap ikut yang ada |
-| `BPJS_PROXY_AKTIF` | `false` (langsung, tanpa proxy VPS) |
 | `VCLAIM_URL` | **tidak diganti** (`…/vclaim-rest`); hanya katalog Rujukan RBKP + Referensi yang pindah alamat |
 
 - **`/api/v1.0` BELUM PASTI.** PDF tidak mencantumkannya untuk production, padahal development memakainya
   (hal. 10) dan di dev alamat tanpa itu berbalas 404. Kode sengaja tidak menambahkannya sendiri. Pastikan saat uji
   cepat: semua endpoint 404 → tanyakan ke BPJS / coba `…/vclaim-sisrute-rest/api/v1.0` di `SISRUTE_URL`.
 - **Sistem → Pengaturan Integrasi (tabel `RSMST_INTEGRASIS`) menimpa `.env`.** Bila grup BPJS SISRUTE pernah
-  diisi di sana (mis. alamat dev), mengubah `.env` saja tidak berpengaruh: ubah di layar itu. Saklar proxy tidak ada
-  di layar itu, hanya di `.env`. Sesudah mengubah `.env`, jalankan `php artisan config:clear` bila config di-cache.
+  diisi di sana (mis. alamat dev), mengubah `.env` saja tidak berpengaruh: ubah di layar itu.
+  Sesudah mengubah `.env`, jalankan `php artisan config:clear` bila config di-cache.
 - **Uji cepat production** (PDF hal. 11): Kelompok Layanan muncul → Ambil Kriteria → Cari Faskes, lalu pastikan
   layanan VClaim lama (peserta, SEP) tetap normal. Cocokkan juga nomor Kelompok Layanan production (lihat atas).
 - Bila gagal, kirim ke BPJS: kode faskes, endpoint, waktu, request & respons (tanpa SecretKey), kode & pesan error.

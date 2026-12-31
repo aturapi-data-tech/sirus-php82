@@ -3,14 +3,11 @@
 namespace App\Http\Traits\BPJS;
 
 use Carbon\Carbon;
+use Exception;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
-
-use Illuminate\Support\Facades\DB;
-
-
-use Exception;
 
 /**
  * SISRUTE — Rujukan Berbasis Kompetensi (SRBK) via gateway vclaim-sisrute-rest BPJS.
@@ -74,18 +71,10 @@ trait SisruteTrait
     }
 
     // API SISRUTE
-    /**
-     * Pembuka semua panggilan SISRUTE. BPJS hanya melayani IP terdaftar (IP VPS), jadi bila saklarnya hidup
-     * panggilan keluar lewat proxy VPS. Sementara HANYA SISRUTE; layanan BPJS lain tetap langsung.
-     */
+    /** Pembuka semua panggilan SISRUTE: langsung ke BPJS, batas waktu ketat supaya layar tidak menggantung. */
     private static function permintaanSisrute(): PendingRequest
     {
-        $permintaan = Http::timeout(8)->connectTimeout(3);
-        $proxyUrl = trim((string) config('bpjs.sisrute.proxy_url'));
-
-        return config('bpjs.sisrute.proxy_aktif') && $proxyUrl !== ''
-            ? $permintaan->withOptions(['proxy' => $proxyUrl])
-            : $permintaan;
+        return Http::timeout(8)->connectTimeout(3);
     }
 
     /**

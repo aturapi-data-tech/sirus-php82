@@ -13,7 +13,7 @@ sendiri terhadap trait). Katalog resmi: Trust Mark → Katalog WS → Apotek.
 
 ## Status (per 2026-12-18)
 - **CID 6323 AKTIF lagi** (diperpanjang BPJS). Kode apotek (KDPPK) = **0184A012**, BUKAN kode RS 0184R006.
-  Server uji `apotek-rest-dev` hanya terjangkau lewat proxy VPS (BpjsHttp / `Http::globalOptions(['proxy'=>…])`).
+  Server uji `apotek-rest-dev` hanya terjangkau dari IP yang terdaftar di BPJS.
 - **Alur penuh TERUJI di server uji 2026-12-18** lewat komponen SIRUS: SEP UGD dev 0184R0061226V000002 →
   Kirim (resep + obat) → Cek di BPJS → hapus obat → hapus resep, semua 200. Peserta uji harus punya
   `provUmum` terisi di server uji (kalau kosong SEP ditolak "Invalid PPKPST"); DPJP harus ada di referensi
