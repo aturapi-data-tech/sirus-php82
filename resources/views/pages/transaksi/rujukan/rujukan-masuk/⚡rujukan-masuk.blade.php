@@ -66,6 +66,11 @@ new class extends Component {
 
     public function mount(): void
     {
+        // Dari tombol "Permintaan Rujukan": langsung ke yang belum dijawab.
+        if (request()->query('status') === 'menunggu') {
+            $this->filterStatus = 'menunggu';
+        }
+
         $this->muatPermintaan();
     }
 
@@ -87,6 +92,10 @@ new class extends Component {
         $this->pesanGangguan = '';
         $baris = $this->rujukanParsePermintaanMasuk($hasil['body']);
         $this->permintaanTersensor = $this->rujukanPermintaanTersensor($hasil['body']);
+
+        // Angka tombol "Permintaan Rujukan" (Pelayanan UGD) ikut hasil muat ini, termasuk
+        // sesudah menjawab, jadi langsung berkurang tanpa panggilan API tambahan.
+        $this->rujukanSimpanJumlahMenunggu($baris);
 
         // Task hasil "Cari Task ID" yang tidak ikut di kotak masuk ditarik ulang satu per
         // satu, supaya statusnya ikut segar dan barisnya tidak lenyap sesudah dijawab.

@@ -64,9 +64,10 @@ trait SatuSehatRujukanTrait
     /**
      * Request FHIR rujukan. Return ['code' => int, 'body' => array|string] —
      * TIDAK melempar pada 4xx/5xx supaya komponen bisa memetakan pesan error.
-     * Payload & response mentah terekam di web_log_status.
+     * Payload & response mentah terekam di web_log_status. $catatSukses = false hanya untuk
+     * pengecekan berkala (tombol Permintaan Rujukan): yang gagal tetap dicatat.
      */
-    protected function rujukanRequest(string $method, string $endpoint, ?array $data = null, string $contentType = 'application/json'): array
+    protected function rujukanRequest(string $method, string $endpoint, ?array $data = null, string $contentType = 'application/json', bool $catatSukses = true): array
     {
         $url = config('satusehat.base_url') . ltrim($endpoint, '/');
 
@@ -95,13 +96,15 @@ trait SatuSehatRujukanTrait
             return ['code' => 0, 'body' => 'Koneksi SATUSEHAT gagal: ' . $e->getMessage()];
         }
 
-        $this->logRujukan(
-            $url,
-            $response->status(),
-            $response->transferStats?->getTransferTime(),
-            $response->body(),
-            $response->transferStats?->getRequest()?->getBody()?->__toString()
-        );
+        if ($catatSukses || !$response->successful()) {
+            $this->logRujukan(
+                $url,
+                $response->status(),
+                $response->transferStats?->getTransferTime(),
+                $response->body(),
+                $response->transferStats?->getRequest()?->getBody()?->__toString()
+            );
+        }
 
         return ['code' => $response->status(), 'body' => $response->json() ?? $response->body()];
     }
@@ -1045,13 +1048,52 @@ trait SatuSehatRujukanTrait
      * `_include=Task:based-on` menarik sekalian CarePlan-nya — di situlah nama
      * pasien, deskripsi klinis, layanan yang diminta, dan penanda jalur berada.
      */
-    protected function rujukanTaskMasuk(): array
+    protected function rujukanTaskMasuk(bool $catatSukses = true): array
     {
         return $this->rujukanRequest(
             'GET',
             'Task?owner=' . urlencode($this->rujukanOrgId())
-                . '&code=referral-approval-request&_include=Task:based-on'
+                . '&code=referral-approval-request&_include=Task:based-on',
+            catatSukses: $catatSukses
         );
+    }
+
+    /**
+     * Simpan jumlah permintaan yang BELUM DIJAWAB di cache bersama, dibaca tombol
+     * "Permintaan Rujukan" semua komputer. Selalu dihitung ulang dari isi kotak masuk
+     * (tidak ditambah/dikurangi), jadi yang dijawab atau dibatalkan hilang sendiri.
+     * $baris null = gagal membaca SATUSEHAT: angka terakhir dipertahankan + ditandai gagal,
+     * supaya gangguan tidak tampil sebagai "0 permintaan".
+     */
+    protected function rujukanSimpanJumlahMenunggu(?array $baris): void
+    {
+        $sekarang = Carbon::now(config('app.timezone'));
+
+        if ($baris === null) {
+            $jumlah = ['gagal' => true, 'dicekPada' => $sekarang->timestamp] + $this->rujukanJumlahMenunggu();
+        } else {
+            $perJalur = ['igd' => 0, 'ranap' => 0, 'lain' => 0];
+            foreach ($baris as $permintaan) {
+                if ($permintaan['keputusan'] === '' && $permintaan['statusTask'] !== 'cancelled') {
+                    $perJalur[in_array($permintaan['jalur'], ['igd', 'ranap'], true) ? $permintaan['jalur'] : 'lain']++;
+                }
+            }
+            $jumlah = $perJalur + [
+                'total' => array_sum($perJalur),
+                'waktu' => $sekarang->format('d/m/Y H:i'),
+                'dicekPada' => $sekarang->timestamp,
+                'gagal' => false,
+            ];
+        }
+
+        Cache::put('rujukan-masuk.jumlah-menunggu', $jumlah, now()->addDay());
+    }
+
+    /** Hasil cek terakhir; `waktu` kosong = belum pernah berhasil dibaca. */
+    protected function rujukanJumlahMenunggu(): array
+    {
+        return Cache::get('rujukan-masuk.jumlah-menunggu')
+            ?? ['igd' => 0, 'ranap' => 0, 'lain' => 0, 'total' => 0, 'waktu' => '', 'dicekPada' => 0, 'gagal' => false];
     }
 
     /**

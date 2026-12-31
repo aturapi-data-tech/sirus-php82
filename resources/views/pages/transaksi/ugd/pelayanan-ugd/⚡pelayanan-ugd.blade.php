@@ -425,7 +425,8 @@ new class extends Component {
             {{-- TOOLBAR --}}
             <div
                 class="sticky z-30 px-4 pt-1 pb-2 bg-surface-soft border-b border-hairline top-16 dark:bg-gray-900 dark:border-gray-700">
-                <div class="flex flex-wrap items-end gap-3" wire:key="{{ $this->renderKey('pelayanan-ugd-toolbar', []) }}">
+                <div class="flex flex-wrap items-end gap-3 lg:flex-nowrap">
+                <div class="flex flex-wrap items-end w-full min-w-0 gap-3 lg:flex-1" wire:key="{{ $this->renderKey('pelayanan-ugd-toolbar', []) }}">
 
                     {{-- SEARCH --}}
                     <div class="w-full sm:flex-1">
@@ -507,6 +508,13 @@ new class extends Component {
 
                     </div>
 
+                </div>
+
+                {{-- Permintaan rujukan dari RS lain yang belum dijawab. Di luar area renderKey:
+                     komponen bersarang di dalamnya dibuat ulang tiap filter berubah. --}}
+                @can('rujukan.masuk.lihat')
+                    <livewire:pages::transaksi.rujukan.rujukan-masuk.rujukan-masuk-tombol-menunggu wire:key="rujukan-masuk-tombol-menunggu" />
+                @endcan
                 </div>
             </div>
 
