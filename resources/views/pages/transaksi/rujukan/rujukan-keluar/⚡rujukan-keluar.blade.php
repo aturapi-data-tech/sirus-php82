@@ -553,24 +553,11 @@ new class extends Component {
                                     label="Muat ulang tiap 60 detik" />
                             </div>
 
-                            <x-outline-button type="button" wire:click="muatRujukan" wire:loading.attr="disabled"
-                                wire:target="muatRujukan" class="whitespace-nowrap">
-                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                    stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                </svg>
-                                <span wire:loading.remove wire:target="muatRujukan">Muat Ulang</span>
-                                <span wire:loading wire:target="muatRujukan">Memuat...</span>
-                            </x-outline-button>
+                            <x-toolbar-refresh-reset :label="null" refresh-action="muatRujukan" reset-action="" />
                         @else
                             <x-outline-button type="button" wire:click="muatRujukanRJ" wire:loading.attr="disabled"
                                 wire:target="muatRujukanRJ" class="whitespace-nowrap">
-                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                    stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                </svg>
+                                <x-ikon nama="cari" class="mr-1" />
                                 <span wire:loading.remove wire:target="muatRujukanRJ">Tampilkan</span>
                                 <span wire:loading wire:target="muatRujukanRJ">Memuat...</span>
                             </x-outline-button>

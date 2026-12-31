@@ -138,11 +138,7 @@ new class extends Component {
                         @endif
                     </p>
                 </div>
-                <x-outline-button type="button" wire:click="muat" wire:loading.attr="disabled" wire:target="muat"
-                    class="whitespace-nowrap">
-                    <span wire:loading.remove wire:target="muat">Muat Ulang</span>
-                    <span wire:loading wire:target="muat">Memuat...</span>
-                </x-outline-button>
+                <x-toolbar-refresh-reset :label="null" refresh-action="muat" reset-action="" class="shrink-0" />
             </div>
 
             {{-- BODY --}}
