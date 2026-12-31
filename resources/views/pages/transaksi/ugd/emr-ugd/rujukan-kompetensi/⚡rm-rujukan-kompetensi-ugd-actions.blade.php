@@ -183,9 +183,9 @@ new class extends Component {
             'kriteriaPilih' => '',
             'kriteriaIcd9' => '',
             'kriteriaIcd9Desc' => '',
-            // Update BPJS 16/11/26 — masih OPSIONAL sampai cutoff bersama SATUSEHAT:
+            // Update BPJS 16/11/26, ketiganya WAJIB:
             // IdKelompokLayanan → GetFaskesRujukan; idKriteriaRujukan & idFaskesRujukan → Insert.
-            // Kosong = tidak dikirim (bukan dikirim kosong).
+            // Kosong = pencarian/pengiriman ditolak di panel ini, bukan dikirim kosong.
             'kelompokLayananList' => [],
             'idKelompokLayanan' => '',
             'idKriteriaRujukan' => '',
@@ -495,8 +495,8 @@ new class extends Component {
         $this->formRujukan['kriteriaPilih'] = '';
         $this->formRujukan['kriteriaIcd9'] = '';
         $this->formRujukan['kriteriaIcd9Desc'] = '';
-        // idKriteriaRujukan (wajib di Insert setelah cutoff) — letak pastinya belum didokumentasikan
-        // BPJS, jadi dicari di puncak response; tidak ada = tidak dikirim.
+        // idKriteriaRujukan ada di puncak response, sejajar kriteriaRujukan (contoh nyata grup 03/12/26).
+        // Kosong = kirimRujukan() menolak.
         $this->formRujukan['idKriteriaRujukan'] = (string) ($data['idKriteriaRujukan'] ?? ($data['response']['idKriteriaRujukan'] ?? ''));
         $this->formRujukan['idFaskesRujukan'] = '';
         // Kelompok biasanya sudah dimuat saat diagnosa dipilih — jangan timpa pilihan petugas.
@@ -923,12 +923,19 @@ new class extends Component {
                 ],
             ],
         ];
-        // Update 16/11/26: dua id ini wajib setelah cutoff; sebelum itu dikirim bila tersedia.
-        foreach (['idKriteriaRujukan', 'idFaskesRujukan'] as $kunciId) {
-            if (trim((string) ($this->formRujukan[$kunciId] ?? '')) !== '') {
-                $payloadRujukan['satuSehatRujukan'][$kunciId] = (string) $this->formRujukan[$kunciId];
-            }
+        // Dua id ini WAJIB di Insert (BPJS 16/11/26). Kosong = isian lama atau respons BPJS tak memuatnya → jangan dikirim.
+        $idKriteriaRujukan = trim((string) ($this->formRujukan['idKriteriaRujukan'] ?? ''));
+        if ($idKriteriaRujukan === '') {
+            $this->dispatch('toast', type: 'error', message: 'ID Kriteria Rujukan dari BPJS kosong. Tekan Muat Ulang Kriteria, pilih kriterianya, lalu Cari Faskes dan pilih kandidat lagi. Rujukan TIDAK dikirim.');
+            return;
         }
+        $idFaskesRujukan = trim((string) ($this->formRujukan['idFaskesRujukan'] ?? ''));
+        if ($idFaskesRujukan === '') {
+            $this->dispatch('toast', type: 'error', message: 'ID Faskes Rujukan dari BPJS kosong. Tekan Cari Faskes lalu pilih kandidat lagi. Rujukan TIDAK dikirim.');
+            return;
+        }
+        $payloadRujukan['satuSehatRujukan']['idKriteriaRujukan'] = $idKriteriaRujukan;
+        $payloadRujukan['satuSehatRujukan']['idFaskesRujukan'] = $idFaskesRujukan;
 
         $respon = SisruteTrait::sisrute_insert_rujukan($payloadRujukan)->getOriginalContent();
         $code = $respon['metadata']['code'] ?? 0;

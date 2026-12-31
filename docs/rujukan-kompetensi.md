@@ -654,7 +654,7 @@ Tujuan: membuka RS strata di atasnya bila kapasitas RS sesuai kebutuhan sudah me
 | Perubahan | Di kita (branch feat/rujukan-antar-rs; panel BPJS RJ, UGD, RI — `⚡rm-rujukan-kompetensi-{rj,ugd,ri}-actions`, isi identik) |
 |---|---|
 | `GetFaskesRujukan` + `IdKelompokLayanan` (int; diteruskan ke SATUSEHAT sbg header `X-BPJS-Requested-Referral-Group`) | `cariFaskes()` mengirim bila terpilih; pilihan dari `muatKelompokLayanan()` saat Ambil Kriteria |
-| `Rujukan/Insert` → `satuSehatRujukan.idKriteriaRujukan` + `idFaskesRujukan` | dikirim bila ada; `idFaskesRujukan` = puncak response GetFaskes, `idKriteriaRujukan` dicari di puncak response GetKriteria (letak resmi BELUM didokumentasikan) |
+| `Rujukan/Insert` → `satuSehatRujukan.idKriteriaRujukan` + `idFaskesRujukan` | WAJIB: kosong = `kirimRujukan()` menolak dan meminta Muat Ulang Kriteria / Cari Faskes. Keduanya di puncak `response`: `idFaskesRujukan` sejajar `count`/`list` (contoh grup 29/10/26), `idKriteriaRujukan` sejajar `kriteriaRujukan`/`JejaringWilayah` (tangkapan layar grup 03/12/26, `IMG-20261203-WA0121.jpg`). Keduanya contoh dev; contoh response di Postman masih versi lama tanpa id |
 | 8 endpoint `GET /Referensi/...` (strata, kelompoklayanan, kelompoklayanan/diagnosa/{icd}, prosedur/kelompoklayanan/{id}, strata/diagnosa/..., strata/prosedur/..., spesialis/..., subspesialis/...) — method ID 21010–21017 | baru `kelompoklayanan/diagnosa/{icd}` (`SisruteTrait::sisrute_get_kelompok_layanan_diagnosa`) |
 
 - **WAJIB sejak info checkpoint 30/11/26** (slide "24 kelompok layanan kompetensi wajib") untuk rujukan
@@ -685,3 +685,26 @@ Tujuan: membuka RS strata di atasnya bila kapasitas RS sesuai kebutuhan sudah me
   dalam satu hit). Urutan: diagnosa dulu → kelompok layanan (bisa lebih dari satu, petugas memilih).
   `idKriteriaRujukan`/`idFaskesRujukan` = UUID dari response GetKriteria/GetFaskes, dilampirkan saat simpan.
   `namaKabupaten` jangan kosong. Template cetak final rajal BPJS: `rujukan-vclaim-1001R0160526B000001.pdf`.
+
+### 11.1 Setelan production — go live RBKP 1 Jan 2027
+
+Sumber: PDF BPJS "Persiapan Go Live RBKP Faskes Bridging" (Des 2026), hal. 5–7 & 9–11. Alamat diganti
+31/12/26, berlaku 01/01/27.
+
+| Setelan | Nilai production |
+|---|---|
+| `SISRUTE_URL` | `https://apijkn.bpjs-kesehatan.go.id/vclaim-sisrute-rest/` (garis miring akhir boleh ada/tidak: `SisruteTrait::urlSisrute()`) |
+| `SISRUTE_CONS_ID` / `SECRET_KEY` / `USER_KEY` | kredensial VClaim production yang sudah ada. PDF: ConsID & SecretKey tetap, tanpa pengajuan baru, hak akses ditambahkan BPJS Pusat. PDF tidak menyebut `user_key`; dianggap ikut yang ada |
+| `BPJS_PROXY_AKTIF` | `false` (langsung, tanpa proxy VPS) |
+| `VCLAIM_URL` | **tidak diganti** (`…/vclaim-rest`); hanya katalog Rujukan RBKP + Referensi yang pindah alamat |
+
+- **`/api/v1.0` BELUM PASTI.** PDF tidak mencantumkannya untuk production, padahal development memakainya
+  (hal. 10) dan di dev alamat tanpa itu berbalas 404. Kode sengaja tidak menambahkannya sendiri. Pastikan saat uji
+  cepat: semua endpoint 404 → tanyakan ke BPJS / coba `…/vclaim-sisrute-rest/api/v1.0` di `SISRUTE_URL`.
+- **Sistem → Pengaturan Integrasi (tabel `RSMST_INTEGRASIS`) menimpa `.env`.** Bila grup BPJS SISRUTE pernah
+  diisi di sana (mis. alamat dev), mengubah `.env` saja tidak berpengaruh: ubah di layar itu. Saklar proxy tidak ada
+  di layar itu, hanya di `.env`. Sesudah mengubah `.env`, jalankan `php artisan config:clear` bila config di-cache.
+- **Uji cepat production** (PDF hal. 11): Kelompok Layanan muncul → Ambil Kriteria → Cari Faskes, lalu pastikan
+  layanan VClaim lama (peserta, SEP) tetap normal. Cocokkan juga nomor Kelompok Layanan production (lihat atas).
+- Bila gagal, kirim ke BPJS: kode faskes, endpoint, waktu, request & respons (tanpa SecretKey), kode & pesan error.
+  Selama bridging belum jalan, rujukan diterbitkan di aplikasi VClaim (PDF hal. 12).

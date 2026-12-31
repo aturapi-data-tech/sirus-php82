@@ -88,6 +88,16 @@ trait SisruteTrait
             : $permintaan;
     }
 
+    /**
+     * Alamat lengkap satu endpoint SISRUTE. SISRUTE_URL boleh ditulis dengan atau tanpa garis miring di akhir
+     * (contoh production dari BPJS memakainya). Bagian versi seperti /api/v1.0 TIDAK ditambahkan di sini:
+     * bila lingkungannya memerlukan, tulis di SISRUTE_URL.
+     */
+    private static function urlSisrute(string $jalurEndpoint): string
+    {
+        return rtrim(trim((string) config('bpjs.sisrute.url')), '/') . '/' . ltrim($jalurEndpoint, '/');
+    }
+
     public static function signature()
     {
         $cons_id =  config('bpjs.sisrute.cons_id');
@@ -191,7 +201,7 @@ trait SisruteTrait
         // handler when time out and off line mode
         try {
 
-            $url = config('bpjs.sisrute.url') . "/Rujukan/GetKriteriaRujukan";
+            $url = self::urlSisrute("/Rujukan/GetKriteriaRujukan");
 
             // Verb POST + body JSON — GET ditolak gateway "405 Method Not Allowed".
             // encounter hanya disertakan bila terisi (SATUSEHAT menolak field kosong).
@@ -255,7 +265,7 @@ trait SisruteTrait
         // handler when time out and off line mode
         try {
 
-            $url = config('bpjs.sisrute.url') . "/Rujukan/GetFaskesRujukan";
+            $url = self::urlSisrute("/Rujukan/GetFaskesRujukan");
 
             $signature = self::signature();
             $response = self::permintaanSisrute()
@@ -320,7 +330,7 @@ trait SisruteTrait
         // handler when time out and off line mode
         try {
 
-            $url = config('bpjs.sisrute.url') . "/Rujukan/Insert";
+            $url = self::urlSisrute("/Rujukan/Insert");
 
             $signature = self::signature();
             $response = self::permintaanSisrute()
@@ -382,7 +392,7 @@ trait SisruteTrait
         // handler when time out and off line mode
         try {
 
-            $url = config('bpjs.sisrute.url') . "/Rujukan/Delete";
+            $url = self::urlSisrute("/Rujukan/Delete");
 
             $signature = self::signature();
             $response = self::permintaanSisrute()
@@ -417,7 +427,7 @@ trait SisruteTrait
     {
         $url = null;
         try {
-            $url = config('bpjs.sisrute.url') . '/Referensi/kelompoklayanan/diagnosa/' . rawurlencode((string) $kodeDiagnosa);
+            $url = self::urlSisrute('/Referensi/kelompoklayanan/diagnosa/' . rawurlencode((string) $kodeDiagnosa));
 
             $signature = self::signature();
             $response = self::permintaanSisrute()
@@ -436,7 +446,7 @@ trait SisruteTrait
     {
         $url = null;
         try {
-            $url = config('bpjs.sisrute.url') . '/Referensi/kelompoklayanan';
+            $url = self::urlSisrute('/Referensi/kelompoklayanan');
 
             $signature = self::signature();
             $response = self::permintaanSisrute()
@@ -455,7 +465,7 @@ trait SisruteTrait
         // handler when time out and off line mode
         try {
 
-            $url = config('bpjs.sisrute.url') . "/Rujukan/GetSpesialistik";
+            $url = self::urlSisrute("/Rujukan/GetSpesialistik");
 
             $signature = self::signature();
             $response = self::permintaanSisrute()
