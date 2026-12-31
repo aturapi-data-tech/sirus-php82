@@ -18,7 +18,7 @@
 // RSTXN_RUJUKANMASUKS, komponen rujukan-masuk-janji — dimuat hanya saat tabnya
 // dibuka). Tab kotak masuk tidak punya tabel lokal; tiap panggilan
 // terekam di web_log_status (payload + response mentah) lewat SatuSehatRujukanTrait.
-// Karena tiap muat = 1 panggilan API (dan kuota staging pernah habis → 429),
+// Karena tiap muat = 1 panggilan API per halaman kotak masuk (dan kuota staging pernah habis → 429),
 // muat ulang otomatis sengaja DEFAULT MATI.
 
 use Livewire\Component;
@@ -53,6 +53,9 @@ new class extends Component {
     public bool $muatOtomatis = false;
     public string $waktuMuat = '';
     public string $pesanGangguan = '';
+
+    /** Terisi bila hanya sebagian halaman kotak masuk yang terbaca. */
+    public string $sebabBelumLengkap = '';
     public bool $sudahPernahMuat = false;
 
     /**
@@ -84,18 +87,19 @@ new class extends Component {
         $this->sudahPernahMuat = true;
         $hasil = $this->rujukanTaskMasuk();
 
-        if ($hasil['code'] < 200 || $hasil['code'] >= 300) {
+        if (!$hasil['terbaca']) {
             $this->pesanGangguan = 'Gagal membaca kotak masuk rujukan [' . $hasil['code'] . '] — ' . $this->ringkasError($hasil['body']);
             return;
         }
 
         $this->pesanGangguan = '';
+        $this->sebabBelumLengkap = $hasil['sebabBelumLengkap'];
         $baris = $this->rujukanParsePermintaanMasuk($hasil['body']);
         $this->permintaanTersensor = $this->rujukanPermintaanTersensor($hasil['body']);
 
         // Angka tombol "Permintaan Rujukan" (Pelayanan UGD) ikut hasil muat ini, termasuk
         // sesudah menjawab, jadi langsung berkurang tanpa panggilan API tambahan.
-        $this->rujukanSimpanJumlahMenunggu($baris);
+        $this->rujukanSimpanJumlahMenunggu($baris, $this->permintaanTersensor, $hasil['lengkap']);
 
         // Task hasil "Cari Task ID" yang tidak ikut di kotak masuk ditarik ulang satu per
         // satu, supaya statusnya ikut segar dan barisnya tidak lenyap sesudah dijawab.
@@ -224,12 +228,13 @@ new class extends Component {
     #[Computed]
     public function rekap(): array
     {
-        $rekap = ['menunggu' => 0, 'accepted' => 0, 'rejected' => 0, 'batal' => 0];
+        $rekap = ['menunggu' => 0, 'menungguLama' => 0, 'accepted' => 0, 'rejected' => 0, 'batal' => 0];
         foreach ($this->daftarPermintaan as $baris) {
             if ($baris['statusTask'] === 'cancelled') {
                 $rekap['batal']++;
             } elseif ($this->menunggu($baris)) {
                 $rekap['menunggu']++;
+                $rekap['menungguLama'] += $this->rujukanPermintaanLama($baris) ? 1 : 0;
             } elseif ($baris['keputusan'] === 'accepted') {
                 $rekap['accepted']++;
             } elseif ($baris['keputusan'] === 'rejected') {
@@ -240,10 +245,23 @@ new class extends Component {
         return $rekap;
     }
 
-    /** Belum dijawab = belum ada output keputusan DAN belum dibatalkan perujuk. */
     public function menunggu(array $baris): bool
     {
-        return $baris['keputusan'] === '' && $baris['statusTask'] !== 'cancelled';
+        return $this->rujukanBelumDijawab($baris);
+    }
+
+    /** "masuk 7 menit lalu" — hanya umur; batas waktu menjawab belum terbukti dari sistem. */
+    public function umurTampil(string $waktu): string
+    {
+        $detik = $this->rujukanUmurDetik($waktu);
+
+        return match (true) {
+            $detik === null => 'waktu masuk tidak terbaca',
+            $detik < 60 => 'baru saja masuk',
+            $detik < 3600 => 'masuk ' . intdiv($detik, 60) . ' menit lalu',
+            $detik < 86400 => 'masuk ' . intdiv($detik, 3600) . ' jam ' . intdiv($detik % 3600, 60) . ' menit lalu',
+            default => 'masuk ' . intdiv($detik, 86400) . ' hari lalu',
+        };
     }
 
     public function waktuTampil(string $iso): string
@@ -285,7 +303,10 @@ new class extends Component {
     {{-- Pemicu muat ulang berkala dipisah jadi elemen sendiri: directive di dalam
          atribut adalah jebakan compiler Blade yang sudah pernah menggigit repo ini. --}}
     @if ($muatOtomatis && $tabAktif === 'kotak-masuk')
-        <div wire:poll.60s="muatPermintaan" class="hidden"></div>
+        <div wire:key="muat-otomatis" wire:poll.60s="muatPermintaan" class="hidden"></div>
+    @elseif ($tabAktif === 'kotak-masuk')
+        {{-- Hanya menggambar ulang umur permintaan; tidak memanggil SATUSEHAT. --}}
+        <div wire:key="segarkan-umur" wire:poll.60s="$refresh" class="hidden"></div>
     @endif
 
     <div class="w-full h-[calc(100vh-5rem)] flex flex-col bg-surface-soft dark:bg-gray-800">
@@ -345,7 +366,7 @@ new class extends Component {
                     </div>
 
                     <div class="flex items-center gap-3 ml-auto">
-                        <div title="Tiap muat ulang = 1 panggilan API SATUSEHAT. Nyalakan hanya saat menunggu jawaban.">
+                        <div title="Tiap muat ulang = 1 panggilan API SATUSEHAT per halaman kotak masuk. Nyalakan hanya saat menunggu jawaban.">
                             <x-toggle wire:model.live="muatOtomatis" :trueValue="true" :falseValue="false"
                                 label="Muat ulang tiap 60 detik" />
                         </div>
@@ -373,7 +394,7 @@ new class extends Component {
                 class="mt-4 px-4 py-3 bg-canvas border border-hairline shadow-sm rounded-2xl dark:border-gray-700 dark:bg-gray-900">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="mr-1 text-sm font-semibold text-muted dark:text-gray-300">Kotak masuk:</span>
-                    <x-badge variant="warning">Menunggu: {{ $rekap['menunggu'] }}</x-badge>
+                    <x-badge variant="warning">Menunggu: {{ $rekap['menunggu'] }}{{ $rekap['menungguLama'] > 0 ? ' (' . $rekap['menungguLama'] . ' lebih dari 24 jam)' : '' }}</x-badge>
                     <x-badge variant="success">Disetujui: {{ $rekap['accepted'] }}</x-badge>
                     <x-badge variant="danger">Ditolak: {{ $rekap['rejected'] }}</x-badge>
                     @if ($rekap['batal'] > 0)
@@ -396,11 +417,29 @@ new class extends Component {
                         </span>
                         <span class="text-sm text-warning-deep dark:text-amber-200">
                             SATUSEHAT menyembunyikannya karena aturan consent/privasi. Permintaan itu
-                            tidak bisa dijawab dari layar ini — hubungi RS perujuk bila mereka menunggu.
+                            tidak bisa dijawab dari layar ini — cek portal SATUSEHAT Rujukan atau hubungi RS perujuk.
                         </span>
                         <span class="w-full text-xs text-warning-deep dark:text-amber-200">
                             Referensi: {{ implode(', ', array_keys($permintaanTersensor)) }}
                         </span>
+                    </div>
+                </div>
+            @endif
+
+            {{-- BELUM LENGKAP — sebagian halaman kotak masuk tidak terbaca --}}
+            @if ($sebabBelumLengkap !== '' && $pesanGangguan === '')
+                <div
+                    class="mt-4 px-4 py-3 border rounded-2xl bg-error-tint border-red-200 dark:bg-red-900/20 dark:border-red-800">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="text-sm font-semibold text-error-deep dark:text-red-200">
+                            Daftar belum lengkap
+                        </span>
+                        <span class="text-sm text-error-deep dark:text-red-200">
+                            Bisa ada permintaan lain yang belum tampil ({{ $sebabBelumLengkap }}).
+                        </span>
+                        <x-outline-button type="button" wire:click="muatPermintaan" class="ml-auto">
+                            Coba Lagi
+                        </x-outline-button>
                     </div>
                 </div>
             @endif
@@ -512,6 +551,11 @@ new class extends Component {
 
                                     <td class="px-6 py-4 text-sm text-muted dark:text-gray-300">
                                         {{ $this->waktuTampil($baris['waktu']) }}
+                                        @if ($this->menunggu($baris))
+                                            <div class="text-xs font-semibold text-ink dark:text-gray-100">
+                                                {{ $this->umurTampil($baris['waktu']) }}
+                                            </div>
+                                        @endif
                                     </td>
 
                                     <td class="px-6 py-4">

@@ -37,6 +37,16 @@ use App\Support\Options\RujukanKompetensiOptions;
  */
 trait SatuSehatRujukanTrait
 {
+    /** Batas satu kali baca kotak masuk: SATUSEHAT membagi hasilnya per halaman (link "next"). */
+    private const KOTAK_MASUK_MAKS_HALAMAN = 10;
+    private const KOTAK_MASUK_MAKS_DETIK = 20;
+
+    /** Lebih lama dari ini tidak lagi dihitung permintaan baru. */
+    private const PERMINTAAN_BARU_DETIK = 86400;
+
+    /** Catatan Task tersembunyi dibuang bila tidak pernah muncul lagi selama ini. */
+    private const TERSEMBUNYI_DIINGAT_DETIK = 30 * 86400;
+
     /* ═══════════════════════════════════════
      | TOKEN & REQUEST
     ═══════════════════════════════════════ */
@@ -66,10 +76,16 @@ trait SatuSehatRujukanTrait
      * TIDAK melempar pada 4xx/5xx supaya komponen bisa memetakan pesan error.
      * Payload & response mentah terekam di web_log_status. $catatSukses = false hanya untuk
      * pengecekan berkala (tombol Permintaan Rujukan): yang gagal tetap dicatat.
+     * $endpoint boleh URL penuh (link "next" dari SATUSEHAT), tapi hanya ke host yang sama
+     * dengan base_url: token kita tidak boleh terkirim ke tempat lain.
      */
-    protected function rujukanRequest(string $method, string $endpoint, ?array $data = null, string $contentType = 'application/json', bool $catatSukses = true): array
+    protected function rujukanRequest(string $method, string $endpoint, ?array $data = null, string $contentType = 'application/json', bool $catatSukses = true, float $batasDetik = 10): array
     {
-        $url = config('satusehat.base_url') . ltrim($endpoint, '/');
+        $urlPenuh = preg_match('~^[a-z][a-z0-9+.\-]*:~i', $endpoint) === 1;
+        if ($urlPenuh && !$this->rujukanUrlHostSatuSehat($endpoint)) {
+            return ['code' => 0, 'body' => 'Alamat di luar server SATUSEHAT, tidak dibuka.'];
+        }
+        $url = $urlPenuh ? $endpoint : config('satusehat.base_url') . ltrim($endpoint, '/');
 
         try {
             $token = $this->rujukanAccessToken();
@@ -79,7 +95,7 @@ trait SatuSehatRujukanTrait
         }
 
         try {
-            $client = Http::timeout(10)->connectTimeout(3)->withToken($token);
+            $client = Http::timeout($batasDetik)->connectTimeout(min(3, $batasDetik))->withToken($token);
             if (strtolower($method) === 'get') {
                 $response = $client->get($url);
             } else {
@@ -107,6 +123,29 @@ trait SatuSehatRujukanTrait
         }
 
         return ['code' => $response->status(), 'body' => $response->json() ?? $response->body()];
+    }
+
+    /** Skema, host, dan port harus persis sama dengan satusehat.base_url. */
+    private function rujukanUrlHostSatuSehat(string $url): bool
+    {
+        // Garis miring terbalik & spasi dibaca beda-beda oleh tiap pustaka URL.
+        if (preg_match('~[\\\\\s]~', $url)) {
+            return false;
+        }
+
+        $tujuan = parse_url($url);
+        $satuSehat = parse_url((string) config('satusehat.base_url'));
+        if (!is_array($tujuan) || !is_array($satuSehat) || empty($tujuan['host']) || empty($satuSehat['host']) || isset($tujuan['user'])) {
+            return false;
+        }
+
+        $asal = function (array $bagian): array {
+            $skema = strtolower($bagian['scheme'] ?? '');
+
+            return [$skema, strtolower($bagian['host']), $bagian['port'] ?? ($skema === 'http' ? 80 : 443)];
+        };
+
+        return $asal($tujuan) === $asal($satuSehat);
     }
 
     /**
@@ -1044,18 +1083,125 @@ trait SatuSehatRujukanTrait
     ═══════════════════════════════════════ */
 
     /**
-     * Kotak masuk permintaan rujukan: Task yang owner-nya RS kita.
+     * Kotak masuk permintaan rujukan: Task yang owner-nya RS kita, SEMUA halaman.
      * `_include=Task:based-on` menarik sekalian CarePlan-nya — di situlah nama
      * pasien, deskripsi klinis, layanan yang diminta, dan penanda jalur berada.
+     *
+     * Halaman berikutnya diikuti lewat link "next" lalu digabung jadi satu Bundle. Bila
+     * batas tercapai atau halaman lanjutan gagal, yang sudah terbaca tetap dikembalikan
+     * dengan `lengkap` = false + `sebabBelumLengkap`; pemanggil WAJIB menampilkannya.
+     * `terbaca` = false: halaman pertama pun tidak terbaca (termasuk HTTP 200 yang bukan Bundle).
+     *
+     * @return array{code:int, body:mixed, terbaca:bool, lengkap:bool, sebabBelumLengkap:string}
      */
     protected function rujukanTaskMasuk(bool $catatSukses = true): array
     {
-        return $this->rujukanRequest(
-            'GET',
-            'Task?owner=' . urlencode($this->rujukanOrgId())
-                . '&code=referral-approval-request&_include=Task:based-on',
-            catatSukses: $catatSukses
-        );
+        $endpoint = 'Task?owner=' . urlencode($this->rujukanOrgId())
+            . '&code=referral-approval-request&_include=Task:based-on';
+        $batasWaktu = microtime(true) + self::KOTAK_MASUK_MAKS_DETIK;
+
+        $halamanPertama = null;
+        $daftarEntry = [];
+        $endpointDibaca = [];
+        $sebabBelumLengkap = '';
+
+        while (true) {
+            $endpointDibaca[] = $endpoint;
+            $sisaDetik = max(1, min(10, $batasWaktu - microtime(true)));
+            $hasil = $this->rujukanRequest('GET', $endpoint, catatSukses: $catatSukses, batasDetik: $sisaDetik);
+            $terbaca = $hasil['code'] >= 200 && $hasil['code'] < 300
+                && is_array($hasil['body']) && ($hasil['body']['resourceType'] ?? '') === 'Bundle';
+
+            if (!$terbaca) {
+                if ($halamanPertama === null) {
+                    return $hasil + ['terbaca' => false, 'lengkap' => false, 'sebabBelumLengkap' => ''];
+                }
+                $sebabBelumLengkap = 'halaman ' . count($endpointDibaca) . ' gagal dibaca [' . $hasil['code'] . ']';
+                break;
+            }
+
+            $halamanPertama ??= $hasil;
+            foreach ($hasil['body']['entry'] ?? [] as $entry) {
+                $resource = $entry['resource'] ?? [];
+                // Isi bisa bergeser antar halaman sehingga Task yang sama terbaca dua kali:
+                // disimpan sekali, memakai bacaan terakhir (paling segar).
+                if (!empty($resource['id']) && ($resource['resourceType'] ?? '') !== 'OperationOutcome') {
+                    $daftarEntry[($resource['resourceType'] ?? '') . '/' . $resource['id']] = $entry;
+                } else {
+                    $daftarEntry[] = $entry;
+                }
+            }
+
+            $berikutnya = $this->rujukanHalamanBerikutnya($hasil['body']);
+            if ($berikutnya === '') {
+                break;
+            }
+            if (in_array($berikutnya, $endpointDibaca, true)) {
+                $sebabBelumLengkap = 'SATUSEHAT mengulang halaman yang sama';
+                break;
+            }
+            if (!str_starts_with($berikutnya, 'Task?') && !$this->rujukanUrlHostSatuSehat($berikutnya)) {
+                $sebabBelumLengkap = 'alamat halaman berikutnya di luar server SATUSEHAT';
+                break;
+            }
+            if (count($endpointDibaca) >= self::KOTAK_MASUK_MAKS_HALAMAN) {
+                $sebabBelumLengkap = 'dibatasi ' . self::KOTAK_MASUK_MAKS_HALAMAN . ' halaman';
+                break;
+            }
+            if (microtime(true) >= $batasWaktu) {
+                $sebabBelumLengkap = 'SATUSEHAT lambat, dibatasi ' . self::KOTAK_MASUK_MAKS_DETIK . ' detik';
+                break;
+            }
+            $endpoint = $berikutnya;
+        }
+
+        $halamanPertama['body']['entry'] = array_values($daftarEntry);
+        unset($halamanPertama['body']['link']);
+
+        return $halamanPertama + [
+            'terbaca' => true,
+            'lengkap' => $sebabBelumLengkap === '',
+            'sebabBelumLengkap' => $sebabBelumLengkap,
+        ];
+    }
+
+    /** URL link "next" sebuah Bundle; '' = halaman terakhir. */
+    private function rujukanHalamanBerikutnya(array $bundle): string
+    {
+        foreach ($bundle['link'] ?? [] as $tautan) {
+            if (($tautan['relation'] ?? '') === 'next') {
+                return trim((string) ($tautan['url'] ?? ''));
+            }
+        }
+
+        return '';
+    }
+
+    /** Belum dijawab = belum ada output keputusan DAN belum dibatalkan perujuk. */
+    protected function rujukanBelumDijawab(array $permintaan): bool
+    {
+        return $permintaan['keputusan'] === '' && $permintaan['statusTask'] !== 'cancelled';
+    }
+
+    /** Detik sejak permintaan dibuat; null = waktunya kosong/tak terbaca. */
+    protected function rujukanUmurDetik(string $waktu): ?int
+    {
+        // Tanpa jam ("2026-12-31", "2026") umurnya tidak bisa dipastikan.
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/', $waktu)) {
+            return null;
+        }
+
+        try {
+            return Carbon::now()->timestamp - Carbon::parse($waktu, config('app.timezone'))->timestamp;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** Waktu yang tidak terbaca dihitung BARU, supaya permintaannya tidak hilang dari perhatian. */
+    protected function rujukanPermintaanLama(array $permintaan): bool
+    {
+        return ($this->rujukanUmurDetik($permintaan['waktu']) ?? 0) > self::PERMINTAAN_BARU_DETIK;
     }
 
     /**
@@ -1064,8 +1210,13 @@ trait SatuSehatRujukanTrait
      * (tidak ditambah/dikurangi), jadi yang dijawab atau dibatalkan hilang sendiri.
      * $baris null = gagal membaca SATUSEHAT: angka terakhir dipertahankan + ditandai gagal,
      * supaya gangguan tidak tampil sebagai "0 permintaan".
+     *
+     * igd/ranap/lain/total hanya yang masuk 24 jam terakhir; sisanya di `lama`.
+     * `taskIdBaruList` = semua yang layak dibunyikan (baru + tersembunyi baru).
+     *
+     * @param array<string, string> $tersensor hasil rujukanPermintaanTersensor()
      */
-    protected function rujukanSimpanJumlahMenunggu(?array $baris): void
+    protected function rujukanSimpanJumlahMenunggu(?array $baris, array $tersensor = [], bool $lengkap = true): void
     {
         $sekarang = Carbon::now(config('app.timezone'));
 
@@ -1073,14 +1224,36 @@ trait SatuSehatRujukanTrait
             $jumlah = ['gagal' => true, 'dicekPada' => $sekarang->timestamp] + $this->rujukanJumlahMenunggu();
         } else {
             $perJalur = ['igd' => 0, 'ranap' => 0, 'lain' => 0];
+            $lama = 0;
+            $taskIdBaruList = [];
             foreach ($baris as $permintaan) {
-                if ($permintaan['keputusan'] === '' && $permintaan['statusTask'] !== 'cancelled') {
-                    $perJalur[in_array($permintaan['jalur'], ['igd', 'ranap'], true) ? $permintaan['jalur'] : 'lain']++;
+                if (!$this->rujukanBelumDijawab($permintaan)) {
+                    continue;
                 }
+                if ($this->rujukanPermintaanLama($permintaan)) {
+                    $lama++;
+                    continue;
+                }
+                $perJalur[in_array($permintaan['jalur'], ['igd', 'ranap'], true) ? $permintaan['jalur'] : 'lain']++;
+                $taskIdBaruList[] = $permintaan['taskId'];
             }
+
+            // Task yang terbaca di halaman lain tidak benar-benar tersembunyi.
+            $tersembunyiList = array_values(array_diff(
+                array_map(fn (string $referensi) => str_replace('Task/', '', $referensi), array_keys($tersensor)),
+                array_column($baris, 'taskId')
+            ));
+            $tersembunyiBaruList = $this->rujukanTersembunyiBaru($tersembunyiList);
+
             $jumlah = $perJalur + [
                 'total' => array_sum($perJalur),
+                'lama' => $lama,
+                'tersembunyiBaru' => count($tersembunyiBaruList),
+                'tersembunyiLama' => count($tersembunyiList) - count($tersembunyiBaruList),
+                'taskIdBaruList' => array_values(array_filter(array_merge($taskIdBaruList, $tersembunyiBaruList))),
+                'lengkap' => $lengkap,
                 'waktu' => $sekarang->format('d/m/Y H:i'),
+                'terbacaPada' => $sekarang->timestamp,
                 'dicekPada' => $sekarang->timestamp,
                 'gagal' => false,
             ];
@@ -1089,11 +1262,48 @@ trait SatuSehatRujukanTrait
         Cache::put('rujukan-masuk.jumlah-menunggu', $jumlah, now()->addDay());
     }
 
-    /** Hasil cek terakhir; `waktu` kosong = belum pernah berhasil dibaca. */
+    /**
+     * Task tersembunyi yang baru dikenal SIRUS dalam 24 jam terakhir. SATUSEHAT tidak
+     * memberi tahu waktu maupun statusnya, jadi patokannya saat pertama kali terlihat di
+     * sini. Tanpa batas ini satu Task tersembunyi membuat peringatan merah menyala terus.
+     *
+     * @param array<int, string> $taskIdList
+     * @return array<int, string>
+     */
+    private function rujukanTersembunyiBaru(array $taskIdList): array
+    {
+        $kunci = 'rujukan-masuk.tersembunyi-terlihat';
+        $sekarang = Carbon::now()->timestamp;
+        $catatanAwal = (array) Cache::get($kunci, []);
+
+        $catatan = array_filter($catatanAwal, fn (array $terlihat) => $sekarang - $terlihat['terakhir'] <= self::TERSEMBUNYI_DIINGAT_DETIK);
+        foreach ($taskIdList as $taskId) {
+            $catatan[$taskId] = ['pertama' => $catatan[$taskId]['pertama'] ?? $sekarang, 'terakhir' => $sekarang];
+        }
+        if ($catatan !== $catatanAwal) {
+            Cache::put($kunci, $catatan, self::TERSEMBUNYI_DIINGAT_DETIK);
+        }
+
+        return array_values(array_filter($taskIdList, fn (string $taskId) => $sekarang - $catatan[$taskId]['pertama'] <= self::PERMINTAAN_BARU_DETIK));
+    }
+
+    /**
+     * Hasil cek terakhir; `waktu` kosong = belum pernah berhasil dibaca.
+     * Cache dari versi sebelumnya (tanpa kunci baru) dianggap perlu dicek ulang segera.
+     */
     protected function rujukanJumlahMenunggu(): array
     {
-        return Cache::get('rujukan-masuk.jumlah-menunggu')
-            ?? ['igd' => 0, 'ranap' => 0, 'lain' => 0, 'total' => 0, 'waktu' => '', 'dicekPada' => 0, 'gagal' => false];
+        $tersimpan = Cache::get('rujukan-masuk.jumlah-menunggu');
+        $tersimpan = is_array($tersimpan) ? $tersimpan : [];
+        if (!array_key_exists('terbacaPada', $tersimpan)) {
+            $tersimpan['dicekPada'] = 0;
+        }
+
+        return $tersimpan + [
+            'igd' => 0, 'ranap' => 0, 'lain' => 0, 'total' => 0, 'lama' => 0,
+            'tersembunyiBaru' => 0, 'tersembunyiLama' => 0, 'taskIdBaruList' => [],
+            'lengkap' => true, 'waktu' => '', 'terbacaPada' => 0, 'dicekPada' => 0, 'gagal' => false,
+        ];
     }
 
     /**

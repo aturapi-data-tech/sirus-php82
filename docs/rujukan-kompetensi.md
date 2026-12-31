@@ -170,6 +170,17 @@ PATCH {base}/Task/<id>          Content-Type: application/json-patch+json
 - Sisi perujuk membaca keputusan lewat `GET Task?code=referral-approval-request&requester=<org perujuk>`.
   **Parameter `encounter` sah sebagai filter tambahan** (konfirmasi tim SATUSEHAT 14/08/26) —
   tidak perlu menyapu seluruh Task RS untuk memantau satu kunjungan.
+- **Kotak masuk berhalaman**: `rujukanTaskMasuk()` mengikuti link `next` (maks 10 halaman / 20 detik,
+  hanya ke host yang sama dengan `satusehat.base_url` karena token ikut terkirim). Tidak tuntas →
+  `lengkap` = false dan WAJIB tampil di layar. Urutan halaman dari SATUSEHAT belum terbukti
+  terbaru dulu, jadi "belum lengkap" bisa berarti yang terbaru belum terbaca.
+- **Tombol Permintaan Rujukan (Pelayanan UGD)** menghitung yang belum dijawab dan masuk ≤24 jam
+  (`authoredOn`); sisanya "N lama", waktu tak terbaca dihitung baru. Disaring di SIRUS: parameter
+  tanggal/status untuk Task belum terbukti diterima. Bunyi berdasar Task ID yang belum pernah terlihat
+  di halaman itu, bukan angka naik.
+- **Task tersembunyi** (`No consent available for Task/<id>`) tidak punya waktu/status: merah selama
+  24 jam sejak pertama terlihat SIRUS (cache `rujukan-masuk.tersembunyi-terlihat`), lalu jadi
+  "N tersembunyi lama". Spanduk di `/rujukan/masuk` tetap ada selama SATUSEHAT menyebutnya.
 - Alternatif PUT Task utuh juga ada di Postman, tapi PATCH yang dipakai: lebih pendek dan tidak
   berisiko menimpa field yang tidak kita kirim.
 - Sesudah *accepted*, perujuk melanjutkan ke ServiceRequest; **pendaftaran kunjungan pasien rujukan
