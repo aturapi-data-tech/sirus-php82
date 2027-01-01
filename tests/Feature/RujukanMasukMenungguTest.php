@@ -189,24 +189,28 @@ class RujukanMasukMenungguTest extends TestCase
         $this->assertNull($this->trait()->rujukanUmurDetik('2026'));
     }
 
-    public function test_task_tersembunyi_merah_24_jam_lalu_menjadi_catatan_lama(): void
+    /** Tombol sengaja tidak menulis yang tersembunyi; hitungan dan bunyinya tetap jalan. */
+    public function test_task_tersembunyi_berbunyi_24_jam_tanpa_tulisan_di_tombol(): void
     {
         $this->jawab($this->bundle([$this->tersembunyi('x')]), $this->bundle([$this->tersembunyi('x')]), $this->bundle([$this->tersembunyi('x'), $this->tersembunyi('y')]));
-        $merah = 'rujukan disembunyikan SATUSEHAT, tidak termasuk angka di tombol. Cek portal SATUSEHAT Rujukan.';
+        $jumlahTersembunyi = fn () => [Cache::get(self::KUNCI_CACHE)['tersembunyiBaru'], Cache::get(self::KUNCI_CACHE)['tersembunyiLama']];
 
-        $tombol = Livewire::test(self::TOMBOL)->call('periksa')->assertSee('1 ' . $merah)->assertSee('· 1 tersembunyi</div>', false)
+        $tombol = Livewire::test(self::TOMBOL)->call('periksa')->assertDontSee('sembunyi')
             ->assertDispatched(self::PERISTIWA, taskIdList: ['x'], pasti: true);
         $this->assertSame(0, Cache::get(self::KUNCI_CACHE)['total']);
+        $this->assertSame([1, 0], $jumlahTersembunyi());
 
         // Lewat 24 jam: cache angka sudah kedaluwarsa, catatan pertama terlihat tidak.
         Carbon::setTestNow(Carbon::now()->addHours(25));
         Cache::put('satusehat_rujukan_access_token', 'token-uji', 3500);
-        $tombol->call('periksa')->assertDontSee($merah)->assertSee('1 tersembunyi lama')
+        $tombol->call('periksa')->assertDontSee('sembunyi')
             ->assertDispatched(self::PERISTIWA, taskIdList: [], pasti: true);
+        $this->assertSame([0, 1], $jumlahTersembunyi());
 
         Carbon::setTestNow(Carbon::now()->addMinutes(3));
-        $tombol->call('periksa')->assertSee('1 ' . $merah)->assertSee('1 tersembunyi lama')
+        $tombol->call('periksa')->assertDontSee('sembunyi')
             ->assertDispatched(self::PERISTIWA, taskIdList: ['y'], pasti: true);
+        $this->assertSame([1, 1], $jumlahTersembunyi());
     }
 
     public function test_satu_dijawab_satu_masuk_mengirim_task_id_baru_walau_angka_tetap(): void
