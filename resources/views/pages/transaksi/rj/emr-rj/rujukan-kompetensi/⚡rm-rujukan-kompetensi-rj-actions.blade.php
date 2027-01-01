@@ -1349,7 +1349,14 @@ new class extends Component {
                         </div>
                     @endif
                 </div>
+            @endif
+        </div>
 
+        {{-- LANGKAH 2 — KANDIDAT FASKES --}}
+        <div class="p-3 space-y-3 bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
+            <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="2" /><span class="ml-0.5">Kandidat Faskes Tujuan</span></p>
+
+            @if (!empty($formRujukan['kriteriaList']))
                 {{-- Wilayah dipilih sekali lewat LOV kabupaten — propinsinya ikut
                      terisi, jadi pasangan kode tak bisa lagi tidak sinkron. --}}
                 <div>
@@ -1366,12 +1373,8 @@ new class extends Component {
                     </p>
                 </div>
             @endif
-        </div>
 
-        {{-- LANGKAH 2 — KANDIDAT FASKES --}}
-        <div class="p-3 space-y-3 bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
             <div class="flex flex-col items-start gap-2">
-                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="2" /><span class="ml-0.5">Kandidat Faskes Tujuan</span></p>
                 <x-secondary-button type="button" wire:click="cariFaskes" wire:loading.attr="disabled"
                     wire:target="cariFaskes" :disabled="$isFormLocked">
                     <span wire:loading.remove wire:target="cariFaskes" class="inline-flex items-center gap-2"><x-ikon nama="muat-ulang" />Cari Faskes</span>

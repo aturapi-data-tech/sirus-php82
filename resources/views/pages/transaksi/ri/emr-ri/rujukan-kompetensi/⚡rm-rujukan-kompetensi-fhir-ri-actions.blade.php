@@ -1580,6 +1580,12 @@ new class extends Component {
                     @endif
                 </div>
 
+            </div>
+
+            {{-- LANGKAH 2 — KANDIDAT FASKES (kolom tengah) --}}
+            <div class="p-3 space-y-3 bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
+                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="2" /><span>Kandidat Faskes Tujuan</span></p>
+
                 {{-- Wilayah dipilih sekali lewat LOV kabupaten — propinsinya ikut
                      terisi, jadi pasangan kode tak bisa lagi tidak sinkron. --}}
                 <div>
@@ -1596,11 +1602,6 @@ new class extends Component {
                     </p>
                 </div>
 
-            </div>
-
-            {{-- LANGKAH 2 — KANDIDAT FASKES (kolom tengah) --}}
-            <div class="p-3 space-y-3 bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
-                <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="2" /><span>Kandidat Faskes Tujuan</span></p>
                 {{-- SATU tombol: pencarian kandidat SATUSEHAT berjalan asinkron — sesudah Task dikirim tapi kandidat
                      belum keluar, tombol yang sama berubah jadi "Cek Hasil Kandidat" (GET Task). Begitu ada hasil,
                      kembali jadi "Cari Kandidat Faskes" (Task baru) untuk pencarian ulang. --}}
