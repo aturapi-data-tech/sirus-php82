@@ -6,7 +6,7 @@ namespace App\Services\SatuSehat\Kirim\Ri;
 // │ Peta        : 3. Klinis → Observation (vital-signs: tanda vital, BB/TB, kesadaran) — Playbook RI bab 4 (boleh berulang)
 // │ Jalur       : RI
 // │ Arah data   : dua sumber, peta LOINC di C01ObservationTandaVital, kesadaran di C03ObservationNyeriKesadaran::kesadaranRi:
-// │               pengkajianAwalPasienRawatInap.bagian4PemeriksaanFisik.tandaVital (TD/nadi/suhu/RR/SpO2 + bb/tb)
+// │               pengkajianAwalPasienRawatInap.bagian4PemeriksaanFisik.tandaVital (TD/nadi/suhu/RR/SpO2/GDA stik + bb/tb)
 // │                 + pemeriksaanSistemOrgan.neurologi.tingkatKesadaran.pilihan → pemeriksaan awal, waktu =
 // │                 bagian5CatatanDanTandaTangan.jamPengkaji (cadangan entryDate)
 // │               observasi.observasiLanjutan.tandaVital[] → tiap pengukuran ulang, waktu = waktuPemeriksaan entri
@@ -66,7 +66,7 @@ class ObservationRi extends LangkahKirim
 
     public function keterangan(): string
     {
-        return 'Tekanan darah, nadi, suhu, napas, SpO2, BB/TB, kesadaran — pemeriksaan awal & tiap entri Observasi Lanjutan.';
+        return 'Tekanan darah, nadi, suhu, napas, SpO2, GDA stik, BB/TB, kesadaran — pemeriksaan awal & tiap entri Observasi Lanjutan.';
     }
 
     /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */
@@ -166,7 +166,7 @@ class ObservationRi extends LangkahKirim
         $sidikGabungan = $this->gabungPeta((array) $konteks->satuSehat('pemeriksaanAwalSidikPerKode', []),
             (array) $konteks->satuSehat('tandaVitalLanjutanSidikPerKunci', []));
 
-        $hasilPerItem = $this->kirimPerItem($petaIdGabungan, $observationPerKunci,
+        $hasilPerItem = $this->kirimPerItem($petaIdGabungan, C01ObservationTandaVital::gdaPalingAkhir($observationPerKunci),
             fn(array $observation) => (string) ($this->createObservation($observation)['id'] ?? ''),
             function (array $petaIdGabungan, array $sidikPerKunci) use ($konteks, $awalTerkirimKartuLama, &$tandaVitalLanjutanIds) {
                 $nilaiPerKey = $this->pecahPetaUntukDisimpan($petaIdGabungan, $sidikPerKunci, $awalTerkirimKartuLama, $tandaVitalLanjutanIds);
@@ -336,7 +336,7 @@ class ObservationRi extends LangkahKirim
     // ───────────────────────────────────────── payload ─────────────────────────────────────────
 
     /**
-     * Satu set tanda vital (TD panel + nadi/suhu/RR/SpO2) → bagian payload Observation (tanpa subject/encounter/
+     * Satu set tanda vital (TD panel + nadi/suhu/RR/SpO2/GDA stik) → bagian payload Observation (tanpa subject/encounter/
      * performer/waktu). Key JSON sama untuk pemeriksaan awal & entri observasi lanjutan.
      *
      * @return list<array>

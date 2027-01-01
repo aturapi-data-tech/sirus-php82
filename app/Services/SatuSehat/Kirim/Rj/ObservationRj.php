@@ -5,7 +5,7 @@ namespace App\Services\SatuSehat\Kirim\Rj;
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
 // │ Peta        : 3. Klinis → Observation (vital-signs, LOINC tanda vital + antropometri)
 // │ Jalur       : RJ
-// │ Arah data   : pemeriksaan.tandaVital (sistolik/distolik → panel TD; frekuensiNadi, suhu, frekuensiNafas, spo2)
+// │ Arah data   : pemeriksaan.tandaVital (sistolik/distolik → panel TD; frekuensiNadi, suhu, frekuensiNafas, spo2, gda stik)
 // │               + pemeriksaan.nutrisi (BB/TB) — peta di C01ObservationTandaVital
 // │ Menunjuk ke : Patient · Encounter · Practitioner (performer = Perawat Penerima, cadangan dokter poli)
 // │ Urutan kirim: sesudah condition
@@ -44,7 +44,7 @@ class ObservationRj extends LangkahKirim
 
     public function keterangan(): string
     {
-        return 'Tekanan darah, nadi, suhu, napas, SpO2, BB/TB.';
+        return 'Tekanan darah, nadi, suhu, napas, SpO2, GDA stik, BB/TB.';
     }
 
     /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */
@@ -88,7 +88,7 @@ class ObservationRj extends LangkahKirim
             throw new \DomainException('Tidak ada nilai vital valid untuk dikirim.');
         }
 
-        $hasilPerItem = $this->kirimPerItem($petaIdObservationTandaVital, $observationPerKode,
+        $hasilPerItem = $this->kirimPerItem($petaIdObservationTandaVital, C01ObservationTandaVital::gdaPalingAkhir($observationPerKode),
             fn(array $observation) => (string) ($this->createObservation(array_merge($payloadDasar, $observation))['id'] ?? ''),
             fn(array $petaIdObservationTandaVital, array $sidikPerKunci) => $konteks->simpan(['observationIdPerKode' => $petaIdObservationTandaVital,
                 'observationIds' => array_values($petaIdObservationTandaVital), 'observationSidikPerKode' => $sidikPerKunci]),
@@ -127,9 +127,10 @@ class ObservationRj extends LangkahKirim
             ['suhu', 'Suhu', '°C', '8310-5'],
             ['frekuensiNafas', 'Pernapasan', 'x/menit', '9279-1'],
             ['spo2', 'Saturasi O₂', '%', '59408-5'],
+            ['gda', 'GDA (stik)', 'mg/dL', C01ObservationTandaVital::GDA_STIK],
         ] as [$keyTandaVital, $labelTandaVital, $satuan, $loinc]) {
             $nilaiTandaVital = $tandaVital[$keyTandaVital] ?? null;
-            if (empty($nilaiTandaVital)) {
+            if (empty($nilaiTandaVital) || ($keyTandaVital === 'gda' && !is_numeric($nilaiTandaVital))) {
                 continue;
             }
             $pratinjauTandaVitalList[] = ['label' => $labelTandaVital, 'nilai' => "{$nilaiTandaVital} {$satuan}", 'ket' => 'LOINC ' . $loinc];
@@ -176,10 +177,11 @@ class ObservationRj extends LangkahKirim
             ];
         }
 
-        // Nadi, Suhu, RR, SpO2 — peta di C01ObservationTandaVital (juga dibaca layar Coding SATUSEHAT).
+        // Nadi, Suhu, RR, SpO2, GDA stik — peta di C01ObservationTandaVital (juga dibaca layar Coding SATUSEHAT).
         foreach (C01ObservationTandaVital::VITAL_TUNGGAL as $keyTandaVital => $petaTandaVital) {
             $nilaiTandaVital = $tandaVital[$keyTandaVital] ?? null;
-            if (empty($nilaiTandaVital)) {
+            // GDA bukan angka (mis. "HI") dilewati: (float) akan mengirimnya sebagai 0.
+            if (empty($nilaiTandaVital) || ($keyTandaVital === 'gda' && !is_numeric($nilaiTandaVital))) {
                 continue;
             }
             $observationList[] = [

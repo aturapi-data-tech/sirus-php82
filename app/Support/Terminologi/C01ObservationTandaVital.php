@@ -29,13 +29,33 @@ final class C01ObservationTandaVital
         'unit' => 'mm[Hg]',
     ];
 
+    /** LOINC gula darah kapiler dengan glukometer (stik). */
+    public const GDA_STIK = '41653-7';
+
     /** Vital tunggal — key = key JSON EMR di pemeriksaan.tandaVital. */
     public const VITAL_TUNGGAL = [
         'frekuensiNadi'  => ['label' => 'Nadi',       'loinc' => '8867-4',  'display' => 'Heart rate',       'unit' => 'beats/minute',   'ucum' => '/min', 'satuanTampil' => 'x/menit'],
         'suhu'           => ['label' => 'Suhu',       'loinc' => '8310-5',  'display' => 'Body temperature', 'unit' => 'C',              'ucum' => 'Cel',  'satuanTampil' => '°C'],
         'frekuensiNafas' => ['label' => 'Pernafasan', 'loinc' => '9279-1',  'display' => 'Respiratory rate', 'unit' => 'breaths/minute', 'ucum' => '/min', 'satuanTampil' => 'x/menit'],
         'spo2'           => ['label' => 'SpO2',       'loinc' => '59408-5', 'display' => 'Oxygen saturation in Arterial blood by Pulse oximetry', 'unit' => '%', 'ucum' => '%', 'satuanTampil' => '%'],
+        // Gula darah acak STIK (glukometer) di isian tanda vital — bukan GDA laboratorium (2345-7, langkah lab).
+        'gda'            => ['label' => 'GDA (stik)', 'loinc' => self::GDA_STIK, 'display' => 'Glucose [Mass/volume] in Capillary blood by Glucometer', 'unit' => 'mg/dL', 'ucum' => 'mg/dL', 'satuanTampil' => 'mg/dL'],
     ];
+
+    /**
+     * Susun item kirim supaya GDA stik berangkat PALING AKHIR (urutan lain tetap). kirimPerItem berhenti di item yang
+     * ditolak; GDA stik belum ada di contoh resmi SATUSEHAT, jadi penolakannya tidak boleh menahan tanda vital lain.
+     *
+     * @param  array<string, array> $observationPerKunci
+     * @return array<string, array>
+     */
+    public static function gdaPalingAkhir(array $observationPerKunci): array
+    {
+        $apakahGda = fn(array $observation) => ($observation['code']['code'] ?? '') === self::GDA_STIK;
+
+        return array_filter($observationPerKunci, fn($observation) => !$apakahGda($observation))
+            + array_filter($observationPerKunci, $apakahGda);
+    }
 
     /**
      * Antropometri — key = key JSON EMR di pemeriksaan.nutrisi (Playbook RJ bab 4, disamakan dgn

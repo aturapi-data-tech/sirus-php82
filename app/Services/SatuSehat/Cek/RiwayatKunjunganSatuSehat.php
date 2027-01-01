@@ -57,7 +57,7 @@ class RiwayatKunjunganSatuSehat
     /** LOINC tanda vital → label SSRME. */
     private const LABEL_TANDA_VITAL = [
         '8867-4' => 'Nadi', '9279-1' => 'Pernapasan', '29463-7' => 'Berat Badan', '8302-2' => 'Tinggi Badan',
-        '8310-5' => 'Suhu Tubuh', '59408-5' => 'Saturasi Oksigen', '2708-6' => 'Saturasi Oksigen', '8480-6' => 'Sistolik',
+        '8310-5' => 'Suhu Tubuh', '59408-5' => 'Saturasi Oksigen', '41653-7' => 'GDA (stik)', '2708-6' => 'Saturasi Oksigen', '8480-6' => 'Sistolik',
         '8462-4' => 'Diastolik', '39156-5' => 'IMT', '9843-4' => 'Lingkar Kepala', '8287-5' => 'Lingkar Kepala',
     ];
 

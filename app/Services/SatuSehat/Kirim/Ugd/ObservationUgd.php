@@ -6,7 +6,7 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │ Peta        : 3. Klinis → Observation (vital-signs, LOINC tanda vital + antropometri) — Playbook IGD 5e
 // │ Jalur       : UGD
 // │ Arah data   : dua sumber, peta di C01ObservationTandaVital:
-// │               pemeriksaan.tandaVital (sistolik/distolik → panel TD; frekuensiNadi, suhu, frekuensiNafas, spo2)
+// │               pemeriksaan.tandaVital (sistolik/distolik → panel TD; frekuensiNadi, suhu, frekuensiNafas, spo2, gda stik)
 // │                 + pemeriksaan.nutrisi (bb/tb)            → pemeriksaan awal, waktu = tandaVital.waktuPemeriksaan (cadangan rj_date)
 // │               observasi.observasiLanjutan.tandaVital[]   → tiap pengukuran ulang, waktu = waktuPemeriksaan entri
 // │ Menunjuk ke : Patient · Encounter · Practitioner (performer = perawat TTD-E Pemeriksaan / pemeriksa entri; cadangan dokter UGD)
@@ -66,7 +66,7 @@ class ObservationUgd extends LangkahKirim
 
     public function keterangan(): string
     {
-        return 'Tekanan darah, nadi, suhu, napas, SpO2, BB/TB — pemeriksaan awal & tiap entri Observasi Lanjutan.';
+        return 'Tekanan darah, nadi, suhu, napas, SpO2, GDA stik, BB/TB — pemeriksaan awal & tiap entri Observasi Lanjutan.';
     }
 
     /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */
@@ -165,7 +165,7 @@ class ObservationUgd extends LangkahKirim
         $sidikGabungan = $this->gabungPeta((array) $konteks->satuSehat('observationSidikPerKode', []),
             (array) $konteks->satuSehat('observasiLanjutanSidikPerKunci', []));
 
-        $hasilPerItem = $this->kirimPerItem($petaIdGabungan, $observationPerKunci,
+        $hasilPerItem = $this->kirimPerItem($petaIdGabungan, C01ObservationTandaVital::gdaPalingAkhir($observationPerKunci),
             fn(array $observation) => (string) ($this->createObservation($observation)['id'] ?? ''),
             fn(array $petaIdGabungan, array $sidikPerKunci) => $konteks->simpan(
                 $this->pecahPetaUntukDisimpan($petaIdGabungan, $sidikPerKunci, $awalTerkirimKartuLama, $konteks)),
@@ -285,7 +285,7 @@ class ObservationUgd extends LangkahKirim
     // ───────────────────────────────────────── payload ─────────────────────────────────────────
 
     /**
-     * Satu set tanda vital (TD panel + nadi/suhu/RR/SpO2) → bagian payload Observation (tanpa subject/encounter/
+     * Satu set tanda vital (TD panel + nadi/suhu/RR/SpO2/GDA stik) → bagian payload Observation (tanpa subject/encounter/
      * performer/waktu). Key JSON sama untuk pemeriksaan awal & entri observasi lanjutan.
      *
      * @return list<array>
@@ -308,7 +308,7 @@ class ObservationUgd extends LangkahKirim
             ];
         }
 
-        // Nadi, Suhu, RR, SpO2 — peta bersama RJ di C01ObservationTandaVital; UGD mewajibkan angka.
+        // Nadi, Suhu, RR, SpO2, GDA stik — peta bersama RJ di C01ObservationTandaVital; UGD mewajibkan angka.
         foreach (C01ObservationTandaVital::VITAL_TUNGGAL as $keyTandaVital => $petaTandaVital) {
             $nilaiTandaVital = $tandaVital[$keyTandaVital] ?? null;
             if (empty($nilaiTandaVital) || !is_numeric($nilaiTandaVital)) {
@@ -361,9 +361,10 @@ class ObservationUgd extends LangkahKirim
             ['suhu', 'Suhu', '°C', '8310-5'],
             ['frekuensiNafas', 'Pernapasan', 'x/menit', '9279-1'],
             ['spo2', 'Saturasi O₂', '%', '59408-5'],
+            ['gda', 'GDA (stik)', 'mg/dL', C01ObservationTandaVital::GDA_STIK],
         ] as [$keyTandaVital, $labelTandaVital, $satuan, $loinc]) {
             $nilaiTandaVital = $tandaVital[$keyTandaVital] ?? null;
-            if (empty($nilaiTandaVital)) {
+            if (empty($nilaiTandaVital) || ($keyTandaVital === 'gda' && !is_numeric($nilaiTandaVital))) {
                 continue;
             }
             $pratinjauSetVitalList[] = ['label' => $awalanLabel . $labelTandaVital, 'nilai' => "{$nilaiTandaVital} {$satuan}", 'ket' => 'LOINC ' . $loinc];
