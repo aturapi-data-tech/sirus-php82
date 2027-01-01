@@ -196,6 +196,7 @@ new class extends Component {
             // Kriteria ranap: tepat satu — 'terapi' | 'tindakan' | 'upaya'
             'kriteriaPilih' => '',
             'kriteriaIcd9' => '',
+            'kriteriaIcd9Desc' => '',
             // Hasil Pra Permintaan (ambilKriteria): kriteria DARI SATUSEHAT, sah untuk
             // pasangan jalur|diagnosa di kriteriaDimuatUntuk saja.
             'taskPraPermintaanId' => '',
@@ -292,6 +293,47 @@ new class extends Component {
 
         // Wilayah ganti = kandidat lama dihitung dari wilayah lama. Membiarkannya
         // tampil justru menyesatkan (pola sama seperti ganti diagnosa/kriteria).
+        $this->formRujukan['kandidatList'] = [];
+        $this->formRujukan['kandidatIdx'] = null;
+        $this->infoKandidat = '';
+    }
+
+    /**
+     * Kode ICD-9-CM kriteria "Tindakan Medis" ikut menentukan kandidat RS, jadi dipilih
+     * lewat LOV master (pola panel BPJS), bukan diketik bebas.
+     */
+    #[On('lov.selected.rujukanTindakanUGDFhir')]
+    public function onLovTindakanSelected(string $target, array $payload): void
+    {
+        if ($this->isFormLocked) {
+            return;
+        }
+
+        $kodeTindakan = trim((string) ($payload['proc_id'] ?? ''));
+        if ($kodeTindakan === '') {
+            $this->dispatch('toast', type: 'error', message: 'Data tindakan tidak valid.');
+            return;
+        }
+
+        $this->gantiTindakanRujukan($kodeTindakan, trim((string) ($payload['proc_desc'] ?? '')));
+    }
+
+    #[On('lov.cleared.rujukanTindakanUGDFhir')]
+    public function onLovTindakanCleared(string $target = ''): void
+    {
+        if ($this->isFormLocked) {
+            return;
+        }
+
+        $this->gantiTindakanRujukan('', '');
+    }
+
+    /** Tindakan ganti = pencarian kandidat lama memakai tindakan lama (pola sama seperti ganti diagnosa). */
+    private function gantiTindakanRujukan(string $kodeTindakan, string $namaTindakan): void
+    {
+        $this->formRujukan['kriteriaIcd9'] = $kodeTindakan;
+        $this->formRujukan['kriteriaIcd9Desc'] = $namaTindakan;
+        $this->formRujukan['taskKandidatId'] = '';
         $this->formRujukan['kandidatList'] = [];
         $this->formRujukan['kandidatIdx'] = null;
         $this->infoKandidat = '';
@@ -623,6 +665,7 @@ new class extends Component {
         $this->formRujukan['pertanyaanIgdServer'] = [];
         $this->formRujukan['kriteriaPilih'] = '';
         $this->formRujukan['kriteriaIcd9'] = '';
+        $this->formRujukan['kriteriaIcd9Desc'] = '';
         $this->formRujukan['kriteriaIgd'] = [];
     }
 
@@ -1611,11 +1654,16 @@ new class extends Component {
                             @endforeach
                         </div>
                         @if (($formRujukan['kriteriaPilih'] ?? '') === 'tindakan')
-                            <div class="max-w-xs">
-                                <x-input-label value="Kode Tindakan ICD-9-CM" class="mb-1" />
-                                <x-text-input wire:model.blur="formRujukan.kriteriaIcd9" placeholder="mis. 01.24"
-                                    :disabled="$isFormLocked" class="w-full" />
-                                <p class="mt-1 text-sm text-body dark:text-gray-300">Harus valid &amp; sesuai diagnosa — menentukan kandidat RS.</p>
+                            <div class="max-w-md">
+                                <livewire:lov.procedure.lov-procedure label="Cari Tindakan Rujukan (ICD-9-CM)"
+                                    target="rujukanTindakanUGDFhir" :initialProcedureId="$formRujukan['kriteriaIcd9'] ?: null"
+                                    :disabled="$isFormLocked"
+                                    wire:key="lov-tindakan-rujukan-ugdfhir-{{ $rjNo }}" />
+                                <p class="mt-1 text-sm text-body dark:text-gray-300">
+                                    Terpilih: <strong>{{ $formRujukan['kriteriaIcd9'] ?: '-' }}</strong>
+                                    {{ $formRujukan['kriteriaIcd9Desc'] ?? '' }}
+                                </p>
+                                <p class="mt-1 text-sm text-body dark:text-gray-300">Harus sesuai diagnosa — menentukan kandidat RS.</p>
                             </div>
                         @endif
                     @endif

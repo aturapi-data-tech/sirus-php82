@@ -162,7 +162,9 @@ Kartu di EMR berubah menjadi **Terkirim** beserta kedua nomornya; tombolnya menj
    menentukan pertanyaan kriteria.
 2. **Cari Diagnosa Rujukan (ICD-10)**.
 3. Tekan **📋 Ambil Kriteria dari SATUSEHAT** → muncul *✓ Kriteria diterima dari SATUSEHAT*.
-   - **Rawat Inap**: pilih **tepat satu** — Terapi · Tindakan Medis (ICD-9-CM) · Upaya Diagnosis.
+   - **Rawat Inap**: pilih **tepat satu** — Terapi · Tindakan Medis · Upaya Diagnosis.
+     **Tindakan Medis** wajib disertai **Cari Tindakan Rujukan (ICD-9-CM)**: ketik kode/nama, lalu pilih dari
+     daftar. Mengganti tindakan mengosongkan kandidat — cari kandidat ulang.
    - **IGD**: jawab pertanyaan **gawat darurat** (minimal satu).
 4. **Kelompok Layanan** * (wajib untuk rawat inap): terpilih otomatis dari saran BPJS untuk diagnosa itu
    (*"sesuai diagnosa"*); **Muat Ulang Saran dari BPJS** bila perlu.
