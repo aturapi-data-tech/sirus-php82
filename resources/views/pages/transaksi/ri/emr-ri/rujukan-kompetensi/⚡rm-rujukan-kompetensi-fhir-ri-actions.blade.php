@@ -1166,7 +1166,7 @@ new class extends Component {
         // Petugas jadi bolak-balik ditolak dua tombol yang saling menunjuk.
         $kandidat = $this->formRujukan['kandidatList'][$this->formRujukan['kandidatIdx'] ?? -1] ?? null;
         if (!$kandidat) {
-            $this->dispatch('toast', type: 'error', message: 'Pilih kandidat faskes tujuan dulu (cari kandidat di Langkah 1).');
+            $this->dispatch('toast', type: 'error', message: 'Pilih kandidat faskes tujuan dulu (cari kandidat di Langkah 2).');
             return;
         }
         // CarePlan bisa tetap ada setelah Task ditolak/dibatalkan — yang menentukan
@@ -1472,7 +1472,7 @@ new class extends Component {
     {{-- Tiga kolom seperti panel BPJS: diagnosa & kriteria | kandidat faskes (tengah) | tugas rujukan & kirim.
          Menumpuk di layar < 1280px. --}}
     <div class="grid items-start grid-cols-1 gap-4 xl:grid-cols-3">
-    {{-- LANGKAH 1 — DIAGNOSA, KRITERIA, WILAYAH → CARI KANDIDAT --}}
+    {{-- LANGKAH 1 — DIAGNOSA & KRITERIA --}}
             <div class="p-3 space-y-3 bg-canvas border border-hairline rounded-lg dark:bg-gray-800 dark:border-gray-700">
                 <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200"><x-step-number :n="1" /><span>Diagnosa &amp; Kriteria</span></p>
 

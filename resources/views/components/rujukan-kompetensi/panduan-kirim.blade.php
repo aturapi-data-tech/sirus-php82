@@ -106,12 +106,12 @@
                         pilihan ini menentukan pertanyaan kriteria yang muncul.
                     @endif
                     Pilih diagnosa (ICD-10), tekan <span class="font-semibold">Ambil Kriteria dari SATUSEHAT</span>
-                    &mdash; daftar kriteria dikirim server dan berbeda untuk tiap diagnosa &mdash; isi kriterianya,
-                    lalu tentukan wilayah tujuan. Ganti diagnosa atau tujuan = kriteria diambil ulang.
+                    &mdash; daftar kriteria dikirim server dan berbeda untuk tiap diagnosa &mdash; lalu isi
+                    kriterianya. Ganti diagnosa atau tujuan = kriteria diambil ulang.
                     Kriteria inilah yang dipakai SATUSEHAT menilai RS mana yang mampu menangani.
                 </li>
                 <li>
-                    <span class="font-semibold">Cari &amp; Pilih Kandidat.</span> Tekan
+                    <span class="font-semibold">Cari &amp; Pilih Kandidat.</span> Tentukan wilayah tujuan, tekan
                     <span class="font-semibold">Cari Kandidat Faskes</span>, lalu
                     <span class="font-semibold">Cek Hasil Kandidat</span> bila daftarnya belum muncul
                     (jawabannya tidak selalu seketika). Pilih satu RS dari daftar itu.

@@ -105,13 +105,16 @@ kunjungan — panel boleh ditutup dan dilanjutkan nanti tanpa mengulang dari awa
 | **Muat Ulang Kriteria** | Menarik pertanyaan kriteria dari server untuk diagnosa ini | Pakai bila pilihan kriteria belum muncul |
 | **Kriteria Rujukan** | Pilih **tepat satu**: Terapi · Tindakan Medis · Upaya Diagnosis | **Tindakan Medis** wajib disertai kode **ICD-9-CM** yang sesuai diagnosa |
 | **Kode Spesialis (poli BPJS)** | Terisi otomatis dari poli kunjungan; **Ubah** bila spesialis yang dicari berbeda | Dipakai untuk mencari RS yang punya spesialis itu |
-| **Jejaring Wilayah Rujukan (Kab/Kota)** | Bawaan Tulungagung; **Ubah** untuk wilayah lain | Menentukan jejaring RS yang dicari |
 
-![Pilihan kriteria (tepat satu), kode spesialis, dan jejaring wilayah](img/rjk-11-sisrute-kriteria.jpg)
+![Pilihan kriteria (tepat satu) dan kode spesialis](img/rjk-11-sisrute-kriteria.jpg)
 
 > ⚠️ Ganti diagnosa = kriteria **diambil ulang** — pertanyaannya berbeda untuk tiap diagnosa.
 
 ### Langkah 2 — Kandidat Faskes Tujuan
+
+| Isian | Cara mengisi | Catatan |
+|---|---|---|
+| **Jejaring Wilayah Rujukan (Kab/Kota)** | Bawaan Tulungagung; **Ubah** untuk wilayah lain | Menentukan jejaring RS yang dicari. Muncul setelah kriteria dimuat |
 
 Tekan **🔍 Cari Faskes**. Tabel menampilkan RS yang mampu: nama & alamat, **Kode BPJS**, **Org ID** SATUSEHAT,
 **strata**, kelas, jarak, **jadwal praktik** poli pada tanggal rencana, dan kapasitas. Geser tombol **Pilih**
