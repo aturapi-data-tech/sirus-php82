@@ -33,6 +33,14 @@ final class JurnalCabang
     private const PPN_PENERIMAAN_PBF = 'nvl(((select sum((nvl(dt.qty,0)*nvl(dt.cost_price,0)*(1-nvl(dt.dtl_persen,0)/100)-nvl(dt.dtl_diskon,0))'
         . '*(1-nvl(dt.dtl_persen1,0)/100)-nvl(dt.dtl_diskon1,0)) from imtxn_receivedtls dt where dt.rcv_no=a.rcv_no)-nvl(a.rcv_diskon,0))*nvl(a.rcv_ppn,0)/100,0)';
 
+    /** Nilai opname obat (baris opname = a): qty selisih × HPP saldo awal tahun itu. */
+    private const HPP_OPNAME = 'nvl((select u.hpp_product from tktxn_saldoawalstocks u where u.product_id=a.product_id and u.sa_year=to_char(a.so_date,\'yyyy\')),0)';
+    private const NILAI_OPNAME_LEBIH = 'nvl(a.so_d,0)*' . self::HPP_OPNAME;
+    private const NILAI_OPNAME_KURANG = 'nvl(a.so_k,0)*' . self::HPP_OPNAME;
+
+    /** Hanya baris berselisih, dan hanya setelah akun SELISIHOPNAME disetel supaya jurnal tidak pernah timpang sebelah. */
+    private const SYARAT_OPNAME = '(nvl(a.so_d,0)<>0 or nvl(a.so_k,0)<>0) and exists (select 1 from tkacc_confacctxns kf where kf.conf_id=\'SELISIHOPNAME\')';
+
     public static function semua(): array
     {
         return [
@@ -2857,6 +2865,57 @@ final class JurnalCabang
                 'kredit'     => '(select sum(nvl(qty,0)* nvl((select hpp_product from TKTXN_SALDOAWALSTOCKS u where u.product_id=x.product_id and sa_year=to_char(sls_date,\'yyyy\')),0)) from IMTXN_SLSDTLS x where x.sls_no=a.sls_no)',
                 'from'       => 'IMTXN_SLSHDRS a',
                 'where'      => 'status =\'L\'',
+            ],
+
+            // ── OPNAME OBAT (WEB) — selisih opname gudang & apotek. Ditambahkan 2027-01-01 atas keputusan user: fisik lebih =
+            // persediaan bertambah, fisik kurang = beban selisih opname. Opname non-medis sengaja belum (satuan & HPP belum rapi).
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'OPNAME GUDANG (\'||(select pr.product_name from immst_products pr where pr.product_id=a.product_id)||\') \'||a.so_no',
+                'akun'       => 'conf:PGUDANG',
+                'akunLawan'  => 'conf:SELISIHOPNAME',
+                'shift'      => '\'1\'',
+                'tanggal'    => 'a.so_date',
+                'debit'      => self::NILAI_OPNAME_LEBIH,
+                'kredit'     => self::NILAI_OPNAME_KURANG,
+                'from'       => 'tktxn_sowhs a',
+                'where'      => self::SYARAT_OPNAME,
+            ],
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'OPNAME GUDANG (\'||(select pr.product_name from immst_products pr where pr.product_id=a.product_id)||\') \'||a.so_no',
+                'akun'       => 'conf:SELISIHOPNAME',
+                'akunLawan'  => 'conf:PGUDANG',
+                'shift'      => '\'1\'',
+                'tanggal'    => 'a.so_date',
+                'debit'      => self::NILAI_OPNAME_KURANG,
+                'kredit'     => self::NILAI_OPNAME_LEBIH,
+                'from'       => 'tktxn_sowhs a',
+                'where'      => self::SYARAT_OPNAME,
+            ],
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'OPNAME APOTEK (\'||(select pr.product_name from immst_products pr where pr.product_id=a.product_id)||\') \'||a.so_no',
+                'akun'       => 'conf:PAPOTEK',
+                'akunLawan'  => 'conf:SELISIHOPNAME',
+                'shift'      => '\'1\'',
+                'tanggal'    => 'a.so_date',
+                'debit'      => self::NILAI_OPNAME_LEBIH,
+                'kredit'     => self::NILAI_OPNAME_KURANG,
+                'from'       => 'tktxn_soapts a',
+                'where'      => self::SYARAT_OPNAME,
+            ],
+            [
+                'sumber'     => 'WEB',
+                'label'      => '\'OPNAME APOTEK (\'||(select pr.product_name from immst_products pr where pr.product_id=a.product_id)||\') \'||a.so_no',
+                'akun'       => 'conf:SELISIHOPNAME',
+                'akunLawan'  => 'conf:PAPOTEK',
+                'shift'      => '\'1\'',
+                'tanggal'    => 'a.so_date',
+                'debit'      => self::NILAI_OPNAME_KURANG,
+                'kredit'     => self::NILAI_OPNAME_LEBIH,
+                'from'       => 'tktxn_soapts a',
+                'where'      => self::SYARAT_OPNAME,
             ],
         ];
     }

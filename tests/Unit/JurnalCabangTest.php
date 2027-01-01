@@ -77,4 +77,19 @@ class JurnalCabangTest extends TestCase
 
         $this->assertSame([], $tanpaPasangan);
     }
+
+    /** Opname obat: selisih persediaan berlawanan dengan akun selisih opname; non-medis belum dijurnal. */
+    public function test_opname_obat_gudang_dan_apotek_dijurnal(): void
+    {
+        $cabangOpnameList = array_values(array_filter(JurnalCabang::semua(), fn (array $cabang) => str_contains($cabang['from'], 'tktxn_so')));
+
+        $this->assertSame([
+            ['tktxn_sowhs a', 'conf:PGUDANG', 'conf:SELISIHOPNAME'], ['tktxn_sowhs a', 'conf:SELISIHOPNAME', 'conf:PGUDANG'],
+            ['tktxn_soapts a', 'conf:PAPOTEK', 'conf:SELISIHOPNAME'], ['tktxn_soapts a', 'conf:SELISIHOPNAME', 'conf:PAPOTEK'],
+        ], array_map(fn (array $cabang) => [$cabang['from'], $cabang['akun'], $cabang['akunLawan']], $cabangOpnameList));
+        foreach ($cabangOpnameList as $cabang) {
+            $kolomPersediaanBertambah = str_starts_with($cabang['akun'], 'conf:P') ? 'debit' : 'kredit';
+            $this->assertStringContainsString('so_d', $cabang[$kolomPersediaanBertambah]);
+        }
+    }
 }
