@@ -17,8 +17,9 @@ namespace App\Services\SatuSehat\Kirim\Ugd;
 // │ Dipakai oleh: kartu umum (jalur UGD)
 // │ Catatan     : dipindah dari kartu Volt ugd/satu-sehat/⚡kirim-nyeri-kesadaran (2026-12-20). Skala tanpa contoh
 // │               resmi (VAS, FLACC, BPS, CPOT, PAINAD) sengaja TIDAK dikirim — jumlahnya dimunculkan di kartu & pesan.
-// │               GCS dikirim paling akhir: bila kodenya ditolak, nyeri & kesadaran sudah tersimpan. GCS total di
-// │               Observasi Lanjutan BELUM dikirim. Tambahan model langkah: peta per item + sidik ("Kirim Update");
+// │               GCS dikirim paling akhir: bila kodenya ditolak, nyeri & kesadaran sudah tersimpan. GCS
+// │               Observasi Lanjutan dikirim langkah observation (ObservationUgd).
+// │               Tambahan model langkah: peta per item + sidik ("Kirim Update");
 // │               data lama (nyeriKesadaranObservationIds tanpa peta) = sudah terkirim, tidak dikirim ulang.
 // └─────────────────────────────────────────────────────────────────────────
 

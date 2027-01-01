@@ -62,6 +62,13 @@ final class Z01TampilanCodingObservasi
                     $kode[] = $peta['loinc'];
                 }
             }
+            $komponenGcs = C03ObservationNyeriKesadaran::komponenGcsObservasi($entri);
+            foreach (C03ObservationNyeriKesadaran::gcs($komponenGcs) as $urutanGcs => $observationGcs) {
+                if ($urutanGcs === 0) {
+                    $isi[] = 'GCS ' . C03ObservationNyeriKesadaran::teksGcs($komponenGcs);
+                }
+                $kode[] = $observationGcs['code']['code'];
+            }
             $tampilanTandaVitalList[] = [
                 'waktu' => trim((string) ($entri['waktuPemeriksaan'] ?? '')) ?: '-',
                 'isi' => $isi !== [] ? implode(' · ', $isi) : '(tanpa nilai tanda vital)',

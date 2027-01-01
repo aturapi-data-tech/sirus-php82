@@ -1,8 +1,8 @@
 <?php
 // resources/views/pages/transaksi/ri/coding-fhir-ri/pemeriksaan/coding-pemeriksaan-ri.blade.php
 // Coding SATUSEHAT RI — kelompok O. Baca saja: pemeriksaan awal dari Pengkajian Awal Rawat Inap (tanda
-// vital, BB/TB, kesadaran) + jumlah entri Observasi Lanjutan — tiap baris dengan KODE yang dikirim
-// kirim-observation RI (peta sama: C01ObservationTandaVital, C03ObservationNyeriKesadaran::kesadaranRi).
+// vital, BB/TB, kesadaran, GCS) + jumlah entri Observasi Lanjutan — tiap baris dengan KODE yang dikirim
+// kirim-observation RI (peta sama: C01ObservationTandaVital, C03ObservationNyeriKesadaran::kesadaranRi & ::gcs).
 
 use Livewire\Component;
 use App\Http\Traits\Txn\Ri\EmrRITrait;
@@ -54,9 +54,22 @@ new class extends Component {
         $nilaiKesadaran = C03ObservationNyeriKesadaran::kesadaranRi($kunciKesadaran, $labelKesadaran)[0]['valueCodeableConcept'] ?? null;
         $isianPemeriksaanList[] = [
             'label' => 'Tingkat Kesadaran',
-            'isi' => $labelKesadaran . (filled($fisik['pemeriksaanSistemOrgan']['neurologi']['gcs'] ?? null) ? ' (GCS ' . $fisik['pemeriksaanSistemOrgan']['neurologi']['gcs'] . ')' : ''),
+            'isi' => $labelKesadaran,
             'kode' => $nilaiKesadaran === null ? 'LOINC 67775-7 · Level of responsiveness — kosong, tidak dikirim'
                 : 'LOINC 67775-7 · Level of responsiveness' . (isset($nilaiKesadaran['code']) ? ' · nilai SNOMED ' . $nilaiKesadaran['code'] . ' ' . $nilaiKesadaran['display'] : ' · nilai dikirim sebagai teks (tanpa kode)'),
+        ];
+
+        // GCS = teks bebas di Pengkajian Awal; yang tak terbaca ditampilkan apa adanya dan ditandai tidak dikirim.
+        $teksGcsPengkajianAwal = trim((string) ($fisik['pemeriksaanSistemOrgan']['neurologi']['gcs'] ?? ''));
+        $teksGcsDikirim = C03ObservationNyeriKesadaran::teksGcs(C03ObservationNyeriKesadaran::komponenGcsTeks($teksGcsPengkajianAwal));
+        $isianPemeriksaanList[] = [
+            'label' => 'GCS',
+            'isi' => $teksGcsDikirim !== '' ? $teksGcsDikirim : $teksGcsPengkajianAwal,
+            'kode' => 'LOINC 9269-2 (9267-6 / 9270-0 / 9268-4) · Glasgow coma score' . match (true) {
+                $teksGcsPengkajianAwal === '' => ' — kosong, tidak dikirim',
+                $teksGcsDikirim === '' => ' — tidak terbaca, tidak dikirim (tulis seperti E4V5M6)',
+                default => '',
+            },
         ];
 
         $this->isianPemeriksaanList = $isianPemeriksaanList;

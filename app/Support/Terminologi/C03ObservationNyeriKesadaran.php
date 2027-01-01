@@ -7,8 +7,10 @@ namespace App\Support\Terminologi;
 // │ Jalur       : RJ · UGD · RI
 // │ Arah data   : penilaian.nyeri[] · pemeriksaan.tandaVital.tingkatKesadaran (cadangan screening.kesadaran;
 // │               UGD: tingkatKesadaran → disability → screening) · pemeriksaan.tandaVital.e/v/m (GCS, UGD)
+// │               · observasiLanjutan.tandaVital[].gcs / .intensif.gcs (UGD/RI) · neurologi.gcs Pengkajian Awal RI (teks)
 // │               → Observation NRS/BPS/NIPS, tingkat kesadaran, dan GCS
-// │ Dipakai oleh: Kirim/Rj|Ugd (langkah nyeri-kesadaran), langkah observation RI (Kirim/Ri),
+// │ Dipakai oleh: Kirim/Rj|Ugd (langkah nyeri-kesadaran), langkah observation UGD/RI (GCS),
+// │               Z01TampilanCodingObservasi,
 // │               Kirim/Ugd (langkah kedatangan), coding-pemeriksaan-rj|ugd|ri
 // │ Catatan     : kode hanya dari contoh Postman resmi; skala tanpa kode dilaporkan, bukan ditebak
 // └─────────────────────────────────────────────────────────────────────────
@@ -210,6 +212,7 @@ class C03ObservationNyeriKesadaran
     /**
      * GCS → 0..4 Observation (category exam): total lalu mata, verbal, motorik. Total dihitung ulang dari
      * ketiganya dan HANYA dikirim bila ketiganya sah; komponen kosong / di luar skala dilewati.
+     * Isian yang hanya punya total (komponenGcs*) memakai key `totalGcs` → 1 Observation total (3–15).
      */
     public static function gcs(array $tandaVital): array
     {
@@ -228,23 +231,87 @@ class C03ObservationNyeriKesadaran
                 'valueCodeableConcept' => ['system' => 'http://loinc.org', 'code' => $jawaban[0], 'display' => $jawaban[1]],
             ];
         }
+        if ($komponenList === [] && isset($tandaVital['totalGcs'])) {
+            return [self::observationTotalGcs((int) $tandaVital['totalGcs'])];
+        }
         if (count($komponenList) !== count(self::GCS_KOMPONEN)) {
             return $komponenList;
         }
 
-        return [[
+        return [self::observationTotalGcs($totalGcs), ...$komponenList];
+    }
+
+    private static function observationTotalGcs(int $totalGcs): array
+    {
+        return [
             'category' => self::examCategory(),
             'code'     => self::GCS_TOTAL_CODE,
             'valueQuantity' => ['value' => $totalGcs, 'unit' => '{score}', 'system' => 'http://unitsofmeasure.org', 'code' => '{score}'],
-        ], ...$komponenList];
+        ];
     }
 
-    /** Ringkasan GCS untuk layar, mis. "9 (E2 V3 M4)"; belum lengkap → "E2 V- M4". Semua kosong → ''. */
+    /**
+     * Entri Observasi Lanjutan UGD/RI → isian gcs(). Observasi intensif (ICU) punya E/V/M: itu yang dipakai
+     * (V = T terintubasi → tanpa verbal & total). Selain itu hanya total di kolom GCS.
+     */
+    public static function komponenGcsObservasi(array $entriObservasiLanjutan): array
+    {
+        $gcsIntensif = (array) ($entriObservasiLanjutan['intensif']['gcs'] ?? []);
+
+        return $gcsIntensif !== [] ? $gcsIntensif : self::totalGcsSah((string) ($entriObservasiLanjutan['gcs'] ?? ''));
+    }
+
+    /**
+     * GCS Pengkajian Awal RI = teks bebas ("E4V5M6", "4/5/6", "456", "E4 V5 M6 = 15", "15") → isian gcs().
+     * Dibaca ketat: bentuk lain, atau total tertulis yang tak sama dengan jumlahnya → [] (tidak ditebak).
+     */
+    public static function komponenGcsTeks(?string $teksGcs): array
+    {
+        $teksRapi = (string) preg_replace('/^GCS[:=]?/', '', (string) preg_replace('/\s+/', '', strtoupper((string) $teksGcs)));
+        if (!preg_match('/^(\d{1,2})?[^0-9A-Z]*E?([1-4])[^0-9A-Z]*V?([1-5T])[^0-9A-Z]*M?([1-6])[^0-9A-Z]*(\d{1,2})?[^0-9A-Z]*$/', $teksRapi, $cocok)) {
+            return self::totalGcsSah($teksRapi);
+        }
+        foreach ([$cocok[1], $cocok[5] ?? ''] as $totalTertulis) {
+            if ($totalTertulis !== '' && (int) $totalTertulis !== (int) $cocok[2] + (int) $cocok[3] + (int) $cocok[4]) {
+                return [];
+            }
+        }
+
+        return ['e' => $cocok[2], 'v' => $cocok[3], 'm' => $cocok[4]];
+    }
+
+    private static function totalGcsSah(string $totalGcs): array
+    {
+        $totalGcs = trim($totalGcs);
+
+        return ctype_digit($totalGcs) && (int) $totalGcs >= 3 && (int) $totalGcs <= 15 ? ['totalGcs' => (int) $totalGcs] : [];
+    }
+
+    /**
+     * Susun item kirim supaya GCS berangkat sesudah item lain (urutan selebihnya tetap): kirimPerItem berhenti di
+     * item yang ditolak, dan belum semua kode jawaban GCS terbukti diterima SATUSEHAT.
+     *
+     * @param  array<string, array> $observationPerKunci
+     * @return array<string, array>
+     */
+    public static function gcsPalingAkhir(array $observationPerKunci): array
+    {
+        $kodeGcsList = [self::GCS_TOTAL_CODE['code'], ...array_map(fn(array $komponen) => $komponen['code']['code'], array_values(self::GCS_KOMPONEN))];
+        $apakahGcs = fn(array $observation) => in_array($observation['code']['code'] ?? '', $kodeGcsList, true);
+
+        return array_filter($observationPerKunci, fn($observation) => !$apakahGcs($observation))
+            + array_filter($observationPerKunci, $apakahGcs);
+    }
+
+    /** Ringkasan GCS untuk layar, mis. "9 (E2 V3 M4)"; belum lengkap → "E2 V- M4"; hanya total → "9". Semua kosong → ''. */
     public static function teksGcs(array $tandaVital): string
     {
         $observationGcsList = self::gcs($tandaVital);
         if ($observationGcsList === []) {
             return '';
+        }
+        if (count($observationGcsList) === 1 && isset($observationGcsList[0]['valueQuantity'])) {
+            return (string) $observationGcsList[0]['valueQuantity']['value'];
         }
         $skor = fn(string $keyKomponen) => trim((string) ($tandaVital[$keyKomponen] ?? '')) ?: '-';
         $rincian = 'E' . $skor('e') . ' V' . $skor('v') . ' M' . $skor('m');
