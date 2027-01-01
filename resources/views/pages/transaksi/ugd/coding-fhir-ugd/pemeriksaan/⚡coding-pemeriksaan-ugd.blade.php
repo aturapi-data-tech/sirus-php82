@@ -3,8 +3,9 @@
 // Coding SATUSEHAT — kelompok O (Pemeriksaan). Baca saja: tanda vital & nutrisi dari EMR, tiap
 // baris dengan KODE yang dikirim — dari peta yang SAMA dengan sendernya:
 //   tanda vital → C01ObservationTandaVital (kirim-observation)
-//   kesadaran   → C03ObservationNyeriKesadaran::kesadaran() (kirim-nyeri-kesadaran UGD; sumbernya
-//                 screening.kesadaran — lima pilihan skrining gawat darurat, beda dari RJ)
+//   kesadaran   → C03ObservationNyeriKesadaran::kesadaranUgd() (kirim-nyeri-kesadaran UGD; tingkatKesadaran →
+//                 disability → screening.kesadaran)
+//   GCS         → C03ObservationNyeriKesadaran::gcs() (tandaVital.e/v/m)
 // Yang tidak dikirim (keadaan umum, nilai kosong) ditandai, bukan disembunyikan.
 
 use Livewire\Component;
@@ -54,13 +55,19 @@ new class extends Component {
             ];
         }
 
-        // Kesadaran — sama dengan kirim-nyeri-kesadaran UGD: dari skrining (screening.kesadaran).
-        $kesadaranSkrining = trim((string) ($dataUGD['screening']['kesadaran'] ?? ''));
-        $observasiKesadaran = C03ObservationNyeriKesadaran::kesadaran($kesadaranSkrining)[0] ?? null;
+        // Kesadaran & GCS — sama dengan kirim-nyeri-kesadaran UGD: Pemeriksaan dulu, kesadaran cadangan skrining.
+        $observasiKesadaran = C03ObservationNyeriKesadaran::kesadaranUgd((array) $tandaVital, (string) ($dataUGD['screening']['kesadaran'] ?? ''))[0] ?? null;
         $nilaiKesadaran = $observasiKesadaran['valueCodeableConcept'] ?? [];
+        $teksGcs = C03ObservationNyeriKesadaran::teksGcs((array) $tandaVital);
         $isianPemeriksaanList[] = [
-            'label' => 'Tingkat Kesadaran (skrining)',
-            'isi' => $kesadaranSkrining,
+            'label' => 'GCS',
+            'isi' => $teksGcs,
+            'kode' => 'LOINC 9269-2 (9267-6 / 9270-0 / 9268-4) · Glasgow coma score'
+                . ($teksGcs === '' ? ' — kosong, tidak dikirim' : (str_starts_with($teksGcs, 'E') ? ' — belum lengkap, total tidak dikirim' : '')),
+        ];
+        $isianPemeriksaanList[] = [
+            'label' => 'Tingkat Kesadaran' . (C03ObservationNyeriKesadaran::kesadaranUgdDariPemeriksaan((array) $tandaVital) ? '' : ' (skrining)'),
+            'isi' => (string) ($nilaiKesadaran['text'] ?? ''),
             'kode' => $observasiKesadaran === null
                 ? 'LOINC 67775-7 · Level of responsiveness — kosong, tidak dikirim'
                 : 'LOINC ' . $observasiKesadaran['code']['code'] . ' · ' . $observasiKesadaran['code']['display']

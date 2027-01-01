@@ -5,8 +5,9 @@ namespace App\Support\Terminologi;
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
 // │ Peta        : 3. Klinis → Observation.code + value (LOINC/SNOMED skala nyeri & kesadaran)
 // │ Jalur       : RJ · UGD · RI
-// │ Arah data   : penilaian.nyeri[] · pemeriksaan.tandaVital.tingkatKesadaran (cadangan screening.kesadaran)
-// │               → Observation NRS/BPS/NIPS dan tingkat kesadaran
+// │ Arah data   : penilaian.nyeri[] · pemeriksaan.tandaVital.tingkatKesadaran (cadangan screening.kesadaran;
+// │               UGD: tingkatKesadaran → disability → screening) · pemeriksaan.tandaVital.e/v/m (GCS, UGD)
+// │               → Observation NRS/BPS/NIPS, tingkat kesadaran, dan GCS
 // │ Dipakai oleh: Kirim/Rj|Ugd (langkah nyeri-kesadaran), langkah observation RI (Kirim/Ri),
 // │               Kirim/Ugd (langkah kedatangan), coding-pemeriksaan-rj|ugd|ri
 // │ Catatan     : kode hanya dari contoh Postman resmi; skala tanpa kode dilaporkan, bukan ditebak
@@ -125,6 +126,133 @@ class C03ObservationNyeriKesadaran
         'delirium'     => ['code' => null, 'display' => null],
     ];
 
+    /** Pilihan "D — Disability" Pemeriksaan UGD → key KESADARAN_RI (skala klasik yang sama). */
+    private const DISABILITY_UGD = [
+        'Composmentis' => 'komposMentis',
+        'Apatis'       => 'apatis',
+        'Somnolen'     => 'somnolen',
+        'Sopor'        => 'sopor',
+        'Coma'         => 'koma',
+    ];
+
+    /** LOINC total GCS (contoh resmi "Observation - Total Skor GCS"). */
+    private const GCS_TOTAL_CODE = ['system' => 'http://loinc.org', 'code' => '9269-2', 'display' => 'Glasgow coma score total'];
+
+    /**
+     * Komponen GCS: key = key JSON pemeriksaan.tandaVital; jawaban = skor → [kode, display] LOINC answer list.
+     * Contoh resmi Postman memuat LA6555-2, LA6560-2, LA6565-1; sisanya dari answer list LOINC yang sama
+     * (contoh HL7 questionnaire-example-gcs).
+     */
+    private const GCS_KOMPONEN = [
+        'e' => [
+            'code' => ['system' => 'http://loinc.org', 'code' => '9267-6', 'display' => 'Glasgow coma score eye opening'],
+            'jawaban' => [
+                1 => ['LA6553-7', 'No eye opening'],
+                2 => ['LA6554-5', 'Eye opening to pain'],
+                3 => ['LA6555-2', 'Eye opening to verbal command'],
+                4 => ['LA6556-0', 'Eyes open spontaneously'],
+            ],
+        ],
+        'v' => [
+            'code' => ['system' => 'http://loinc.org', 'code' => '9270-0', 'display' => 'Glasgow coma score verbal'],
+            'jawaban' => [
+                1 => ['LA6557-8', 'No verbal response'],
+                2 => ['LA6558-6', 'Incomprehensible sounds'],
+                3 => ['LA6559-4', 'Inappropriate words'],
+                4 => ['LA6560-2', 'Confused'],
+                5 => ['LA6561-0', 'Oriented'],
+            ],
+        ],
+        'm' => [
+            'code' => ['system' => 'http://loinc.org', 'code' => '9268-4', 'display' => 'Glasgow coma score motor'],
+            'jawaban' => [
+                1 => ['LA6562-8', 'No motor response'],
+                2 => ['LA6563-6', 'Extension to pain'],
+                3 => ['LA6564-4', 'Flexion to pain'],
+                4 => ['LA6565-1', 'Withdrawal from pain'],
+                5 => ['LA6566-9', 'Localizing pain'],
+                6 => ['LA6567-7', 'Obeys commands'],
+            ],
+        ],
+    ];
+
+    /**
+     * Kesadaran UGD → 0..1 Observation (category exam, contoh resmi). Pemeriksaan didahulukan karena lebih
+     * rinci & ber-SNOMED: tingkatKesadaran (AVPU, pilihannya sama dengan RJ) → disability → skrining (teks).
+     */
+    public static function kesadaranUgd(array $tandaVital, ?string $kesadaranSkrining): array
+    {
+        $tingkatKesadaran = trim((string) ($tandaVital['tingkatKesadaran'] ?? ''));
+        $disability = self::disabilityUgd($tandaVital);
+
+        $observationList = match (true) {
+            $tingkatKesadaran !== '' => self::kesadaranRj($tingkatKesadaran, null),
+            $disability !== '' => self::kesadaranRi(self::DISABILITY_UGD[$disability] ?? $disability, $disability),
+            default => self::kesadaran($kesadaranSkrining),
+        };
+
+        return array_map(fn(array $observation) => array_merge($observation, ['category' => self::examCategory()]), $observationList);
+    }
+
+    /** true = kesadaran UGD diambil dari Pemeriksaan (bukan skrining) → waktu & pemeriksanya ikut Pemeriksaan. */
+    public static function kesadaranUgdDariPemeriksaan(array $tandaVital): bool
+    {
+        return trim((string) ($tandaVital['tingkatKesadaran'] ?? '')) !== '' || self::disabilityUgd($tandaVital) !== '';
+    }
+
+    private static function disabilityUgd(array $tandaVital): string
+    {
+        $disability = $tandaVital['disability'] ?? '';
+
+        return trim((string) (is_array($disability) ? ($disability['disability'] ?? '') : $disability));
+    }
+
+    /**
+     * GCS → 0..4 Observation (category exam): total lalu mata, verbal, motorik. Total dihitung ulang dari
+     * ketiganya dan HANYA dikirim bila ketiganya sah; komponen kosong / di luar skala dilewati.
+     */
+    public static function gcs(array $tandaVital): array
+    {
+        $komponenList = [];
+        $totalGcs = 0;
+        foreach (self::GCS_KOMPONEN as $keyKomponen => $komponen) {
+            $skor = trim((string) ($tandaVital[$keyKomponen] ?? ''));
+            $jawaban = ctype_digit($skor) ? ($komponen['jawaban'][(int) $skor] ?? null) : null;
+            if ($jawaban === null) {
+                continue;
+            }
+            $totalGcs += (int) $skor;
+            $komponenList[] = [
+                'category' => self::examCategory(),
+                'code'     => $komponen['code'],
+                'valueCodeableConcept' => ['system' => 'http://loinc.org', 'code' => $jawaban[0], 'display' => $jawaban[1]],
+            ];
+        }
+        if (count($komponenList) !== count(self::GCS_KOMPONEN)) {
+            return $komponenList;
+        }
+
+        return [[
+            'category' => self::examCategory(),
+            'code'     => self::GCS_TOTAL_CODE,
+            'valueQuantity' => ['value' => $totalGcs, 'unit' => '{score}', 'system' => 'http://unitsofmeasure.org', 'code' => '{score}'],
+        ], ...$komponenList];
+    }
+
+    /** Ringkasan GCS untuk layar, mis. "9 (E2 V3 M4)"; belum lengkap → "E2 V- M4". Semua kosong → ''. */
+    public static function teksGcs(array $tandaVital): string
+    {
+        $observationGcsList = self::gcs($tandaVital);
+        if ($observationGcsList === []) {
+            return '';
+        }
+        $skor = fn(string $keyKomponen) => trim((string) ($tandaVital[$keyKomponen] ?? '')) ?: '-';
+        $rincian = 'E' . $skor('e') . ' V' . $skor('v') . ' M' . $skor('m');
+        $totalGcs = $observationGcsList[0]['valueQuantity']['value'] ?? null;
+
+        return $totalGcs === null ? $rincian : "{$totalGcs} ({$rincian})";
+    }
+
     /** Kesadaran RI (key opsi) + labelnya → 0..1 Observation (category vital-signs). Kosong → []. */
     public static function kesadaranRi(?string $kunciOpsi, ?string $label = null): array
     {
@@ -161,8 +289,7 @@ class C03ObservationNyeriKesadaran
 
     /**
      * Kesadaran RJ → 0..1 Observation: tingkat kesadaran pemeriksaan (AVPU, category vital-signs);
-     * bila kosong, jatuh ke skrining awal lewat kesadaran() (perilaku lama). UGD tetap memakai
-     * kesadaran() — pilihannya berbeda.
+     * bila kosong, jatuh ke skrining awal lewat kesadaran() (perilaku lama). UGD: kesadaranUgd().
      */
     public static function kesadaranRj(?string $tingkatKesadaran, ?string $kesadaranSkrining): array
     {

@@ -69,7 +69,7 @@ final class LokasiIsianLangkah
         'laporan-operasi' => 'Modul Dokumen UGD → Pelayanan Bedah → Laporan Operasi',
         'clinical-impression' => 'EMR UGD → Diagnosis (ICD-10)',
         'penilaian' => 'EMR UGD → tab Penilaian → Risiko Jatuh & Gizi',
-        'nyeri-kesadaran' => 'EMR UGD → tab Penilaian → Nyeri · Screening UGD (kesadaran)',
+        'nyeri-kesadaran' => 'EMR UGD → tab Penilaian → Nyeri · Pemeriksaan → Umum (kesadaran, GCS) · Screening UGD (cadangan kesadaran)',
         'status-psikologis' => 'EMR UGD → Anamnesa → Psikologis & Mental',
         'telaah-resep' => 'Antrian Apotek UGD → Telaah Resep',
         'rencana-rawat' => 'EMR UGD → Perencanaan → Terapi',

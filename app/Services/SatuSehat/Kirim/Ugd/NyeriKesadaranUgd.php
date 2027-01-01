@@ -3,20 +3,22 @@
 namespace App\Services\SatuSehat\Kirim\Ugd;
 
 // ┌─ SATUSEHAT ─────────────────────────────────────────────────────────────
-// │ Peta        : 3. Klinis → Observation (skala nyeri per penilaian + tingkat kesadaran)
+// │ Peta        : 3. Klinis → Observation (skala nyeri per penilaian + tingkat kesadaran + GCS)
 // │ Jalur       : UGD
 // │ Arah data   : datadaftarugd_json.penilaian.nyeri[] (multi-entri, bentuk lama & baru bercampur → WAJIB lewat
-// │               NyeriOptions::daftarEntri()) · screening.kesadaran (LIMA pilihan khas UGD, seluruhnya dikirim
-// │               sebagai teks — belum ada padanan SNOMED) — kode di C03ObservationNyeriKesadaran
-// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = Perawat Penerima (cadangan dokter UGD))
+// │               NyeriOptions::daftarEntri()) · kesadaran: pemeriksaan.tandaVital.tingkatKesadaran → disability →
+// │               screening.kesadaran (LIMA pilihan khas UGD, teks tanpa SNOMED) · GCS: pemeriksaan.tandaVital.e/v/m
+// │               — kode di C03ObservationNyeriKesadaran
+// │ Menunjuk ke : Patient · Encounter · Practitioner (performer = Perawat Penerima (cadangan dokter UGD); kesadaran dari
+// │               Pemeriksaan & GCS = perawat TTD-E Pemeriksaan, cadangan Perawat Penerima)
 // │ Urutan kirim: sesudah penilaian
 // │ Simpan key  : satusehat.nyeriKesadaranObservationIds (list id, dibaca langkah lain) · nyeriKesadaranIdPerItem ·
 // │               nyeriKesadaranSidikPerItem
 // │ Dipakai oleh: kartu umum (jalur UGD)
 // │ Catatan     : dipindah dari kartu Volt ugd/satu-sehat/⚡kirim-nyeri-kesadaran (2026-12-20). Skala tanpa contoh
 // │               resmi (VAS, FLACC, BPS, CPOT, PAINAD) sengaja TIDAK dikirim — jumlahnya dimunculkan di kartu & pesan.
-// │               GCS TIDAK ikut (EMR UGD tak punya penilaian GCS umum). Beda dari RJ: kesadaran hanya dari skrining
-// │               (C03::kesadaran, bukan kesadaranRj). Tambahan model langkah: peta per item + sidik ("Kirim Update");
+// │               GCS dikirim paling akhir: bila kodenya ditolak, nyeri & kesadaran sudah tersimpan. GCS total di
+// │               Observasi Lanjutan BELUM dikirim. Tambahan model langkah: peta per item + sidik ("Kirim Update");
 // │               data lama (nyeriKesadaranObservationIds tanpa peta) = sudah terkirim, tidak dikirim ulang.
 // └─────────────────────────────────────────────────────────────────────────
 
@@ -26,11 +28,13 @@ use App\Services\SatuSehat\Kirim\KeadaanKartu;
 use App\Services\SatuSehat\Kirim\KonteksKirim;
 use App\Services\SatuSehat\Kirim\PrasyaratBelumTerkirim;
 use App\Services\SatuSehat\Kirim\LangkahKirim;
+use App\Support\IhsPetugas;
 use App\Support\Options\NyeriOptions;
 use App\Support\Terminologi\C03ObservationNyeriKesadaran;
 
 /**
- * Skala Nyeri UGD (waktu = tglPenilaian entri, cadangan rj_date) + Tingkat Kesadaran skrining (waktu = rj_date).
+ * Skala Nyeri UGD (waktu = tglPenilaian entri, cadangan rj_date) + Tingkat Kesadaran & GCS
+ * (waktu = Waktu Pemeriksaan tanda vital, cadangan rj_date; kesadaran dari skrining = rj_date).
  * Hanya item yang belum terkirim (atau isinya berubah) yang dikirim.
  */
 class NyeriKesadaranUgd extends LangkahKirim
@@ -51,7 +55,7 @@ class NyeriKesadaranUgd extends LangkahKirim
 
     public function keterangan(): string
     {
-        return 'Skala nyeri per penilaian dan tingkat kesadaran dari skrining awal.';
+        return 'Skala nyeri per penilaian, tingkat kesadaran, dan GCS dari Pemeriksaan.';
     }
 
     /** Ber-sidik per item; kirim() hanya membaca sampai titik kirim → kartu bisa menandai "Kirim Update". */
@@ -79,12 +83,14 @@ class NyeriKesadaranUgd extends LangkahKirim
         $ihsPerawatPenerima = $this->sumberDataUgd->ihsPerawatPenerimaAtauDokter($dataKunjunganUgd);
 
         $entriNyeriList = NyeriOptions::daftarEntri($dataKunjunganUgd['penilaian']['nyeri'] ?? []);
-        $kesadaranSkrining = $this->kesadaranSkrining($dataKunjunganUgd);
-        if (empty($entriNyeriList) && $kesadaranSkrining === '') {
-            throw new \DomainException('Tidak ada data Skala Nyeri maupun Tingkat Kesadaran.');
+        $tandaVital = $this->tandaVital($dataKunjunganUgd);
+        $observationKesadaranList = $this->observationKesadaran($dataKunjunganUgd);
+        $observationGcsList = C03ObservationNyeriKesadaran::gcs($tandaVital);
+        if (empty($entriNyeriList) && $observationKesadaranList === [] && $observationGcsList === []) {
+            throw new \DomainException('Tidak ada data Skala Nyeri, Tingkat Kesadaran, maupun GCS.');
         }
 
-        // Kunci item STABIL: `nyeri|{tglPenilaian}|{kode}` per entri penilaian, `kesadaran|{kode}` per kunjungan.
+        // Kunci item STABIL: `nyeri|{tglPenilaian}|{kode}` per entri penilaian, `kesadaran|{kode}` & `gcs|{kode}` per kunjungan.
         $observationPerKunci = [];
         $jumlahPerKunci = [];
         $skalaDilewati = [];
@@ -104,10 +110,21 @@ class NyeriKesadaranUgd extends LangkahKirim
                     = array_merge($payloadDasar, $observation);
             }
         }
-        // Kesadaran diambil dari skrining awal, jadi waktunya mengikuti kunjungan.
-        foreach (C03ObservationNyeriKesadaran::kesadaran($kesadaranSkrining) as $observation) {
+        // Kesadaran & GCS dari Pemeriksaan: waktu & perawat pemeriksanya sama dengan tanda vital (ObservationUgd).
+        // Kesadaran dari skrining: waktunya mengikuti kunjungan, pelaksananya Perawat Penerima.
+        $dariPemeriksaan = C03ObservationNyeriKesadaran::kesadaranUgdDariPemeriksaan($tandaVital);
+        $payloadPemeriksaan = $dariPemeriksaan || $observationGcsList !== [] ? $this->payloadDasar(
+            (string) ($tandaVital['waktuPemeriksaan'] ?? ''), $dataKunjunganUgd, $ihsPasien, $encounterId,
+            IhsPetugas::dariKodeUser((string) ($tandaVital['perawatPemeriksaCode'] ?? '')) ?: $ihsPerawatPenerima,
+            'Waktu Pemeriksaan (tanda vital UGD)') : [];
+        foreach ($observationKesadaranList as $observation) {
             $observationPerKunci[$this->kunciUnik('kesadaran|' . $this->kodeObservation($observation), $jumlahPerKunci)]
-                = array_merge($this->payloadDasar('', $dataKunjunganUgd, $ihsPasien, $encounterId, $ihsPerawatPenerima), $observation);
+                = array_merge($dariPemeriksaan ? $payloadPemeriksaan
+                    : $this->payloadDasar('', $dataKunjunganUgd, $ihsPasien, $encounterId, $ihsPerawatPenerima), $observation);
+        }
+        foreach ($observationGcsList as $observation) {
+            $observationPerKunci[$this->kunciUnik('gcs|' . $this->kodeObservation($observation), $jumlahPerKunci)]
+                = array_merge($payloadPemeriksaan, $observation);
         }
 
         $catatanDilewati = $skalaDilewati === [] ? ''
@@ -127,17 +144,17 @@ class NyeriKesadaranUgd extends LangkahKirim
                 throw new \RuntimeException('SATUSEHAT tidak mengembalikan id Observation.' . $catatanDilewati);
             }
 
-            return HasilKirim::sudahTerkirim('Semua nyeri & kesadaran sudah terkirim.' . $catatanDilewati);
+            return HasilKirim::sudahTerkirim('Semua nyeri, kesadaran & GCS sudah terkirim.' . $catatanDilewati);
         }
 
-        $pesanHasilKirimNyeriKesadaran = 'Nyeri & kesadaran terkirim (' . $this->ringkasPerItem($hasilPerItem, 'observation') . ').' . $catatanDilewati;
+        $pesanHasilKirimNyeriKesadaran = 'Nyeri, kesadaran & GCS terkirim (' . $this->ringkasPerItem($hasilPerItem, 'observation') . ').' . $catatanDilewati;
 
         return $skalaDilewati === [] ? HasilKirim::sukses($pesanHasilKirimNyeriKesadaran) : HasilKirim::peringatan($pesanHasilKirimNyeriKesadaran);
     }
 
     public function teksPratinjauKosong(): string
     {
-        return 'Belum ada penilaian nyeri maupun tingkat kesadaran skrining — Kirim akan ditolak sampai salah satunya diisi.';
+        return 'Belum ada penilaian nyeri, tingkat kesadaran, maupun GCS — Kirim akan ditolak sampai salah satunya diisi.';
     }
 
     public function pratinjau(KonteksKirim $konteks): array
@@ -162,9 +179,14 @@ class NyeriKesadaranUgd extends LangkahKirim
             ];
         }
 
-        $kesadaranSkrining = $this->kesadaranSkrining($dataKunjunganUgd);
-        if ($kesadaranSkrining !== '') {
-            $pratinjauNyeriKesadaranUgdList[] = ['label' => 'Tingkat kesadaran', 'nilai' => $kesadaranSkrining, 'ket' => ''];
+        $tandaVital = $this->tandaVital($dataKunjunganUgd);
+        foreach ($this->observationKesadaran($dataKunjunganUgd) as $observation) {
+            $pratinjauNyeriKesadaranUgdList[] = ['label' => 'Tingkat kesadaran', 'nilai' => $observation['valueCodeableConcept']['text'],
+                'ket' => C03ObservationNyeriKesadaran::kesadaranUgdDariPemeriksaan($tandaVital) ? 'dari Pemeriksaan' : 'dari Screening'];
+        }
+        $teksGcs = C03ObservationNyeriKesadaran::teksGcs($tandaVital);
+        if ($teksGcs !== '') {
+            $pratinjauNyeriKesadaranUgdList[] = ['label' => 'GCS', 'nilai' => $teksGcs, 'ket' => 'LOINC 9269-2'];
         }
 
         return $pratinjauNyeriKesadaranUgdList;
@@ -189,11 +211,12 @@ class NyeriKesadaranUgd extends LangkahKirim
                 $nyeriDilewati++;
             }
         }
-        $adaKesadaran = $this->kesadaranSkrining($dataKunjunganUgd) !== '';
+        $adaKesadaran = $this->observationKesadaran($dataKunjunganUgd) !== [];
+        $adaGcs = C03ObservationNyeriKesadaran::gcs($this->tandaVital($dataKunjunganUgd)) !== [];
 
         $catatanList = [];
-        if ($nyeriSiap > 0 || $adaKesadaran) {
-            $catatanList[] = KeadaanKartu::catatan($nyeriSiap . ' nyeri' . ($adaKesadaran ? ', 1 kesadaran' : '') . '.');
+        if ($nyeriSiap > 0 || $adaKesadaran || $adaGcs) {
+            $catatanList[] = KeadaanKartu::catatan($nyeriSiap . ' nyeri' . ($adaKesadaran ? ', 1 kesadaran' : '') . ($adaGcs ? ', GCS' : '') . '.');
         }
         if ($nyeriDilewati > 0) {
             // Yang tak terkirim tidak boleh hilang diam-diam.
@@ -213,10 +236,16 @@ class NyeriKesadaranUgd extends LangkahKirim
 
     // ───────────────────────────────────────── bantuan ─────────────────────────────────────────
 
-    /** Tingkat kesadaran skrining UGD: 'Sadar Penuh' | 'Tampak Mengantuk' | 'Gelisah' | 'Bicara Tidak Jelas' | 'Tidak Ada Respons'. */
-    private function kesadaranSkrining(array $dataKunjunganUgd): string
+    private function tandaVital(array $dataKunjunganUgd): array
     {
-        return trim((string) ($dataKunjunganUgd['screening']['kesadaran'] ?? ''));
+        return (array) ($dataKunjunganUgd['pemeriksaan']['tandaVital'] ?? []);
+    }
+
+    /** Kesadaran Pemeriksaan, cadangan skrining UGD → 0..1 Observation. */
+    private function observationKesadaran(array $dataKunjunganUgd): array
+    {
+        return C03ObservationNyeriKesadaran::kesadaranUgd($this->tandaVital($dataKunjunganUgd),
+            (string) ($dataKunjunganUgd['screening']['kesadaran'] ?? ''));
     }
 
     /** Kode utama Observation (LOINC/SNOMED) untuk kunci peta per item. */
@@ -226,17 +255,17 @@ class NyeriKesadaranUgd extends LangkahKirim
     }
 
     /** Subject/encounter/performer/waktu. Waktu kosong → rj_date (bukan jam sekarang). */
-    private function payloadDasar(string $waktuPenilaian, array $dataKunjunganUgd, string $ihsPasien, string $encounterId, string $ihsPerawatPenerima): array
+    private function payloadDasar(string $waktuPenilaian, array $dataKunjunganUgd, string $ihsPasien, string $encounterId, string $ihsPelaksana, string $labelWaktu = 'Tanggal penilaian nyeri'): array
     {
         $waktuPenilaian = trim($waktuPenilaian);
         $tanggalPemeriksaan = $waktuPenilaian !== ''
-            ? $this->sumberDataUgd->tanggal($waktuPenilaian, 'Tanggal penilaian nyeri')
+            ? $this->sumberDataUgd->tanggal($waktuPenilaian, $labelWaktu)
             : $this->sumberDataUgd->tanggal((string) ($dataKunjunganUgd['rjDate'] ?? ''), 'Tanggal masuk UGD (rj_date)');
 
         return [
             'patientId'     => $ihsPasien,
             'encounterId'   => $encounterId,
-            'performerId'   => $ihsPerawatPenerima,
+            'performerId'   => $ihsPelaksana,
             'effectiveDate' => $tanggalPemeriksaan->toIso8601String(),
         ];
     }
