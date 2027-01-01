@@ -227,6 +227,8 @@ new class extends Component {
             'taskApprovalId' => '',
             // '' = belum dijawab | accepted | rejected
             'statusApproval' => '',
+            // Task persetujuan yang ternyata tidak ada di SATUSEHAT (lihat tugasTidakDitemukan())
+            'taskIdTidakDitemukan' => '',
             // faskes yang DIKIRIMI tugas rujukan — pembanding saat menerbitkan ServiceRequest
             'approvalOrgId' => '',
             'approvalOrgNama' => '',
@@ -364,7 +366,7 @@ new class extends Component {
     {
         $sudahKirim = !empty($this->formRujukan['hasil']['noRujukanSatuSehat']);
         // Task persetujuan, bukan CarePlan: CarePlan tetap ada saat Task ditolak/dibatalkan.
-        $adaTugas = !empty($this->formRujukan['taskApprovalId']);
+        $adaTugas = !empty($this->formRujukan['taskApprovalId']) && !$this->tugasTidakDitemukan();
         $adaKandidat = ($this->formRujukan['kandidatIdx'] ?? null) !== null;
         $statusApproval = (string) ($this->formRujukan['statusApproval'] ?? '');
         $keRanap = ($this->formRujukan['jalur'] ?? 'igd') === 'ranap';
@@ -967,6 +969,14 @@ new class extends Component {
             return;
         }
 
+        // Balasan sukses belum tentu tersimpan (01/01/27: id dari balasan kirim ulang
+        // tidak ada saat dibatalkan). Baca ulang sebelum bilang terkirim.
+        if ($this->rujukanBacaTask($taskId)['tidakAda']) {
+            $this->catatTugasTidakDitemukan();
+            $this->dispatch('toast', type: 'error', message: 'SATUSEHAT membalas sukses, tapi tugas rujukan ke ' . $kandidat['nama'] . ' belum ditemukan di sana. Tekan Cek Status; bila tetap tidak ada, tekan Kirim Ulang Tugas.');
+            return;
+        }
+
         $this->dispatch('toast', type: 'success', message: 'Tugas rujukan terkirim ke ' . $kandidat['nama'] . ' — tunggu RS tujuan MENERIMA (tekan Cek Status), baru Kirim Rujukan.');
     }
 
@@ -984,26 +994,44 @@ new class extends Component {
     {
         $taskId = trim((string) ($this->formRujukan['taskApprovalId'] ?? ''));
         if ($taskId === '') {
-            return ['status' => '', 'terverifikasi' => false];
+            return ['status' => '', 'terverifikasi' => false, 'tidakAda' => false];
         }
+
+        // Gangguan jaringan JANGAN menghapus keputusan yang sudah diketahui —
+        // pakai catatan terakhir, tapi tandai belum terverifikasi.
+        $statusTercatat = ['status' => (string) ($this->formRujukan['statusApproval'] ?? ''), 'terverifikasi' => false, 'tidakAda' => false];
 
         try {
-            $respon = $this->rujukanGetTask($taskId);
-            if ($respon['code'] < 200 || $respon['code'] >= 300) {
-                return ['status' => (string) ($this->formRujukan['statusApproval'] ?? ''), 'terverifikasi' => false];
+            $taskTerbaca = $this->rujukanBacaTask($taskId);
+            if ($taskTerbaca['tidakAda']) {
+                return ['status' => '', 'terverifikasi' => false, 'tidakAda' => true];
+            }
+            if (!$taskTerbaca['task']) {
+                return $statusTercatat;
             }
 
-            $task = $this->rujukanTaskDariResponse($respon['body']);
-            if (!$task) {
-                return ['status' => (string) ($this->formRujukan['statusApproval'] ?? ''), 'terverifikasi' => false];
-            }
-
-            return ['status' => $this->rujukanKeputusanDariTask($task), 'terverifikasi' => true];
+            return ['status' => $this->rujukanKeputusanDariTask($taskTerbaca['task']), 'terverifikasi' => true, 'tidakAda' => false];
         } catch (\Throwable) {
-            // Gangguan jaringan JANGAN menghapus keputusan yang sudah diketahui —
-            // pakai catatan terakhir, tapi tandai belum terverifikasi.
-            return ['status' => (string) ($this->formRujukan['statusApproval'] ?? ''), 'terverifikasi' => false];
+            return $statusTercatat;
         }
+    }
+
+    /**
+     * Tugas yang tercatat di sini ternyata tidak ada di SATUSEHAT. Yang disimpan
+     * id-nya, jadi penanda ini gugur sendiri begitu Task-nya berganti.
+     */
+    public function tugasTidakDitemukan(): bool
+    {
+        $taskId = (string) ($this->formRujukan['taskApprovalId'] ?? '');
+
+        return $taskId !== '' && ($this->formRujukan['taskIdTidakDitemukan'] ?? '') === $taskId;
+    }
+
+    private function catatTugasTidakDitemukan(): void
+    {
+        $this->formRujukan['taskIdTidakDitemukan'] = (string) $this->formRujukan['taskApprovalId'];
+        $this->formRujukan['statusApproval'] = '';
+        $this->simpanDraft('Tugas rujukan tidak ditemukan di SATUSEHAT (Task ' . $this->formRujukan['taskApprovalId'] . ')');
     }
 
     /**
@@ -1021,12 +1049,19 @@ new class extends Component {
         }
 
         $statusTerbaca = $this->ambilStatusApproval();
-        if (!$statusTerbaca['terverifikasi'] || $statusTerbaca['status'] === '') {
+        if ($statusTerbaca['tidakAda']) {
+            if (!$this->tugasTidakDitemukan()) {
+                $this->catatTugasTidakDitemukan();
+            }
+            return;
+        }
+        if (!$statusTerbaca['terverifikasi'] || ($statusTerbaca['status'] === '' && !$this->tugasTidakDitemukan())) {
             return;
         }
 
+        $this->formRujukan['taskIdTidakDitemukan'] = '';
         $this->formRujukan['statusApproval'] = $statusTerbaca['status'];
-        $this->simpanDraft('Jawaban faskes tujuan: ' . $statusTerbaca['status']);
+        $this->simpanDraft('Jawaban faskes tujuan: ' . ($statusTerbaca['status'] ?: 'belum dijawab'));
     }
 
     public function cekStatusApproval(): void
@@ -1037,11 +1072,17 @@ new class extends Component {
         }
 
         $statusTerbaca = $this->ambilStatusApproval();
+        if ($statusTerbaca['tidakAda']) {
+            $this->catatTugasTidakDitemukan();
+            $this->dispatch('toast', type: 'error', message: 'Tugas rujukan ini tidak ditemukan di SATUSEHAT, jadi RS tujuan belum menerimanya. Tekan Kirim Ulang Tugas.');
+            return;
+        }
         if (!$statusTerbaca['terverifikasi']) {
             $this->dispatch('toast', type: 'error', message: 'Gagal membaca status dari SATUSEHAT (gangguan/kuota). Coba lagi nanti.');
             return;
         }
 
+        $this->formRujukan['taskIdTidakDitemukan'] = '';
         $this->formRujukan['statusApproval'] = $statusTerbaca['status'];
         $this->simpanDraft('Cek status persetujuan rujukan: ' . ($statusTerbaca['status'] ?: 'belum dijawab'));
 
@@ -1193,6 +1234,11 @@ new class extends Component {
         // diterima faskes tersebut"). Hanya status yang tak terverifikasi (gangguan
         // koneksi) yang dibiarkan lewat — biar server yang memutuskan.
         $persetujuan = $this->ambilStatusApproval();
+        if ($persetujuan['tidakAda']) {
+            $this->catatTugasTidakDitemukan();
+            $this->dispatch('toast', type: 'error', message: 'Rujukan belum dikirim: tugas rujukannya tidak ditemukan di SATUSEHAT. Tekan Kirim Ulang Tugas, tunggu RS tujuan menerima, baru Kirim Rujukan.');
+            return;
+        }
         $this->formRujukan['statusApproval'] = $persetujuan['status'];
         if ($persetujuan['status'] === 'rejected') {
             $this->dispatch('toast', type: 'error', message: 'Faskes tujuan MENOLAK tugas rujukan ini — rujukan tidak boleh diterbitkan. Pilih kandidat lain lalu kirim tugas rujukan ulang.');
@@ -1264,9 +1310,9 @@ new class extends Component {
             return;
         }
         $respon = $this->rujukanTaskCancel($this->formRujukan['taskApprovalId']);
-        // 404 = Task tak pernah tersimpan (id dari entri bundle yang ditolak). Tak ada
+        // Task tak pernah tersimpan di SATUSEHAT (404, atau 400 RuleNumber 20007). Tak ada
         // yang perlu dibatalkan; id-nya dibersihkan supaya Kirim Ulang tidak macet.
-        $taskTakAda = $respon['code'] === 404 && str_contains(strtolower($this->ringkasError($respon['body'])), 'not found');
+        $taskTakAda = $this->rujukanTaskTidakAda($respon, (string) $this->formRujukan['taskApprovalId']);
         if (!$taskTakAda && ($respon['code'] < 200 || $respon['code'] >= 300)) {
             $this->dispatch('toast', type: 'error', message: 'Batal gagal [' . $respon['code'] . '] ' . $this->ringkasError($respon['body']));
             return;
@@ -1279,8 +1325,9 @@ new class extends Component {
         $this->formRujukan['taskApprovalId'] = '';
         // CarePlan TETAP (satu kunjungan = satu CarePlan) — kecuali sudah melahirkan
         // ServiceRequest: satu CarePlan hanya untuk satu ServiceRequest, jadi yang
-        // sudah terpakai tidak boleh ditunjuk Task berikutnya.
-        if (!empty($this->formRujukan['hasil']['serviceRequestId'])) {
+        // sudah terpakai tidak boleh ditunjuk Task berikutnya. Begitu juga bila Task-nya
+        // tak pernah tersimpan: CarePlan-nya diragukan, kirim ulang memakai yang baru.
+        if ($taskTakAda || !empty($this->formRujukan['hasil']['serviceRequestId'])) {
             $this->formRujukan['carePlanId'] = '';
             $this->formRujukan['identifierCarePlan'] = '';
             $this->formRujukan['hashIsiCarePlan'] = '';
@@ -1331,7 +1378,7 @@ new class extends Component {
 
     private function ringkasError($body): string
     {
-        $teks = is_array($body) ? implode(' | ', collect($body['issue'] ?? [])->pluck('diagnostics')->filter()->take(2)->all()) ?: json_encode($body) : (string) $body;
+        $teks = is_array($body) ? implode(' | ', collect($body['issue'] ?? [])->map(fn($issue) => $issue['diagnostics'] ?? ($issue['details']['text'] ?? ''))->filter()->take(2)->all()) ?: json_encode($body) : (string) $body;
         $teks = mb_substr($teks, 0, 300);
         $teksKecil = strtolower($teks);
         $hint = match (true) {
@@ -1699,7 +1746,12 @@ new class extends Component {
                     </div>
                 </div>
 
-                @if (!empty($formRujukan['taskApprovalId']))
+                @if ($this->tugasTidakDitemukan())
+                    <p class="text-sm text-red-700 dark:text-red-300">
+                        Tugas rujukan tidak ditemukan di SATUSEHAT (Task {{ $formRujukan['taskApprovalId'] }}), jadi RS tujuan belum
+                        menerimanya. Tekan <strong>Kirim Ulang Tugas</strong>.
+                    </p>
+                @elseif (!empty($formRujukan['taskApprovalId']))
                     <p class="text-sm text-green-700 dark:text-green-300">✓ Tugas rujukan terkirim (Task {{ $formRujukan['taskApprovalId'] }}, CarePlan {{ $formRujukan['carePlanId'] }})</p>
 
                     @php $statusApproval = $formRujukan['statusApproval'] ?? ''; @endphp

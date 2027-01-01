@@ -267,6 +267,7 @@ menghentikan pelayanan pasien yang sudah di depan mata. Menambalnya belakangan b
 | `supportingInfo CarePlan … wajib mereferensikan Task request-referral-candidate` — entri Task **400** di dalam Bundle ber-HTTP **200** (22/09/26) | Validasi baru (update SATUSEHAT 15–16/09) | `CarePlan.supportingInfo → Task/<taskKandidatId>`; lihat §10.1 |
 | `supportingInfo ServiceRequest wajib mereferensikan Task request-referral-candidate yang sudah tersimpan` — POST ServiceRequest **201** berisi Bundle entri 400 (22/09/26) | Validasi yang sama untuk ServiceRequest | `supportingInfo` = Task kandidat + Task persetujuan; §10.1 |
 | `reference target(s) not found: Task/<id>` saat ServiceRequest | `taskApprovalId` dipungut dari entri Bundle yang DITOLAK — `resourceID` ada, resource-nya tak pernah tersimpan | Cek `entry[].response.status` (`rujukanEntriBundleGagal()`); Kirim Ulang Tugas membersihkan id yang berbalas 404 |
+| `Resource not found Task/<id> (RuleNumber 20007)` — PATCH batal berbalas **400**, bukan 404 (01/01/27, UGD) | Task yang tercatat di SIRUS tidak ada di SATUSEHAT; terjadi sesudah tugas dibatalkan lalu dikirim ulang. Asal id-nya belum terbukti | `rujukanTaskTidakAda()` mengenali 404 dan 400 ini: id + CarePlan lama dilepas, Kirim Ulang Tugas lanjut dengan CarePlan baru |
 | 422 `ServiceRequest IGD ke Organization … belum bisa dibuat karena belum ada Task referral-approval-request yang diterima` (22/09/26) | RS tujuan belum MENERIMA tugas rujukan (status `requested`) — kini ditegakkan server | Tunggu jawaban (Cek Status); panel memblokir sebelum kirim, §7.4b |
 | `PPK Dirujuk tidak ditemukan di Satu Sehat` (400, RJ, 16/09) | Tujuan di luar wilayah lokus piloting — mapping dikunci per lokus | Pilih RS di wilayah lokus |
 | 409 `CarePlan dengan id '…' sudah ada` di dalam balasan POST ServiceRequest (21/09) | Bug SATUSEHAT, **diperbaiki 21/09 14.03** | Kirim ulang |
@@ -600,8 +601,13 @@ dan status persetujuan terbaca 404 ("tidak terverifikasi"). Karena itu:
   sisrute_operation=…` dibuang, jejak lengkap tetap di `web_log_status`).
 - Pemeriksaan ini dijalankan SEBELUM menyimpulkan "nomor rujukan tak terbit" — penolakan
   validasi bukan gangguan pusat.
-- `batalkanTugas()` menganggap balasan 404 "not found" sebagai bersih, supaya Kirim Ulang Tugas
-  tidak terkunci oleh id Task yang tak pernah ada.
+- `batalkanTugas()` menganggap balasan 404 "not found" dan 400 "Resource not found Task/<id>"
+  (RuleNumber 20007, sejak 01/01/27) sebagai bersih, supaya Kirim Ulang Tugas tidak terkunci oleh
+  id Task yang tak pernah ada. CarePlan-nya ikut dilepas.
+- Sesudah kirim tugas, Task dibaca ulang (`rujukanBacaTask()`). Pencarian kosong = "tidak
+  ditemukan", bukan gangguan: id dicatat di `taskIdTidakDitemukan`, panel tidak menulis
+  "terkirim", dan Kirim Rujukan ditahan sampai Kirim Ulang Tugas. Task disensor consent atau
+  balasan 5xx TIDAK dianggap hilang.
 - Balasan ServiceRequest yang SUKSES tetap berupa resource `ServiceRequest` biasa berisi
   `referral-number-satusehat` (terbukti 10/09) — pembacaan nomornya tidak berubah.
 

@@ -502,6 +502,51 @@ trait SatuSehatRujukanTrait
     }
 
     /**
+     * Penolakan yang berarti Task itu TIDAK ADA di SATUSEHAT, bukan gangguan.
+     * Dulu dibalas 404; per 01/01/2027 PATCH-nya berbalas 400 "Resource not found
+     * Task/<id> (RuleNumber 20007)". 400 dipakai juga untuk penolakan lain, jadi
+     * kalimatnya harus menyebut Task yang ditanyakan.
+     */
+    protected function rujukanTaskTidakAda(array $respon, string $taskId): bool
+    {
+        $isiBalasan = is_array($respon['body'])
+            ? (string) json_encode($respon['body'], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)
+            : (string) $respon['body'];
+        $isiBalasan = strtolower($isiBalasan);
+
+        if ($respon['code'] === 404) {
+            return str_contains($isiBalasan, 'not found');
+        }
+
+        return $respon['code'] === 400
+            && $taskId !== ''
+            && str_contains($isiBalasan, 'resource not found task/' . strtolower($taskId));
+    }
+
+    /**
+     * Baca satu Task sambil membedakan "tidak ada" dari "tidak terbaca".
+     * Pencarian `_id` yang tidak ketemu dibalas 200 dengan Bundle tanpa entri. Entri
+     * OperationOutcome (disensor consent) bukan berarti tidak ada.
+     *
+     * @return array{task:?array, tidakAda:bool}
+     */
+    protected function rujukanBacaTask(string $taskId): array
+    {
+        $respon = $this->rujukanGetTask($taskId);
+        $berhasilHttp = $respon['code'] >= 200 && $respon['code'] < 300;
+        $task = $berhasilHttp ? $this->rujukanTaskDariResponse($respon['body']) : null;
+        $pencarianKosong = $berhasilHttp
+            && is_array($respon['body'])
+            && ($respon['body']['resourceType'] ?? '') === 'Bundle'
+            && empty($respon['body']['entry']);
+
+        return [
+            'task' => $task,
+            'tidakAda' => $task === null && ($pencarianKosong || $this->rujukanTaskTidakAda($respon, $taskId)),
+        ];
+    }
+
+    /**
      * Ambil resource Task pertama dari response GET (Bundle searchset atau resource langsung).
      */
     /**
