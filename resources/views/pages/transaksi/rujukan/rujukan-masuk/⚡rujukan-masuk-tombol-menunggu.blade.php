@@ -178,16 +178,23 @@ new #[Isolate] class extends Component {
                 },
             }"
             x-on:rujukan-masuk-menunggu-diperiksa.window="terima($event.detail)">
-            <div class="text-xs whitespace-nowrap text-muted dark:text-gray-400" wire:offline.remove>
-                @if ($jumlah['gagal'])
-                    <span class="text-error-deep dark:text-red-300">Gagal dicek{{ $jumlah['waktu'] !== '' ? ', terakhir ' . substr($jumlah['waktu'], -5) : '' }}</span>
-                @elseif ($jumlah['waktu'] === '')
-                    Memeriksa...
-                @else
-                    IGD {{ $jumlah['igd'] }} · Rawat Inap {{ $jumlah['ranap'] }}{{ $jumlah['lain'] > 0 ? ' · Belum terbuka ' . $jumlah['lain'] : '' }}{{ $jumlah['lama'] > 0 ? ' · ' . $jumlah['lama'] . ' lama' : '' }}{{ $jumlah['tersembunyiLama'] > 0 ? ' · ' . $jumlah['tersembunyiLama'] . ' tersembunyi lama' : '' }} · {{ substr($jumlah['waktu'], -5) }}
+            {{-- Penanda tersembunyi di luar baris status, supaya tetap terlihat saat gagal dicek atau jaringan putus. --}}
+            <div class="flex gap-1">
+                <div class="text-xs whitespace-nowrap text-muted dark:text-gray-400" wire:offline.remove>
+                    @if ($jumlah['gagal'])
+                        <span class="text-error-deep dark:text-red-300">Gagal dicek{{ $jumlah['waktu'] !== '' ? ', terakhir ' . substr($jumlah['waktu'], -5) : '' }}</span>
+                    @elseif ($jumlah['waktu'] === '')
+                        Memeriksa...
+                    @else
+                        IGD {{ $jumlah['igd'] }} · Rawat Inap {{ $jumlah['ranap'] }}{{ $jumlah['lain'] > 0 ? ' · Belum terbuka ' . $jumlah['lain'] : '' }}{{ $jumlah['lama'] > 0 ? ' · ' . $jumlah['lama'] . ' lama' : '' }}{{ $jumlah['tersembunyiLama'] > 0 ? ' · ' . $jumlah['tersembunyiLama'] . ' tersembunyi lama' : '' }} · {{ substr($jumlah['waktu'], -5) }}
+                    @endif
+                </div>
+                <div class="text-xs whitespace-nowrap text-error-deep dark:text-red-300" wire:offline>Jaringan terputus</div>
+                @if ($jumlah['tersembunyiBaru'] > 0)
+                    <div class="text-xs font-semibold whitespace-nowrap text-error-deep dark:text-red-300"
+                        title="{{ $jumlah['tersembunyiBaru'] }} rujukan disembunyikan SATUSEHAT, tidak termasuk angka di tombol. Cek portal SATUSEHAT Rujukan.">· {{ $jumlah['tersembunyiBaru'] }} tersembunyi</div>
                 @endif
             </div>
-            <div class="text-xs whitespace-nowrap text-error-deep dark:text-red-300" wire:offline>Jaringan terputus</div>
 
             <x-outline-button type="button" wire:click="bukaRujukanMasuk" class="mt-1 whitespace-nowrap"
                 title="Permintaan rujukan dari RS lain, masuk 24 jam terakhir, yang belum disetujui atau ditolak{{ $jumlah['waktu'] !== '' ? ' (dicek ' . $jumlah['waktu'] . ')' : '' }}">
@@ -200,11 +207,6 @@ new #[Isolate] class extends Component {
             @if (!$jumlah['lengkap'])
                 <div class="mt-1 text-xs font-semibold text-error-deep dark:text-red-300">
                     Belum lengkap, bisa ada permintaan lain
-                </div>
-            @endif
-            @if ($jumlah['tersembunyiBaru'] > 0)
-                <div class="mt-1 text-xs font-semibold text-error-deep dark:text-red-300">
-                    {{ $jumlah['tersembunyiBaru'] }} rujukan disembunyikan SATUSEHAT, cek portal SATUSEHAT Rujukan
                 </div>
             @endif
 

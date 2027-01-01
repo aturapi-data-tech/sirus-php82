@@ -192,9 +192,9 @@ class RujukanMasukMenungguTest extends TestCase
     public function test_task_tersembunyi_merah_24_jam_lalu_menjadi_catatan_lama(): void
     {
         $this->jawab($this->bundle([$this->tersembunyi('x')]), $this->bundle([$this->tersembunyi('x')]), $this->bundle([$this->tersembunyi('x'), $this->tersembunyi('y')]));
-        $merah = 'rujukan disembunyikan SATUSEHAT, cek portal SATUSEHAT Rujukan';
+        $merah = 'rujukan disembunyikan SATUSEHAT, tidak termasuk angka di tombol. Cek portal SATUSEHAT Rujukan.';
 
-        $tombol = Livewire::test(self::TOMBOL)->call('periksa')->assertSee('1 ' . $merah)
+        $tombol = Livewire::test(self::TOMBOL)->call('periksa')->assertSee('1 ' . $merah)->assertSee('· 1 tersembunyi</div>', false)
             ->assertDispatched(self::PERISTIWA, taskIdList: ['x'], pasti: true);
         $this->assertSame(0, Cache::get(self::KUNCI_CACHE)['total']);
 
