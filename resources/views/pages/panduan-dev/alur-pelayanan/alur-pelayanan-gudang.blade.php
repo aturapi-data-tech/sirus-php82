@@ -134,8 +134,8 @@
                                 (<span class="ds-code">imtxn_receivehdrs</span> +
                                 <span class="ds-code">imtxn_receivedtls</span>, master
                                 <span class="ds-code">immst_suppliers</span> /
-                                <span class="ds-code">immst_products</span>); ledger mutasi dibaca dari view
-                                <span class="ds-code">tkview_iostockwhs</span> + saldo awal
+                                <span class="ds-code">immst_products</span>); ledger mutasi dibaca langsung dari tabel
+                                transaksi (<span class="ds-code">StokCabang</span>) + saldo awal
                                 <span class="ds-code">tktxn_saldoawalstocks</span>. Setelah posting, transaksi
                                 terkunci (edit hanya di status Daftar Tunggu) — koreksi lewat Batal, dan
                                 semua mutasi stok terlacak di Kartu Stock.

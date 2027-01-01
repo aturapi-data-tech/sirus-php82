@@ -2,20 +2,22 @@
 
 namespace App\Http\Traits\Stock;
 
+use App\Support\Keuangan\StokCabang;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Trait pengecekan saldo stok untuk lokasi yang punya ledger view di sirus.
+ * Trait pengecekan saldo stok untuk lokasi yang punya ledger stok di sirus.
+ * Mutasi dibaca dari tabel transaksi langsung lewat {@see StokCabang} (tanpa view).
  *
  * Pola sirus = LEDGER (bukan state snapshot di kolom STOCK_*):
  *   saldo akhir(tahun) = saldo awal + Σ qty_d - Σ qty_k
  *
  * Cara nambah lokasi / kategori baru:
  *   1. Tambah konstanta nama kategori (kalau kategori baru) — biar tidak ada magic string.
- *   2. Tambah entry di {@see self::LEDGER_CONFIG} dengan key sl_code → ['view', 'saldoTable', 'saldoCol', 'label', 'strict'].
+ *   2. Tambah entry di {@see self::LEDGER_CONFIG} dengan key sl_code → ['lokasi', 'saldoTable', 'saldoCol', 'label', 'strict'].
  *   3. Selesai — semua method publik otomatis support lokasi baru tanpa modifikasi.
  *
  * Flag 'strict' per lokasi menentukan kebijakan saat stok kurang dari qty:
@@ -60,14 +62,14 @@ trait StockBalanceTrait
     private const LEDGER_CONFIG = [
         self::KATEGORI_MEDIS => [
             '04' => [
-                'view' => 'tkview_iostockwhs',
+                'lokasi' => StokCabang::LOKASI_GUDANG,
                 'saldoTable' => 'tktxn_saldoawalstocks',
                 'saldoCol' => 'sa_stockwh',
                 'label' => 'Gudang Medis',
                 'strict' => false,  // sumber resmi — stok kurang = block insert
             ],
             '02' => [
-                'view' => 'tkview_iostockapts',
+                'lokasi' => StokCabang::LOKASI_APOTEK,
                 'saldoTable' => 'tktxn_saldoawalstocks',
                 'saldoCol' => 'sa_stockapt',
                 'label' => 'Apotek',
@@ -76,7 +78,7 @@ trait StockBalanceTrait
         ],
         self::KATEGORI_NONMEDIS => [
             '04' => [
-                'view' => 'tkview_iostockwhsnon',
+                'lokasi' => StokCabang::LOKASI_GUDANG_NON_MEDIS,
                 'saldoTable' => 'tktxn_saldoawalstocksnon',
                 'saldoCol' => 'sa_stockwh',
                 'label' => 'Gudang Non-Medis',
@@ -90,7 +92,7 @@ trait StockBalanceTrait
      ═══════════════════════════════════════════════════════════════ */
 
     /**
-     * Daftar sl_code yang punya ledger view untuk kategori tertentu.
+     * Daftar sl_code yang punya ledger stok untuk kategori tertentu.
      * Berguna untuk filter LOV / dropdown.
      *
      * @return string[]  Contoh: ['04', '02']
@@ -100,7 +102,7 @@ trait StockBalanceTrait
         return array_keys(self::LEDGER_CONFIG[$kategori] ?? []);
     }
 
-    /** Apakah sl_code punya ledger view di kategori tersebut. */
+    /** Apakah sl_code punya ledger stok di kategori tersebut. */
     public function lokasiTerlacak(string $slCode, string $kategori = self::DEFAULT_KATEGORI): bool
     {
         return isset(self::LEDGER_CONFIG[$kategori][$slCode]);
@@ -188,20 +190,15 @@ trait StockBalanceTrait
             ->where('sa_year', $year)
             ->value($ledger['saldoCol']) ?? 0);
 
-        $mut = DB::table($ledger['view'])
-            ->where('product_id', $productId)
-            ->whereRaw("TO_CHAR(txn_date,'YYYY') = ?", [$year])
-            ->selectRaw('NVL(SUM(qty_d),0) as masuk, NVL(SUM(qty_k),0) as keluar')
-            ->first();
-
-        $masuk = (float) ($mut->masuk ?? 0);
-        $keluar = (float) ($mut->keluar ?? 0);
+        $mutasi = StokCabang::masukKeluarPerProduk($ledger['lokasi'], "{$year}-01-01", "{$year}-12-31", [$productId])[$productId] ?? null;
+        $masuk = $mutasi['masuk'] ?? 0.0;
+        $keluar = $mutasi['keluar'] ?? 0.0;
 
         return [
             'awal' => $awal,
             'masuk' => $masuk,
             'keluar' => $keluar,
-            'akhir' => $awal + $masuk - $keluar,
+            'akhir' => round($awal + $masuk - $keluar, 6),
         ];
     }
 
@@ -223,25 +220,12 @@ trait StockBalanceTrait
 
         $year = $this->tahunDefault($year);
 
-        return DB::table($ledger['view'])
-            ->select([
-                DB::raw("TO_CHAR(txn_date,'dd/mm/yyyy hh24:mi:ss') as txn_date_display"),
-                'txn_date',
-                'txn_no',
-                'txn_status',
-                DB::raw('NVL(qty_d,0) as qty_d'),
-                DB::raw('NVL(qty_k,0) as qty_k'),
-            ])
-            ->where('product_id', $productId)
-            ->whereRaw("TO_CHAR(txn_date,'YYYY') = ?", [$year])
-            ->orderBy('txn_date')
-            ->orderBy('txn_no')
-            ->get();
+        return StokCabang::barisMutasi($ledger['lokasi'], [$productId], "{$year}-01-01", "{$year}-12-31");
     }
 
     /**
      * Cek apakah saldo cukup untuk qty yang dibutuhkan.
-     * Lokasi tanpa ledger view → cukup=false, tersedia=0.
+     * Lokasi tanpa ledger stok → cukup=false, tersedia=0.
      *
      * @return array{0: bool, 1: float}  [cukup, tersedia]
      */
@@ -367,7 +351,7 @@ trait StockBalanceTrait
     /**
      * Inti daftarStokHabis(). Dua tahap, hanya tahun berjalan:
      *   1. Saldo akhir tahun ini per barang (saldo awal + mutasi) → ambil yang ≤ 0 & masih beredar.
-     *   2. Saldo berjalan tahun ini (SUM() OVER) hanya utk barang itu → titik habis terakhir + opname.
+     *   2. Saldo berjalan tahun ini hanya utk barang itu → titik habis terakhir + opname.
      *      Tak ada titik habis = ≤ 0 sejak saldo awal → habis sejak 1 Januari.
      */
     private function hitungStokHabis(array $ledger, ?string $productId): Collection
@@ -400,94 +384,72 @@ trait StockBalanceTrait
 
     /**
      * Tahap 1: product_id + saldo akhir tahun ini yang ≤ 0, hanya barang aktif yang bergerak
-     * tahun ini atau saldonya minus. Satu scan ledger tahun berjalan.
+     * tahun ini atau saldonya minus. Satu scan mutasi tahun berjalan.
+     *
+     * @return Collection<int, object{product_id: string, saldo: float}>
      */
     private function saldoAkhirMaksimalNol(array $ledger, int $tahunIni, ?string $productId): Collection
     {
-        $awalTahunIni = "{$tahunIni}-01-01";
-        $awalTahunDepan = ($tahunIni + 1) . '-01-01';
-        $tabelProduk = $this->tabelProduk($ledger);
+        $saldoAwalPerProduk = DB::table($ledger['saldoTable'])
+            ->where('sa_year', (string) $tahunIni)
+            ->when($productId !== null, fn ($query) => $query->where('product_id', $productId))
+            ->groupBy('product_id')
+            ->selectRaw("product_id, SUM(NVL({$ledger['saldoCol']}, 0)) AS saldo_awal")
+            ->pluck('saldo_awal', 'product_id');
+        $mutasiPerProduk = StokCabang::mutasiPerProduk(
+            $ledger['lokasi'], "{$tahunIni}-01-01", "{$tahunIni}-12-31", $productId !== null ? [$productId] : null,
+        );
 
-        $saringBarang = $productId !== null ? 'AND product_id = ?' : '';
-        $bindingBarang = $productId !== null ? [$productId] : [];
-
-        $sql = "
-            SELECT x.product_id, SUM(x.qty) AS saldo
-            FROM (
-                SELECT product_id, NVL({$ledger['saldoCol']}, 0) AS qty, 0 AS bergerak
-                FROM {$ledger['saldoTable']}
-                WHERE sa_year = ? {$saringBarang}
-                UNION ALL
-                SELECT product_id, NVL(qty_d, 0) - NVL(qty_k, 0), 1
-                FROM {$ledger['view']}
-                WHERE txn_date >= TO_DATE(?, 'YYYY-MM-DD') AND txn_date < TO_DATE(?, 'YYYY-MM-DD') {$saringBarang}
-            ) x
-            JOIN {$tabelProduk} p ON p.product_id = x.product_id AND p.active_status = '1'
-            GROUP BY x.product_id
-            HAVING SUM(x.qty) <= 0 AND (SUM(x.bergerak) > 0 OR SUM(x.qty) < 0)
-        ";
-
-        return collect(DB::select($sql, [
-            (string) $tahunIni, ...$bindingBarang,
-            $awalTahunIni, $awalTahunDepan, ...$bindingBarang,
-        ]));
+        return DB::table($this->tabelProduk($ledger))
+            ->where('active_status', '1')
+            ->when($productId !== null, fn ($query) => $query->where('product_id', $productId))
+            ->pluck('product_id')
+            ->map(fn ($idBarang) => (object) [
+                'product_id' => (string) $idBarang,
+                'saldo' => round((float) ($saldoAwalPerProduk[$idBarang] ?? 0) + ($mutasiPerProduk[$idBarang] ?? 0.0), 6),
+            ])
+            ->filter(fn (object $row) => $row->saldo < 0 || ($row->saldo === 0.0 && isset($mutasiPerProduk[$row->product_id])))
+            ->values();
     }
 
     /**
      * Tahap 2: saldo berjalan satu tahun utk barang terpilih (urutan sama dgn kartu stock).
-     * Hanya baris penting yang ditarik: titik habis (saldo sebelum > 0, sesudah ≤ 0) & mutasi SO.
+     * Yang dicatat: titik habis (saldo sebelum > 0, sesudah ≤ 0) & mutasi SO.
      *
      * @return array<string, array{habisSejak: ?string, opname: list<string>}>
      */
     private function titikHabisDanOpname(array $ledger, int $tahun, array $productIds): array
     {
-        $hasilList = [];
+        $titikHabisPerProduk = [];
 
-        foreach (array_chunk($productIds, 500) as $potongan) {
-            $tandaTanya = implode(',', array_fill(0, count($potongan), '?'));
-            $sql = "
-                SELECT product_id, TO_CHAR(txn_date, 'YYYY-MM-DD HH24:MI:SS') AS tanggal, txn_status,
-                       saldo_sesudah - qty AS saldo_sebelum, saldo_sesudah
-                FROM (
-                    SELECT v.product_id, v.txn_date, v.txn_status, NVL(v.qty_d, 0) - NVL(v.qty_k, 0) AS qty,
-                           NVL(sa.saldo_awal, 0) + SUM(NVL(v.qty_d, 0) - NVL(v.qty_k, 0)) OVER (
-                               PARTITION BY v.product_id ORDER BY v.txn_date, v.txn_no, v.txn_status
-                               ROWS UNBOUNDED PRECEDING) AS saldo_sesudah
-                    FROM {$ledger['view']} v
-                    LEFT JOIN (
-                        SELECT product_id, SUM(NVL({$ledger['saldoCol']}, 0)) AS saldo_awal
-                        FROM {$ledger['saldoTable']}
-                        WHERE sa_year = ? AND product_id IN ({$tandaTanya})
-                        GROUP BY product_id
-                    ) sa ON sa.product_id = v.product_id
-                    WHERE v.product_id IN ({$tandaTanya})
-                      AND v.txn_date >= TO_DATE(?, 'YYYY-MM-DD') AND v.txn_date < TO_DATE(?, 'YYYY-MM-DD')
-                )
-                WHERE (saldo_sesudah - qty > 0 AND saldo_sesudah <= 0)
-                   OR txn_status IN ('SOD', 'SOK')
-            ";
+        foreach (array_chunk($productIds, 500) as $productIdPotongan) {
+            $saldoBerjalanPerProduk = DB::table($ledger['saldoTable'])
+                ->where('sa_year', (string) $tahun)
+                ->whereIn('product_id', $productIdPotongan)
+                ->groupBy('product_id')
+                ->selectRaw("product_id, SUM(NVL({$ledger['saldoCol']}, 0)) AS saldo_awal")
+                ->pluck('saldo_awal', 'product_id')
+                ->map(fn ($saldoAwal) => (float) $saldoAwal)
+                ->all();
 
-            $rows = DB::select($sql, [
-                (string) $tahun, ...$potongan,
-                ...$potongan,
-                "{$tahun}-01-01", ($tahun + 1) . '-01-01',
-            ]);
+            foreach (StokCabang::barisMutasi($ledger['lokasi'], $productIdPotongan, "{$tahun}-01-01", "{$tahun}-12-31") as $row) {
+                $productId = $row->product_id;
+                $titikHabisPerProduk[$productId] ??= ['habisSejak' => null, 'opname' => []];
 
-            foreach ($rows as $row) {
-                $id = (string) $row->product_id;
-                $hasilList[$id] ??= ['habisSejak' => null, 'opname' => []];
+                $saldoSebelum = $saldoBerjalanPerProduk[$productId] ?? 0.0;
+                $saldoSesudah = round($saldoSebelum + $row->qty_d - $row->qty_k, 6);
+                $saldoBerjalanPerProduk[$productId] = $saldoSesudah;
 
-                if ((float) $row->saldo_sebelum > 0 && (float) $row->saldo_sesudah <= 0
-                    && ($hasilList[$id]['habisSejak'] === null || $row->tanggal >= $hasilList[$id]['habisSejak'])) {
-                    $hasilList[$id]['habisSejak'] = $row->tanggal;
+                if ($saldoSebelum > 0 && $saldoSesudah <= 0) {
+                    $titikHabisPerProduk[$productId]['habisSejak'] = $row->txn_date;
                 }
                 if (in_array($row->txn_status, ['SOD', 'SOK'], true)) {
-                    $hasilList[$id]['opname'][] = $row->tanggal;
+                    $titikHabisPerProduk[$productId]['opname'][] = $row->txn_date;
                 }
             }
         }
 
-        return $hasilList;
+        return $titikHabisPerProduk;
     }
 
     /** Master barang per kategori ledger (medis / non-medis). */

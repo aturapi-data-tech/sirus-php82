@@ -93,14 +93,12 @@ new class extends Component {
             ? (float) ($saldoAwal->sa_acc_k ?? 0)
             : (float) ($saldoAwal->sa_acc_d ?? 0);
 
-        $rumusMutasi = $this->accDkStatus === 'K'
-            ? 'NVL(txn_k,0) - NVL(txn_d,0)'
-            : 'NVL(txn_d,0) - NVL(txn_k,0)';
+        $arus = Jurnal::arusPerAkunPerCabang([$this->accId], sprintf('%04d-01-01', $tahun), $tanggal)[$this->accId];
+        $mutasi = $this->accDkStatus === 'K'
+            ? $arus['kredit'] - $arus['debit']
+            : $arus['debit'] - $arus['kredit'];
 
-        $arus = (float) Jurnal::query($this->accId, Jurnal::SISI_ACC, sprintf('%04d-01-01', $tahun), $tanggal)
-            ->sum(DB::raw($rumusMutasi));
-
-        return $saldoAwalTahun + $arus;
+        return $saldoAwalTahun + $mutasi;
     }
 
     #[Computed]
@@ -117,31 +115,30 @@ new class extends Component {
         if ($this->accId === '' || $this->periode === '') return collect();
 
         // Tanpa JOIN nama akun di atas jurnal: nama lawan diambil terpisah lewat satu query kecil.
-        $rows = Jurnal::query($this->accId, Jurnal::SISI_ACC, $this->dariTanggal, $this->sampaiTanggal)
-            ->select(
-                'txn_date', 'txn_name',
-                'txn_acc_k as lawan_acc_id',
-                DB::raw('NVL(txn_d,0) AS debit'),
-                DB::raw('NVL(txn_k,0) AS kredit'),
-            )
-            ->orderBy('txn_date')
-            ->get();
+        $rows = Jurnal::baris($this->accId, Jurnal::SISI_ACC, $this->dariTanggal, $this->sampaiTanggal)
+            ->map(fn ($row) => (object) [
+                'txn_date'     => $row->txn_date,
+                'txn_name'     => $row->txn_name,
+                'lawan_acc_id' => $row->txn_acc_k,
+                'debit'        => (float) ($row->txn_d ?? 0),
+                'kredit'       => (float) ($row->txn_k ?? 0),
+            ]);
 
         $namaLawan = Jurnal::namaAkun($rows->pluck('lawan_acc_id'));
-        $rows->each(fn ($baris) => $baris->lawan_acc_name = $namaLawan[$baris->lawan_acc_id] ?? null);
+        $rows->each(fn ($row) => $row->lawan_acc_name = $namaLawan[$row->lawan_acc_id] ?? null);
 
         // Running saldo (sign tergantung D/K nature)
         $saldo = $this->saldoAwalPeriode;
         $akunKredit = $this->accDkStatus === 'K';
 
-        return $rows->map(function ($baris) use (&$saldo, $akunKredit) {
+        return $rows->map(function ($row) use (&$saldo, $akunKredit) {
             $mutasi = $akunKredit
-                ? ((float) $baris->kredit - (float) $baris->debit)
-                : ((float) $baris->debit - (float) $baris->kredit);
+                ? ((float) $row->kredit - (float) $row->debit)
+                : ((float) $row->debit - (float) $row->kredit);
             $saldo += $mutasi;
-            $baris->saldo_berjalan = $saldo;
-            $baris->mutasi = $mutasi;
-            return $baris;
+            $row->saldo_berjalan = $saldo;
+            $row->mutasi = $mutasi;
+            return $row;
         });
     }
 

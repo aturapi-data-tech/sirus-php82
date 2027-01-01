@@ -171,13 +171,13 @@ new class extends Component {
     private function rekapJenisDari($rows)
     {
         return collect($rows)
-            ->groupBy(fn($baris) => $this->jenisTransaksi((string) $baris->txn_name))
+            ->groupBy(fn($row) => $this->jenisTransaksi((string) $row->txn_name))
             ->map(fn($grup, $jenis) => (object) [
                 'jenis'   => $jenis,
                 'count'   => $grup->count(),
                 'debit'   => (float) $grup->sum('debit_kita'),
                 'kredit'  => (float) $grup->sum('kredit_kita'),
-                'nominal' => (float) $grup->sum(fn($baris) => (float) $baris->debit_kita + (float) $baris->kredit_kita),
+                'nominal' => (float) $grup->sum(fn($row) => (float) $row->debit_kita + (float) $row->kredit_kita),
             ])
             ->sortByDesc('nominal')
             ->values();
@@ -220,35 +220,34 @@ new class extends Component {
         // akun K dari baris txn_acc_k (debit kita = txn_k). Lawan = kolom akun satunya.
         $sisi = SaldoKas::sisi($this->accDkStatus);
 
-        // Tanpa JOIN ke acmst_accounts: view berlapis ini sudah sangat besar, join di atasnya
-        // memicu ORA-04031 (shared pool). Nama akun lawan diambil terpisah lewat satu query kecil.
-        $rows = SaldoKas::query($this->accId, $this->accDkStatus, $this->dariTanggal, $this->sampaiTanggal)
-            ->select(
-                'txn_date', 'txn_name', 'shift',
-                $sisi['lawan'] . ' as lawan_acc_id',
-                DB::raw("NVL({$sisi['debit']},0) AS debit_kita"),
-                DB::raw("NVL({$sisi['kredit']},0) AS kredit_kita"),
-            )
-            ->orderBy('txn_date')
-            ->get()
+        // Nama akun lawan diambil terpisah lewat satu query kecil.
+        $rows = SaldoKas::baris($this->accId, $this->accDkStatus, $this->dariTanggal, $this->sampaiTanggal)
+            ->map(fn ($row) => (object) [
+                'txn_date'     => $row->txn_date,
+                'txn_name'     => $row->txn_name,
+                'shift'        => $row->shift,
+                'lawan_acc_id' => $row->{$sisi['lawan']},
+                'debit_kita'   => (float) ($row->{$sisi['debit']} ?? 0),
+                'kredit_kita'  => (float) ($row->{$sisi['kredit']} ?? 0),
+            ])
             // Baris bernilai nol di kedua sisi (mis. PENGEMBALIAN ANGSURAN AWAL Rp0) tak mengubah
             // saldo dan membingungkan — buang dari tampilan, rekap jenis, Excel, dan cetakan.
-            ->reject(fn ($baris) => (float) $baris->debit_kita == 0.0 && (float) $baris->kredit_kita == 0.0)
+            ->reject(fn ($row) => (float) $row->debit_kita == 0.0 && (float) $row->kredit_kita == 0.0)
             ->values();
 
         $namaLawan = DB::table('acmst_accounts')
             ->whereIn('acc_id', $rows->pluck('lawan_acc_id')->filter()->unique()->values()->all() ?: ['-'])
             ->pluck('acc_name', 'acc_id');
-        $rows->each(fn ($baris) => $baris->lawan_acc_name = $namaLawan[$baris->lawan_acc_id] ?? null);
+        $rows->each(fn ($row) => $row->lawan_acc_name = $namaLawan[$row->lawan_acc_id] ?? null);
 
         // Hitung running saldo
         $saldo = $this->saldoAwalPeriode;
-        return $rows->map(function ($baris) use (&$saldo) {
-            $mutasi = (float) $baris->debit_kita - (float) $baris->kredit_kita;
+        return $rows->map(function ($row) use (&$saldo) {
+            $mutasi = (float) $row->debit_kita - (float) $row->kredit_kita;
             $saldo += $mutasi;
-            $baris->saldo_berjalan = $saldo;
-            $baris->mutasi = $mutasi;
-            return $baris;
+            $row->saldo_berjalan = $saldo;
+            $row->mutasi = $mutasi;
+            return $row;
         });
     }
 
@@ -538,22 +537,22 @@ new class extends Component {
             }
 
             foreach ($kelompokList as $kelompok) {
-                foreach ($kelompok->items as $baris) {
-                    $tglTransaksi = Carbon::parse($baris->txn_date);
+                foreach ($kelompok->items as $row) {
+                    $tglTransaksi = Carbon::parse($row->txn_date);
                     fputcsv($keluaran, [
                         $this->accId,
                         $tglTransaksi->format('d/m/Y'),
                         $tglTransaksi->format('H:i:s'),
-                        (string) ($baris->shift ?: '1'),
-                        $this->jenisTransaksi((string) $baris->txn_name),
-                        $this->referensiTransaksi((string) $baris->txn_name),
-                        $baris->txn_name,
-                        $baris->lawan_acc_id,
-                        $baris->lawan_acc_name,
+                        (string) ($row->shift ?: '1'),
+                        $this->jenisTransaksi((string) $row->txn_name),
+                        $this->referensiTransaksi((string) $row->txn_name),
+                        $row->txn_name,
+                        $row->lawan_acc_id,
+                        $row->lawan_acc_name,
                         // Angka MENTAH: nominal berformat ribuan dibaca Excel sebagai teks.
-                        (int) round((float) $baris->debit_kita),
-                        (int) round((float) $baris->kredit_kita),
-                        (int) round((float) $baris->saldo_berjalan),
+                        (int) round((float) $row->debit_kita),
+                        (int) round((float) $row->kredit_kita),
+                        (int) round((float) $row->saldo_berjalan),
                     ], ';');
                 }
                 if ($kelompok->shift !== null) {

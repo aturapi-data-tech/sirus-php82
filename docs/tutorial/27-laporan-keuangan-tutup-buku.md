@@ -115,9 +115,9 @@ akun tanpa grup)"*.
 
 | Penyebab selisih yang umum | Yang dilakukan |
 |---|---|
-| Saldo awal tahun belum lengkap (salah satu sisi kosong) | Jalankan / ulangi **Tutup Buku** tahun lalu (§5) |
+| Saldo awal tahun belum lengkap (salah satu sisi kosong) | Proses **Tutup Buku** tahun lalu; bila sudah diproses, Batal lalu Proses ulang (§5) |
 | Akun tanpa grup akun | Lengkapi grup di **Master Akuntansi → Master Akun** |
-| Transaksi tahun lalu dikoreksi sesudah tutup buku | Tutup buku ulang dengan **Timpa** (§5) |
+| Transaksi tahun lalu dikoreksi sesudah tutup buku | **Batal Tutup Buku** lalu **Proses** ulang (§5) |
 
 > ⚠️ Laba Tahun Berjalan di Neraca menjumlahkan **semua** akun pendapatan & beban, bukan hanya yang ada di
 > template Laba Rugi. Bila kedua laporan berbeda, periksa akun yang belum masuk template.
@@ -127,7 +127,7 @@ akun tanpa grup)"*.
 ## 5. Tutup Buku Tahunan
 
 Menu **Keuangan → Tutup Buku Tahunan** (hanya *Admin* bawaannya). Jalankan **awal Januari** untuk tahun yang baru
-berakhir. Satu menu, tiga tab — urutannya bebas:
+berakhir. **Satu tombol untuk semuanya**; ketiga tab hanya untuk melihat angkanya:
 
 | Tab | Membentuk |
 |---|---|
@@ -137,52 +137,60 @@ berakhir. Satu menu, tiga tab — urutannya bebas:
 
 Buka **Cara Pakai — Tutup Buku Tahunan** di layar untuk ringkasan rumusnya.
 
-![Tab Saldo Akun setelah Hitung — ringkasan Akun, Σ Kas & Bank, Sama/Beda/Baru](img/lap-04-tutup-buku-akun.jpg)
+### Status tahun
 
-### Langkah (sama di ketiga tab)
+Satu tahun hanya punya dua keadaan, tertulis besar di panel atas:
+
+| Status | Artinya | Tombol |
+|---|---|---|
+| **Belum diproses** | Saldo awal tahun depan belum ada di ketiga tab | **Proses Tutup Buku [tahun]** |
+| **Sudah diproses** | Saldo awal tahun depan sudah ada | **Batal Tutup Buku [tahun]** |
+
+Bila ada bagian yang belum berisi, panel menulis *"Masih kosong: …"*.
+
+### Proses
 
 | Langkah | Isi | Keterangan |
 |---|---|---|
-| 1 | **Tahun yang ditutup** | Di sebelahnya tertulis *→ saldo awal … tahun+1* |
-| 2 | **Hitung** | Membaca jurnal/kartu stok setahun (± beberapa detik). Belum ada yang ditulis |
-| 3 | Periksa tabel & ringkasan | Saring dengan **Hanya yang berubah / baru** |
-| 4 | **Timpa akun/produk yang beda** (tab Akun & Stok) | Bawaan **mati** — lihat di bawah |
-| 5 | **Proses Tutup Buku [tahun]** → dialog konfirmasi → **Ya, proses** | Saldo awal tahun depan ditulis |
+| 1 | **Tahun yang ditutup** | Di bagian atas halaman; berlaku untuk ketiga tab |
+| 2 | Periksa angka di ketiga tab | Di tab Saldo Akun klik **Hitung** dulu (± beberapa detik). Belum ada yang ditulis |
+| 3 | **Proses Tutup Buku [tahun]** → **Ya, proses** | Akun, stok, serta hutang & DP supplier ditulis **sekaligus**. Gagal di satu bagian = tidak ada yang ditulis |
 
-Kolom **Status** tiap baris:
+Proses ditolak bila saldo awal tahun depan sudah ada, walaupun hanya satu akun yang pernah diisi lewat edit
+**Saldo Kas**. Batalkan dulu, lalu proses.
 
-| Status | Artinya |
-|---|---|
-| **Sama** | Saldo awal tahun depan sudah ada dan sudah sesuai hitungan |
-| **Beda** | Sudah ada tapi lain — karena koreksi manual, atau ada transaksi berubah sesudah tutup buku |
-| **Baru** | Belum ada; akan dibuat |
+### Ada kesalahan: Batal, perbaiki, Proses ulang
 
-> ⚠️ Saat **Timpa** mati (bawaan), baris **Beda** dilewati — pesan *"Tidak ada yang perlu ditulis (akun beda
-> dilewati — nyalakan "Timpa" bila memang ingin menghitung ulang)."* Nyalakan **Timpa** hanya bila yakin hitungan
-> ulang yang benar: koreksi manual di saldo awal (mis. KAS yang diisi tangan) akan hilang, dan Neraca & Saldo Kas
-> tahun depan ikut berubah. Angka lama dicatat di log.
+1. **Batal Tutup Buku [tahun]** → baca konfirmasinya (tahun dan jumlah baris) → **Ya, hapus saldo awal**.
+2. Perbaiki transaksi tahun lama yang salah.
+3. **Proses** ulang.
+
+Bila sesudah diproses data tahun itu berubah, tabnya menampilkan satu catatan *"Data berubah sesudah diproses …
+Batal lalu Proses ulang untuk memperbarui."* Di tab Saldo Akun catatan ini muncul setelah **Hitung**. Tabel
+menampilkan saldo awal yang **tersimpan**.
+
+> ⚠️ Batal menghapus **semua** saldo awal tahun depan (akun, stok, hutang & DP), **termasuk koreksi manual** (mis. KAS yang
+> diisi tangan). Isinya dicatat di log. Transaksi tidak disentuh. Sampai diproses ulang, laporan dan stok tahun
+> depan berjalan tanpa saldo awal, jadi segera proses ulang dan jangan melakukan stock opname di sela itu.
+
+> ⚠️ Batal ditolak bila saldo awal tahun sesudahnya sudah ada. Batalkan dulu dari tahun yang paling akhir.
 
 Catatan per tab:
 
-- **Saldo Akun**: tabel **Akun · D/K · Awal · Debit · Kredit · Awal tahun depan · Status**. Akun **L01 Laba
+- **Saldo Akun**: tabel **Akun · D/K · Awal · Debit · Kredit · Awal tahun depan**. Akun **L01 Laba
   (Rugi)** dibuat sebagai penyeimbang, sehingga **Σ D − Σ K** sama dengan tahun sebelumnya. Saldo kas tahun
   depan = saldo akhir **Saldo Kas** pada 31 Desember.
-- **Stok**: kolom Gudang (dan Apotek untuk medis) **Awal · ± Mutasi · Awal tahun depan · HPP**. Produk baru
-  memakai harga beli master saat diproses; bila ditimpa, **qty ditimpa, HPP tetap**. Tabel menampilkan 500 baris
+- **Stok**: kolom Gudang (dan Apotek untuk medis) **Awal · ± Mutasi · Awal tahun depan · HPP**. HPP
+  memakai harga beli master **saat diproses**. Batal lalu Proses ulang memakai harga master terbaru, sehingga HPP
+  di Laba Rugi tahun depan bisa berubah (stok medis). Tabel menampilkan 500 baris
   pertama (pakai **Cari produk**), tetapi proses mencakup semua produk.
 - **Hutang & DP Supplier**: kolom **Hutang** (Awal · + Beli · − Bayar · Awal tahun depan) dan **DP (Uang Muka)**
-  (Awal · + Setor · − Pakai · Awal tahun depan). Tab ini tidak punya sakelar Timpa — baris yang berbeda
-  langsung diperbarui saat diproses.
-
-Sebelum ditulis, dialog konfirmasi menyebut jumlah baris baru dan akun yang beda. Bila **Timpa** menyala, muncul
-peringatan kuning; klik **Batal** bila ragu:
-
-![Dialog konfirmasi Tutup Buku Saldo Akun dengan Timpa menyala](img/lap-05-konfirmasi-tutup-buku.jpg)
+  (Awal · + Setor · − Pakai · Awal tahun depan).
 
 > 💡 Tutup buku **boleh dijalankan sebelum** 31 Desember (layar memberi tahu *"Tahun … belum berakhir — angka
-> masih akan berubah."*), misalnya untuk uji coba. Jalankan ulang dengan **Timpa** sesudah tahun benar-benar
-> berakhir. Transaksi tahun lama **tidak terkunci** setelah tutup buku; bila ada koreksi susulan, ulangi tutup
-> buku tahun itu.
+> masih akan berubah."*), misalnya untuk uji coba. Sesudah tahun benar-benar berakhir, **Batal** lalu
+> **Proses** ulang. Transaksi tahun lama **tidak terkunci** setelah tutup buku; koreksi susulan juga lewat Batal
+> lalu Proses ulang.
 
 ---
 
@@ -249,7 +257,7 @@ master, juga versi bila PPN ditanggung RS), **Riwayat Pembelian**, **Distribusi 
 - [ ] Saldo akhir akun kas di Buku Besar = Saldo Kas Harian pada akhir bulan
 - [ ] Laba Rugi & Neraca diverifikasi manual sebelum dijadikan laporan resmi
 - [ ] Stock opname dilakukan sebelum tutup buku stok
-- [ ] Tutup buku ketiga tab dijalankan awal Januari; **Timpa** hanya dinyalakan dengan sadar
+- [ ] Tutup buku dijalankan awal Januari; statusnya **Sudah diproses** tanpa tulisan *Masih kosong*
 - [ ] Neraca per 1 Januari tahun baru **Seimbang**
 - [ ] Koreksi transaksi bulan lalu diselesaikan sebelum data bulan itu ditarik SIKEU
 

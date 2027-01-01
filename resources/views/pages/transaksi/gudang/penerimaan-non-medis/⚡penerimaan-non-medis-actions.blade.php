@@ -5,6 +5,7 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Locked;
 use Illuminate\Support\Facades\Gate;
 use Carbon\Carbon;
+use App\Support\Keuangan\StokCabang;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Database\QueryException;
@@ -37,7 +38,7 @@ new class extends Component {
     private const T_COH = 'imtxn_cashouthdrsnon';
     private const T_COD = 'imtxn_cashoutdtlsnon';
     private const T_PRODUK = 'immst_productsnon';
-    private const V_STOK = 'tkview_iostockwhsnon';
+    private const LOKASI_MUTASI_STOK = StokCabang::LOKASI_GUDANG_NON_MEDIS;
     public const JUDUL = 'Barang Non-Medis dari Supplier';
     public const MENU_HUTANG = 'Pembayaran Hutang Non-Medis';
     public const KATA_BARANG = 'barang';
@@ -1151,10 +1152,10 @@ new class extends Component {
             if ($saldo - (float) $qty >= 0) {
                 continue;
             }
-            $keluarSejakPosting = (float) DB::table(self::V_STOK)
-                ->where('product_id', (string) $productId)
-                ->where('txn_date', '>=', $hdr->rcv_date)
-                ->sum(DB::raw('NVL(qty_k,0)'));
+            $waktuPosting = Carbon::parse($hdr->rcv_date)->format('Y-m-d H:i:s');
+            $keluarSejakPosting = StokCabang::barisMutasi(self::LOKASI_MUTASI_STOK, [(string) $productId], substr($waktuPosting, 0, 10), null)
+                ->where('txn_date', '>=', $waktuPosting)
+                ->sum('qty_k');
             if ($keluarSejakPosting > 0) {
                 $kurang[] = (string) $productId;
             }

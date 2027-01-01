@@ -6,13 +6,13 @@
  * Equivalent dgn Oracle Forms TKVIEW_SALDOAWALSTOCKS (tab IOSTOCKAPTS):
  *   - Pilih tahun & produk
  *   - Tampilkan saldo awal (TKTXN_SALDOAWALSTOCKS.sa_stockapt) +
- *     mutasi tahun berjalan (TKVIEW_IOSTOCKAPTS qty_d - qty_k) = saldo akhir
+ *     mutasi tahun berjalan (StokCabang: masuk - keluar) = saldo akhir
  *   - List history mutasi: txn_status SLS=OBAT BEBAS, RCV=BELI PBF, RJ=RAWAT JALAN
  *
  * Sumber tabel (sirus, lokasi APOTEK):
  *   - IMMST_PRODUCTS              (master barang medis)
  *   - TKTXN_SALDOAWALSTOCKS       (saldo awal per tahun: SA_YEAR+PRODUCT_ID, kolom sa_stockapt)
- *   - TKVIEW_IOSTOCKAPTS          (view mutasi in/out apotek: qty_d / qty_k per txn)
+ *   - StokCabang                  (mutasi masuk/keluar, langsung dari tabel transaksi)
  *   - TKTXN_SOAPTS                (insert mutasi stock opname apotek)
  *
  * Komponen ini juga melayani route gudang.kartu-stock-okt-apt (Kartu Stock OKT — Apotek): isi & aturannya
@@ -26,6 +26,7 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
 use Carbon\Carbon;
+use App\Support\Keuangan\StokCabang;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
@@ -125,7 +126,7 @@ new class extends Component {
     /* ── Master list produk + saldo per tahun ──
      * Dua tahap (perf): (1) paginate master produk saja — murah;
      * (2) saldo awal + agregat mutasi HANYA utk product_id di halaman aktif.
-     * Dulu agregat tkview_iostockapts dihitung utk SEMUA produk setahun penuh,
+     * Dulu agregat mutasi dihitung utk SEMUA produk setahun penuh,
      * dua kali (count + data) di SETIAP request (~1,8 dtk di apotek).
      */
     #[Computed]
@@ -162,20 +163,14 @@ new class extends Component {
                 ->selectRaw('product_id, NVL(SUM(sa_stockapt),0) as saldo_awal')
                 ->pluck('saldo_awal', 'product_id');
 
-            $mutasiList = DB::table('tkview_iostockapts')
-                ->whereIn('product_id', $productIds)
-                ->whereRaw("txn_date >= TO_DATE(?,'YYYY-MM-DD') AND txn_date < TO_DATE(?,'YYYY-MM-DD')", $rentang)
-                ->groupBy('product_id')
-                ->selectRaw('product_id, NVL(SUM(qty_d),0) as masuk, NVL(SUM(qty_k),0) as keluar')
-                ->get()
-                ->keyBy('product_id');
+            $mutasiList = collect(StokCabang::masukKeluarPerProduk(StokCabang::LOKASI_APOTEK, "{$this->year}-01-01", "{$this->year}-12-31", $productIds));
         }
 
         $halaman->getCollection()->transform(function ($row) use ($saldoAwalList, $mutasiList) {
             $mutasi = $mutasiList->get($row->product_id);
             $row->saldo_awal  = (float) ($saldoAwalList[$row->product_id] ?? 0);
-            $row->masuk       = (float) ($mutasi->masuk ?? 0);
-            $row->keluar      = (float) ($mutasi->keluar ?? 0);
+            $row->masuk       = $mutasi['masuk'] ?? 0.0;
+            $row->keluar      = $mutasi['keluar'] ?? 0.0;
             $row->saldo_akhir = $row->saldo_awal + $row->masuk - $row->keluar;
             return $row;
         });
@@ -400,7 +395,7 @@ new class extends Component {
             ->sum('sa_stockapt') ?? 0);
 
         // Masuk/keluar dijumlah dari baris mutations (filter sama, sudah di-load utk tabel)
-        // → hemat satu scan view per request.
+        // → hemat satu scan mutasi per request.
         $masuk  = (int) $this->mutations->sum('qty_d');
         $keluar = (int) $this->mutations->sum('qty_k');
 
@@ -422,26 +417,13 @@ new class extends Component {
         $rentang = $this->rentangTahun();
         if (!$this->productId || !$rentang) return collect();
 
-        $rows = DB::table('tkview_iostockapts')
-            ->select([
-                DB::raw("TO_CHAR(txn_date,'dd/mm/yyyy hh24:mi:ss') as txn_date_display"),
-                'txn_date',
-                'txn_no',
-                'txn_status',
-                DB::raw('NVL(qty_d,0) as qty_d'),
-                DB::raw('NVL(qty_k,0) as qty_k'),
-            ])
-            ->where('product_id', $this->productId)
-            ->whereRaw("txn_date >= TO_DATE(?,'YYYY-MM-DD') AND txn_date < TO_DATE(?,'YYYY-MM-DD')", $rentang)
-            ->orderBy('txn_date')
-            ->orderBy('txn_no')
-            ->get();
+        $rows = StokCabang::barisMutasi(StokCabang::LOKASI_APOTEK, [$this->productId], "{$this->year}-01-01", "{$this->year}-12-31");
 
         return $this->lengkapiKeterangan($rows);
     }
 
     /**
-     * Keterangan rinci per baris mutasi, sesuai sumber view tkview_iostockapts:
+     * Keterangan rinci per baris mutasi, sesuai sumbernya (StokCabang):
      *   RJ  → rstxn_rjhdrs  (no reg + nama pasien)
      *   UGD → rstxn_ugdhdrs (no reg + nama pasien)
      *   R   → imtxn_slshdrs (resep RI: no reg + nama pasien + ruang dari rstxn_rihdrs.room_id)
@@ -532,7 +514,7 @@ new class extends Component {
     }
 
     /**
-     * Mapping txn_status (kode di view tkview_iostockapts) → label + warna badge.
+     * Mapping txn_status (kode cabang di StokCabang) → label + warna badge.
      */
     public static function statusLabel(string $status): array
     {

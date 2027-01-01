@@ -223,20 +223,16 @@ opname**: *"Opname tercatat: saldo DP Rp … → Rp … (selisih …)."*
 
 Menu **Keuangan → Tutup Buku Tahunan** → tab **Hutang & DP Supplier** (khusus admin). Dijalankan awal Januari.
 
-1. **Jenis Supplier**: **PBF (Obat)** / **Non-Medis**.
-2. **Tahun yang ditutup** (default tahun lalu) → *"menghasilkan saldo awal {tahun+1}"*.
-3. Tabel per supplier: **Hutang** (Awal · + Beli · − Bayar · Awal tahun depan), **DP (Uang Muka)** (Awal · + Setor ·
-   − Pakai · Awal tahun depan), **Status** **Sama / Beda / Baru**. Saklar **Hanya yang berubah / baru** menyaring.
-4. **Proses Tutup Buku {tahun}** → konfirmasi jumlah baris baru / diperbarui / dilewati → **Ya, proses**:
-   *"Saldo awal … tersimpan: … dibuat, … diperbarui, … sudah sesuai."*
-
-![Tab Hutang & DP Supplier di Tutup Buku Tahunan dengan status Sama/Beda/Baru](img/htg-08-tutup-buku-supplier.jpg)
+1. Pilih **Tahun yang ditutup** di bagian atas halaman (bawaan: tahun lalu).
+2. Di tab ini pilih **Jenis Supplier** (**PBF (Obat)** / **Non-Medis**) dan periksa angkanya: **Hutang** (Awal · + Beli ·
+   − Bayar · Awal tahun depan), **DP (Uang Muka)** (Awal · + Setor · − Pakai · Awal tahun depan).
+3. **Proses Tutup Buku {tahun}** di atas → **Ya, proses**. Satu klik menulis akun, stok, serta hutang & DP kedua jenis.
 
 Rumus: **Hutang awal baru = hutang awal + pembelian (nota Hutang/Lunas) − pembayaran (kas + DP)**; **DP awal baru =
 DP awal + setor − terpakai**. Opname DP tidak ikut — tetap dihitung terpisah.
 
-> 💡 Boleh dijalankan ulang (mis. setelah koreksi transaksi tahun lalu); baris **Beda** diperbarui dan angka lamanya
-> dicatat di log. Jalankan setelah semua koreksi tahun lalu selesai — pembatalan nota & hapus pembayaran tahun lalu
+> 💡 Ada kesalahan? **Batal Tutup Buku {tahun}** (semua saldo awal tahun depan dihapus, termasuk akun & stok; isinya
+> dicatat di log), perbaiki, lalu **Proses** ulang ([Bagian 27 §5](27-laporan-keuangan-tutup-buku.md#5-tutup-buku-tahunan)). Jalankan setelah semua koreksi tahun lalu selesai — pembatalan nota & hapus pembayaran tahun lalu
 > memang sudah ditolak aplikasi.
 
 ---
@@ -249,7 +245,7 @@ DP awal + setor − terpakai**. Opname DP tidak ikut — tetap dihitung terpisah
 3. DP: **Setor DP Supplier PBF** → supplier → akun kas + nominal → **Simpan Setoran**; dipakai lewat Sumber Dana
    **Saldo DP**.
 4. Salah: hapus pelunasan (riwayat nota) → hapus setoran DP → batalkan penerimaan — selalu dari yang terakhir.
-5. Admin: **Kartu DP Supplier** untuk opname, **Tutup Buku Tahunan** tab Hutang & DP setiap Januari.
+5. Admin: **Kartu DP Supplier** untuk opname, **Tutup Buku Tahunan** setiap Januari (satu klik, termasuk hutang & DP).
 
 ## Ceklis
 
@@ -260,6 +256,6 @@ DP awal + setor − terpakai**. Opname DP tidak ikut — tetap dihitung terpisah
 - [ ] Setoran DP dicatat di menu Setor DP, bukan sebagai pembayaran hutang
 - [ ] Saldo DP per supplier dicocokkan berkala dengan supplier (Kartu DP Supplier)
 - [ ] Salah bayar dikoreksi pada tahun yang sama, dengan urutan §4.3
-- [ ] Awal Januari: Tutup Buku Tahunan tab Hutang & DP untuk PBF **dan** Non-Medis
+- [ ] Awal Januari: Tutup Buku Tahunan (satu klik untuk semuanya)
 
 Berikutnya: [Bagian 26 — Kas TU & Piutang](26-kas-piutang.md).

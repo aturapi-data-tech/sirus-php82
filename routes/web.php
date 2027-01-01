@@ -591,8 +591,8 @@ Route::middleware(['auth', 'akses.halaman'])->group(function () {
     Route::livewire('/keuangan/tutup-buku', 'pages::transaksi.keuangan.tutup-buku.tutup-buku')
         ->name('keuangan.tutup-buku');
 
-    // Tutup buku supplier juga bisa dibuka sendiri (dipakai sebagai tab di Tutup Buku Tahunan)
-    Route::livewire('/keuangan/tutup-buku-supplier', 'pages::transaksi.keuangan.tutup-buku-supplier.tutup-buku-supplier')
+    // Alamat lama; sekarang hanya tab di Tutup Buku Tahunan
+    Route::redirect('/keuangan/tutup-buku-supplier', '/keuangan/tutup-buku')
         ->name('keuangan.tutup-buku-supplier');
 
     // ===========================================

@@ -437,7 +437,7 @@ new class extends Component {
                 }
 
                 // 4) Set status ke L (Terposting).
-                // View ledger (tkview_iostock*) otomatis pick up sebagai TRF_OUT/TRF_IN — tidak perlu adjust state manual.
+                // Ledger stok (StokCabang) otomatis pick up sebagai TRF_OUT/TRF_IN — tidak perlu adjust state manual.
                 DB::table('imtxn_trfhdrs')->where('trf_no', $this->trfNo)->update(['trf_status' => self::STATUS_POSTED]);
             });
 

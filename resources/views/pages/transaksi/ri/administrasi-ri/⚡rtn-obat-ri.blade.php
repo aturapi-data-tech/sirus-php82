@@ -288,7 +288,7 @@ new class extends Component {
      | KIRIM RETURN KE APOTEK — HANYA setelah transaksi RI selesai, supaya tidak ada return
      | baru yang menyusul. Dua transfer langsung berstatus selesai (L):
      |   1. ruangan asal (dipilih di modal) → Gudang Medis (04)   2. Gudang Medis (04) → Apotek (02)
-     | Ledger tkview_iostock* membaca transfer berstatus L sebagai mutasi keluar/masuk.
+     | Ledger stok (StokCabang) membaca transfer berstatus L sebagai mutasi keluar/masuk.
      =============================== */
     public function kirimReturnKeApotek(): void
     {

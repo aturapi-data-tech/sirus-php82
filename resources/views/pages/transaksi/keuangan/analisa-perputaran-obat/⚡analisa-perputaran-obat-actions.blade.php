@@ -85,9 +85,7 @@ new class extends Component {
             return null;
         }
 
-        return $this->perputaranQuery($this->slCode, $this->kategori, $this->bulanPeriode, $this->ambangFast)
-            ->where('product_id', $this->productId)
-            ->first();
+        return $this->perputaranList($this->slCode, $this->kategori, $this->bulanPeriode, $this->ambangFast, productId: $this->productId)->first();
     }
 
     #[Computed]

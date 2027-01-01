@@ -8,7 +8,7 @@
  * baris TANGGAL — baris pertama nama obat, tanggal selalu jadi kolom pertama, sebelum No Pelayanan. No Pelayanan = kolom nobooking (bukan PK rj_no/sls_no, yang tak boleh
  * keluar dari aplikasi); resep RI memakai nomor pelayanan rawat inapnya (rstxn_rihdrs).
  *
- * Sumber = tabel detail yang sama dgn view TKVIEW_IOSTOCKAPTS (status L), sehingga jumlahnya
+ * Sumber = tabel detail yang sama dgn StokCabang (status L), sehingga jumlahnya
  * sejalan dengan kolom Keluar di kartu stok:
  *   RJ  → rstxn_rjhdrs + rstxn_rjobats (price)
  *   UGD → rstxn_ugdhdrs + rstxn_ugdobats (price)

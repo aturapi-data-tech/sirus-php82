@@ -64,7 +64,9 @@ new class extends Component {
         $accIdNeraca = $akunNeracaRows->pluck('acc_id')->map(fn ($accId) => (string) $accId)->all();
 
         $saldoAwal = Jurnal::saldoAwalPerAkun($accIdNeraca, $this->tahun);
-        $arus      = Jurnal::arusPerAkun($accIdNeraca, $this->awalTahun, $this->tanggal);
+        // Akun neraca & laba rugi dihitung sekali jalan: tiap panggilan menjalankan semua cabang jurnal satu per satu.
+        $accIdLabaRugi = $this->accIdLabaRugi();
+        $arus      = Jurnal::arusPerAkunPerCabang([...$accIdNeraca, ...$accIdLabaRugi], $this->awalTahun, $this->tanggal);
 
         $sisi = ['1' => 'aktiva', '2' => 'hutang', '3' => 'ekuitas'];
         $neraca = ['aktiva' => $kosong, 'hutang' => $kosong, 'ekuitas' => $kosong];
@@ -113,28 +115,25 @@ new class extends Component {
         }
         unset($sisiNeraca);
 
-        $neraca['labaBerjalan'] = $this->hitungLabaBerjalan();
+        // Σ (K − D) arus YTD akun laba rugi — padanan NERACA2 / akun LRB.
+        $neraca['labaBerjalan'] = 0.0;
+        foreach ($accIdLabaRugi as $accId) {
+            $neraca['labaBerjalan'] += $arus[$accId]['kredit'] - $arus[$accId]['debit'];
+        }
         $neraca['totalPasiva']  = $neraca['hutang']['total'] + $neraca['ekuitas']['total'] + $neraca['labaBerjalan'];
         $neraca['selisih']      = $neraca['aktiva']['total'] - $neraca['totalPasiva'];
 
         return $neraca;
     }
 
-    /** Σ (K − D) arus YTD semua akun grup PENDAPATAN (4) & BEBAN (5) — padanan NERACA2 / akun LRB. */
-    private function hitungLabaBerjalan(): float
+    /** Semua akun grup PENDAPATAN (4) & BEBAN (5). */
+    private function accIdLabaRugi(): array
     {
-        $accIdLabaRugi = DB::table('acmst_accounts')
+        return DB::table('acmst_accounts')
             ->whereIn('gra_id', ['4', '5'])
             ->pluck('acc_id')
             ->map(fn ($accId) => (string) $accId)
             ->all();
-
-        $laba = 0.0;
-        foreach (Jurnal::arusPerAkun($accIdLabaRugi, $this->awalTahun, $this->tanggal) as $arus) {
-            $laba += $arus['kredit'] - $arus['debit'];
-        }
-
-        return $laba;
     }
 
     #[Computed]

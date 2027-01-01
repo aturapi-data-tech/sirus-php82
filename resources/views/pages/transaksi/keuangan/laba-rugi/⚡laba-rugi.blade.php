@@ -162,8 +162,8 @@ new class extends Component {
         foreach ($struktur as $kelompok) foreach ($kelompok['bagianList'] as $bagian) foreach ($bagian['posList'] as $pos) array_push($semuaAkun, ...$pos['accIdList']);
         $semuaAkun = array_values(array_unique($semuaAkun));
 
-        $arusBulan = Jurnal::arusPerAkun($semuaAkun, $this->bulanStart, $this->bulanEnd);
-        $arusYtd   = Jurnal::arusPerAkun($semuaAkun, $this->ytdStart,   $this->bulanEnd);
+        $arusBulan = Jurnal::arusPerAkunPerCabang($semuaAkun, $this->bulanStart, $this->bulanEnd);
+        $arusYtd   = Jurnal::arusPerAkunPerCabang($semuaAkun, $this->ytdStart,   $this->bulanEnd);
         $namaAkun  = Jurnal::namaAkun($semuaAkun);
 
         $hitungNilai = fn (array $arus, string $dkStatus) => $dkStatus === 'K'

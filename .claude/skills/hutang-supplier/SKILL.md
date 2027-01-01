@@ -46,12 +46,13 @@ Filter rekap = pilihan Semua/Medis/Non-Medis di LOV supplier: LOV mengirim `lov.
 diganti; halaman DP mendengarkan & meneruskan `$jenisRekap` balik ke LOV (`:jenisSupplier`) supaya tetap sinkron
 saat LOV dipasang ulang. Tanda dari master `immst_suppliers.medis/nonmedis = '1'`.
 
-**Tutup buku tahunan** (`App\Support\Keuangan\TutupBukuSupplier`, halaman `/keuangan/tutup-buku-supplier`, khusus Admin):
+**Tutup buku tahunan** (`App\Support\Keuangan\TutupBukuSupplier`, tab di `/keuangan/tutup-buku`, khusus Admin):
 menulis `TKTXN_SALDOAWALHUTANGS[NON]` tahun T+1 dengan rumus PERSIS Forms (terbukti di data 2023–2026):
 `SAH_VALUE(T+1) = SAH_VALUE(T) + Σ TKVIEW_RCVHDRS[NON].TOTALALL nota H/L tahun T − Σ (cashout_value + cashout_value_topup) tahun T`;
 `SAH_VALUE_TOP(T+1) = SAH_VALUE_TOP(T) + Σ setor DP tahun T − Σ cashout_value_topup tahun T`. Desimal disimpan apa adanya
 (Forms tidak membulatkan, mis. 5.060.822,99) — jangan bulatkan per komponen (itu memberi selisih Rp 1). Opname TIDAK
-dimasukkan supaya tutup buku Forms & web identik. Boleh diulang; angka lama di `Log::info`. Tidak menyentuh saldo akun Neraca.
+dimasukkan supaya tutup buku Forms & web identik. Ditulis sekaligus bersama akun & stok oleh
+`TutupBukuTahunan` (satu klik; salah → Batal semua → Proses ulang). Tidak menyentuh saldo akun Neraca.
 
 **Opname saldo DP** (DDL `docs/ddl-opname-dp-supplier.sql`, seq `sodpsupp_seq`/`sodpsuppnon_seq`): pola opname stok —
 saldo sebenarnya + alasan → selisih jadi baris bertanggal SYSDATE; saldo awal & transaksi lama tak diubah;
@@ -60,7 +61,7 @@ total opname, disengaja. **Menu Keuangan → Kartu DP Supplier `/keuangan/kartu-
 
 ## Jurnal: apa yang dibaca
 
-- Stok gudang (`tkview_iostockwhs`/`whsnon`) dan jurnal RCV menghitung nota **H/L saja**, bertanggal `rcv_date`.
+- Stok gudang (`StokCabang`) dan jurnal RCV menghitung nota **H/L saja**, bertanggal `rcv_date`.
   Posting A→H/L = stok masuk; batal H/L→A = stok keluar lagi.
 - Kas hanya dari **header** `imtxn_cashouthdrs`: "BAYAR PBF" (`cashout_value > 0`, kas berkurang) dan
   "BAYAR PBF TOPUP" (`cashout_value_topup > 0`, uang muka RCV6 berkurang, kas TIDAK berubah).
@@ -131,7 +132,7 @@ Perbarui panel itu kalau aturannya berubah.
 
 Oracle lokal (`DB_HOST=localhost`) boleh ditulis. Uji alur penuh dengan `Livewire::test(...)` di dalam
 `DB::beginTransaction()` … `DB::rollBack()` (sequence tetap maju, data kembali). Ukur dampak jurnal dengan
-`Jurnal::arusPerAkun([kas, conf RCV1, RCV6, RCV2], hari, hari)` sebelum/sesudah tiap langkah. Harapan:
+`Jurnal::arusPerAkunPerCabang([kas, conf RCV1, RCV6, RCV2], hari, hari)` sebelum/sesudah tiap langkah. Harapan:
 setor DP → kas −, RCV6 +; bayar DP → RCV6 −, hutang −, kas tetap; bayar kas → kas −, hutang −; posting →
 persediaan + bruto, hutang + (grand total − bayar awal); setiap hapus/batal membalik tepat. Kasus yang wajib dicoba:
 bayar DP lalu hapus (saldo kembali), hapus setor yang terpakai (ditolak), batal posting nota dengan stok

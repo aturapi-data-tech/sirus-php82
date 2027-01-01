@@ -21,9 +21,18 @@ namespace App\Support\Keuangan;
  * Akun ditulis 'conf:XXX' = akun konfigurasi tkacc_confacctxns.conf_id = XXX (dipangkas di PHP bila
  * bukan akun yang diminta), atau kolom akun tabel sumber (a.acc_id, acc_id_kas, …) yang diberi predikat.
  * Tiap transaksi hadir sebagai SEPASANG cabang cermin (akun ↔ lawan).
+ *   kunciTetap    : opsional — kunci lama yang dipertahankan (lihat Jurnal::kunciCabang). Hanya untuk cabang yang query-nya
+ *                   ditulis ulang TANPA mengubah isi barisnya; bila isinya berubah, hapus supaya SIKEU tahu.
  */
 final class JurnalCabang
 {
+    /**
+     * PPN satu nota penerimaan PBF (header = a), rumus TOTALPPN view 6i TKVIEW_RCVHDRS dari tabel langsung:
+     * (Σ baris setelah dua lapis diskon − diskon nota) × PPN%. Nota tanpa detail = 0.
+     */
+    private const PPN_PENERIMAAN_PBF = 'nvl(((select sum((nvl(dt.qty,0)*nvl(dt.cost_price,0)*(1-nvl(dt.dtl_persen,0)/100)-nvl(dt.dtl_diskon,0))'
+        . '*(1-nvl(dt.dtl_persen1,0)/100)-nvl(dt.dtl_diskon1,0)) from imtxn_receivedtls dt where dt.rcv_no=a.rcv_no)-nvl(a.rcv_diskon,0))*nvl(a.rcv_ppn,0)/100,0)';
+
     public static function semua(): array
     {
         return [
@@ -1887,9 +1896,10 @@ final class JurnalCabang
                 'shift'      => 'nvl(shift,\'1\')',
                 'tanggal'    => 'RCV_date',
                 'debit'      => '0',
-                'kredit'     => 'nvl(totalppn,0)',
-                'from'       => 'TKVIEW_RCVHDRS a',
-                'where'      => 'RCV_status in (\'H\',\'L\')',
+                'kredit'     => self::PPN_PENERIMAAN_PBF,
+                'from'       => 'imtxn_receivehdrs a',
+                'where'      => 'RCV_status in (\'H\',\'L\') and exists (select 1 from immst_suppliers sp where sp.supp_id=a.supp_id)',
+                'kunciTetap' => '3a4153ed2ab5',
             ],
             [
                 'sumber'     => 'ACCOUNTS',
@@ -1898,10 +1908,11 @@ final class JurnalCabang
                 'akunLawan'  => 'conf:RCV1',
                 'shift'      => 'nvl(shift,\'1\')',
                 'tanggal'    => 'RCV_date',
-                'debit'      => 'nvl(totalppn,0)',
+                'debit'      => self::PPN_PENERIMAAN_PBF,
                 'kredit'     => '0',
-                'from'       => 'TKVIEW_RCVHDRS a',
-                'where'      => 'RCV_status in (\'H\',\'L\') and nvl(totalppn,0)>0',
+                'from'       => 'imtxn_receivehdrs a',
+                'where'      => 'RCV_status in (\'H\',\'L\') and exists (select 1 from immst_suppliers sp where sp.supp_id=a.supp_id) and ' . self::PPN_PENERIMAAN_PBF . '>0',
+                'kunciTetap' => '3feffd3645d2',
             ],
 
             // ── RCV NON (WEB) — penerimaan barang non-medis. Ditambahkan 2026-12-03 atas keputusan user: pasangan

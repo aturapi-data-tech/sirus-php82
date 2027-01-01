@@ -2,7 +2,7 @@
 
 namespace App\Support\Keuangan;
 
-use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -44,25 +44,18 @@ final class SaldoKas
             : ['filter' => Jurnal::SISI_ACCK, 'lawan' => Jurnal::SISI_ACC,  'debit' => 'txn_k', 'kredit' => 'txn_d'];
     }
 
-    /** Query dasar: baris akun ini pada rentang tanggal (inklusif); hari terakhir dipotong per shift bila diminta. */
-    public static function query(string $accId, string $dkStatus, string $dari, string $sampai, ?string $shift = null): Builder
+    /** Baris jurnal akun ini pada rentang tanggal (inklusif), urut tanggal. */
+    public static function baris(string $accId, string $dkStatus, string $dari, string $sampai): Collection
     {
-        $query = Jurnal::query($accId, self::sisi($dkStatus)['filter'], $dari, $sampai);
-
-        if ($shift !== null && $shift !== '') {
-            $query->whereRaw("(txn_date < TO_DATE(?,'YYYY-MM-DD') OR shift <= ?)", [$sampai, $shift]);
-        }
-
-        return $query;
+        return Jurnal::baris($accId, self::sisi($dkStatus)['filter'], $dari, $sampai);
     }
 
-    /** Arus (mutasi bersih) akun pada rentang tanggal. */
+    /** Arus (mutasi bersih) akun pada rentang tanggal; hari terakhir dipotong per shift bila diminta. */
     public static function arus(string $accId, string $dkStatus, string $dari, string $sampai, ?string $shift = null): float
     {
-        $sisi = self::sisi($dkStatus);
+        $arus = Jurnal::arusPerAkunPerCabang([$accId], $dari, $sampai, self::sisi($dkStatus)['filter'], $shift)[$accId];
 
-        return (float) self::query($accId, $dkStatus, $dari, $sampai, $shift)
-            ->sum(DB::raw("NVL({$sisi['debit']},0) - NVL({$sisi['kredit']},0)"));
+        return $dkStatus === 'D' ? $arus['debit'] - $arus['kredit'] : $arus['kredit'] - $arus['debit'];
     }
 
     /** Saldo per tanggal (s/d shift tertentu bila diminta) — padanan hitung_saldo_tanggal 6i. */

@@ -2,8 +2,10 @@
 
 namespace App\Http\Traits\Keuangan;
 
+use App\Support\Keuangan\StokCabang;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -13,14 +15,13 @@ use Illuminate\Support\Facades\DB;
  * Sumber data = LEDGER stok, sama dengan Kartu Stock. JANGAN pakai kolom snapshot
  * IMMST_PRODUCTS.STOCK_* — kolom itu tidak punya dimensi waktu.
  *
- * Query tiap lokasi ditulis TERPISAH dengan nama tabel LITERAL (pola sama dengan
- * PiutangPasienTrait) supaya programmer yang mengaudit SELECT tidak perlu menelusuri
- * helper untuk tahu tabel mana yang dibaca. Konsekuensinya memang lebih banyak baris,
- * dan itu disengaja:
+ * Master barang & saldo awal tiap lokasi ditulis TERPISAH dengan nama tabel LITERAL (pola sama dengan
+ * PiutangPasienTrait) supaya programmer yang mengaudit SELECT tidak perlu menelusuri helper. Mutasi stok dibaca
+ * langsung dari tabel transaksi lewat StokCabang (tanpa view), lalu digabung & diklasifikasi di PHP:
  *
- *   perputaranGudangMedis()    immst_products    · tkview_iostockwhs    · tktxn_saldoawalstocks(sa_stockwh)    · limit_stockwh
- *   perputaranApotekMedis()    immst_products    · tkview_iostockapts   · tktxn_saldoawalstocks(sa_stockapt)   · limit_stock
- *   perputaranGudangNonMedis() immst_productsnon · tkview_iostockwhsnon · tktxn_saldoawalstocksnon(sa_stockwh) · limit_stockwh
+ *   perputaranGudangMedis()    immst_products    · StokCabang · tktxn_saldoawalstocks(sa_stockwh)    · limit_stockwh
+ *   perputaranApotekMedis()    immst_products    · StokCabang · tktxn_saldoawalstocks(sa_stockapt)   · limit_stock
+ *   perputaranGudangNonMedis() immst_productsnon · StokCabang · tktxn_saldoawalstocksnon(sa_stockwh) · limit_stockwh
  *
  * Klasifikasi memakai **jumlah bulan yang ada pemakaian** dalam periode, bukan
  * sekadar total qty — barang mahal yang keluar sekali setahun tetap SLOW:
@@ -37,8 +38,8 @@ use Illuminate\Support\Facades\DB;
  *                   (NULL bila tidak ada pemakaian sama sekali)
  *   limitStok     → kolom `limit_stok`, batas minimum dari master obat
  *
- * Semua agregasi & klasifikasi dikerjakan di SQL supaya bisa difilter, diurut,
- * dan dipaginasi tanpa menarik seluruh produk ke PHP.
+ * Agregasi per bulan dikerjakan Oracle per tabel transaksi; hasilnya (satu baris per barang) disaring, diurut,
+ * dan dipaginasi di PHP.
  */
 trait AnalisaPerputaranObatTrait
 {
@@ -79,183 +80,126 @@ trait AnalisaPerputaranObatTrait
      ═══════════════════════════════════════════════════════════════ */
 
     /**
-     * GUDANG MEDIS — immst_products + tkview_iostockwhs + tktxn_saldoawalstocks.sa_stockwh.
+     * GUDANG MEDIS — immst_products + tktxn_saldoawalstocks.sa_stockwh + mutasi StokCabang.
      */
-    protected function perputaranGudangMedis(int $bulanPeriode, int $ambangFastPersen, string $keyword): Builder
+    protected function perputaranGudangMedis(int $bulanPeriode, int $ambangFastPersen, string $keyword, ?string $productId = null): Collection
     {
-        $awalPeriode = $this->perputaranAwalPeriode($bulanPeriode)->format('d/m/Y');
-        $akhirPeriode = $this->perputaranAkhirPeriode()->format('d/m/Y');
         $tahunBerjalan = Carbon::now()->format('Y');
-        $minimalBulanFast = $this->perputaranMinimalBulanFast($bulanPeriode, $ambangFastPersen);
-
-        $pemakaianPeriode = DB::table('tkview_iostockwhs')
-            ->select('product_id')
-            ->selectRaw('NVL(SUM(qty_k),0) as keluar')
-            ->selectRaw("COUNT(DISTINCT CASE WHEN NVL(qty_k,0) > 0 THEN TO_CHAR(txn_date,'YYYYMM') END) as bulan_aktif")
-            ->selectRaw('MAX(CASE WHEN NVL(qty_k,0) > 0 THEN txn_date END) as keluar_terakhir')
-            ->whereRaw("txn_date >= TO_DATE('{$awalPeriode}','dd/mm/yyyy')")
-            ->whereRaw("txn_date < TO_DATE('{$akhirPeriode}','dd/mm/yyyy') + 1")
-            ->groupBy('product_id');
-
-        $mutasiTahunBerjalan = DB::table('tkview_iostockwhs')
-            ->select('product_id')
-            ->selectRaw('NVL(SUM(qty_d),0) as masuk_tahun')
-            ->selectRaw('NVL(SUM(qty_k),0) as keluar_tahun')
-            ->whereRaw("TO_CHAR(txn_date,'YYYY') = '{$tahunBerjalan}'")
-            ->groupBy('product_id');
 
         $query = DB::table('immst_products as p')
-            ->leftJoinSub($pemakaianPeriode, 'm', fn($join) => $join->on('m.product_id', '=', 'p.product_id'))
-            ->leftJoinSub($mutasiTahunBerjalan, 't', fn($join) => $join->on('t.product_id', '=', 'p.product_id'))
             ->leftJoin('tktxn_saldoawalstocks as s', function ($join) use ($tahunBerjalan) {
                 $join->on('s.product_id', '=', 'p.product_id')
                     ->whereRaw("s.sa_year = '{$tahunBerjalan}'");
             })
             ->whereRaw("p.active_status = '1'")
-            ->selectRaw("
-                p.product_id, p.product_name, p.uom_id, NVL(p.cost_price,0) as cost_price,
-                NVL(p.limit_stockwh,0) as limit_stok,
-                NVL(s.sa_stockwh,0) + NVL(t.masuk_tahun,0) - NVL(t.keluar_tahun,0) as saldo_akhir,
-                NVL(m.keluar,0) as keluar,
-                NVL(m.bulan_aktif,0) as bulan_aktif,
-                ROUND(NVL(m.bulan_aktif,0) * 100 / {$bulanPeriode}) as persen_aktif,
-                ROUND(NVL(m.keluar,0) / {$bulanPeriode}, 2) as rata_bulan,
-                CASE WHEN NVL(m.keluar,0) > 0
-                     THEN ROUND((NVL(s.sa_stockwh,0) + NVL(t.masuk_tahun,0) - NVL(t.keluar_tahun,0))
-                                / (NVL(m.keluar,0) / {$bulanPeriode}), 1)
-                     END as cakupan_bulan,
-                TO_CHAR(m.keluar_terakhir,'dd/mm/yyyy') as keluar_terakhir,
-                CASE WHEN m.keluar_terakhir IS NULL THEN NULL
-                     ELSE TRUNC(SYSDATE) - TRUNC(m.keluar_terakhir) END as hari_diam,
-                CASE WHEN NVL(m.bulan_aktif,0) = 0 THEN 'DEAD'
-                     WHEN NVL(m.bulan_aktif,0) >= {$minimalBulanFast} THEN 'FAST'
-                     ELSE 'SLOW' END as klasifikasi
-            ");
-
+            ->when($productId !== null, fn ($query) => $query->where('p.product_id', $productId))
+            ->orderBy('p.product_name')->orderBy('p.product_id')
+            ->selectRaw('p.product_id, p.product_name, p.uom_id, NVL(p.cost_price,0) as cost_price,
+                NVL(p.limit_stockwh,0) as limit_stok, NVL(s.sa_stockwh,0) as saldo_awal');
         $this->perputaranTerapkanPencarian($query, $keyword);
 
-        return $query;
+        return $this->perputaranKlasifikasikan($query->get(), StokCabang::LOKASI_GUDANG, $bulanPeriode, $ambangFastPersen, $productId);
     }
 
     /**
-     * APOTEK MEDIS — immst_products + tkview_iostockapts + tktxn_saldoawalstocks.sa_stockapt.
+     * APOTEK MEDIS — immst_products + tktxn_saldoawalstocks.sa_stockapt + mutasi StokCabang.
      * Batas minimum apotek memakai kolom limit_stock (bukan limit_stockwh).
      */
-    protected function perputaranApotekMedis(int $bulanPeriode, int $ambangFastPersen, string $keyword): Builder
+    protected function perputaranApotekMedis(int $bulanPeriode, int $ambangFastPersen, string $keyword, ?string $productId = null): Collection
     {
-        $awalPeriode = $this->perputaranAwalPeriode($bulanPeriode)->format('d/m/Y');
-        $akhirPeriode = $this->perputaranAkhirPeriode()->format('d/m/Y');
         $tahunBerjalan = Carbon::now()->format('Y');
-        $minimalBulanFast = $this->perputaranMinimalBulanFast($bulanPeriode, $ambangFastPersen);
-
-        $pemakaianPeriode = DB::table('tkview_iostockapts')
-            ->select('product_id')
-            ->selectRaw('NVL(SUM(qty_k),0) as keluar')
-            ->selectRaw("COUNT(DISTINCT CASE WHEN NVL(qty_k,0) > 0 THEN TO_CHAR(txn_date,'YYYYMM') END) as bulan_aktif")
-            ->selectRaw('MAX(CASE WHEN NVL(qty_k,0) > 0 THEN txn_date END) as keluar_terakhir')
-            ->whereRaw("txn_date >= TO_DATE('{$awalPeriode}','dd/mm/yyyy')")
-            ->whereRaw("txn_date < TO_DATE('{$akhirPeriode}','dd/mm/yyyy') + 1")
-            ->groupBy('product_id');
-
-        $mutasiTahunBerjalan = DB::table('tkview_iostockapts')
-            ->select('product_id')
-            ->selectRaw('NVL(SUM(qty_d),0) as masuk_tahun')
-            ->selectRaw('NVL(SUM(qty_k),0) as keluar_tahun')
-            ->whereRaw("TO_CHAR(txn_date,'YYYY') = '{$tahunBerjalan}'")
-            ->groupBy('product_id');
 
         $query = DB::table('immst_products as p')
-            ->leftJoinSub($pemakaianPeriode, 'm', fn($join) => $join->on('m.product_id', '=', 'p.product_id'))
-            ->leftJoinSub($mutasiTahunBerjalan, 't', fn($join) => $join->on('t.product_id', '=', 'p.product_id'))
             ->leftJoin('tktxn_saldoawalstocks as s', function ($join) use ($tahunBerjalan) {
                 $join->on('s.product_id', '=', 'p.product_id')
                     ->whereRaw("s.sa_year = '{$tahunBerjalan}'");
             })
             ->whereRaw("p.active_status = '1'")
-            ->selectRaw("
-                p.product_id, p.product_name, p.uom_id, NVL(p.cost_price,0) as cost_price,
-                NVL(p.limit_stock,0) as limit_stok,
-                NVL(s.sa_stockapt,0) + NVL(t.masuk_tahun,0) - NVL(t.keluar_tahun,0) as saldo_akhir,
-                NVL(m.keluar,0) as keluar,
-                NVL(m.bulan_aktif,0) as bulan_aktif,
-                ROUND(NVL(m.bulan_aktif,0) * 100 / {$bulanPeriode}) as persen_aktif,
-                ROUND(NVL(m.keluar,0) / {$bulanPeriode}, 2) as rata_bulan,
-                CASE WHEN NVL(m.keluar,0) > 0
-                     THEN ROUND((NVL(s.sa_stockapt,0) + NVL(t.masuk_tahun,0) - NVL(t.keluar_tahun,0))
-                                / (NVL(m.keluar,0) / {$bulanPeriode}), 1)
-                     END as cakupan_bulan,
-                TO_CHAR(m.keluar_terakhir,'dd/mm/yyyy') as keluar_terakhir,
-                CASE WHEN m.keluar_terakhir IS NULL THEN NULL
-                     ELSE TRUNC(SYSDATE) - TRUNC(m.keluar_terakhir) END as hari_diam,
-                CASE WHEN NVL(m.bulan_aktif,0) = 0 THEN 'DEAD'
-                     WHEN NVL(m.bulan_aktif,0) >= {$minimalBulanFast} THEN 'FAST'
-                     ELSE 'SLOW' END as klasifikasi
-            ");
-
+            ->when($productId !== null, fn ($query) => $query->where('p.product_id', $productId))
+            ->orderBy('p.product_name')->orderBy('p.product_id')
+            ->selectRaw('p.product_id, p.product_name, p.uom_id, NVL(p.cost_price,0) as cost_price,
+                NVL(p.limit_stock,0) as limit_stok, NVL(s.sa_stockapt,0) as saldo_awal');
         $this->perputaranTerapkanPencarian($query, $keyword);
 
-        return $query;
+        return $this->perputaranKlasifikasikan($query->get(), StokCabang::LOKASI_APOTEK, $bulanPeriode, $ambangFastPersen, $productId);
     }
 
     /**
-     * GUDANG NON-MEDIS — immst_productsnon + tkview_iostockwhsnon + tktxn_saldoawalstocksnon.
+     * GUDANG NON-MEDIS — immst_productsnon + tktxn_saldoawalstocksnon.sa_stockwh + mutasi StokCabang.
      * Master non-medis tabelnya SENDIRI; menjoin ke immst_products menghasilkan
      * angka yang kelihatan wajar tapi salah pasangan produknya.
      */
-    protected function perputaranGudangNonMedis(int $bulanPeriode, int $ambangFastPersen, string $keyword): Builder
+    protected function perputaranGudangNonMedis(int $bulanPeriode, int $ambangFastPersen, string $keyword, ?string $productId = null): Collection
     {
-        $awalPeriode = $this->perputaranAwalPeriode($bulanPeriode)->format('d/m/Y');
-        $akhirPeriode = $this->perputaranAkhirPeriode()->format('d/m/Y');
         $tahunBerjalan = Carbon::now()->format('Y');
-        $minimalBulanFast = $this->perputaranMinimalBulanFast($bulanPeriode, $ambangFastPersen);
-
-        $pemakaianPeriode = DB::table('tkview_iostockwhsnon')
-            ->select('product_id')
-            ->selectRaw('NVL(SUM(qty_k),0) as keluar')
-            ->selectRaw("COUNT(DISTINCT CASE WHEN NVL(qty_k,0) > 0 THEN TO_CHAR(txn_date,'YYYYMM') END) as bulan_aktif")
-            ->selectRaw('MAX(CASE WHEN NVL(qty_k,0) > 0 THEN txn_date END) as keluar_terakhir')
-            ->whereRaw("txn_date >= TO_DATE('{$awalPeriode}','dd/mm/yyyy')")
-            ->whereRaw("txn_date < TO_DATE('{$akhirPeriode}','dd/mm/yyyy') + 1")
-            ->groupBy('product_id');
-
-        $mutasiTahunBerjalan = DB::table('tkview_iostockwhsnon')
-            ->select('product_id')
-            ->selectRaw('NVL(SUM(qty_d),0) as masuk_tahun')
-            ->selectRaw('NVL(SUM(qty_k),0) as keluar_tahun')
-            ->whereRaw("TO_CHAR(txn_date,'YYYY') = '{$tahunBerjalan}'")
-            ->groupBy('product_id');
 
         $query = DB::table('immst_productsnon as p')
-            ->leftJoinSub($pemakaianPeriode, 'm', fn($join) => $join->on('m.product_id', '=', 'p.product_id'))
-            ->leftJoinSub($mutasiTahunBerjalan, 't', fn($join) => $join->on('t.product_id', '=', 'p.product_id'))
             ->leftJoin('tktxn_saldoawalstocksnon as s', function ($join) use ($tahunBerjalan) {
                 $join->on('s.product_id', '=', 'p.product_id')
                     ->whereRaw("s.sa_year = '{$tahunBerjalan}'");
             })
             ->whereRaw("p.active_status = '1'")
-            ->selectRaw("
-                p.product_id, p.product_name, p.uom_id, NVL(p.cost_price,0) as cost_price,
-                NVL(p.limit_stockwh,0) as limit_stok,
-                NVL(s.sa_stockwh,0) + NVL(t.masuk_tahun,0) - NVL(t.keluar_tahun,0) as saldo_akhir,
-                NVL(m.keluar,0) as keluar,
-                NVL(m.bulan_aktif,0) as bulan_aktif,
-                ROUND(NVL(m.bulan_aktif,0) * 100 / {$bulanPeriode}) as persen_aktif,
-                ROUND(NVL(m.keluar,0) / {$bulanPeriode}, 2) as rata_bulan,
-                CASE WHEN NVL(m.keluar,0) > 0
-                     THEN ROUND((NVL(s.sa_stockwh,0) + NVL(t.masuk_tahun,0) - NVL(t.keluar_tahun,0))
-                                / (NVL(m.keluar,0) / {$bulanPeriode}), 1)
-                     END as cakupan_bulan,
-                TO_CHAR(m.keluar_terakhir,'dd/mm/yyyy') as keluar_terakhir,
-                CASE WHEN m.keluar_terakhir IS NULL THEN NULL
-                     ELSE TRUNC(SYSDATE) - TRUNC(m.keluar_terakhir) END as hari_diam,
-                CASE WHEN NVL(m.bulan_aktif,0) = 0 THEN 'DEAD'
-                     WHEN NVL(m.bulan_aktif,0) >= {$minimalBulanFast} THEN 'FAST'
-                     ELSE 'SLOW' END as klasifikasi
-            ");
-
+            ->when($productId !== null, fn ($query) => $query->where('p.product_id', $productId))
+            ->orderBy('p.product_name')->orderBy('p.product_id')
+            ->selectRaw('p.product_id, p.product_name, p.uom_id, NVL(p.cost_price,0) as cost_price,
+                NVL(p.limit_stockwh,0) as limit_stok, NVL(s.sa_stockwh,0) as saldo_awal');
         $this->perputaranTerapkanPencarian($query, $keyword);
 
-        return $query;
+        return $this->perputaranKlasifikasikan($query->get(), StokCabang::LOKASI_GUDANG_NON_MEDIS, $bulanPeriode, $ambangFastPersen, $productId);
+    }
+
+    /**
+     * Gabungkan barang + mutasi bulanan, lalu hitung saldo, pemakaian, cakupan, dan kelas FAST / SLOW / DEAD.
+     * Saldo memakai mutasi tahun berjalan; pemakaian memakai mutasi dalam periode.
+     */
+    protected function perputaranKlasifikasikan(Collection $produkRows, string $lokasiStok, int $bulanPeriode, int $ambangFastPersen, ?string $productId): Collection
+    {
+        $tahunBerjalan = Carbon::now()->format('Y');
+        $bulanAwalPeriode = $this->perputaranAwalPeriode($bulanPeriode)->format('Ym');
+        $bulanAkhirPeriode = $this->perputaranAkhirPeriode()->format('Ym');
+        $minimalBulanFast = $this->perputaranMinimalBulanFast($bulanPeriode, $ambangFastPersen);
+        $hariIni = Carbon::today();
+
+        $mutasiBulananPerProduk = StokCabang::mutasiBulanan(
+            $lokasiStok,
+            min($this->perputaranAwalPeriode($bulanPeriode)->format('Y-m-d'), "{$tahunBerjalan}-01-01"),
+            "{$tahunBerjalan}-12-31",
+            $productId !== null ? [$productId] : null,
+        )->groupBy('product_id');
+
+        return $produkRows->map(function (object $row) use ($mutasiBulananPerProduk, $tahunBerjalan, $bulanAwalPeriode, $bulanAkhirPeriode, $minimalBulanFast, $bulanPeriode, $hariIni) {
+            $mutasiBulananList = $mutasiBulananPerProduk->get($row->product_id, collect());
+            $mutasiTahunBerjalan = $mutasiBulananList->filter(fn (object $mutasi) => str_starts_with($mutasi->bulan_kode, $tahunBerjalan));
+            $pemakaianPeriode = $mutasiBulananList->whereBetween('bulan_kode', [$bulanAwalPeriode, $bulanAkhirPeriode]);
+
+            $saldoAkhir = round((float) $row->saldo_awal + $mutasiTahunBerjalan->sum('masuk') - $mutasiTahunBerjalan->sum('keluar'), 6);
+            $keluar = round($pemakaianPeriode->sum('keluar'), 6);
+            $bulanAktif = $pemakaianPeriode->whereNotNull('keluar_terakhir')->count();
+            $keluarTerakhir = $pemakaianPeriode->max('keluar_terakhir');
+            $tanggalKeluarTerakhir = $keluarTerakhir !== null ? Carbon::parse($keluarTerakhir)->startOfDay() : null;
+
+            return (object) [
+                'product_id' => (string) $row->product_id,
+                'product_name' => $row->product_name,
+                'uom_id' => $row->uom_id,
+                'cost_price' => (float) $row->cost_price,
+                'limit_stok' => (float) $row->limit_stok,
+                'saldo_akhir' => $saldoAkhir,
+                'keluar' => $keluar,
+                'bulan_aktif' => $bulanAktif,
+                'persen_aktif' => round($bulanAktif * 100 / $bulanPeriode),
+                'rata_bulan' => round($keluar / $bulanPeriode, 2),
+                'cakupan_bulan' => $keluar > 0 ? round($saldoAkhir * $bulanPeriode / $keluar, 1) : null,
+                'keluar_terakhir' => $tanggalKeluarTerakhir?->format('d/m/Y'),
+                'hari_diam' => $tanggalKeluarTerakhir !== null ? (int) round($tanggalKeluarTerakhir->diffInDays($hariIni, false)) : null,
+                'klasifikasi' => match (true) {
+                    $bulanAktif === 0 => 'DEAD',
+                    $bulanAktif >= $minimalBulanFast => 'FAST',
+                    default => 'SLOW',
+                },
+                'nilai_stok' => round($saldoAkhir * (float) $row->cost_price),
+            ];
+        });
     }
 
     /** Pencarian kode / nama produk — satu-satunya nilai yang di-bind. */
@@ -278,65 +222,31 @@ trait AnalisaPerputaranObatTrait
      ═══════════════════════════════════════════════════════════════ */
 
     /**
-     * Query siap pakai untuk (kategori, lokasi) tertentu.
+     * Daftar perputaran untuk (kategori, lokasi) tertentu, satu baris per barang aktif, urut nama barang.
+     * $productId diisi → hanya barang itu (panel detail).
      *
-     * Cabang ditulis eksplisit per kombinasi — TIDAK ada `else` yang menampung
-     * nilai tak terduga, supaya lokasi yang belum punya ledger tidak diam-diam
-     * dibaca dari tabel milik lokasi lain.
+     * Cabang ditulis eksplisit per kombinasi: lokasi yang belum punya ledger menghasilkan daftar kosong,
+     * tidak diam-diam dibaca dari tabel milik lokasi lain.
      */
-    protected function perputaranQuery(
+    protected function perputaranList(
         string $slCode,
         string $kategori,
         int $bulanPeriode,
         int $ambangFastPersen,
         string $klasifikasi = '',
         string $keyword = '',
-    ): Builder {
-        $lokasi = $kategori . '|' . $slCode;
+        ?string $productId = null,
+    ): Collection {
+        $perputaranList = match ($kategori . '|' . $slCode) {
+            'medis|04' => $this->perputaranGudangMedis($bulanPeriode, $ambangFastPersen, $keyword, $productId),
+            'medis|02' => $this->perputaranApotekMedis($bulanPeriode, $ambangFastPersen, $keyword, $productId),
+            'nonmedis|04' => $this->perputaranGudangNonMedis($bulanPeriode, $ambangFastPersen, $keyword, $productId),
+            default => collect(),
+        };
 
-        if (!in_array($lokasi, self::LOKASI_DIDUKUNG, true)) {
-            return $this->perputaranQueryKosong();
-        }
-
-        $inti = null;
-
-        if ($lokasi === 'medis|04') {
-            $inti = $this->perputaranGudangMedis($bulanPeriode, $ambangFastPersen, $keyword);
-        }
-
-        if ($lokasi === 'medis|02') {
-            $inti = $this->perputaranApotekMedis($bulanPeriode, $ambangFastPersen, $keyword);
-        }
-
-        if ($lokasi === 'nonmedis|04') {
-            $inti = $this->perputaranGudangNonMedis($bulanPeriode, $ambangFastPersen, $keyword);
-        }
-
-        $query = DB::query()
-            ->fromSub($inti, 'f')
-            ->selectRaw('f.*, ROUND(f.saldo_akhir * f.cost_price) as nilai_stok');
-
-        if (in_array($klasifikasi, ['FAST', 'SLOW', 'DEAD'], true)) {
-            $query->where('klasifikasi', $klasifikasi);
-        }
-
-        return $query;
-    }
-
-    /** Hasil kosong berkolom lengkap — dipakai saat lokasi belum punya ledger. */
-    protected function perputaranQueryKosong(): Builder
-    {
-        return DB::query()->fromSub(
-            DB::table('dual')->selectRaw("
-                CAST(NULL AS VARCHAR2(30)) as product_id, CAST(NULL AS VARCHAR2(200)) as product_name,
-                CAST(NULL AS VARCHAR2(30)) as uom_id, 0 as cost_price, 0 as limit_stok, 0 as saldo_akhir,
-                0 as keluar, 0 as bulan_aktif, 0 as persen_aktif, 0 as rata_bulan,
-                CAST(NULL AS NUMBER) as cakupan_bulan, CAST(NULL AS VARCHAR2(30)) as keluar_terakhir,
-                CAST(NULL AS NUMBER) as hari_diam, CAST('DEAD' AS VARCHAR2(10)) as klasifikasi,
-                0 as nilai_stok
-            ")->whereRaw('1 = 0'),
-            'kosong',
-        );
+        return in_array($klasifikasi, ['FAST', 'SLOW', 'DEAD'], true)
+            ? $perputaranList->where('klasifikasi', $klasifikasi)->values()
+            : $perputaranList;
     }
 
     /**
@@ -345,12 +255,14 @@ trait AnalisaPerputaranObatTrait
      *   SLOW & DEAD → NILAI STOK terbesar dulu (modal paling banyak mengendap)
      * Produk FAST tanpa cakupan (pemakaian nol) didorong ke belakang bloknya.
      */
-    protected function perputaranUrutPerhatian(Builder $query): Builder
+    protected function perputaranUrutPerhatian(Collection $perputaranList): Collection
     {
-        return $query
-            ->orderByRaw("CASE klasifikasi WHEN 'FAST' THEN 1 WHEN 'SLOW' THEN 2 ELSE 3 END")
-            ->orderByRaw("CASE WHEN klasifikasi = 'FAST' THEN NVL(cakupan_bulan, 9999) ELSE 0 END")
-            ->orderByRaw("CASE WHEN klasifikasi <> 'FAST' THEN nilai_stok ELSE 0 END DESC");
+        $urutanKelas = ['FAST' => 1, 'SLOW' => 2, 'DEAD' => 3];
+
+        return $perputaranList->sortBy(fn (object $row) => [
+            $urutanKelas[$row->klasifikasi],
+            $row->klasifikasi === 'FAST' ? ($row->cakupan_bulan ?? 9999) : -$row->nilai_stok,
+        ])->values();
     }
 
     /* ═══════════════════════════════════════════════════════════════
@@ -373,15 +285,7 @@ trait AnalisaPerputaranObatTrait
         $kunciCache = $this->perputaranKunciCache($slCode, $kategori, $bulanPeriode, $ambangFastPersen, $keyword);
 
         return Cache::remember($kunciCache, 120, function () use ($slCode, $kategori, $bulanPeriode, $ambangFastPersen, $keyword) {
-            $ringkasanList = DB::query()
-                ->fromSub($this->perputaranQuery($slCode, $kategori, $bulanPeriode, $ambangFastPersen, '', $keyword), 'r')
-                ->selectRaw("
-                    klasifikasi,
-                    COUNT(*) as item,
-                    NVL(SUM(CASE WHEN nilai_stok > 0 THEN nilai_stok ELSE 0 END),0) as nilai
-                ")
-                ->groupBy('klasifikasi')
-                ->get();
+            $perputaranList = $this->perputaranList($slCode, $kategori, $bulanPeriode, $ambangFastPersen, '', $keyword);
 
             $ringkasan = [
                 'FAST' => ['item' => 0, 'nilai' => 0],
@@ -390,16 +294,12 @@ trait AnalisaPerputaranObatTrait
                 'total' => ['item' => 0, 'nilai' => 0],
             ];
 
-            foreach ($ringkasanList as $barisRingkasan) {
-                $kelas = (string) $barisRingkasan->klasifikasi;
-
-                if (!isset($ringkasan[$kelas])) {
-                    continue;
+            foreach ($perputaranList as $row) {
+                $nilaiStok = (int) max(0, $row->nilai_stok);
+                foreach ([$row->klasifikasi, 'total'] as $kelas) {
+                    $ringkasan[$kelas]['item']++;
+                    $ringkasan[$kelas]['nilai'] += $nilaiStok;
                 }
-
-                $ringkasan[$kelas] = ['item' => (int) $barisRingkasan->item, 'nilai' => (int) $barisRingkasan->nilai];
-                $ringkasan['total']['item'] += (int) $barisRingkasan->item;
-                $ringkasan['total']['nilai'] += (int) $barisRingkasan->nilai;
             }
 
             return $ringkasan;
@@ -439,7 +339,7 @@ trait AnalisaPerputaranObatTrait
      * pembelian di dua layar tidak pernah berbeda. PPN dihitung terpisah karena
      * melekat di faktur (header), bukan di baris.
      */
-    protected function perputaranPembelianMedis(string $productId, int $bulanPeriode): \Illuminate\Support\Collection
+    protected function perputaranPembelianMedis(string $productId, int $bulanPeriode): Collection
     {
         $awalPeriode = $this->perputaranAwalPeriode($bulanPeriode)->format('d/m/Y');
 
@@ -475,7 +375,7 @@ trait AnalisaPerputaranObatTrait
     /**
      * RIWAYAT PEMBELIAN BARANG NON-MEDIS — imtxn_receivedtlsnon + imtxn_receivehdrsnon.
      */
-    protected function perputaranPembelianNonMedis(string $productId, int $bulanPeriode): \Illuminate\Support\Collection
+    protected function perputaranPembelianNonMedis(string $productId, int $bulanPeriode): Collection
     {
         $awalPeriode = $this->perputaranAwalPeriode($bulanPeriode)->format('d/m/Y');
 
@@ -508,49 +408,33 @@ trait AnalisaPerputaranObatTrait
             ->get();
     }
 
-    /** PEMAKAIAN BULANAN — GUDANG MEDIS (tkview_iostockwhs). */
-    protected function perputaranBulananGudangMedis(string $productId, int $bulanPeriode): \Illuminate\Support\Collection
+    /** PEMAKAIAN BULANAN — GUDANG MEDIS (StokCabang). */
+    protected function perputaranBulananGudangMedis(string $productId, int $bulanPeriode): Collection
     {
-        $awalPeriode = $this->perputaranAwalPeriode($bulanPeriode)->format('d/m/Y');
-
-        return DB::table('tkview_iostockwhs')
-            ->selectRaw("TO_CHAR(txn_date,'YYYYMM') as bulan_kode, TO_CHAR(txn_date,'mm/yyyy') as bulan_display")
-            ->selectRaw('NVL(SUM(qty_d),0) as masuk, NVL(SUM(qty_k),0) as keluar')
-            ->where('product_id', $productId)
-            ->whereRaw("txn_date >= TO_DATE('{$awalPeriode}','dd/mm/yyyy')")
-            ->groupByRaw("TO_CHAR(txn_date,'YYYYMM'), TO_CHAR(txn_date,'mm/yyyy')")
-            ->orderByRaw("TO_CHAR(txn_date,'YYYYMM')")
-            ->get();
+        return $this->perputaranBulanan(StokCabang::LOKASI_GUDANG, $productId, $bulanPeriode);
     }
 
-    /** PEMAKAIAN BULANAN — APOTEK MEDIS (tkview_iostockapts). */
-    protected function perputaranBulananApotekMedis(string $productId, int $bulanPeriode): \Illuminate\Support\Collection
+    /** PEMAKAIAN BULANAN — APOTEK MEDIS (StokCabang). */
+    protected function perputaranBulananApotekMedis(string $productId, int $bulanPeriode): Collection
     {
-        $awalPeriode = $this->perputaranAwalPeriode($bulanPeriode)->format('d/m/Y');
-
-        return DB::table('tkview_iostockapts')
-            ->selectRaw("TO_CHAR(txn_date,'YYYYMM') as bulan_kode, TO_CHAR(txn_date,'mm/yyyy') as bulan_display")
-            ->selectRaw('NVL(SUM(qty_d),0) as masuk, NVL(SUM(qty_k),0) as keluar')
-            ->where('product_id', $productId)
-            ->whereRaw("txn_date >= TO_DATE('{$awalPeriode}','dd/mm/yyyy')")
-            ->groupByRaw("TO_CHAR(txn_date,'YYYYMM'), TO_CHAR(txn_date,'mm/yyyy')")
-            ->orderByRaw("TO_CHAR(txn_date,'YYYYMM')")
-            ->get();
+        return $this->perputaranBulanan(StokCabang::LOKASI_APOTEK, $productId, $bulanPeriode);
     }
 
-    /** PEMAKAIAN BULANAN — GUDANG NON-MEDIS (tkview_iostockwhsnon). */
-    protected function perputaranBulananGudangNonMedis(string $productId, int $bulanPeriode): \Illuminate\Support\Collection
+    /** PEMAKAIAN BULANAN — GUDANG NON-MEDIS (StokCabang). */
+    protected function perputaranBulananGudangNonMedis(string $productId, int $bulanPeriode): Collection
     {
-        $awalPeriode = $this->perputaranAwalPeriode($bulanPeriode)->format('d/m/Y');
+        return $this->perputaranBulanan(StokCabang::LOKASI_GUDANG_NON_MEDIS, $productId, $bulanPeriode);
+    }
 
-        return DB::table('tkview_iostockwhsnon')
-            ->selectRaw("TO_CHAR(txn_date,'YYYYMM') as bulan_kode, TO_CHAR(txn_date,'mm/yyyy') as bulan_display")
-            ->selectRaw('NVL(SUM(qty_d),0) as masuk, NVL(SUM(qty_k),0) as keluar')
-            ->where('product_id', $productId)
-            ->whereRaw("txn_date >= TO_DATE('{$awalPeriode}','dd/mm/yyyy')")
-            ->groupByRaw("TO_CHAR(txn_date,'YYYYMM'), TO_CHAR(txn_date,'mm/yyyy')")
-            ->orderByRaw("TO_CHAR(txn_date,'YYYYMM')")
-            ->get();
+    private function perputaranBulanan(string $lokasiStok, string $productId, int $bulanPeriode): Collection
+    {
+        return StokCabang::mutasiBulanan($lokasiStok, $this->perputaranAwalPeriode($bulanPeriode)->format('Y-m-d'), null, [$productId])
+            ->map(fn (object $mutasi) => (object) [
+                'bulan_kode' => $mutasi->bulan_kode,
+                'bulan_display' => substr($mutasi->bulan_kode, 4, 2) . '/' . substr($mutasi->bulan_kode, 0, 4),
+                'masuk' => $mutasi->masuk,
+                'keluar' => $mutasi->keluar,
+            ]);
     }
 
     /** Master obat medis (harga jual ada di sini). */
@@ -591,14 +475,14 @@ trait AnalisaPerputaranObatTrait
      * DISTRIBUSI KE RUANGAN — OBAT MEDIS (imtxn_trfdtls + imtxn_trfhdrs).
      *
      * Ruangan (OK, UGD, VK, ICU, laborat, dst.) TIDAK punya ledger stok sendiri —
-     * yang ada di database hanya view gudang, apotek, dan gudang non-medis. Jadi
+     * yang dicatat hanya gudang, apotek, dan gudang non-medis. Jadi
      * jejak obat ke ruangan hanya bisa ditelusuri sampai **serah-terima transfer**,
      * bukan sampai pemakaian di dalam ruangannya.
      *
      * Hanya transfer berstatus POSTED ('L') yang dihitung; draft ('A') dan batal
      * ('F') diabaikan supaya angkanya sama dengan yang benar-benar mengurangi stok.
      */
-    protected function perputaranDistribusiRuanganMedis(string $productId, int $bulanPeriode): \Illuminate\Support\Collection
+    protected function perputaranDistribusiRuanganMedis(string $productId, int $bulanPeriode): Collection
     {
         $awalPeriode = $this->perputaranAwalPeriode($bulanPeriode)->format('d/m/Y');
 
@@ -622,7 +506,7 @@ trait AnalisaPerputaranObatTrait
     }
 
     /** DISTRIBUSI KE RUANGAN — NON-MEDIS (imtxn_trfdtlnonmedes + imtxn_trfhdrnonmedes). */
-    protected function perputaranDistribusiRuanganNonMedis(string $productId, int $bulanPeriode): \Illuminate\Support\Collection
+    protected function perputaranDistribusiRuanganNonMedis(string $productId, int $bulanPeriode): Collection
     {
         $awalPeriode = $this->perputaranAwalPeriode($bulanPeriode)->format('d/m/Y');
 

@@ -11,7 +11,7 @@
  *   TRANSFER KELUAR → imtxn_trfhdrs + imtxn_trfdtls (L, sl_codefrom gudang) — tanpa harga
  *   TRANSFER MASUK  → idem (L, sl_codeto gudang)
  *   BEBAN           → imtxn_bebanwhhdrs + imtxn_bebanwhdtls (L, cost_price)
- * Filter = view TKVIEW_IOSTOCKWHS, sehingga jumlahnya sejalan dgn kolom Masuk/Keluar kartu stok.
+ * Filter = StokCabang (gudang), sehingga jumlahnya sejalan dgn kolom Masuk/Keluar kartu stok.
  * Opname (SOD/SOK) tidak ikut. Nomor transaksi internal (rcv_no, trf_no, beban_no) TIDAK ditulis;
  * penerimaan & retur memakai No Faktur.
  * Berkas = CSV siap-Excel (App\Support\Casemix\UnduhCsv). Untuk pengecekan: tanpa kop RS & baris TANGGAL,
@@ -35,7 +35,7 @@ new class extends Component {
     public string $tanggalDari = '';
     public string $tanggalSampai = '';
 
-    /** Kode lokasi gudang di immst_stocklocations (sama dgn view TKVIEW_IOSTOCKWHS). */
+    /** Kode lokasi gudang di immst_stocklocations (sama dgn StokCabang). */
     private const SL_CODE_GUDANG = '04';
 
     private const KELOMPOK = [

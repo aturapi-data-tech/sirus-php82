@@ -9,13 +9,15 @@ use Illuminate\Support\Facades\DB;
  * TKTXN_SALDOAWALHUTANGS[NON] (dibuktikan di data lokal 2026-11-18: DP 142/142 & 147/147,
  * hutang 142/142 & 145/147 — 2 sisanya berubah setelah Forms menutup buku).
  *
- *   SAH_VALUE     (T+1) = SAH_VALUE (T) + Σ TOTALALL nota H/L tahun T (TKVIEW_RCVHDRS[NON])
+ *   SAH_VALUE     (T+1) = SAH_VALUE (T) + Σ nilai nota H/L tahun T (imtxn_receivehdrs[non] + detail)
  *                         − Σ (cashout_value + cashout_value_topup) tahun T
  *   SAH_VALUE_TOP (T+1) = SAH_VALUE_TOP (T) + Σ setor DP tahun T − Σ cashout_value_topup tahun T
  *
  * Opname saldo DP SENGAJA tidak dimasukkan: dengan begitu tutup buku dari Forms maupun web
- * menghasilkan angka yang sama (tak saling menimpa / menghilangkan opname). Opname tetap
- * dihitung terpisah oleh SaldoDpSupplier (Σ semua opname).
+ * menghasilkan angka yang sama (opname tidak hilang). Opname tetap dihitung terpisah oleh
+ * SaldoDpSupplier (Σ semua opname).
+ *
+ * Proses & Batal selalu untuk SELURUH supplier setahun (dijalankan TutupBukuTahunan).
  *
  * Nama tabel ditulis literal per jenis (keputusan user: auditor membaca SELECT dengan jelas).
  */
@@ -24,149 +26,137 @@ final class TutupBukuSupplier
     private const TABEL = [
         SaldoDpSupplier::JENIS_PBF => [
             'saldoAwal' => 'tktxn_saldoawalhutangs',
-            'nota'      => 'tkview_rcvhdrs',
+            'nota'      => 'imtxn_receivehdrs',
+            'detailNota' => 'imtxn_receivedtls',
             'kasKeluar' => 'imtxn_cashouthdrs',
             'setor'     => 'imtxn_cashouthdrtopups',
         ],
         SaldoDpSupplier::JENIS_NON_MEDIS => [
             'saldoAwal' => 'tktxn_saldoawalhutangsnon',
-            'nota'      => 'tkview_rcvhdrsnon',
+            'nota'      => 'imtxn_receivehdrsnon',
+            'detailNota' => 'imtxn_receivedtlsnon',
             'kasKeluar' => 'imtxn_cashouthdrsnon',
             'setor'     => 'imtxn_cashouthdrtopupsnon',
         ],
     ];
 
     /**
-     * Pratinjau per supplier untuk menutup tahun $tahun (menghasilkan saldo awal $tahun + 1).
+     * Hutang & DP awal T+1 per supplier hasil hitungan tahun T, berdampingan dengan yang sudah tersimpan (null = belum ada baris).
      *
-     * @return array<int, array{suppId: string, nama: string,
-     *   hutangAwal: float, beli: float, bayar: float, hutangBaru: float,
-     *   dpAwal: float, setor: float, pakaiDp: float, dpBaru: float,
-     *   ada: bool, hutangLama: ?float, dpLama: ?float}>
+     * @return array<int, array{suppId: string, namaSupplier: string,
+     *   hutangAwal: float, beli: float, bayar: float, hutangHitung: float, hutangTersimpan: ?float,
+     *   dpAwal: float, setor: float, pakaiDp: float, dpHitung: float, dpTersimpan: ?float}>
      */
-    public static function pratinjau(string $jenis, int $tahun): array
+    public static function hitungSaldoAwalSupplierBerikutnya(string $jenis, int $tahun): array
     {
-        $t = self::TABEL[$jenis] ?? throw new \InvalidArgumentException("Jenis tidak dikenal: {$jenis}");
-        $thn = (string) $tahun;
-        $berikut = (string) ($tahun + 1);
+        $tabelSupplier = self::TABEL[$jenis] ?? throw new \InvalidArgumentException("Jenis tidak dikenal: {$jenis}");
+        $tahunDitutup = (string) $tahun;
+        $tahunBerikutnya = (string) ($tahun + 1);
+        $rentangTahun = ["{$tahunDitutup}-01-01", "{$tahunBerikutnya}-01-01"];
+
+        // Tiap tabel transaksi dijumlah sendiri per supplier (tanpa view & UNION), digabung di PHP.
+        // Nilai nota = Σ baris setelah dua lapis diskon − diskon nota + PPN + materai (rumus TOTALALL TKVIEW_RCVHDRS).
+        $pembelianPerSupplier = self::perSupplier(DB::select(
+            "select supp_id, sum(nvl(nilai_barang + materai + nilai_barang * ppn_persen / 100, 0)) total_beli
+               from (select hd.supp_id, hd.rcv_no, nvl(hd.rcv_materai,0) materai, nvl(hd.rcv_ppn,0) ppn_persen,
+                            sum((nvl(dt.qty,0) * nvl(dt.cost_price,0) * (1 - nvl(dt.dtl_persen,0) / 100) - nvl(dt.dtl_diskon,0))
+                                * (1 - nvl(dt.dtl_persen1,0) / 100) - nvl(dt.dtl_diskon1,0)) - nvl(hd.rcv_diskon,0) nilai_barang
+                       from {$tabelSupplier['nota']} hd left join {$tabelSupplier['detailNota']} dt on dt.rcv_no = hd.rcv_no
+                      where hd.rcv_status in ('H','L')
+                        and hd.rcv_date >= TO_DATE(?,'YYYY-MM-DD') and hd.rcv_date < TO_DATE(?,'YYYY-MM-DD')
+                      group by hd.supp_id, hd.rcv_no, hd.rcv_materai, hd.rcv_ppn, hd.rcv_diskon)
+              group by supp_id", $rentangTahun));
+        $pembayaranPerSupplier = self::perSupplier(DB::select(
+            "select supp_id, sum(nvl(cashout_value,0) + nvl(cashout_value_topup,0)) total_bayar, sum(nvl(cashout_value_topup,0)) total_pakai_dp
+               from {$tabelSupplier['kasKeluar']}
+              where cashout_date >= TO_DATE(?,'YYYY-MM-DD') and cashout_date < TO_DATE(?,'YYYY-MM-DD')
+              group by supp_id", $rentangTahun));
+        $setorDpPerSupplier = self::perSupplier(DB::select(
+            "select supp_id, sum(nvl(cashout_value,0)) total_setor from {$tabelSupplier['setor']}
+              where cashout_date >= TO_DATE(?,'YYYY-MM-DD') and cashout_date < TO_DATE(?,'YYYY-MM-DD')
+              group by supp_id", $rentangTahun));
+        $saldoAwalPerSupplier = self::perSupplier(DB::table($tabelSupplier['saldoAwal'])->where('sah_year', $tahunDitutup)->get());
+        $saldoTersimpanPerSupplier = self::perSupplier(DB::table($tabelSupplier['saldoAwal'])->where('sah_year', $tahunBerikutnya)->get());
 
         // Semua supplier yang punya saldo awal tahun ini / transaksi tahun ini / baris tahun depan.
-        $sql = "
-            SELECT k.supp_id, s.supp_name,
-                   NVL(a.sah_value,0)     AS hutang_awal,
-                   NVL(a.sah_value_top,0) AS dp_awal,
-                   NVL((SELECT SUM(NVL(v.totalall,0)) FROM {$t['nota']} v
-                         WHERE v.supp_id = k.supp_id AND v.rcv_status IN ('H','L')
-                           AND v.rcv_date >= TO_DATE(? || '0101','YYYYMMDD')
-                           AND v.rcv_date <  TO_DATE(? || '0101','YYYYMMDD')),0) AS beli,
-                   NVL((SELECT SUM(NVL(c.cashout_value,0) + NVL(c.cashout_value_topup,0)) FROM {$t['kasKeluar']} c
-                         WHERE c.supp_id = k.supp_id
-                           AND c.cashout_date >= TO_DATE(? || '0101','YYYYMMDD')
-                           AND c.cashout_date <  TO_DATE(? || '0101','YYYYMMDD')),0) AS bayar,
-                   NVL((SELECT SUM(NVL(c2.cashout_value_topup,0)) FROM {$t['kasKeluar']} c2
-                         WHERE c2.supp_id = k.supp_id
-                           AND c2.cashout_date >= TO_DATE(? || '0101','YYYYMMDD')
-                           AND c2.cashout_date <  TO_DATE(? || '0101','YYYYMMDD')),0) AS pakai_dp,
-                   NVL((SELECT SUM(NVL(x.cashout_value,0)) FROM {$t['setor']} x
-                         WHERE x.supp_id = k.supp_id
-                           AND x.cashout_date >= TO_DATE(? || '0101','YYYYMMDD')
-                           AND x.cashout_date <  TO_DATE(? || '0101','YYYYMMDD')),0) AS setor,
-                   n.supp_id AS ada_baris, n.sah_value AS hutang_lama, n.sah_value_top AS dp_lama
-            FROM (
-                SELECT supp_id FROM {$t['saldoAwal']} WHERE sah_year IN (?, ?)
-                UNION SELECT supp_id FROM {$t['nota']}
-                       WHERE rcv_status IN ('H','L')
-                         AND rcv_date >= TO_DATE(? || '0101','YYYYMMDD') AND rcv_date < TO_DATE(? || '0101','YYYYMMDD')
-                UNION SELECT supp_id FROM {$t['kasKeluar']}
-                       WHERE cashout_date >= TO_DATE(? || '0101','YYYYMMDD') AND cashout_date < TO_DATE(? || '0101','YYYYMMDD')
-                UNION SELECT supp_id FROM {$t['setor']}
-                       WHERE cashout_date >= TO_DATE(? || '0101','YYYYMMDD') AND cashout_date < TO_DATE(? || '0101','YYYYMMDD')
-            ) k
-            JOIN immst_suppliers s ON s.supp_id = k.supp_id
-            LEFT JOIN {$t['saldoAwal']} a ON a.supp_id = k.supp_id AND a.sah_year = ?
-            LEFT JOIN {$t['saldoAwal']} n ON n.supp_id = k.supp_id AND n.sah_year = ?
-            ORDER BY s.supp_name";
-
-        $binding = [
-            $thn, $berikut, $thn, $berikut, $thn, $berikut, $thn, $berikut,   // beli, bayar, pakai_dp, setor
-            $thn, $berikut,                                                   // saldo awal tahun ini & depan
-            $thn, $berikut, $thn, $berikut, $thn, $berikut,                   // nota, kas keluar, setor
-            $thn, $berikut,                                                   // join a, n
-        ];
+        $supplierDipakaiPerId = $saldoAwalPerSupplier + $saldoTersimpanPerSupplier + $pembelianPerSupplier + $pembayaranPerSupplier + $setorDpPerSupplier;
 
         // Forms menyimpan desimal apa adanya (mis. 5.060.822,99) — hitung & simpan tanpa membulatkan
         // per komponen; hanya dibulatkan 2 desimal (sen) agar sisa float tak ikut tertulis.
-        return collect(DB::select($sql, $binding))->map(function ($row) {
-            $hutangAwal = (float) $row->hutang_awal;
-            $beli = (float) $row->beli;
-            $bayar = (float) $row->bayar;
-            $dpAwal = (float) $row->dp_awal;
-            $setor = (float) $row->setor;
-            $pakaiDp = (float) $row->pakai_dp;
+        return DB::table('immst_suppliers')->orderBy('supp_name')->get(['supp_id', 'supp_name'])
+            ->filter(fn ($rowSupplier) => isset($supplierDipakaiPerId[(string) $rowSupplier->supp_id]))
+            ->map(function ($rowSupplier) use ($pembelianPerSupplier, $pembayaranPerSupplier, $setorDpPerSupplier, $saldoAwalPerSupplier, $saldoTersimpanPerSupplier) {
+                $suppId = (string) $rowSupplier->supp_id;
+                $rowTersimpan = $saldoTersimpanPerSupplier[$suppId] ?? null;
+                $hutangAwal = (float) ($saldoAwalPerSupplier[$suppId]->sah_value ?? 0);
+                $dpAwal = (float) ($saldoAwalPerSupplier[$suppId]->sah_value_top ?? 0);
+                $beli = (float) ($pembelianPerSupplier[$suppId]->total_beli ?? 0);
+                $bayar = (float) ($pembayaranPerSupplier[$suppId]->total_bayar ?? 0);
+                $pakaiDp = (float) ($pembayaranPerSupplier[$suppId]->total_pakai_dp ?? 0);
+                $setor = (float) ($setorDpPerSupplier[$suppId]->total_setor ?? 0);
 
-            return [
-                'suppId' => (string) $row->supp_id,
-                'nama' => (string) ($row->supp_name ?? ''),
-                'hutangAwal' => round($hutangAwal, 2),
-                'beli' => round($beli, 2),
-                'bayar' => round($bayar, 2),
-                'hutangBaru' => round($hutangAwal + $beli - $bayar, 2),
-                'dpAwal' => round($dpAwal, 2),
-                'setor' => round($setor, 2),
-                'pakaiDp' => round($pakaiDp, 2),
-                'dpBaru' => round($dpAwal + $setor - $pakaiDp, 2),
-                'ada' => $row->ada_baris !== null,
-                'hutangLama' => $row->ada_baris !== null ? round((float) $row->hutang_lama, 2) : null,
-                'dpLama' => $row->ada_baris !== null ? round((float) $row->dp_lama, 2) : null,
-            ];
-        })->all();
+                return [
+                    'suppId' => $suppId,
+                    'namaSupplier' => (string) ($rowSupplier->supp_name ?? ''),
+                    'hutangAwal' => round($hutangAwal, 2),
+                    'beli' => round($beli, 2),
+                    'bayar' => round($bayar, 2),
+                    'hutangHitung' => round($hutangAwal + $beli - $bayar, 2),
+                    'dpAwal' => round($dpAwal, 2),
+                    'setor' => round($setor, 2),
+                    'pakaiDp' => round($pakaiDp, 2),
+                    'dpHitung' => round($dpAwal + $setor - $pakaiDp, 2),
+                    'hutangTersimpan' => $rowTersimpan !== null ? round((float) $rowTersimpan->sah_value, 2) : null,
+                    'dpTersimpan' => $rowTersimpan !== null ? round((float) $rowTersimpan->sah_value_top, 2) : null,
+                ];
+            })->values()->all();
+    }
+
+    /** @return array<string, object> supp_id => baris */
+    private static function perSupplier(iterable $rows): array
+    {
+        return collect($rows)->keyBy(fn ($row) => (string) $row->supp_id)->all();
     }
 
     /** Sama bila selisih < 1 sen (sisa pembulatan float). */
-    public static function sama(?float $a, ?float $b): bool
+    public static function sama(?float $saldoTersimpan, ?float $saldoHitung): bool
     {
-        return $a !== null && $b !== null && abs($a - $b) < 0.01;
+        return $saldoTersimpan !== null && $saldoHitung !== null && abs($saldoTersimpan - $saldoHitung) < 0.01;
     }
 
     /**
-     * Tulis saldo awal tahun $tahun + 1 (update bila baris ada, insert bila belum). Satu transaksi.
-     *
-     * @return array{tahunBaru: string, diubah: int, dibuat: int, sama: int, sebelum: array<string, array{0: ?float, 1: ?float}>}
+     * Jumlah supplier yang hutang / DP tersimpannya tidak sama dengan hitungan. Supplier tanpa baris
+     * dianggap tersimpan 0.
      */
-    public static function proses(string $jenis, int $tahun): array
+    public static function jumlahSaldoBerbeda(array $rows): int
     {
-        $t = self::TABEL[$jenis] ?? throw new \InvalidArgumentException("Jenis tidak dikenal: {$jenis}");
-        $berikut = (string) ($tahun + 1);
+        return count(array_filter($rows, fn ($row) => !self::sama($row['hutangTersimpan'] ?? 0.0, $row['hutangHitung'])
+            || !self::sama($row['dpTersimpan'] ?? 0.0, $row['dpHitung'])));
+    }
 
-        return DB::transaction(function () use ($t, $jenis, $tahun, $berikut) {
-            // Kunci baris tahun depan yang sudah ada — dua admin tak bisa menutup bersamaan.
-            DB::table($t['saldoAwal'])->where('sah_year', $berikut)->lockForUpdate()->get(['supp_id']);
+    /** Jumlah baris saldo awal milik $tahunSaldoAwal. */
+    public static function jumlahSaldoAwalTersimpan(string $jenis, int $tahunSaldoAwal): int
+    {
+        return DB::table(self::tabelSaldoAwal($jenis))->where('sah_year', (string) $tahunSaldoAwal)->count();
+    }
 
-            $diubah = $dibuat = $sama = 0;
-            $sebelum = [];
-            foreach (self::pratinjau($jenis, $tahun) as $row) {
-                if ($row['ada']) {
-                    if (self::sama($row['hutangLama'], $row['hutangBaru']) && self::sama($row['dpLama'], $row['dpBaru'])) {
-                        $sama++;
-                        continue;
-                    }
-                    $sebelum[$row['suppId']] = [$row['hutangLama'], $row['dpLama']];
-                    DB::table($t['saldoAwal'])
-                        ->where('supp_id', $row['suppId'])->where('sah_year', $berikut)
-                        ->update(['sah_value' => $row['hutangBaru'], 'sah_value_top' => $row['dpBaru']]);
-                    $diubah++;
-                } else {
-                    DB::table($t['saldoAwal'])->insert([
-                        'sah_year' => $berikut,
-                        'supp_id' => $row['suppId'],
-                        'sah_value' => $row['hutangBaru'],
-                        'sah_value_top' => $row['dpBaru'],
-                    ]);
-                    $dibuat++;
-                }
-            }
+    /**
+     * Baris saldo awal T+1 siap tulis (ditulis oleh TutupBukuTahunan).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function barisSaldoAwal(string $jenis, int $tahun): array
+    {
+        return array_map(fn ($row) => [
+            'sah_year' => (string) ($tahun + 1),
+            'supp_id' => $row['suppId'],
+            'sah_value' => $row['hutangHitung'],
+            'sah_value_top' => $row['dpHitung'],
+        ], self::hitungSaldoAwalSupplierBerikutnya($jenis, $tahun));
+    }
 
-            return ['tahunBaru' => $berikut, 'diubah' => $diubah, 'dibuat' => $dibuat, 'sama' => $sama, 'sebelum' => $sebelum];
-        });
+    private static function tabelSaldoAwal(string $jenis): string
+    {
+        return self::TABEL[$jenis]['saldoAwal'] ?? throw new \InvalidArgumentException("Jenis tidak dikenal: {$jenis}");
     }
 }

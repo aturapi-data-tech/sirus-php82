@@ -3,7 +3,7 @@
 /**
  * Analisa Perputaran Obat — Fast / Slow / Dead Moving.
  *
- * Data diambil dari LEDGER stok (view yang sama dengan Kartu Stock), bukan dari
+ * Data diambil dari LEDGER stok (StokCabang, sumber yang sama dengan Kartu Stock), bukan dari
  * kolom snapshot IMMST_PRODUCTS.STOCK_* yang tidak punya dimensi waktu. Query per
  * lokasi ada di AnalisaPerputaranObatTrait dengan nama tabel ditulis literal.
  *
@@ -14,6 +14,8 @@
 
 use Livewire\Component;
 use Livewire\WithPagination;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 use Livewire\Attributes\Computed;
 use App\Http\Traits\Stock\StockBalanceTrait;
 use App\Http\Traits\Keuangan\AnalisaPerputaranObatTrait;
@@ -86,7 +88,7 @@ new class extends Component {
     #[Computed]
     public function rows()
     {
-        $query = $this->perputaranQuery(
+        $perputaranList = $this->perputaranList(
             $this->slCode,
             $this->kategori,
             $this->bulanPeriode,
@@ -95,16 +97,25 @@ new class extends Component {
             trim($this->searchKeyword),
         );
 
-        match ($this->urut) {
+        // Daftar sudah urut nama; nilai yang sama tetap urut nama.
+        $perputaranList = match ($this->urut) {
             // Fast → Slow → Dead; di dalam kelas: FAST cakupan tertipis dulu,
-            // SLOW/DEAD nilai stok terbesar dulu (lihat fmsUrutPerhatian()).
-            'kelas' => $this->perputaranUrutPerhatian($query),
-            'keluar' => $query->orderByDesc('keluar')->orderBy('product_name'),
-            'nama' => $query->orderBy('product_name'),
-            default => $query->orderByDesc('nilai_stok')->orderBy('product_name'),
+            // SLOW/DEAD nilai stok terbesar dulu (lihat perputaranUrutPerhatian()).
+            'kelas' => $this->perputaranUrutPerhatian($perputaranList),
+            'keluar' => $perputaranList->sortByDesc('keluar'),
+            'nama' => $perputaranList,
+            default => $perputaranList->sortByDesc('nilai_stok'),
         };
 
-        return $query->paginate($this->itemsPerPage);
+        $halaman = $this->getPage();
+
+        return new LengthAwarePaginator(
+            $perputaranList->forPage($halaman, $this->itemsPerPage)->values(),
+            $perputaranList->count(),
+            $this->itemsPerPage,
+            $halaman,
+            ['path' => Paginator::resolveCurrentPath()],
+        );
     }
 
     #[Computed]

@@ -866,7 +866,7 @@ new class extends Component {
                         </div>
 
                         {{-- DINONAKTIFKAN 2026-11-15: bagian Stok Gudang Utama & Stok Per Unit disembunyikan.
-                             Kolom stok immst_products tidak dipakai web (stok berjalan = ledger tkview_iostock*), dan saat
+                             Kolom stok immst_products tidak dipakai web (stok berjalan = ledger StokCabang), dan saat
                              Ubah Data Obat kolom stok memang tidak disimpan. Saat Tambah, stok terisi default 0.
                              SECTION 4: Stok Gudang Utama
                         <div
