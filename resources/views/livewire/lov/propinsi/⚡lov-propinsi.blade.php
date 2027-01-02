@@ -72,7 +72,14 @@ new class extends Component {
 
         $rows = DB::table('rsmst_propinsis')
             ->select('prop_id', 'prop_name')
-            ->where(fn($subQuery) => $subQuery->whereRaw('UPPER(prop_name) LIKE ?', [$searchTerm])->orWhere('prop_id', $keyword))
+            ->where(function ($subQuery) use ($searchTerm, $keyword) {
+                $subQuery->whereRaw('UPPER(prop_name) LIKE ?', [$searchTerm]);
+
+                // kode hanya dibandingkan bila kata kunci angka semua (teks ke kolom NUMBER = ORA-01722)
+                if (ctype_digit($keyword)) {
+                    $subQuery->orWhere('prop_id', $keyword);
+                }
+            })
             ->orderBy('prop_name')
             ->limit(20)
             ->get();

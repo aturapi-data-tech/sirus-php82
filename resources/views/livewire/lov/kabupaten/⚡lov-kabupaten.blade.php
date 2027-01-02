@@ -109,8 +109,12 @@ new class extends Component {
             ->select('rsmst_kabupatens.kab_id', 'rsmst_kabupatens.kab_name', 'rsmst_propinsis.prop_id', 'rsmst_propinsis.prop_name')
             ->join('rsmst_propinsis', 'rsmst_propinsis.prop_id', 'rsmst_kabupatens.prop_id')
             ->where(function ($subQuery) use ($searchTerm, $keyword) {
-                $subQuery->whereRaw("REPLACE(UPPER(CONCAT('kab', kab_name)), ' ', '') LIKE ?", ['%' . $searchTerm . '%'])->orWhereRaw("REPLACE(UPPER(CONCAT('prop', prop_name)), ' ', '') LIKE ?", ['%' . $searchTerm . '%'])
-                    ->orWhere('rsmst_kabupatens.kab_id', $keyword);
+                $subQuery->whereRaw("REPLACE(UPPER(CONCAT('kab', kab_name)), ' ', '') LIKE ?", ['%' . $searchTerm . '%'])->orWhereRaw("REPLACE(UPPER(CONCAT('prop', prop_name)), ' ', '') LIKE ?", ['%' . $searchTerm . '%']);
+
+                // kode hanya dibandingkan bila kata kunci angka semua (teks ke kolom NUMBER = ORA-01722)
+                if (ctype_digit($keyword)) {
+                    $subQuery->orWhere('rsmst_kabupatens.kab_id', $keyword);
+                }
             })
             ->orderBy('prop_name')
             ->orderBy('kab_name')
