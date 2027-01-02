@@ -36,7 +36,7 @@ new class extends Component {
     private function muatDariDokumen(array $data): void
     {
         $this->diagnosis = $data['diagnosis'] ?? [];
-        $this->conditionIds = $data['satusehat']['conditionIds'] ?? [];
+        $this->conditionIds = $this->conditionIdsDariDokumen($data);
         $this->encounterId = (string) ($data['satusehat']['encounterId'] ?? '');
         $this->regNoPasien = (string) ($data['regNo'] ?? '');
         $this->regName = (string) ($data['regName'] ?? '');
@@ -45,6 +45,27 @@ new class extends Component {
             RujukanKompetensiStatus::rujukanIgdRanapSudahAda($data['rujukanKompetensiFhir'] ?? []),
             RujukanKompetensiStatus::rujukanPoliSudahAda($data['rujukanKompetensi'] ?? []),
         );
+    }
+
+    private function conditionIdsDariDokumen(array $data): array
+    {
+        return array_values(array_filter((array) ($data['satusehat']['conditionIds'] ?? [])));
+    }
+
+    /**
+     * Condition bisa dikirim dari menu Satu Sehat saat panel ini sedang terbuka. Gagal dibaca =
+     * nilai yang ada tetap dipakai; dokumen yang tak terbaca utuh kembali tanpa node satusehat.
+     */
+    private function segarkanConditionIds(): void
+    {
+        try {
+            $data = $this->findDataRI($this->riHdrNo);
+            if (isset($data['satusehat'])) {
+                $this->conditionIds = $this->conditionIdsDariDokumen($data);
+            }
+        } catch (\Throwable) {
+            // Rujukan tidak boleh tertahan hanya karena baca ulang diagnosa gagal.
+        }
     }
 
     /* ═══════════════════════════════════════
@@ -1117,6 +1138,8 @@ new class extends Component {
             return;
         }
 
+        $this->segarkanConditionIds();
+
         $statusTerbaca = $this->ambilStatusApproval();
         if ($statusTerbaca['tidakAda']) {
             $this->catatTugasTidakDitemukan();
@@ -1298,10 +1321,14 @@ new class extends Component {
             $this->dispatch('toast', type: 'warning', message: 'Perhatian: status persetujuan tidak terverifikasi (gangguan koneksi) — dicoba kirim, SATUSEHAT yang memutuskan.');
         }
 
+        $this->segarkanConditionIds();
+        // Disalin: simpanDraft() di bawah memuat ulang dokumen.
+        $conditionIdsDikirim = $this->conditionIds;
+
         $respon = $this->rujukanServiceRequest([
             'occurrenceDateTime' => $this->rujukanTanggalRencanaIso($this->formRujukan['tglRencanaKunjungan']) ?: null,
             'performerTypeKode' => $this->formRujukan['performerTypeKode'],
-            'conditionIds' => $this->conditionIds,
+            'conditionIds' => $conditionIdsDikirim,
 
             'identifier' => (string) Str::uuid(),
             'carePlanId' => $this->formRujukan['carePlanId'],
@@ -1343,6 +1370,9 @@ new class extends Component {
         ];
         $this->simpanDraft('Kirim Rujukan Kompetensi ranap → ' . $kandidat['nama'] . ' (No SS ' . $nomor . ')');
         $this->dispatch('toast', type: 'success', message: 'Rujukan ranap terkirim. No SATUSEHAT ' . $nomor);
+        if ($conditionIdsDikirim === []) {
+            $this->dispatch('toast', type: 'warning', message: 'Rujukan terkirim tanpa diagnosa, karena Condition belum dikirim ke SATUSEHAT.');
+        }
     }
 
     /* ═══════════════════════════════════════
@@ -1857,6 +1887,17 @@ new class extends Component {
             {{-- FOOTER --}}
             <div class="sticky bottom-0 z-10 px-6 py-4 bg-canvas border-t border-hairline dark:bg-gray-900 dark:border-gray-700">
                 <div class="flex flex-wrap items-center justify-between gap-3">
+                    @if (!empty($formRujukan['taskApprovalId']) && empty($formRujukan['hasil']['noRujukanSatuSehat']) && !$isFormLocked && auth()->user()?->can('ri.emr.kirimRujukanKompetensi'))
+                        {{-- Hanya pemberitahuan: Kirim Rujukan tetap bisa ditekan walau diagnosa kosong. --}}
+                        @if (empty($conditionIds))
+                            <div class="px-3 py-2 text-sm border rounded-lg border-amber-500 bg-warning-tint dark:bg-amber-900/20 dark:border-amber-700">
+                                <p class="font-semibold text-warning-deep dark:text-amber-200">Diagnosa belum dikirim ke SATUSEHAT</p>
+                                <p class="text-body dark:text-gray-300">Kirim Condition dulu, baru rujukan.</p>
+                            </div>
+                        @else
+                            <x-badge variant="success">{{ count($conditionIds) }} diagnosa akan ikut terkirim</x-badge>
+                        @endif
+                    @else
                     {{-- Keterangan singkat DI DEKAT tombolnya: dua tombol ini paling
                          sering tertukar — yang satu menanyakan kesediaan, yang satu
                          menerbitkan rujukan resmi. --}}
@@ -1870,6 +1911,7 @@ new class extends Component {
                             <span class="font-semibold text-ink dark:text-gray-200">Kirim Rujukan</span> = terbitkan nomor rujukan setelah RS tujuan menerima.</p>
                         @endif
                     </div>
+                    @endif
 
                     {{-- Dua tombol kirim ditaruh di footer yang selalu menempel: dulu
                          terkubur di kolom kanan dan harus digulir. --}}

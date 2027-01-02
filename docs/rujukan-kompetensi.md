@@ -471,6 +471,12 @@ Ketiganya **opsional**: kalau petugas tidak mengisi, field-nya tidak dikirim sam
 | `ServiceRequest.performerType` | dropdown Jenis Tenaga Kesehatan Pelaksana | **daftar kode masih 1 entri** — lihat §7.4 |
 | `ServiceRequest.reasonReference` | `satusehat.conditionIds` kunjungan | Diagnosis Rujukan; kosong bila modul Condition belum dijalankan (jangan mengarang reference → `reference_not_found`) |
 
+**Diagnosa belum dikirim = diberi tahu, tidak ditahan** (3 panel FHIR, 02/01/27). Selama tugas sudah terkirim
+dan nomor rujukan belum terbit, footer menampilkan kotak kuning bila `conditionIds` kosong, atau badge
+"N diagnosa akan ikut terkirim". Kirim Rujukan tetap bisa ditekan; bila terkirim tanpa diagnosa muncul toast
+kuning. `conditionIds` dibaca ulang dari dokumen kunjungan saat panel dibuka, saat Cek Status, dan tepat
+sebelum ServiceRequest dikirim; gagal dibaca = nilai yang ada dipakai. Uji: `RujukanDiagnosaBelumDikirimTest`.
+
 ### 7.3 `occurrenceDateTime` = tanggal RENCANA kunjungan, bukan `now()`
 Contoh resmi & payload faskes lain memakai tanggal **sesudah** `authoredOn` Task/CarePlan
 (mis. Task 19/09 15:00 → ServiceRequest 20/09 08:50). Sebelumnya kita mengisi `now()`, sehingga
