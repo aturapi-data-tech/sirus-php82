@@ -181,6 +181,19 @@ PATCH {base}/Task/<id>          Content-Type: application/json-patch+json
 - **Task tersembunyi** (`No consent available for Task/<id>`) tidak punya waktu/status: merah selama
   24 jam sejak pertama terlihat SIRUS (cache `rujukan-masuk.tersembunyi-terlihat`), lalu jadi
   "N tersembunyi lama". Spanduk di `/rujukan/masuk` tetap ada selama SATUSEHAT menyebutnya.
+- **No. IHS ↔ No. RM** tampil di Kotak Masuk dan Tinjau (`MasterPasienTrait::findPasienLokalPerIhs()`,
+  hanya lewat `PATIENT_UUID`, satu query untuk seluruh daftar saat daftar berubah, bukan tiap render):
+  | Hasil | Tampilan |
+  |---|---|
+  | Satu No. RM | Hijau `No. RM xxx` + "Nama di master pasien RS"; keterangan "belum terbuka" dari SATUSEHAT tetap ada |
+  | Tidak cocok | Kuning `IHS belum terhubung ke No. RM`. Jangan ditulis "belum terdaftar": baru sebagian kecil pasien punya IHS (§3.2) |
+  | Lebih dari satu No. RM | Merah `IHS dipakai N No. RM` + daftarnya; tidak dipilihkan |
+  | Query lokal gagal | Abu-abu `No. RM belum dapat diperiksa`; daftar rujukan tetap tampil |
+  | No. IHS kosong | Tanpa badge |
+
+  Rekam Medis Nasional yang dibuka dari Tinjau memakai fungsi yang sama. No. RM dan nama dari master
+  hanya dipakai bila cocok satu; pada IHS ganda atau query gagal, yang dikirim ke SATUSEHAT hanya nama
+  dari perujuk (boleh kosong) dan modalnya tetap bisa dibuka.
 - Alternatif PUT Task utuh juga ada di Postman, tapi PATCH yang dipakai: lebih pendek dan tidak
   berisiko menimpa field yang tidak kita kirim.
 - Sesudah *accepted*, perujuk melanjutkan ke ServiceRequest; **pendaftaran kunjungan pasien rujukan
@@ -209,6 +222,18 @@ daftar tunggu padahal ia belum terdaftar di mana pun.
   pasiennya lewat LOV, dan IHS-nya **ditulis balik** ke pasien yang dipilih supaya
   cakupannya menambal sendiri. Penulisan itu tidak pernah menimpa: kolom yang sudah terisi
   nilai lain, atau IHS yang sudah dipegang No. RM lain, dilaporkan sebagai bentrok.
+- **Masalah IHS tidak pernah menahan pendaftaran**; petugas selalu bisa memilih pasien lewat Cari
+  Pasien. Tab Janji dan modal disetujui memakai `findPasienLokalPerIhs()` sekali untuk seluruh
+  daftar, lalu `pasienLokalDariIhs()` menentukan `statusIhs` yang ikut dikirim ke form UGD/RI:
+  | `statusIhs` | Badge | Form pendaftaran |
+  |---|---|---|
+  | `cocok` | Hijau `No. RM xxx` | Pasien terisi, "dikenali dari IHS" |
+  | `tidakCocok` | Kuning, seperti semula | Kosong; IHS ditulis balik ke pasien yang dipilih |
+  | `ganda` | Merah `IHS dipakai N No. RM` + daftarnya | Kosong + daftar kandidat (`kandidatPasienList`); tanpa janji IHS disimpan |
+  | `gagal` | Abu-abu `No. RM belum dapat diperiksa` | Kosong; "master pasien gagal dibaca" |
+
+  Sesudah petugas memilih lewat LOV (`pasienDipilihPetugas`), form tidak lagi menyebut "dikenali dari
+  IHS". Janji yang sudah didaftarkan selalu memakai No. RM pendaftarannya.
 - **Cara Masuk** diisi dari master (`rsmst_entryugds.rujukan_status = 'Y'`), bukan angka
   yang dipatok — id-nya bisa berbeda antar environment.
 - **Dua pintu sesuai layanan yang diminta (2026-12-20).** Janji jalur `igd` (dan jalur tak

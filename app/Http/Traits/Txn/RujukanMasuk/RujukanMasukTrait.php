@@ -406,23 +406,31 @@ trait RujukanMasukTrait
     }
 
     /**
-     * Pasien lokal yang cocok dengan IHS permintaan.
+     * Pasien lokal satu janji dari hasil MasterPasienTrait::findPasienLokalPerIhs().
      *
-     * Pencocokan HANYA lewat PATIENT_UUID — nama tak bisa dipakai karena
-     * Patient/<ihs> dari SATUSEHAT itu cangkang (name null, NIK di-mask). Baru
-     * 4,7% pasien punya kolom itu terisi, jadi null adalah hasil yang WAJAR dan
-     * pemanggil harus menyediakan pencarian manual, bukan menganggapnya error.
+     * regNo hanya terisi bila IHS dipegang tepat satu No. RM. Selain itu kosong dan
+     * petugas memilih pasiennya sendiri; masalah IHS tidak menahan pendaftaran.
+     *
+     * @param  array<string, array<int, array{regNo: string, regName: string}>>|null  $pasienLokalPerIhs
+     * @return array{regNo: string, regName: string, statusIhs: 'cocok'|'tidakCocok'|'ganda'|'gagal', kandidatPasienList: array}
      */
-    protected function findPasienDariIhs(string $ihs): ?object
+    protected function pasienLokalDariIhs(string $pasienIhs, ?array $pasienLokalPerIhs): array
     {
-        if (trim($ihs) === '') {
-            return null;
-        }
+        $pasienLokalList = $pasienLokalPerIhs[trim($pasienIhs)] ?? [];
 
-        return DB::table('rsmst_pasiens')
-            ->where('patient_uuid', trim($ihs))
-            ->select('reg_no', 'reg_name', 'patient_uuid')
-            ->first();
+        $statusIhs = match (true) {
+            $pasienLokalPerIhs === null => 'gagal',
+            count($pasienLokalList) > 1 => 'ganda',
+            count($pasienLokalList) === 1 => 'cocok',
+            default => 'tidakCocok',
+        };
+
+        return [
+            'regNo' => $statusIhs === 'cocok' ? $pasienLokalList[0]['regNo'] : '',
+            'regName' => $statusIhs === 'cocok' ? $pasienLokalList[0]['regName'] : '',
+            'statusIhs' => $statusIhs,
+            'kandidatPasienList' => $statusIhs === 'ganda' ? $pasienLokalList : [],
+        ];
     }
 
     /**

@@ -28,13 +28,15 @@ use Livewire\WithPagination;
 use Livewire\Attributes\Computed;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\Txn\RujukanMasuk\RujukanMasukTrait;
 use App\Http\Traits\SATUSEHAT\SatuSehatRujukanTrait;
 
 new class extends Component {
-    use WithPagination, RujukanMasukTrait, SatuSehatRujukanTrait;
+    use WithPagination, RujukanMasukTrait, SatuSehatRujukanTrait, MasterPasienTrait;
 
     /**
      * Hasil cek nomor rujukan per janji di sesi ini, tampil di sel Rujukan
@@ -156,37 +158,56 @@ new class extends Component {
         }
 
         $janjiList = $this->findRujukanMasukDisetujui(null);
-        $namaPasien = [];
+        $pasienIhsDitungguList = [];
+        $regNoTerdaftarList = [];
 
-        foreach ($janjiList as $indeks => $janji) {
-            $regNo = (string) ($janji['pendaftaran']['regNo'] ?? '');
-
-            if ($regNo === '') {
-                $pasien = $this->findPasienDariIhs((string) ($janji['permintaan']['pasienIhs'] ?? ''));
-                $regNo = (string) ($pasien->reg_no ?? '');
-                $namaPasien[$regNo] = (string) ($pasien->reg_name ?? '');
+        foreach ($janjiList as $janji) {
+            if ($janji['sudahDidaftarkan']) {
+                $regNoTerdaftarList[] = (string) $janji['pendaftaran']['regNo'];
+            } else {
+                $pasienIhsDitungguList[] = (string) ($janji['permintaan']['pasienIhs'] ?? '');
             }
-
-            $janjiList[$indeks]['pasienLokal'] = ['regNo' => $regNo, 'regName' => $namaPasien[$regNo] ?? null];
         }
 
-        // Nama pasien yang sudah didaftarkan: satu query, bukan satu per baris.
-        $regNoTanpaNama = collect($janjiList)
-            ->filter(fn (array $janji): bool => $janji['pasienLokal']['regNo'] !== '' && $janji['pasienLokal']['regName'] === null)
-            ->pluck('pasienLokal.regNo')
-            ->unique()
-            ->values()
-            ->all();
-
-        if ($regNoTanpaNama !== []) {
-            $namaPasien += DB::table('rsmst_pasiens')->whereIn('reg_no', $regNoTanpaNama)->pluck('reg_name', 'reg_no')->all();
-        }
+        // Dua query untuk seluruh daftar, bukan satu per baris.
+        $pasienLokalPerIhs = $this->findPasienLokalPerIhs($pasienIhsDitungguList);
+        $namaPasienTerdaftar = $this->namaPasienPerRegNo($regNoTerdaftarList);
 
         foreach ($janjiList as $indeks => $janji) {
-            $janjiList[$indeks]['pasienLokal']['regName'] = (string) ($namaPasien[$janji['pasienLokal']['regNo']] ?? '');
+            $regNoTerdaftar = (string) ($janji['pendaftaran']['regNo'] ?? '');
+
+            $janjiList[$indeks]['pasienLokal'] = $janji['sudahDidaftarkan']
+                ? [
+                    'regNo' => $regNoTerdaftar,
+                    'regName' => (string) ($namaPasienTerdaftar[$regNoTerdaftar] ?? ''),
+                    'statusIhs' => '',
+                    'kandidatPasienList' => [],
+                ]
+                : $this->pasienLokalDariIhs((string) ($janji['permintaan']['pasienIhs'] ?? ''), $pasienLokalPerIhs);
         }
 
         return $janjiList;
+    }
+
+    /** [regNo => nama]; kosong bila master pasien gagal dibaca, supaya daftarnya tetap tampil. */
+    private function namaPasienPerRegNo(array $regNoList): array
+    {
+        $namaPasienPerRegNo = [];
+
+        try {
+            foreach (array_chunk(array_values(array_unique($regNoList)), 1000) as $potonganRegNoList) {
+                $namaPasienPerRegNo += DB::table('rsmst_pasiens')->whereIn('reg_no', $potonganRegNoList)->pluck('reg_name', 'reg_no')->all();
+            }
+        } catch (\Throwable $exception) {
+            Log::warning('Janji rujukan masuk: gagal membaca nama pasien terdaftar.', [
+                'jenis' => $exception::class,
+                'kode' => $exception->getCode(),
+            ]);
+
+            return [];
+        }
+
+        return $namaPasienPerRegNo;
     }
 
     #[Computed]
@@ -234,6 +255,7 @@ new class extends Component {
                 $permintaan['layananNama'] ?? '',
                 $janji['pasienLokal']['regNo'],
                 $janji['pasienLokal']['regName'],
+                ...array_column($janji['pasienLokal']['kandidatPasienList'], 'regNo'),
                 $janji['pendaftaran']['noKunjungan'] ?? '',
                 $janji['rujukanResmi']['noRujukan'] ?? '',
             ]));
@@ -397,6 +419,14 @@ new class extends Component {
                                 <div class="mt-1">
                                     @if ($pasienLokal['regNo'] !== '')
                                         <x-badge variant="success">No. RM {{ $pasienLokal['regNo'] }}</x-badge>
+                                    @elseif ($pasienLokal['statusIhs'] === 'ganda')
+                                        <x-badge variant="danger">IHS dipakai {{ count($pasienLokal['kandidatPasienList']) }} No. RM</x-badge>
+                                        <div class="mt-1 text-sm text-body dark:text-gray-200">
+                                            No. RM {{ implode(', ', array_column($pasienLokal['kandidatPasienList'], 'regNo')) }}.
+                                            Pastikan dulu pasien yang benar.
+                                        </div>
+                                    @elseif ($pasienLokal['statusIhs'] === 'gagal')
+                                        <x-badge variant="gray">No. RM belum dapat diperiksa</x-badge>
                                     @else
                                         <x-badge variant="warning">Belum terpetakan ke No. RM</x-badge>
                                     @endif

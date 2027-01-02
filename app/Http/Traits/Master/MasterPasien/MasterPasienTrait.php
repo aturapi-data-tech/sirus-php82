@@ -4,6 +4,7 @@ namespace App\Http\Traits\Master\MasterPasien;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 trait MasterPasienTrait
@@ -83,6 +84,61 @@ trait MasterPasienTrait
         }
         // 4. Jika build dari DB gagal (return default), kembalikan default
         return $builtData;
+    }
+
+    /**
+     * Pasien lokal untuk banyak No. IHS sekaligus, tanpa query per baris.
+     *
+     * Pencocokan HANYA lewat PATIENT_UUID — nama tak bisa dipakai karena
+     * Patient/<ihs> dari SATUSEHAT itu cangkang (name null, NIK di-mask). Baru
+     * 4,7% pasien punya kolom itu terisi, jadi tidak ketemu adalah hasil yang WAJAR
+     * dan pemanggil harus menyediakan pencarian manual, bukan menganggapnya error.
+     *
+     * SEMUA No. RM pemilik satu IHS dikembalikan: PATIENT_UUID tidak dijamin unik,
+     * dan memilih salah satunya diam-diam bisa menunjuk orang yang keliru.
+     *
+     * null = query gagal. Dibedakan dari [] (tidak ada yang cocok) supaya layar
+     * tidak menulis "belum terhubung" padahal belum sempat diperiksa.
+     *
+     * @param  array<int, string>  $pasienIhsList
+     * @return array<string, array<int, array{regNo: string, regName: string}>>|null  hanya IHS yang cocok
+     */
+    protected function findPasienLokalPerIhs(array $pasienIhsList): ?array
+    {
+        $pasienIhsUnikList = array_values(array_unique(array_filter(
+            array_map(fn ($pasienIhs): string => trim((string) $pasienIhs), $pasienIhsList),
+            fn (string $pasienIhs): bool => $pasienIhs !== '',
+        )));
+
+        $pasienLokalPerIhs = [];
+
+        try {
+            // Oracle menolak lebih dari 1000 nilai dalam satu IN (ORA-01795).
+            foreach (array_chunk($pasienIhsUnikList, 1000) as $potonganPasienIhsList) {
+                $pasienList = DB::table('rsmst_pasiens')
+                    ->whereIn('patient_uuid', $potonganPasienIhsList)
+                    ->select('reg_no', 'reg_name', 'patient_uuid')
+                    ->orderBy('reg_no')
+                    ->get();
+
+                foreach ($pasienList as $pasien) {
+                    $pasienLokalPerIhs[trim((string) $pasien->patient_uuid)][] = [
+                        'regNo' => trim((string) $pasien->reg_no),
+                        'regName' => trim((string) ($pasien->reg_name ?? '')),
+                    ];
+                }
+            }
+        } catch (Throwable $exception) {
+            // Pesan QueryException memuat No. IHS pasien, jadi tidak ikut dicatat.
+            Log::warning('Master pasien: gagal mencocokkan No. IHS ke No. RM.', [
+                'jenis' => $exception::class,
+                'kode' => $exception->getCode(),
+            ]);
+
+            return null;
+        }
+
+        return $pasienLokalPerIhs;
     }
 
     /**

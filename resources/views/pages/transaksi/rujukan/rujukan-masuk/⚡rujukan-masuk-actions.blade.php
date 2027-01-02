@@ -12,23 +12,34 @@
 // Disetujui" di layar Pendaftaran UGD.
 
 use Livewire\Component;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\SATUSEHAT\SatuSehatRujukanTrait;
 use App\Http\Traits\Txn\RujukanMasuk\RujukanMasukTrait;
 
 new class extends Component {
-    use SatuSehatRujukanTrait, RujukanMasukTrait;
+    use SatuSehatRujukanTrait, RujukanMasukTrait, MasterPasienTrait;
 
     public array $permintaan = [];
     public bool $sedangKirim = false;
+
+    /** Pasien di master RS yang memakai No. IHS permintaan ini; null = gagal diperiksa. */
+    #[Locked]
+    public ?array $pasienLokalList = [];
 
     #[On('rujukan-masuk-actions.open')]
     public function open(array $permintaan): void
     {
         $this->permintaan = $permintaan;
         $this->sedangKirim = false;
+
+        $pasienIhs = trim((string) ($permintaan['pasienId'] ?? ''));
+        $pasienLokalPerIhs = $this->findPasienLokalPerIhs([$pasienIhs]);
+        $this->pasienLokalList = $pasienLokalPerIhs === null ? null : ($pasienLokalPerIhs[$pasienIhs] ?? []);
+
         $this->dispatch('open-modal', name: 'rujukan-masuk-actions');
     }
 
@@ -208,6 +219,41 @@ new class extends Component {
                         <div class="text-sm text-muted dark:text-gray-400">
                             No. IHS: {{ ($permintaan['pasienId'] ?? '') !== '' ? $permintaan['pasienId'] : '-' }}
                         </div>
+                        @if (trim($permintaan['pasienId'] ?? '') !== '')
+                            <div class="mt-2 text-sm text-body dark:text-gray-200">
+                                @if ($pasienLokalList === null)
+                                    <x-badge variant="gray">No. RM belum dapat diperiksa</x-badge>
+                                    <p class="mt-1">
+                                        Master pasien RS gagal dibaca. Cari pasiennya secara manual dulu sebelum
+                                        membuat No. RM baru.
+                                    </p>
+                                @elseif (count($pasienLokalList) > 1)
+                                    <x-badge variant="danger">IHS dipakai {{ count($pasienLokalList) }} No. RM</x-badge>
+                                    <ul class="mt-1 list-disc list-inside">
+                                        @foreach ($pasienLokalList as $pasienLokal)
+                                            <li wire:key="pasien-lokal-{{ $pasienLokal['regNo'] }}">
+                                                No. RM {{ $pasienLokal['regNo'] }}: {{ $pasienLokal['regName'] !== '' ? $pasienLokal['regName'] : '-' }}
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                    <p class="mt-1">
+                                        Nama di atas dari master pasien RS. Pastikan dulu pasien yang benar, jangan
+                                        langsung memakai salah satunya.
+                                    </p>
+                                @elseif (count($pasienLokalList) === 1)
+                                    <x-badge variant="success">No. RM {{ $pasienLokalList[0]['regNo'] }}</x-badge>
+                                    <p class="mt-1">
+                                        Nama di master pasien RS: {{ $pasienLokalList[0]['regName'] !== '' ? $pasienLokalList[0]['regName'] : '-' }}
+                                    </p>
+                                @else
+                                    <x-badge variant="warning">IHS belum terhubung ke No. RM</x-badge>
+                                    <p class="mt-1">
+                                        Pasien ini mungkin sudah punya No. RM. Cari manual dulu di Master Pasien
+                                        sebelum membuat No. RM baru, supaya tidak terbuat RM ganda.
+                                    </p>
+                                @endif
+                            </div>
+                        @endif
                         {{-- Khusus dokter: persetujuan SSRME melekat ke pasien + dokter yang login --}}
                         @if (($permintaan['pasienId'] ?? '') !== '' && auth()->user()?->hasRole('Dokter') && auth()->user()->can('pintu.rekam-medis-nasional.open'))
                             <x-primary-button type="button" wire:click="bukaRekamMedisNasional" wire:loading.attr="disabled"

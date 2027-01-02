@@ -24,15 +24,24 @@
 use Livewire\Component;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\SATUSEHAT\SatuSehatRujukanTrait;
 
 new class extends Component {
-    use SatuSehatRujukanTrait;
+    use SatuSehatRujukanTrait, MasterPasienTrait;
 
     /** Baris mentah hasil parse Bundle Task+CarePlan. */
     public array $daftarPermintaan = [];
+
+    /**
+     * Pasien di master RS per No. IHS: [pasienIhs => [['regNo', 'regName'], ...]].
+     * Diisi saat daftar berubah, bukan tiap render. null = gagal diperiksa.
+     */
+    #[Locked]
+    public ?array $pasienLokalPerIhs = [];
 
     /**
      * Permintaan yang DISEMBUNYIKAN SATUSEHAT karena consent — tidak punya baris
@@ -118,7 +127,14 @@ new class extends Component {
         usort($baris, fn($barisPertama, $barisKedua) => strcmp($barisKedua['waktu'], $barisPertama['waktu']));
 
         $this->daftarPermintaan = $this->lengkapiNamaPerujuk($baris);
+        $this->cocokkanPasienLokal();
         $this->waktuMuat = Carbon::now(config('app.timezone'))->format('d/m/Y H:i:s');
+    }
+
+    /** Cocokkan No. IHS seluruh daftar ke master pasien; gagal pun daftarnya tetap tampil. */
+    private function cocokkanPasienLokal(): void
+    {
+        $this->pasienLokalPerIhs = $this->findPasienLokalPerIhs(array_column($this->daftarPermintaan, 'pasienId'));
     }
 
     /** Nama RS perujuk tidak ikut di Task; ambil sekali per organisasi (di-cache 1 hari). */
@@ -162,6 +178,7 @@ new class extends Component {
         $daftarBaris[] = $permintaan;
         usort($daftarBaris, fn($barisPertama, $barisKedua) => strcmp($barisKedua['waktu'], $barisPertama['waktu']));
         $this->daftarPermintaan = $daftarBaris;
+        $this->cocokkanPasienLokal();
     }
 
     public function setTab(string $tab): void
@@ -491,6 +508,7 @@ new class extends Component {
                                         // Permintaan yang dibatalkan perujuk juga tidak pernah terbuka.
                                         $barisDiblokir = (bool) ($baris['rencanaDiblokir'] ?? false);
                                         $barisDibatalkan = ($baris['statusTask'] ?? '') === 'cancelled';
+                                        $pasienLokalList = $pasienLokalPerIhs[trim($baris['pasienId'])] ?? [];
                                     @endphp
 
                                     <td class="px-6 py-4 rounded-l-2xl">
@@ -506,6 +524,26 @@ new class extends Component {
                                         <div class="text-sm text-muted dark:text-gray-400">
                                             IHS: {{ $baris['pasienId'] !== '' ? $baris['pasienId'] : '-' }}
                                         </div>
+                                        @if (trim($baris['pasienId']) !== '')
+                                            <div class="my-1">
+                                                @if ($pasienLokalPerIhs === null)
+                                                    <x-badge variant="gray">No. RM belum dapat diperiksa</x-badge>
+                                                @elseif (count($pasienLokalList) > 1)
+                                                    <x-badge variant="danger">IHS dipakai {{ count($pasienLokalList) }} No. RM</x-badge>
+                                                    <div class="mt-1 text-sm text-body dark:text-gray-200">
+                                                        No. RM {{ implode(', ', array_column($pasienLokalList, 'regNo')) }}.
+                                                        Pastikan dulu pasien yang benar.
+                                                    </div>
+                                                @elseif (count($pasienLokalList) === 1)
+                                                    <x-badge variant="success">No. RM {{ $pasienLokalList[0]['regNo'] }}</x-badge>
+                                                    <div class="mt-1 text-sm text-body dark:text-gray-200">
+                                                        Nama di master pasien RS: {{ $pasienLokalList[0]['regName'] !== '' ? $pasienLokalList[0]['regName'] : '-' }}
+                                                    </div>
+                                                @else
+                                                    <x-badge variant="warning">IHS belum terhubung ke No. RM</x-badge>
+                                                @endif
+                                            </div>
+                                        @endif
                                         <div class="text-xs text-muted-soft">No. Permintaan:
                                             {{ $baris['noPermintaan'] !== '' ? $baris['noPermintaan'] : '-' }}
                                         </div>

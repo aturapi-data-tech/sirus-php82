@@ -27,13 +27,15 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Authorize;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Illuminate\Support\Facades\DB;
+use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\SATUSEHAT\SatuSehatTrait;
 use App\Http\Traits\SATUSEHAT\RekamMedisNasionalTrait;
 
 new class extends Component {
-    use SatuSehatTrait, RekamMedisNasionalTrait;
+    use SatuSehatTrait, RekamMedisNasionalTrait, MasterPasienTrait;
 
     public string $jalur = '';
     public string $nomorKunjungan = '';
@@ -43,6 +45,10 @@ new class extends Component {
     public string $pasienIhs = '';
     public string $namaDokter = '';
     public string $dokterIhs = '';
+
+    /** Jalur Rujukan Masuk: semua pasien di master RS yang memakai IHS ini; null = gagal diperiksa. */
+    #[Locked]
+    public ?array $pasienLokalList = [];
 
     /** Diisi setelah SHLink/CHLink berhasil — tidak disimpan di mana pun. */
     public string $tautanRekamMedis = '';
@@ -98,6 +104,9 @@ new class extends Component {
      * Pasien yang BELUM punya kunjungan di sini (Rujukan Masuk): cukup IHS dari permintaan rujukan.
      * Nama tidak selalu disertakan perujuk → dicari di master pasien lewat IHS; tetap tak ada = dikirim kosong,
      * SATUSEHAT yang memutuskan.
+     *
+     * No. RM dan nama dari master hanya dipakai bila IHS dipegang tepat satu No. RM: pada IHS ganda,
+     * mengambil salah satunya berarti bisa mengirim nama orang lain ke SATUSEHAT.
      */
     #[On('rekam-medis-nasional.open-ihs')]
     #[Authorize('pintu.rekam-medis-nasional.open')]
@@ -117,10 +126,12 @@ new class extends Component {
             return;
         }
 
-        $pasien = DB::table('rsmst_pasiens')->select('reg_no', 'reg_name')->where('patient_uuid', $pasienIhs)->first();
+        $pasienLokalPerIhs = $this->findPasienLokalPerIhs([$pasienIhs]);
+        $this->pasienLokalList = $pasienLokalPerIhs === null ? null : ($pasienLokalPerIhs[$pasienIhs] ?? []);
+        $pasienLokal = count($this->pasienLokalList ?? []) === 1 ? $this->pasienLokalList[0] : ['regNo' => '', 'regName' => ''];
 
-        $this->regNo = (string) ($pasien->reg_no ?? '');
-        $this->namaPasien = trim($namaPasien) !== '' ? trim($namaPasien) : (string) ($pasien->reg_name ?? '');
+        $this->regNo = $pasienLokal['regNo'];
+        $this->namaPasien = trim($namaPasien) !== '' ? trim($namaPasien) : $pasienLokal['regName'];
         $this->pasienIhs = $pasienIhs;
         $this->namaDokter = $dokter['nama'];
         $this->dokterIhs = $dokter['ihs'];
@@ -253,7 +264,15 @@ new class extends Component {
             <dl class="grid grid-cols-1 gap-3 p-3 text-sm border rounded-lg sm:grid-cols-2 bg-surface-soft border-hairline dark:bg-gray-800/40 dark:border-gray-700">
                 <div>
                     <dt class="text-xs text-muted dark:text-gray-400">Pasien</dt>
-                    <dd class="font-medium text-ink dark:text-gray-100">{{ $namaPasien ?: '-' }} <span class="font-normal text-muted dark:text-gray-400">({{ $regNo ?: 'belum ada No. RM' }})</span></dd>
+                    <dd class="font-medium text-ink dark:text-gray-100">{{ $namaPasien ?: '-' }} <span class="font-normal text-muted dark:text-gray-400">({{ $regNo ?: 'No. RM belum diketahui' }})</span></dd>
+                    @if ($pasienLokalList === null)
+                        <dd class="my-1"><x-badge variant="gray">No. RM belum dapat diperiksa</x-badge></dd>
+                    @elseif (count($pasienLokalList) > 1)
+                        <dd class="my-1">
+                            <x-badge variant="danger">IHS dipakai {{ count($pasienLokalList) }} No. RM</x-badge>
+                            <span class="block mt-1 text-sm text-body dark:text-gray-200">No. RM {{ implode(', ', array_column($pasienLokalList, 'regNo')) }}.</span>
+                        </dd>
+                    @endif
                     <dd class="text-xs {{ $pasienIhs ? 'text-body dark:text-gray-300' : 'text-error-deep dark:text-red-300' }}">IHS: <span class="font-mono">{{ $pasienIhs ?: 'belum ada' }}</span></dd>
                 </div>
                 <div>

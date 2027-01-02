@@ -944,6 +944,10 @@ new class extends Component {
     {
         $this->formDaftar['regNo'] = $payload['reg_no'] ?? '';
         $this->formDaftar['regName'] = $payload['reg_name'] ?? '';
+        // Panel rujukan tak boleh lagi menyebut pasiennya "dikenali dari IHS".
+        if ($this->rujukanMasuk !== []) {
+            $this->rujukanMasuk['pasienDipilihPetugas'] = true;
+        }
         $this->dataPasien = $this->findDataMasterPasien($this->formDaftar['regNo']);
         $this->incrementVersion('pasien');
         $this->incrementVersion('modal');
@@ -1186,12 +1190,47 @@ new class extends Component {
                             </span>
                         </div>
 
-                        @if (($formDaftar['regNo'] ?? '') === '')
+                        @php
+                            $statusIhs = $rujukanMasuk['statusIhs'] ?? 'tidakCocok';
+                            $pasienBelumDipilih = ($formDaftar['regNo'] ?? '') === '';
+                        @endphp
+                        @if ($statusIhs === 'ganda')
+                            <div class="mt-2 text-sm text-warning-deep dark:text-amber-200">
+                                IHS <span class="font-mono">{{ $rujukanMasuk['pasienIhs'] ?? '-' }}</span> dipakai
+                                lebih dari satu No. RM:
+                                <ul class="mt-1 list-disc list-inside">
+                                    @foreach ($rujukanMasuk['kandidatPasienList'] ?? [] as $kandidatPasien)
+                                        <li wire:key="kandidat-pasien-{{ $kandidatPasien['regNo'] }}">
+                                            No. RM {{ $kandidatPasien['regNo'] }}: {{ $kandidatPasien['regName'] !== '' ? $kandidatPasien['regName'] : '-' }}
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+
+                        @if ($pasienBelumDipilih && $statusIhs === 'ganda')
+                            <p class="mt-1 text-sm text-warning-deep dark:text-amber-200">
+                                Pilih pasien yang benar di kolom Cari Pasien. Pendaftaran tetap bisa disimpan.
+                            </p>
+                        @elseif ($pasienBelumDipilih && $statusIhs === 'gagal')
+                            <p class="mt-2 text-sm text-warning-deep dark:text-amber-200">
+                                No. RM pasien ini belum dapat diperiksa karena master pasien gagal dibaca. Cari
+                                pasiennya di kolom Cari Pasien.
+                            </p>
+                        @elseif ($pasienBelumDipilih && $statusIhs === 'cocok')
+                            <p class="mt-2 text-sm text-warning-deep dark:text-amber-200">
+                                Cari pasiennya di kolom Cari Pasien.
+                            </p>
+                        @elseif ($pasienBelumDipilih)
                             <p class="mt-2 text-sm text-warning-deep dark:text-amber-200">
                                 Pasien ini belum terpetakan ke nomor rekam medis — cari pasiennya di kolom
                                 Cari Pasien. IHS <span class="font-mono">{{ ($rujukanMasuk['pasienIhs'] ?? '') !== '' ? $rujukanMasuk['pasienIhs'] : '-' }}</span>
                                 akan disimpan ke pasien yang Anda pilih, jadi rujukan berikutnya untuk orang
                                 yang sama langsung ketemu.
+                            </p>
+                        @elseif ($rujukanMasuk['pasienDipilihPetugas'] ?? false)
+                            <p class="mt-2 text-sm text-info-deep dark:text-blue-200">
+                                Pasien dipilih lewat Cari Pasien. Pastikan orangnya sama dengan yang dirujuk.
                             </p>
                         @else
                             <p class="mt-2 text-sm text-info-deep dark:text-blue-200">

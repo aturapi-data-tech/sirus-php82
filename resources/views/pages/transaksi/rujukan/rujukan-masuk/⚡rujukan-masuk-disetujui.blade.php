@@ -29,10 +29,11 @@
 use Livewire\Component;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Locked;
+use App\Http\Traits\Master\MasterPasien\MasterPasienTrait;
 use App\Http\Traits\Txn\RujukanMasuk\RujukanMasukTrait;
 
 new class extends Component {
-    use RujukanMasukTrait;
+    use RujukanMasukTrait, MasterPasienTrait;
 
     /** 'ugd' atau 'ri' — pintu pendaftaran pemakai komponen ini. */
     #[Locked]
@@ -53,16 +54,16 @@ new class extends Component {
     public function muat(): void
     {
         $this->sudahDimuat = true;
-        $this->daftar = array_map(function (array $baris): array {
-            $pasien = $this->findPasienDariIhs((string) ($baris['permintaan']['pasienIhs'] ?? ''));
+        $janjiList = $this->findRujukanMasukDisetujui(true, $this->pintu === 'ri' ? 'ri' : 'ugd');
+        $pasienLokalPerIhs = $this->findPasienLokalPerIhs(
+            array_map(fn (array $janji): string => (string) ($janji['permintaan']['pasienIhs'] ?? ''), $janjiList),
+        );
 
-            $baris['pasienLokal'] = [
-                'regNo' => (string) ($pasien->reg_no ?? ''),
-                'regName' => (string) ($pasien->reg_name ?? ''),
-            ];
+        foreach ($janjiList as $indeks => $janji) {
+            $janjiList[$indeks]['pasienLokal'] = $this->pasienLokalDariIhs((string) ($janji['permintaan']['pasienIhs'] ?? ''), $pasienLokalPerIhs);
+        }
 
-            return $baris;
-        }, $this->findRujukanMasukDisetujui(true, $this->pintu === 'ri' ? 'ri' : 'ugd'));
+        $this->daftar = $janjiList;
     }
 
     /**
@@ -101,6 +102,9 @@ new class extends Component {
             'noPermintaan' => (string) ($baris['permintaan']['noPermintaan'] ?? ''),
             'regNo' => $baris['pasienLokal']['regNo'],
             'regName' => $baris['pasienLokal']['regName'],
+            // Form memakainya untuk menjelaskan kenapa pasiennya belum terisi.
+            'statusIhs' => $baris['pasienLokal']['statusIhs'],
+            'kandidatPasienList' => $baris['pasienLokal']['kandidatPasienList'],
         ]);
 
         $this->dispatch('close-modal', name: 'rujukan-masuk-disetujui');
@@ -168,7 +172,7 @@ new class extends Component {
                             @forelse ($daftar as $indeks => $baris)
                                 @php
                                     $permintaan = $baris['permintaan'] ?? [];
-                                    $pasienLokal = $baris['pasienLokal'] ?? ['regNo' => '', 'regName' => ''];
+                                    $pasienLokal = $baris['pasienLokal'];
                                     $terpetakan = $pasienLokal['regNo'] !== '';
                                 @endphp
                                 <tr wire:key="rujukan-ditunggu-{{ $baris['rujukanMasukNo'] }}">
@@ -191,10 +195,20 @@ new class extends Component {
                                         <span class="inline-flex mt-1">
                                             @if ($terpetakan)
                                                 <x-badge variant="success">No. RM {{ $pasienLokal['regNo'] }}</x-badge>
+                                            @elseif ($pasienLokal['statusIhs'] === 'ganda')
+                                                <x-badge variant="danger">IHS dipakai {{ count($pasienLokal['kandidatPasienList']) }} No. RM</x-badge>
+                                            @elseif ($pasienLokal['statusIhs'] === 'gagal')
+                                                <x-badge variant="gray">No. RM belum dapat diperiksa</x-badge>
                                             @else
                                                 <x-badge variant="warning">Cari pasiennya di form</x-badge>
                                             @endif
                                         </span>
+                                        @if ($pasienLokal['statusIhs'] === 'ganda')
+                                            <span class="block mt-1 text-sm text-body dark:text-gray-200">
+                                                No. RM {{ implode(', ', array_column($pasienLokal['kandidatPasienList'], 'regNo')) }}.
+                                                Pilih pasien yang benar di form.
+                                            </span>
+                                        @endif
                                     </td>
 
                                     <td>
